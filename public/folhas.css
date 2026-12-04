@@ -47,12 +47,16 @@
 @media (max-width: 899px) {
   .detail { max-height: min(var(--folha-altura, 92dvh), 100dvh); }
   /* A alça fica presa no alto enquanto o resto rola; não ocupa lugar (o loop começa no topo da folha). */
-  .detail .sheet-grip { display: block; position: sticky; top: 0; z-index: 4; margin: 0 auto -44px; }
+  .detail .sheet-grip { display: block; position: sticky; top: 0; left: auto; z-index: 4; margin: 0 auto -44px; }
+  /* Sobre o loop claro a barrinha precisa de uma sombra para aparecer. */
+  .detail .sheet-grip::before { background: rgba(233, 230, 255, 0.55); box-shadow: 0 1px 6px rgba(8, 9, 23, 0.6); }
   .detail .detail-head { touch-action: none; }
   .detail .detalhe-fechar { width: 44px; height: 44px; border-radius: 14px; margin: 12px -4px -76px 0; }
 
   /* Os botões do pedido presos no pé da folha (detail.js#colocarBotoes os traz do cartão). */
   .detail .folha-pe:not([hidden]) {
+    --req: var(--cb-esperando);
+    --req-texto: var(--cb-esperando-texto);
     position: sticky;
     bottom: 0;
     z-index: 3;
@@ -76,7 +80,7 @@
   .detail:is([data-folha='pedido'], [data-folha='pergunta']) .detail-head { padding-top: 44px; border-bottom: 0; }
   .detail:is([data-folha='pedido'], [data-folha='pergunta']) .detalhe-cabeca { margin-top: 0; padding-right: 52px; align-items: center; }
   .detail:is([data-folha='pedido'], [data-folha='pergunta']) .detalhe-fechar { margin-top: 44px; margin-bottom: -88px; }
-  .detail:is([data-folha='pedido'], [data-folha='pergunta']) .detalhe-contexto { display: none; }
+  .detail:is([data-folha='pedido'], [data-folha='pergunta']) :is(.detalhe-contexto, .detail-status) { display: none; }
 
   /* Pergunta: sem o cartão em volta; a pergunta grande e as opções acendem em azul (Cel-Pergunta). */
   .detail[data-folha='pergunta'] .request { padding: 0; border: 0; background: none; animation: none; box-shadow: none; }
@@ -124,7 +128,7 @@
 .folha-familia[open] { display: flex; flex-direction: column; animation: folha-sobe var(--cb-normal) var(--cb-ease-saida); }
 .folha-familia::backdrop { background: rgba(8, 9, 23, 0.55); }
 @keyframes folha-sobe { from { transform: translateY(24px); opacity: 0; } }
-.folha-familia .sheet-grip { flex: none; align-self: center; margin-bottom: -10px; }
+.folha-familia .sheet-grip { position: static; flex: none; align-self: center; margin: 0 auto -6px; }
 .ff-cabeca { flex: none; display: flex; align-items: center; gap: var(--cb-esp-3); padding: 0 18px var(--cb-esp-3); touch-action: none; }
 .ff-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ff-titulo { margin: 0; font: 500 19px / 1.25 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }

@@ -13,9 +13,9 @@ import { createDetailActions } from './session-actions.js';
 
 const REFRESH_AFTER_DECISION_MS = 1500;
 const REQUEST_COPY = Object.freeze({
-  permission: { allow: 'Permitir', deny: 'Negar', done: '✓ Permitido. O Claude segue.' },
-  plan: { allow: 'Aprovar plano', deny: 'Recusar', done: '✓ Plano aprovado.' },
-  question: { allow: 'Responder', deny: 'Dispensar', done: '✓ Resposta enviada.' },
+  permission: { allow: 'Permitir', deny: 'Negar', done: '✓ Permitido. O Claude segue.', mac: 'O pedido também está aberto no Mac. Vale a primeira resposta.' },
+  plan: { allow: 'Aprovar plano', deny: 'Recusar', done: '✓ Plano aprovado.', mac: 'O plano também está aberto no Mac. Vale a primeira resposta.' },
+  question: { allow: 'Responder', deny: 'Dispensar', done: '✓ Resposta enviada.', mac: 'A pergunta também está aberta no Mac. Vale a primeira resposta.' },
 });
 
 const $ = (id) => document.getElementById(id);
@@ -283,7 +283,7 @@ export function createDetail({
     $('req-questions').replaceChildren(...(request.questions ?? []).map(renderQuestion));
     $('req-allow').textContent = copy.allow;
     $('req-deny').textContent = copy.deny;
-    $('req-feedback').textContent = 'O pedido também está aberto no Mac. Vale a primeira resposta.';
+    $('req-feedback').textContent = copy.mac;
     $('req-deny').disabled = false;
     syncAllowButton();
   }
