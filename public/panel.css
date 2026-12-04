@@ -5,7 +5,7 @@
 
 /* Tela larga: a página abre espaço para o painel em vez de ficar coberta por ele. */
 @media (min-width: 900px) {
-  body[data-sheet] :is(main, .usage, .offline) { margin-right: var(--sheet); }
+  body[data-sheet] :is(main, .offline) { margin-right: var(--sheet); }
 }
 /* Janelas de Nova sessão, Ajustes e Arquivadas: a mesma moldura (classe .picker, de quando havia o seletor de estilo). */
 .picker {

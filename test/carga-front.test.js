@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alturaDaBarra, bytes, ha, memNota, ordemFixa, pontos, subtitulo, textoDoMedidor, vezes } from '../public/carga-format.js';
+import { alturaDaBarra, bytes, ha, medidorDe, memNota, ordemFixa, pontos, subtitulo, textoDoMedidor, vezes } from '../public/carga-format.js';
 
 const medidas = {
   cpu: { ratio: 3.78, cores: 8, load: [30.2, 17.2, 9.5], nivel: 'critica' },
@@ -57,4 +57,30 @@ test('gráfico da última hora: pontos dentro do quadro e a linha do limite de a
   assert.deepEqual(xs, [0, 80, 160]);
   assert.ok(limite > 0 && limite < 28);
   assert.deepEqual(pontos([[0, 1, 50]], 1, { now }), { linha: '', limite: null }, 'um ponto só não vira linha');
+});
+
+const mac = { id: 'mac', nome: 'Mac', tipo: 'mac', nivel: 'normal', puxou: 'cpu', medidas: { ...medidas, cpu: { ...medidas.cpu, ratio: 0.6, nivel: 'normal' } } };
+const semLeitura = { id: 'vps-openclaw', nome: 'vps-openclaw', tipo: 'linux', nivel: 'sem-leitura', puxou: null, medidas: null };
+
+test('medidor: sem leitura pesa como alta, não passa por tranquila', () => {
+  const m = medidorDe({ maquinas: [mac, semLeitura], pior: { id: 'vps-openclaw', nivel: 'sem-leitura' } });
+  assert.equal(m.nivel, 'sem-leitura');
+  assert.equal(m.quieto, false, 'aparece o nome e o "?" ao lado das barras');
+  assert.deepEqual([m.nome, m.texto], ['vps-openclaw', '?']);
+  assert.equal(m.rotulo, 'Carga das máquinas: vps-openclaw sem leitura');
+  assert.equal(m.titulo, 'Mac: normal\nvps-openclaw: sem leitura');
+  assert.deepEqual(m.barras.map((b) => [b.nivel, b.altura]), [['normal', 6], ['sem-leitura', 16]]);
+});
+
+test('medidor: tudo normal fica quieto, só as barras', () => {
+  const m = medidorDe({ maquinas: [mac], pior: { id: 'mac', nivel: 'normal' } });
+  assert.equal(m.quieto, true);
+  assert.equal(m.rotulo, 'Carga das máquinas: tudo normal');
+  assert.equal(medidorDe({ maquinas: [] }), null, 'sem Máquina não há medidor');
+});
+
+test('medidor: mostra a pior que o servidor escolheu (a alta de verdade ganha da sem leitura)', () => {
+  const vps = { id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', nivel: 'alta', puxou: 'disco', medidas };
+  const m = medidorDe({ maquinas: [mac, semLeitura, vps], pior: { id: 'vps-dev', nivel: 'alta' } });
+  assert.deepEqual([m.nivel, m.nome, m.texto], ['alta', 'vps-dev', 'disco 13 GB']);
 });
