@@ -14,6 +14,7 @@
     "install-mac": "node scripts/install.js",
     "uninstall-mac": "node scripts/uninstall.js",
     "install-vps": "node scripts/vps.js install",
-    "uninstall-vps": "node scripts/vps.js uninstall"
+    "uninstall-vps": "node scripts/vps.js uninstall",
+    "maquina": "node scripts/maquina.js"
   }
 }

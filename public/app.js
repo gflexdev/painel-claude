@@ -10,6 +10,7 @@ import { createGridView } from './grid-view.js';
 import { visibleSessions } from './groups.js';
 import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
+import { createCarga } from './carga.js';
 import { createPushSettings } from './push-settings.js';
 import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
@@ -95,6 +96,8 @@ const tiles = createTiles({
 const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChange: () => render() });
 const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
 $('settings-button').addEventListener('click', () => settings.open(snapshot.features));
+/** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
+const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */
 const pushSettings = createPushSettings({ api, root: $('settings-push') });
 $('settings-button').addEventListener('click', () => pushSettings.refresh());
@@ -180,6 +183,7 @@ function openFromHash() {
 
 function connect() {
   ui.link.dataset.state = 'connecting';
+  carga.start();
   const stream = new EventSource(api.streamUrl());
   stream.addEventListener('snapshot', (event) => {
     const incoming = JSON.parse(event.data);

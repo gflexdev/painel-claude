@@ -1,4 +1,4 @@
-// Janela de Ajustes (botão ⚙): três chaves, todas desligadas por padrão. Só o próprio Mac muda; nos outros
+// Janela de Ajustes (botão ⚙): quatro chaves, todas desligadas por padrão. Só o próprio Mac muda; nos outros
 // aparelhos a janela mostra como está, sem deixar mexer ("Para mudar, abra o painel no Mac.").
 import { el } from './format.js';
 
@@ -11,6 +11,11 @@ export const SETTINGS = Object.freeze([
     key: 'closeRemove',
     title: 'Fechar e apagar sessões',
     hint: 'Só sessões em segundo plano (abertas pelo painel ou com claude --bg). Apagar remove também o worktree e pede um segundo toque.',
+  },
+  {
+    key: 'machines',
+    title: 'Agir nas máquinas',
+    hint: 'Limpar disco, encerrar processo no Mac e reiniciar container nas VPSs. Ver a Carga continua livre.',
   },
 ]);
 
