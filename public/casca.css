@@ -221,7 +221,7 @@ html, body {
 .topbar .top-btn:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
 .topbar .top-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-/* #54: o medidor da Carga entra no visual novo aqui; a casca só guarda o lugar. */
+/* Lugar do medidor da Carga (o visual dele está em carga.css); some quando não há Máquina. */
 .topo-carga { display: flex; align-items: center; }
 .topo-carga:not(:has(.carga-btn:not([hidden]))) { display: none; }
 

@@ -38,6 +38,27 @@ export function alturaDaBarra(maquina) {
   return Math.round(4 + (Math.min(ratio, 1.5) / 1.5) * 4);
 }
 
+/**
+ * O que o medidor do topo mostra, a partir de `GET /api/carga`: a pior Máquina (quem escolhe é o servidor; sem
+ * leitura pesa como alta, mas uma alta de verdade ganha dela) e uma barra por Máquina. Só "normal" fica quieto
+ * (só as barras); sem leitura, alta e crítica mostram o nome e o número ao lado. Sem Máquina, null.
+ */
+export function medidorDe(resumo) {
+  const maquinas = resumo?.maquinas ?? [];
+  if (!maquinas.length) return null;
+  const pior = maquinas.find((m) => m.id === resumo.pior?.id) ?? maquinas[0];
+  const quieto = pior.nivel === 'normal';
+  return {
+    nivel: pior.nivel,
+    quieto,
+    nome: pior.nome,
+    texto: textoDoMedidor(pior),
+    rotulo: quieto ? 'Carga das máquinas: tudo normal' : `Carga das máquinas: ${pior.nome} ${NIVEL_PALAVRA[pior.nivel]}`,
+    titulo: maquinas.map((m) => `${m.nome}: ${NIVEL_PALAVRA[m.nivel]}`).join('\n'),
+    barras: maquinas.map((m) => ({ id: m.id, nivel: m.nivel, altura: alturaDaBarra(m) })),
+  };
+}
+
 /** "há 4 s", "há 3 min". */
 export function ha(at, now) {
   if (!at) return 'nunca';

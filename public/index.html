@@ -252,12 +252,14 @@
   </dialog>
 
   <dialog id="carga" class="carga" aria-labelledby="carga-title">
-    <span class="carga-seta" aria-hidden="true"></span>
     <header class="carga-head">
       <span class="sheet-grip" aria-hidden="true"></span>
-      <h2 id="carga-title">Carga das máquinas</h2>
+      <span id="carga-barras" class="carga-bars" aria-hidden="true"></span>
+      <h2 id="carga-title">Carga das Máquinas</h2>
       <span id="carga-when" class="carga-when"></span>
-      <button id="carga-close" class="close" type="button" aria-label="Fechar">✕</button>
+      <button id="carga-close" class="carga-fechar" type="button" aria-label="Fechar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </header>
     <p id="carga-feedback" class="carga-feedback" role="status"></p>
     <div id="carga-body" class="carga-body"></div>
