@@ -146,7 +146,7 @@ celular.addEventListener('change', () => {
   barra.marcar(visao);
   render();
 });
-const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
+const topbar = createTopbar({ api, onChange: () => render(), openDetail: openSession, onLaunch: () => launcher.open() });
 /** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
 const comando = createComando({
   api,
@@ -224,7 +224,10 @@ function render() {
   renderCounters();
 }
 
-/** O que ocupa o palco quando não há sessão para mostrar (vazio.js). */
+/**
+ * O que ocupa o palco quando não há sessão para mostrar (vazio.js). Vai no render (as Sessões mudaram) e no tick
+ * (o texto sem conexão conta os segundos até a próxima tentativa).
+ */
 function renderPalco() {
   const contexto = {
     agora: Date.now(),
@@ -401,7 +404,10 @@ ui.tokenForm.addEventListener('submit', (event) => {
  * É um módulo (importa aviso.js e a tabela de aparência); navegador sem service worker em módulo segue como página.
  */
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch(() => { /* sem service worker: segue como página */ });
+  // Sem service worker o app segue como página, mas a falha fica no console (sem ela, os Avisos param calados).
+  navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch((error) => {
+    console.error('[painel] o service worker não registrou:', error);
+  });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão.
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data?.type === 'open-hash' && sessionFromHash(event.data.hash)) location.hash = event.data.hash;
@@ -410,14 +416,16 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 
 /**
  * O painel lateral e o modal da Carga começam abaixo do topo de vidro. O topo fica preso a uma margem do alto e
- * muda de altura (contadores quebram de linha), então a medida é onde ele termina na tela.
+ * muda de altura (contadores quebram de linha), então a medida é onde ele termina na tela. Um observador só: o
+ * topo muda de tamanho (contadores) e a página muda de largura (a margem do alto muda com a tela).
  */
 const topbarEl = document.querySelector('.topbar');
 const medirTopo = () => {
   document.documentElement.style.setProperty('--topbar-h', `${Math.round(topbarEl.getBoundingClientRect().bottom)}px`);
 };
-new ResizeObserver(medirTopo).observe(topbarEl);
-window.addEventListener('resize', medirTopo);
+const observaTopo = new ResizeObserver(medirTopo);
+observaTopo.observe(topbarEl);
+observaTopo.observe(document.documentElement);
 
 /** Cabem mais (ou menos) colunas: os quadros precisam de outra largura. */
 new ResizeObserver(() => {
