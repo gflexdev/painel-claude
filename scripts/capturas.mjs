@@ -185,9 +185,9 @@ const openFamily = async (page) => {
   await sleep(600);
   await page.evaluate(() => window.scrollTo(0, 0));
 };
-await shot('painel-familia-aberta.png', { width: 1280, height: 1000, scale: 1.5, view: 'grade', action: openFamily });
+await shot('painel-familia-aberta.png', { width: 1280, height: 1000, scale: 1.5, view: 'quadros', action: openFamily });
 await shot('celular-familia-fechada.png', { width: 390, height: 844, scale: 2 });
-await shot('celular-familia-aberta.png', { width: 390, height: 844, scale: 2, view: 'grade', action: async (page) => {
+await shot('celular-familia-aberta.png', { width: 390, height: 844, scale: 2, view: 'quadros', action: async (page) => {
   await page.click('.tile[data-family]');
   await sleep(600);
   await page.evaluate(() => document.querySelector('.family-open')?.scrollIntoView({ block: 'center' }));

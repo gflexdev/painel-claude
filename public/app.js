@@ -6,6 +6,7 @@ import { createDetail } from './detail.js';
 import { renderUsage } from './usage-bar.js';
 import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
+import { createAgora } from './agora-view.js';
 import { visibleSessions } from './groups.js';
 import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
@@ -27,6 +28,7 @@ const TICK_MS = 1000;
 const $ = (id) => document.getElementById(id);
 const ui = {
   grid: $('grid'),
+  agora: $('agora'),
   ruler: $('grid-ruler'),
   orbit: $('orbit'),
   empty: $('empty'),
@@ -79,9 +81,10 @@ const detail = createDetail({
   sessions: () => snapshot.sessions,
   features: () => snapshot.features ?? {},
   launcher,
-  // Marca na grade (e no mapa) a sessão aberta no painel lateral.
+  // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
     tiles.select(id);
+    agora.marcar(id);
     orbit?.select(id);
   },
 });
@@ -95,6 +98,7 @@ const tiles = createTiles({
   },
 });
 const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChange: () => render() });
+const agora = createAgora({ raiz: ui.agora, serverNow, aoAbrir: openSession });
 /** Visão escolhida no menu; vale por aparelho (a chave é a do antigo modo de ver: a Grade guardada vira Agora). */
 const VISAO_KEY = 'painel-claude-modo';
 const menu = createMenu({
@@ -140,9 +144,14 @@ function renderMap() {
   orbit.select(detail.openId());
 }
 
-function renderGrid(grouped) {
-  gridView.render(shown, { grouped });
+function renderGrid() {
+  gridView.render(shown);
   tiles.select(detail.openId());
+}
+
+function renderAgora() {
+  agora.desenhar(shown);
+  agora.marcar(detail.openId());
 }
 
 /**
@@ -151,8 +160,8 @@ function renderGrid(grouped) {
  * index.html, a entrada aqui com o mesmo nome e troque o `tela` da visão em navegacao.js.
  */
 const TELAS = {
-  quadros: { raiz: ui.grid, desenhar: () => renderGrid(true) },
-  grade: { raiz: ui.grid, desenhar: () => renderGrid(false) },
+  quadros: { raiz: ui.grid, desenhar: renderGrid },
+  agora: { raiz: ui.agora, desenhar: renderAgora },
   mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
 };
 
@@ -239,6 +248,7 @@ function tick() {
     tile.time.textContent = elapsed(session.since, serverNow());
     if (session.stale) tile.detail.textContent = `sem sinal há ${elapsed(session.lastEventAt, serverNow())}`;
   });
+  agora.atualizarTempos();
   renderOffline();
 }
 
