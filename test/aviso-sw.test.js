@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { avisoNotification } from '../public/aviso.js';
+
+const PUBLIC = join(import.meta.dirname, '..', 'public');
+const ler = (nome) => readFileSync(join(PUBLIC, nome), 'utf8');
+
+test('o Aviso de terminou: o mesmo texto de antes, o Clawd que comemora, o CB na barra e a arte ao expandir', () => {
+  const aviso = { status: 'done', name: 'Deploy do site', project: 'site', machine: 'vps-dev', sessionId: 's-1' };
+  assert.deepEqual(avisoNotification(aviso), {
+    title: 'Terminou · Deploy do site',
+    body: 'site · vps-dev',
+    tag: 'sessao-s-1',
+    url: '/#sessao=s-1',
+    icon: '/pesados/avisos/terminou.png',
+    badge: '/pesados/avisos/badge-cb.png',
+    image: '/pesados/situacoes/terminou.jpg',
+  });
+});
+
+test('cada Situação do payload escolhe o próprio ícone e a própria arte', () => {
+  const de = (status) => avisoNotification({ status, name: 'x', sessionId: 's1' });
+  assert.equal(de('waiting').icon, '/pesados/avisos/esperando.png');
+  assert.equal(de('waiting').title, 'Esperando você · x');
+  assert.equal(de('error').image, '/pesados/situacoes/erro.jpg');
+  assert.equal(de('background').icon, '/pesados/avisos/rodando.png');
+  assert.equal(de('background').title, 'Só comandos em segundo plano · x');
+});
+
+test('o Aviso de teste e um payload estranho levam o ícone do app e o CB, sem arte', () => {
+  assert.deepEqual(avisoNotification({ status: 'test' }), {
+    title: 'Aviso de teste',
+    body: 'Os Avisos do painel chegam neste aparelho.',
+    tag: 'painel-teste',
+    url: '/',
+    icon: '/icon-192.png',
+    badge: '/pesados/avisos/badge-cb.png',
+  });
+  const estranho = avisoNotification({ status: 'outro', sessionId: '../../x' });
+  assert.equal(estranho.title, 'Aviso');
+  assert.equal(estranho.tag, 'painel-aviso');
+  assert.equal(estranho.url, '/');
+  assert.equal(estranho.icon, '/icon-192.png');
+  assert.equal('image' in estranho, false);
+});
+
+test('o service worker monta o Aviso pelo módulo e é registrado como módulo', () => {
+  const sw = ler('sw.js');
+  assert.match(sw, /^import \{ avisoNotification \} from '\.\/aviso\.js';$/m);
+  assert.doesNotMatch(sw, /badge: '\/icon-192\.png'/, 'o badge não é mais o ícone colorido do app');
+  assert.match(ler('app.js'), /navigator\.serviceWorker\.register\('\/sw\.js', \{ type: 'module' \}\)/);
+});
