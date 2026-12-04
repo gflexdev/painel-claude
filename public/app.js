@@ -121,8 +121,8 @@ const barra = createBarra({
   inicial: menu.atual(),
   aoEscolher: escolherVisao,
   aoNova: () => launcher.open(),
-  // Este aparelho: abre a janela dos Ajustes pelo mesmo botão do menu (o #53 a divide em Ajustes e Este aparelho).
-  aoAparelho: () => $('settings-button').click(),
+  // Este aparelho: a mesma janela do ⚙ do menu (fora do Mac ela já abre como Este aparelho, #53).
+  aoAparelho: () => abrirAjustes(),
 });
 // A janela estreitou até virar celular: os Quadros não estão na barra, então a Agora entra (sem mudar a guardada).
 celular.addEventListener('change', () => {
@@ -134,14 +134,18 @@ celular.addEventListener('change', () => {
   render();
 });
 const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
-$('settings-button').addEventListener('click', () => settings.open(snapshot.features));
 /** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
 const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */
 const pushSettings = createPushSettings({ api, root: $('settings-push') });
-$('settings-button').addEventListener('click', () => pushSettings.refresh());
 const pairSettings = createPairSettings({ api, root: $('settings-pair'), dialog: $('settings') });
-$('settings-button').addEventListener('click', () => pairSettings.refresh());
+/** Ajustes no Mac, Este aparelho fora dele: pelo ⚙ do menu ou pela barra de baixo do celular. */
+function abrirAjustes() {
+  settings.open(snapshot.features);
+  pushSettings.refresh();
+  pairSettings.refresh();
+}
+$('settings-button').addEventListener('click', abrirAjustes);
 
 function renderMap() {
   orbit ??= createOrbit({
