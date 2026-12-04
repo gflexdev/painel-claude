@@ -1,0 +1,123 @@
+/*
+ * Cartão "Uso do plano" no menu de vidro (#55, quadro "Web · Quadros"): janelas de 5 h e da semana com o risco do
+ * ritmo, o limite por modelo e o aviso em âmbar quando ele está sem dado novo. Só tokens de tokens.css.
+ * Três formas, as da casca: cartão inteiro, trilho (≤1100 px, só os números) e faixa sob o menu deitado (≤720 px).
+ * Os seletores começam por .menu para valer sobre casca.css, que carrega depois.
+ */
+
+.menu .uso {
+  --uso-aviso: var(--cb-carga-alta);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-3);
+  padding: var(--cb-esp-4);
+  border: 1px solid var(--cb-linha);
+  border-radius: var(--cb-raio-g);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 40%, transparent);
+  font-size: var(--cb-letra);
+}
+.menu .uso[hidden] { display: none; }
+
+.uso-titulo, .uso-subtitulo { margin: 0; font: 400 var(--cb-letra) / 1.2 var(--cb-fonte-texto); color: var(--cb-tinta-apagada); }
+.uso-janelas, .uso-modelos-lista { display: flex; flex-direction: column; gap: var(--cb-esp-3); margin: 0; padding: 0; list-style: none; }
+
+/* Tom de cada janela: folga azul, no ritmo verde, apertado coral, quieto (começo, zerou, sem reset) apagado. */
+.uso-janela { --c: var(--cb-tinta-apagada); --c-texto: var(--cb-tinta-suave); display: flex; flex-direction: column; gap: 6px; }
+.uso-janela[data-tom='folga'] { --c: var(--cb-terminou); --c-texto: var(--cb-terminou-texto); }
+.uso-janela[data-tom='no-ritmo'] { --c: var(--cb-parada); --c-texto: var(--cb-parada-texto); }
+.uso-janela[data-tom='apertado'] { --c: var(--cb-esperando); --c-texto: var(--cb-esperando-texto); }
+
+.uso-linha { display: flex; align-items: baseline; justify-content: space-between; gap: var(--cb-esp-2); }
+.uso-nome { color: var(--cb-tinta-suave); }
+.uso-nome-curto { display: none; }
+.uso-pct { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c-texto, var(--cb-tinta)); }
+
+.uso-barra { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--cb-linha); }
+.uso-cheio {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--usado);
+  border-radius: inherit;
+  background: var(--c, var(--cb-tinta-suave));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c, var(--cb-tinta-suave)) 70%, transparent);
+  transition: width var(--cb-normal) var(--cb-ease-saida);
+}
+/* Risco do ritmo ideal: onde o uso estaria agora para fechar em 100% no reset. */
+.uso-ritmo { position: absolute; top: -3px; left: var(--ideal); width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--cb-tinta); }
+
+.uso-nota, .uso-atualizado { margin: 0; font-size: var(--cb-letra-p); line-height: 1.4; color: var(--cb-tinta-apagada); }
+
+/* Limite por modelo: mesmo desenho, mais baixo; a barra fica na cor do texto. */
+.uso-modelos { display: flex; flex-direction: column; gap: var(--cb-esp-2); padding-top: var(--cb-esp-3); border-top: 1px solid var(--cb-linha); }
+.uso-modelo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px var(--cb-esp-2); }
+.uso-modelo .uso-barra { grid-column: 1 / -1; height: 4px; }
+.uso-modelo-nome { overflow: hidden; color: var(--cb-tinta-suave); text-overflow: ellipsis; white-space: nowrap; }
+
+/* Sem dado novo do limite por modelo (PR #22): âmbar, com desde quando e o motivo. O número velho já saiu. */
+.uso-aviso {
+  display: flex;
+  gap: var(--cb-esp-2);
+  margin: 0;
+  padding: var(--cb-esp-2) 10px;
+  border: 1px solid color-mix(in srgb, var(--uso-aviso) 35%, transparent);
+  border-radius: var(--cb-raio-p);
+  background: color-mix(in srgb, var(--uso-aviso) 8%, transparent);
+  font-size: var(--cb-letra-p);
+  line-height: 1.4;
+  color: var(--cb-rodando-texto);
+  overflow-wrap: anywhere;
+}
+.uso-aviso code { font: var(--cb-letra-mini) / 1 var(--cb-fonte-codigo); color: var(--cb-tinta); }
+.uso-aviso::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 0.45em;
+  border-radius: 50%;
+  background: var(--uso-aviso);
+  box-shadow: 0 0 6px var(--uso-aviso);
+}
+
+/* ---------- trilho: só os números, cada janela pelo nome curto ---------- */
+@media (max-width: 1100px) and (min-width: 721px) {
+  .menu .uso { gap: 10px; margin-right: 10px; padding: 10px 6px; border-radius: var(--cb-raio-m); font-size: var(--cb-letra-p); }
+  .uso-titulo, .uso-subtitulo, .uso-nome-longo, .uso .uso-nota, .uso-atualizado, .uso-aviso {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .uso-nome-curto { display: inline; }
+  .uso-linha { flex-direction: column; align-items: center; gap: 2px; }
+  .uso-modelos { padding-top: 10px; }
+  .uso-modelo { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; }
+  /* O aviso vira um ponto âmbar no alto do cartão; o texto segue para o leitor de tela. */
+  .menu .uso:has(.uso-aviso) { position: relative; border-color: color-mix(in srgb, var(--uso-aviso) 45%, transparent); }
+  .menu .uso:has(.uso-aviso)::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--uso-aviso);
+    box-shadow: 0 0 6px var(--uso-aviso);
+  }
+}
+
+/* ---------- menu deitado no alto: o cartão desce para uma faixa larga sob ele ---------- */
+@media (max-width: 720px) {
+  .menu:has(.uso:not([hidden])) { flex-wrap: wrap; }
+  .menu .uso { order: 9; flex: 1 0 100%; margin: 0 0 4px; padding: 10px var(--cb-esp-3); border-radius: var(--cb-raio-m); }
+  .uso-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .uso-janelas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px var(--cb-esp-4); }
+  /* Só a nota que pede ação fica à vista: a de quem vai acabar antes do reset. */
+  .uso-janela:not([data-tom='apertado']) .uso-nota, .uso-modelos > .uso-nota, .uso-atualizado { display: none; }
+  .uso-modelos { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 6px var(--cb-esp-3); padding-top: var(--cb-esp-2); }
+  .uso-modelos-lista { flex-direction: row; flex-wrap: wrap; gap: 6px var(--cb-esp-3); }
+  .uso-modelo { display: flex; gap: 6px; }
+  .uso-modelo .uso-barra { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uso-cheio { transition: none; }
+}

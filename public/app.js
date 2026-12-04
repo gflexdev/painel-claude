@@ -3,7 +3,7 @@
 import { ligarClawd } from './clawd-estrelas.js';
 import { accessLoginNeeded, createApi, readToken, saveToken } from './api.js';
 import { createDetail } from './detail.js';
-import { renderUsage } from './usage-bar.js';
+import { renderUso } from './uso-cartao.js';
 import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
 import { visibleSessions } from './groups.js';
@@ -35,7 +35,7 @@ const ui = {
   titulo: $('visao-titulo'),
   contadores: $('contadores'),
   offline: $('offline'),
-  usage: $('usage'),
+  uso: $('menu-uso'),
   offlineText: $('offline-text'),
   tokenForm: $('token-form'),
   tokenInput: $('token-input'),
@@ -217,7 +217,7 @@ function renderFooter() {
 
 function tick() {
   renderFooter();
-  renderUsage(ui.usage, snapshot.usage, serverNow());
+  renderUso(ui.uso, snapshot.usage, serverNow());
   shown.forEach((session) => {
     const tile = tiles.get(session.id);
     if (!tile) return;
