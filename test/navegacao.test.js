@@ -47,12 +47,17 @@ test('a gota escorre até o item sob o ponteiro ou em foco e volta à visão abe
 
 test('rodapé do menu: a conexão com o Mac e a hora', () => {
   const agora = new Date(2026, 11, 4, 14, 32, 50).getTime();
-  assert.equal(rodapeDoMenu({ conexao: 'online', agora }), 'Mac conectado, 14:32');
-  assert.equal(rodapeDoMenu({ conexao: 'offline', agora }), 'Mac sem resposta, 14:32');
-  assert.equal(rodapeDoMenu({ conexao: 'connecting', agora }), 'Conectando ao Mac, 14:32');
-  assert.equal(rodapeDoMenu({ conexao: 'access', agora }), 'Entrada no Access venceu, 14:32');
-  assert.equal(rodapeDoMenu({ conexao: 'token', agora }), 'Token recusado, 14:32');
-  assert.equal(rodapeDoMenu({ conexao: 'online', agora: new Date(2026, 0, 2, 7, 5).getTime() }), 'Mac conectado, 07:05');
+  const lido = (conexao, quando = agora) => {
+    const rodape = rodapeDoMenu({ conexao, agora: quando });
+    return `${rodape.conexao}, ${rodape.hora}`;
+  };
+  assert.equal(lido('online'), 'Mac conectado, 14:32');
+  assert.equal(lido('offline'), 'Mac sem resposta, 14:32');
+  assert.equal(lido('connecting'), 'Conectando ao Mac, 14:32');
+  assert.equal(lido('access'), 'Entrada no Access venceu, 14:32');
+  assert.equal(lido('token'), 'Token recusado, 14:32');
+  assert.equal(lido('sem-token'), 'Falta o token, 14:32');
+  assert.equal(lido('online', new Date(2026, 0, 2, 7, 5).getTime()), 'Mac conectado, 07:05');
 });
 
 test('com movimento reduzido a gota não escorre: fica parada na visão aberta', () => {

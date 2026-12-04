@@ -49,15 +49,21 @@ const CONEXAO = Object.freeze({
   connecting: 'Conectando ao Mac',
   access: 'Entrada no Access venceu',
   token: 'Token recusado',
+  'sem-token': 'Falta o token',
 });
 
 const doisDigitos = (n) => String(n).padStart(2, '0');
 
-/** Rodapé do menu: como está a conexão com o Mac e a hora (do Mac), para saber de quando é o que se vê. */
+/**
+ * Rodapé do menu: como está a conexão com o Mac e a hora (do Mac), para saber de quando é o que se vê.
+ * Separados porque o menu estreito (trilho) só tem lugar para a hora; a conexão fica no ponto e no title.
+ */
 export function rodapeDoMenu({ conexao, agora }) {
   const data = new Date(agora);
-  const hora = `${doisDigitos(data.getHours())}:${doisDigitos(data.getMinutes())}`;
-  return `${CONEXAO[conexao] ?? CONEXAO.connecting}, ${hora}`;
+  return {
+    conexao: CONEXAO[conexao] ?? CONEXAO.connecting,
+    hora: `${doisDigitos(data.getHours())}:${doisDigitos(data.getMinutes())}`,
+  };
 }
 
 /** Quanto cada tecla anda no menu (de pé usa ↑↓, deitado na tela estreita usa ←→). */

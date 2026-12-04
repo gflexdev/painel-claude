@@ -39,62 +39,7 @@ html, body {
   overscroll-behavior: none;
 }
 
-/* ---------- barra do topo ---------- */
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 14px clamp(16px, 2vw, 28px);
-  border-bottom: 1px solid var(--line);
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: rgba(14, 15, 18, 0.92);
-  backdrop-filter: blur(6px);
-}
-
-.brand { display: flex; align-items: center; gap: 10px; }
-/* CB de poeira (marca.js): 12×11 células; o brilho de cada quadradinho vem do drop-shadow. */
-.brand-mark {
-  display: block;
-  flex: none;
-  width: 34px;
-  height: 31px;
-  filter: drop-shadow(0 0 2px rgba(240, 132, 76, 0.45));
-}
-.brand-mark svg { display: block; width: 100%; height: 100%; }
-.brand h1 {
-  margin: 0;
-  font: 500 20px/1 var(--font-display);
-  letter-spacing: -0.02em;
-}
-
-.counters {
-  display: flex;
-  gap: 18px;
-  margin: 0 auto 0 12px;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  color: var(--ink-dim);
-}
-.counter b {
-  font: 700 22px/1 var(--font-display);
-  margin-right: 4px;
-  color: var(--c);
-  vertical-align: -2px;
-}
-.counter[data-status='waiting'] { --c: var(--waiting); }
-.counter[data-status='working'] { --c: var(--working); }
-.counter[data-status='idle'] { --c: var(--idle); }
-.counter[data-status='unseen'] { --c: var(--unseen); }
-.counter[data-zero] b { color: var(--ink-faint); }
-
-.clock-wrap { display: flex; align-items: center; gap: 12px; }
-.clock { font: 600 22px/1 var(--font-mono); letter-spacing: 0.04em; }
-.link { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-faint); }
-.link[data-state='online'] { background: var(--idle); box-shadow: 0 0 10px var(--idle); }
-.link[data-state='offline'] { background: var(--waiting); animation: blink 1s steps(2) infinite; }
+/* A barra do topo, a marca, os contadores e o relógio moraram aqui; agora são da casca (casca.css). */
 
 /* ---------- grade de sessões ---------- */
 main { padding: clamp(14px, 2vw, 24px); }
