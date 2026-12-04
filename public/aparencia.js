@@ -74,6 +74,10 @@ export const urgenciaDe = (sessao) => ORDEM_DE_URGENCIA.indexOf(situacaoDe(sessa
 /** Para o sort: mais urgente primeiro; empate mantém a ordem de antes. */
 export const compararUrgencia = (a, b) => urgenciaDe(a) - urgenciaDe(b);
 
+/** A Sessão que precisa do dono primeiro (no empate, a que veio antes); null sem Sessão. */
+export const maisUrgente = (sessoes) =>
+  sessoes.reduce((melhor, sessao) => (melhor && compararUrgencia(melhor, sessao) <= 0 ? melhor : sessao), null);
+
 /**
  * Só Sessão tem Clawd. Um Subagente (os itens de `session.subagents`, que trazem o `type` do agente) é um
  * ajudante dentro da Sessão: aparece como texto ou etapa dela, nunca com Clawd próprio.

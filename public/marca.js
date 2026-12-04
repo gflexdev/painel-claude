@@ -1,5 +1,5 @@
 // Marca do Clawdboard: o CB de poeira, feito em código (quadro "Logo" do canvas).
-// É a marca do produto e nunca representa uma Sessão: quem representa a Sessão é sempre o Clawd (clawd.js).
+// É a marca do produto e nunca representa uma Sessão: quem representa a Sessão é sempre o Clawd (clawd-estrelas.js).
 // Módulo puro, sem DOM: devolve o SVG em texto, animado (menu) ou parado (aba, favicon, Sobre, ícones do app).
 
 export const NOME = 'Clawdboard';
