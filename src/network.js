@@ -1,5 +1,11 @@
-/** Cabeçalhos que um proxy (como o `tailscale serve`) acrescenta: com eles, o pedido não veio direto da máquina. */
-export const PROXY_HEADERS = Object.freeze(['x-forwarded-for', 'forwarded', 'tailscale-user-login', 'x-forwarded-proto']);
+/**
+ * Cabeçalhos que um proxy (o `tailscale serve`, o Túnel da Cloudflare) acrescenta: com eles, o pedido não veio
+ * direto da máquina.
+ */
+export const PROXY_HEADERS = Object.freeze([
+  'x-forwarded-for', 'forwarded', 'tailscale-user-login', 'x-forwarded-proto',
+  'cf-connecting-ip', 'cf-ray', 'cf-access-jwt-assertion',
+]);
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 /** Faixas que o Tailscale usa para os aparelhos da tailnet: 100.64.0.0/10 e fd7a:115c:a1e0::/48. */
 const TAILNET_V4 = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/;

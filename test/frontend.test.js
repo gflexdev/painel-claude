@@ -58,3 +58,9 @@ test('placeOf: projeto e a pasta só quando ela é outra (worktree), sem o camin
   assert.equal(placeOf({ cwd: '/srv/api' }), 'api');
   assert.equal(placeOf({}), '');
 });
+
+test('o manifesto vai com cookie: atrás do Access, sem ele vem a página de login e o celular não instala', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<link rel="manifest" href="manifest\.webmanifest" crossorigin="use-credentials">/);
+});
