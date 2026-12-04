@@ -1,5 +1,5 @@
 // Gera os ícones do app (PWA, Apple e favicon) a partir do CB de poeira (public/marca.js), os dos Avisos (o Clawd
-// de cada Situação e o CB em branco da barra do Android) e o do app do Mac, sem dependências.
+// de cada Situação e o CB em branco da barra do Android), o do app do Mac e o do relógio, sem dependências.
 // Uso: node scripts/gerar-icones.js (no Mac também grava widget-mac/App/AppIcon.icns, com o iconutil)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
  * Quantas células da grade do CB cabem no lado do ícone. No maskable o Android recorta o ícone em círculo e só
  * garante os 80% do centro, então o CB fica menor; no favicon e no badge não há recorte e ele ocupa mais.
  */
-const ENQUADRAMENTOS = Object.freeze({ maskable: 18, favicon: 12, badge: 12, mac: 16 });
+const ENQUADRAMENTOS = Object.freeze({ maskable: 18, favicon: 12, badge: 12, mac: 16, relogio: 14 });
 const RAIO_DO_CANTO = 0.18;
 const FUNDO_DO_FAVICON = '#0E1024';
 const BRANCO = Object.freeze([255, 255, 255]);
@@ -93,6 +93,24 @@ export function pixelMac(x, y, size) {
 /** PNG RGBA do ícone do app do Mac. */
 export const renderPngMac = (size) => pngDe(size, (x, y) => pixelMac(x, y, size), { alfa: true });
 
+/**
+ * O ícone do app no relógio (Forerunner 165 e 165 Music): 54 px, o launcherIcon do compiler.json dos dois no SDK.
+ * O menu do relógio é preto (AMOLED), então o fundo é transparente; 14 células no lado põem as pontas do CB dentro
+ * do círculo inscrito, caso o menu recorte o ícone em círculo.
+ */
+export const LADO_DO_ICONE_DO_RELOGIO = 54;
+export const ICONE_DO_RELOGIO = 'relogio/resources/drawables/launcher_icon.png';
+
+/** Cor do pixel (x, y) do ícone do relógio, em RGBA: o CB, e transparente em volta. */
+export function pixelRelogio(x, y, size) {
+  const marca = marcaNoPonto(x, y, size, 'relogio');
+  return marca ? [...rgb(marca), 255] : [0, 0, 0, 0];
+}
+
+/** PNG RGBA do ícone do relógio. */
+export const renderPngRelogio = (size = LADO_DO_ICONE_DO_RELOGIO) =>
+  pngDe(size, (x, y) => pixelRelogio(x, y, size), { alfa: true });
+
 /** Os tamanhos de um .iconset do macOS (cada um em 1x e 2x). */
 const ICONSET = Object.freeze([16, 32, 128, 256, 512]);
 const ICNS_DO_MAC = fileURLToPath(new URL('../widget-mac/App/AppIcon.icns', import.meta.url));
@@ -142,6 +160,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   const nomes = [...OUTPUTS.map(([n]) => n), 'icon.svg', ...avisos.map(([caminho]) => caminho)];
   process.stdout.write(`ícones gerados em ${PUBLIC_DIR}: ${nomes.join(', ')}\n`);
+  writeFileSync(fileURLToPath(new URL(`../${ICONE_DO_RELOGIO}`, import.meta.url)), renderPngRelogio());
+  process.stdout.write(`ícone do relógio: ${ICONE_DO_RELOGIO}\n`);
   if (process.platform === 'darwin') {
     gerarIcnsDoMac();
     process.stdout.write(`ícone do app do Mac: ${ICNS_DO_MAC}\n`);
