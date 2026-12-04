@@ -1,5 +1,5 @@
 // Modo Mapa: a mesma hierarquia dos quadros (projeto → sessão → sessões que ela abriu) em órbita em volta de um
-// núcleo (o robô do painel). Aqui fica só a conta, pura: a árvore e as posições na tela.
+// núcleo. Aqui fica só a conta, pura: a árvore e as posições na tela.
 
 /** Tom do círculo: a situação da sessão, com "terminou e você não viu" separado de "parada". */
 export const toneOf = (session) => (session.status === 'idle' && session.unseen ? 'unseen' : session.status);
@@ -60,7 +60,7 @@ const RADII = Object.freeze([0, 200, 370, 510, 640]);
 const RADIUS_STEP = 115;
 /** Espaço que cada folha pede no anel das sessões; com mais folhas que isso, o mapa todo cresce. */
 const LEAF_ARC = 100;
-/** Raio do núcleo no centro (o robô), em px do mapa. */
+/** Raio do núcleo no centro, em px do mapa. */
 export const CORE_RADIUS = 70;
 /** Fatia mínima de um projeto, em folhas: o nome dele precisa de espaço. */
 const PROJECT_MIN = 1.6;

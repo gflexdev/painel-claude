@@ -38,13 +38,6 @@ export function tokens(count) {
   return `${Math.round(count / 1000)}k`;
 }
 
-/** Ícone do robozinho: atividade enquanto trabalha/espera; bandeira quando terminou e você não viu. */
-export function accessoryOf(session) {
-  if (session.status === 'idle' && session.unseen) return 'done';
-  if (session.status === 'working' || session.status === 'waiting') return session.activity ?? 'think';
-  return null;
-}
-
 export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;

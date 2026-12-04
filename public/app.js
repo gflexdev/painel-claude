@@ -1,11 +1,8 @@
 // Painel: conexão com o Mac, barra do topo, contadores, relógio e os três modos de ver (Quadros, Grade, Mapa).
-import { agentSvg } from './agents.js';
-import { wireClawd } from './clawd.js';
 import { ligarClawd } from './clawd-estrelas.js';
 import { accessLoginNeeded, createApi, readToken, saveToken } from './api.js';
 import { createDetail } from './detail.js';
 import { renderUsage } from './usage-bar.js';
-import { createStylePicker } from './style-picker.js';
 import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
 import { visibleSessions } from './groups.js';
@@ -18,6 +15,7 @@ import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
 import { elapsed, sessionFromHash } from './format.js';
+import { esquecerPreferenciasAntigas } from './prefs.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
 
 const TICK_MS = 1000;
@@ -59,19 +57,12 @@ function reloadIfOutdated(serverVersion) {
   return true;
 }
 
-wireClawd();
+esquecerPreferenciasAntigas();
 ligarClawd();
 // A marca: CB animado no topo e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
 document.querySelector('.brand-mark').innerHTML = cbSvg({ animado: true });
 $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
-const picker = createStylePicker({
-  button: $('style-button'),
-  dialog: $('style-picker'),
-  options: $('picker-options'),
-  // O estilo escolhido só vale no Mapa; Quadros e detalhe mostram sempre o Clawd de estrelas.
-  onChange: () => render(),
-});
 const launcher = createLauncher({ api });
 const settings = createSettingsDialog({ api });
 const detail = createDetail({
@@ -109,7 +100,6 @@ $('settings-button').addEventListener('click', () => pairSettings.refresh());
 function renderMap() {
   orbit ??= createOrbit({
     stage: ui.orbit,
-    avatar: Object.assign((seed) => agentSvg(picker.current(), seed), { key: () => picker.current() }),
     onOpenSession: (session) => openSession(session.id),
     pinned: () => gridView.pinned(),
   });
@@ -260,9 +250,12 @@ ui.tokenForm.addEventListener('submit', (event) => {
   connect();
 });
 
-/** O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar. */
+/**
+ * O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar.
+ * É um módulo (importa aviso.js e a tabela de aparência); navegador sem service worker em módulo segue como página.
+ */
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js').catch(() => { /* sem service worker: segue como página */ });
+  navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch(() => { /* sem service worker: segue como página */ });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão.
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data?.type === 'open-hash' && sessionFromHash(event.data.hash)) location.hash = event.data.hash;

@@ -1,7 +1,9 @@
-// Modo Mapa (proposta 4): projetos em volta do núcleo (o robô do painel) e as sessões em órbita em volta do
-// projeto, com o personagem escolhido. As linhas têm a cor da situação; quem espera você pulsa em vermelho.
+// Modo Mapa (proposta 4): projetos em volta do núcleo e as Sessões em órbita em volta do projeto, cada uma com o
+// Clawd de estrelas na cor da Situação. As linhas têm a cor da Situação; quem espera você pulsa.
 // Controles embaixo à esquerda: até que nível mostrar, zoom e "caber na tela". Tocar numa sessão abre o detalhe.
-import { ACTIVITY_WORD, STATUS_WORD, accessoryOf, el } from './format.js';
+import { aparenciaDe, maisUrgente } from './aparencia.js';
+import { clawdSvg, pintarClawd } from './clawd-estrelas.js';
+import { ACTIVITY_WORD, STATUS_WORD, el } from './format.js';
 import { ALL_LEVELS, LEVELS, radialLayout } from './orbit.js';
 import { readPref, writePref } from './prefs.js';
 
@@ -51,15 +53,17 @@ function branchPath(item) {
   return `M${fix(x1)} ${fix(y1)} C${fix(c1x)} ${fix(c1y)} ${fix(c2x)} ${fix(c2y)} ${fix(item.x * wide)} ${fix(item.y)}`;
 }
 
-/** O personagem do núcleo: sempre o mesmo, o do próprio painel. */
-const CORE_SEED = Object.freeze({ id: 'painel-claude', name: 'Painel Claude', project: 'painel-claude', accessory: null });
+/** Põe no lugar o Clawd na aparência dada: desenha uma vez e depois só repinta (cor e pose). */
+function mostrarClawd(lugar, aparencia) {
+  const atual = lugar.querySelector('svg.clawd-estrelas');
+  if (atual) pintarClawd(atual, aparencia);
+  else lugar.replaceChildren(clawdSvg(aparencia));
+}
 
 /**
- * @param {{ stage: HTMLElement, avatar: Function & { key: () => string },
- *   onOpenSession: (session: object) => void, pinned: () => string[] }} options
- * `avatar(seed)` desenha o personagem escolhido (nos círculos e no núcleo); `avatar.key()` muda quando o estilo muda.
+ * @param {{ stage: HTMLElement, onOpenSession: (session: object) => void, pinned: () => string[] }} options
  */
-export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] }) {
+export function createOrbit({ stage, onOpenSession, pinned = () => [] }) {
   const world = el('div', 'orbit-world');
   const links = svg('svg', { class: 'orbit-links', 'aria-hidden': 'true' });
   const rings = el('div', 'orbit-rings');
@@ -67,7 +71,6 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
   const nucleus = el('div', 'orbit-core');
   const coreFace = el('div', 'orbit-core-face');
   coreFace.setAttribute('aria-hidden', 'true');
-  let coreKey = '';
   const coreCount = el('span', 'orbit-core-count');
   nucleus.append(coreFace, coreCount);
   const orbs = el('div', 'orbit-orbs');
@@ -228,7 +231,7 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
     const sub = el('span', 'orb-sub');
     label.append(name, sub);
     button.append(disc, label);
-    const orb = { button, face, badge, name, sub, faceKey: '', item: null };
+    const orb = { button, face, badge, name, sub, item: null };
     button.addEventListener('click', () => activate(orb.item));
     parts.set(id, orb);
     orbs.append(button);
@@ -247,21 +250,12 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
     orb.button.toggleAttribute('data-selected', node.kind === 'session' && node.session.id === selectedId);
     orb.name.textContent = node.kind === 'project' && node.machine ? `${node.label} · ${node.machine}` : node.label;
     orb.sub.textContent = subline(node);
-    // Projeto: quantas sessões, no selo. Sessão: o personagem.
+    // Projeto: quantas Sessões, no selo. Sessão: o Clawd.
     orb.badge.textContent = node.kind === 'session' ? '' : String(node.total);
     orb.badge.hidden = node.kind === 'session';
     orb.button.setAttribute('aria-label', `${node.label}: ${orb.sub.textContent}. ${node.kind === 'session' ? 'Toque para abrir o detalhe.' : 'Toque para aproximar.'}`);
-    if (node.kind !== 'session') {
-      orb.face.replaceChildren();
-      orb.faceKey = '';
-      return;
-    }
-    const { session } = node;
-    const faceKey = `${session.id}|${session.name}|${session.project}|${accessoryOf(session)}|${avatar.key()}`;
-    if (orb.faceKey !== faceKey) {
-      orb.faceKey = faceKey;
-      orb.face.replaceChildren(avatar({ id: session.id, name: session.name, project: session.project, accessory: accessoryOf(session) }));
-    }
+    if (node.kind === 'session') mostrarClawd(orb.face, aparenciaDe(node.session));
+    else orb.face.replaceChildren();
   }
 
   /** Sessão: abre o detalhe. Projeto: aproxima o mapa nele. */
@@ -329,10 +323,10 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
     stage.dataset.tone = tree.tone;
     coreCount.textContent = plural(tree.total, 'sessão', 'sessões');
     nucleus.dataset.tone = tree.tone;
-    if (coreKey !== avatar.key()) {
-      coreKey = avatar.key();
-      coreFace.replaceChildren(avatar(CORE_SEED));
-    }
+    // No núcleo, o Clawd da Sessão mais urgente (até o #49 trocar o núcleo pelas partículas).
+    const urgente = maisUrgente(tree.sessions);
+    if (urgente) mostrarClawd(coreFace, aparenciaDe(urgente));
+    else coreFace.replaceChildren();
     nucleus.setAttribute('aria-label', `Núcleo: ${coreCount.textContent}`);
     levelButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.level) === levels)));
     drawRings(layout);

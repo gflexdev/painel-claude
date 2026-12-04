@@ -27,14 +27,15 @@ enum Clawd {
     ]
 
     /// Efeitos em volta (desenho de pixel e onde começa): o zzz de quem dorme e os brilhos de quem comemora.
-    static let zzz = (x: 19, y: -2, forma: ["###", ".#.", "###"])
+    static let zzz = [(x: 19, y: -2, forma: ["###", ".#.", "###"]), (x: 22, y: -5, forma: ["##", "##"])]
     static let brilhos = [(x: -1, y: -1, forma: [".#.", "###", ".#."]), (x: 20, y: -2, forma: [".#.", "###", ".#."])]
     static let corDoZzz = Color(hex: 0x9FB6E0)
 
-    /// A tela: a do painel web (-1…23 × -1…17), com duas linhas a mais em cima para o zzz e os brilhos caberem.
-    static let tela = CGRect(x: -1, y: -3, width: 24, height: 19)
+    /// A tela: a do painel web (-1…23 × -1…17), com espaço em cima e à direita para o zzz e os brilhos caberem.
+    static let tela = CGRect(x: -1, y: -5, width: 25, height: 21)
 
-    /// O Clawd parado de cada pose: a cara e quanto cada peça sobe (negativo) ou desce, em células.
+    /// O Clawd parado de cada pose: a cara e quanto cada peça sobe (negativo) ou desce, em células. As mesmas poses
+    /// paradas dos ícones dos Avisos (scripts/icones-aviso.js).
     struct Postura: Equatable {
         var cara: Cara = .abertos
         var bracoEsquerdo = 0
@@ -47,8 +48,8 @@ enum Clawd {
 
     static func postura(_ pose: Pose) -> Postura {
         switch pose {
-        case .acena: return Postura(bracoDireito: -2)
-        case .anda: return Postura(bracoEsquerdo: -1, pernasA: -1)
+        case .acena: return Postura(bracoDireito: -3)
+        case .anda: return Postura(pernasA: -1)
         case .comemora: return Postura(cara: .felizes, bracoEsquerdo: -2, bracoDireito: -2, brilhos: true)
         case .treme: return Postura(cara: .x, bracoEsquerdo: 1, bracoDireito: 1)
         case .dorme: return Postura(cara: .fechados, zzz: true)
@@ -102,7 +103,9 @@ struct ClawdView: View {
             peca(caminho(Clawd.bracoEsquerdo, dy: postura.bracoEsquerdo))
             peca(caminho(Clawd.bracoDireito, dy: postura.bracoDireito))
             peca(caminho(Clawd.corpo + (Clawd.olhos[postura.cara] ?? [])))
-            if postura.zzz { desenho(Clawd.zzz.forma, Clawd.zzz.x, Clawd.zzz.y, Clawd.corDoZzz) }
+            if postura.zzz {
+                for z in Clawd.zzz { desenho(z.forma, z.x, z.y, Clawd.corDoZzz) }
+            }
             if postura.brilhos {
                 for b in Clawd.brilhos { desenho(b.forma, b.x, b.y, cor) }
             }
