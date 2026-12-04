@@ -15,6 +15,7 @@ import { createPairSettings } from './pair-settings.js';
 import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
+import { createLinhaFamilia } from './linha-familia-view.js';
 import { elapsed, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoGuardada } from './navegacao.js';
@@ -125,6 +126,9 @@ function renderMap() {
   orbit.select(detail.openId());
 }
 
+/** Famílias (#50): a família aberta em Linha, Árvore ou Lista; tocar numa etapa abre a Sessão dela. */
+const linhaFamilia = createLinhaFamilia({ raiz: $('familias'), serverNow, onOpen: openSession });
+
 function renderGrid(grouped) {
   gridView.render(shown, { grouped });
   tiles.select(detail.openId());
@@ -139,6 +143,7 @@ const TELAS = {
   quadros: { raiz: ui.grid, desenhar: () => renderGrid(true) },
   grade: { raiz: ui.grid, desenhar: () => renderGrid(false) },
   mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
+  familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
 };
 
 function render() {

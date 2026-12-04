@@ -6,11 +6,11 @@ test('o menu lista Quadros, Agora, Mapa e Famílias, nessa ordem', () => {
   assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias']);
 });
 
-test('cada visão abre uma tela que existe hoje; Agora e Famílias usam a mais próxima até o ticket delas', () => {
+test('cada visão abre uma tela que existe hoje; Agora usa a mais próxima até o ticket dela', () => {
   assert.equal(telaDaVisao('quadros'), 'quadros');
   assert.equal(telaDaVisao('mapa'), 'mapa');
   assert.equal(telaDaVisao('agora'), 'grade');
-  assert.equal(telaDaVisao('familias'), 'quadros');
+  assert.equal(telaDaVisao('familias'), 'familias');
   assert.equal(telaDaVisao('outra'), 'quadros');
 });
 
