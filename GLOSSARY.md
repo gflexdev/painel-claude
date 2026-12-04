@@ -46,6 +46,31 @@ _Evitar_: notificação, alerta, push
 Um lugar onde o dono vê as sessões e age nelas: painel web, widget do Mac, display da bancada ou relógio.
 _Evitar_: cliente, dispositivo
 
+### Acesso de fora
+
+**Endereço do painel**:
+O único endereço por onde as **Telas** e a VPS chegam ao painel de fora do Mac: `https://painel.gflex.dev`.
+_Evitar_: link do Tailscale, ts.net, URL pública
+
+**Túnel**:
+A conexão que o Mac abre até a Cloudflare (o `cloudflared`), por onde chega todo pedido feito ao **Endereço do
+painel**. Ele entra no painel por uma porta só dele.
+_Evitar_: proxy, Funnel, port forwarding
+
+**Access**:
+A porta da Cloudflare que confere quem é antes de um pedido seguir pelo **Túnel**: login com **Segundo fator**
+para pessoas e **Chave de aparelho** para aparelhos.
+_Evitar_: Zero Trust, firewall
+
+**Segundo fator**:
+A passkey (ou o código TOTP) do dono guardada no 1Password, que o **Access** pede depois do código por e-mail.
+_Evitar_: MFA, 2FA (na conversa com o dono)
+
+**Chave de aparelho**:
+A credencial de um aparelho que não faz login (relógio, display, VPS) no **Access**: um par Client-Id/Secret por
+aparelho, que se revoga sozinho. Não substitui o token do painel; vale junto com ele.
+_Evitar_: service token, senha
+
 ## Relações
 
 - Um **Aviso** sai sempre de uma **Sessão vigiada**; sessão que não é vigiada nunca gera **Aviso**
@@ -61,6 +86,10 @@ _Evitar_: cliente, dispositivo
   o relógio só vigia, não aprova nada
 - O relógio mostra só sessões **em movimento**, até 8, na ordem de urgência
 - Cada **Aviso** vai a todo aparelho que deu licença para recebê-lo; o relógio recebe repetindo o celular
+- Todo pedido de fora passa pelo **Túnel** e pelo **Access**; o painel aberto no próprio Mac (`127.0.0.1`) não passa
+- Cada aparelho que não faz login tem a sua **Chave de aparelho** e o seu token do painel; perder um aparelho é
+  revogar as duas coisas dele, sem mexer nos outros
+- Os Ajustes só mudam pelo painel aberto no próprio Mac, nunca pelo **Endereço do painel**
 
 ## Exemplo de conversa
 
