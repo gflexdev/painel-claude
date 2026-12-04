@@ -198,6 +198,11 @@ relógio, o display e a VPS entram com uma Chave de aparelho cada um. Detalhes e
    cloudflared tunnel route dns painel painel.seu-dominio.com
    ```
 
+   Ainda na Cloudflare, crie uma **Cache Rule** para o host do painel (`http.host eq "painel.seu-dominio.com"`),
+   com **Bypass cache** e o **Browser TTL** em **Respect origin TTL**. Sem ela, a Cloudflare troca o `no-cache` do
+   painel por 4 horas de cache nos `.js`, e depois de uma atualização o celular fica com a página velha, sem
+   conseguir falar com o Mac.
+
 2. Ligue o túnel no Mac, com a equipe e o "Application Audience (AUD) Tag" do app do Access:
 
    ```bash
