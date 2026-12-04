@@ -159,6 +159,21 @@ module Palavras {
         return fracao < 0.0 || percent <= (fracao * 100).toNumber() + 5;
     }
 
+    // A palavra depois do número nos contadores da Visão geral: "1 espera", "4 rodam", "1 ver", "2 erros".
+    function contador(quantos as Number, situacao as Number) as String {
+        var um = quantos == 1;
+        if (situacao == Situacao.ESPERANDO) {
+            return um ? "espera" : "esperam";
+        }
+        if (situacao == Situacao.RODANDO) {
+            return um ? "roda" : "rodam";
+        }
+        if (situacao == Situacao.ERRO) {
+            return um ? "erro" : "erros";
+        }
+        return "ver";
+    }
+
     // "21:05".
     function hora(horas as Number, minutos as Number) as String {
         return horas.format("%02d") + ":" + minutos.format("%02d");

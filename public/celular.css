@@ -5,9 +5,9 @@
  * O corte de 720 px é o de navegacao.js#MIDIA_DO_CELULAR. Só tokens de tokens.css; alvos de toque de 44 px ou mais.
  */
 
-/* Fora do celular a barra e a marca do topo não aparecem. */
+/* Fora do celular a barra, a marca e a lupa do topo não aparecem. */
 .barra { display: none; }
-.topbar .topo-marca { display: none; }
+.topbar :is(.topo-marca, .topo-busca) { display: none; }
 
 @media (max-width: 720px) {
   /* Altura da barra e quanto ela fica acima da borda; a lista ganha esse espaço embaixo para a última linha aparecer. */
@@ -64,6 +64,22 @@
   .topbar .topo-nova { display: none; }
   .topbar .top-btn, .topbar #carga-button { height: 44px; min-height: 44px; min-width: 44px; }
   .topbar .top-btn { padding: 0 var(--cb-esp-3); }
+  /* A lupa abre o ⌘K (#52), que no celular não tem o campo do menu. Vem depois da Carga (order 1 em carga.css). */
+  .topbar .topo-busca {
+    order: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--cb-linha-forte);
+    border-radius: var(--cb-raio-m);
+    background: var(--cb-fosco-fundo);
+    color: var(--cb-tinta-suave);
+    cursor: pointer;
+  }
+  .topbar .topo-busca:hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); }
+  .topbar .topo-busca:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
   .top-btn .long { display: none; }
   .top-btn .short { display: inline; }
 

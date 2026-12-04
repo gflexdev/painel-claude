@@ -16,13 +16,17 @@ import { createPairSettings } from './pair-settings.js';
 import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
+import { createLinhaFamilia } from './linha-familia-view.js';
 import { elapsed, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
 import { createBarra } from './barra.js';
+import { createComando } from './comando-janela.js';
 import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
+import { estadoDoPalco, textoDoPalco } from './vazio.js';
+import { createPalcoVazio } from './vazio-view.js';
 
 const TICK_MS = 1000;
 const $ = (id) => document.getElementById(id);
@@ -49,7 +53,9 @@ let snapshot = { sessions: [], features: {} };
 let shown = [];
 let clockOffset = 0;
 let lastContactAt = null;
-let online = false;
+/** Desde quando o SSE não fala com o Mac (null com ele falando) e quando o painel tenta de novo: o palco sem conexão. */
+let semConexaoDesde = null;
+let proximaTentativaEm = null;
 let orbit = null;
 
 const serverNow = () => Date.now() + clockOffset;
@@ -75,6 +81,8 @@ $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
 const launcher = createLauncher({ api });
 const settings = createSettingsDialog({ api });
+/** Palco sem sessão (#56): abertura, vazio (com Nova sessão) e sem conexão, com os loops. */
+const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
 const detail = createDetail({
   api,
   serverNow,
@@ -134,6 +142,18 @@ celular.addEventListener('change', () => {
   render();
 });
 const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
+/** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
+const comando = createComando({
+  api,
+  sessoes: () => snapshot.sessions,
+  features: () => snapshot.features ?? {},
+  visao: () => menu.atual(),
+  aoAbrirSessao: openSession,
+  aoIrPara: escolherVisao,
+  aoNovaSessao: (pai) => launcher.open(pai ? { parent: pai } : {}),
+});
+// No celular o menu (com o campo do ⌘K) sai; a lupa do topo abre o mesmo comando.
+$('topo-busca').addEventListener('click', () => comando.abrir());
 /** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
 const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */
@@ -157,6 +177,9 @@ function renderMap() {
   orbit.select(detail.openId());
 }
 
+/** Famílias (#50): a família aberta em Linha, Árvore ou Lista; tocar numa etapa abre a Sessão dela. */
+const linhaFamilia = createLinhaFamilia({ raiz: $('familias'), serverNow, onOpen: openSession });
+
 function renderGrid() {
   gridView.render(shown);
   tiles.select(detail.openId());
@@ -169,13 +192,14 @@ function renderAgora() {
 
 /**
  * As telas que desenham as visões: `raiz` é o elemento que aparece, `desenhar` põe as sessões nele e `sair`
- * (opcional) roda quando outra tela entra. Para ligar uma visão nova (Agora #48, Famílias #50): ponha a raiz no
+ * (opcional) roda quando outra tela entra. Para ligar uma visão nova: ponha a raiz no
  * index.html, a entrada aqui com o mesmo nome e troque o `tela` da visão em navegacao.js.
  */
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },
   agora: { raiz: ui.agora, desenhar: renderAgora },
   mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
+  familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
 };
 
 function render() {
@@ -190,8 +214,23 @@ function render() {
   barra.atualizar(snapshot.features);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   tela.desenhar();
-  ui.empty.hidden = asking || shown.length > 0;
+  renderPalco();
   renderCounters();
+}
+
+/** O que ocupa o palco quando não há sessão para mostrar (vazio.js). */
+function renderPalco() {
+  const contexto = {
+    agora: Date.now(),
+    jaConectou: lastContactAt !== null,
+    semConexaoDesde,
+    proximaTentativaEm,
+    podeAbrir: Boolean(snapshot.features?.launch),
+  };
+  const estado = estadoDoPalco({
+    ...contexto, pedindoToken: !ui.tokenForm.hidden, accessLogin, sessoes: shown.length,
+  });
+  palco.mostrar(estado, estado ? textoDoPalco(estado, contexto) : undefined);
 }
 
 /** Contadores do topo: um por Situação (contadores.js), contados sobre as mesmas sessões que a visão mostra. */
@@ -232,10 +271,8 @@ function renderOffline() {
     ui.offlineText.textContent = 'Sua entrada no Access venceu.';
     return;
   }
-  ui.offline.hidden = online || lastContactAt === null;
-  if (!ui.offline.hidden) {
-    ui.offlineText.textContent = `Mac sem resposta · último contato há ${elapsed(lastContactAt, Date.now())} · tentando de novo`;
-  }
+  // O Mac sem resposta não é mais faixa: o palco mostra o Clawd cinza dormindo (renderPalco).
+  ui.offline.hidden = true;
 }
 
 /** Estado da conexão para o rodapé do menu (navegacao.js#rodapeDoMenu). */
@@ -264,10 +301,12 @@ function tick() {
   });
   agora.atualizarTempos();
   renderOffline();
+  renderPalco();
 }
 
 function setOnline(value) {
-  online = value;
+  if (value) proximaTentativaEm = null;
+  semConexaoDesde = value ? null : (semConexaoDesde ?? Date.now());
   ui.link.dataset.state = value ? 'online' : 'offline';
   renderOffline();
   renderFooter();
@@ -301,6 +340,7 @@ function onSnapshot(data) {
   render();
   tick();
   detail.onSnapshot(snapshot);
+  comando.atualizar();
   openFromHash();
 }
 
@@ -316,12 +356,15 @@ async function onStreamError(error) {
     return;
   }
   clearTimeout(retryTimer);
-  retryTimer = setTimeout(connect, retryMs + Math.random() * 500);
+  const espera = retryMs + Math.random() * 500;
+  proximaTentativaEm = Date.now() + espera;
+  retryTimer = setTimeout(connect, espera);
   retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
 }
 
 function connect() {
   ui.link.dataset.state = 'connecting';
+  proximaTentativaEm = null;
   renderFooter();
   carga.start();
   clearTimeout(retryTimer);

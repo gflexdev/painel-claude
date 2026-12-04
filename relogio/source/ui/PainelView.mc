@@ -45,8 +45,7 @@ class PainelView extends WatchUi.View {
     private function desenharEstado(dc as Graphics.Dc, erro as Array<String> or Null, ms as Number) as Void {
         var cx = dc.getWidth() / 2;
         var buscando = erro == null;
-        Clawd.desenhar(dc, cx - Clawd.MEIO_X * 4, Tela.s(dc, 96), 4, buscando ? Clawd.DORMINDO : Clawd.ENCERRADA,
-            Cores.TINTA_FRACA, Cores.PRETO, "", 0, ms, -1);
+        Sprites.desenhar(dc, buscando ? Situacao.PARADA : Situacao.ENCERRADA, cx, Tela.s(dc, 96) + 72, ms, -1);
         var titulo = buscando ? "conectando…" : erro[0];
         var dica = buscando ? "buscando as sessões no Mac" : erro[1];
         Tela.texto(dc, cx, Tela.s(dc, 252), Tela.DISP_MED, buscando ? Cores.TINTA : Cores.suave(Cores.ESPERANDO),
