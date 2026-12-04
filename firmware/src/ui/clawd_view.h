@@ -10,8 +10,8 @@
 //   - nada de buffer de pixels: os canvases ARGB8888 de antes somavam ~544 KB de PSRAM (2×2: 4 × 31,5 KB; 3×3:
 //     9 × 11,3 KB; 4×4: 24 × 5 KB; vazio 45 KB, visão geral 62 + 11 KB, detalhe 31,5 KB, tela de estado 45 KB);
 //   - RAM interna (a que o TLS disputa, ~45 KB por conexão): este objeto C++ tem 64 B (o de antes tinha ~72 B com
-//     o std::string do ícone), mais 194 B das cores do Clawd grande; ao desenhar, uns 1 KB passageiros (a lista de
-//     retângulos de app/clawd e as faixas do corpo), devolvidos no fim do desenho, como o quadro de antes;
+//     o std::string do ícone), mais 194 B das cores do Clawd grande; desenhar e conferir a chave não pedem nada ao
+//     heap: um clawd::Quadro estático de ~340 B para todos os Clawds, e furos e faixas em buffers fixos na pilha;
 //   - o desenho usa os buffers do display que já existiam; as máscaras dos arcos vêm do heap do LVGL (PSRAM).
 #pragma once
 
@@ -67,7 +67,7 @@ class ClawdView {
   void refresh(bool force);
   void draw(lv_layer_t* layer) const;
   void drawAnel(lv_layer_t* layer, const lv_area_t& a) const;
-  void drawCorpo(lv_layer_t* layer, const std::vector<clawd::Rect>& rects, int ox, int oy) const;
+  void drawCorpo(lv_layer_t* layer, const clawd::Quadro& quadro, int ox, int oy) const;
   static void onDraw(lv_event_t* e);
   static void onExtDraw(lv_event_t* e);
   static void onDelete(lv_event_t* e);

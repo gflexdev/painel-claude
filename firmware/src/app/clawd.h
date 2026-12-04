@@ -4,6 +4,7 @@
 // A cor sai da Situação (app/situacao.h); quem desenha é ui/clawd_view.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -31,20 +32,49 @@ enum class Tinta : uint8_t { Corpo, Furo, Poeira, Brilho, Z, Coracao };
 /** As peças do corpo, para numerar as células sem depender da pose. */
 enum class Peca : uint8_t { Tronco, BracoE, BracoD, PernaA1, PernaA2, PernaB1, PernaB2, Nenhuma };
 
+/** Um retângulo em células (a área inteira vai de -8 a 25: cabe num byte). */
 struct Rect {
-  int x, y, w, h;
+  int8_t x, y;
+  uint8_t w, h;
   Tinta tinta;
   uint8_t opa;  // 0–255
   Peca peca = Peca::Nenhuma;
 };
 
+/** Quantos retângulos cabem num quadro: o mais cheio (comemora com o toque) tem 39; test_clawd confere a folga. */
+constexpr int kMaxRects = 48;
+/** Quantos furos uma cara tem no máximo (os olhos em X). */
+constexpr int kMaxFuros = 10;
+
 /**
- * Os retângulos do Clawd na pose, em `ms` (relógio monotônico). `semente` muda quais pixels piscam (cada sessão no
- * seu tempo); `pokeAgeMs` entre 0 e kPokeMs faz o pulo com coração do toque.
+ * Os retângulos de um instante, num buffer fixo: o display desenha e confere a chave a cada 50 ms em cada Clawd
+ * visível, e isso não pode pedir memória ao heap interno (o mesmo do TLS). Cheio, o que sobra fica de fora.
  */
-std::vector<Rect> frame(Pose pose, int64_t ms, uint32_t semente = 0, int64_t pokeAgeMs = -1);
+class Quadro {
+ public:
+  void push(const Rect& r) {
+    if (n_ < kMaxRects) rects_[n_++] = r;
+  }
+  void clear() { n_ = 0; }
+  const Rect* begin() const { return rects_.data(); }
+  const Rect* end() const { return rects_.data() + n_; }
+  int size() const { return n_; }
+  bool empty() const { return n_ == 0; }
+
+ private:
+  std::array<Rect, kMaxRects> rects_{};
+  int n_ = 0;
+};
+
+/**
+ * Os retângulos do Clawd na pose, em `ms` (relógio monotônico), em `out`. `semente` muda quais pixels piscam (cada
+ * sessão no seu tempo); `pokeAgeMs` entre 0 e kPokeMs faz o pulo com coração do toque.
+ */
+void frame(Quadro& out, Pose pose, int64_t ms, uint32_t semente = 0, int64_t pokeAgeMs = -1);
+/** O mesmo, devolvido por valor (testes). */
+Quadro frame(Pose pose, int64_t ms, uint32_t semente = 0, int64_t pokeAgeMs = -1);
 /** Uma chave que muda só quando o desenho muda (para não redesenhar à toa). */
-uint32_t keyOf(const std::vector<Rect>& rects);
+uint32_t keyOf(const Quadro& rects);
 /** O número (0 a kCelulasDoCorpo - 1) da célula (i, j) de um retângulo do corpo; o mesmo em qualquer pose. */
 int celula(const Rect& corpo, int i, int j);
 /**

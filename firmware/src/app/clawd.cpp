@@ -130,20 +130,24 @@ Pose_ poseOf(Pose pose, int64_t ms, int64_t pokeAge) {
   return p;
 }
 
-void addPart(std::vector<Rect>& out, const Part& part, int dx, int dy, Tinta tinta, Peca peca = Peca::Nenhuma) {
-  out.push_back({part.x + dx, part.y + dy, part.w, part.h, tinta, 255, peca});
+Rect rect(int x, int y, int w, int h, Tinta tinta, uint8_t opa, Peca peca = Peca::Nenhuma) {
+  return {static_cast<int8_t>(x), static_cast<int8_t>(y), static_cast<uint8_t>(w), static_cast<uint8_t>(h), tinta, opa, peca};
 }
 
-void addShape(std::vector<Rect>& out, const char* const* rows, int n, int x0, int y0, Tinta tinta, uint8_t opa) {
+void addPart(Quadro& out, const Part& part, int dx, int dy, Tinta tinta, Peca peca = Peca::Nenhuma) {
+  out.push(rect(part.x + dx, part.y + dy, part.w, part.h, tinta, 255, peca));
+}
+
+void addShape(Quadro& out, const char* const* rows, int n, int x0, int y0, Tinta tinta, uint8_t opa) {
   for (int y = 0; y < n; ++y) {
     for (int x = 0; rows[y][x]; ++x) {
-      if (rows[y][x] == '#') out.push_back({x0 + x, y0 + y, 1, 1, tinta, opa});
+      if (rows[y][x] == '#') out.push(rect(x0 + x, y0 + y, 1, 1, tinta, opa));
     }
   }
 }
 
 /** zzz (ce-zz): aparece, sobe na diagonal e apaga, em quatro degraus. */
-void addZ(std::vector<Rect>& out, const char* const* rows, int n, int x0, int y0, int quarter) {
+void addZ(Quadro& out, const char* const* rows, int n, int x0, int y0, int quarter) {
   if (quarter < 0) return;
   static constexpr int kDx[] = {0, 0, 1, 2};
   static constexpr int kDy[] = {0, -1, -2, -3};
@@ -162,7 +166,7 @@ std::pair<const Part*, int> faceOf(Cara cara) {
 }
 
 /** Os poucos pixels do tronco que piscam: cada um acende meio período num lugar e depois muda de lugar. */
-void addPiscando(std::vector<Rect>& out, const Pose_& p, int64_t ms, uint32_t semente, int cx, int cy) {
+void addPiscando(Quadro& out, const Pose_& p, int64_t ms, uint32_t semente, int cx, int cy) {
   if (p.piscaMs <= 0) return;
   const auto [olhos, nOlhos] = faceOf(p.cara);
   for (int k = 0; k < kPiscando; ++k) {
@@ -179,16 +183,15 @@ void addPiscando(std::vector<Rect>& out, const Pose_& p, int64_t ms, uint32_t se
     });
     if (furo) continue;
     const uint8_t opa = fase < periodo / 4 ? 255 : 150;
-    out.push_back({x + cx, y + cy, 1, 1, Tinta::Poeira, opa});
+    out.push(rect(x + cx, y + cy, 1, 1, Tinta::Poeira, opa));
   }
 }
 
 }  // namespace
 
-std::vector<Rect> frame(Pose pose, int64_t ms, uint32_t semente, int64_t pokeAgeMs) {
+void frame(Quadro& out, Pose pose, int64_t ms, uint32_t semente, int64_t pokeAgeMs) {
   const Pose_ p = poseOf(pose, ms, pokeAgeMs);
-  std::vector<Rect> out;
-  out.reserve(32);
+  out.clear();
 
   const int px = p.tudoX + p.pernasX;
   addPart(out, kPernaA1, px, p.tudoY + p.pernasAY, Tinta::Corpo, Peca::PernaA1);
@@ -209,10 +212,15 @@ std::vector<Rect> frame(Pose pose, int64_t ms, uint32_t semente, int64_t pokeAge
   addZ(out, kZ1, 3, 19, -2, p.z1);
   addZ(out, kZ2, 2, 22, -5, p.z2);
   if (p.coracao) addShape(out, kCoracao, 4, 9, -5 + p.coracaoY, Tinta::Coracao, p.coracaoOpa);
+}
+
+Quadro frame(Pose pose, int64_t ms, uint32_t semente, int64_t pokeAgeMs) {
+  Quadro out;
+  frame(out, pose, ms, semente, pokeAgeMs);
   return out;
 }
 
-uint32_t keyOf(const std::vector<Rect>& rects) {
+uint32_t keyOf(const Quadro& rects) {
   // FNV-1a sobre os retângulos: barato (uns 30) e muda só quando algum pixel muda.
   uint32_t h = 2166136261u;
   for (const Rect& r : rects) {

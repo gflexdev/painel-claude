@@ -1,6 +1,7 @@
 #include "ui/clawd_view.h"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include "app/platform.h"
@@ -16,6 +17,7 @@ constexpr int kGiraMs = 2400;  // uma volta do arco de quem roda
 constexpr int kHaloMs = 1600;
 constexpr uint32_t kZ = 0x9FB6E0;
 constexpr uint32_t kCoracao = 0xFF8A96;
+constexpr uint32_t kPoeira = 0xFFFFFF;
 constexpr uint32_t kBordaBolha = 0xE9E6FF;
 
 std::vector<ClawdView*>& registry() {
@@ -58,9 +60,127 @@ void arc(lv_layer_t* layer, const lv_area_t& a, int radius, int width, int start
   lv_draw_arc(layer, &d);
 }
 
-bool dentro(const std::vector<clawd::Rect>& furos, int x, int y) {
-  return std::any_of(furos.begin(), furos.end(),
-                     [&](const clawd::Rect& f) { return x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h; });
+/**
+ * Um quadro só para todos os Clawds (o LVGL confere e desenha um de cada vez, na mesma thread): o desenho e a chave
+ * de cada 50 ms não pedem memória ao heap interno, o mesmo do TLS.
+ */
+clawd::Quadro& rascunho() {
+  static clawd::Quadro quadro;
+  return quadro;
+}
+
+/** Onde e de que tamanho pintar as células do Clawd. */
+struct Pincel {
+  lv_layer_t* layer;
+  int ox, oy;  // onde cai a célula (0, 0), na tela
+  int u;       // px por célula
+  int px;      // o tamanho de cada pixel (a célula menos o vão)
+};
+
+/** Os furos (olhos) do quadro, num buffer fixo. */
+class Furos {
+ public:
+  explicit Furos(const clawd::Quadro& q) {
+    for (const clawd::Rect& r : q) {
+      if (r.tinta == clawd::Tinta::Furo && n_ < clawd::kMaxFuros) furos_[n_++] = r;
+    }
+  }
+  bool cobre(int x, int y) const {
+    return std::any_of(furos_.begin(), furos_.begin() + n_,
+                       [&](const clawd::Rect& f) { return x >= f.x && x < f.x + f.w && y >= f.y && y < f.y + f.h; });
+  }
+
+ private:
+  std::array<clawd::Rect, clawd::kMaxFuros> furos_{};
+  int n_ = 0;
+};
+
+/** Os trechos sem furo de uma linha do corpo, [de, até) em células: uma linha de 16 tem no máximo 8. */
+struct Trechos {
+  static constexpr int kMax = 12;
+  std::array<std::pair<int8_t, int8_t>, kMax> de_ate{};
+  int n = 0;
+  bool operator==(const Trechos& o) const { return n == o.n && std::equal(de_ate.begin(), de_ate.begin() + n, o.de_ate.begin()); }
+  bool operator!=(const Trechos& o) const { return !(*this == o); }
+};
+
+Trechos trechosDaLinha(const clawd::Rect& r, int j, const Furos& furos) {
+  Trechos out;
+  for (int i = 0; i < r.w;) {
+    if (furos.cobre(r.x + i, r.y + j)) {
+      ++i;
+      continue;
+    }
+    const int de = i;
+    while (i < r.w && !furos.cobre(r.x + i, r.y + j)) ++i;
+    if (out.n < Trechos::kMax) out.de_ate[out.n++] = {static_cast<int8_t>(de), static_cast<int8_t>(i)};
+  }
+  return out;
+}
+
+/** Brilho em volta do corpo (o drop-shadow da web), barato: um retângulo arredondado ralo atrás do tronco. */
+void pintarBrilho(const Pincel& p, const clawd::Quadro& q, uint32_t cor) {
+  for (const clawd::Rect& r : q) {
+    if (r.tinta != clawd::Tinta::Corpo || r.peca != clawd::Peca::Tronco) continue;
+    fill(p.layer, p.ox + (r.x - 4) * p.u, p.oy + (r.y - 1) * p.u, (r.w + 8) * p.u, (r.h + 2) * p.u, cor, 34, 3 * p.u);
+  }
+}
+
+/** Pixel a pixel: cada célula com a sua cor (Clawd grande) ou com o vão entre elas. */
+void pintarPixels(const Pincel& p, const clawd::Rect& r, const Furos& furos, const std::vector<Situacao>& conjunto,
+                  uint32_t cor, lv_opa_t opa) {
+  for (int j = 0; j < r.h; ++j) {
+    for (int i = 0; i < r.w; ++i) {
+      if (furos.cobre(r.x + i, r.y + j)) continue;
+      const uint32_t c = conjunto.empty() ? cor : aparencia(conjunto[clawd::celula(r, i, j)]).corCorpo;
+      fill(p.layer, p.ox + (r.x + i) * p.u, p.oy + (r.y + j) * p.u, p.px, p.px, c, conjunto.empty() ? opa : LV_OPA_COVER);
+    }
+  }
+}
+
+/** Uma cor só: faixas de linhas iguais, com os olhos furados (transparentes, mostram o que está atrás). */
+void pintarFaixas(const Pincel& p, const clawd::Rect& r, const Furos& furos, uint32_t cor, lv_opa_t opa) {
+  auto pintar = [&](const Trechos& faixa, int de, int ate) {
+    for (int k = 0; k < faixa.n; ++k) {
+      const auto [x0, x1] = faixa.de_ate[k];
+      fill(p.layer, p.ox + (r.x + x0) * p.u, p.oy + (r.y + de) * p.u, (x1 - x0) * p.u, (ate - de) * p.u, cor, opa);
+    }
+  };
+  Trechos faixa = trechosDaLinha(r, 0, furos);
+  int inicio = 0;
+  for (int j = 1; j < r.h; ++j) {
+    const Trechos linha = trechosDaLinha(r, j, furos);
+    if (linha == faixa) continue;
+    pintar(faixa, inicio, j);
+    faixa = linha;
+    inicio = j;
+  }
+  pintar(faixa, inicio, r.h);
+}
+
+/** A cor e a opacidade de um efeito (poeira, brilho, z, coração); false para o corpo e os furos. */
+bool tintaDoEfeito(const clawd::Rect& r, uint32_t corCorpo, uint32_t& cor, lv_opa_t& opa) {
+  opa = r.opa;
+  switch (r.tinta) {
+    case clawd::Tinta::Poeira: cor = kPoeira; opa = static_cast<lv_opa_t>(r.opa * 225 / 255); return true;
+    case clawd::Tinta::Brilho: cor = corCorpo; return true;
+    case clawd::Tinta::Z: cor = kZ; return true;
+    case clawd::Tinta::Coracao: cor = kCoracao; return true;
+    case clawd::Tinta::Corpo:
+    case clawd::Tinta::Furo: break;
+  }
+  return false;
+}
+
+void pintarEfeitos(const Pincel& p, const clawd::Quadro& q, uint32_t corCorpo) {
+  for (const clawd::Rect& r : q) {
+    uint32_t cor = 0;
+    lv_opa_t opa = 0;
+    if (!tintaDoEfeito(r, corCorpo, cor, opa)) continue;
+    for (int j = 0; j < r.h; ++j) {
+      for (int i = 0; i < r.w; ++i) fill(p.layer, p.ox + (r.x + i) * p.u, p.oy + (r.y + j) * p.u, p.px, p.px, cor, opa);
+    }
+  }
 }
 
 }  // namespace
@@ -163,7 +283,9 @@ void ClawdView::poke() {
 
 uint32_t ClawdView::stateKey(int64_t now) const {
   const int64_t pokeAge = pokedAt_ >= 0 ? now - pokedAt_ : -1;
-  uint32_t key = clawd::keyOf(clawd::frame(pose_, now, semente_, pokeAge));
+  clawd::Quadro& quadro = rascunho();
+  clawd::frame(quadro, pose_, now, semente_, pokeAge);
+  uint32_t key = clawd::keyOf(quadro);
   if (estilo_.diametro > 0 && contexto_ < 0) {
     const Anel anel = aparencia(situacao_).anel;
     if (anel == Anel::Gira) key = key * 31u + static_cast<uint32_t>(phase(now, kGiraMs) * 36 / 1000);
@@ -234,84 +356,22 @@ void ClawdView::drawAnel(lv_layer_t* layer, const lv_area_t& a) const {
   }
 }
 
-void ClawdView::drawCorpo(lv_layer_t* layer, const std::vector<clawd::Rect>& rects, int ox, int oy) const {
+void ClawdView::drawCorpo(lv_layer_t* layer, const clawd::Quadro& quadro, int ox, int oy) const {
   const int u = estilo_.unidade;
-  const int px = std::max(1, u - estilo_.vao);  // o tamanho de cada pixel
+  const Pincel p{layer, ox, oy, u, std::max(1, u - estilo_.vao)};
   const Aparencia& ap = aparencia(situacao_);
   const bool apagada = ap.anel == Anel::Nenhum && conjunto_.empty();
   const lv_opa_t opaCorpo = apagada ? 130 : 215;
+  const Furos furos(quadro);
 
-  std::vector<clawd::Rect> furos;
-  for (const clawd::Rect& r : rects) {
-    if (r.tinta == clawd::Tinta::Furo) furos.push_back(r);
-  }
-
-  // Brilho em volta do corpo (o drop-shadow da web), barato: um retângulo arredondado ralo atrás do tronco.
-  if (u >= 2 && !apagada && conjunto_.empty()) {
-    for (const clawd::Rect& r : rects) {
-      if (r.tinta != clawd::Tinta::Corpo || r.peca != clawd::Peca::Tronco) continue;
-      fill(layer, ox + (r.x - 4) * u, oy + (r.y - 1) * u, (r.w + 8) * u, (r.h + 2) * u, ap.corCorpo, 34, 3 * u);
-    }
-  }
-
-  for (const clawd::Rect& r : rects) {
+  if (u >= 2 && !apagada && conjunto_.empty()) pintarBrilho(p, quadro, ap.corCorpo);
+  const bool pixelAPixel = !conjunto_.empty() || estilo_.vao > 0;
+  for (const clawd::Rect& r : quadro) {
     if (r.tinta != clawd::Tinta::Corpo) continue;
-    if (!conjunto_.empty() || estilo_.vao > 0) {
-      // Pixel a pixel: cada célula com a sua cor (Clawd grande) ou com o vão entre elas.
-      for (int j = 0; j < r.h; ++j) {
-        for (int i = 0; i < r.w; ++i) {
-          if (dentro(furos, r.x + i, r.y + j)) continue;
-          const uint32_t c = conjunto_.empty() ? ap.corCorpo : aparencia(conjunto_[clawd::celula(r, i, j)]).corCorpo;
-          fill(layer, ox + (r.x + i) * u, oy + (r.y + j) * u, px, px, c, conjunto_.empty() ? opaCorpo : LV_OPA_COVER);
-        }
-      }
-      continue;
-    }
-    // Uma cor só: faixas de linhas iguais, com os olhos furados (transparentes, mostram o que está atrás).
-    std::vector<std::pair<int, int>> faixa;
-    int inicio = 0;
-    auto pintar = [&](int fim) {
-      for (const auto& [de, ate] : faixa) {
-        fill(layer, ox + (r.x + de) * u, oy + (r.y + inicio) * u, (ate - de) * u, (fim - inicio) * u, ap.corCorpo, opaCorpo);
-      }
-    };
-    for (int j = 0; j < r.h; ++j) {
-      std::vector<std::pair<int, int>> linha;
-      for (int i = 0; i < r.w;) {
-        if (dentro(furos, r.x + i, r.y + j)) {
-          ++i;
-          continue;
-        }
-        const int de = i;
-        while (i < r.w && !dentro(furos, r.x + i, r.y + j)) ++i;
-        linha.emplace_back(de, i);
-      }
-      if (j == 0) {
-        faixa = std::move(linha);
-      } else if (linha != faixa) {
-        pintar(j);
-        faixa = std::move(linha);
-        inicio = j;
-      }
-    }
-    pintar(r.h);
+    if (pixelAPixel) pintarPixels(p, r, furos, conjunto_, ap.corCorpo, opaCorpo);
+    else pintarFaixas(p, r, furos, ap.corCorpo, opaCorpo);
   }
-
-  for (const clawd::Rect& r : rects) {
-    uint32_t c = 0;
-    lv_opa_t opa = r.opa;
-    switch (r.tinta) {
-      case clawd::Tinta::Poeira: c = 0xFFFFFF; opa = static_cast<lv_opa_t>(r.opa * 225 / 255); break;
-      case clawd::Tinta::Brilho: c = ap.corCorpo; break;
-      case clawd::Tinta::Z: c = kZ; break;
-      case clawd::Tinta::Coracao: c = kCoracao; break;
-      case clawd::Tinta::Corpo:
-      case clawd::Tinta::Furo: continue;
-    }
-    for (int j = 0; j < r.h; ++j) {
-      for (int i = 0; i < r.w; ++i) fill(layer, ox + (r.x + i) * u, oy + (r.y + j) * u, px, px, c, opa);
-    }
-  }
+  pintarEfeitos(p, quadro, ap.corCorpo);
 }
 
 void ClawdView::draw(lv_layer_t* layer) const {
@@ -335,7 +395,9 @@ void ClawdView::draw(lv_layer_t* layer) const {
   }
   const int64_t pokeAge = pokedAt_ >= 0 ? now_ - pokedAt_ : -1;
   const Origem o = origem();
-  drawCorpo(layer, clawd::frame(pose_, now_, semente_, pokeAge), a.x1 + o.x, a.y1 + o.y);
+  clawd::Quadro& quadro = rascunho();
+  clawd::frame(quadro, pose_, now_, semente_, pokeAge);
+  drawCorpo(layer, quadro, a.x1 + o.x, a.y1 + o.y);
 }
 
 }  // namespace painel::ui
