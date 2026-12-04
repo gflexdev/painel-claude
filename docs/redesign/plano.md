@@ -2,7 +2,7 @@
 
 O redesign de todas as **Telas** a partir do [canvas no Claude Design](https://claude.ai/artifact/Ft3RMSivNa8XTas3AMNXFL)
 (privado; o dono compartilha pelo menu Share). Os termos estão no [GLOSSARY](../../GLOSSARY.md); a decisão do
-personagem está na [ADR 0004](../adr/0004-clawd-de-estrelas-na-cor-da-situacao.md). Decisões fechadas com o dono em
+personagem está na [ADR 0005](../adr/0005-clawd-de-estrelas-na-cor-da-situacao.md). Decisões fechadas com o dono em
 04/12/2026, numa entrevista sobre o layout novo. Acompanhamento na issue #30, com uma sub-issue por parte.
 
 ## Decisões
@@ -15,7 +15,7 @@ personagem está na [ADR 0004](../adr/0004-clawd-de-estrelas-na-cor-da-situacao.
 | Loops em vídeo | Só no painel web e no celular: estado vazio, abertura enquanto carrega e topo do detalhe da sessão. Os seis ficam guardados no aparelho (~800 KB). Movimento reduzido mostra a imagem parada. |
 | Avisos | Conteúdo igual ao da ADR 0001 (situação, nome, projeto). Ícone: o Clawd da situação. Barra do Android: o CB em branco. Ao expandir: a arte da situação. Tudo guardado no aparelho, nada baixado na hora. |
 | Ajustes | No Mac, completos: as quatro chaves (mensagens, abrir, fechar e apagar, agir nas máquinas) e Parear um aparelho. Nas outras Telas, a aba **Este aparelho**: os Avisos dele e as chaves só para ler. |
-| Sem conexão (display e relógio) | Três casos: Sem Wi-Fi; O Mac não responde (Túnel ou Mac fora, Mac dormindo); Chave recusada (Access ou token). Clawd cinza dormindo nos dois primeiros, olhos em X no terceiro. |
+| Sem conexão (display e relógio) | Três famílias, com as mensagens que o código já tem: a rede do aparelho (display: sem Wi-Fi; relógio: sem celular, sem internet no celular), o Mac (Mac sem resposta, Mac fora do ar) e a credencial (token recusado, chave do Access recusada, cada uma com a sua dica). Clawd cinza dormindo nas duas primeiras, olhos em X na terceira. |
 | Visões do painel web | Quadros, Agora (lista por urgência, no lugar da Grade), Mapa e Famílias (Linha da família). |
 | Funções novas | Entram: Linha da família e comando ⌘K. Ficam para depois: Comparar sessões e Ditar mensagem. |
 | Tema | Só escuro, como hoje. |
@@ -32,7 +32,7 @@ personagem está na [ADR 0004](../adr/0004-clawd-de-estrelas-na-cor-da-situacao.
 | Visão do conjunto | Mapa: núcleo de partículas com as cores das sessões | Visão geral: Clawd grande de pixels coloridos | Visão geral: Clawd do meio na situação mais urgente | Contagem e o Clawd da mais urgente |
 | Esperando você | Halo coral, borda viva, Clawd acenando | Borda da tela pulsando | Vibra e abre a sessão, Clawd acenando | Faixa coral |
 | Sem sessão | Loop parada ou encerrada | Clawd dormindo, "Tudo parado" | Clawd dormindo | Clawd dormindo |
-| Sem conexão | Clawd cinza dormindo | Os três casos acima | Os três casos acima | Clawd cinza |
+| Sem conexão | Clawd cinza dormindo | As três famílias acima | As três famílias acima | Clawd cinza |
 | Marca | CB animado no menu; CB parado na aba e no ícone do app | não aparece | CB no ícone do app | CB no app do Mac |
 | Carga | Medidor de barras no topo e modal | Chip de barras e página Carga | não aparece | não aparece |
 | Aviso | Clawd da situação; CB na barra; arte ao expandir | não recebe | repete o celular | não recebe |
@@ -54,6 +54,8 @@ paralelo depois dela.
 ### Parte 0: fundamentos (#31)
 - Tokens (cores, vidro, espaçamentos) e as fontes Unbounded, Instrument Sans e JetBrains Mono servidas pelo painel,
   sem buscar na internet.
+- Arquivos pesados (fontes, loops, arte) com o nome versionado e guardados pelo service worker: a Cache Rule da
+  Cloudflare deixa a borda sem cache e o painel manda `no-cache`, então sem isso o celular baixa tudo de novo pelo Túnel.
 - Componente do Clawd de estrelas em SVG: corpo na cor da situação, padrão de poeira, poses de hoje (`clawd.css`),
   reação ao ponteiro e ao toque, movimento reduzido.
 - CB de poeira em código (animado e parado) e o favicon.
@@ -80,12 +82,13 @@ paralelo depois dela.
 
 ### Parte 4: display (#35)
 - Tema índigo, vidro em gradiente de dois tons, Clawd em pixels na cor da situação com poses e pixels piscando.
-- Chip da Carga e página Carga (só leitura). O token próprio do display, quando chegar (parte 5 do plano de acesso),
-  precisa ler a Carga.
-- Os três casos de sem conexão.
+- Chip da Carga e página Carga (só leitura). O token próprio do display já existe (`src/bancada.js`) e ainda não lê a
+  Carga: incluir `GET /api/carga` nas rotas dele.
+- Sem conexão nas três famílias, mantendo as mensagens e dicas de `link_screen.cpp`.
 
 ### Parte 5: relógio (#36)
-- Cores novas, sprites do Clawd por situação, ícone do app com o CB, os três casos de sem conexão.
+- Cores novas, sprites do Clawd por situação, ícone do app com o CB, sem conexão nas três famílias, mantendo as
+  mensagens de `Erros.mc`.
 
 ### Parte 6: widget do Mac (#37)
 - Vidro sobre o papel de parede, Clawd parado na cor da situação, CB no app.
@@ -102,3 +105,5 @@ paralelo depois dela.
 - **Display:** memória do LVGL com o Clawd piscando e o TLS aberto (o plano de acesso mediu ~45 KB por conexão TLS).
 - **Relógio:** memória do Forerunner 165 com 6 sprites de 4 quadros.
 - **Branch longa:** conflito com o que entra na main; puxar a main com frequência.
+- **PR #22 aberta** (aviso de `claude` deslogado no uso do plano): se entrar, o aviso precisa de lugar no cartão
+  "Uso do plano" do menu novo.
