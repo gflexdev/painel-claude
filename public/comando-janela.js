@@ -47,6 +47,25 @@ function linhaDeAcao(item, teclaPrincipal) {
   return partes;
 }
 
+/** Um grupo do quadro (Sessões, Ações para…, Ir para): o título e uma opção por item, a ativa marcada. */
+function caixaDoGrupo(grupo, { itens, ativoId, teclaPrincipal }) {
+  const caixa = el('div', 'comando-grupo');
+  caixa.setAttribute('role', 'group');
+  const titulo = el('span', 'comando-grupo-titulo', grupo.titulo);
+  titulo.id = `comando-grupo-${grupo.id}`;
+  caixa.setAttribute('aria-labelledby', titulo.id);
+  caixa.append(titulo, ...grupo.itens.map((item) => {
+    const linha = el('div', 'comando-item');
+    linha.id = `comando-op-${itens.indexOf(item)}`;
+    linha.setAttribute('role', 'option');
+    linha.dataset.id = item.id;
+    linha.setAttribute('aria-selected', String(item.id === ativoId));
+    linha.append(...(item.sessao ? linhaDaSessao(item) : linhaDeAcao(item, teclaPrincipal)));
+    return linha;
+  }));
+  return caixa;
+}
+
 /**
  * @param {object} opcoes
  *   api; sessoes() e features() do último snapshot; visao(): a visão aberta;
@@ -76,26 +95,8 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
     itens = montagem.itens;
     if (indiceAtivo() < 0) ativoId = itens[0]?.id ?? null;
     vazio.hidden = !(montagem.semSessao && busca.trim());
-    let ativoNo = null;
-    lista.replaceChildren(...montagem.grupos.map((grupo) => {
-      const caixa = el('div', 'comando-grupo');
-      caixa.setAttribute('role', 'group');
-      const titulo = el('span', 'comando-grupo-titulo', grupo.titulo);
-      titulo.id = `comando-grupo-${grupo.id}`;
-      caixa.setAttribute('aria-labelledby', titulo.id);
-      caixa.append(titulo, ...grupo.itens.map((item) => {
-        const linha = el('div', 'comando-item');
-        linha.id = `comando-op-${itens.indexOf(item)}`;
-        linha.setAttribute('role', 'option');
-        linha.dataset.id = item.id;
-        const ativo = item.id === ativoId;
-        linha.setAttribute('aria-selected', String(ativo));
-        if (ativo) ativoNo = linha;
-        linha.append(...(item.sessao ? linhaDaSessao(item) : linhaDeAcao(item, teclaPrincipal)));
-        return linha;
-      }));
-      return caixa;
-    }));
+    lista.replaceChildren(...montagem.grupos.map((grupo) => caixaDoGrupo(grupo, { itens, ativoId, teclaPrincipal })));
+    const ativoNo = lista.querySelector('[aria-selected="true"]');
     if (ativoNo) campo.setAttribute('aria-activedescendant', ativoNo.id);
     else campo.removeAttribute('aria-activedescendant');
     if (rolar) ativoNo?.scrollIntoView({ block: 'nearest' });

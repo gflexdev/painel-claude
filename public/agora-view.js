@@ -14,6 +14,41 @@ function colocar(pai, nos) {
   while (pai.children.length > nos.length) pai.lastElementChild.remove();
 }
 
+/** A linha de uma Sessão, ainda vazia: o astro, nome e onde, o que faz, e a palavra com o tempo. */
+function criarLinha(id, aoAbrir) {
+  const botao = el('button', 'agora-linha');
+  botao.type = 'button';
+  const astro = el('span', 'agora-astro');
+  const texto = el('span', 'agora-texto');
+  const nome = el('strong', 'agora-nome');
+  const onde = el('span', 'agora-onde');
+  const fazendo = el('span', 'agora-fazendo');
+  texto.append(nome, onde);
+  const lado = el('span', 'agora-lado');
+  const palavra = el('span', 'agora-palavra');
+  const tempo = el('span', 'agora-tempo');
+  lado.append(palavra, tempo);
+  botao.append(astro, texto, fazendo, lado);
+  botao.addEventListener('click', () => aoAbrir(id));
+  return { botao, astro, nome, onde, fazendo, palavra, tempo, sessao: null, desenho: null };
+}
+
+/** O que a Sessão faz agora; sem sinal, há quanto tempo. */
+const textoDoFazendo = (sessao, agora) => (sessao.stale ? `sem sinal há ${elapsed(sessao.lastEventAt, agora)}` : sessao.detail ?? '');
+
+/** O grupo de uma Situação: o título na cor dela e a lista. */
+function novoGrupo(situacao, titulo) {
+  const secao = el('section', 'agora-grupo');
+  secao.dataset.situacao = situacao;
+  pintarSituacao(secao, SITUACOES[situacao]);
+  const h2 = el('h2', 'agora-titulo', titulo);
+  h2.id = `agora-${situacao}`;
+  secao.setAttribute('aria-labelledby', h2.id);
+  const lista = el('div', 'agora-itens');
+  secao.append(h2, lista);
+  return { secao, lista };
+}
+
 /**
  * @param {{ raiz: HTMLElement, serverNow: () => number, aoAbrir: (id: string) => void,
  *   aoAbrirFamilia?: (familiaId: string) => void }} opcoes aoAbrirFamilia: o "Ver a família" de cada bloco (#58;
@@ -27,28 +62,6 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
   const cabecas = new Map();
   let ordem = null;
   let aberta = null;
-
-  function criarLinha(id) {
-    const botao = el('button', 'agora-linha');
-    botao.type = 'button';
-    const astro = el('span', 'agora-astro');
-    const texto = el('span', 'agora-texto');
-    const nome = el('strong', 'agora-nome');
-    const onde = el('span', 'agora-onde');
-    const fazendo = el('span', 'agora-fazendo');
-    texto.append(nome, onde);
-    const lado = el('span', 'agora-lado');
-    const palavra = el('span', 'agora-palavra');
-    const tempo = el('span', 'agora-tempo');
-    lado.append(palavra, tempo);
-    botao.append(astro, texto, fazendo, lado);
-    botao.addEventListener('click', () => aoAbrir(id));
-    return { botao, astro, nome, onde, fazendo, palavra, tempo, sessao: null, desenho: null };
-  }
-
-  function textoDoFazendo(sessao) {
-    return sessao.stale ? `sem sinal há ${elapsed(sessao.lastEventAt, serverNow())}` : sessao.detail ?? '';
-  }
 
   function pintarLinha(linha, sessao, nivel) {
     const aparencia = aparenciaDe(sessao);
@@ -66,7 +79,7 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
     botao.toggleAttribute('data-selected', sessao.id === aberta);
     linha.nome.textContent = sessao.name;
     linha.onde.textContent = [sessao.machine, sessao.project, nivel > 0 ? 'sessão filha' : ''].filter(Boolean).join(' · ');
-    linha.fazendo.textContent = textoDoFazendo(sessao);
+    linha.fazendo.textContent = textoDoFazendo(sessao, serverNow());
     linha.palavra.textContent = palavraDaLinha(sessao);
     linha.tempo.textContent = elapsed(sessao.since, serverNow());
     const marcas = `${sessao.watched ? ', vigiada' : ''}${sessao.scheduled ? ', tarefa agendada' : ''}`;
@@ -75,24 +88,14 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
 
   function linhaDe(sessao, nivel, vistas) {
     vistas.add(sessao.id);
-    const linha = linhas.get(sessao.id) ?? criarLinha(sessao.id);
+    const linha = linhas.get(sessao.id) ?? criarLinha(sessao.id, aoAbrir);
     linhas.set(sessao.id, linha);
     pintarLinha(linha, sessao, nivel);
     return linha.botao;
   }
 
   function grupoDe(situacao, titulo) {
-    if (!grupos.has(situacao)) {
-      const secao = el('section', 'agora-grupo');
-      secao.dataset.situacao = situacao;
-      pintarSituacao(secao, SITUACOES[situacao]);
-      const h2 = el('h2', 'agora-titulo', titulo);
-      h2.id = `agora-${situacao}`;
-      secao.setAttribute('aria-labelledby', h2.id);
-      const lista = el('div', 'agora-itens');
-      secao.append(h2, lista);
-      grupos.set(situacao, { secao, lista });
-    }
+    if (!grupos.has(situacao)) grupos.set(situacao, novoGrupo(situacao, titulo));
     return grupos.get(situacao);
   }
 
@@ -152,7 +155,7 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
       linhas.forEach((linha) => {
         if (!linha.sessao) return;
         linha.tempo.textContent = elapsed(linha.sessao.since, serverNow());
-        if (linha.sessao.stale) linha.fazendo.textContent = textoDoFazendo(linha.sessao);
+        if (linha.sessao.stale) linha.fazendo.textContent = textoDoFazendo(linha.sessao, serverNow());
       });
     },
   };
