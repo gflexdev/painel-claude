@@ -1,14 +1,16 @@
 // Barra do topo: "⏱ N" para mostrar ou esconder as sessões de tarefas agendadas, "arquivadas N" com a lista para
 // desarquivar e a Nova sessão (só com o ajuste ligado). Agendadas vale por aparelho. A troca de visão saiu para o
 // menu de vidro (menu.js, navegacao.js); os contadores são do app.js (contadores.js).
-import { STATUS_WORD, el } from './format.js';
+import { rotaDaSessao } from './acoes.js';
+import { SITUACOES, situacaoDe } from './aparencia.js';
+import { el } from './format.js';
 import { readPref, writePref } from './prefs.js';
 
 const SCHEDULED_KEY = 'painel-claude-mostrar-agendadas';
 const $ = (id) => document.getElementById(id);
 
 /**
- * @param {{ api: object, onChange: () => void, openDetail: (id: string, session: object) => void, onLaunch: () => void }} options
+ * @param {{ api: object, onChange: () => void, openDetail: (id: string) => void, onLaunch: () => void }} options
  */
 export function createTopbar({ api, onChange, openDetail, onLaunch }) {
   const scheduledButton = $('scheduled-button');
@@ -27,15 +29,15 @@ export function createTopbar({ api, onChange, openDetail, onLaunch }) {
       open.type = 'button';
       open.append(
         el('span', 'archived-name', session.name),
-        el('span', 'archived-meta', [session.project, STATUS_WORD[session.status] ?? session.status].filter(Boolean).join(' · ')),
+        el('span', 'archived-meta', [session.project, SITUACOES[situacaoDe(session)].nome].filter(Boolean).join(' · ')),
       );
-      open.addEventListener('click', () => { archivedDialog.close(); openDetail(session.id, session); });
+      open.addEventListener('click', () => { archivedDialog.close(); openDetail(session.id); });
       const back = el('button', 'archived-back', 'desarquivar');
       back.type = 'button';
       back.addEventListener('click', async () => {
         back.disabled = true;
         try {
-          await api.post(`/api/sessions/${encodeURIComponent(session.id)}/unarchive`);
+          await api.post(rotaDaSessao(session.id, 'unarchive'));
         } catch (error) {
           back.disabled = false;
           back.textContent = `não deu (${error.message})`;

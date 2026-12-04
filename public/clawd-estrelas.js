@@ -1,6 +1,7 @@
 // O Clawd de estrelas (ADR 0005): o personagem de toda Sessão no painel web. O corpo é poeira de estrelas na cor
 // da Situação: o desenho em 50% da cor, um padrão de pontos brancos por cima e brilho em volta. Os olhos são
 // furos no corpo (fill-rule evenodd). A cor e a pose vêm do módulo de aparência (aparencia.js).
+import { pintarSituacao } from './format.js';
 
 /**
  * As peças, em retângulos [x, y, largura, altura] na grade do canvas (22 × 15 células; a tela vai de -1 a 23
@@ -169,7 +170,7 @@ export function astroDe(aparencia, doc = document) {
 /** Troca a Situação de um astro já desenhado: anel, cor e pose do Clawd. */
 export function pintarAstro(astro, aparencia) {
   astro.dataset.anel = aparencia.anel;
-  astro.style.setProperty('--sit', aparencia.cor);
+  pintarSituacao(astro, aparencia);
   const svg = astro.querySelector('svg.clawd-estrelas');
   if (svg) pintarClawd(svg, aparencia);
 }

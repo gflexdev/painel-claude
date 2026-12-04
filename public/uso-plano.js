@@ -1,6 +1,6 @@
 // Cartão "Uso do plano" do menu (#55): janelas de 5 h e da semana, o ritmo de cada uma e o limite por modelo.
 // Puro (sem DOM): recebe o `usage` do snapshot e devolve os textos e números que o cartão desenha.
-import { elapsed } from './format.js';
+import { elapsed, maiuscula } from './format.js';
 import { WINDOWS, paceOf } from './pace.js';
 
 const NOME = Object.freeze({ fiveHour: 'Janela de 5 h', sevenDay: 'Semana' });
@@ -46,7 +46,7 @@ function desde(ms, agora) {
 /** "o claude do terminal está deslogado" → "O claude do terminal está deslogado." */
 const frase = (texto) => {
   const limpo = String(texto).trim().replace(/[.;,\s]+$/, '');
-  return limpo ? `${limpo[0].toUpperCase()}${limpo.slice(1)}.` : '';
+  return limpo ? `${maiuscula(limpo)}.` : '';
 };
 
 /**

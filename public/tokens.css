@@ -74,10 +74,16 @@
   --cb-tinta-suave: #C8C6E4;
   --cb-tinta-dim: #B9B7D6;
   --cb-tinta-apagada: #9C9BBC;
+  /* Títulos pequenos de grupo e de coluna (comando ⌘K, Linha da família). */
+  --cb-tinta-rotulo: #8E8FB0;
+  /* Letra escura sobre pílula clara (botão apertado). */
+  --cb-tinta-sobre-claro: #14132B;
   --cb-link: #9FC2FF;
   --cb-link-foco: #CFE0FF;
 
   /* Vidro: menu, topo e detalhe. */
+  /* A cor do vidro e das linhas; misturada com transparente dá cada transparência (color-mix). */
+  --cb-vidro-tinta: #E9E6FF;
   --cb-vidro-fundo: linear-gradient(160deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.03));
   --cb-vidro-borda: 1px solid rgba(233, 230, 255, 0.18);
   --cb-vidro-brilho: inset 0 1px 0 rgba(255, 255, 255, 0.18);

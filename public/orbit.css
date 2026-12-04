@@ -97,7 +97,11 @@
 .orb {
   --sit: var(--cb-encerrada);
   --sit-texto: var(--cb-encerrada-texto);
+  /* O lugar no mapa vem do orbit-view.js em transform (left/top ficam no zero), para a mudança de lugar animar
+     só no compositor; o translate centra o astro nesse ponto. */
   position: absolute;
+  left: 0;
+  top: 0;
   translate: -50% -29px;
   display: flex;
   flex-direction: column;
@@ -109,7 +113,7 @@
   color: var(--cb-tinta);
   font: inherit;
   cursor: pointer;
-  transition: left 600ms var(--cb-ease-saida), top 600ms var(--cb-ease-saida);
+  transition: transform 600ms var(--cb-ease-saida);
 }
 .orb-disc { position: relative; display: grid; place-items: center; }
 .orb-face { display: grid; place-items: center; }

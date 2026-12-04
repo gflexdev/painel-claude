@@ -1,6 +1,7 @@
 // Marca do Clawdboard: o CB de poeira, feito em código (quadro "Logo" do canvas).
 // É a marca do produto e nunca representa uma Sessão: quem representa a Sessão é sempre o Clawd (clawd-estrelas.js).
 // Módulo puro, sem DOM: devolve o SVG em texto, animado (menu) ou parado (aba, favicon, Sobre, ícones do app).
+import { SITUACOES } from './aparencia.js';
 
 export const NOME = 'Clawdboard';
 
@@ -15,7 +16,7 @@ export const CB_ALTURA = 9;
 const LARANJA = '#F0844C';
 const CORES = Object.freeze([
   LARANJA, LARANJA, LARANJA, LARANJA, LARANJA,
-  '#F59A68', '#FF8A96', '#FFC24D', '#7FB2FF', '#5BD6A0', '#EDEBFA',
+  '#F59A68', SITUACOES.esperando.corTexto, SITUACOES.rodando.cor, SITUACOES.terminou.cor, SITUACOES.parada.cor, '#EDEBFA',
 ]);
 /** Semente do quadro "Só a marca: ícone do app e da aba": o mesmo desenho em toda Tela. */
 const SEMENTE = 29;

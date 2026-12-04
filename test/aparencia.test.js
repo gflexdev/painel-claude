@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  SITUACOES, aparenciaDe, aparenciaDoAviso, compararUrgencia, maisUrgente, temClawd, urgenciaDe,
+  SITUACOES, aparenciaDe, aparenciaDoAviso, compararUrgencia, maisUrgente, palavraCurta, temClawd, urgenciaDe,
 } from '../public/aparencia.js';
+import { groupFamilies } from '../public/families.js';
+import { etapasDaFamilia } from '../public/linha-familia.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 /** O arquivo que o painel serve num caminho lógico ("/pesados/loops/x.mp4" → public/pesados/loops/x.mp4). */
@@ -115,11 +117,20 @@ test('nome da Situação e anel em volta do Clawd', () => {
   );
 });
 
-test('Subagente nunca ganha Clawd próprio; toda Sessão ganha', () => {
-  const subagente = { id: 'a1', type: 'Explore', description: 'achar o bug', status: 'working', activity: 'read' };
-  assert.equal(temClawd(subagente), false);
-  assert.equal(temClawd({ id: 's1', name: 'Deploy do site', status: 'working', subagents: [subagente] }), true);
-  assert.equal(temClawd({ id: 's2', name: 'Arquivada', status: 'ended', archived: true }), true);
+test('Subagente nunca ganha Clawd próprio; Sessão principal e filha ganham (pelo tipo da etapa)', () => {
+  const sessao = (id, extra = {}) => ({ id, name: id, status: 'working', detail: '', ...extra });
+  const subagente = { id: 'a1', type: 'Explore', description: 'achar o bug', status: 'working', detail: '', activity: 'read' };
+  const membros = groupFamilies([
+    sessao('pai', { subagents: [subagente] }),
+    sessao('filha', { parentId: 'pai', status: 'waiting', permission: { id: 'p1', kind: 'permission', tool: 'git push', toolName: 'Bash' } }),
+  ]).find((item) => item.kind === 'family').members;
+  const { etapas } = etapasDaFamilia(membros);
+  assert.deepEqual(etapas.map((e) => [e.tipo, temClawd(e)]), [
+    ['principal', true], ['filha', true], ['decisao', false], ['subagente', false],
+  ]);
+  // O que decide é o tipo, não a falta de um campo: um Subagente com Situação continua sem Clawd.
+  assert.equal(temClawd({ tipo: 'subagente', situacao: 'rodando' }), false);
+  assert.equal(temClawd(null), false);
 });
 
 test('a pose diz o mesmo que a cor: anda, acena, comemora, treme, dorme, apagada', () => {
@@ -173,4 +184,17 @@ test('maisUrgente: a Sessão que precisa do dono primeiro; nenhuma quando não h
   assert.equal(maisUrgente([rodando, terminou, pedido]), pedido);
   assert.equal(maisUrgente([{ id: 'a', status: 'idle' }, { id: 'b', status: 'idle' }]).id, 'a');
   assert.equal(maisUrgente([]), null);
+});
+
+test('a palavra curta dos Quadros e do Mapa: o pedido em aberto, terminou para ver, a atividade ou a Situação', () => {
+  assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'permission' } }), 'aprovar?');
+  assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'plan' } }), 'aprovar plano');
+  assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'question', count: 2 } }), 'responder (2)');
+  assert.equal(palavraCurta({ status: 'working', permission: { kind: 'permission', agentType: 'test-runner' } }), 'aprovar? · ◇ test-runner');
+  assert.equal(palavraCurta({ status: 'idle', unseen: true }), 'terminou · ver');
+  assert.equal(palavraCurta({ status: 'working', activity: 'web' }), 'na web');
+  assert.equal(palavraCurta({ status: 'working' }), 'rodando');
+  assert.equal(palavraCurta({ status: 'idle' }), 'parada');
+  assert.equal(palavraCurta({ status: 'error', unseen: true }), 'erro');
+  assert.equal(palavraCurta({ status: 'ended' }), 'encerrada');
 });

@@ -2,7 +2,7 @@
 // Combobox com listbox (aria-activedescendant): o foco fica sempre no campo; as setas escolhem, Enter age, Esc fecha.
 import { SITUACOES } from './aparencia.js';
 import { ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
-import { el } from './format.js';
+import { el, pintarSituacao } from './format.js';
 
 const $ = (id) => document.getElementById(id);
 /** Depois de uma ação que deu certo, o quadro mostra a resposta por este tempo e fecha. */
@@ -21,15 +21,15 @@ function comTrecho(texto, trecho) {
 }
 
 function linhaDaSessao(item) {
-  const { sessao, trechos, estado } = item;
-  const cor = estado.situacao ? SITUACOES[estado.situacao] : null;
+  const { sessao, trechos, palavra } = item;
+  const cor = palavra.situacao ? SITUACOES[palavra.situacao] : null;
   const ponto = el('span', 'comando-ponto');
-  ponto.style.setProperty('--c', cor ? cor.cor : SITUACOES.parada.cor);
-  if (estado.situacao === 'esperando') ponto.dataset.aceso = '';
+  pintarSituacao(ponto, cor ?? SITUACOES.parada);
+  if (palavra.situacao === 'esperando') ponto.dataset.aceso = '';
   if (!cor) ponto.dataset.apagado = '';
   const nome = comTrecho(sessao.name, trechos.nome);
   if (sessao.project) nome.append(el('span', 'comando-projeto', ' · '), comTrecho(sessao.project, trechos.projeto));
-  const situacao = el('span', 'comando-estado', estado.texto);
+  const situacao = el('span', 'comando-situacao', palavra.texto);
   if (cor) situacao.style.color = cor.corTexto;
   return [ponto, nome, situacao];
 }
@@ -45,6 +45,25 @@ function linhaDeAcao(item, teclaPrincipal) {
     partes.push(tecla);
   }
   return partes;
+}
+
+/** Um grupo do quadro (Sessões, Ações para…, Ir para): o título e uma opção por item, a ativa marcada. */
+function caixaDoGrupo(grupo, { itens, ativoId, teclaPrincipal }) {
+  const caixa = el('div', 'comando-grupo');
+  caixa.setAttribute('role', 'group');
+  const titulo = el('span', 'comando-grupo-titulo', grupo.titulo);
+  titulo.id = `comando-grupo-${grupo.id}`;
+  caixa.setAttribute('aria-labelledby', titulo.id);
+  caixa.append(titulo, ...grupo.itens.map((item) => {
+    const linha = el('div', 'comando-item');
+    linha.id = `comando-op-${itens.indexOf(item)}`;
+    linha.setAttribute('role', 'option');
+    linha.dataset.id = item.id;
+    linha.setAttribute('aria-selected', String(item.id === ativoId));
+    linha.append(...(item.sessao ? linhaDaSessao(item) : linhaDeAcao(item, teclaPrincipal)));
+    return linha;
+  }));
+  return caixa;
 }
 
 /**
@@ -76,26 +95,8 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
     itens = montagem.itens;
     if (indiceAtivo() < 0) ativoId = itens[0]?.id ?? null;
     vazio.hidden = !(montagem.semSessao && busca.trim());
-    let ativoNo = null;
-    lista.replaceChildren(...montagem.grupos.map((grupo) => {
-      const caixa = el('div', 'comando-grupo');
-      caixa.setAttribute('role', 'group');
-      const titulo = el('span', 'comando-grupo-titulo', grupo.titulo);
-      titulo.id = `comando-grupo-${grupo.id}`;
-      caixa.setAttribute('aria-labelledby', titulo.id);
-      caixa.append(titulo, ...grupo.itens.map((item) => {
-        const linha = el('div', 'comando-item');
-        linha.id = `comando-op-${itens.indexOf(item)}`;
-        linha.setAttribute('role', 'option');
-        linha.dataset.id = item.id;
-        const ativo = item.id === ativoId;
-        linha.setAttribute('aria-selected', String(ativo));
-        if (ativo) ativoNo = linha;
-        linha.append(...(item.sessao ? linhaDaSessao(item) : linhaDeAcao(item, teclaPrincipal)));
-        return linha;
-      }));
-      return caixa;
-    }));
+    lista.replaceChildren(...montagem.grupos.map((grupo) => caixaDoGrupo(grupo, { itens, ativoId, teclaPrincipal })));
+    const ativoNo = lista.querySelector('[aria-selected="true"]');
     if (ativoNo) campo.setAttribute('aria-activedescendant', ativoNo.id);
     else campo.removeAttribute('aria-activedescendant');
     if (rolar) ativoNo?.scrollIntoView({ block: 'nearest' });

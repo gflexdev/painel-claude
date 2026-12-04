@@ -1,5 +1,7 @@
 // Aparência de uma Sessão no painel web: dada a Sessão, a Situação e tudo o que se vê dela.
 // Puro (sem DOM): Quadros, detalhe e as próximas visões leem daqui, sem decidir cor ou pose por conta própria.
+import { pedidoDe } from './acoes.js';
+import { ACTIVITY_WORD } from './format.js';
 
 /**
  * As seis Situações, a tabela do plano (docs/redesign/plano.md), a mesma em toda Tela.
@@ -78,11 +80,16 @@ export const compararUrgencia = (a, b) => urgenciaDe(a) - urgenciaDe(b);
 export const maisUrgente = (sessoes) =>
   sessoes.reduce((melhor, sessao) => (melhor && compararUrgencia(melhor, sessao) <= 0 ? melhor : sessao), null);
 
+/** Os tipos de etapa (linha-familia.js) que são Sessão; Subagente e decisão (o pedido seu) não são. */
+const TIPOS_DE_SESSAO = new Set(['principal', 'filha']);
+
 /**
- * Só Sessão tem Clawd. Um Subagente (os itens de `session.subagents`, que trazem o `type` do agente) é um
- * ajudante dentro da Sessão: aparece como texto ou etapa dela, nunca com Clawd próprio.
+ * Só Sessão tem Clawd. Um Subagente é um ajudante dentro da Sessão: aparece como texto ou etapa dela, nunca com
+ * Clawd próprio. Decide pelo campo explícito `tipo` da etapa, onde Sessões e Subagentes aparecem juntos (a visão
+ * Famílias e a folha da família). Quadros, Agora, Mapa e detalhe só recebem Sessões do snapshot.
+ * @param {{ tipo?: string } | null} etapa
  */
-export const temClawd = (item) => Boolean(item) && !('type' in item);
+export const temClawd = (etapa) => TIPOS_DE_SESSAO.has(etapa?.tipo);
 
 /**
  * Tudo o que se vê de uma Sessão.
@@ -98,6 +105,24 @@ export function aparenciaDe(sessao) {
     // Arquivar tira a Sessão do movimento sem mudar a Situação dela.
     emMovimento: EM_MOVIMENTO.has(situacao) && !sessao.archived,
   };
+}
+
+/**
+ * A palavra curta dos Quadros e do Mapa: o que o pedido em aberto pede (com quantos, ou de qual Subagente),
+ * "terminou · ver", a atividade de quem está rodando ou a palavra da Situação.
+ * @param {object} sessao a Sessão como vem do snapshot
+ */
+export function palavraCurta(sessao) {
+  const pedido = sessao.permission;
+  if (pedido) {
+    if (pedido.agentType) return `${pedidoDe('permission').verbo} · ◇ ${pedido.agentType}`;
+    const { verbo } = pedidoDe(pedido.kind);
+    return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
+  }
+  const situacao = situacaoDe(sessao);
+  if (situacao === 'terminou') return 'terminou · ver';
+  if (situacao === 'rodando' && sessao.activity) return ACTIVITY_WORD[sessao.activity] ?? SITUACOES.rodando.nome;
+  return SITUACOES[situacao].nome;
 }
 
 /** O CB em branco que o Android mostra na barra de notificação: o mesmo em todo Aviso. */

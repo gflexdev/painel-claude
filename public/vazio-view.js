@@ -1,6 +1,7 @@
 // O palco sem sessão (DOM): o loop (ou a arte parada, com movimento reduzido), o título, o texto e a ação.
 // O que mostrar vem de vazio.js; aqui só se desenha, sem recomeçar o loop quando só o texto muda.
 import { SITUACOES } from './aparencia.js';
+import { pintarSituacao } from './format.js';
 import { midiaDoPalco } from './vazio.js';
 
 const REDUZIDO = '(prefers-reduced-motion: reduce)';
@@ -25,7 +26,7 @@ export function createPalcoVazio({ raiz, aoAgir }) {
   function pintarMidia(estado) {
     const escolhida = midiaDoPalco(estado, { movimentoReduzido: Boolean(movimento?.matches) });
     if (!escolhida) return;
-    raiz.style.setProperty('--sit', SITUACOES[escolhida.situacao].cor);
+    pintarSituacao(raiz, SITUACOES[escolhida.situacao]);
     const nova = escolhida.video ?? escolhida.imagem;
     if (nova === fonte) return;
     fonte = nova;

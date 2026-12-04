@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cabecaDoPedido, contextoDe, linhaDaSessao, midiaDoTopo } from '../public/detalhe-topo.js';
+import { cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo } from '../public/detalhe-topo.js';
 import { DEFAULT_WIDTH, KEEP_FOR_GRID, clampWidth } from '../public/sheet-resize.js';
 
 // Detalhe da sessão (#51): o loop da Situação no topo, o contexto numa barra e a cabeça do pedido.
@@ -110,5 +110,18 @@ test('plano e pergunta têm cabeça própria; o pedido de um Subagente diz qual'
   assert.equal(
     cabecaDoPedido({ kind: 'permission', toolName: 'Bash', tool: 'Bash: npm test', agentType: 'test-runner', createdAt: AGORA - 90_000 }, AGORA).rotulo,
     '◇ test-runner quer rodar um comando, esperando há 1 min',
+  );
+});
+
+test('a linha da Situação no detalhe diz a mesma Situação que o Clawd pinta', () => {
+  const desde = AGORA - 2 * 60_000;
+  // Terminou e você ainda não viu: o Clawd é o de terminou, e a linha também (não "parada").
+  assert.equal(linhaDaSituacao({ status: 'idle', unseen: true, since: desde, detail: 'pronto' }, AGORA), 'terminou há 2 min — pronto');
+  assert.equal(linhaDaSituacao({ status: 'idle', since: desde, detail: 'pronto' }, AGORA), 'parada há 2 min — pronto');
+  // Rodando leva a atividade; um pedido em aberto é esperando você, mesmo com o status working.
+  assert.equal(linhaDaSituacao({ status: 'working', activity: 'read', since: AGORA, detail: 'Read app.js' }, AGORA), 'rodando · lendo agora — Read app.js');
+  assert.equal(
+    linhaDaSituacao({ status: 'working', permission: { kind: 'permission' }, since: desde, detail: 'Bash' }, AGORA),
+    'esperando você há 2 min — Bash',
   );
 });

@@ -31,7 +31,7 @@
   height: 5px;
   margin: 10px auto 0;
   border-radius: 3px;
-  background: rgba(233, 230, 255, 0.3);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 30%, transparent);
   transition: background-color var(--cb-rapido) ease, transform var(--cb-rapido) var(--cb-ease-saida);
 }
 :is(.detail, .carga, .folha-familia) .sheet-grip:hover::before { background: var(--cb-tinta-apagada); }
@@ -49,7 +49,7 @@
   /* A alça fica presa no alto enquanto o resto rola; não ocupa lugar (o loop começa no topo da folha). */
   .detail .sheet-grip { display: block; position: sticky; top: 0; left: auto; z-index: 4; margin: 0 auto -44px; }
   /* Sobre o loop claro a barrinha precisa de uma sombra para aparecer. */
-  .detail .sheet-grip::before { background: rgba(233, 230, 255, 0.55); box-shadow: 0 1px 6px rgba(8, 9, 23, 0.6); }
+  .detail .sheet-grip::before { background: color-mix(in srgb, var(--cb-vidro-tinta) 55%, transparent); box-shadow: 0 1px 6px rgba(8, 9, 23, 0.6); }
   .detail .detail-head { touch-action: none; }
   .detail .detalhe-fechar { width: 44px; height: 44px; border-radius: 14px; margin: 12px -4px -76px 0; }
 
@@ -118,7 +118,7 @@
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-top: 1px solid rgba(233, 230, 255, 0.24);
+  border-top: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 24%, transparent);
   border-radius: 30px 30px 0 0;
   background: linear-gradient(175deg, rgba(40, 44, 96, 0.97), rgba(16, 19, 43, 0.99));
   box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
@@ -141,7 +141,7 @@
   height: 44px;
   border: 1px solid var(--cb-linha-forte);
   border-radius: 14px;
-  background: rgba(233, 230, 255, 0.05);
+  background: var(--cb-fosco-fundo);
   color: var(--cb-tinta-suave);
   cursor: pointer;
 }

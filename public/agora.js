@@ -1,7 +1,8 @@
 // Agora: as Sessões numa lista por urgência, esperando você no topo (no lugar da antiga Grade).
 // Puro, sem DOM: decide a ordem e os grupos; o agora-view.js desenha.
+import { pedidoDe } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
-import { ACTIVITY_WORD } from './format.js';
+import { ACTIVITY_WORD, maiuscula } from './format.js';
 import { groupFamilies } from './families.js';
 
 /** O título de cada grupo da lista, na ordem de urgência. "Para ver" é o terminou, como nos contadores. */
@@ -55,11 +56,6 @@ export function gruposDaAgora(sessoes, ordem) {
     .map((situacao) => ({ situacao, titulo: TITULOS[situacao], itens: grupos.get(situacao) }));
 }
 
-const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
-
-/** O verbo do pedido em aberto (o de Subagente também é aprovar). */
-const PEDIDO = Object.freeze({ question: 'Responder', plan: 'Aprovar plano' });
-
 /**
  * A palavra da direita na linha: com pedido em aberto, o que fazer (Aprovar, Responder…); terminou, Ver; rodando,
  * a atividade (Na web, Delegando…); senão, a Situação.
@@ -67,7 +63,8 @@ const PEDIDO = Object.freeze({ question: 'Responder', plan: 'Aprovar plano' });
 export function palavraDaLinha(sessao) {
   const pedido = sessao.permission;
   if (pedido) {
-    const verbo = (!pedido.agentType && PEDIDO[pedido.kind]) || 'Aprovar';
+    // O pedido de um Subagente também é aprovar.
+    const verbo = pedidoDe(pedido.agentType ? 'permission' : pedido.kind).naAgora;
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
   const situacao = situacaoDe(sessao);

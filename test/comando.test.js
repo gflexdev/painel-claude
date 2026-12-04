@@ -92,8 +92,8 @@ test('montagem do quadro: Sessões achadas, ações da primeira e "Ir para" com 
     ['Ir para', ['Agora', 'Mapa', 'Famílias', 'Nova sessão']],
   ]);
   const [site, api] = grupos[0].itens;
-  assert.deepEqual(site.estado, { texto: 'Aprovar comando', situacao: 'esperando' });
-  assert.deepEqual(api.estado, { texto: 'Arquivada', situacao: null });
+  assert.deepEqual(site.palavra, { texto: 'Aprovar comando', situacao: 'esperando' });
+  assert.deepEqual(api.palavra, { texto: 'Arquivada', situacao: null });
   assert.deepEqual(site.acao, { tipo: 'abrir', sessaoId: 'site' });
   assert.deepEqual(grupos[2].itens.map((i) => i.acao), [
     { tipo: 'visao', visao: 'agora' }, { tipo: 'visao', visao: 'mapa' }, { tipo: 'visao', visao: 'familias' }, { tipo: 'nova' },

@@ -1,7 +1,7 @@
 /*
  * Detalhe da sessão (#51, quadro "Web · Detalhe"): vidro ao lado da visão, com o loop da Situação no topo, o Clawd,
  * a linha da Sessão e o contexto numa barra; depois o pedido (permissão, pergunta, plano), a conversa e a mensagem.
- * Carregado depois de panel.css e casca.css: as regras velhas do .detail (style.css, panel.css) ficam por baixo.
+ * Carregado depois de style.css e panel.css, que só guardam a caixa do .detail (posição, largura, rolagem).
  * --sit / --sit-texto: a cor da Situação, posta pelo detail.js a partir de aparencia.js.
  */
 
@@ -392,7 +392,7 @@
   padding: 0 var(--cb-esp-5);
   border-radius: var(--cb-raio-m);
   background: var(--cb-tinta);
-  color: #14132B;
+  color: var(--cb-tinta-sobre-claro);
   font: 600 var(--cb-letra-g) / 1 var(--cb-fonte-texto);
 }
 .detail .chat-send:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }

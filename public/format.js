@@ -1,12 +1,4 @@
-// Formatação compartilhada pela grade e pelo detalhe.
-export const STATUS_WORD = Object.freeze({
-  working: 'rodando',
-  waiting: 'esperando você',
-  idle: 'parada',
-  error: 'erro',
-  ended: 'encerrada',
-});
-
+// Formatação compartilhada pela grade e pelo detalhe. A palavra da Situação vem de aparencia.js.
 export const ACTIVITY_WORD = Object.freeze({
   read: 'lendo',
   write: 'editando',
@@ -19,6 +11,9 @@ export const ACTIVITY_WORD = Object.freeze({
   think: 'pensando',
   compact: 'compactando',
 });
+
+/** "esperando você" → "Esperando você": só a primeira letra sobe. */
+export const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 export function elapsed(since, now) {
   const seconds = Math.max(0, Math.round((now - since) / 1000));
@@ -36,6 +31,17 @@ export function tokens(count) {
   if (!Number.isFinite(count)) return '';
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace('.', ',')}M`;
   return `${Math.round(count / 1000)}k`;
+}
+
+/**
+ * Põe no nó o par de cores da Situação: --sit (anel, borda, brilho) e --sit-texto (letra pequena sobre o céu).
+ * Um nome só em todo o CSS; as cores vêm de aparencia.js (SITUACOES ou aparenciaDe).
+ * @param {HTMLElement | SVGElement} node
+ * @param {{ cor: string, corTexto: string }} cores
+ */
+export function pintarSituacao(node, { cor, corTexto }) {
+  node.style.setProperty('--sit', cor);
+  node.style.setProperty('--sit-texto', corTexto);
 }
 
 export function el(tag, className, text) {

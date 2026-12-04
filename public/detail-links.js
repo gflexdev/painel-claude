@@ -1,5 +1,6 @@
 // Detalhe da sessão: subagentes (ativos e os que já terminaram) e sessões ligadas (mãe e filhas).
-import { ACTIVITY_WORD, STATUS_WORD, el } from './format.js';
+import { SITUACOES, situacaoDe } from './aparencia.js';
+import { ACTIVITY_WORD, el } from './format.js';
 
 function agentRow(agent) {
   const row = el('li', 'agent-row');
@@ -32,7 +33,7 @@ function linkButton(prefix, session, onOpen) {
   const button = el('button', 'link-row');
   button.type = 'button';
   button.dataset.status = session.status;
-  button.append(el('span', 'link-prefix', prefix), el('strong', '', session.name), el('small', '', STATUS_WORD[session.status] ?? session.status));
+  button.append(el('span', 'link-prefix', prefix), el('strong', '', session.name), el('small', '', SITUACOES[situacaoDe(session)].nome));
   button.addEventListener('click', () => onOpen(session.id, session));
   return button;
 }

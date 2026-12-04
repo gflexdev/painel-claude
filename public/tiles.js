@@ -1,10 +1,10 @@
 // O quadrado de uma sessão (tile): o Clawd de estrelas, nome, projeto, o que está fazendo, situação e tempo.
 // A atividade (editando, na web…) é texto na linha da situação, não um desenho ao lado do Clawd.
 // Também a forma dele numa família (proposta 3): solto, família fechada (cartas e barrinhas) ou membro da aberta.
-import { aparenciaDe } from './aparencia.js';
+import { aparenciaDe, palavraCurta } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { fillStrip, stripLabel, subagentChips } from './family-view.js';
-import { ACTIVITY_WORD, STATUS_WORD, el, elapsed, tokens } from './format.js';
+import { ACTIVITY_WORD, el, elapsed, pintarSituacao, tokens } from './format.js';
 
 /** Marca de Sessão vigiada no tile (o texto para leitor de tela vai no aria-label do tile). */
 const watchedMark = () => {
@@ -12,17 +12,6 @@ const watchedMark = () => {
   mark.setAttribute('aria-hidden', 'true');
   return mark;
 };
-
-export function statusWord(session) {
-  if (session.permission) {
-    if (session.permission.agentType) return `aprovar? · ◇ ${session.permission.agentType}`;
-    const verb = session.permission.kind === 'question' ? 'responder' : session.permission.kind === 'plan' ? 'aprovar plano' : 'aprovar?';
-    return session.permission.count > 1 ? `${verb} (${session.permission.count})` : verb;
-  }
-  if (session.status === 'idle' && session.unseen) return 'terminou · ver';
-  if (session.status === 'working' && session.activity) return ACTIVITY_WORD[session.activity] ?? 'rodando';
-  return STATUS_WORD[session.status] ?? session.status;
-}
 
 /**
  * @param {{ serverNow: () => number, onClick: (tile: object) => void }} options
@@ -61,13 +50,12 @@ export function createTiles({ serverNow, onClick }) {
       tile.bot.replaceChildren(tile.astro);
     }
     // A cor da Situação vem do módulo de aparência; o CSS do quadrado só a usa.
-    tile.button.style.setProperty('--sit', aparencia.cor);
-    tile.button.style.setProperty('--sit-texto', aparencia.corTexto);
+    pintarSituacao(tile.button, aparencia);
     tile.button.dataset.situacao = aparencia.situacao;
     tile.session = session;
     tile.button.dataset.status = session.status;
     tile.button.toggleAttribute('data-stale', session.stale);
-    tile.button.toggleAttribute('data-unseen', session.status === 'idle' && session.unseen);
+    tile.button.toggleAttribute('data-unseen', aparencia.situacao === 'terminou');
     tile.name.textContent = session.name;
     const projectText = [session.project, session.origin, session.contextTokens ? `${tokens(session.contextTokens)} ctx` : '']
       .filter(Boolean).join(' · ');
@@ -87,7 +75,7 @@ export function createTiles({ serverNow, onClick }) {
     tile.lineage.textContent = session.parentId ? `${'↳'.repeat(Math.min(session.depth ?? 1, 3))} sessão filha` : '';
     tile.lineage.hidden = !session.parentId;
     tile.button.toggleAttribute('data-child', Boolean(session.parentId));
-    tile.word.textContent = statusWord(session);
+    tile.word.textContent = palavraCurta(session);
     tile.time.textContent = elapsed(session.since, serverNow());
     const extra = `${session.watched ? ', vigiada' : ''}${session.scheduled ? ', tarefa agendada' : ''}`;
     tile.button.setAttribute('aria-label', `${session.name}: ${tile.word.textContent}, ${session.detail}${extra}`);
