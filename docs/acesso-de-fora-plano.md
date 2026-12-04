@@ -60,19 +60,26 @@ métodos de MFA liberados sem exigir nos outros apps, app do Access `painel` (po
 painel", MFA obrigatório com validade de 168 h, sessão de 1 semana) e as Chaves `painel-relogio`, `painel-bancada` e
 `painel-vps-dev` (validade de 1 ano), guardadas por `scripts/chave-aparelho.sh` em
 `~/.config/painel-claude/chaves/`. O passo 6 (rate limit) não coube: o plano gratuito tem uma regra só, e ela
-já protege os logins de outros projetos; dividir o contador por IP com o painel faria um bloquear o outro.
+já protege os logins de outros projetos; dividir o contador por IP com o painel faria um bloquear o outro. O passo 7
+(Cache Rule) veio depois, quando o celular ficou com arquivos velhos.
 
 Nada disso é feito sem o "pode" dele, um passo por vez:
 
 1. `cloudflared tunnel login` (abre o navegador; o dono escolhe a zona `gflex.dev`).
 2. `cloudflared tunnel create painel` e `cloudflared tunnel route dns painel painel.gflex.dev`.
 3. No Zero Trust: o time (nome da equipe), o login por código de e-mail liberado só para o e-mail do dono, o MFA
-   independente ligado e o segundo fator cadastrado pelo App Launcher.
+   independente ligado e o segundo fator cadastrado pelo App Launcher. O App Launcher precisa de uma política
+   (a mesma "So o Gui"); sem ela, o Access manda para uma página de "contate o administrador" e não dá para
+   cadastrar a passkey.
 4. App do Access para `painel.gflex.dev`: uma política **Allow** (o e-mail do dono, com MFA) e uma **Service Auth**
    (as Chaves de aparelho). Sessão de 30 dias (com a passkey, entrar de novo é rápido).
 5. Três Chaves de aparelho: `relogio`, `bancada`, `vps-dev`. Os segredos vão direto para os arquivos locais fora do
    git, nunca para o chat nem para o log.
 6. Uma regra de rate limit (o plano gratuito tem uma) para `/api/*` no host.
+7. Uma Cache Rule para o host (`http.host eq "painel.gflex.dev"`): Bypass cache e Browser TTL em "Respect origin
+   TTL". Sem ela, a zona troca o `no-cache` do painel por `max-age=14400` nos `.js` e guarda os arquivos na borda;
+   depois de uma atualização, o celular ficou com o `app.js` antigo (o SSE com `?t=`, recusado pelo Túnel) e não
+   conectava. Criada em 04/12/2026 ("painel sem cache").
 
 ## Parte 1: servidor
 
