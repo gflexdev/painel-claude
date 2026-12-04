@@ -125,6 +125,10 @@ Nada disso é feito sem o "pode" dele, um passo por vez:
 
 ## Parte 4: firmware do display
 
+Feita em 04/12/2026 (gravada e testada na Guition pelo Túnel; o Negar chega ao Mac em menos de 1 s). Além do previsto:
+os buffers do mbedTLS foram para a PSRAM (na RAM interna sobravam ~60 KB com o SSE aberto) e as chamadas avulsas usam
+uma conexão HTTP/1.1 que fica aberta. O token do display e o `acesso.h` vêm de `scripts/bancada.js`.
+
 - Conexão TLS em `platform::Conn` (ESP32: `WiFiClientSecure` com o bundle de CAs do ESP-IDF; simulador: segue em
   HTTP contra o `127.0.0.1`).
 - Hora pelo SNTP antes da primeira conexão: sem ela, o certificado parece fora da validade.

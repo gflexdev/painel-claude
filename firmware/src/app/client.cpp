@@ -13,6 +13,8 @@ constexpr int kBackoffStartMs = 1000;
 constexpr int kBackoffMaxMs = 30000;
 constexpr int kUnauthorizedRetryMs = 60000;
 constexpr int kConnectTimeoutMs = 5000;
+/** Pelo Túnel, o handshake TLS sozinho leva uns 2 s. */
+constexpr int kTlsConnectTimeoutMs = 12000;
 constexpr int kHeadTimeoutMs = 10000;
 /** O servidor manda ping a cada 25 s; sem nada por 70 s, a conexão morreu sem avisar. */
 constexpr int64_t kSilenceLimitMs = 70000;
@@ -64,12 +66,13 @@ void Client::streamLoop() {
     const int status = streamOnce(error);
 
     ClientEvent down;
-    down.link = status == 401 ? Link::Unauthorized : Link::Offline;
+    const bool refused = status == 401 || status == 403;
+    down.link = status == 401 ? Link::Unauthorized : status == 403 ? Link::Denied : Link::Offline;
     down.status = status;
     down.message = error;
     // Chegou a conectar e caiu depois: recomeça o backoff do início.
     if (status == 200) backoff = kBackoffStartMs;
-    const int wait = status == 401 ? kUnauthorizedRetryMs : backoff + std::rand() % 500;
+    const int wait = refused ? kUnauthorizedRetryMs : backoff + std::rand() % 500;
     down.retryAt = platform::monoMs() + wait;
     push(down);
     platform::log("[sse] caiu (%d): %s; nova tentativa em %d ms", status, error.c_str(), wait);
@@ -83,8 +86,8 @@ int Client::streamOnce(std::string& error) {
     error = "host ou token inválido (vazio, com espaço ou quebra de linha)";
     return 401;  // mesma tela de "token recusado": precisa corrigir a configuração
   }
-  auto conn = platform::makeConn();
-  if (!conn->open(endpoint_.host, endpoint_.port, kConnectTimeoutMs, error)) return 0;
+  auto conn = platform::makeConn(endpoint_.tls);
+  if (!conn->open(endpoint_.host, endpoint_.port, endpoint_.tls ? kTlsConnectTimeoutMs : kConnectTimeoutMs, error)) return 0;
   const std::string text = http::requestText(endpoint_, "GET", "/api/stream", "", "text/event-stream");
   if (!conn->writeAll(text.data(), text.size())) {
     error = "falha ao enviar o pedido";
@@ -95,6 +98,7 @@ int Client::streamOnce(std::string& error) {
   const int status = http::readHead(*conn, kHeadTimeoutMs, rest, error);
   if (status != 200) {
     if (status == 401) error = "token recusado pelo Mac";
+    else if (status == 403) error = "o Access da Cloudflare recusou a Chave de aparelho";
     else if (status) error = "Mac respondeu HTTP " + std::to_string(status);
     conn->close();
     return status;
@@ -181,6 +185,8 @@ void Client::postArchive(const std::string& sessionId) {
 }
 
 void Client::apiLoop() {
+  // Uma conexão só para as chamadas avulsas, reaproveitada: pelo Túnel, abrir outra custa ~2 s de TLS a cada toque.
+  http::Session session(endpoint_);
   for (;;) {
     Command cmd;
     {
@@ -189,16 +195,16 @@ void Client::apiLoop() {
       cmd = std::move(commands_.front());
       commands_.pop_front();
     }
-    runCommand(cmd);
+    runCommand(session, cmd);
   }
 }
 
-void Client::runCommand(const Command& cmd) {
+void Client::runCommand(http::Session& session, const Command& cmd) {
   ClientEvent ev;
   ev.id = cmd.id;
   if (cmd.kind == Command::Kind::Detail) {
     ev.type = ClientEvent::Type::Detail;
-    const http::Response res = http::request(endpoint_, "GET", "/api/sessions/" + cmd.id);
+    const http::Response res = session.request("GET", "/api/sessions/" + cmd.id);
     ev.status = res.status;
     if (res.status == 200) {
       auto detail = std::make_shared<Detail>();
@@ -210,7 +216,7 @@ void Client::runCommand(const Command& cmd) {
   } else if (cmd.kind == Command::Kind::Decision) {
     ev.type = ClientEvent::Type::Decision;
     ev.allow = cmd.allow;
-    const http::Response res = http::request(endpoint_, "POST", "/api/permissions/" + cmd.id, cmd.body);
+    const http::Response res = session.request("POST", "/api/permissions/" + cmd.id, cmd.body);
     ev.status = res.status;
     if (res.status != 200) {
       ev.message = res.status ? parseError(res.body.data(), res.body.size()) : res.error;
@@ -220,7 +226,7 @@ void Client::runCommand(const Command& cmd) {
   } else if (cmd.kind == Command::Kind::Watch) {
     ev.type = ClientEvent::Type::Watch;
     const std::string action = cmd.allow ? "/watch" : "/unwatch";
-    const http::Response res = http::request(endpoint_, "POST", "/api/sessions/" + cmd.id + action, cmd.body);
+    const http::Response res = session.request("POST", "/api/sessions/" + cmd.id + action, cmd.body);
     ev.status = res.status;
     if (res.status == 200 && !parseWatchResult(res.body.data(), res.body.size(), ev.watched)) {
       ev.status = 0;
@@ -232,7 +238,7 @@ void Client::runCommand(const Command& cmd) {
     platform::log("[api] %s %s → %d", cmd.allow ? "vigiar" : "parar de vigiar", cmd.id.substr(0, 8).c_str(), res.status);
   } else if (cmd.kind == Command::Kind::Archive) {
     ev.type = ClientEvent::Type::Archive;
-    const http::Response res = http::request(endpoint_, "POST", "/api/sessions/" + cmd.id + "/archive", cmd.body);
+    const http::Response res = session.request("POST", "/api/sessions/" + cmd.id + "/archive", cmd.body);
     ev.status = res.status;
     if (res.status != 200) {
       ev.message = res.status ? parseError(res.body.data(), res.body.size()) : res.error;
@@ -241,7 +247,7 @@ void Client::runCommand(const Command& cmd) {
     platform::log("[api] arquivar %s → %d", cmd.id.substr(0, 8).c_str(), res.status);
   } else {
     ev.type = ClientEvent::Type::Seen;
-    const http::Response res = http::request(endpoint_, "POST", "/api/sessions/" + cmd.id + "/seen", cmd.body);
+    const http::Response res = session.request("POST", "/api/sessions/" + cmd.id + "/seen", cmd.body);
     ev.status = res.status;
     ev.message = res.error;
   }

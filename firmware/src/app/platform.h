@@ -19,7 +19,8 @@ class Conn {
   virtual void close() = 0;
 };
 
-std::unique_ptr<Conn> makeConn();
+/** tls = HTTPS (só na placa; o simulador recusa com uma mensagem). */
+std::unique_ptr<Conn> makeConn(bool tls = false);
 
 /** Relógio monotônico em ms (não volta para trás). */
 int64_t monoMs();
