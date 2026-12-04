@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Painel Claude",
-  "short_name": "Painel",
+  "name": "Clawdboard",
+  "short_name": "Clawdboard",
   "description": "Estado das sessões do Claude Code no Mac: quem está rodando, quem espera você, aprovar e responder pelo celular.",
   "lang": "pt-BR",
   "start_url": "/",

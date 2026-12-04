@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { SITUACOES, aparenciaDe, compararUrgencia, temClawd, urgenciaDe } from '../public/aparencia.js';
 
-const ARTE = join(import.meta.dirname, '..', 'docs', 'redesign', 'arte');
+const PUBLIC = join(import.meta.dirname, '..', 'public');
+/** O arquivo que o painel serve num caminho lógico ("/pesados/loops/x.mp4" → public/pesados/loops/x.mp4). */
+const servido = (caminho) => existsSync(join(PUBLIC, caminho));
 /** Uma Sessão de exemplo em cada Situação, na ordem de urgência. */
 const exemplo = Object.freeze({
   esperando: { status: 'waiting' },
@@ -80,20 +82,25 @@ test('em movimento: rodando, esperando você, erro e terminou; parada e encerrad
   assert.equal(mov({ status: 'ended' }), false);
 });
 
-test('loop e arte parada de cada Situação são os arquivos de docs/redesign/arte', () => {
-  Object.keys(SITUACOES).forEach((situacao) => {
-    const { loop, arte } = aparenciaDe(exemplo[situacao]);
-    assert.ok(existsSync(join(ARTE, 'loops', basename(loop))), `${situacao}: ${loop}`);
-    assert.ok(existsSync(join(ARTE, 'situacoes', basename(arte))), `${situacao}: ${arte}`);
+test('loop e arte parada de cada Situação são os arquivos pesados que o painel serve', () => {
+  Object.entries(exemplo).forEach(([situacao, sessao]) => {
+    const { loop, arte } = aparenciaDe(sessao);
+    assert.ok(servido(loop), `${situacao}: ${loop}`);
+    assert.ok(servido(arte), `${situacao}: ${arte}`);
   });
-  assert.equal(aparenciaDe(exemplo.esperando).loop, '/arte/loops/esperando-loop.mp4');
-  assert.equal(aparenciaDe(exemplo.parada).arte, '/arte/situacoes/parada.jpg');
+  assert.equal(aparenciaDe(exemplo.esperando).loop, '/pesados/loops/esperando-loop.mp4');
+  assert.equal(aparenciaDe(exemplo.parada).arte, '/pesados/situacoes/parada.jpg');
 });
 
-test('o ícone do Aviso é o Clawd da Situação, um por Situação', () => {
-  assert.equal(aparenciaDe(exemplo.terminou).iconeAviso, '/arte/avisos/clawd-terminou-192.png');
+test('o ícone do Aviso é um arquivo servido, um por Situação', () => {
   const icones = Object.values(exemplo).map((s) => aparenciaDe(s).iconeAviso);
+  icones.forEach((icone) => assert.ok(servido(icone), icone));
   assert.equal(new Set(icones).size, 6);
+});
+
+test('o corpo do Clawd usa a cor da Situação; só o da encerrada é um cinza mais claro, para não sumir no céu', () => {
+  assert.equal(aparenciaDe(exemplo.esperando).corCorpo, '#FF6B7A');
+  assert.equal(aparenciaDe(exemplo.encerrada).corCorpo, '#7A7E9E');
 });
 
 test('nome da Situação e anel em volta do Clawd', () => {

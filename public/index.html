@@ -6,18 +6,16 @@
   <meta name="theme-color" content="#0e0f12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="painel-version" content="__ASSET_VERSION__">
-  <title>Painel Claude</title>
+  <title>Clawdboard</title>
   <meta name="description" content="Estado das sessões do Claude Code no Mac.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Painel">
+  <meta name="apple-mobile-web-app-title" content="Clawdboard">
   <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="detail.css">
   <link rel="stylesheet" href="usage.css">
@@ -35,7 +33,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <h1>Painel <span>Claude</span></h1>
+      <h1>Clawdboard</h1>
     </div>
     <ul class="counters" aria-label="Resumo das sessões">
       <li class="counter" data-status="waiting"><b id="count-waiting">0</b> esperando<span class="long"> você</span></li>
@@ -215,6 +213,15 @@
       <div id="settings-pair" class="settings-push" hidden></div>
       <h3 class="settings-section">Neste aparelho</h3>
       <div id="settings-push" class="settings-push"></div>
+      <h3 class="settings-section">Sobre</h3>
+      <section id="sobre" class="sobre" aria-label="Sobre o Clawdboard">
+        <span id="sobre-marca" class="sobre-marca" aria-hidden="true"></span>
+        <div class="sobre-texto">
+          <p class="sobre-nome">Clawdboard</p>
+          <p>Mostra as sessões do Claude Code do Mac e deixa você agir nelas de longe.</p>
+          <p class="sobre-aviso">Projeto independente, sem ligação com a Anthropic.</p>
+        </div>
+      </section>
     </div>
   </dialog>
 

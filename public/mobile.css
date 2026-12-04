@@ -19,7 +19,7 @@
      O relógio some (o celular já mostra a hora) e o nome vira só leitura de tela. */
   .topbar { flex-wrap: wrap; gap: 8px; padding: 10px 12px 8px; padding-top: max(10px, env(safe-area-inset-top)); }
   .brand { order: 1; gap: 0; }
-  .brand-mark { margin: 0 8px 0 6px; }
+  .brand-mark { width: 26px; height: 24px; margin: 0 4px 0 2px; }
   .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .clock-wrap { display: contents; }
   .clock { display: none; }

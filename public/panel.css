@@ -241,6 +241,14 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
   color: var(--ink-faint);
 }
 .push-setting { cursor: default; }
+
+/* Sobre: o CB parado, o nome e o aviso de projeto independente. */
+.sobre { display: flex; gap: 14px; align-items: center; }
+.sobre-marca { flex: none; width: 52px; height: 48px; filter: drop-shadow(0 0 3px rgba(240, 132, 76, 0.4)); }
+.sobre-marca svg { display: block; width: 100%; height: 100%; }
+.sobre-texto p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
+.sobre-texto .sobre-nome { margin-bottom: 2px; font: 500 16px/1.2 var(--font-display); color: var(--ink); }
+.sobre-texto .sobre-aviso { margin-top: 4px; color: var(--ink-faint); }
 .push-state {
   display: inline-block;
   margin-left: 4px;

@@ -1,29 +1,47 @@
 // Aparência de uma Sessão no painel web: dada a Sessão, a Situação e tudo o que se vê dela.
 // Puro (sem DOM): Quadros, detalhe e as próximas visões leem daqui, sem decidir cor ou pose por conta própria.
 
-/** Onde o painel serve a arte das Situações (loops, artes paradas e ícones dos Avisos). */
-const ARTE = '/arte';
-
 /**
  * As seis Situações, a tabela do plano (docs/redesign/plano.md), a mesma em toda Tela.
- * - cor: corpo do Clawd e anel; corTexto: a mesma cor clareada, para texto sobre o céu escuro;
+ * - cor: anel e cor da Situação; corCorpo: o corpo do Clawd (o mesmo, menos na encerrada, um cinza mais claro);
+ * - corTexto: a mesma cor clareada, para letra pequena sobre o céu escuro (os --cb-* de tokens.css batem com estas);
  * - pose: o que o Clawd faz, para quem não distingue a cor;
  * - anel: o anel em volta do Clawd (halo que pulsa, arco que gira, tracejado, cheio ou nenhum).
  */
 export const SITUACOES = Object.freeze({
-  esperando: Object.freeze({ nome: 'esperando você', cor: '#FF6B7A', corTexto: '#FF8A96', pose: 'acena', anel: 'halo' }),
-  rodando: Object.freeze({ nome: 'rodando', cor: '#FFC24D', corTexto: '#FFC24D', pose: 'anda', anel: 'gira' }),
-  terminou: Object.freeze({ nome: 'terminou', cor: '#7FB2FF', corTexto: '#9FC2FF', pose: 'comemora', anel: 'tracejado' }),
-  erro: Object.freeze({ nome: 'erro', cor: '#E070FF', corTexto: '#E9A0FF', pose: 'treme', anel: 'cheio' }),
-  parada: Object.freeze({ nome: 'parada', cor: '#5BD6A0', corTexto: '#7FE0B5', pose: 'dorme', anel: 'cheio' }),
-  encerrada: Object.freeze({ nome: 'encerrada', cor: '#5E6280', corTexto: '#9C9FBF', pose: 'apagada', anel: 'nenhum' }),
+  esperando: Object.freeze({ nome: 'esperando você', cor: '#FF6B7A', corCorpo: '#FF6B7A', corTexto: '#FF8A96', pose: 'acena', anel: 'halo' }),
+  rodando: Object.freeze({ nome: 'rodando', cor: '#FFC24D', corCorpo: '#FFC24D', corTexto: '#FFC24D', pose: 'anda', anel: 'gira' }),
+  terminou: Object.freeze({ nome: 'terminou', cor: '#7FB2FF', corCorpo: '#7FB2FF', corTexto: '#9FC2FF', pose: 'comemora', anel: 'tracejado' }),
+  erro: Object.freeze({ nome: 'erro', cor: '#E070FF', corCorpo: '#E070FF', corTexto: '#E9A0FF', pose: 'treme', anel: 'cheio' }),
+  parada: Object.freeze({ nome: 'parada', cor: '#5BD6A0', corCorpo: '#5BD6A0', corTexto: '#7FE0B5', pose: 'dorme', anel: 'cheio' }),
+  encerrada: Object.freeze({ nome: 'encerrada', cor: '#5E6280', corCorpo: '#7A7E9E', corTexto: '#9C9FBF', pose: 'apagada', anel: 'nenhum' }),
 });
 
-/** Arquivos da Situação: loop em vídeo (topo do detalhe, vazio), arte parada e ícone do Aviso. */
-const arquivosDe = (situacao) => ({
-  loop: `${ARTE}/loops/${situacao}-loop.mp4`,
-  arte: `${ARTE}/situacoes/${situacao}.jpg`,
-  iconeAviso: `${ARTE}/avisos/clawd-${situacao}-192.png`,
+/**
+ * Arquivos de cada Situação: loop em vídeo (topo do detalhe, vazio), arte parada e ícone do Aviso.
+ * Caminhos literais e inteiros: o painel troca cada um pelo nome versionado ao servir este arquivo (src/pesados.js),
+ * e caminho montado por pedaços não seria trocado.
+ * O ícone do Aviso é a arte da Situação até o #59 gerar os ícones de 192 px do Clawd.
+ */
+const ARQUIVOS = Object.freeze({
+  esperando: Object.freeze({
+    loop: '/pesados/loops/esperando-loop.mp4', arte: '/pesados/situacoes/esperando.jpg', iconeAviso: '/pesados/situacoes/esperando.jpg',
+  }),
+  rodando: Object.freeze({
+    loop: '/pesados/loops/rodando-loop.mp4', arte: '/pesados/situacoes/rodando.jpg', iconeAviso: '/pesados/situacoes/rodando.jpg',
+  }),
+  terminou: Object.freeze({
+    loop: '/pesados/loops/terminou-loop.mp4', arte: '/pesados/situacoes/terminou.jpg', iconeAviso: '/pesados/situacoes/terminou.jpg',
+  }),
+  erro: Object.freeze({
+    loop: '/pesados/loops/erro-loop.mp4', arte: '/pesados/situacoes/erro.jpg', iconeAviso: '/pesados/situacoes/erro.jpg',
+  }),
+  parada: Object.freeze({
+    loop: '/pesados/loops/parada-loop.mp4', arte: '/pesados/situacoes/parada.jpg', iconeAviso: '/pesados/situacoes/parada.jpg',
+  }),
+  encerrada: Object.freeze({
+    loop: '/pesados/loops/encerrada-loop.mp4', arte: '/pesados/situacoes/encerrada.jpg', iconeAviso: '/pesados/situacoes/encerrada.jpg',
+  }),
 });
 
 /** status da Sessão → Situação. */
@@ -71,7 +89,7 @@ export function aparenciaDe(sessao) {
   return {
     situacao,
     ...SITUACOES[situacao],
-    ...arquivosDe(situacao),
+    ...ARQUIVOS[situacao],
     urgencia: ORDEM_DE_URGENCIA.indexOf(situacao),
     // Arquivar tira a Sessão do movimento sem mudar a Situação dela.
     emMovimento: EM_MOVIMENTO.has(situacao) && !sessao.archived,

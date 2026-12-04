@@ -18,6 +18,7 @@ import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
 import { elapsed, sessionFromHash } from './format.js';
+import { cbSvg, tituloDaPagina } from './marca.js';
 
 const TICK_MS = 1000;
 const $ = (id) => document.getElementById(id);
@@ -60,6 +61,9 @@ function reloadIfOutdated(serverVersion) {
 
 wireClawd();
 ligarClawd();
+// A marca: CB animado no topo e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
+document.querySelector('.brand-mark').innerHTML = cbSvg({ animado: true });
+$('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
 const picker = createStylePicker({
   button: $('style-button'),
@@ -143,7 +147,7 @@ function renderCounters() {
     node.textContent = String(value);
     node.parentElement.toggleAttribute('data-zero', value === 0);
   });
-  document.title = counts.waiting ? `(${counts.waiting}) Painel Claude` : 'Painel Claude';
+  document.title = tituloDaPagina(counts.waiting);
 }
 
 /** A entrada no Access venceu: a faixa do topo pede para entrar de novo (recarregar leva ao login da Cloudflare). */

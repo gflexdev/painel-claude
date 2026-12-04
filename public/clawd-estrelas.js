@@ -123,14 +123,14 @@ function efeito(doc, nome) {
 
 /**
  * O Clawd de uma Sessão.
- * @param {{ situacao: string, cor: string, pose: string }} aparencia o que `aparenciaDe(sessao)` devolve
+ * @param {{ situacao: string, cor: string, corCorpo?: string, pose: string }} aparencia o que `aparenciaDe(sessao)` devolve
  * @param {Document} [doc]
  */
-export function clawdSvg({ situacao, cor, pose }, doc = document) {
+export function clawdSvg(aparencia, doc = document) {
   garantirPoeira(doc);
   const { x, y, width, height } = TELA;
   const svg = no(doc, 'svg', { viewBox: `${x} ${y} ${width} ${height}`, 'aria-hidden': 'true', class: 'clawd-estrelas' });
-  pintarClawd(svg, { situacao, cor, pose });
+  pintarClawd(svg, aparencia);
 
   const cima = no(doc, 'g', { class: 'ce-cima' });
   cima.append(
@@ -144,11 +144,11 @@ export function clawdSvg({ situacao, cor, pose }, doc = document) {
   return svg;
 }
 
-/** Troca a Situação de um Clawd já desenhado (cor e pose), sem redesenhar. */
-export function pintarClawd(svg, { situacao, cor, pose }) {
+/** Troca a Situação de um Clawd já desenhado (cor do corpo e pose), sem redesenhar. */
+export function pintarClawd(svg, { situacao, cor, corCorpo = cor, pose }) {
   svg.dataset.situacao = situacao;
   svg.dataset.pose = pose;
-  svg.style.color = cor;
+  svg.style.color = corCorpo;
 }
 
 /**

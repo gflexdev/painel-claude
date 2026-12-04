@@ -42,7 +42,9 @@ Cores das situações: esperando você `#FF6B7A`, rodando `#FFC24D`, terminou `#
 
 ## Arte
 
-Em [arte/](arte/): os seis loops (480 px, 57 a 215 KB), as seis artes das situações (900 px) e o CB em SVG e PNG.
+Os seis loops (480 px, 57 a 215 KB) e as seis artes das situações (900 px) ficam em
+[public/pesados/](../../public/pesados/), de onde o painel os serve com o nome versionado; o CB em SVG e PNG fica em
+[arte/marca/](arte/marca/).
 Foram gerados no Higgsfield (Seedance 2.5, Nano Banana 2, Recraft V4.1). O CB animado e o Clawd de estrelas das
 Telas são feitos em código, como nos quadros "Logo" e "Situações animadas" do canvas.
 
