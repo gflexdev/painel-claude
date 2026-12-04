@@ -65,6 +65,22 @@ Uma barra no topo e três páginas trocadas arrastando para o lado (as bolinhas 
    - `PAINEL_TOKEN`: o campo `token` de `~/.config/painel-claude/config.json`.
 
    Sem `secrets.h` o build compila com os valores de exemplo (sai um aviso) e a placa não conecta.
+3. **Acesso pelo Túnel (recomendado, para funcionar em qualquer Wi-Fi).** Com o túnel da Cloudflare ligado no Mac
+   ([ADR 0003](../docs/adr/0003-acesso-de-fora-pelo-tunel-da-cloudflare.md)), na raiz do repositório:
+
+   ```bash
+   scripts/chave-aparelho.sh bancada
+   ```
+
+   ```bash
+   node scripts/bancada.js acesso firmware/include/acesso.h
+   ```
+
+   O primeiro guarda a Chave de aparelho da placa no Access (cole o Client ID e o Secret do service token
+   `painel-bancada`). O segundo gera `include/acesso.h`, fora do git, com o Endereço do painel, o token próprio do
+   display (que só lê as sessões, decide pedidos, vigia e arquiva) e a chave. Com o `acesso.h`, a placa fala HTTPS
+   com o Endereço do painel e ignora `PAINEL_HOST`/`PAINEL_TOKEN`; sem ele, continua na LAN. O `secrets.h` continua
+   dando o Wi-Fi. Placa perdida: `node scripts/bancada.js revogar` e revogue a chave `painel-bancada` no Access.
 
 ## Gravar na placa
 
@@ -152,12 +168,13 @@ pio test -e test
 ```
 src/app/     comum à placa e ao simulador, sem LVGL
   model      structs e parse do JSON (ArduinoJson)
-  http       HTTP/1.0 mínimo + parser de SSE
+  http       HTTP mínimo: SSE em HTTP/1.0, chamadas avulsas numa Session HTTP/1.1 que fica aberta (lê
+             Content-Length e chunked), cabeçalhos da Chave do Access e parser de SSE
   client     thread do SSE (reconexão com backoff) + thread das chamadas avulsas; fila para a interface
   bot        robozinho: porte fiel de public/bot.js (mesmo hash, mesmo xorshift, mesmos chapéus)
   clawd      Clawd: porte de public/clawd.js e das animações de clawd.css (poses em degraus)
   wake       brilho e toque (a tela escura só acende no primeiro toque), comum às duas placas
-  link_screen  texto da tela de estado (Wi-Fi, Mac sem resposta, token recusado)
+  link_screen  texto da tela de estado (Wi-Fi, Mac sem resposta, token recusado, Chave do Access recusada)
   format     textos ("terminou · ver", "3 min", "84k")
   watch      botão de vigiar sem LVGL: um pedido por vez, o estado confirmado e o rótulo
   pace       textos do uso do plano: quanto da janela passou, o ritmo e quando zera
@@ -165,15 +182,19 @@ src/ui/      LVGL que não depende da medida da tela: tema (cores da web), Clawd
              palavras, cores de apoio, marca de vigiada, contorno que pulsa)
 src/square/  tela quadrada (Guition): barra do topo, carrossel (grade adaptativa, visão geral, uso), detalhe e
              tela de estado
-src/esp32/   o que é do ESP32: TCP pelo WiFiClient, mDNS e pthreads
+src/esp32/   o que é do ESP32: TCP pelo WiFiClient, TLS pelo NetworkClientSecure (raízes da Cloudflare em
+             ca_roots.h, buffers do mbedTLS na PSRAM), mDNS e pthreads
 src/board/   placa: ST7701 (init por SPI de 3 fios em software + painel RGB com bounce buffer), GT911,
              Wi-Fi/TCP, mDNS e PWM do brilho
-src/sim/     simulador: sockets POSIX, janela SDL, toque e captura por script
+src/sim/     simulador: sockets POSIX, janela SDL, toque e captura por script (sem TLS: fala com o painel local)
+src/test_stub/  plataforma de mentira para os testes no Mac (conexões roteirizadas)
 src/fonts/   Space Grotesk e JetBrains Mono (as fontes da web) com acentos; geradas por tools/gerar-fontes.sh
 ```
 
-A rede usa HTTP/1.0 de propósito: assim o Node responde sem `chunked` e fecha a conexão no fim, e o SSE chega
-como texto corrido. A interface só roda na thread principal. As threads de rede conversam com ela por uma fila e
+O SSE usa HTTP/1.0 de propósito: o servidor (ou a Cloudflare) responde sem `chunked` e fecha a conexão no fim, e o
+SSE chega como texto corrido. As chamadas avulsas usam HTTP/1.1 com a conexão aberta: pelo Túnel, cada conexão
+nova custa ~2 s de handshake TLS. Medido na placa pelo Túnel: ~99 KB de heap interno livres com o SSE aberto, com os
+buffers do TLS na PSRAM (na RAM interna, sobravam só ~60 KB). A serial mostra o heap a cada minuto. A interface só roda na thread principal. As threads de rede conversam com ela por uma fila e
 nunca chamam o LVGL.
 
 Versões fixadas: pioarduino 55.03.312-1 (Arduino-ESP32 3.3, ESP-IDF 5.5), LVGL 9.5.0, ArduinoJson 7.4.3.

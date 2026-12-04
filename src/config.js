@@ -124,6 +124,25 @@ export function revokeWatchToken() {
   return true;
 }
 
+/** Token do display da bancada (src/bancada.js): gera um na primeira vez, como o do relógio. */
+export function ensureBancadaToken() {
+  const stored = readStored();
+  const current = stored.bancada?.token;
+  if (typeof current === 'string' && current.length >= 32) return { token: current, created: false };
+  const token = randomBytes(32).toString('base64url');
+  writeStored({ ...stored, bancada: { ...stored.bancada, token } });
+  return { token, created: true };
+}
+
+/** Apaga o token do display: a placa passa a receber 401. false = não havia token. */
+export function revokeBancadaToken() {
+  const stored = readStored();
+  if (!stored.bancada?.token) return false;
+  const { bancada: _removed, ...rest } = stored;
+  writeStored(rest);
+  return true;
+}
+
 /** Guarda onde está o `claude` (o serviço do launchd não tem o PATH do terminal). null apaga. */
 export function rememberClaudeBin(path) {
   const stored = readStored();
