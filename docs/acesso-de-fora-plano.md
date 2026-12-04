@@ -59,7 +59,8 @@ Feita em 04/12/2026: túnel `painel` (`~/.config/painel-claude/cloudflared/paine
 métodos de MFA liberados sem exigir nos outros apps, app do Access `painel` (políticas "So o Gui" e "Aparelhos do
 painel", MFA obrigatório com validade de 168 h, sessão de 1 semana) e as Chaves `painel-relogio`, `painel-bancada` e
 `painel-vps-dev` (validade de 1 ano), guardadas por `scripts/chave-aparelho.sh` em
-`~/.config/painel-claude/chaves/`. Falta a regra de rate limit (passo 6).
+`~/.config/painel-claude/chaves/`. O passo 6 (rate limit) não coube: o plano gratuito tem uma regra só, e ela
+já protege os logins de outros projetos; dividir o contador por IP com o painel faria um bloquear o outro.
 
 Nada disso é feito sem o "pode" dele, um passo por vez:
 
@@ -161,6 +162,11 @@ Túnel quando há a Chave "vps-dev". O caminho pela tailnet continua de reserva 
 - Logs do túnel em `~/.config/painel-claude/tunel.log`.
 
 ## Parte 7: migração e saída do Tailscale
+
+Feita em 04/12/2026, sem a reserva de duas semanas (o dono preferiu, com tudo já testado pelo Túnel): `tailscale serve`
+desligado, entrada `/remote/*` só pelo Túnel, relógio com os erros do Túnel e do Access, README e docs sem o
+Tailscale e o token das Telas trocado (ele apareceu numa saída de comando durante o trabalho). Não havia inscrição de
+Avisos do `ts.net` para apagar. O Tailscale continua no Mac para o SSH até as VPSs e a Carga das Máquinas.
 
 1. Túnel no ar com o `tailscale serve` ainda ligado.
 2. Celular: instalar o painel pelo endereço novo, colar o `?t=`, religar os Avisos, mandar o Aviso de teste.
