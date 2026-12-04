@@ -16,6 +16,8 @@
     --barra-margem: max(var(--cb-esp-6), env(safe-area-inset-bottom));
     --casca-margem: var(--cb-esp-4);
     grid-template-columns: minmax(0, 1fr);
+    /* Lista curta: as linhas ficam no alto, sem esticar o espaço entre o cabeçalho, o uso e a visão. */
+    align-content: start;
     gap: var(--cb-esp-4);
     padding: max(var(--cb-esp-4), env(safe-area-inset-top)) max(var(--cb-esp-4), env(safe-area-inset-right))
       calc(var(--barra-altura) + var(--barra-margem) + var(--cb-esp-6)) max(var(--cb-esp-4), env(safe-area-inset-left));
