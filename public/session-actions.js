@@ -1,6 +1,7 @@
 // Abrir sessão nova (janela "Nova sessão") e a linha de ações do detalhe: vigiar, + sessão filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
 import { el } from './format.js';
+import { VIGIAR_DE_PARTIDA, pedidoDaNovaSessao } from './nova-sessao.js';
 
 const $ = (id) => document.getElementById(id);
 const CONFIRM_MS = 4000;
@@ -32,8 +33,8 @@ function confirmable(button, label, confirmLabel, action) {
 }
 
 /**
- * Janela "Nova sessão": projeto, nome, pedido e "vigiar". Com `parent`, abre como filha na pasta da mãe. A vigia
- * liga quando o painel acha o id da sessão nova (alguns segundos depois).
+ * Janela "Nova sessão": pasta, nome, pedido e Vigiar (ligado de partida, #53). Com `parent`, abre como filha na
+ * pasta da mãe. A vigia liga quando o painel acha o id da sessão nova (alguns segundos depois).
  */
 export function createLauncher({ api }) {
   const dialog = $('launch');
@@ -55,8 +56,9 @@ export function createLauncher({ api }) {
     $('launch-title').textContent = parent ? 'Nova sessão filha' : 'Nova sessão';
     $('launch-sub').textContent = parent
       ? `Abre em segundo plano na pasta de "${parent.name}" e fica ligada a ela no painel.`
-      : 'Abre em segundo plano no Mac. Você acompanha e conversa por aqui.';
+      : 'Abre em segundo plano no Mac. Ela aparece nos quadros assim que começar.';
     projectRow.hidden = Boolean(parent);
+    watch.checked = VIGIAR_DE_PARTIDA;
     feedback.textContent = '';
     if (!dialog.open) dialog.showModal();
     sync();
@@ -88,15 +90,16 @@ export function createLauncher({ api }) {
     feedback.textContent = 'abrindo a sessão…';
     sync();
     try {
-      await api.post('/api/sessions', {
+      await api.post('/api/sessions', pedidoDaNovaSessao({
         prompt: prompt.value,
-        name: name.value,
-        ...(parent ? { parentId: parent.id } : { cwd: project.value }),
-        ...(watch.checked && { vigiar: true }),
-      });
+        nome: name.value,
+        pasta: project.value,
+        pai: parent?.id ?? null,
+        vigiar: watch.checked,
+      }));
       prompt.value = '';
       name.value = '';
-      watch.checked = false;
+      watch.checked = VIGIAR_DE_PARTIDA;
       feedback.textContent = '';
       dialog.close();
     } catch (error) {
@@ -106,6 +109,7 @@ export function createLauncher({ api }) {
     sync();
   });
   [prompt, project].forEach((node) => node.addEventListener('input', sync));
+  $('launch-cancel').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
 
   return { open };

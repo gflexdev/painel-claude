@@ -1,10 +1,12 @@
-// Painel: conexão com o Mac, barra do topo, contadores, relógio e os três modos de ver (Quadros, Grade, Mapa).
+// Painel: conexão com o Mac, a casca (menu de vidro, topo com os contadores, hora no rodapé do menu) e as visões.
+// Cada visão do menu (navegacao.js) abre uma tela da tabela TELAS daqui.
 import { ligarClawd } from './clawd-estrelas.js';
 import { accessLoginNeeded, createApi, readToken, saveToken } from './api.js';
 import { createDetail } from './detail.js';
-import { renderUsage } from './usage-bar.js';
+import { renderUso } from './uso-cartao.js';
 import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
+import { createAgora } from './agora-view.js';
 import { visibleSessions } from './groups.js';
 import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
@@ -14,21 +16,32 @@ import { createPairSettings } from './pair-settings.js';
 import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
+import { createLinhaFamilia } from './linha-familia-view.js';
 import { elapsed, sessionFromHash } from './format.js';
-import { esquecerPreferenciasAntigas } from './prefs.js';
+import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
+import { VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoGuardada } from './navegacao.js';
+import { createMenu } from './menu.js';
+import { createComando } from './comando-janela.js';
+import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
+import { estadoDoPalco, textoDoPalco } from './vazio.js';
+import { createPalcoVazio } from './vazio-view.js';
 
 const TICK_MS = 1000;
 const $ = (id) => document.getElementById(id);
 const ui = {
   grid: $('grid'),
+  agora: $('agora'),
   ruler: $('grid-ruler'),
   orbit: $('orbit'),
   empty: $('empty'),
   link: $('link'),
   clock: $('clock'),
+  conexao: $('menu-conexao'),
+  titulo: $('visao-titulo'),
+  contadores: $('contadores'),
   offline: $('offline'),
-  usage: $('usage'),
+  uso: $('menu-uso'),
   offlineText: $('offline-text'),
   tokenForm: $('token-form'),
   tokenInput: $('token-input'),
@@ -39,7 +52,9 @@ let snapshot = { sessions: [], features: {} };
 let shown = [];
 let clockOffset = 0;
 let lastContactAt = null;
-let online = false;
+/** Desde quando o SSE não fala com o Mac (null com ele falando) e quando o painel tenta de novo: o palco sem conexão. */
+let semConexaoDesde = null;
+let proximaTentativaEm = null;
 let orbit = null;
 
 const serverNow = () => Date.now() + clockOffset;
@@ -65,15 +80,18 @@ $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
 const launcher = createLauncher({ api });
 const settings = createSettingsDialog({ api });
+/** Palco sem sessão (#56): abertura, vazio (com Nova sessão) e sem conexão, com os loops. */
+const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
 const detail = createDetail({
   api,
   serverNow,
   sessions: () => snapshot.sessions,
   features: () => snapshot.features ?? {},
   launcher,
-  // Marca na grade (e no mapa) a sessão aberta no painel lateral.
+  // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
     tiles.select(id);
+    agora.marcar(id);
     orbit?.select(id);
   },
 });
@@ -87,7 +105,33 @@ const tiles = createTiles({
   },
 });
 const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChange: () => render() });
+const agora = createAgora({ raiz: ui.agora, serverNow, aoAbrir: openSession });
+/** Visão escolhida no menu; vale por aparelho (a chave é a do antigo modo de ver: a Grade guardada vira Agora). */
+const VISAO_KEY = 'painel-claude-modo';
+const menu = createMenu({
+  lista: $('menu-visoes'),
+  liquido: $('menu-liquido'),
+  inicial: visaoGuardada(readPref(VISAO_KEY, VISAO_INICIAL)),
+  aoEscolher: (visao) => {
+    writePref(VISAO_KEY, visao);
+    render();
+  },
+});
 const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
+/** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
+const comando = createComando({
+  api,
+  sessoes: () => snapshot.sessions,
+  features: () => snapshot.features ?? {},
+  visao: () => menu.atual(),
+  aoAbrirSessao: openSession,
+  aoIrPara: (visao) => {
+    menu.marcar(visao);
+    writePref(VISAO_KEY, visao);
+    render();
+  },
+  aoNovaSessao: (pai) => launcher.open(pai ? { parent: pai } : {}),
+});
 $('settings-button').addEventListener('click', () => settings.open(snapshot.features));
 /** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
 const carga = createCarga({ api });
@@ -107,37 +151,83 @@ function renderMap() {
   orbit.select(detail.openId());
 }
 
+/** Famílias (#50): a família aberta em Linha, Árvore ou Lista; tocar numa etapa abre a Sessão dela. */
+const linhaFamilia = createLinhaFamilia({ raiz: $('familias'), serverNow, onOpen: openSession });
+
+function renderGrid() {
+  gridView.render(shown);
+  tiles.select(detail.openId());
+}
+
+function renderAgora() {
+  agora.desenhar(shown);
+  agora.marcar(detail.openId());
+}
+
+/**
+ * As telas que desenham as visões: `raiz` é o elemento que aparece, `desenhar` põe as sessões nele e `sair`
+ * (opcional) roda quando outra tela entra. Para ligar uma visão nova: ponha a raiz no
+ * index.html, a entrada aqui com o mesmo nome e troque o `tela` da visão em navegacao.js.
+ */
+const TELAS = {
+  quadros: { raiz: ui.grid, desenhar: renderGrid },
+  agora: { raiz: ui.agora, desenhar: renderAgora },
+  mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
+  familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
+};
+
 function render() {
   shown = visibleSessions(snapshot.sessions, { showScheduled: topbar.showScheduled() });
-  const view = topbar.view();
+  const visao = menu.atual();
+  const tela = TELAS[telaDaVisao(visao)];
   const asking = !ui.tokenForm.hidden;
-  ui.grid.hidden = view === 'mapa' || asking;
-  ui.orbit.hidden = view !== 'mapa' || asking;
+  document.body.dataset.visao = visao;
+  ui.titulo.textContent = VISOES.find((v) => v.id === visao).nome;
+  new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== tela.raiz; });
   topbar.update(snapshot);
-  if (view === 'mapa') renderMap();
-  else {
-    orbit?.pause();
-    gridView.render(shown, { grouped: view === 'quadros' });
-    tiles.select(detail.openId());
-  }
-  ui.empty.hidden = asking || shown.length > 0;
+  Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
+  tela.desenhar();
+  renderPalco();
   renderCounters();
 }
 
-function renderCounters() {
-  const count = (predicate) => shown.filter(predicate).length;
-  const counts = {
-    waiting: count((s) => s.status === 'waiting'),
-    working: count((s) => s.status === 'working'),
-    unseen: count((s) => s.status === 'idle' && s.unseen),
-    idle: count((s) => s.status === 'idle' && !s.unseen),
+/** O que ocupa o palco quando não há sessão para mostrar (vazio.js). */
+function renderPalco() {
+  const contexto = {
+    agora: Date.now(),
+    jaConectou: lastContactAt !== null,
+    semConexaoDesde,
+    proximaTentativaEm,
+    podeAbrir: Boolean(snapshot.features?.launch),
   };
-  Object.entries(counts).forEach(([status, value]) => {
-    const node = $(`count-${status}`);
-    node.textContent = String(value);
-    node.parentElement.toggleAttribute('data-zero', value === 0);
+  const estado = estadoDoPalco({
+    ...contexto, pedindoToken: !ui.tokenForm.hidden, accessLogin, sessoes: shown.length,
   });
-  document.title = tituloDaPagina(counts.waiting);
+  palco.mostrar(estado, estado ? textoDoPalco(estado, contexto) : undefined);
+}
+
+/** Contadores do topo: um por Situação (contadores.js), contados sobre as mesmas sessões que a visão mostra. */
+const counterNodes = new Map();
+function renderCounters() {
+  const contadores = contadoresDoTopo(shown);
+  contadores.forEach(({ situacao, n, rotulo, cor, corTexto, visivel }) => {
+    if (!counterNodes.has(situacao)) {
+      const item = document.createElement('li');
+      item.className = 'counter';
+      item.dataset.situacao = situacao;
+      item.style.setProperty('--c', cor);
+      item.style.setProperty('--c-texto', corTexto);
+      item.append(document.createElement('b'), document.createElement('span'));
+      ui.contadores.append(item);
+      counterNodes.set(situacao, item);
+    }
+    const item = counterNodes.get(situacao);
+    item.hidden = !visivel;
+    item.toggleAttribute('data-zero', n === 0);
+    item.firstChild.textContent = String(n);
+    item.lastChild.textContent = rotulo;
+  });
+  document.title = tituloDaPagina(contadores.find((c) => c.situacao === 'esperando').n);
 }
 
 /** A entrada no Access venceu: a faixa do topo pede para entrar de novo (recarregar leva ao login da Cloudflare). */
@@ -154,28 +244,45 @@ function renderOffline() {
     ui.offlineText.textContent = 'Sua entrada no Access venceu.';
     return;
   }
-  ui.offline.hidden = online || lastContactAt === null;
-  if (!ui.offline.hidden) {
-    ui.offlineText.textContent = `Mac sem resposta · último contato há ${elapsed(lastContactAt, Date.now())} · tentando de novo`;
-  }
+  // O Mac sem resposta não é mais faixa: o palco mostra o Clawd cinza dormindo (renderPalco).
+  ui.offline.hidden = true;
+}
+
+/** Estado da conexão para o rodapé do menu (navegacao.js#rodapeDoMenu). */
+let tokenRefused = false;
+function conexaoAgora() {
+  if (accessLogin) return 'access';
+  if (!ui.tokenForm.hidden) return tokenRefused ? 'token' : 'sem-token';
+  return ui.link.dataset.state;
+}
+
+function renderFooter() {
+  const { conexao, hora } = rodapeDoMenu({ conexao: conexaoAgora(), agora: serverNow() });
+  ui.clock.textContent = hora;
+  ui.conexao.textContent = conexao;
+  ui.link.title = `${conexao}, ${hora}`;
 }
 
 function tick() {
-  ui.clock.textContent = new Date(serverNow()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  renderUsage(ui.usage, snapshot.usage, serverNow());
+  renderFooter();
+  renderUso(ui.uso, snapshot.usage, serverNow());
   shown.forEach((session) => {
     const tile = tiles.get(session.id);
     if (!tile) return;
     tile.time.textContent = elapsed(session.since, serverNow());
     if (session.stale) tile.detail.textContent = `sem sinal há ${elapsed(session.lastEventAt, serverNow())}`;
   });
+  agora.atualizarTempos();
   renderOffline();
+  renderPalco();
 }
 
 function setOnline(value) {
-  online = value;
+  if (value) proximaTentativaEm = null;
+  semConexaoDesde = value ? null : (semConexaoDesde ?? Date.now());
   ui.link.dataset.state = value ? 'online' : 'offline';
   renderOffline();
+  renderFooter();
 }
 
 /** Link do widget do Mac (#sessao=<id>): abre o detalhe da sessão assim que ela estiver no snapshot. */
@@ -206,6 +313,7 @@ function onSnapshot(data) {
   render();
   tick();
   detail.onSnapshot(snapshot);
+  comando.atualizar();
   openFromHash();
 }
 
@@ -216,16 +324,21 @@ async function onStreamError(error) {
     return;
   }
   if (error.status === 401) {
+    tokenRefused = true;
     askToken('Token recusado pelo Mac. Confira e cole de novo.');
     return;
   }
   clearTimeout(retryTimer);
-  retryTimer = setTimeout(connect, retryMs + Math.random() * 500);
+  const espera = retryMs + Math.random() * 500;
+  proximaTentativaEm = Date.now() + espera;
+  retryTimer = setTimeout(connect, espera);
   retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
 }
 
 function connect() {
   ui.link.dataset.state = 'connecting';
+  proximaTentativaEm = null;
+  renderFooter();
   carga.start();
   clearTimeout(retryTimer);
   stream?.close();
@@ -246,28 +359,37 @@ ui.tokenForm.addEventListener('submit', (event) => {
   token = ui.tokenInput.value.trim();
   saveToken(token);
   ui.tokenForm.hidden = true;
+  tokenRefused = false;
   render();
   connect();
 });
 
-/** O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar. */
+/**
+ * O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar.
+ * É um módulo (importa aviso.js e a tabela de aparência); navegador sem service worker em módulo segue como página.
+ */
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js').catch(() => { /* sem service worker: segue como página */ });
+  navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch(() => { /* sem service worker: segue como página */ });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão.
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data?.type === 'open-hash' && sessionFromHash(event.data.hash)) location.hash = event.data.hash;
   });
 }
 
-/** O painel lateral e o mapa começam abaixo da barra do topo, que muda de altura (quebra de linha no celular). */
+/**
+ * O painel lateral e o modal da Carga começam abaixo do topo de vidro. O topo fica preso a uma margem do alto e
+ * muda de altura (contadores quebram de linha), então a medida é onde ele termina na tela.
+ */
 const topbarEl = document.querySelector('.topbar');
-new ResizeObserver(() => {
-  document.documentElement.style.setProperty('--topbar-h', `${topbarEl.offsetHeight}px`);
-}).observe(topbarEl);
+const medirTopo = () => {
+  document.documentElement.style.setProperty('--topbar-h', `${Math.round(topbarEl.getBoundingClientRect().bottom)}px`);
+};
+new ResizeObserver(medirTopo).observe(topbarEl);
+window.addEventListener('resize', medirTopo);
 
 /** Cabem mais (ou menos) colunas: os quadros precisam de outra largura. */
 new ResizeObserver(() => {
-  if (topbar.view() === 'quadros' && gridView.needsResize()) render();
+  if (telaDaVisao(menu.atual()) === 'quadros' && gridView.needsResize()) render();
 }).observe(ui.ruler);
 
 window.addEventListener('hashchange', openFromHash);

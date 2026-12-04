@@ -49,7 +49,7 @@ private struct RotuloBarra: View {
     @ObservedObject var sincronizador: Sincronizador
 
     var body: some View {
-        let esperando = sincronizador.sessoes.filter { $0.status == "waiting" }.count
+        let esperando = sincronizador.sessoes.filter { Aparencia.situacao(de: $0) == .esperando }.count
         if !sincronizador.conectado {
             Image(systemName: "circle.dashed")
         } else if esperando > 0 {
@@ -66,7 +66,7 @@ private struct MenuPainel: View {
 
     var body: some View {
         if sincronizador.conectado {
-            let esperando = sincronizador.sessoes.filter { $0.status == "waiting" }.count
+            let esperando = sincronizador.sessoes.filter { Aparencia.situacao(de: $0) == .esperando }.count
             Text("Conectado · \(sincronizador.sessoes.count) sessões · \(esperando) esperando você")
         } else {
             Text("Sem conexão com o painel")

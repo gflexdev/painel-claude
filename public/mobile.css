@@ -1,69 +1,11 @@
 /* ---------- tela estreita e celular ----------
    Fica por último: tudo o que muda no celular está aqui, num lugar só. */
 
-/* tablet em pé: a barra quebra em duas linhas (marca e botões; contadores e modo de ver) */
-@media (max-width: 720px) {
-  .topbar { flex-wrap: wrap; gap: 10px 16px; }
-  .clock-wrap { margin-left: auto; }
-  .counters { order: 3; flex: 1; width: auto; margin: 0; gap: 14px; }
-  .counter { white-space: nowrap; }
-  .counter[data-zero] { display: none; }
-  .view-switch { order: 4; margin-left: 0; }
-  .view-switch button { min-height: 30px; padding: 0 9px; font-size: 11px; }
-}
+/* A casca (menu, topo, contadores) muda de forma em casca.css; aqui fica o resto das visões de hoje. */
 
 /* ---------- celular ---------- */
 @media (max-width: 520px) {
-  /* Barra do topo em duas linhas fixas:
-     1ª: marca, modo de ver e os botões; 2ª: contadores, ⏱ e arquivadas.
-     O relógio some (o celular já mostra a hora) e o nome vira só leitura de tela. */
-  .topbar { flex-wrap: wrap; gap: 8px; padding: 10px 12px 8px; padding-top: max(10px, env(safe-area-inset-top)); }
-  .brand { order: 1; gap: 0; }
-  .brand-mark { width: 26px; height: 24px; margin: 0 4px 0 2px; }
-  .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .clock-wrap { display: contents; }
-  .clock { display: none; }
-  .view-switch { order: 1; margin-right: auto; }
-  .view-switch button { min-height: 30px; padding: 0 9px; font-size: 11px; }
-  #launch-button, #settings-button, #link { order: 1; }
-  .top-btn { min-height: 34px; }
-  .top-btn.square { width: 34px; }
-  .topbar::after { content: ''; order: 2; flex-basis: 100%; height: 0; margin-top: -8px; }
-  .counters { order: 3; flex: 1; min-width: 0; margin: 0; gap: 12px; font-size: 12px; flex-wrap: nowrap; overflow: hidden; }
-  .counter { white-space: nowrap; }
-  .counter b { font-size: 17px; }
-  .counter[data-zero], .counter .long, .counter[data-status='idle'] { display: none; }
-  #scheduled-button, #archived-button { order: 4; min-height: 28px; padding: 0 8px; font-size: 11px; }
-  .top-btn .long { display: none; }
-  .top-btn .short { display: inline; }
-
   main { padding: 10px; }
-
-  /* Uso do plano: uma linha por janela; toque abre o resto. Ritmo estourado fica sempre à vista. */
-  .usage { position: relative; margin: 10px 10px 0; padding: 9px 12px; }
-  .usage-row {
-    grid-template-columns: 52px 1fr auto;
-    grid-template-areas:
-      'label track pct'
-      'note note note'
-      'reset reset reset';
-  }
-  .usage-reset { text-align: left; }
-  .usage:not([data-open]) .usage-list { gap: 8px; }
-  .usage:not([data-open]) :is(.usage-reset, .usage-scoped, .usage-stale) { display: none; }
-  .usage:not([data-open]) .usage-row:not([data-state='over'], [data-state='limit']) .usage-note { display: none; }
-  .usage:not([data-open]) .usage-row { row-gap: 4px; }
-  .usage-more {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    border: 0;
-    border-radius: inherit;
-    background: none;
-    cursor: pointer;
-  }
-  .usage-more:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
 
   /* Quadros: cabeçalho numa linha só (nome à esquerda, contadores à direita). */
   .group { grid-column: 1 / -1; }

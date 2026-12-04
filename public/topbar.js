@@ -1,36 +1,23 @@
-// Barra do topo (proposta 4): troca de modo (Quadros | Grade | Mapa), "⏱ N" para mostrar ou esconder as
-// sessões de tarefas agendadas, "arquivadas N" com a lista para desarquivar e o "+" de nova sessão (só com o
-// ajuste ligado). Modo e agendadas valem por aparelho.
+// Barra do topo: "⏱ N" para mostrar ou esconder as sessões de tarefas agendadas, "arquivadas N" com a lista para
+// desarquivar e a Nova sessão (só com o ajuste ligado). Agendadas vale por aparelho. A troca de visão saiu para o
+// menu de vidro (menu.js, navegacao.js); os contadores são do app.js (contadores.js).
 import { STATUS_WORD, el } from './format.js';
 import { readPref, writePref } from './prefs.js';
 
-const VIEW_KEY = 'painel-claude-modo';
 const SCHEDULED_KEY = 'painel-claude-mostrar-agendadas';
-export const VIEWS = Object.freeze(['quadros', 'grade', 'mapa']);
-
 const $ = (id) => document.getElementById(id);
 
 /**
  * @param {{ api: object, onChange: () => void, openDetail: (id: string, session: object) => void, onLaunch: () => void }} options
  */
 export function createTopbar({ api, onChange, openDetail, onLaunch }) {
-  const switcher = $('view-switch');
   const scheduledButton = $('scheduled-button');
   const archivedButton = $('archived-button');
   const launchButton = $('launch-button');
   const archivedDialog = $('archived');
   const archivedList = $('archived-list');
-  const stored = readPref(VIEW_KEY, 'quadros');
-  let view = VIEWS.includes(stored) ? stored : 'quadros';
   let showScheduled = readPref(SCHEDULED_KEY, true) !== false;
   let latest = { sessions: [] };
-
-  function syncSwitch() {
-    switcher.querySelectorAll('button[data-view]').forEach((button) => {
-      button.setAttribute('aria-pressed', String(button.dataset.view === view));
-    });
-    document.body.dataset.view = view;
-  }
 
   function renderArchived() {
     const archived = latest.sessions.filter((s) => s.archived);
@@ -60,14 +47,6 @@ export function createTopbar({ api, onChange, openDetail, onLaunch }) {
     if (!archived.length) archivedList.append(el('li', 'muted', 'nenhuma sessão arquivada'));
   }
 
-  switcher.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-view]');
-    if (!button || button.dataset.view === view) return;
-    view = button.dataset.view;
-    writePref(VIEW_KEY, view);
-    syncSwitch();
-    onChange();
-  });
   scheduledButton.addEventListener('click', () => {
     showScheduled = !showScheduled;
     writePref(SCHEDULED_KEY, showScheduled);
@@ -79,10 +58,8 @@ export function createTopbar({ api, onChange, openDetail, onLaunch }) {
   });
   archivedDialog.addEventListener('click', (event) => { if (event.target === archivedDialog) archivedDialog.close(); });
   launchButton.addEventListener('click', onLaunch);
-  syncSwitch();
 
   return {
-    view: () => view,
     showScheduled: () => showScheduled,
     /** Novo snapshot: contadores dos botões e o "+" conforme o ajuste. */
     update(snapshot) {

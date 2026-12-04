@@ -4,22 +4,34 @@
 // "sem conexão" em vez do erro do navegador; e recebe os Avisos (Web Push), mesmo com o app fechado.
 // O painel troca a versão e o marcador pela lista dos pesados desta versão (src/pesados.js): este arquivo muda de
 // bytes a cada versão da interface, o navegador instala o service worker novo e ele confere o que falta guardar.
+// É um módulo (registrado com type: 'module' em app.js): o Aviso vem de aviso.js, que lê a tabela de aparência.
+import { avisoNotification } from './aviso.js';
+
 const VERSAO = '__ASSET_VERSION__';
 const PESADOS = /*__PESADOS__*/[];
 
+// O Clawd cinza dormindo (o loop e a arte da encerrada), o mesmo do palco sem conexão (vazio.js): os dois já estão no
+// cache dos pesados, então aparecem mesmo sem rede. Com movimento reduzido fica só a arte parada.
 const OFFLINE_PAGE = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0e0f12">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0E1024">
 <title>Clawdboard</title>
 <style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0f12;color:#eceae4;
-    font:16px/1.5 ui-monospace,monospace;text-align:center;padding:24px;box-sizing:border-box}
-  b{display:block;font:700 22px system-ui,sans-serif;margin:16px 0 6px}
-  small{color:#8d919c} button{margin-top:20px;padding:14px 22px;border:0;border-radius:12px;
-    background:#ffb238;color:#1a1205;font:700 16px system-ui,sans-serif}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;color:#EDEBFA;text-align:center;padding:24px;
+    box-sizing:border-box;font:16px/1.5 system-ui,sans-serif;
+    background:radial-gradient(60% 40% at 50% 0%,#1B1F4A 0%,#0B0D1F 60%,#080917 100%) #080917}
+  .clawd{display:block;width:min(260px,62vw);aspect-ratio:1;margin:0 auto;border-radius:24px;object-fit:cover;
+    border:1px solid rgba(233,230,255,.12);background:#0E1024}
+  img.clawd{display:none}
+  @media (prefers-reduced-motion: reduce){video.clawd{display:none}img.clawd{display:block}}
+  b{display:block;font-size:22px;font-weight:600;color:#F4F2FF;margin:22px 0 6px}
+  p{margin:0 auto;max-width:340px;color:#C8C6E4}
+  button{margin-top:22px;padding:13px 22px;border:1px solid rgba(233,230,255,.22);border-radius:999px;
+    background:rgba(233,230,255,.08);color:#F4F2FF;font:600 15px system-ui,sans-serif}
 </style></head><body><div>
-  <img src="/icon-192.png" width="96" height="96" alt="">
-  <b>Sem conexão com o Mac</b>
-  <small>Confira a internet do aparelho e se o Mac está ligado.</small><br>
+  <video class="clawd" src="/pesados/loops/encerrada-loop.mp4" poster="/pesados/situacoes/encerrada.jpg" autoplay loop muted playsinline aria-hidden="true"></video>
+  <img class="clawd" src="/pesados/situacoes/encerrada.jpg" alt="Clawd cinza dormindo">
+  <b>Mac sem resposta</b>
+  <p>O painel não abriu porque o Mac não respondeu. Confira a internet do aparelho e se o Mac está acordado e na rede.</p>
   <button onclick="location.reload()">Tentar de novo</button>
 </div></body></html>`;
 
@@ -111,39 +123,15 @@ self.addEventListener('fetch', (event) => {
   })));
 });
 
-// Avisos (Web Push). O payload chega já aberto pelo navegador: { status, name?, project?, machine?, sessionId? }.
-// Nunca leva comando nem trecho de resposta, porque aparece na tela bloqueada e no relógio.
-const AVISO_TITLES = Object.freeze({
-  done: 'Terminou',
-  error: 'Erro',
-  waiting: 'Esperando você',
-  background: 'Só comandos em segundo plano',
-});
-const SESSION_ID = /^[\w-]{1,80}$/;
-
-function avisoNotification(aviso) {
-  if (aviso.status === 'test') {
-    return { title: 'Aviso de teste', body: 'Os Avisos do painel chegam neste aparelho.', tag: 'painel-teste', url: '/' };
-  }
-  const id = SESSION_ID.test(aviso.sessionId ?? '') ? aviso.sessionId : null;
-  const situation = AVISO_TITLES[aviso.status] ?? 'Aviso';
-  const name = String(aviso.name ?? '').slice(0, 80);
-  const where = [aviso.project, aviso.machine].filter((part) => typeof part === 'string' && part).join(' · ');
-  return {
-    title: name ? `${situation} · ${name}` : situation,
-    body: where,
-    tag: id ? `sessao-${id}` : 'painel-aviso',
-    url: id ? `/#sessao=${id}` : '/',
-  };
-}
-
+// Avisos (Web Push). O payload chega já aberto pelo navegador e não muda (ADR 0001); aviso.js monta o texto e escolhe
+// o Clawd da Situação (ícone), o CB em branco (badge da barra do Android) e a arte da Situação (ao expandir).
 self.addEventListener('push', (event) => {
   let aviso = {};
   try { aviso = event.data?.json() ?? {}; } catch { /* payload estranho: mostra um Aviso genérico */ }
-  const { title, body, tag, url } = avisoNotification(aviso);
+  const { title, body, tag, url, icon, badge, image } = avisoNotification(aviso);
   // Uma etiqueta por sessão: o Aviso novo da mesma sessão substitui o anterior na bandeja e vibra de novo.
   event.waitUntil(self.registration.showNotification(title, {
-    body, tag, renotify: true, icon: '/icon-192.png', badge: '/icon-192.png', data: { url },
+    body, tag, renotify: true, icon, badge, ...(image && { image }), data: { url },
   }));
 });
 
