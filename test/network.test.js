@@ -16,3 +16,9 @@ test('recusa endereço de fora', () => {
   assert.equal(isLocalHook('192.168.100.20', {}), false);
   assert.equal(isLocalHook('100.99.10.5', {}), false);
 });
+
+test('recusa pedido que passou pela Cloudflare (o túnel também fala de 127.0.0.1)', () => {
+  assert.equal(isLocalHook('127.0.0.1', { 'cf-connecting-ip': '186.0.0.1' }), false);
+  assert.equal(isLocalHook('127.0.0.1', { 'cf-ray': 'a64c6db979317b55-POA' }), false);
+  assert.equal(isLocalHook('127.0.0.1', { 'cf-access-jwt-assertion': 'x.y.z' }), false);
+});

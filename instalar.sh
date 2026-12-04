@@ -67,10 +67,16 @@ node scripts/install.js ${FLAGS[@]+"${FLAGS[@]}"}
 TOKEN="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(require("os").homedir()+"/.config/painel-claude/config.json","utf8")).token)')"
 LINK=""
 
-# 5. HTTPS pelo Tailscale (opcional): é o que deixa instalar o painel como app no celular
+# 5. Acesso de fora. Com o túnel da Cloudflare ligado (node scripts/tunel.js ligar, docs/adr/0003), o celular usa o
+#    Endereço do painel e pareia pelo QR dos Ajustes. Sem ele, o HTTPS pelo Tailscale (opcional).
+TUNNEL_HOST="$(node -e 'const c=JSON.parse(require("fs").readFileSync(require("os").homedir()+"/.config/painel-claude/config.json","utf8"));process.stdout.write(c.tunnel?.host||"")')"
 TS="$(command -v tailscale || true)"
 [[ -z "$TS" && -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]] && TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
-if [[ -n "$TS" ]] && "$TS" status >/dev/null 2>&1; then
+if [[ -n "$TUNNEL_HOST" ]]; then
+  LINK="https://$TUNNEL_HOST/?t=$TOKEN"
+  say "✔ acesso de fora pelo túnel da Cloudflare: https://$TUNNEL_HOST (pede o seu login no Access)"
+  say "  Para parear o celular sem copiar o token: painel no Mac → Ajustes (⚙) → Parear um aparelho."
+elif [[ -n "$TS" ]] && "$TS" status >/dev/null 2>&1; then
   say
   say "O Tailscale está ligado. Com HTTPS por ele, o painel abre no celular de qualquer lugar e instala como app."
   say "Só aparelhos da SUA rede Tailscale enxergam esse endereço."

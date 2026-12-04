@@ -26,6 +26,9 @@ import { createWatchRoutes, watchOrScreenToken } from './watch.js';
 import { avisoLine, createVigia, createVigiaRoutes } from './vigia.js';
 import { ensureVapidKeys, DEVICES_FILE } from './config.js';
 import { createPush, createPushRoutes, pushAviso } from './push.js';
+import { createAccessVerifier } from './access.js';
+import { createTunnelEntry } from './tunnel.js';
+import { createPairing, createPairingRoutes } from './pairing.js';
 import { createCarga, listaDeMaquinas } from './carga.js';
 import { createCargaRoutes, createRunner } from './carga-rotas.js';
 
@@ -145,8 +148,26 @@ const remoteRoutes = createRemoteRoutes({
   log: (line) => process.stderr.write(`[painel] ${new Date().toISOString()} ${line}\n`),
 });
 
-const isLoopback = (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers);
 const log = (line) => process.stdout.write(`[painel] ${new Date().toISOString()} ${line}\n`);
+
+/**
+ * Porta do Túnel da Cloudflare (ADR 0003): só sobe com `tunnel: { team, aud }` no config.json. Tudo o que entra por
+ * ela passou pelo Access (o JWT é conferido de novo aqui) e nunca conta como "do próprio Mac".
+ */
+const DEFAULT_TUNNEL_PORT = 7778;
+function setupTunnel(settings) {
+  if (!settings?.team && !settings?.aud) return null;
+  try {
+    const verifier = createAccessVerifier({ team: settings.team, aud: settings.aud });
+    const port = Number(process.env.PAINEL_TUNEL_PORT ?? settings.port ?? DEFAULT_TUNNEL_PORT);
+    return { port, entry: createTunnelEntry({ verifier, route, log }) };
+  } catch (error) {
+    logError('túnel desligado (config.json → tunnel)', error);
+    return null;
+  }
+}
+const tunnel = setupTunnel(config.tunnel);
+const isLoopback = (req) => !tunnel?.entry.isTunnel(req) && isLocalHook(req.socket.remoteAddress ?? '', req.headers);
 
 /** Token das Telas: GET aceita o token na URL (EventSource não manda cabeçalho); ações só pelo cabeçalho. */
 const hasToken = createScreenTokenCheck(config.token);
@@ -159,6 +180,13 @@ const vigiaRoutes = createVigiaRoutes({ vigia, store, allowed: watchOrScreenToke
 /** Avisos por Web Push (ADR 0001): chaves VAPID no config.json, inscrições dos aparelhos em aparelhos.json. */
 const push = createPush({ file: DEVICES_FILE, vapid: ensureVapidKeys(), subject: config.vapid?.subject, log, onError: logError });
 const pushRoutes = createPushRoutes({ push, hasToken });
+/** Parear um aparelho pelo QR do painel do Mac: código de uso único para o Endereço do painel (tunnel.host). */
+const pairingRoutes = createPairingRoutes({
+  pairing: createPairing({ token: config.token, host: config.tunnel?.host ?? '' }),
+  isLoopback,
+  hasToken,
+  log,
+});
 
 /** Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Agir pede o ajuste "machines". */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
@@ -323,6 +351,7 @@ async function route(req, res) {
   if (watchRoutes.handle(req, res, url)) return undefined;
   if (vigiaRoutes.handle(req, res, url)) return undefined;
   if (await pushRoutes.handle(req, res, url)) return undefined;
+  if (await pairingRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -345,12 +374,14 @@ async function route(req, res) {
   return serveStatic(res, pathname);
 }
 
-const server = createServer((req, res) => {
-  route(req, res).catch((error) => {
+/** Erro numa rota: vai ao log com o método e o caminho (sem a query, que pode ter o token). */
+const handleWith = (handler) => (req, res) => {
+  handler(req, res).catch((error) => {
     logError(`${req.method} ${req.url?.split('?')[0]}`, error);
     if (!res.headersSent) sendJson(res, error.status ?? 500, { success: false, error: error.status ? error.message : 'erro interno' });
   });
-});
+};
+const server = createServer(handleWith(route));
 
 setInterval(() => store.tick(), PRUNE_EVERY_MS).unref();
 const refreshApp = () => Promise.all([appLinks.refresh(), appUsage.refresh()]);
@@ -375,3 +406,9 @@ server.listen(config.port, config.host, () => {
   if (remoteGate.names.length) process.stdout.write(`[painel] máquinas remotas: ${remoteGate.names.join(', ')}\n`);
   if (config.maquinas.length) process.stdout.write(`[painel] carga lida de: Mac, ${config.maquinas.map((m) => m.nome).join(', ')}\n`);
 });
+// Só no 127.0.0.1: quem chega aqui é o cloudflared do próprio Mac.
+if (tunnel) {
+  createServer(handleWith((req, res) => tunnel.entry.handle(req, res))).listen(tunnel.port, '127.0.0.1', () => {
+    process.stdout.write(`[painel] porta do túnel em http://127.0.0.1:${tunnel.port} (Access de ${config.tunnel.team})\n`);
+  });
+}

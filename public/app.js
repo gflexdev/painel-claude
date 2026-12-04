@@ -1,7 +1,7 @@
 // Painel: conexão com o Mac, barra do topo, contadores, relógio e os três modos de ver (Quadros, Grade, Mapa).
 import { agentSvg } from './agents.js';
 import { wireClawd } from './clawd.js';
-import { createApi, readToken, saveToken } from './api.js';
+import { accessLoginNeeded, createApi, readToken, saveToken } from './api.js';
 import { createDetail } from './detail.js';
 import { renderUsage } from './usage-bar.js';
 import { createStylePicker } from './style-picker.js';
@@ -12,6 +12,7 @@ import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
 import { createCarga } from './carga.js';
 import { createPushSettings } from './push-settings.js';
+import { createPairSettings } from './pair-settings.js';
 import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
@@ -101,6 +102,8 @@ const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */
 const pushSettings = createPushSettings({ api, root: $('settings-push') });
 $('settings-button').addEventListener('click', () => pushSettings.refresh());
+const pairSettings = createPairSettings({ api, root: $('settings-pair'), dialog: $('settings') });
+$('settings-button').addEventListener('click', () => pairSettings.refresh());
 
 function renderMap() {
   orbit ??= createOrbit({
@@ -146,7 +149,20 @@ function renderCounters() {
   document.title = counts.waiting ? `(${counts.waiting}) Painel Claude` : 'Painel Claude';
 }
 
+/** A entrada no Access venceu: a faixa do topo pede para entrar de novo (recarregar leva ao login da Cloudflare). */
+let accessLogin = false;
+function showAccessLogin() {
+  accessLogin = true;
+  renderOffline();
+}
+
 function renderOffline() {
+  $('offline-login').hidden = !accessLogin;
+  if (accessLogin) {
+    ui.offline.hidden = false;
+    ui.offlineText.textContent = 'Sua entrada no Access venceu.';
+    return;
+  }
   ui.offline.hidden = online || lastContactAt === null;
   if (!ui.offline.hidden) {
     ui.offlineText.textContent = `Mac sem resposta · último contato há ${elapsed(lastContactAt, Date.now())} · tentando de novo`;
@@ -199,6 +215,11 @@ function connect() {
   });
   stream.addEventListener('error', async () => {
     setOnline(false);
+    if (await accessLoginNeeded()) {
+      stream.close();
+      showAccessLogin();
+      return;
+    }
     try {
       await api.get('/api/sessions');
     } catch (error) {

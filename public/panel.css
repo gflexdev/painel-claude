@@ -312,3 +312,9 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
   .sheet-resize { display: none; }
   .chat-text, .launch-input { font-size: 16px; }
 }
+
+/* Parear um aparelho: o QR fica em fundo branco, com a margem que os leitores pedem. */
+.pair-qr { display: block; width: min(240px, 70vw); height: auto; margin: 10px auto 0; border-radius: 8px; image-rendering: pixelated; }
+.settings-push[hidden] { display: none; }
+.offline-login { color: inherit; font-weight: 700; text-decoration: underline; }
+.offline-login[hidden] { display: none; }

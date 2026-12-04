@@ -9,6 +9,7 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ensureWatchToken, revokeWatchToken } from '../src/config.js';
 import { LABEL } from './mac.js';
+import { readDeviceKey } from './chaves.js';
 
 const TAILSCALE_BINS = ['tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'];
 const out = (line = '') => process.stdout.write(`${line}\n`);
@@ -35,15 +36,21 @@ export function checkUrl(raw) {
 
 const monkeyString = (text) => `"${String(text).replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
-/** Fonte Monkey C com as constantes. Fica fora do git (relogio/gerado/). */
-export function secretsSource({ url, token }) {
+/**
+ * Fonte Monkey C com as constantes. Fica fora do git (relogio/gerado/).
+ * `key` é a Chave de aparelho do relógio no Access (ADR 0003); sem ela, CF_ID e CF_SECRET ficam vazios e o app não
+ * manda os cabeçalhos (como pelo Tailscale).
+ */
+export function secretsSource({ url, token, key = null }) {
   return [
-    '// Gerado por scripts/relogio.js. Fora do git: leva o token do relógio.',
+    '// Gerado por scripts/relogio.js. Fora do git: leva o token e a Chave de aparelho do relógio.',
     'import Toybox.Lang;',
     '',
     'module Segredos {',
     `    const URL as String = ${monkeyString(url)};`,
     `    const TOKEN as String = ${monkeyString(token)};`,
+    `    const CF_ID as String = ${monkeyString(key?.id ?? '')};`,
+    `    const CF_SECRET as String = ${monkeyString(key?.secret ?? '')};`,
     '}',
     '',
   ].join('\n');
@@ -89,8 +96,9 @@ function main([command, ...args]) {
     const { token, created } = ensureWatchToken();
     if (created) restartPanel();
     mkdirSync(dirname(args[0]), { recursive: true });
-    writeFileSync(args[0], secretsSource({ url, token }), { mode: 0o600 });
-    out(`Constantes do relógio gravadas (painel em ${url}).`);
+    const key = readDeviceKey('relogio');
+    writeFileSync(args[0], secretsSource({ url, token, key }), { mode: 0o600 });
+    out(`Constantes do relógio gravadas (painel em ${url}, ${key ? 'com' : 'sem'} Chave de aparelho do Access).`);
     return;
   }
   out('uso: node scripts/relogio.js token | revogar | segredos <arquivo.mc> [--url https://…]');
