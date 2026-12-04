@@ -46,6 +46,20 @@ _Evitar_: notificação, alerta, push
 Um lugar onde o dono vê as sessões e age nelas: painel web, widget do Mac, display da bancada ou relógio.
 _Evitar_: cliente, dispositivo
 
+### Máquinas
+
+**Máquina**:
+Um computador cujos números o painel lê: o Mac e cada VPS da lista. Pode ter sessões ou não.
+_Evitar_: servidor, host
+
+**Carga**:
+O quanto uma **Máquina** está apertada, juntando processador, memória e disco: normal, alta, crítica ou sem
+leitura.
+_Evitar_: status, situação, saúde
+
+**Sem leitura**:
+Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como normal.
+
 ## Relações
 
 - Um **Aviso** sai sempre de uma **Sessão vigiada**; sessão que não é vigiada nunca gera **Aviso**
@@ -61,6 +75,12 @@ _Evitar_: cliente, dispositivo
   o relógio só vigia, não aprova nada
 - O relógio mostra só sessões **em movimento**, até 8, na ordem de urgência
 - Cada **Aviso** vai a todo aparelho que deu licença para recebê-lo; o relógio recebe repetindo o celular
+- A **Carga** de uma **Máquina** é a pior entre processador, memória e disco
+- O painel mostra a pior **Carga** entre as **Máquinas**; **sem leitura** pesa como alta, para uma **Máquina**
+  que sumiu não passar por tranquila
+- **Carga** alta ou crítica não gera **Aviso**: **Aviso** continua nascendo só de **Sessão vigiada**
+- Ver a **Carga** e o que pesa numa **Máquina** é sempre livre; agir nela (limpar, encerrar processo, reiniciar
+  container) só com o ajuste ligado no Mac, e só pelo painel web
 
 ## Exemplo de conversa
 

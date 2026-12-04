@@ -24,6 +24,7 @@ Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) �
 | `src/vigia.js` | Sessões vigiadas (`vigia.json`), as regras que fazem nascer um Aviso e as rotas de vigiar. |
 | `src/actions.js` | Rotas de ação: arquivar, Ajustes, mensagem, abrir, fechar e apagar. |
 | `src/chat.js`, `src/control.js` | Fila das mensagens para as sessões; `claude --bg`, `stop` e `rm`. |
+| `src/carga*.js` | Carga das Máquinas ([ADR 0003](adr/0003-carga-lida-pelo-mac-por-ssh.md)): scripts de leitura e seus leitores (`carga-ler`), níveis (`carga-nivel`), leitura periódica e histórico (`carga`), o que pesa e as ações fechadas (`carga-acoes`), rotas e o ssh (`carga-rotas`). |
 | `src/webpush.js`, `src/push.js` | Avisos por Web Push: VAPID e criptografia do payload com `node:crypto`; inscrições dos aparelhos e envio. |
 | `hooks/` | Scripts que o Claude Code chama: `enviar-evento.sh`, `permissao.sh`, `esperar-mensagem.sh`, `statusline.sh`, `enviar-uso.sh`. |
 | `public/` | O painel web (PWA): quadros, grade, mapa, detalhe, Ajustes, barra de uso, estilos de personagem. |
@@ -166,11 +167,14 @@ porque o `EventSource` não manda cabeçalho.
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
 | `POST /api/sessions/:id/watch`, `/unwatch` | vigia ou para de vigiar. 200 `{ id, watched }`; 404 se a sessão não existe ou foi encerrada (só em `watch`). Token das Telas **ou** do relógio, **só no cabeçalho** |
 | `GET /api/settings` | `{ features, canChange }`: `canChange` é `true` só no próprio Mac (loopback sem proxy) |
-| `POST /api/settings` | `{ chat?, launch?, closeRemove? }` (booleanos). Token no cabeçalho **e** do próprio Mac; senão 403 |
+| `POST /api/settings` | `{ chat?, launch?, closeRemove?, machines? }` (booleanos). Token no cabeçalho **e** do próprio Mac; senão 403 |
 | `POST /api/sessions/:id/message` | `{ text, vigiar? }` (até 4000). Ajuste `chat`. 200 `{ status: delivered \| queued, watched }`; 409 se a sessão ainda não ouve o painel. `vigiar: true` liga a vigia quando a mensagem é aceita |
 | `GET /api/projects` | `{ projects: [{ path, name }], canLaunch }`: pastas de projeto vistas nas sessões. Ajuste `launch` |
 | `POST /api/sessions` | `{ cwd, prompt, name?, vigiar? }` ou `{ parentId, prompt, name?, vigiar? }`. Ajuste `launch`. Roda `claude --bg`. 200 `{ jobId, vigiar }`; com `vigiar: true`, a vigia liga quando o id da sessão nova aparece |
 | `POST /api/sessions/:id/close`, `/remove` | `claude stop` / `claude rm`, só sessões em segundo plano. Ajuste `closeRemove` |
+| `GET /api/carga` | `{ maquinas: [resumo], pior: { id, nivel }, acoes }`: a Carga de cada Máquina (veja "Carga das Máquinas") |
+| `GET /api/carga/:id` | resumo + `historico` (`[at, cpu, memLivre%]`, a última hora), `pesa { grupos, containers, totalContainers }` e `limpezas` (`null` enquanto mede) |
+| `POST /api/carga/:id/acao` | `{ acao: limpar \| encerrar \| reiniciar, alvo }`. Ajuste `machines`. Token **só no cabeçalho**. 409 se o alvo não estava na última leitura ou já há uma ação rodando na Máquina |
 | `POST /chat/wait` | entrada do hook do chat; só do próprio Mac |
 | `POST /hook`, `POST /permission`, `POST /usage` | entrada dos hooks e da status line; só do próprio Mac |
 | `POST /remote/hook`, `/remote/permission`, `/remote/transcript` | entrada das outras máquinas (veja abaixo) |
@@ -203,7 +207,8 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
   painel), `background: true` (sessão em segundo plano: dá para fechar e apagar) e `chat: 'ready' | 'busy'` (com o
   ajuste de mensagens ligado e a sessão ouvindo o painel). Sessão aberta pelo "+ sessão filha" ganha `parentId`.
   `watched: true` marca a **Sessão vigiada** (também nas de outras máquinas); o widget e o display a ignoram.
-- O snapshot leva `features: { chat, launch, closeRemove }`, os Ajustes.
+- O snapshot leva `features: { chat, launch, closeRemove, machines }`, os Ajustes. A Carga **não** vai no
+  snapshot (o widget e o ESP32 seguem iguais): o painel web lê `/api/carga` a cada 10 s.
 - O detalhe traz também `lastPromptAt`, `lastChat` (`{ text, at }`, a última mensagem do painel) e `chatHistory`
   (até 10: `{ id, text, at, status: pending | delivered | dropped }`).
 - `usage` é `{ fiveHour?, sevenDay?: { usedPercentage, resetsAt }, updatedAt, source }`, com os horários em ms;
@@ -215,7 +220,7 @@ recarrega sozinha, uma vez por versão.
 
 ## Ajustes (grupo 2)
 
-`config.json` ganha `features: { chat, launch, closeRemove }`, todos `false` por padrão. O servidor lê na partida
+`config.json` ganha `features: { chat, launch, closeRemove, machines }`, todos `false` por padrão. O servidor lê na partida
 e muda só por `POST /api/settings`, que pede o token no cabeçalho **e** que o pedido venha do próprio Mac
 (`isLocalHook`: 127.0.0.1 sem cabeçalhos de proxy). O que chega pelo `tailscale serve` ou pela rede é recusado,
 mesmo com o token. Com o ajuste desligado, a rota dele responde 403 "desligado nos Ajustes" e o botão some.
@@ -311,6 +316,44 @@ Limites:
 - Com VPN corporativa ligada (ex.: Cisco AnyConnect), o Mac às vezes perde as rotas do Tailscale. As sessões
   remotas param de atualizar até desligar a VPN.
 - O resumo das sessões remotas fica só na memória. Depois de reiniciar o servidor, volta no próximo evento.
+
+## Carga das Máquinas
+
+O medidor no topo tem uma barra por **Máquina** (Mac primeiro, depois a lista `maquinas` do `config.json`, na
+ordem) e o número que puxou a pior. Um toque abre o modal: a Máquina pior aberta (processador, memória e disco, a
+última hora, o que pesa agora e o que dá para limpar) e as outras numa linha cada. No celular vira folha de baixo.
+A decisão de ler por SSH, sem nada instalado nas VPSs, está no [ADR 0003](adr/0003-carga-lida-pelo-mac-por-ssh.md).
+
+- **Leitura**: o Mac a cada 10 s (`sysctl`, `memory_pressure`, `df`) e cada VPS a cada 30 s (`/proc/loadavg`,
+  `/proc/meminfo`, `df`, `docker ps`), pelo `ssh` com `ControlMaster` (o socket fica em `~/.config/painel-claude/ssh`)
+  e `ClearAllForwardings` (os túneis do alias não brigam). O que pesa (`ps`, `docker stats`) só é lido com o modal
+  aberto; o que dá para limpar (`docker system df`, que passa de um minuto no Mac) roda em segundo plano e vale 10 min.
+- **Níveis** (`src/carga-nivel.js`): processador = carga de 1 min ÷ núcleos, alta ≥ 1,5× e crítica ≥ 3×; memória
+  pela pressão do macOS no Mac e pela % disponível nas VPSs (alta < 15%, crítica < 5%); disco alta com menos de 15%
+  ou de 20 GB livres e crítica com menos de 5% ou de 5 GB. A Máquina vale a pior das três. Sem leitura nova por
+  três rodadas, vira **sem leitura**, que no medidor pesa como alta.
+- **Ações** (ajuste "Agir nas máquinas", `machines`): limpar disco (cache do npm no Mac; Docker sem volumes nas
+  quatro; journal e cache do apt nas VPSs com root ou `sudo -n`), encerrar um app ou programa **seu** no Mac (só
+  `SIGTERM`; depois de 5 s diz quantos continuam abertos, nunca força) e reiniciar container nas VPSs
+  (`docker restart`). O cliente manda só ação, Máquina e o id de um item da última leitura; o servidor monta o
+  comando de uma lista fixa. Claude Code, o app do Claude, o próprio painel e o que é do sistema não têm botão.
+
+Lista de Máquinas (o Mac entra sempre):
+
+```bash
+npm run maquina -- add vps-openclaw
+```
+
+```bash
+npm run maquina -- list
+```
+
+```bash
+npm run maquina -- remove vps-openclaw
+```
+
+`add` testa o SSH do jeito do painel (sem senha, sem túneis) e recusa se não conectar; `--nome` muda o nome que
+aparece no painel. Os dois reiniciam o serviço.
 
 ## Relógio Garmin (Forerunner 165)
 
