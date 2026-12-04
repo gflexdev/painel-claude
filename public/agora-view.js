@@ -4,6 +4,7 @@ import { aparenciaDe, SITUACOES } from './aparencia.js';
 import { gruposDaAgora, ordemDaAgora, palavraDaLinha } from './agora.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el, elapsed } from './format.js';
+import { resumoDaFamilia } from './linha-familia.js';
 
 /** Deixa `pai` com exatamente estes filhos, nesta ordem, mexendo só no que está fora do lugar (o foco não se perde). */
 function colocar(pai, nos) {
@@ -14,13 +15,16 @@ function colocar(pai, nos) {
 }
 
 /**
- * @param {{ raiz: HTMLElement, serverNow: () => number, aoAbrir: (id: string) => void }} opcoes
+ * @param {{ raiz: HTMLElement, serverNow: () => number, aoAbrir: (id: string) => void,
+ *   aoAbrirFamilia?: (familiaId: string) => void }} opcoes aoAbrirFamilia: o "Ver a família" de cada bloco (#58;
+ *   só aparece no celular, onde abre a folha da família).
  * @returns {{ desenhar(sessoes: object[]): void, marcar(id: string | null): void, atualizarTempos(): void }}
  */
-export function createAgora({ raiz, serverNow, aoAbrir }) {
+export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {} }) {
   const linhas = new Map();
   const grupos = new Map();
   const familias = new Map();
+  const cabecas = new Map();
   let ordem = null;
   let aberta = null;
 
@@ -93,13 +97,28 @@ export function createAgora({ raiz, serverNow, aoAbrir }) {
     return grupos.get(situacao);
   }
 
+  /** "Família com 2 filhas e 1 subagente ›": abre a árvore da família numa folha (celular). */
+  function cabecaDe(item) {
+    if (!cabecas.has(item.id)) {
+      const botao = el('button', 'agora-familia-ver');
+      botao.type = 'button';
+      botao.append(el('span', 'agora-familia-texto'), el('span', 'agora-familia-seta', '›'));
+      botao.lastChild.setAttribute('aria-hidden', 'true');
+      botao.addEventListener('click', () => aoAbrirFamilia(item.id));
+      cabecas.set(item.id, botao);
+    }
+    const botao = cabecas.get(item.id);
+    botao.firstChild.textContent = resumoDaFamilia(item.members).texto;
+    return botao;
+  }
+
   /** A família: a principal e as filhas juntas, num bloco só, no lugar do membro mais urgente. */
   function familiaDe(item, vistas) {
     const bloco = familias.get(item.id) ?? el('div', 'agora-familia');
     familias.set(item.id, bloco);
     bloco.setAttribute('role', 'group');
     bloco.setAttribute('aria-label', `Família de ${item.members[0].session.name}, ${item.members.length} sessões`);
-    colocar(bloco, item.members.map(({ session, level }) => linhaDe(session, level, vistas)));
+    colocar(bloco, [cabecaDe(item), ...item.members.map(({ session, level }) => linhaDe(session, level, vistas))]);
     return bloco;
   }
 
@@ -119,7 +138,10 @@ export function createAgora({ raiz, serverNow, aoAbrir }) {
       });
       colocar(raiz, secoes);
       [...linhas.keys()].filter((id) => !vistas.has(id)).forEach((id) => linhas.delete(id));
-      [...familias.keys()].filter((id) => !familiasVistas.has(id)).forEach((id) => familias.delete(id));
+      [...familias.keys()].filter((id) => !familiasVistas.has(id)).forEach((id) => {
+        familias.delete(id);
+        cabecas.delete(id);
+      });
     },
     /** Marca a linha da Sessão aberta no detalhe. */
     marcar(id) {

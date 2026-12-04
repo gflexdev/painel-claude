@@ -4,6 +4,7 @@
 import { el } from './format.js';
 import { bytes, ha, medidorDe, ordemFixa, pct } from './carga-format.js';
 import { maquinaAberta, maquinaFechada } from './carga-view.js';
+import { setupSheetDrag } from './sheet-resize.js';
 
 const RELER_MS = 10_000;
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,8 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   const body = $('carga-body');
   const when = $('carga-when');
   const feedback = $('carga-feedback');
+  /** Celular (#58, quadro Cel-Maquinas): folha de baixo que se arrasta pela alça e pelo cabeçalho. */
+  const folha = setupSheetDrag({ folha: dialog, alcas: [dialog.querySelector('.sheet-grip'), dialog.querySelector('.carga-head')], midia: '(max-width: 720px)' });
   const confirmDialog = $('carga-confirm');
   let resumo = null;
   let aberta = null;
@@ -230,6 +233,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     detalhe = null;
     ordem = { grupos: [], containers: [] };
     renderModal();
+    folha.abrir('carga');
     dialog.showModal();
     button.setAttribute('aria-expanded', 'true');
     if (aberta) lerDetalhe(aberta);
