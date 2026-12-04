@@ -23,9 +23,15 @@ terminou, cheio em erro e parada). Cor, pose, anel e ordem de urgência vêm de 
 (`src/app/situacao.h` é o porte; `npm test` confere que os dois batem).
 
 - **Barra do topo** (todas as páginas): contadores das sessões em movimento ("1 espera", "1 erro", "2 ver",
-  "4 rodam"; "tudo parado" sem nenhuma), o lugar do chip da Carga, o uso da janela de 5 h ("5 h 42%", coral a
+  "4 rodam"; "tudo parado" sem nenhuma), o chip da Carga, o uso da janela de 5 h ("5 h 42%", coral a
   partir de 90%), o ponto de conexão e o relógio na hora do Mac. Sem conexão, os contadores dão lugar a "Mac sem
   resposta há X".
+- **Carga das Máquinas** (só leitura, `GET /api/carga` pelo token do display, a cada 60 s; 15 s com a página
+  aberta): quando alguma Máquina sai do normal, o topo ganha um chip com uma barra por Máquina e o nome da pior, na
+  cor do nível (sem leitura pesa como alta; uma alta de verdade ganha dela). Tocar no chip abre a **página Carga**:
+  "lido há X", uma linha por Máquina com o anel e a palavra do nível e o que puxou ("memória 9% livre", "SSH sem
+  resposta há 2 min"). **voltar** ou arrastar para baixo fecha; um pedido novo fecha sozinho. Limpar e reiniciar
+  ficam no painel web.
 - **Grade** (página inicial): um quadrado por sessão aberta, em movimento primeiro e depois as paradas, na ordem do
   servidor. O tamanho acompanha quantas há: **2×2** com até 4, **3×3** até 9 e **4×4** acima (depois da 16ª, a
   grade rola para cima e para baixo), a mais urgente primeiro. Cada quadrado é um vidro na cor da Situação com o
@@ -189,13 +195,14 @@ src/app/     comum à placa e ao simulador, sem LVGL
   wake       brilho e toque (a tela escura só acende no primeiro toque), comum às duas placas
   link_screen  tela de estado nas três famílias do sem conexão (rede, Mac, credencial): texto, dica e pose do Clawd
   format     textos ("terminou · ver", "3 min", "84k")
+  carga      resumo da Carga das Máquinas (GET /api/carga, filtrado), a pior Máquina, as barras e os textos
   watch      botão de vigiar sem LVGL: um pedido por vez, o estado confirmado e o rótulo
   pace       textos do uso do plano: quanto da janela passou, o ritmo e quando zera
 src/ui/      LVGL que não depende da medida da tela: tema índigo (céu, vidro, cores das Situações), o astro (Clawd
              desenhado pelo LVGL num objeto só, sem buffer, com a bolha e o anel) e look (palavras, cores de
              apoio, marca de vigiada, contorno que pulsa)
-src/square/  tela quadrada (Guition): barra do topo, carrossel (grade adaptativa, visão geral, uso), detalhe e
-             tela de estado
+src/square/  tela quadrada (Guition): barra do topo, carrossel (grade adaptativa, visão geral, uso), detalhe,
+             chip e página da Carga e tela de estado
 src/esp32/   o que é do ESP32: TCP pelo WiFiClient, TLS pelo NetworkClientSecure (raízes da Cloudflare em
              ca_roots.h, buffers do mbedTLS na PSRAM), mDNS e pthreads
 src/board/   placa: ST7701 (init por SPI de 3 fios em software + painel RGB com bounce buffer), GT911,

@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createDisplayCheck } from '../src/bancada.js';
 import { createCargaRoutes } from '../src/carga-rotas.js';
 
 const TOKEN = 'token-de-teste';
+const DISPLAY = 'token-do-display-bem-comprido-123456';
 
 /** Servidor de verdade só com as rotas da Carga; a Carga e o runner são falsos e contam o que rodou. */
-async function setup({ ligado }) {
+async function setup({ ligado, token = TOKEN }) {
   const rodou = [];
   const vps = { id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', ssh: 'vps-dev' };
   const carga = {
@@ -22,7 +24,11 @@ async function setup({ ligado }) {
     carga,
     run: async (maquina, script) => { rodou.push([maquina.id, script]); return ''; },
     isOn: () => ligado,
-    hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
+    // Como no server.js: o token das Telas em tudo, o do display só nas rotas dele.
+    hasToken: createDisplayCheck({
+      hasScreenToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
+      bancadaToken: () => DISPLAY,
+    }),
     log: () => {},
   });
   const server = createServer((req, res) => routes.handle(req, res, new URL(req.url, 'http://x')));
@@ -31,7 +37,7 @@ async function setup({ ligado }) {
   const pedir = async (path, body) => {
     const res = await fetch(base + path, {
       method: body ? 'POST' : 'GET',
-      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: body && JSON.stringify(body),
     });
     return { status: res.status, body: await res.json() };
@@ -61,5 +67,20 @@ test('Carga: agir numa Máquina só com "Agir nas máquinas" ligado no Mac; ver 
     assert.equal(ligado.rodou.length, 1);
   } finally {
     ligado.close();
+  }
+});
+
+test('Carga pelo token do display: lê o resumo, mas não abre Máquina nem age, nem com "Agir nas máquinas" ligado', async () => {
+  const display = await setup({ ligado: true, token: DISPLAY });
+  try {
+    const resumo = await display.pedir('/api/carga');
+    assert.equal(resumo.status, 200);
+    assert.equal(resumo.body.data.pior.id, 'vps-dev');
+    assert.equal((await display.pedir('/api/carga/vps-dev')).status, 401);
+    const acao = await display.pedir('/api/carga/vps-dev/acao', { acao: 'reiniciar', alvo: 'api' });
+    assert.equal(acao.status, 401);
+    assert.deepEqual(display.rodou, [], 'nada rodou na Máquina');
+  } finally {
+    display.close();
   }
 });

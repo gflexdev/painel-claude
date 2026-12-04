@@ -4,13 +4,15 @@
 import { bearerOf, tokenMatches } from './tokens.js';
 
 const SESSION = '[\\w-]{1,80}';
-/** O que a placa faz: ler as sessões (SSE, lista, detalhe), decidir pedidos, marcar como vista, vigiar e arquivar. */
+/** O que a placa faz: ler as sessões (SSE, lista, detalhe) e a Carga, decidir pedidos, marcar como vista, vigiar e arquivar. */
 const DISPLAY_ROUTES = Object.freeze([
   ['GET', /^\/api\/stream$/],
   ['GET', /^\/api\/sessions$/],
   ['GET', new RegExp(`^/api/sessions/${SESSION}$`)],
   ['POST', new RegExp(`^/api/permissions/${SESSION}$`)],
   ['POST', new RegExp(`^/api/sessions/${SESSION}/(seen|watch|unwatch|archive)$`)],
+  // Só o resumo da Carga (o chip e a página do display); abrir uma Máquina e agir nela continuam só das Telas.
+  ['GET', /^\/api\/carga$/],
 ]);
 
 /** A rota é uma das que o display usa. */

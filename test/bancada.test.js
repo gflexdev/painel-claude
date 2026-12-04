@@ -29,6 +29,15 @@ test('fora delas, o token do display não vale (nem mandar mensagem, nem Ajustes
   ]) assert.equal(allowed(req(method, BANCADA), url(path), { headerOnly: true }), false, `${method} ${path}`);
 });
 
+test('o token do display lê a Carga e continua recusado nas rotas de agir nas Máquinas', async () => {
+  const allowed = await check();
+  assert.equal(allowed(req('GET', BANCADA), url('/api/carga'), {}), true, 'GET /api/carga');
+  for (const [method, path] of [
+    ['POST', '/api/carga/mac/acao'], ['POST', '/api/carga/vps-dev/acao'], ['GET', '/api/carga/mac'],
+    ['POST', '/api/carga'], ['GET', '/api/carga/mac/acao'],
+  ]) assert.equal(allowed(req(method, BANCADA), url(path), { headerOnly: true }), false, `${method} ${path}`);
+});
+
 test('o token do display só vale no cabeçalho, e o das Telas continua valendo em tudo', async () => {
   const allowed = await check();
   assert.equal(allowed({ method: 'GET', headers: {} }, url(`/api/stream?t=${BANCADA}`), {}), false);
