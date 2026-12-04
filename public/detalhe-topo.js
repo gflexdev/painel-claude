@@ -118,3 +118,21 @@ export function cabecaDoPedido(pedido, agora) {
   const quem = pedido.agentType ? `◇ ${pedido.agentType} ${frase}` : frase[0].toUpperCase() + frase.slice(1);
   return { rotulo: `${quem}${esperaDoPedido(pedido.createdAt, agora)}`, titulo: tituloDoPedido(pedido) };
 }
+
+/** Celular (#58): a folha em que o detalhe abre, pelo pedido em aberto dele (plano é pedido, com Aprovar). */
+export function tipoDaFolha(pedido) {
+  if (!pedido) return 'detalhe';
+  return pedido.kind === 'question' ? 'pergunta' : 'pedido';
+}
+
+/**
+ * O botão de mandar a resposta (quadro Cel-Pergunta): "Responder com Zod" quando há uma pergunta só, de uma
+ * opção, já escolhida; com mais de uma pergunta, "Enviar respostas".
+ */
+export function rotuloDoResponder(pedido, escolhas = {}) {
+  const perguntas = pedido?.questions ?? [];
+  if (perguntas.length > 1) return 'Enviar respostas';
+  const [pergunta] = perguntas;
+  const escolha = pergunta ? escolhas[pergunta.question] : null;
+  return pergunta?.kind === 'choice' && typeof escolha === 'string' && escolha ? `Responder com ${escolha}` : 'Responder';
+}

@@ -338,7 +338,29 @@
 }
 @media (max-width: 720px) {
   #carga-button { height: 40px; }
-  .carga { inset: var(--cb-esp-4) var(--cb-esp-3) auto; width: calc(100vw - 24px); max-height: calc(100dvh - 32px); border-radius: var(--cb-raio-xg); }
+  /* Celular (#58, quadro Cel-Maquinas): folha de baixo que se arrasta (sheet-resize.js#setupSheetDrag, folhas.css). */
+  .carga {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(var(--folha-altura, 86dvh), 100dvh);
+    border-width: 1px 0 0;
+    border-color: rgba(233, 230, 255, 0.24);
+    border-radius: 30px 30px 0 0;
+    background: linear-gradient(175deg, rgba(40, 44, 96, 0.97), rgba(16, 19, 43, 0.99));
+    box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .carga[open] { animation-name: carga-folha; }
+  @keyframes carga-folha { from { transform: translateY(24px); opacity: 0; } }
+  .carga::backdrop { background: rgba(8, 9, 23, 0.55); }
+  .carga-head { position: relative; gap: 10px; padding: 40px 18px 12px; border-bottom: 0; touch-action: none; }
+  .carga-head .sheet-grip { display: block; position: absolute; top: 0; left: 50%; margin-left: -60px; }
+  .carga-head .carga-bars { display: none; }
+  .carga-head h2 { flex: 1; font-size: 19px; }
+  .carga-when { order: 3; flex-basis: 100%; font-size: var(--cb-letra); }
+  .carga-fechar { width: 44px; height: 44px; margin-left: 0; }
+  .carga-act { height: 44px; }
   .carga-head, .carga-body { padding-inline: 18px; }
   .carga-aberta { padding: var(--cb-esp-4); }
   .carga-medidas { gap: var(--cb-esp-2); }
@@ -352,27 +374,6 @@
 @media (max-width: 520px) {
   #carga-button { order: 1; padding: 0 10px; gap: var(--cb-esp-2); }
   .carga-text-nome { display: none; }
-  .carga {
-    inset: auto 0 0 0;
-    width: 100%;
-    max-width: none;
-    max-height: 86dvh;
-    border-width: 1px 0 0;
-    border-color: rgba(233, 230, 255, 0.24);
-    border-radius: 30px 30px 0 0;
-    background: linear-gradient(175deg, rgba(40, 44, 96, 0.97), rgba(16, 19, 43, 0.99));
-    box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .carga[open] { animation-name: carga-folha; }
-  @keyframes carga-folha { from { transform: translateY(24px); opacity: 0; } }
-  .carga::backdrop { background: rgba(8, 9, 23, 0.55); }
-  .carga-head { position: relative; gap: 10px; padding: 26px 18px 12px; border-bottom: 0; }
-  .carga-head .sheet-grip { display: block; position: absolute; top: 10px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(233, 230, 255, 0.3); }
-  .carga-head .carga-bars { display: none; }
-  .carga-head h2 { flex: 1; font-size: 19px; }
-  .carga-when { order: 3; flex-basis: 100%; font-size: var(--cb-letra); }
-  .carga-fechar { width: 44px; height: 44px; margin-left: 0; }
   .carga-body { gap: 14px; padding: 0 18px 30px; }
   .carga-aberta { gap: var(--cb-esp-3); border-radius: var(--cb-esp-5); }
   .carga-aberta-head h3 { flex: 1; font-size: 18px; }
@@ -384,7 +385,6 @@
   .carga-sec { font-size: var(--cb-letra); }
   .carga-pesa-item { grid-template-columns: minmax(0, 1fr) 44px 92px; min-height: 44px; }
   .carga-pesa-item > .carga-num.carga-dim { display: none; }
-  .carga-act { height: 36px; }
   .carga-nota { font-size: var(--cb-letra-p); }
   .carga-linha { background: var(--cb-fosco-fundo); }
 }

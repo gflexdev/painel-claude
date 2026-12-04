@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="comando.css">
   <link rel="stylesheet" href="detail.css">
   <link rel="stylesheet" href="celular.css">
+  <link rel="stylesheet" href="folhas.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -132,8 +133,9 @@
   <dialog id="detail" class="detail" aria-labelledby="detail-name">
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"
       aria-label="Largura do painel: arraste ou use as setas" title="Arraste para mudar a largura; dois cliques voltam ao padrão"></div>
+    <!-- Folha de baixo (#58): a alça arrasta a folha; tocar nela troca de metade para inteira. -->
+    <button class="sheet-grip" type="button" aria-label="Aumentar a folha" aria-expanded="false"></button>
     <article>
-      <span class="sheet-grip" aria-hidden="true"></span>
       <!-- Preso no canto: o fechar fica à mão enquanto o resto rola. -->
       <button id="detail-close" class="detalhe-fechar" type="button" aria-label="Fechar detalhe">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -161,7 +163,7 @@
         <h3 id="req-tool" class="req-tool"></h3>
         <pre id="req-preview" class="req-preview"></pre>
         <div id="req-questions" class="req-questions"></div>
-        <div class="req-actions">
+        <div id="req-actions" class="req-actions">
           <button id="req-deny" class="req-btn deny" type="button">Negar</button>
           <button id="req-allow" class="req-btn allow" type="button">Permitir</button>
         </div>
@@ -220,6 +222,8 @@
         </form>
       </section>
     </article>
+    <!-- Folha de baixo (#58): os botões do pedido presos no pé (detail.js os traz do cartão). -->
+    <footer id="detail-pe" class="folha-pe" hidden></footer>
   </dialog>
 
   <!-- Nova sessão (#53): Vigiar já vem ligado a cada vez que a janela abre (nova-sessao.js). -->
@@ -306,7 +310,7 @@
 
   <dialog id="carga" class="carga" aria-labelledby="carga-title">
     <header class="carga-head">
-      <span class="sheet-grip" aria-hidden="true"></span>
+      <button class="sheet-grip" type="button" aria-label="Aumentar a folha" aria-expanded="false"></button>
       <span id="carga-barras" class="carga-bars" aria-hidden="true"></span>
       <h2 id="carga-title">Carga das Máquinas</h2>
       <span id="carga-when" class="carga-when"></span>
@@ -316,6 +320,24 @@
     </header>
     <p id="carga-feedback" class="carga-feedback" role="status"></p>
     <div id="carga-body" class="carga-body"></div>
+  </dialog>
+
+  <!-- Família no celular (#58, quadro Cel-Familia): a árvore da família numa folha de baixo, aberta pela Agora. -->
+  <dialog id="familia" class="folha-familia" aria-labelledby="familia-titulo">
+    <button class="sheet-grip" type="button" aria-label="Aumentar a folha" aria-expanded="false"></button>
+    <header class="ff-cabeca">
+      <div class="ff-textos">
+        <h2 id="familia-titulo" class="ff-titulo"></h2>
+        <p id="familia-texto" class="ff-texto"></p>
+      </div>
+      <button id="familia-fechar" class="ff-fechar" type="button" aria-label="Fechar">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="ff-corpo">
+      <p id="familia-alerta" class="lf-alerta ff-alerta" role="status" hidden></p>
+      <div id="familia-arvore"></div>
+    </div>
   </dialog>
 
   <dialog id="carga-confirm" class="carga-confirm" aria-labelledby="carga-confirm-title"></dialog>

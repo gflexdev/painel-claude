@@ -42,6 +42,42 @@ const rotulo = (etapa) => {
   return node;
 };
 
+/** Tocar numa etapa abre o detalhe da Sessão dela (Subagente e pedido abrem a Sessão deles). */
+function botaoDaEtapa(etapa, onOpen) {
+  const botao = el('button', 'lf-abrir');
+  botao.type = 'button';
+  botao.addEventListener('click', () => onOpen(etapa.sessaoId));
+  return botao;
+}
+
+/** As etapas da família com a Sessão de cada etapa de Sessão, para o Clawd e o tempo. */
+export function etapasComSessao(members) {
+  const sessaoDe = new Map(members.map((m) => [m.session.id, m.session]));
+  const { etapas, fios } = etapasDaFamilia(members);
+  return { etapas: etapas.map((e) => (e.situacao ? { ...e, sessao: sessaoDe.get(e.sessaoId) } : e)), fios };
+}
+
+/**
+ * Árvore: as etapas de cima para baixo, com recuo por nível e o fio descendo à esquerda; Sessão com o Clawd.
+ * Também é o corpo da folha da família no celular (familia-folha.js).
+ */
+export function arvoreDaFamilia(etapas, onOpen) {
+  const lista = el('ol', 'lf-arvore');
+  lista.append(...etapas.map((etapa) => {
+    const item = el('li', 'lf-no');
+    item.style.setProperty('--recuo', String(etapa.coluna));
+    const botao = botaoDaEtapa(etapa, onOpen);
+    pintar(botao, etapa);
+    const icone = etapa.situacao ? astroDe(aparenciaDe(etapa.sessao)) : el('span', 'lf-icone');
+    const textos = el('span', 'lf-no-textos');
+    textos.append(rotulo(etapa), el('strong', 'lf-nome', etapa.nome), el('span', 'lf-agora', etapa.agora));
+    botao.append(icone, textos, el('span', 'lf-palavra', etapa.palavra));
+    item.append(botao);
+    return item;
+  }));
+  return lista;
+}
+
 /**
  * @param {{ raiz: HTMLElement, serverNow: () => number, onOpen: (sessaoId: string) => void }} options
  */
@@ -80,12 +116,7 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
   vazio.append('Nenhuma família agora.', el('br'), el('small', '', 'Quando uma Sessão abrir outra no app do Claude, a família aparece aqui.'));
   raiz.append(cabeca, alerta, corpo, vazio);
 
-  const abrir = (etapa) => {
-    const botao = el('button', 'lf-abrir');
-    botao.type = 'button';
-    botao.addEventListener('click', () => onOpen(etapa.sessaoId));
-    return botao;
-  };
+  const abrir = (etapa) => botaoDaEtapa(etapa, onOpen);
 
   const tempo = (etapa) => (etapa.sessao?.since ? elapsed(etapa.sessao.since, serverNow()) : '');
 
@@ -153,23 +184,6 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
     return [rolagem, legenda];
   }
 
-  /** Árvore: as etapas de cima para baixo, com recuo por nível e o fio descendo à esquerda; Sessão com o Clawd. */
-  function desenharArvore(etapas) {
-    const lista = el('ol', 'lf-arvore');
-    lista.append(...etapas.map((etapa) => {
-      const item = el('li', 'lf-no');
-      item.style.setProperty('--recuo', String(etapa.coluna));
-      const botao = abrir(etapa);
-      pintar(botao, etapa);
-      const icone = etapa.situacao ? astroDe(aparenciaDe(etapa.sessao)) : el('span', 'lf-icone');
-      const textos = el('span', 'lf-no-textos');
-      textos.append(rotulo(etapa), el('strong', 'lf-nome', etapa.nome), el('span', 'lf-agora', etapa.agora));
-      botao.append(icone, textos, el('span', 'lf-palavra', etapa.palavra));
-      item.append(botao);
-      return item;
-    }));
-    return [lista];
-  }
 
   /** Lista: quem precisa de você primeiro, cada etapa com quem a chamou. */
   function desenharLista(etapas) {
@@ -231,11 +245,8 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
     texto.textContent = resumo.texto;
     alerta.textContent = resumo.alerta;
     alerta.hidden = !resumo.alerta;
-    const sessaoDe = new Map(familia.members.map((m) => [m.session.id, m.session]));
-    const { etapas, fios } = etapasDaFamilia(familia.members);
-    // A Sessão de cada etapa de Sessão, para o Clawd e o tempo.
-    const comSessao = etapas.map((e) => (e.situacao ? { ...e, sessao: sessaoDe.get(e.sessaoId) } : e));
-    const DESENHOS = { linha: () => desenharLinha(comSessao, fios), arvore: () => desenharArvore(comSessao), lista: () => desenharLista(comSessao) };
+    const { etapas: comSessao, fios } = etapasComSessao(familia.members);
+    const DESENHOS = { linha: () => desenharLinha(comSessao, fios), arvore: () => [arvoreDaFamilia(comSessao, onOpen)], lista: () => desenharLista(comSessao) };
     corpo.replaceChildren(...DESENHOS[modo]());
     if (focada) corpo.querySelector(`[data-etapa="${CSS.escape(focada)}"]`)?.focus();
   }

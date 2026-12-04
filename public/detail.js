@@ -4,22 +4,24 @@
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { ACTIVITY_WORD, STATUS_WORD, el, elapsed } from './format.js';
-import { cabecaDoPedido, contextoDe, linhaDaSessao, midiaDoTopo } from './detalhe-topo.js';
+import { cabecaDoPedido, contextoDe, linhaDaSessao, midiaDoTopo, rotuloDoResponder, tipoDaFolha } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
-import { setupSheetResize } from './sheet-resize.js';
+import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
 const REFRESH_AFTER_DECISION_MS = 1500;
 const REQUEST_COPY = Object.freeze({
   permission: { allow: 'Permitir', deny: 'Negar', done: '✓ Permitido. O Claude segue.' },
   plan: { allow: 'Aprovar plano', deny: 'Recusar', done: '✓ Plano aprovado.' },
-  question: { allow: 'Enviar resposta', deny: 'Dispensar', done: '✓ Resposta enviada.' },
+  question: { allow: 'Responder', deny: 'Dispensar', done: '✓ Resposta enviada.' },
 });
 
 const $ = (id) => document.getElementById(id);
 const WIDE = '(min-width: 900px)';
+/** Abaixo da tela larga o detalhe é folha de baixo, que se arrasta (#58). */
+const FOLHA = '(max-width: 899px)';
 
 /**
  * @param {object} options api, serverNow, sessions (lista do snapshot), features (Ajustes do snapshot),
@@ -30,6 +32,8 @@ export function createDetail({
 }) {
   const dialog = $('detail');
   setupSheetResize($('detail-resize'));
+  const folha = setupSheetDrag({ folha: dialog, alcas: [dialog.querySelector('.sheet-grip'), dialog.querySelector('.detail-head')], midia: FOLHA });
+  const comoFolha = window.matchMedia(FOLHA);
   let openId = null;
   let shown = null;
   let deciding = false;
@@ -188,7 +192,19 @@ export function createDetail({
 
   const syncAllowButton = () => {
     $('req-allow').disabled = deciding || (shown?.kind === 'question' && !allAnswered());
+    if (shown?.kind === 'question') $('req-allow').textContent = rotuloDoResponder(shown, picks);
   };
+
+  /**
+   * Na folha de baixo os botões do pedido (e o aviso de "também aberto no Mac") ficam presos no pé da folha, como nos
+   * quadros Cel-Pedido e Cel-Pergunta; no painel lateral, dentro do cartão.
+   */
+  function colocarBotoes() {
+    const pe = $('detail-pe');
+    const destino = comoFolha.matches ? pe : $('detail-request');
+    if (!destino.contains($('req-actions'))) destino.append($('req-actions'), $('req-feedback'));
+    pe.hidden = !comoFolha.matches || $('detail-request').hidden;
+  }
 
   function renderQuestion(q) {
     const box = el('fieldset', 'question');
@@ -249,6 +265,10 @@ export function createDetail({
     const sameRequest = shown?.id === request?.id;
     shown = request ?? null;
     section.hidden = !request;
+    const tipo = tipoDaFolha(shown);
+    dialog.dataset.folha = tipo;
+    folha.trocarTipo(tipo);
+    colocarBotoes();
     syncRequestClock();
     if (!request || sameRequest) return;
     picks = {};
@@ -269,8 +289,13 @@ export function createDetail({
   }
 
   /** Tela larga: painel lateral sem bloquear a grade. Celular: folha de baixo, por cima de tudo. */
-  function show() {
-    if (dialog.open) return;
+  function show(tipo) {
+    if (dialog.open) {
+      folha.trocarTipo(tipo);
+      return;
+    }
+    dialog.dataset.folha = tipo;
+    folha.abrir(tipo);
     if (window.matchMedia(WIDE).matches) dialog.show();
     else dialog.showModal();
     document.body.setAttribute('data-sheet', '');
@@ -290,7 +315,8 @@ export function createDetail({
       fillHeader(session);
       fillSummary({ ...session, summary: null }, { loading: true });
     }
-    show();
+    // O pedido do snapshot já diz a folha (pedido e pergunta abrem inteiros); o GET logo abaixo confirma.
+    show(tipoDaFolha(session?.permission ?? shown));
     onOpenChange(id);
     if (session?.unseen) api.post(`/api/sessions/${encodeURIComponent(id)}/seen`).catch(() => {});
     try {
@@ -364,6 +390,8 @@ export function createDetail({
   }
 
   $('detail-close').addEventListener('click', close);
+  comoFolha.addEventListener('change', colocarBotoes);
+  colocarBotoes();
   // Ligou ou desligou o movimento reduzido com o detalhe aberto: troca vídeo por arte (ou o contrário).
   reducedMotion.addEventListener('change', () => { if (lastLoopSession) paintLoop(lastLoopSession); });
   $('detail-prompt-more').addEventListener('click', togglePrompt);

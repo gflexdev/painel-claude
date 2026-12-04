@@ -17,6 +17,7 @@ import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
 import { createLinhaFamilia } from './linha-familia-view.js';
+import { createFamiliaFolha } from './familia-folha.js';
 import { elapsed, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
@@ -106,7 +107,11 @@ const tiles = createTiles({
   },
 });
 const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChange: () => render() });
-const agora = createAgora({ raiz: ui.agora, serverNow, aoAbrir: openSession });
+/** Celular (#58): a família abre numa folha de baixo, com a Agora à vista em cima. */
+const familiaFolha = createFamiliaFolha({ onOpen: openSession });
+const agora = createAgora({
+  raiz: ui.agora, serverNow, aoAbrir: openSession, aoAbrirFamilia: (id) => familiaFolha.abrir(id, shown),
+});
 /** Visão escolhida no menu; vale por aparelho (a chave é a do antigo modo de ver: a Grade guardada vira Agora). */
 const VISAO_KEY = 'painel-claude-modo';
 /** Celular: a barra de baixo no lugar do menu, e o painel abre na Agora. */
@@ -214,6 +219,7 @@ function render() {
   barra.atualizar(snapshot.features);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   tela.desenhar();
+  familiaFolha.desenhar(shown);
   renderPalco();
   renderCounters();
 }
