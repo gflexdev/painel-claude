@@ -1,0 +1,108 @@
+/*
+ * Visão Agora (#48, quadro "Celular, lista"): um grupo por Situação, uma linha por Sessão.
+ * Só esperando você ganha brilho e borda viva; terminou e erro levam um tom da cor; o resto fica no vidro fosco.
+ * A cor de cada linha vem do módulo de aparência (--sit, --sit-texto no elemento). Só tokens de tokens.css.
+ */
+
+.agora { display: flex; flex-direction: column; gap: var(--cb-esp-4); font-family: var(--cb-fonte-texto); }
+.agora[hidden] { display: none; }
+
+.agora-grupo { display: flex; flex-direction: column; gap: 10px; }
+.agora-titulo {
+  margin: var(--cb-esp-2) var(--cb-esp-1) 2px;
+  font: 600 var(--cb-letra-m) / 1.2 var(--cb-fonte-texto);
+  color: var(--sit-texto);
+}
+.agora-itens { display: flex; flex-direction: column; gap: 10px; }
+
+/* A família: a principal e as filhas num bloco, as filhas recuadas com um fio até a principal. */
+.agora-familia { display: flex; flex-direction: column; gap: 6px; }
+.agora-linha[data-filha] { margin-left: calc(var(--nivel, 1) * var(--cb-esp-8)); }
+.agora-linha[data-filha]::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--cb-esp-4));
+  top: -6px;
+  bottom: 50%;
+  width: var(--cb-esp-3);
+  border-left: 1px solid var(--cb-linha-forte);
+  border-bottom: 1px solid var(--cb-linha-forte);
+  border-bottom-left-radius: var(--cb-raio-p);
+}
+
+/* A linha: astro | nome e onde | o que está fazendo | palavra e tempo. Na tela estreita o fazendo desce para baixo do nome. */
+.agora-linha {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 17rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: auto;
+  padding: 14px;
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--cb-rapido) var(--cb-ease-saida), background-color var(--cb-rapido) var(--cb-ease-saida);
+}
+.agora-linha:hover { border-color: var(--cb-linha-forte); background-color: rgba(233, 230, 255, 0.08); }
+.agora-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.agora-linha[data-selected] { outline: 2px solid var(--cb-tinta); outline-offset: 2px; }
+
+.agora-linha[data-situacao='esperando'] {
+  border: var(--cb-aceso-borda);
+  background: var(--cb-aceso-fundo);
+  box-shadow: 0 0 24px rgba(255, 107, 122, 0.18);
+}
+.agora-linha[data-situacao='terminou'],
+.agora-linha[data-situacao='erro'] {
+  border-color: color-mix(in srgb, var(--sit) 28%, transparent);
+  background: color-mix(in srgb, var(--sit) 7%, transparent);
+}
+
+.agora-astro { display: grid; place-items: center; width: 44px; height: 44px; }
+.agora-astro .astro { --astro: 44px; }
+
+.agora-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.agora-nome {
+  font: 600 var(--cb-letra-nome) / 1.25 var(--cb-fonte-texto);
+  color: var(--cb-tinta-forte);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agora-onde, .agora-fazendo {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agora-onde { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
+.agora-onde:empty { display: none; }
+.agora-fazendo { font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
+
+.agora-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.agora-palavra { font: 600 var(--cb-letra) / 1.2 var(--cb-fonte-texto); color: var(--sit-texto); white-space: nowrap; }
+.agora-tempo { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Tela estreita (celular, painel lateral aberto em janela média): o nome em cima e o que está fazendo embaixo. */
+@media (max-width: 900px) {
+  .agora-linha {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-areas: 'astro texto lado' 'astro fazendo lado';
+    row-gap: 3px;
+  }
+  .agora-astro { grid-area: astro; }
+  .agora-texto { grid-area: texto; }
+  .agora-fazendo { grid-area: fazendo; }
+  .agora-lado { grid-area: lado; }
+  .agora-onde { display: none; }
+  .agora-linha[data-filha] { margin-left: calc(var(--nivel, 1) * var(--cb-esp-5)); }
+  .agora-linha[data-filha]::before { left: calc(-1 * var(--cb-esp-3)); width: var(--cb-esp-2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agora-linha { transition: none; }
+}

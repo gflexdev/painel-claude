@@ -21,8 +21,8 @@ test('nenhuma Tela oferece escolha de estilo do Clawd', () => {
   SAIRAM.filter((nome) => nome.endsWith('.css')).forEach((css) => assert.doesNotMatch(html, new RegExp(`href="${css}"`)));
 });
 
-test('Quadros, detalhe e Mapa desenham a Sessão com o Clawd de estrelas', () => {
-  ['tiles.js', 'detail.js', 'orbit-view.js'].forEach((nome) => {
+test('Quadros, Agora, detalhe e Mapa desenham a Sessão com o Clawd de estrelas', () => {
+  ['tiles.js', 'agora-view.js', 'detail.js', 'orbit-view.js'].forEach((nome) => {
     assert.match(ler(nome), /from '\.\/clawd-estrelas\.js'/, `${nome} não usa o Clawd de estrelas`);
     assert.match(ler(nome), /from '\.\/aparencia\.js'/, `${nome} não pega a cor do módulo de aparência`);
   });
