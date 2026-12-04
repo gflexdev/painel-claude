@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { assetVersion } from '../src/assets.js';
 import { createServer } from 'node:http';
 import { createPesadosRoutes, lerPesados, reescreverPesados } from '../src/pesados.js';
+import { intervaloPedido } from '../public/intervalo.js';
 
 /** Uma pasta public/ de mentira, com um arquivo leve, três pesados em subpastas e uma licença (que não é pesado). */
 function publicFalso() {
@@ -113,4 +114,17 @@ test('o loop sai em pedaços quando o vídeo pede um intervalo (Safari exige 206
   const inteiro = await get(url);
   assert.equal(inteiro.status, 200);
   assert.equal(inteiro.headers.get('accept-ranges'), 'bytes');
+});
+
+test('o intervalo pedido é lido igual no painel e no service worker (um módulo só)', () => {
+  assert.deepEqual(intervaloPedido('bytes=0-99', 1000), { inicio: 0, fim: 99 });
+  assert.deepEqual(intervaloPedido('bytes=900-', 1000), { inicio: 900, fim: 999 });
+  assert.deepEqual(intervaloPedido('bytes=-100', 1000), { inicio: 900, fim: 999 });
+  assert.deepEqual(intervaloPedido('bytes=500-5000', 1000), { inicio: 500, fim: 999 });
+  assert.equal(intervaloPedido('bytes=1000-', 1000), 'fora');
+  assert.equal(intervaloPedido('bytes=-0', 1000), 'fora');
+  // Sem Range, ou de um jeito que não atendemos (vários intervalos, outra unidade): vai o arquivo inteiro.
+  assert.equal(intervaloPedido(undefined, 1000), null);
+  assert.equal(intervaloPedido('bytes=0-1,5-9', 1000), null);
+  assert.equal(intervaloPedido('itens=0-1', 1000), null);
 });

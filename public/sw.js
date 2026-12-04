@@ -6,6 +6,7 @@
 // bytes a cada versão da interface, o navegador instala o service worker novo e ele confere o que falta guardar.
 // É um módulo (registrado com type: 'module' em app.js): o Aviso vem de aviso.js, que lê a tabela de aparência.
 import { avisoNotification } from './aviso.js';
+import { intervaloPedido } from './intervalo.js';
 
 const VERSAO = '__ASSET_VERSION__';
 const PESADOS = /*__PESADOS__*/[];
@@ -65,21 +66,20 @@ self.addEventListener('install', (event) => {
 });
 self.addEventListener('activate', (event) => event.waitUntil(limparPesados().catch(() => {}).then(() => self.clients.claim())));
 
-/** Um pedaço do arquivo guardado, para o <video> que pede intervalo (Range). */
+/**
+ * Um pedaço do arquivo guardado, para o <video> que pede intervalo (Range). O Range é lido como o painel lê
+ * (intervalo.js): sem intervalo que atendemos vai o arquivo inteiro; além do fim, 416.
+ */
 async function pedaco(inteira, range) {
-  const corpo = await inteira.blob();
-  const partes = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  // Lê de uma cópia: sem intervalo que atendemos, a resposta inteira ainda vai com o corpo dela.
+  const corpo = await inteira.clone().blob();
   const tamanho = corpo.size;
-  let inicio = partes?.[1] ? Number(partes[1]) : NaN;
-  let fim = partes?.[2] ? Number(partes[2]) : tamanho - 1;
-  if (partes && !partes[1] && partes[2]) {
-    inicio = Math.max(0, tamanho - Number(partes[2]));
-    fim = tamanho - 1;
-  }
-  fim = Math.min(fim, tamanho - 1);
-  if (!(inicio >= 0) || inicio > fim) {
+  const intervalo = intervaloPedido(range, tamanho);
+  if (!intervalo) return inteira;
+  if (intervalo === 'fora') {
     return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${tamanho}` } });
   }
+  const { inicio, fim } = intervalo;
   return new Response(corpo.slice(inicio, fim + 1), {
     status: 206,
     headers: {

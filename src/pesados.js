@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { intervaloPedido } from '../public/intervalo.js';
 
 /**
  * Arquivos pesados da interface (fontes, loops, artes das Situações), em public/pesados/.
@@ -69,22 +70,6 @@ export function reescreverPesados(texto, pesados) {
 
 /** O nome muda com o conteúdo, então o arquivo de um nome nunca muda. */
 const CACHE_LONGO = 'private, max-age=31536000, immutable';
-
-/**
- * Lê o cabeçalho Range (um intervalo só, em bytes). Devolve { inicio, fim }, null (sem Range ou de um jeito que não
- * atendemos: serve inteiro) ou 'fora' (intervalo além do arquivo: 416).
- */
-export function intervaloPedido(range, tamanho) {
-  const partes = /^bytes=(\d*)-(\d*)$/.exec(String(range ?? '').trim());
-  if (!partes || (!partes[1] && !partes[2])) return null;
-  if (!partes[1]) {
-    const sufixo = Number(partes[2]);
-    return sufixo === 0 ? 'fora' : { inicio: Math.max(0, tamanho - sufixo), fim: tamanho - 1 };
-  }
-  const inicio = Number(partes[1]);
-  const fim = partes[2] ? Math.min(Number(partes[2]), tamanho - 1) : tamanho - 1;
-  return inicio >= tamanho || inicio > fim ? 'fora' : { inicio, fim };
-}
 
 /** GET /pesados/<nome versionado>: o arquivo, com cache longo e intervalos (o <video> do Safari só toca com 206). */
 export function createPesadosRoutes({ pesados }) {
