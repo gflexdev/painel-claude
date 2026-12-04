@@ -1,6 +1,8 @@
-// Gera os ícones do app (PWA, Apple e favicon) a partir do CB de poeira (public/marca.js), sem dependências.
-// Uso: node scripts/gerar-icones.js
-import { writeFileSync } from 'node:fs';
+// Gera os ícones do app (PWA, Apple, favicon e o app do Mac) a partir do CB de poeira (public/marca.js), sem
+// dependências. Uso: node scripts/gerar-icones.js (no Mac também grava widget-mac/App/AppIcon.icns, com o iconutil).
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
@@ -12,7 +14,7 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
  * Quantas células da grade do CB cabem no lado do ícone. No maskable o Android recorta o ícone em círculo e só
  * garante os 80% do centro, então o CB fica menor; no favicon não há recorte e ele ocupa mais da aba.
  */
-const ENQUADRAMENTOS = Object.freeze({ maskable: 18, favicon: 12 });
+const ENQUADRAMENTOS = Object.freeze({ maskable: 18, favicon: 12, mac: 16 });
 const RAIO_DO_CANTO = 0.18;
 /** Fundo índigo do canvas: gradiente radial do centro para a borda. */
 const FUNDO = Object.freeze([
@@ -61,16 +63,40 @@ export function pixelColor(x, y, size, enquadramento = 'maskable') {
   return marca ? rgb(marca) : corDoFundo(x, y, size);
 }
 
-/** Média das amostras dentro do pixel (px, py). */
-function pixelSuave(px, py, size, enquadramento) {
-  const soma = [0, 0, 0];
+/**
+ * Grade de ícones do macOS (a do modelo da Apple, em 1024 px): o corpo é um quadrado arredondado de 824 px no
+ * centro, com 100 px de margem transparente em volta para a sombra do sistema.
+ */
+const MAC = Object.freeze({ margem: 100 / 1024, raio: 185 / 1024 });
+
+function dentroDoCorpoMac(x, y, size) {
+  const [ini, fim, r] = [MAC.margem * size, (1 - MAC.margem) * size, MAC.raio * size];
+  if (x < ini || x > fim || y < ini || y > fim) return false;
+  const dx = Math.max(ini + r - x, 0, x - (fim - r));
+  const dy = Math.max(ini + r - y, 0, y - (fim - r));
+  return dx * dx + dy * dy <= r * r;
+}
+
+/** Cor do pixel (x, y) do ícone do Mac, em RGBA: o CB sobre o índigo dentro do corpo, transparente fora. */
+export function pixelMac(x, y, size) {
+  if (!dentroDoCorpoMac(x, y, size)) return [0, 0, 0, 0];
+  const lado = (1 - 2 * MAC.margem) * size;
+  const [cx, cy] = [x - MAC.margem * size, y - MAC.margem * size];
+  return [...pixelColor(cx, cy, lado, 'mac'), 255];
+}
+
+/** Média das amostras dentro do pixel (px, py); com alfa, a cor pesa pela cobertura. */
+function pixelSuave(px, py, cor) {
+  const soma = [0, 0, 0, 0];
   for (let sy = 0; sy < AMOSTRAS; sy += 1) {
     for (let sx = 0; sx < AMOSTRAS; sx += 1) {
-      const cor = pixelColor(px + (sx + 0.5) / AMOSTRAS, py + (sy + 0.5) / AMOSTRAS, size, enquadramento);
-      cor.forEach((c, i) => { soma[i] += c; });
+      const [r, g, b, a = 255] = cor(px + (sx + 0.5) / AMOSTRAS, py + (sy + 0.5) / AMOSTRAS);
+      [r * a, g * a, b * a, a].forEach((c, i) => { soma[i] += c; });
     }
   }
-  return soma.map((c) => Math.round(c / (AMOSTRAS * AMOSTRAS)));
+  const alfa = soma[3];
+  if (alfa === 0) return [0, 0, 0, 0];
+  return [...soma.slice(0, 3).map((c) => Math.round(c / alfa)), Math.round(alfa / (AMOSTRAS * AMOSTRAS))];
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -94,30 +120,51 @@ function chunk(type, data) {
   return Buffer.concat([length, body, crc]);
 }
 
-/** PNG RGB 8 bits, sem filtro por linha. */
-export function renderPng(size, enquadramento = 'maskable') {
-  const rowLength = size * 3 + 1;
+/** PNG 8 bits, sem filtro por linha: RGB (3 canais) ou RGBA (4). */
+function codificarPng(size, canais, cor) {
+  const rowLength = size * canais + 1;
   const raw = Buffer.alloc(rowLength * size);
   for (let y = 0; y < size; y += 1) {
     raw[y * rowLength] = 0;
     for (let x = 0; x < size; x += 1) {
-      const [r, g, b] = pixelSuave(x, y, size, enquadramento);
-      const at = y * rowLength + 1 + x * 3;
-      raw[at] = r;
-      raw[at + 1] = g;
-      raw[at + 2] = b;
+      raw.set(pixelSuave(x, y, cor).slice(0, canais), y * rowLength + 1 + x * canais);
     }
   }
   const header = Buffer.alloc(13);
   header.writeUInt32BE(size, 0);
   header.writeUInt32BE(size, 4);
-  header.set([8, 2, 0, 0, 0], 8);
+  header.set([8, canais === 4 ? 6 : 2, 0, 0, 0], 8);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', header),
     chunk('IDAT', deflateSync(raw, { level: 9 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+/** PNG RGB do ícone do app (PWA, Apple, favicon). */
+export const renderPng = (size, enquadramento = 'maskable') => codificarPng(size, 3, (x, y) => pixelColor(x, y, size, enquadramento));
+
+/** PNG RGBA do ícone do app do Mac. */
+export const renderPngMac = (size) => codificarPng(size, 4, (x, y) => pixelMac(x, y, size));
+
+/** Os tamanhos de um .iconset do macOS (cada um em 1x e 2x). */
+const ICONSET = Object.freeze([16, 32, 128, 256, 512]);
+const ICNS_DO_MAC = fileURLToPath(new URL('../widget-mac/App/AppIcon.icns', import.meta.url));
+
+/** Grava o AppIcon.icns do app do Mac (o iconutil só existe no macOS). */
+function gerarIcnsDoMac() {
+  const pasta = join(mkdtempSync(join(tmpdir(), 'cb-icone-')), 'AppIcon.iconset');
+  try {
+    mkdirSync(pasta);
+    ICONSET.forEach((lado) => {
+      writeFileSync(join(pasta, `icon_${lado}x${lado}.png`), renderPngMac(lado));
+      writeFileSync(join(pasta, `icon_${lado}x${lado}@2x.png`), renderPngMac(lado * 2));
+    });
+    execFileSync('iconutil', ['-c', 'icns', '-o', ICNS_DO_MAC, pasta]);
+  } finally {
+    rmSync(join(pasta, '..'), { recursive: true, force: true });
+  }
 }
 
 /** Favicon vetorial: o CB parado sobre o fundo índigo (fica nítido em qualquer tamanho). */
@@ -134,4 +181,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   OUTPUTS.forEach(([name, size, enquadramento]) => writeFileSync(join(PUBLIC_DIR, name), renderPng(size, enquadramento)));
   writeFileSync(join(PUBLIC_DIR, 'icon.svg'), renderSvg());
   process.stdout.write(`ícones gerados em ${PUBLIC_DIR}: ${OUTPUTS.map(([n]) => n).join(', ')}, icon.svg\n`);
+  if (process.platform === 'darwin') {
+    gerarIcnsDoMac();
+    process.stdout.write(`ícone do app do Mac: ${ICNS_DO_MAC}\n`);
+  }
 }

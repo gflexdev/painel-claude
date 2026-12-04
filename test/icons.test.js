@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crc32, marcaNoPonto, renderPng, renderSvg } from '../scripts/gerar-icones.js';
+import { crc32, marcaNoPonto, pixelMac, renderPng, renderPngMac, renderSvg } from '../scripts/gerar-icones.js';
 import { quadradosDoCb } from '../public/marca.js';
 
 const SIZE = 256;
@@ -56,6 +56,30 @@ test('no favicon o CB ocupa mais da aba, já que ali não há recorte', () => {
     return Math.max(...xs) - Math.min(...xs);
   };
   assert.ok(largura('favicon') > largura('maskable'));
+});
+
+test('ícone do app do Mac: o CB num quadrado arredondado com a margem transparente da grade da Apple', () => {
+  const size = 1024;
+  // A grade de ícones do macOS: o corpo ocupa 824 de 1024 px, centrado, com 100 px de margem em volta.
+  assert.equal(pixelMac(4, 4, size)[3], 0, 'o canto devia ser transparente');
+  assert.equal(pixelMac(60, size / 2, size)[3], 0, 'a margem devia ser transparente');
+  assert.equal(pixelMac(110, 110, size)[3], 0, 'a ponta do corpo é arredondada');
+  assert.equal(pixelMac(110, size / 2, size)[3], 255, 'a borda do corpo é opaca');
+  const cores = new Set();
+  for (let y = 0; y < size; y += 8) {
+    for (let x = 0; x < size; x += 8) {
+      const [r, g, b, a] = pixelMac(x + 0.5, y + 0.5, size);
+      if (a === 255) cores.add(`#${[r, g, b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join('').toUpperCase()}`);
+    }
+  }
+  const doCb = [...new Set(quadradosDoCb().map((q) => q.cor))];
+  doCb.forEach((cor) => assert.ok(cores.has(cor), `falta a cor ${cor} do CB`));
+});
+
+test('o PNG do ícone do Mac tem transparência (RGBA)', () => {
+  const png = renderPngMac(32);
+  assert.equal(png.readUInt32BE(16), 32);
+  assert.equal(png[25], 6, 'tipo de cor 6 = RGBA');
 });
 
 test('o favicon vetorial é o CB parado, um quadradinho por célula', () => {
