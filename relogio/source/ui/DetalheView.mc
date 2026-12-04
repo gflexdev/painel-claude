@@ -26,7 +26,7 @@ class DetalheView extends WatchUi.View {
         var ms = _controle.agora();
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
-        var cor = Cores.daSituacao(s.status);
+        var cor = Situacao.cor(Situacao.de(s.status));
         var esperando = s.status.equals("waiting");
         var pct = Palavras.contextoPct(s.context);
 

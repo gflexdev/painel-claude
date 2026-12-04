@@ -61,7 +61,7 @@ module PaginaSessoes {
 
     function desenharLinha(dc as Graphics.Dc, s as Sessao, x as Number, y as Number, w as Number, h as Number,
             escolhida as Boolean, ms as Number) as Void {
-        var cor = Cores.daSituacao(s.status);
+        var cor = Situacao.cor(Situacao.de(s.status));
         var esperando = s.status.equals("waiting");
         var raio = Tela.s(dc, 12);
         var fundo = escolhida ? Cores.TILE_ALTO : esperando ? Cores.tingida(cor) : Cores.LINHA;

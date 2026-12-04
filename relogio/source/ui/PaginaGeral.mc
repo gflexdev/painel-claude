@@ -21,6 +21,12 @@ module PaginaGeral {
     var _alvos as Array<Array<Number>> = [] as Array<Array<Number>>;
     var _nucleo as Array<Number> = [0, 0, 0] as Array<Number>;
 
+    // A Situação do Clawd do meio: a da Sessão mais urgente; sem nenhuma em movimento, tudo parado.
+    function situacaoDoMeio(painel as Painel) as Number {
+        var urgente = painel.maisUrgente();
+        return urgente == null ? Situacao.PARADA : Situacao.de(urgente.status);
+    }
+
     function desenhar(dc as Graphics.Dc, painel as Painel, ms as Number, pulo as Number) as Void {
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
@@ -39,7 +45,7 @@ module PaginaGeral {
         for (var i = 0; i < n; i++) {
             var a = -90.0 + 360.0 * i / n;
             var esperando = sessoes[i].status.equals("waiting");
-            dc.setColor(Cores.misturar(Cores.daSituacao(sessoes[i].status), Cores.PRETO, esperando ? 190 : 115),
+            dc.setColor(Cores.misturar(Situacao.cor(Situacao.de(sessoes[i].status)), Cores.PRETO, esperando ? 190 : 115),
                 Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2);
             dc.drawLine(Tela.px(cx, Tela.s(dc, LINHA_DE), a), Tela.py(cy, Tela.s(dc, LINHA_DE), a),
@@ -58,7 +64,7 @@ module PaginaGeral {
     }
 
     function desenharOrbe(dc as Graphics.Dc, sessao as Sessao, x as Number, y as Number, ms as Number) as Void {
-        var cor = Cores.daSituacao(sessao.status);
+        var cor = Situacao.cor(Situacao.de(sessao.status));
         var r = Tela.s(dc, ORBE) / 2;
         var esperando = sessao.status.equals("waiting");
         if (esperando) {
@@ -95,7 +101,7 @@ module PaginaGeral {
     function desenharNucleo(dc as Graphics.Dc, painel as Painel, cx as Number, cy as Number, ms as Number, pulo as Number) as Void {
         var r = Tela.s(dc, NUCLEO) / 2;
         var urgente = painel.maisUrgente();
-        var brilho = urgente == null ? Cores.PARADA : Cores.daSituacao(urgente.status);
+        var brilho = urgente == null ? Cores.PARADA : Situacao.cor(Situacao.de(urgente.status));
         // Brilho em volta, na cor da situação mais urgente (a sombra do mostrador).
         var halo = [[14, 12], [10, 20], [6, 32], [3, 48]] as Array<Array<Number>>;
         for (var i = 0; i < halo.size(); i++) {
@@ -128,7 +134,7 @@ module PaginaGeral {
     function desenharContadores(dc as Graphics.Dc, painel as Painel, cx as Number) as Void {
         var numeros = [painel.esperando, painel.rodando, painel.ver, painel.erros] as Array<Number>;
         var palavras = ["esperando", "rodando", "ver", "erro"] as Array<String>;
-        var cores = [Cores.ESPERANDO, Cores.RODANDO, Cores.VER, Cores.ERRO] as Array<Number>;
+        var cores = [Cores.ESPERANDO, Cores.RODANDO, Cores.TERMINOU, Cores.ERRO] as Array<Number>;
         var y = Tela.s(dc, 398);
         var vao = Tela.s(dc, 14);
         var colado = Tela.s(dc, 5);

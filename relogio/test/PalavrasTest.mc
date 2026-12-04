@@ -91,9 +91,7 @@ function textosDoDetalhe(logger as Logger) as Boolean {
 }
 
 (:test)
-function coresDasSituacoes(logger as Logger) as Boolean {
-    Test.assertEqual(Cores.daSituacao("done"), Cores.VER);
-    Test.assertEqual(Cores.daSituacao("waiting"), Cores.ESPERANDO);
+function misturaECorDoUso(logger as Logger) as Boolean {
     Test.assertEqual(Cores.misturar(0xFFFFFF, 0x000000, 255), 0xFFFFFF);
     Test.assertEqual(Cores.misturar(0xFFFFFF, 0x000000, 0), 0x000000);
     Test.assertEqual(Cores.misturar(0xFF0000, 0x000000, 51), 0x330000);

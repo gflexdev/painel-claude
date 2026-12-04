@@ -62,8 +62,18 @@ class Painel {
         return true;
     }
 
-    // A mais urgente (a primeira: o servidor manda na ordem da grade), ou null se não há nenhuma.
+    // A que precisa do dono primeiro, pela ordem de urgência da Situação (empate: a que veio antes, a ordem da
+    // grade), ou null se não há nenhuma. Como maisUrgente de public/aparencia.js.
     function maisUrgente() as Sessao or Null {
-        return sessoes.size() > 0 ? sessoes[0] : null;
+        var melhor = null as Sessao or Null;
+        var urgencia = Situacao.QUANTAS;
+        for (var i = 0; i < sessoes.size(); i++) {
+            var u = Situacao.urgencia(Situacao.de(sessoes[i].status));
+            if (u < urgencia) {
+                melhor = sessoes[i];
+                urgencia = u;
+            }
+        }
+        return melhor;
     }
 }
