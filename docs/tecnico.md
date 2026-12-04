@@ -208,7 +208,8 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
   ajuste de mensagens ligado e a sessão ouvindo o painel). Sessão aberta pelo "+ sessão filha" ganha `parentId`.
   `watched: true` marca a **Sessão vigiada** (também nas de outras máquinas); o widget e o display a ignoram.
 - O snapshot leva `features: { chat, launch, closeRemove, machines }`, os Ajustes. A Carga **não** vai no
-  snapshot (o widget e o ESP32 seguem iguais): o painel web lê `/api/carga` a cada 10 s.
+  snapshot (o widget segue igual): o painel web lê `/api/carga` a cada 10 s e o display a cada 60 s (15 s com a
+  página Carga aberta), pelo token dele, que só lê o resumo (abrir uma Máquina e agir continuam só das Telas).
 - O detalhe traz também `lastPromptAt`, `lastChat` (`{ text, at }`, a última mensagem do painel) e `chatHistory`
   (até 10: `{ id, text, at, status: pending | delivered | dropped }`).
 - `usage` é `{ fiveHour?, sevenDay?: { usedPercentage, resetsAt }, updatedAt, source }`, com os horários em ms;

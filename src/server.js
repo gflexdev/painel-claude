@@ -208,7 +208,7 @@ const pairingRoutes = createPairingRoutes({
 /** Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Agir pede o ajuste "machines". */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
 const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
-const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken, log });
+const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
 
 const actions = createActionRoutes({
   store,
