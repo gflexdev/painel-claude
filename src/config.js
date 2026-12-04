@@ -14,11 +14,26 @@ export const PANEL_FILE = join(DATA_DIR, 'painel.json');
 export const DEVICES_FILE = join(DATA_DIR, 'aparelhos.json');
 
 /**
- * Ajustes que deixam o painel agir nas sessões (grupo 2). Todos começam desligados e só mudam pelo próprio Mac.
+ * Ajustes que deixam o painel agir (grupo 2). Todos começam desligados e só mudam pelo próprio Mac.
  * chat: mandar mensagens às sessões; launch: abrir sessões; closeRemove: fechar e apagar sessões abertas em
- * segundo plano.
+ * segundo plano; machines: agir nas Máquinas (limpar disco, encerrar processo no Mac, reiniciar container).
  */
-export const FEATURE_KEYS = Object.freeze(['chat', 'launch', 'closeRemove']);
+export const FEATURE_KEYS = Object.freeze(['chat', 'launch', 'closeRemove', 'machines']);
+
+/** Nome de uma Máquina no painel e alias do ~/.ssh/config (nunca começa com "-", para o ssh não ler como opção). */
+export const MAQUINA_NOME = /^[\w][\w.-]{0,39}$/;
+export const SSH_ALIAS = /^[\w][\w.@-]{0,79}$/;
+/** O Mac é sempre a primeira Máquina e não entra na lista. */
+export const MAC_ID = 'mac';
+
+/** Lista `maquinas` do config.json → só as entradas válidas, sem repetir nome, na ordem gravada. */
+export function normalizeMaquinas(raw) {
+  const seen = new Set([MAC_ID]);
+  return Object.freeze((Array.isArray(raw) ? raw : [])
+    .filter((m) => m && MAQUINA_NOME.test(m.nome ?? '') && SSH_ALIAS.test(m.ssh ?? ''))
+    .filter((m) => !seen.has(m.nome) && seen.add(m.nome))
+    .map((m) => Object.freeze({ nome: m.nome, ssh: m.ssh })));
+}
 
 /** Qualquer coisa → { chat, launch, closeRemove } só com true/false; o que não for `true` vale desligado. */
 export function normalizeFeatures(raw) {
@@ -46,6 +61,7 @@ export function loadConfig() {
     port: Number(process.env.PAINEL_PORT ?? config.port),
     debug: process.env.PAINEL_DEBUG === '1' || config.debug === true,
     features: normalizeFeatures(config.features),
+    maquinas: normalizeMaquinas(config.maquinas),
   };
 }
 
@@ -140,5 +156,27 @@ export function removeRemote(name) {
   if (!stored.remotes?.[name]) return false;
   const { [name]: _removed, ...remotes } = stored.remotes;
   writeStored({ ...stored, remotes });
+  return true;
+}
+
+/** Põe (ou troca o alias de) uma Máquina no fim da lista. Devolve a lista nova. */
+export function saveMaquina({ nome, ssh }) {
+  if (!MAQUINA_NOME.test(nome ?? '') || nome === MAC_ID) throw new Error(`nome de máquina inválido: ${nome}`);
+  if (!SSH_ALIAS.test(ssh ?? '')) throw new Error(`alias ssh inválido: ${ssh}`);
+  const stored = readStored();
+  const current = normalizeMaquinas(stored.maquinas);
+  const maquinas = current.some((m) => m.nome === nome)
+    ? current.map((m) => (m.nome === nome ? { nome, ssh } : m))
+    : [...current, { nome, ssh }];
+  writeStored({ ...stored, maquinas });
+  return normalizeMaquinas(maquinas);
+}
+
+/** Tira uma Máquina da lista. false = não estava lá. */
+export function removeMaquina(nome) {
+  const stored = readStored();
+  const current = normalizeMaquinas(stored.maquinas);
+  if (!current.some((m) => m.nome === nome)) return false;
+  writeStored({ ...stored, maquinas: current.filter((m) => m.nome !== nome) });
   return true;
 }

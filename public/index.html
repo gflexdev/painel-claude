@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="boards.css">
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="orbit.css">
+  <link rel="stylesheet" href="carga.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -50,6 +51,9 @@
       <button id="scheduled-button" class="top-btn" type="button" aria-pressed="true" hidden></button>
       <button id="archived-button" class="top-btn" type="button" title="Sessões arquivadas no painel" hidden></button>
       <button id="launch-button" class="top-btn square launch" type="button" aria-label="Nova sessão" title="Nova sessão" hidden>+</button>
+      <button id="carga-button" class="carga-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="carga" hidden>
+        <span class="carga-bars" aria-hidden="true"></span><span class="carga-text" hidden></span>
+      </button>
       <button id="settings-button" class="top-btn square" type="button" aria-label="Ajustes" title="Ajustes">⚙</button>
       <button id="style-button" class="style-button" type="button" aria-label="Escolher o estilo do agente"></button>
       <span id="link" class="link" data-state="connecting" title="Conexão com o Mac"></span>
@@ -205,7 +209,7 @@
       </header>
       <div id="settings-list" class="settings-list"></div>
       <p id="settings-readonly" class="settings-readonly" hidden>Para mudar, abra o painel no Mac.</p>
-      <p class="settings-warning">Com isto ligado, quem tiver o link do painel também pode mandar pedidos às suas sessões, não só aprovar. Não compartilhe o link.</p>
+      <p class="settings-warning">Com isto ligado, quem tiver o link do painel também pode agir nas suas sessões e máquinas, não só aprovar. Não compartilhe o link.</p>
       <p id="settings-feedback" class="act-note" role="status"></p>
       <div id="settings-pair" class="settings-push" hidden></div>
       <h3 class="settings-section">Neste aparelho</h3>
@@ -225,6 +229,20 @@
       <ul id="archived-list" class="archived-list"></ul>
     </div>
   </dialog>
+
+  <dialog id="carga" class="carga" aria-labelledby="carga-title">
+    <span class="carga-seta" aria-hidden="true"></span>
+    <header class="carga-head">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <h2 id="carga-title">Carga das máquinas</h2>
+      <span id="carga-when" class="carga-when"></span>
+      <button id="carga-close" class="close" type="button" aria-label="Fechar">✕</button>
+    </header>
+    <p id="carga-feedback" class="carga-feedback" role="status"></p>
+    <div id="carga-body" class="carga-body"></div>
+  </dialog>
+
+  <dialog id="carga-confirm" class="carga-confirm" aria-labelledby="carga-confirm-title"></dialog>
 
   <script type="module" src="app.js"></script>
 </body>

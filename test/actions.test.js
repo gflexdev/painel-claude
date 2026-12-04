@@ -89,7 +89,7 @@ test('Ajustes: só muda do próprio Mac e com token; pelo proxy (celular) é rec
     assert.equal(app.features().chat, false);
     const local = await app.post('/api/settings', { chat: true, launch: 'sim', outra: true });
     assert.equal(local.status, 200);
-    assert.deepEqual(local.body.data.features, { chat: true, launch: false, closeRemove: false });
+    assert.deepEqual(local.body.data.features, { chat: true, launch: false, closeRemove: false, machines: false });
     assert.equal((await app.post('/api/settings', { nada: 1 })).status, 400);
     const read = async (headers) => (await fetch(`${app.base}/api/settings`, { headers: { Authorization: `Bearer ${TOKEN}`, ...headers } })).json();
     assert.equal((await read({})).data.canChange, true);

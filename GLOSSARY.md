@@ -71,6 +71,20 @@ A credencial de um aparelho que não faz login (relógio, display, VPS) no **Acc
 aparelho, que se revoga sozinho. Não substitui o token do painel; vale junto com ele.
 _Evitar_: service token, senha
 
+### Máquinas
+
+**Máquina**:
+Um computador cujos números o painel lê: o Mac e cada VPS da lista. Pode ter sessões ou não.
+_Evitar_: servidor, host
+
+**Carga**:
+O quanto uma **Máquina** está apertada, juntando processador, memória e disco: normal, alta, crítica ou sem
+leitura.
+_Evitar_: status, situação, saúde
+
+**Sem leitura**:
+Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como normal.
+
 ## Relações
 
 - Um **Aviso** sai sempre de uma **Sessão vigiada**; sessão que não é vigiada nunca gera **Aviso**
@@ -90,6 +104,12 @@ _Evitar_: service token, senha
 - Cada aparelho que não faz login tem a sua **Chave de aparelho** e o seu token do painel; perder um aparelho é
   revogar as duas coisas dele, sem mexer nos outros
 - Os Ajustes só mudam pelo painel aberto no próprio Mac, nunca pelo **Endereço do painel**
+- A **Carga** de uma **Máquina** é a pior entre processador, memória e disco
+- O painel mostra a pior **Carga** entre as **Máquinas**; **sem leitura** pesa como alta, para uma **Máquina**
+  que sumiu não passar por tranquila
+- **Carga** alta ou crítica não gera **Aviso**: **Aviso** continua nascendo só de **Sessão vigiada**
+- Ver a **Carga** e o que pesa numa **Máquina** é sempre livre; agir nela (limpar, encerrar processo, reiniciar
+  container) só com o ajuste ligado no Mac, e só pelo painel web
 
 ## Exemplo de conversa
 

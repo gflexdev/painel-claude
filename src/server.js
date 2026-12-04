@@ -29,6 +29,8 @@ import { createPush, createPushRoutes, pushAviso } from './push.js';
 import { createAccessVerifier } from './access.js';
 import { createTunnelEntry } from './tunnel.js';
 import { createPairing, createPairingRoutes } from './pairing.js';
+import { createCarga, listaDeMaquinas } from './carga.js';
+import { createCargaRoutes, createRunner } from './carga-rotas.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -185,6 +187,11 @@ const pairingRoutes = createPairingRoutes({
   hasToken,
   log,
 });
+
+/** Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Agir pede o ajuste "machines". */
+const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
+const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
+const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken, log });
 
 const actions = createActionRoutes({
   store,
@@ -346,6 +353,7 @@ async function route(req, res) {
   if (await pushRoutes.handle(req, res, url)) return undefined;
   if (await pairingRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
+  if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
   const seenRoute = pathname.match(/^\/api\/sessions\/([\w-]{1,80})\/seen$/);
   if (req.method === 'POST' && (decisionRoute || seenRoute)) {
@@ -380,6 +388,8 @@ const refreshApp = () => Promise.all([appLinks.refresh(), appUsage.refresh()]);
 refreshApp();
 setInterval(refreshApp, APP_REFRESH_MS).unref();
 usageProbe.start();
+// PAINEL_CARGA=0 desliga a leitura das Máquinas, útil em testes.
+if (process.env.PAINEL_CARGA !== '0') carga.start();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 if (!usageProbe.available) process.stderr.write('[painel] não achei o `claude`: o uso do plano vem só da status line e do app do Claude\n');
@@ -394,6 +404,7 @@ process.on('SIGINT', shutdown);
 server.listen(config.port, config.host, () => {
   process.stdout.write(`[painel] ouvindo em http://${config.host}:${config.port}\n`);
   if (remoteGate.names.length) process.stdout.write(`[painel] máquinas remotas: ${remoteGate.names.join(', ')}\n`);
+  if (config.maquinas.length) process.stdout.write(`[painel] carga lida de: Mac, ${config.maquinas.map((m) => m.nome).join(', ')}\n`);
 });
 // Só no 127.0.0.1: quem chega aqui é o cloudflared do próprio Mac.
 if (tunnel) {
