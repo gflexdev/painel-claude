@@ -101,6 +101,16 @@ Nada disso é feito sem o "pode" dele, um passo por vez:
 - Avisos: guardar a origem de cada inscrição em `aparelhos.json` e, nos Ajustes, mostrar de onde é cada uma, para
   apagar as do `ts.net` no fim da reserva.
 - O instalador e o README passam a mostrar o link `https://painel.gflex.dev/?t=…` (e o QR) no lugar do `ts.net`.
+- **Parear um aparelho pelo painel do Mac** (pedido do dono em 04/12/2026): um botão "Parear um aparelho" que mostra
+  um QR para a câmera do celular.
+  - Só existe no painel aberto no próprio Mac (`127.0.0.1`), pela mesma regra dos Ajustes; pelo Túnel ou pela LAN
+    o botão não aparece e a rota recusa.
+  - O QR não leva o token das Telas: leva um código de pareamento de uso único que vale 5 minutos, depois do `#`
+    (`https://painel.gflex.dev/parear#<código>`), que não vai ao servidor nem aos logs da Cloudflare. A página troca
+    o código pelo token (`POST /api/parear`) e o guarda; o código morre no primeiro uso ou ao vencer.
+  - O QR aparece só depois do clique e some ao parear ou ao vencer; o painel avisa "aparelho pareado agora" e o log
+    registra (sem o código).
+  - De fora, o link ainda passa pelo Access com o Segundo fator.
 
 ## Parte 3: relógio
 
