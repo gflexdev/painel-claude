@@ -1,0 +1,5 @@
+# PROTÓTIPO DESCARTÁVEL (#64): variante "base". Compile com relogio/prototipo/medir.sh base
+project.manifest = ../manifest.xml
+base.sourcePath = ../source;../gerado;mc
+base.resourcePath = ../resources;base
+base.excludeAnnotations = comSprites

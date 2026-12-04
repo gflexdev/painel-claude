@@ -110,7 +110,11 @@ module PaginaGeral {
 
         var topo = cy - r;
         var humor = urgente == null ? Clawd.DORMINDO : Clawd.humorDe(urgente.status);
-        Clawd.desenhar(dc, cx - Clawd.MEIO_X * 3, topo + Tela.s(dc, 6), 3, humor, brilho, Cores.NUCLEO, "", 0, ms, pulo);
+        // PROTÓTIPO #64: com sprites, o Clawd do meio é o sprite da situação mais urgente.
+        var status = urgente == null ? "idle" : urgente.status;
+        if (!Prototipo.desenhar(dc, status, cx, topo + Tela.s(dc, 36), ms)) {
+            Clawd.desenhar(dc, cx - Clawd.MEIO_X * 3, topo + Tela.s(dc, 6), 3, humor, brilho, Cores.NUCLEO, "", 0, ms, pulo);
+        }
 
         Tela.texto(dc, cx, topo + Tela.s(dc, 76), Tela.DISP_GRANDE, Cores.TINTA, painel.total.toString(), Tela.JUSTO_CENTRO);
         Tela.texto(dc, cx, topo + Tela.s(dc, 104), Tela.MONO_PEQ, Cores.TINTA_APAGADA,

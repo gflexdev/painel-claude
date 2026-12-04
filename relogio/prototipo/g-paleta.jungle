@@ -1,0 +1,5 @@
+# PROTÓTIPO DESCARTÁVEL (#64): variante "g-paleta". Compile com relogio/prototipo/medir.sh g-paleta
+project.manifest = ../manifest.xml
+base.sourcePath = ../source;../gerado;mc
+base.resourcePath = ../resources;g-paleta
+base.excludeAnnotations = semSprites

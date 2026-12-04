@@ -1,0 +1,5 @@
+# PROTÓTIPO DESCARTÁVEL (#64): variante "p-paleta". Compile com relogio/prototipo/medir.sh p-paleta
+project.manifest = ../manifest.xml
+base.sourcePath = ../source;../gerado;mc
+base.resourcePath = ../resources;p-paleta
+base.excludeAnnotations = semSprites

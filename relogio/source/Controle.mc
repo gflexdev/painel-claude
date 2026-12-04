@@ -47,6 +47,7 @@ class Controle {
 
     function iniciar() as Void {
         _ultimoSegundo = agora();
+        Prototipo.carregar(); // PROTÓTIPO #64
         buscar();
         _busca.start(method(:buscar), BUSCA_MS, true);
         _quadro.start(method(:aoQuadro), QUADRO_MS, true);
@@ -68,7 +69,8 @@ class Controle {
         }
         _buscando = true;
         _inicioMs = agora();
-        _client.buscarLista(method(:aoResponder));
+        // PROTÓTIPO #64: sem rede, a resposta de mentira passa pelo mesmo caminho da de verdade.
+        aoResponder(200, Prototipo.respostaFalsa());
     }
 
     // A cada quadro: redesenha e, a cada segundo, avança os tempos das sessões (o servidor manda a cada 10 s).
@@ -105,6 +107,7 @@ class Controle {
             fecharDetalhe();
         }
         verPedidosNovos(lido);
+        Prototipo.amostrar("resposta"); // PROTÓTIPO #64: resposta e painel vivos juntos
         WatchUi.requestUpdate();
     }
 

@@ -39,6 +39,7 @@ class PainelView extends WatchUi.View {
             Tela.pilula(dc, dc.getWidth() / 2, Tela.s(dc, 36), Cores.tingida(Cores.ESPERANDO), Cores.ESPERANDO,
                 Cores.suave(Cores.ESPERANDO), erro[0], Tela.MONO_PEQ, Tela.s(dc, 240));
         }
+        Prototipo.amostrar("quadro"); // PROTÓTIPO #64
     }
 
     // "Mac sem resposta", token recusado, sem internet…: o Clawd apagado, o motivo e o que fazer.

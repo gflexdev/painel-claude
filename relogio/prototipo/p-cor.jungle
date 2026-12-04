@@ -1,0 +1,5 @@
+# PROTÓTIPO DESCARTÁVEL (#64): variante "p-cor". Compile com relogio/prototipo/medir.sh p-cor
+project.manifest = ../manifest.xml
+base.sourcePath = ../source;../gerado;mc
+base.resourcePath = ../resources;p-cor
+base.excludeAnnotations = semSprites

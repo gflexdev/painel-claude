@@ -2,5 +2,7 @@ project.manifest = manifest.xml
 
 # test/ só vale nas builds de teste: o código ali é marcado com (:test).
 # gerado/ guarda o endereço e o token (scripts/relogio.js segredos) e fica fora do git.
-base.sourcePath = source;test;gerado
-base.resourcePath = resources
+base.sourcePath = source;test;gerado;prototipo/mc
+base.resourcePath = resources;prototipo/base
+# PROTÓTIPO #64: nesta branch o app é o protótipo sem sprites (variante base). As outras: prototipo/*.jungle.
+base.excludeAnnotations = comSprites

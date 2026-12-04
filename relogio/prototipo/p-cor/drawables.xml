@@ -1,0 +1,27 @@
+<!-- PROTÓTIPO DESCARTÁVEL (#64). Gerado por relogio/prototipo/gerar-sprites.py. -->
+<drawables>
+    <bitmap id="S0Q0" filename="s0q0.png" automaticPalette="false"/>
+    <bitmap id="S0Q1" filename="s0q1.png" automaticPalette="false"/>
+    <bitmap id="S0Q2" filename="s0q2.png" automaticPalette="false"/>
+    <bitmap id="S0Q3" filename="s0q3.png" automaticPalette="false"/>
+    <bitmap id="S1Q0" filename="s1q0.png" automaticPalette="false"/>
+    <bitmap id="S1Q1" filename="s1q1.png" automaticPalette="false"/>
+    <bitmap id="S1Q2" filename="s1q2.png" automaticPalette="false"/>
+    <bitmap id="S1Q3" filename="s1q3.png" automaticPalette="false"/>
+    <bitmap id="S2Q0" filename="s2q0.png" automaticPalette="false"/>
+    <bitmap id="S2Q1" filename="s2q1.png" automaticPalette="false"/>
+    <bitmap id="S2Q2" filename="s2q2.png" automaticPalette="false"/>
+    <bitmap id="S2Q3" filename="s2q3.png" automaticPalette="false"/>
+    <bitmap id="S3Q0" filename="s3q0.png" automaticPalette="false"/>
+    <bitmap id="S3Q1" filename="s3q1.png" automaticPalette="false"/>
+    <bitmap id="S3Q2" filename="s3q2.png" automaticPalette="false"/>
+    <bitmap id="S3Q3" filename="s3q3.png" automaticPalette="false"/>
+    <bitmap id="S4Q0" filename="s4q0.png" automaticPalette="false"/>
+    <bitmap id="S4Q1" filename="s4q1.png" automaticPalette="false"/>
+    <bitmap id="S4Q2" filename="s4q2.png" automaticPalette="false"/>
+    <bitmap id="S4Q3" filename="s4q3.png" automaticPalette="false"/>
+    <bitmap id="S5Q0" filename="s5q0.png" automaticPalette="false"/>
+    <bitmap id="S5Q1" filename="s5q1.png" automaticPalette="false"/>
+    <bitmap id="S5Q2" filename="s5q2.png" automaticPalette="false"/>
+    <bitmap id="S5Q3" filename="s5q3.png" automaticPalette="false"/>
+</drawables>
