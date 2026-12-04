@@ -2,7 +2,7 @@
 // pior) e o modal com o detalhe. O medidor relê a cada 10 s; com o modal aberto, a Máquina aberta também.
 // Agir (limpar, encerrar, reiniciar) passa por uma confirmação e só aparece com "Agir nas máquinas" ligado.
 import { el } from './format.js';
-import { NIVEL_PALAVRA, alturaDaBarra, bytes, ha, ordemFixa, pct, textoDoMedidor } from './carga-format.js';
+import { bytes, ha, medidorDe, ordemFixa, pct } from './carga-format.js';
 import { maquinaAberta, maquinaFechada } from './carga-view.js';
 
 const RELER_MS = 10_000;
@@ -24,6 +24,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   const bars = button.querySelector('.carga-bars');
   const text = button.querySelector('.carga-text');
   const dialog = $('carga');
+  const headBars = $('carga-barras');
   const body = $('carga-body');
   const when = $('carga-when');
   const feedback = $('carga-feedback');
@@ -36,25 +37,25 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   /** Ordem das linhas do que pesa, fixa enquanto a mesma Máquina segue aberta. */
   let ordem = { grupos: [], containers: [] };
 
+  /** Uma barra por Máquina; a altura vai em --altura e o CSS escala (o topo e o cabeçalho do modal têm tamanhos diferentes). */
+  const barrasDe = (medidor) => medidor.barras.map(({ nivel, altura }) => {
+    const bar = el('span', 'carga-bar');
+    bar.dataset.nivel = nivel;
+    bar.style.setProperty('--altura', String(altura));
+    return bar;
+  });
+
   function renderMedidor() {
-    if (!resumo?.maquinas?.length) return;
+    const medidor = medidorDe(resumo);
+    if (!medidor) return;
     button.hidden = false;
-    const pior = resumo.maquinas.find((m) => m.id === resumo.pior?.id) ?? resumo.maquinas[0];
-    const nivel = pior.nivel;
-    button.dataset.nivel = nivel;
-    bars.replaceChildren(...resumo.maquinas.map((m) => {
-      const bar = el('span', 'carga-bar');
-      bar.dataset.nivel = m.nivel;
-      bar.style.height = `${alturaDaBarra(m)}px`;
-      return bar;
-    }));
-    const quieto = nivel === 'normal';
-    text.replaceChildren(...(quieto ? [] : [el('span', 'carga-text-nome', `${pior.nome} `), el('b', '', textoDoMedidor(pior))]));
-    text.hidden = quieto;
-    button.setAttribute('aria-label', quieto
-      ? 'Carga das máquinas: tudo normal'
-      : `Carga das máquinas: ${pior.nome} ${NIVEL_PALAVRA[nivel]}`);
-    button.title = resumo.maquinas.map((m) => `${m.nome}: ${NIVEL_PALAVRA[m.nivel]}`).join('\n');
+    button.dataset.nivel = medidor.nivel;
+    bars.replaceChildren(...barrasDe(medidor));
+    headBars?.replaceChildren(...barrasDe(medidor));
+    text.replaceChildren(...(medidor.quieto ? [] : [el('span', 'carga-text-nome', `${medidor.nome} `), el('b', '', medidor.texto)]));
+    text.hidden = medidor.quieto;
+    button.setAttribute('aria-label', medidor.rotulo);
+    button.title = medidor.titulo;
   }
 
   async function lerResumo() {
@@ -203,11 +204,6 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     lerDetalhe(id);
   }
 
-  function posicionar() {
-    const rect = button.getBoundingClientRect();
-    dialog.style.setProperty('--carga-seta-x', `${Math.round(window.innerWidth - rect.right + rect.width / 2)}px`);
-  }
-
   function tick() {
     lerResumo();
     if (dialog.open && aberta && Date.now() - detalheEm >= RELER_MS - 500) lerDetalhe(aberta);
@@ -233,7 +229,6 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     aberta = resumo?.pior?.id ?? resumo?.maquinas[0]?.id ?? null;
     detalhe = null;
     ordem = { grupos: [], containers: [] };
-    posicionar();
     renderModal();
     dialog.showModal();
     button.setAttribute('aria-expanded', 'true');
@@ -243,7 +238,6 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   $('carga-close').addEventListener('click', () => dialog.close());
   confirmDialog.addEventListener('click', (event) => { if (event.target === confirmDialog) confirmDialog.close(); });
-  window.addEventListener('resize', () => { if (dialog.open) posicionar(); });
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
 
   return { start, stop };

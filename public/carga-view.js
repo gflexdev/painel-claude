@@ -96,10 +96,11 @@ function pesaMac(grupos, { acoes, on }) {
   });
 }
 
+/** Uma seção da Máquina aberta (o que pesa, containers, limpar disco); no desktop elas ficam duas a duas. */
 function secao(titulo, conteudo) {
-  const frag = document.createDocumentFragment();
-  frag.append(el('h4', 'carga-sec', titulo), conteudo);
-  return frag;
+  const section = el('section', 'carga-secao');
+  section.append(el('h4', 'carga-sec', titulo), conteudo);
+  return section;
 }
 
 function listaPesa(itens) {
@@ -122,9 +123,9 @@ function limpar(maquina, { acoes, on }) {
   const row = el('div', 'carga-limpar');
   row.append(...itens.map((l) => {
     const b = botao(l.titulo, 'carga-limpar-btn', () => on.limpar(l));
-    b.append(el('span', 'carga-dim', `libera ${bytes(l.bytes)}`));
+    b.append(el('span', 'carga-libera', `libera ${bytes(l.bytes)}`));
     return b;
-  }));
+  }), el('p', 'carga-nota', 'Cada ação pede confirmação e só aparece com "Agir nas máquinas" ligado nos Ajustes do Mac.'));
   return row;
 }
 

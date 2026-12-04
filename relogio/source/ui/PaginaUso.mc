@@ -36,7 +36,7 @@ module PaginaUso {
         var ehCinco = cinco != null;
         var janela = ehCinco ? Palavras.CINCO_HORAS : Palavras.SEMANA;
         var fracao = Palavras.fracaoPassada(principal.resetsIn, janela);
-        var cor = Cores.doUso(principal.percent, ehCinco ? Cores.RODANDO : Cores.VER);
+        var cor = Cores.doUso(principal.percent, ehCinco ? Cores.TERMINOU : Cores.PARADA);
         valor(dc, cx, cy, fora, esp, principal.percent, cor);
         ritmo(dc, cx, cy, fora, esp, fracao);
 
@@ -48,7 +48,7 @@ module PaginaUso {
         // Arco de dentro e linhas: a semana (se a de fora é a de 5 h) e os limites por modelo.
         var linhas = [] as Array<Array>;
         if (ehCinco && semana != null) {
-            linhas.add(["SEMANA", semana.percent, Cores.VER, false]);
+            linhas.add(["SEMANA", semana.percent, Cores.PARADA, false]);
         }
         if (uso != null) {
             for (var i = 0; i < uso.escopos.size() && linhas.size() < 3; i++) {

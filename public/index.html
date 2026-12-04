@@ -17,15 +17,20 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="detail.css">
-  <link rel="stylesheet" href="usage.css">
+  <link rel="stylesheet" href="uso.css">
   <link rel="stylesheet" href="clawd-estrelas.css">
   <link rel="stylesheet" href="families.css">
+  <link rel="stylesheet" href="linha-familia.css">
   <link rel="stylesheet" href="boards.css">
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="orbit.css">
   <link rel="stylesheet" href="carga.css">
   <link rel="stylesheet" href="casca.css">
+  <link rel="stylesheet" href="agora.css">
+  <link rel="stylesheet" href="ajustes.css">
+  <link rel="stylesheet" href="vazio.css">
+  <link rel="stylesheet" href="comando.css">
+  <link rel="stylesheet" href="detail.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -44,7 +49,11 @@
         <span class="brand-mark" role="img" aria-label="Clawdboard"></span>
         <span class="menu-nome" aria-hidden="true">Clawdboard</span>
       </div>
-      <!-- #52: a busca do ⌘K entra aqui, entre a marca e as visões. -->
+      <!-- Comando ⌘K (#52): abre a busca de sessões e ações (comando-janela.js). -->
+      <button id="comando-botao" class="menu-busca" type="button" aria-haspopup="dialog" aria-controls="comando" title="Buscar sessão ou comando">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="menu-busca-texto">Buscar</span><kbd id="comando-botao-tecla" class="menu-busca-tecla" aria-hidden="true">⌘K</kbd>
+      </button>
       <div class="menu-secao">
         <span id="menu-rotulo" class="menu-rotulo">Ver como</span>
         <div class="menu-visoes">
@@ -53,8 +62,8 @@
           <ul id="menu-visoes" class="menu-lista" aria-labelledby="menu-rotulo"></ul>
         </div>
       </div>
-      <!-- #55: o cartão "Uso do plano" entra aqui (hoje o uso ainda é a faixa #usage no palco). -->
-      <div id="menu-uso" class="menu-uso"></div>
+      <!-- #55: cartão "Uso do plano" (uso-cartao.js); some enquanto o servidor não tem nenhum uso. -->
+      <section id="menu-uso" class="menu-uso uso" aria-labelledby="uso-titulo" hidden></section>
       <footer class="menu-rodape">
         <span class="menu-conexao-linha">
           <span id="link" class="link" data-state="connecting"></span>
@@ -84,15 +93,22 @@
         </button>
       </header>
 
-      <section id="usage" class="usage" aria-label="Uso do plano" hidden></section>
-
       <p id="offline" class="offline" role="status" hidden><span id="offline-text"></span> <a id="offline-login" class="offline-login" href="/" hidden>Entrar de novo</a></p>
 
       <main>
         <section id="orbit" class="orbit" aria-label="Mapa das sessões" hidden></section>
         <div id="grid-ruler" class="grid grid-ruler" aria-hidden="true"></div>
         <section id="grid" class="grid" aria-live="polite" aria-label="Sessões"></section>
-        <p id="empty" class="empty" hidden>Nenhuma sessão agora.<br><small>Quando você abrir uma no Claude Code ela aparece aqui.</small></p>
+        <section id="agora" class="agora" aria-label="Sessões por urgência" hidden></section>
+        <section id="familias" class="linha-familia" aria-label="Famílias" hidden></section>
+        <!-- Palco sem sessão (#56): abertura, vazio e sem conexão, com o loop da Situação (vazio-view.js). -->
+        <section id="empty" class="vazio" data-estado="abertura" aria-labelledby="vazio-titulo">
+          <div class="vazio-midia" aria-hidden="true"></div>
+          <!-- Só o título é anunciado: o texto conta os segundos até a próxima tentativa. -->
+          <h2 id="vazio-titulo" class="vazio-titulo" aria-live="polite">Conectando ao Mac</h2>
+          <p class="vazio-texto"></p>
+          <button class="vazio-acao" type="button" hidden></button>
+        </section>
         <form id="token-form" class="token-form" hidden>
           <h2>Conectar ao Mac</h2>
           <p>Cole o token que o instalador mostrou (ou abra o link completo com <code>?t=</code>).</p>
@@ -107,23 +123,32 @@
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"
       aria-label="Largura do painel: arraste ou use as setas" title="Arraste para mudar a largura; dois cliques voltam ao padrão"></div>
     <article>
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <!-- Preso no canto: o fechar fica à mão enquanto o resto rola. -->
+      <button id="detail-close" class="detalhe-fechar" type="button" aria-label="Fechar detalhe">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <!-- #51: o loop da Situação no topo (a arte parada com movimento reduzido), o Clawd, a linha e o contexto numa barra. -->
       <header class="detail-head">
-        <span class="sheet-grip" aria-hidden="true"></span>
-        <div id="detail-bot" class="detail-bot" aria-hidden="true"></div>
-        <div class="detail-title">
-          <h2 id="detail-name"></h2>
-          <p id="detail-meta" class="detail-meta"></p>
+        <figure id="detail-loop" class="detalhe-loop" aria-hidden="true"></figure>
+        <div class="detalhe-cabeca">
+          <div id="detail-bot" class="detail-bot" aria-hidden="true"></div>
+          <div class="detail-title">
+            <h2 id="detail-name"></h2>
+            <p id="detail-meta" class="detail-meta"></p>
+            <p id="detail-marcas" class="detalhe-marcas"></p>
+          </div>
         </div>
-        <button id="detail-close" class="close" type="button" aria-label="Fechar">✕</button>
-      </header>
-      <div class="detail-summary">
         <p id="detail-status" class="detail-status"></p>
-        <dl id="detail-stats" class="stats"></dl>
-      </div>
+        <div id="detail-contexto" class="detalhe-contexto" hidden>
+          <span class="detalhe-contexto-barra" aria-hidden="true"><span id="detail-contexto-cheio"></span></span>
+          <span id="detail-contexto-texto"></span>
+        </div>
+      </header>
 
       <section id="detail-request" class="request" hidden aria-labelledby="req-title">
-        <h3 id="req-title">Pedido de permissão</h3>
-        <p id="req-tool" class="req-tool"></p>
+        <span id="req-title" class="req-rotulo">Pedido de permissão</span>
+        <h3 id="req-tool" class="req-tool"></h3>
         <pre id="req-preview" class="req-preview"></pre>
         <div id="req-questions" class="req-questions"></div>
         <div class="req-actions">
@@ -133,14 +158,21 @@
         <p id="req-feedback" class="req-feedback" role="status"></p>
       </section>
 
-      <section class="detail-block">
-        <h3 id="detail-prompt-title">Último pedido</h3>
-        <p id="detail-prompt" class="prompt"></p>
-        <button id="detail-prompt-more" class="more-btn" type="button" aria-controls="detail-prompt" aria-expanded="false" hidden>ver tudo</button>
-      </section>
-      <section class="detail-block">
-        <h3>Última resposta</h3>
-        <div id="detail-answer" class="answer"></div>
+      <!-- A conversa: o seu último pedido (à direita), as ferramentas que ela usou e a última resposta (à esquerda). -->
+      <section class="detalhe-conversa" aria-label="Conversa">
+        <div class="detail-block detalhe-pedido">
+          <h3 id="detail-prompt-title">Último pedido</h3>
+          <p id="detail-prompt" class="prompt"></p>
+          <button id="detail-prompt-more" class="more-btn" type="button" aria-controls="detail-prompt" aria-expanded="false" hidden>ver tudo</button>
+        </div>
+        <div class="detail-block detalhe-passos">
+          <h3 id="detail-tools-title">Ferramentas recentes</h3>
+          <ul id="detail-tools" class="tools"></ul>
+        </div>
+        <div class="detail-block detalhe-resposta">
+          <h3>Última resposta</h3>
+          <div id="detail-answer" class="answer"></div>
+        </div>
       </section>
       <section id="chat-history" class="detail-block chat-history" hidden>
         <h3>Conversa pelo painel</h3>
@@ -154,10 +186,6 @@
         <h3>Sessões ligadas</h3>
         <ul id="detail-links-list" class="link-list"></ul>
       </section>
-      <details id="detail-tools-block" class="detail-block tools-block">
-        <summary><h3 id="detail-tools-title">Ferramentas recentes</h3></summary>
-        <ul id="detail-tools" class="tools"></ul>
-      </details>
 
       <section id="detail-actions" class="detail-block actions" aria-labelledby="act-title">
         <h3 id="act-title">Ações</h3>
@@ -184,57 +212,72 @@
     </article>
   </dialog>
 
+  <!-- Nova sessão (#53): Vigiar já vem ligado a cada vez que a janela abre (nova-sessao.js). -->
   <dialog id="launch" class="picker launch" aria-labelledby="launch-title">
     <div class="picker-card">
       <header class="picker-head">
         <div>
           <h2 id="launch-title">Nova sessão</h2>
-          <p id="launch-sub" class="picker-sub">Abre em segundo plano no Mac. Você acompanha e conversa por aqui.</p>
+          <p id="launch-sub" class="picker-sub">Abre em segundo plano no Mac. Ela aparece nos quadros assim que começar.</p>
         </div>
-        <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
       </header>
       <form id="launch-form" class="launch-form">
-        <label id="launch-project-row" class="launch-field">Projeto
+        <label id="launch-project-row" class="launch-field">Pasta do projeto
           <select id="launch-project" class="launch-input"></select>
         </label>
         <label class="launch-field">Nome (opcional)
           <input id="launch-name" class="launch-input" type="text" maxlength="60" autocomplete="off">
         </label>
-        <label class="launch-field">O que esta sessão deve fazer?
+        <label class="launch-field">O que ela deve fazer
           <textarea id="launch-prompt" class="launch-input" rows="4" maxlength="4000"></textarea>
         </label>
-        <label class="watch-check"><input id="launch-watch" type="checkbox"> vigiar: Aviso quando ela terminar, der erro ou esperar você</label>
-        <button id="launch-submit" class="launch-submit" type="submit" disabled>Abrir sessão</button>
+        <label class="launch-vigiar"><input id="launch-watch" class="setting-switch" type="checkbox" role="switch" checked> <span>Vigiar esta sessão e me avisar quando terminar</span></label>
+        <div class="launch-botoes">
+          <button id="launch-cancel" class="launch-cancelar" type="button">Cancelar</button>
+          <button id="launch-submit" class="launch-submit" type="submit" disabled>Abrir sessão</button>
+        </div>
         <p id="launch-feedback" class="act-note" role="status"></p>
       </form>
     </div>
   </dialog>
 
+  <!-- Ajustes no Mac / Este aparelho fora dele (#53): ajustes.js diz o título, a ordem dos blocos e se as chaves mudam. -->
   <dialog id="settings" class="picker settings" aria-labelledby="settings-title">
     <div class="picker-card">
       <header class="picker-head">
         <div>
           <h2 id="settings-title">Ajustes</h2>
-          <p class="picker-sub">Valem para este Mac. Desligados, os botões nem aparecem.</p>
+          <p id="settings-sub" class="picker-sub">Valem para todas as Telas. Desligado, o botão some delas.</p>
         </div>
         <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
       </header>
-      <div id="settings-list" class="settings-list"></div>
-      <p id="settings-readonly" class="settings-readonly" hidden>Para mudar, abra o painel no Mac.</p>
-      <p class="settings-warning">Com isto ligado, quem tiver o link do painel também pode agir nas suas sessões e máquinas, não só aprovar. Não compartilhe o link.</p>
-      <p id="settings-feedback" class="act-note" role="status"></p>
-      <div id="settings-pair" class="settings-push" hidden></div>
-      <h3 class="settings-section">Neste aparelho</h3>
-      <div id="settings-push" class="settings-push"></div>
-      <h3 class="settings-section">Sobre</h3>
-      <section id="sobre" class="sobre" aria-label="Sobre o Clawdboard">
-        <span id="sobre-marca" class="sobre-marca" aria-hidden="true"></span>
-        <div class="sobre-texto">
-          <p class="sobre-nome">Clawdboard</p>
-          <p>Mostra as sessões do Claude Code do Mac e deixa você agir nelas de longe.</p>
-          <p class="sobre-aviso">Projeto independente, sem ligação com a Anthropic.</p>
+      <div id="settings-blocos" class="ajustes-blocos">
+        <section class="ajustes-bloco" data-bloco="chaves" aria-labelledby="settings-chaves-titulo">
+          <h3 id="settings-chaves-titulo" class="settings-section">Chaves</h3>
+          <div id="settings-list" class="settings-list"></div>
+          <p id="settings-readonly" class="settings-readonly" hidden></p>
+          <p class="settings-warning">Com isto ligado, quem tiver o link do painel também pode agir nas suas sessões e máquinas, não só aprovar. Não compartilhe o link.</p>
+          <p id="settings-feedback" class="act-note" role="status"></p>
+        </section>
+        <section class="ajustes-bloco" data-bloco="parear" aria-label="Parear um aparelho">
+          <div id="settings-pair" class="settings-push" hidden></div>
+        </section>
+        <section class="ajustes-bloco" data-bloco="aparelho" aria-labelledby="settings-aparelho-titulo">
+          <h3 id="settings-aparelho-titulo" class="settings-section">Este aparelho</h3>
+          <div id="settings-push" class="settings-push"></div>
+        </section>
+        <div class="ajustes-bloco" data-bloco="sobre">
+          <h3 class="settings-section">Sobre</h3>
+          <section id="sobre" class="sobre" aria-label="Sobre o Clawdboard">
+            <span id="sobre-marca" class="sobre-marca" aria-hidden="true"></span>
+            <div class="sobre-texto">
+              <p class="sobre-nome">Clawdboard</p>
+              <p>Mostra as sessões do Claude Code do Mac e deixa você agir nelas de longe.</p>
+              <p class="sobre-aviso">Projeto independente, sem ligação com a Anthropic.</p>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   </dialog>
 
@@ -252,18 +295,34 @@
   </dialog>
 
   <dialog id="carga" class="carga" aria-labelledby="carga-title">
-    <span class="carga-seta" aria-hidden="true"></span>
     <header class="carga-head">
       <span class="sheet-grip" aria-hidden="true"></span>
-      <h2 id="carga-title">Carga das máquinas</h2>
+      <span id="carga-barras" class="carga-bars" aria-hidden="true"></span>
+      <h2 id="carga-title">Carga das Máquinas</h2>
       <span id="carga-when" class="carga-when"></span>
-      <button id="carga-close" class="close" type="button" aria-label="Fechar">✕</button>
+      <button id="carga-close" class="carga-fechar" type="button" aria-label="Fechar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </header>
     <p id="carga-feedback" class="carga-feedback" role="status"></p>
     <div id="carga-body" class="carga-body"></div>
   </dialog>
 
   <dialog id="carga-confirm" class="carga-confirm" aria-labelledby="carga-confirm-title"></dialog>
+
+  <!-- Comando ⌘K (#52): busca de sessões, ações nelas, visões e Nova sessão. -->
+  <dialog id="comando" class="comando" aria-label="Comando">
+    <label class="comando-busca">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="comando-busca" class="comando-campo" type="text" role="combobox" aria-label="Buscar sessão ou comando"
+        aria-expanded="true" aria-controls="comando-lista" aria-autocomplete="list" autocomplete="off" spellcheck="false"
+        placeholder="Buscar sessão ou comando">
+      <kbd class="comando-esc" aria-hidden="true">esc</kbd>
+    </label>
+    <p id="comando-vazio" class="comando-vazio" hidden>Nenhuma sessão com esse nome ou projeto.</p>
+    <div id="comando-lista" class="comando-lista" role="listbox" aria-label="Sessões e ações"></div>
+    <p id="comando-nota" class="comando-nota" role="status"></p>
+  </dialog>
 
   <script type="module" src="app.js"></script>
 </body>

@@ -3,7 +3,8 @@
 // no celular, como folha de baixo.
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { ACTIVITY_WORD, STATUS_WORD, el, elapsed, placeOf, tokens } from './format.js';
+import { ACTIVITY_WORD, STATUS_WORD, el, elapsed } from './format.js';
+import { cabecaDoPedido, contextoDe, linhaDaSessao, midiaDoTopo } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
@@ -12,9 +13,9 @@ import { createDetailActions } from './session-actions.js';
 
 const REFRESH_AFTER_DECISION_MS = 1500;
 const REQUEST_COPY = Object.freeze({
-  permission: { title: 'Pedido de permissão', allow: 'Permitir', deny: 'Negar', done: '✓ Permitido. O Claude segue.' },
-  plan: { title: 'Plano para aprovar', allow: 'Aprovar plano', deny: 'Recusar', done: '✓ Plano aprovado.' },
-  question: { title: 'Pergunta do Claude', allow: 'Enviar resposta', deny: 'Dispensar', done: '✓ Resposta enviada.' },
+  permission: { allow: 'Permitir', deny: 'Negar', done: '✓ Permitido. O Claude segue.' },
+  plan: { allow: 'Aprovar plano', deny: 'Recusar', done: '✓ Plano aprovado.' },
+  question: { allow: 'Enviar resposta', deny: 'Dispensar', done: '✓ Resposta enviada.' },
 });
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +36,11 @@ export function createDetail({
   let picks = {};
   /** Situação mostrada por último: quando muda (ex.: terminou o turno), o detalhe relê a resposta. */
   let shownStatus = null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Sessão do último loop pintado: ligar ou desligar o movimento reduzido repinta o topo dela. */
+  let lastLoopSession = null;
+  /** Relógio da cabeça do pedido ("esperando há 32s"), ligado só enquanto há pedido na tela. */
+  let requestClock = null;
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
     api,
@@ -63,35 +69,69 @@ export function createDetail({
     if (astro) pintarAstro(astro, aparencia);
     else slot.replaceChildren(astroDe(aparencia));
     dialog.style.setProperty('--sit', aparencia.cor);
+    dialog.style.setProperty('--sit-texto', aparencia.corTexto);
+    dialog.dataset.situacao = aparencia.situacao;
+  }
+
+  /**
+   * O loop da Situação no topo. Só troca de arquivo quando a Situação muda (o src muda): outro snapshot da mesma
+   * Situação não recomeça o vídeo. Movimento reduzido mostra a arte parada.
+   */
+  function paintLoop(sessao) {
+    lastLoopSession = sessao;
+    const midia = midiaDoTopo(sessao, { movimentoReduzido: reducedMotion.matches });
+    const slot = $('detail-loop');
+    if (slot.dataset.src === midia.src) return;
+    slot.dataset.src = midia.src;
+    if (midia.tipo === 'imagem') {
+      const img = el('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.src = midia.src;
+      slot.replaceChildren(img);
+      return;
+    }
+    const video = el('video');
+    // Mudo e inline: assim o navegador deixa tocar sozinho, também no iPhone.
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.disablePictureInPicture = true;
+    video.preload = 'auto';
+    video.poster = midia.poster;
+    video.src = midia.src;
+    slot.replaceChildren(video);
+    if (dialog.open) video.play().catch(() => {});
+  }
+
+  function fillContext(data) {
+    const contexto = contextoDe(data);
+    const box = $('detail-contexto');
+    box.hidden = !contexto;
+    if (!contexto) return;
+    box.dataset.nivel = contexto.nivel;
+    box.style.setProperty('--pct', `${contexto.pct}%`);
+    $('detail-contexto-texto').textContent = contexto.texto;
   }
 
   function fillHeader(data) {
     dialog.dataset.status = data.status;
     paintClawd(aparenciaDe(data));
+    paintLoop(data);
     $('detail-name').textContent = data.name;
+    $('chat-label').textContent = `Mensagem para ${data.name}`;
+    const { linha, marcas } = linhaDaSessao(data, serverNow());
     const meta = $('detail-meta');
-    meta.textContent = [data.machine, data.watched ? '◉ vigiada' : '', data.scheduled ? '⏱ tarefa agendada' : '',
-      data.archived ? 'arquivada no painel' : '',
-      data.background ? 'segundo plano' : '', data.origin, placeOf(data)].filter(Boolean).join(' · ');
+    meta.textContent = linha;
     // O caminho inteiro fica no title: na tela, só o projeto e a pasta onde a sessão roda.
     if (data.cwd) meta.title = data.cwd;
     else meta.removeAttribute('title');
+    $('detail-marcas').replaceChildren(...marcas.map((marca) => el('span', 'detalhe-marca', marca)));
     $('detail-status').textContent = statusLine(data);
-  }
-
-  function fillStats(data) {
-    const rows = [
-      ['modelo', data.model],
-      ['contexto', data.contextTokens ? `${tokens(data.contextTokens)} tokens` : null],
-      ['pedidos seus', data.turns],
-      ['aberta há', data.startedAt ? elapsed(data.startedAt, serverNow()) : null],
-    ].filter(([, value]) => value !== null && value !== undefined);
-    // Cada par num div: assim os números quebram linha em vez de rolar de lado.
-    $('detail-stats').replaceChildren(...rows.map(([label, value]) => {
-      const pair = el('div', 'stat');
-      pair.append(el('dt', '', label), el('dd', '', String(value)));
-      return pair;
-    }));
+    fillContext(data);
   }
 
   function fillSummary(data, { loading = false } = {}) {
@@ -190,24 +230,40 @@ export function createDetail({
     return box;
   }
 
+  /** "Quer rodar um comando, esperando há 32s": o tempo anda a cada segundo enquanto o pedido está na tela. */
+  function paintRequestHead() {
+    if (shown) $('req-title').textContent = cabecaDoPedido(shown, serverNow()).rotulo;
+  }
+
+  function syncRequestClock() {
+    const running = Boolean(shown) && dialog.open;
+    if (running && !requestClock) requestClock = setInterval(paintRequestHead, 1000);
+    if (!running && requestClock) {
+      clearInterval(requestClock);
+      requestClock = null;
+    }
+  }
+
   function fillRequest(request) {
     const section = $('detail-request');
     const sameRequest = shown?.id === request?.id;
     shown = request ?? null;
     section.hidden = !request;
+    syncRequestClock();
     if (!request || sameRequest) return;
     picks = {};
     const copy = REQUEST_COPY[request.kind] ?? REQUEST_COPY.permission;
     section.dataset.kind = request.kind;
-    $('req-title').textContent = request.agentType ? `${copy.title} · do subagente ◇ ${request.agentType}` : copy.title;
-    $('req-tool').textContent = request.kind === 'question' ? '' : request.tool;
+    const { titulo } = cabecaDoPedido(request, serverNow());
+    $('req-tool').textContent = titulo;
+    paintRequestHead();
     const preview = $('req-preview');
     preview.hidden = !request.preview;
     preview.textContent = request.preview;
     $('req-questions').replaceChildren(...(request.questions ?? []).map(renderQuestion));
     $('req-allow').textContent = copy.allow;
     $('req-deny').textContent = copy.deny;
-    $('req-feedback').textContent = 'O diálogo também está aberto no Mac; vale quem responder primeiro.';
+    $('req-feedback').textContent = 'O pedido também está aberto no Mac. Vale a primeira resposta.';
     $('req-deny').disabled = false;
     syncAllowButton();
   }
@@ -218,6 +274,8 @@ export function createDetail({
     if (window.matchMedia(WIDE).matches) dialog.show();
     else dialog.showModal();
     document.body.setAttribute('data-sheet', '');
+    $('detail-loop').querySelector('video')?.play().catch(() => {});
+    syncRequestClock();
   }
 
   async function open(id, session) {
@@ -230,7 +288,6 @@ export function createDetail({
       shownStatus = session.status;
       fillControls(session);
       fillHeader(session);
-      fillStats(session);
       fillSummary({ ...session, summary: null }, { loading: true });
     }
     show();
@@ -240,7 +297,6 @@ export function createDetail({
       const data = await api.get(`/api/sessions/${encodeURIComponent(id)}`);
       if (openId !== id) return;
       fillHeader(data);
-      fillStats(data);
       fillSummary(data);
       fillRequest(data.permissions?.[0] ?? null);
       fillAgents($('detail-agents'), $('detail-agents-list'), data.subagentsRecent);
@@ -294,6 +350,10 @@ export function createDetail({
       fillHeader(session);
       open(openId);
     } else {
+      // Mesmo status, mas a Situação pode mudar (terminou → parada quando alguém vê): o Clawd e o loop acompanham.
+      paintClawd(aparenciaDe(session));
+      paintLoop(session);
+      fillContext(session);
       $('detail-status').textContent = statusLine(session);
       fillControls(session);
     }
@@ -304,6 +364,8 @@ export function createDetail({
   }
 
   $('detail-close').addEventListener('click', close);
+  // Ligou ou desligou o movimento reduzido com o detalhe aberto: troca vídeo por arte (ou o contrário).
+  reducedMotion.addEventListener('change', () => { if (lastLoopSession) paintLoop(lastLoopSession); });
   $('detail-prompt-more').addEventListener('click', togglePrompt);
   $('req-allow').addEventListener('click', () => decide('allow'));
   $('req-deny').addEventListener('click', () => decide('deny'));
@@ -311,6 +373,9 @@ export function createDetail({
   dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
   dialog.addEventListener('close', () => {
     openId = null;
+    // Fechado, o loop para e o relógio do pedido também.
+    $('detail-loop').querySelector('video')?.pause();
+    syncRequestClock();
     document.body.removeAttribute('data-sheet');
     onOpenChange(null);
   });

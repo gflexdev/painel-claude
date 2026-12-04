@@ -7,32 +7,6 @@
 @media (max-width: 520px) {
   main { padding: 10px; }
 
-  /* Uso do plano: uma linha por janela; toque abre o resto. Ritmo estourado fica sempre à vista. */
-  .usage { position: relative; margin: 10px 10px 0; padding: 9px 12px; }
-  .usage-row {
-    grid-template-columns: 52px 1fr auto;
-    grid-template-areas:
-      'label track pct'
-      'note note note'
-      'reset reset reset';
-  }
-  .usage-reset { text-align: left; }
-  .usage:not([data-open]) .usage-list { gap: 8px; }
-  .usage:not([data-open]) :is(.usage-reset, .usage-scoped, .usage-stale) { display: none; }
-  .usage:not([data-open]) .usage-row:not([data-state='over'], [data-state='limit']) .usage-note { display: none; }
-  .usage:not([data-open]) .usage-row { row-gap: 4px; }
-  .usage-more {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    border: 0;
-    border-radius: inherit;
-    background: none;
-    cursor: pointer;
-  }
-  .usage-more:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
-
   /* Quadros: cabeçalho numa linha só (nome à esquerda, contadores à direita). */
   .group { grid-column: 1 / -1; }
   /* Sem espaço para os dois, o nome fica inteiro e os contadores descem para a linha de baixo. */
