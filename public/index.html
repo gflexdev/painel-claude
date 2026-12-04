@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="carga.css">
   <link rel="stylesheet" href="casca.css">
   <link rel="stylesheet" href="agora.css">
+  <link rel="stylesheet" href="ajustes.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -186,57 +187,72 @@
     </article>
   </dialog>
 
+  <!-- Nova sessão (#53): Vigiar já vem ligado a cada vez que a janela abre (nova-sessao.js). -->
   <dialog id="launch" class="picker launch" aria-labelledby="launch-title">
     <div class="picker-card">
       <header class="picker-head">
         <div>
           <h2 id="launch-title">Nova sessão</h2>
-          <p id="launch-sub" class="picker-sub">Abre em segundo plano no Mac. Você acompanha e conversa por aqui.</p>
+          <p id="launch-sub" class="picker-sub">Abre em segundo plano no Mac. Ela aparece nos quadros assim que começar.</p>
         </div>
-        <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
       </header>
       <form id="launch-form" class="launch-form">
-        <label id="launch-project-row" class="launch-field">Projeto
+        <label id="launch-project-row" class="launch-field">Pasta do projeto
           <select id="launch-project" class="launch-input"></select>
         </label>
         <label class="launch-field">Nome (opcional)
           <input id="launch-name" class="launch-input" type="text" maxlength="60" autocomplete="off">
         </label>
-        <label class="launch-field">O que esta sessão deve fazer?
+        <label class="launch-field">O que ela deve fazer
           <textarea id="launch-prompt" class="launch-input" rows="4" maxlength="4000"></textarea>
         </label>
-        <label class="watch-check"><input id="launch-watch" type="checkbox"> vigiar: Aviso quando ela terminar, der erro ou esperar você</label>
-        <button id="launch-submit" class="launch-submit" type="submit" disabled>Abrir sessão</button>
+        <label class="launch-vigiar"><input id="launch-watch" class="setting-switch" type="checkbox" role="switch" checked> <span>Vigiar esta sessão e me avisar quando terminar</span></label>
+        <div class="launch-botoes">
+          <button id="launch-cancel" class="launch-cancelar" type="button">Cancelar</button>
+          <button id="launch-submit" class="launch-submit" type="submit" disabled>Abrir sessão</button>
+        </div>
         <p id="launch-feedback" class="act-note" role="status"></p>
       </form>
     </div>
   </dialog>
 
+  <!-- Ajustes no Mac / Este aparelho fora dele (#53): ajustes.js diz o título, a ordem dos blocos e se as chaves mudam. -->
   <dialog id="settings" class="picker settings" aria-labelledby="settings-title">
     <div class="picker-card">
       <header class="picker-head">
         <div>
           <h2 id="settings-title">Ajustes</h2>
-          <p class="picker-sub">Valem para este Mac. Desligados, os botões nem aparecem.</p>
+          <p id="settings-sub" class="picker-sub">Valem para todas as Telas. Desligado, o botão some delas.</p>
         </div>
         <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
       </header>
-      <div id="settings-list" class="settings-list"></div>
-      <p id="settings-readonly" class="settings-readonly" hidden>Para mudar, abra o painel no Mac.</p>
-      <p class="settings-warning">Com isto ligado, quem tiver o link do painel também pode agir nas suas sessões e máquinas, não só aprovar. Não compartilhe o link.</p>
-      <p id="settings-feedback" class="act-note" role="status"></p>
-      <div id="settings-pair" class="settings-push" hidden></div>
-      <h3 class="settings-section">Neste aparelho</h3>
-      <div id="settings-push" class="settings-push"></div>
-      <h3 class="settings-section">Sobre</h3>
-      <section id="sobre" class="sobre" aria-label="Sobre o Clawdboard">
-        <span id="sobre-marca" class="sobre-marca" aria-hidden="true"></span>
-        <div class="sobre-texto">
-          <p class="sobre-nome">Clawdboard</p>
-          <p>Mostra as sessões do Claude Code do Mac e deixa você agir nelas de longe.</p>
-          <p class="sobre-aviso">Projeto independente, sem ligação com a Anthropic.</p>
+      <div id="settings-blocos" class="ajustes-blocos">
+        <section class="ajustes-bloco" data-bloco="chaves" aria-labelledby="settings-chaves-titulo">
+          <h3 id="settings-chaves-titulo" class="settings-section">Chaves</h3>
+          <div id="settings-list" class="settings-list"></div>
+          <p id="settings-readonly" class="settings-readonly" hidden></p>
+          <p class="settings-warning">Com isto ligado, quem tiver o link do painel também pode agir nas suas sessões e máquinas, não só aprovar. Não compartilhe o link.</p>
+          <p id="settings-feedback" class="act-note" role="status"></p>
+        </section>
+        <section class="ajustes-bloco" data-bloco="parear" aria-label="Parear um aparelho">
+          <div id="settings-pair" class="settings-push" hidden></div>
+        </section>
+        <section class="ajustes-bloco" data-bloco="aparelho" aria-labelledby="settings-aparelho-titulo">
+          <h3 id="settings-aparelho-titulo" class="settings-section">Este aparelho</h3>
+          <div id="settings-push" class="settings-push"></div>
+        </section>
+        <div class="ajustes-bloco" data-bloco="sobre">
+          <h3 class="settings-section">Sobre</h3>
+          <section id="sobre" class="sobre" aria-label="Sobre o Clawdboard">
+            <span id="sobre-marca" class="sobre-marca" aria-hidden="true"></span>
+            <div class="sobre-texto">
+              <p class="sobre-nome">Clawdboard</p>
+              <p>Mostra as sessões do Claude Code do Mac e deixa você agir nelas de longe.</p>
+              <p class="sobre-aviso">Projeto independente, sem ligação com a Anthropic.</p>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   </dialog>
 
