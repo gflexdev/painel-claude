@@ -1,0 +1,245 @@
+/*
+ * Visão Famílias (#50, quadro "Web · Família"): a família aberta em Linha (colunas ligadas por fios), Árvore
+ * (de cima para baixo, com o Clawd de cada Sessão) e Lista (quem precisa de você primeiro).
+ * Cores: a Situação vem em --sit/--sit-texto (aparencia.js); Subagente usa o lilás e o pedido o coral.
+ */
+
+.linha-familia {
+  --lf-sessao: var(--cb-marca);
+  --lf-subagente: var(--cb-erro);
+  --lf-subagente-texto: var(--cb-erro-texto);
+  --lf-voce: var(--cb-tinta);
+  --lf-fio: rgba(201, 198, 245, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-4);
+  min-width: 0;
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+}
+.linha-familia[hidden] { display: none; }
+
+/* ---------- cabeça: escolha da família, nome, tamanho e os modos ---------- */
+.lf-cabeca { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--cb-esp-6); }
+.lf-cabeca[hidden] { display: none; }
+.lf-textos { display: flex; flex-direction: column; gap: var(--cb-esp-2); min-width: 0; }
+.lf-espaco { flex: 1; }
+.lf-titulo {
+  margin: 0;
+  font: 600 clamp(22px, 2.4vw, 32px) / 1.15 var(--cb-fonte-titulo);
+  color: var(--cb-tinta-forte);
+  overflow-wrap: anywhere;
+}
+.lf-texto { margin: 0; font-size: var(--cb-letra-nome); color: var(--cb-tinta-suave); }
+
+.lf-escolha { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+.lf-escolha[hidden] { display: none; }
+.lf-familia {
+  min-height: 32px;
+  padding: 0 var(--cb-esp-3);
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-pilula);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra) var(--cb-fonte-texto);
+  cursor: pointer;
+}
+.lf-familia:hover { color: var(--cb-tinta-forte); border-color: var(--cb-linha-forte); }
+.lf-familia[aria-pressed='true'] { background: var(--cb-tinta); color: #14132B; font-weight: 600; }
+
+.lf-modos {
+  display: flex;
+  gap: var(--cb-esp-1);
+  padding: 5px;
+  border-radius: var(--cb-raio-m);
+  background: rgba(233, 230, 255, 0.06);
+  border: 1px solid rgba(233, 230, 255, 0.12);
+}
+.lf-modo {
+  height: 38px;
+  padding: 0 var(--cb-esp-4);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra-m) var(--cb-fonte-texto);
+  cursor: pointer;
+  transition: background var(--cb-rapido) var(--cb-ease-saida), color var(--cb-rapido) var(--cb-ease-saida);
+}
+.lf-modo:hover { color: var(--cb-tinta-forte); background: rgba(233, 230, 255, 0.08); }
+.lf-modo[aria-pressed='true'] { background: var(--cb-tinta); color: #14132B; font-weight: 600; }
+
+.lf-alerta {
+  margin: 0;
+  align-self: flex-start;
+  padding: 10px 14px;
+  border-radius: var(--cb-raio-m);
+  background: rgba(255, 107, 122, 0.12);
+  border: 1px solid rgba(255, 107, 122, 0.4);
+  font-size: var(--cb-letra-m);
+  color: #FFC9CF;
+}
+.lf-alerta[hidden] { display: none; }
+
+.lf-vazio { margin: 12vh auto 0; text-align: center; color: var(--cb-tinta-dim); font-size: var(--cb-letra-g); line-height: 1.5; }
+.lf-vazio small { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-m); }
+
+/* ---------- peças comuns ---------- */
+.lf-abrir {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border: var(--cb-fosco-borda);
+  background: linear-gradient(160deg, rgba(233, 230, 255, 0.09), rgba(233, 230, 255, 0.02));
+  transition: border-color var(--cb-rapido) var(--cb-ease-saida), transform var(--cb-rapido) var(--cb-ease-saida);
+}
+.lf-abrir:hover { border-color: var(--cb-linha-forte); transform: translateY(-1px); }
+.lf-abrir:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 3px; }
+.lf-abrir[data-situacao='esperando'],
+.lf-abrir[data-tipo='decisao'] { background: var(--cb-aceso-fundo); border: var(--cb-aceso-borda); }
+.lf-abrir[data-em-curso] { border-color: color-mix(in srgb, var(--cb-rodando) 50%, transparent); }
+
+.lf-rotulo { display: flex; align-items: center; gap: var(--cb-esp-2); font-size: var(--cb-letra-p); color: var(--lf-cor-tipo); }
+.lf-marca { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lf-cor-tipo); }
+[data-tipo='principal'], [data-tipo='filha'] { --lf-cor-tipo: var(--lf-sessao); }
+[data-tipo='subagente'] { --lf-cor-tipo: var(--lf-subagente); }
+[data-tipo='decisao'] { --lf-cor-tipo: var(--lf-voce); }
+[data-tipo='subagente'] .lf-marca, .lf-legenda [data-tipo='subagente'] .lf-marca { border-radius: 2px; transform: rotate(45deg); }
+
+.lf-nome { font-size: var(--cb-letra-g); font-weight: 600; line-height: 1.25; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.lf-agora { font-size: var(--cb-letra); line-height: 1.4; color: var(--cb-tinta-dim); }
+.lf-palavra { font-size: var(--cb-letra-p); font-weight: 600; color: var(--sit-texto, var(--cb-tinta-suave)); }
+[data-tipo='subagente'] .lf-palavra { color: var(--lf-subagente-texto); }
+[data-tipo='decisao'] .lf-palavra { color: var(--cb-esperando-texto); }
+.lf-tempo { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
+
+/* ---------- Linha ---------- */
+.lf-rolagem { overflow-x: auto; padding: 4px 4px var(--cb-esp-3); }
+.lf-linha { position: relative; flex: none; }
+.lf-coluna { position: absolute; top: 0; font-size: var(--cb-letra); color: #8E8FB0; }
+.lf-fios { position: absolute; inset: 0; overflow: visible; }
+.lf-ponta { fill: rgba(201, 198, 245, 0.6); }
+.lf-fio { fill: none; stroke: var(--lf-fio); stroke-width: 1.6; stroke-dasharray: 3 6; }
+.lf-fio[data-fio='vivo'] { stroke: rgba(255, 194, 77, 0.85); stroke-dasharray: 4 10; animation: lf-anda 1.4s linear infinite; }
+.lf-fio[data-fio='pedido'] { stroke: rgba(255, 107, 122, 0.8); }
+
+.lf-cartao {
+  position: absolute;
+  box-sizing: border-box;
+  width: 220px;
+  height: 140px;
+  padding: 14px 16px;
+  border-radius: var(--cb-raio-g);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.lf-cartao .lf-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-cartao .lf-agora { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lf-pe { margin-top: auto; display: flex; justify-content: space-between; gap: var(--cb-esp-2); }
+.lf-cartao[data-em-curso] { animation: lf-brilho 2.4s ease-in-out infinite; }
+.lf-cartao[data-situacao='esperando'],
+.lf-cartao[data-tipo='decisao'] { animation: lf-halo 1.6s ease-out infinite; }
+
+.lf-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cb-esp-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--cb-letra);
+  color: var(--cb-tinta-apagada);
+}
+.lf-legenda li { display: flex; align-items: center; gap: var(--cb-esp-2); }
+.lf-traco { width: 20px; border-top: 1.6px dashed var(--cb-rodando); }
+
+/* ---------- Árvore ---------- */
+.lf-arvore { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cb-esp-3); max-width: 760px; }
+.lf-no { position: relative; margin-left: calc(var(--recuo, 0) * 28px); }
+/* O fio que desce de cada etapa até a próxima. */
+.lf-no:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 34px;
+  top: 56px;
+  bottom: -14px;
+  width: 2px;
+  background-image: linear-gradient(180deg, var(--lf-fio) 50%, transparent 50%);
+  background-size: 2px 14px;
+}
+.lf-no .lf-abrir {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--cb-esp-3);
+  padding: var(--cb-esp-3);
+  border-radius: var(--cb-raio-g);
+}
+.lf-no .astro { --astro: 44px; flex: none; margin: 0 4px; }
+.lf-icone {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: 0 8px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(233, 230, 255, 0.16);
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 62%);
+}
+.lf-icone::after { content: ''; width: 10px; height: 10px; background: var(--lf-cor-tipo); border-radius: 2px; transform: rotate(45deg); }
+[data-tipo='decisao'] .lf-icone { border-radius: 50%; }
+[data-tipo='decisao'] .lf-icone::after { border-radius: 50%; transform: none; }
+.lf-no-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lf-no .lf-nome { font-size: var(--cb-letra-nome); }
+.lf-no .lf-palavra { font-size: var(--cb-letra); }
+
+/* ---------- Lista ---------- */
+.lf-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+.lf-lista .lf-abrir {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 2.2fr) 9.5em 3.5em;
+  align-items: center;
+  gap: var(--cb-esp-4);
+  padding: var(--cb-esp-3) var(--cb-esp-4);
+  border-radius: var(--cb-raio-m);
+}
+.lf-quem { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf-lista .lf-nome { font-size: var(--cb-letra-nome); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-de { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-lista .lf-agora { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-lista :is(.lf-palavra, .lf-tempo) { text-align: right; }
+
+@keyframes lf-anda { to { stroke-dashoffset: -28; } }
+@keyframes lf-halo {
+  0% { box-shadow: 0 0 0 0 rgba(255, 107, 122, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(255, 107, 122, 0); }
+}
+@keyframes lf-brilho {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 194, 77, 0.35), 0 0 24px rgba(255, 194, 77, 0.18); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 194, 77, 0.7), 0 0 36px rgba(255, 194, 77, 0.32); }
+}
+
+/* Celular: a Lista vira duas linhas por etapa; a Linha rola de lado. */
+@media (max-width: 720px) {
+  .lf-cabeca { gap: var(--cb-esp-3); }
+  .lf-modos { width: 100%; }
+  .lf-modo { flex: 1; }
+  .lf-lista .lf-abrir { grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--cb-esp-3); }
+  .lf-lista .lf-de, .lf-lista .lf-agora { grid-column: 1; }
+  .lf-lista .lf-palavra { grid-row: 1; grid-column: 2; }
+  .lf-lista .lf-tempo { grid-row: 2; grid-column: 2; }
+  .lf-no { margin-left: calc(var(--recuo, 0) * 18px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-fio[data-fio='vivo'], .lf-cartao[data-em-curso], .lf-cartao[data-situacao='esperando'], .lf-cartao[data-tipo='decisao'] { animation: none; }
+  .lf-abrir { transition: none; }
+  .lf-abrir:hover { transform: none; }
+}

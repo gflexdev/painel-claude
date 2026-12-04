@@ -16,6 +16,7 @@ import { createPairSettings } from './pair-settings.js';
 import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
+import { createLinhaFamilia } from './linha-familia-view.js';
 import { elapsed, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoGuardada } from './navegacao.js';
@@ -150,6 +151,9 @@ function renderMap() {
   orbit.select(detail.openId());
 }
 
+/** Famílias (#50): a família aberta em Linha, Árvore ou Lista; tocar numa etapa abre a Sessão dela. */
+const linhaFamilia = createLinhaFamilia({ raiz: $('familias'), serverNow, onOpen: openSession });
+
 function renderGrid() {
   gridView.render(shown);
   tiles.select(detail.openId());
@@ -162,13 +166,14 @@ function renderAgora() {
 
 /**
  * As telas que desenham as visões: `raiz` é o elemento que aparece, `desenhar` põe as sessões nele e `sair`
- * (opcional) roda quando outra tela entra. Para ligar uma visão nova (Agora #48, Famílias #50): ponha a raiz no
+ * (opcional) roda quando outra tela entra. Para ligar uma visão nova: ponha a raiz no
  * index.html, a entrada aqui com o mesmo nome e troque o `tela` da visão em navegacao.js.
  */
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },
   agora: { raiz: ui.agora, desenhar: renderAgora },
   mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
+  familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
 };
 
 function render() {
