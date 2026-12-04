@@ -1,0 +1,127 @@
+/*
+ * Fundamentos do Clawdboard (quadro "Fundamentos" do canvas): fontes servidas pelo próprio painel e os tokens de cor,
+ * vidro e espaçamento. As telas do redesign usam só estes nomes; nada de cor ou fonte solta.
+ * Os caminhos /pesados/... são reescritos pelo painel para o nome versionado (src/pesados.js).
+ */
+
+/* Fontes (OFL, subconjunto latino, licenças em public/pesados/fontes/). Unbounded e Instrument Sans são variáveis. */
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('/pesados/fontes/unbounded-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('/pesados/fontes/instrument-sans-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('/pesados/fontes/jetbrains-mono-latin-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Tipos: Unbounded só em números grandes, contadores e títulos; Instrument Sans no texto; JetBrains Mono só em código. */
+  --cb-fonte-titulo: 'Unbounded', system-ui, sans-serif;
+  --cb-fonte-texto: 'Instrument Sans', system-ui, sans-serif;
+  --cb-fonte-codigo: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Situações: a cor do anel e do corpo do Clawd. -texto é a variante legível em letra pequena. */
+  --cb-esperando: #FF6B7A;
+  --cb-esperando-texto: #FF8A96;
+  --cb-rodando: #FFC24D;
+  --cb-rodando-texto: #FFC24D;
+  --cb-terminou: #7FB2FF;
+  --cb-terminou-texto: #9FC2FF;
+  --cb-erro: #E070FF;
+  --cb-erro-texto: #E9A0FF;
+  --cb-parada: #5BD6A0;
+  --cb-parada-texto: #7FE0B5;
+  --cb-encerrada: #5E6280;
+  --cb-encerrada-corpo: #7A7E9E;
+  --cb-encerrada-texto: #9C9FBF;
+
+  /* Carga das Máquinas: normal verde, alta âmbar, crítica coral, sem leitura cinza (tracejado). */
+  --cb-carga-normal: var(--cb-parada);
+  --cb-carga-alta: var(--cb-rodando);
+  --cb-carga-critica: var(--cb-esperando);
+  --cb-carga-sem-leitura: var(--cb-encerrada);
+
+  /* Marca: o laranja da poeira do CB (nunca representa uma Sessão). */
+  --cb-marca: #F0844C;
+  --cb-marca-claro: #F59A68;
+
+  /* Céu: fundo de toda Tela, com brilho índigo no alto. */
+  --cb-ceu-alto: #1B1F4A;
+  --cb-ceu: #0E1024;
+  --cb-ceu-fundo: #080917;
+  --cb-ceu-gradiente: radial-gradient(70% 50% at 20% 0%, var(--cb-ceu-alto) 0%, var(--cb-ceu) 60%, var(--cb-ceu-fundo) 100%);
+  --cb-codigo-fundo: #080917;
+
+  /* Tinta, do mais forte ao mais apagado. */
+  --cb-tinta-forte: #F4F2FF;
+  --cb-tinta: #EDEBFA;
+  --cb-tinta-suave: #C8C6E4;
+  --cb-tinta-dim: #B9B7D6;
+  --cb-tinta-apagada: #9C9BBC;
+  --cb-link: #9FC2FF;
+  --cb-link-foco: #CFE0FF;
+
+  /* Vidro: menu, topo e detalhe. */
+  --cb-vidro-fundo: linear-gradient(160deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.03));
+  --cb-vidro-borda: 1px solid rgba(233, 230, 255, 0.18);
+  --cb-vidro-brilho: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --cb-vidro-desfoque: blur(24px);
+  /* Vidro fosco: quadros e cartões de sessão. */
+  --cb-fosco-fundo: rgba(233, 230, 255, 0.05);
+  --cb-fosco-borda: 1px solid rgba(233, 230, 255, 0.1);
+  /* Vidro aceso: só quem espera você. */
+  --cb-aceso-fundo: linear-gradient(160deg, rgba(255, 107, 122, 0.18), rgba(255, 107, 122, 0.04));
+  --cb-aceso-borda: 1px solid rgba(255, 107, 122, 0.55);
+  --cb-aceso-brilho: 0 0 32px rgba(255, 107, 122, 0.25);
+  /* Linhas finas entre itens. */
+  --cb-linha: rgba(233, 230, 255, 0.1);
+  --cb-linha-forte: rgba(233, 230, 255, 0.16);
+
+  /* Espaçamento (os passos que o canvas usa). */
+  --cb-esp-1: 4px;
+  --cb-esp-2: 8px;
+  --cb-esp-3: 12px;
+  --cb-esp-4: 16px;
+  --cb-esp-5: 20px;
+  --cb-esp-6: 24px;
+  --cb-esp-8: 32px;
+  --cb-esp-14: 56px;
+
+  /* Cantos. */
+  --cb-raio-p: 8px;
+  --cb-raio-m: 14px;
+  --cb-raio-g: 18px;
+  --cb-raio-xg: 26px;
+  --cb-raio-pilula: 999px;
+
+  /* Tamanhos de letra. */
+  --cb-letra-mini: 11px;
+  --cb-letra-p: 12px;
+  --cb-letra: 13px;
+  --cb-letra-m: 14px;
+  --cb-letra-nome: 15px;
+  --cb-letra-g: 16px;
+  --cb-letra-titulo: 22px;
+  --cb-letra-numero: 32px;
+
+  /* Movimento. */
+  --cb-ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --cb-rapido: 150ms;
+  --cb-normal: 300ms;
+}
