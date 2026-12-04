@@ -367,7 +367,8 @@
   margin: auto calc(-1 * var(--detalhe-margem)) 0;
   padding: var(--cb-esp-4) var(--cb-esp-5) calc(var(--cb-esp-5) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--cb-linha);
-  background: color-mix(in srgb, var(--cb-ceu) 86%, transparent);
+  /* Quase opaco: o que rola por baixo não aparece através da caixa de texto. */
+  background: color-mix(in srgb, var(--cb-ceu) 96%, transparent);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: none;
