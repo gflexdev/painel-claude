@@ -296,8 +296,10 @@ Segurança da entrada `/remote/*`:
 - a origem sai do token, não do evento. Uma máquina não mexe em sessão do Mac nem de outra máquina (409);
 - limita o corpo: 4 MB por evento e 1 MB de transcript (413 acima disso).
 
-O hook de lá nunca segura o Claude. O de evento usa `--connect-timeout 1 -m 1` (2 s pelo Túnel, por causa do TLS)
-e sai sempre com 0. O de permissão segue a mesma regra do Mac: vale quem responder primeiro. Sem o Mac, ele desiste
+O hook de lá nunca segura o Claude. O de evento só grava o evento numa fila local (`~/.config/painel-claude/fila/`)
+e sai na hora, com 0; o `enviar-fila.sh` manda em segundo plano, um por vez e na ordem (`--connect-timeout 1 -m 1`
+pela tailnet, 2 s pelo Túnel, onde cada envio leva ~0,7 s por causa do TLS). Evento que não foi aceito é descartado.
+O de permissão esvazia a fila antes (até 3 s), para o `PreToolUse` não chegar depois do pedido. O de permissão segue a mesma regra do Mac: vale quem responder primeiro. Sem o Mac, ele desiste
 logo. Pelo Túnel (`PAINEL_PERMISSAO=fatias` no `remoto.conf`), ele não segura uma conexão por até 590 s, porque a
 Cloudflare corta uma resposta que fica ~125 s sem dado: registra o pedido em `POST /remote/permission/start` e
 pergunta em `GET /remote/permission/:id?wait=55` (200 = a saída do hook, 204 = ainda esperando, 410 = acabou sem

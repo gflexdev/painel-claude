@@ -15,7 +15,7 @@ import { LABEL, ROOT, hookPlan, mergeHooks, stripHooks } from './mac.js';
 /** Onde ficam as peças na máquina remota (relativo ao $HOME de lá). */
 export const REMOTE_HOOKS_DIR = '.local/share/painel-claude/hooks';
 export const REMOTE_CONF_DIR = '.config/painel-claude';
-export const REMOTE_SCRIPTS = Object.freeze(['evento.sh', 'permissao.sh', 'transcript.sh']);
+export const REMOTE_SCRIPTS = Object.freeze(['evento.sh', 'enviar-fila.sh', 'permissao.sh', 'transcript.sh']);
 const SSH_OPTIONS = ['-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes'];
 
 const REMOTE_COMMAND = new RegExp(`/${REMOTE_HOOKS_DIR.replaceAll('.', '\\.')}/(evento|permissao)\\.sh$`);
@@ -180,7 +180,7 @@ function uninstall({ alias, name }) {
     const backup = writeRemoteSettings(alias, updated);
     out(`✔ hooks removidos de ${alias}:~/.claude/settings.json (backup: ${backup})`);
   }
-  ssh(alias, `rm -f "$HOME/${REMOTE_CONF_DIR}/remoto.conf" "$HOME/${REMOTE_CONF_DIR}/remoto.header"; rm -rf "$HOME/${REMOTE_HOOKS_DIR}"`);
+  ssh(alias, `rm -f "$HOME/${REMOTE_CONF_DIR}/remoto.conf" "$HOME/${REMOTE_CONF_DIR}/remoto.header"; rm -rf "$HOME/${REMOTE_CONF_DIR}/fila" "$HOME/${REMOTE_HOOKS_DIR}"`);
   out(`✔ hooks e token apagados de ${alias}`);
   if (removeRemote(name)) {
     restartMacService();
