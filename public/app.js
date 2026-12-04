@@ -1,6 +1,7 @@
 // Painel: conexão com o Mac, barra do topo, contadores, relógio e os três modos de ver (Quadros, Grade, Mapa).
 import { agentSvg } from './agents.js';
 import { wireClawd } from './clawd.js';
+import { ligarClawd } from './clawd-estrelas.js';
 import { accessLoginNeeded, createApi, readToken, saveToken } from './api.js';
 import { createDetail } from './detail.js';
 import { renderUsage } from './usage-bar.js';
@@ -59,6 +60,7 @@ function reloadIfOutdated(serverVersion) {
 }
 
 wireClawd();
+ligarClawd();
 // A marca: CB animado no topo e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
 document.querySelector('.brand-mark').innerHTML = cbSvg({ animado: true });
 $('sobre-marca').innerHTML = cbSvg();
@@ -67,18 +69,14 @@ const picker = createStylePicker({
   button: $('style-button'),
   dialog: $('style-picker'),
   options: $('picker-options'),
-  onChange: () => {
-    tiles.resetFaces();
-    render();
-    detail.onSnapshot(snapshot);
-  },
+  // O estilo escolhido só vale no Mapa; Quadros e detalhe mostram sempre o Clawd de estrelas.
+  onChange: () => render(),
 });
 const launcher = createLauncher({ api });
 const settings = createSettingsDialog({ api });
 const detail = createDetail({
   api,
   serverNow,
-  agentStyle: () => picker.current(),
   sessions: () => snapshot.sessions,
   features: () => snapshot.features ?? {},
   launcher,
@@ -90,7 +88,6 @@ const detail = createDetail({
 });
 const openSession = (id) => detail.open(id, snapshot.sessions.find((s) => s.id === id));
 const tiles = createTiles({
-  agentStyle: () => picker.current(),
   serverNow,
   onClick: (tile) => {
     // Quadrado de família fechada: o toque abre a família no lugar; o detalhe abre pelos quadrados de dentro.

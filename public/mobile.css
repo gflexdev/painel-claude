@@ -93,7 +93,8 @@
     padding: 9px 12px 9px 14px;
     border-radius: 12px;
   }
-  .tile .bot { grid-column: 1; grid-row: 1 / span 4; width: 30px; margin: 0; align-self: center; }
+  .tile .bot { grid-column: 1; grid-row: 1 / span 4; width: 30px; margin: 0; padding: 0; align-self: center; }
+  .tile .bot .astro { --astro: 30px; }
   .tile .name { grid-column: 2; font-size: 14px; -webkit-line-clamp: 1; }
   .tile .project { grid-column: 2; margin-top: 2px; }
   .group-grid .tile .project { display: none; }

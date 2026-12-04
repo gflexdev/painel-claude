@@ -1,8 +1,6 @@
 /* ---------- detalhe: painel lateral (tela larga) e folha de baixo (celular) ---------- */
-.detail[data-status='working'] { --c: var(--working); }
-.detail[data-status='waiting'] { --c: var(--waiting); }
-.detail[data-status='idle'] { --c: var(--idle); }
-.detail[data-status='error'] { --c: var(--error); }
+/* --sit: a cor da Situação, posta pelo módulo de aparência (detail.js). */
+.detail { --c: var(--sit, var(--ended)); }
 .sheet-grip { display: none; }
 
 /* Tela larga: a página abre espaço para o painel em vez de ficar coberta por ele. */
@@ -311,7 +309,7 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
   .detail[open] { animation: rise 260ms var(--ease-out); }
   .detail article { padding: 10px 16px 0; min-height: 0; }
   .detail .detail-head { margin: -10px -16px 0; padding: 20px 16px 10px; gap: 12px; border-radius: 22px 22px 0 0; }
-  .detail .detail-bot { width: 34px; }
+  .detail .detail-bot .astro { --astro: 40px; }
   .detail .detail-title h2 { font-size: 17px; }
   .detail .chat { margin: 16px -16px 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); }
   /* No celular o rótulo vira só leitura de tela: o campo já diz o que é. */
