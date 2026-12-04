@@ -1,5 +1,7 @@
 // Aparência de uma Sessão no painel web: dada a Sessão, a Situação e tudo o que se vê dela.
 // Puro (sem DOM): Quadros, detalhe e as próximas visões leem daqui, sem decidir cor ou pose por conta própria.
+import { pedidoDe } from './acoes.js';
+import { ACTIVITY_WORD } from './format.js';
 
 /**
  * As seis Situações, a tabela do plano (docs/redesign/plano.md), a mesma em toda Tela.
@@ -98,6 +100,24 @@ export function aparenciaDe(sessao) {
     // Arquivar tira a Sessão do movimento sem mudar a Situação dela.
     emMovimento: EM_MOVIMENTO.has(situacao) && !sessao.archived,
   };
+}
+
+/**
+ * A palavra curta dos Quadros e do Mapa: o que o pedido em aberto pede (com quantos, ou de qual Subagente),
+ * "terminou · ver", a atividade de quem está rodando ou a palavra da Situação.
+ * @param {object} sessao a Sessão como vem do snapshot
+ */
+export function palavraCurta(sessao) {
+  const pedido = sessao.permission;
+  if (pedido) {
+    if (pedido.agentType) return `${pedidoDe('permission').verbo} · ◇ ${pedido.agentType}`;
+    const { verbo } = pedidoDe(pedido.kind);
+    return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
+  }
+  const situacao = situacaoDe(sessao);
+  if (situacao === 'terminou') return 'terminou · ver';
+  if (situacao === 'rodando' && sessao.activity) return ACTIVITY_WORD[sessao.activity] ?? SITUACOES.rodando.nome;
+  return SITUACOES[situacao].nome;
 }
 
 /** O CB em branco que o Android mostra na barra de notificação: o mesmo em todo Aviso. */

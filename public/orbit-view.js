@@ -2,9 +2,9 @@
 // projeto, cada uma com o astro (o Clawd de estrelas e o anel da Situação). As linhas têm a cor da Situação; as de
 // quem está rodando correm. Controles embaixo, no meio: até que nível mostrar, zoom e "Caber na tela".
 // Tocar numa sessão abre o detalhe.
-import { SITUACOES, aparenciaDe } from './aparencia.js';
+import { SITUACOES, aparenciaDe, palavraCurta } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { ACTIVITY_WORD, STATUS_WORD, el } from './format.js';
+import { el } from './format.js';
 import { createNucleo } from './nucleo-view.js';
 import { ALL_LEVELS, LEVELS, radialLayout, resumoDoGrupo } from './orbit.js';
 import { readPref, writePref } from './prefs.js';
@@ -30,11 +30,7 @@ const svg = (tag, attrs = {}) => {
 function subline(node) {
   // Projeto: as duas Situações mais urgentes (o total vai no selo).
   if (node.kind !== 'session') return resumoDoGrupo(node) || plural(node.total, 'sessão', 'sessões');
-  const { session } = node;
-  if (session.permission) return session.permission.kind === 'question' ? 'responder' : 'aprovar?';
-  if (session.status === 'idle' && session.unseen) return 'terminou, ver';
-  if (session.status === 'working' && session.activity) return ACTIVITY_WORD[session.activity] ?? 'rodando';
-  return STATUS_WORD[session.status] ?? session.status;
+  return palavraCurta(node.session);
 }
 
 /** Em tela larga o leque vira uma elipse deitada, para usar a largura; `wide` é esse fator (1 = círculo). */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  SITUACOES, aparenciaDe, aparenciaDoAviso, compararUrgencia, maisUrgente, temClawd, urgenciaDe,
+  SITUACOES, aparenciaDe, aparenciaDoAviso, compararUrgencia, maisUrgente, palavraCurta, temClawd, urgenciaDe,
 } from '../public/aparencia.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
@@ -173,4 +173,17 @@ test('maisUrgente: a Sessão que precisa do dono primeiro; nenhuma quando não h
   assert.equal(maisUrgente([rodando, terminou, pedido]), pedido);
   assert.equal(maisUrgente([{ id: 'a', status: 'idle' }, { id: 'b', status: 'idle' }]).id, 'a');
   assert.equal(maisUrgente([]), null);
+});
+
+test('a palavra curta dos Quadros e do Mapa: o pedido em aberto, terminou para ver, a atividade ou a Situação', () => {
+  assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'permission' } }), 'aprovar?');
+  assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'plan' } }), 'aprovar plano');
+  assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'question', count: 2 } }), 'responder (2)');
+  assert.equal(palavraCurta({ status: 'working', permission: { kind: 'permission', agentType: 'test-runner' } }), 'aprovar? · ◇ test-runner');
+  assert.equal(palavraCurta({ status: 'idle', unseen: true }), 'terminou · ver');
+  assert.equal(palavraCurta({ status: 'working', activity: 'web' }), 'na web');
+  assert.equal(palavraCurta({ status: 'working' }), 'rodando');
+  assert.equal(palavraCurta({ status: 'idle' }), 'parada');
+  assert.equal(palavraCurta({ status: 'error', unseen: true }), 'erro');
+  assert.equal(palavraCurta({ status: 'ended' }), 'encerrada');
 });

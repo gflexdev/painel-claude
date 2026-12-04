@@ -1,12 +1,4 @@
-// Formatação compartilhada pela grade e pelo detalhe.
-export const STATUS_WORD = Object.freeze({
-  working: 'rodando',
-  waiting: 'esperando você',
-  idle: 'parada',
-  error: 'erro',
-  ended: 'encerrada',
-});
-
+// Formatação compartilhada pela grade e pelo detalhe. A palavra da Situação vem de aparencia.js.
 export const ACTIVITY_WORD = Object.freeze({
   read: 'lendo',
   write: 'editando',
