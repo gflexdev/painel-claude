@@ -241,8 +241,7 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [] }) {
     pintarSituacao(orb.button, cores);
     orb.button.dataset.kind = node.kind;
     orb.button.dataset.depth = String(Math.min(item.depth, 4));
-    orb.button.style.left = `${(item.x * wide).toFixed(1)}px`;
-    orb.button.style.top = `${item.y.toFixed(1)}px`;
+    orb.button.style.transform = `translate(${(item.x * wide).toFixed(1)}px, ${item.y.toFixed(1)}px)`;
     orb.button.toggleAttribute('data-pinned', node.kind === 'project' && pins.includes(node.groupKey));
     orb.button.toggleAttribute('data-selected', node.kind === 'session' && node.session.id === selectedId);
     orb.name.textContent = node.kind === 'project' && node.machine ? `${node.label} · ${node.machine}` : node.label;
