@@ -10,12 +10,14 @@ import { avaliar, cpuNivel, discoNivel, memNivel, pior } from '../src/carga-nive
 import {
   agrupar, encerrarGrupo, limpezasDisponiveis, nomeDoGrupo, scriptDaLimpeza, scriptDoReinicio,
 } from '../src/carga-acoes.js';
-import { createCarga, listaDeMaquinas } from '../src/carga.js';
 
-// O diretório de dados é lido ao importar config.js: aponta para uma pasta de teste antes.
+// O diretório de dados é lido ao importar config.js, e carga.js importa config.js: aponta para uma pasta de teste
+// antes e só então importa os dois (import estático rodaria antes desta linha e gravaria no config.json de verdade).
 const dir = mkdtempSync(join(tmpdir(), 'painel-carga-'));
 process.env.PAINEL_DIR = dir;
 const { CONFIG_FILE, normalizeMaquinas, removeMaquina, saveMaquina } = await import('../src/config.js');
+const { createCarga, listaDeMaquinas } = await import('../src/carga.js');
+assert.ok(CONFIG_FILE.startsWith(dir), 'o teste nunca mexe no config.json de verdade');
 
 const GB = 1e9;
 const MAC_OUT = [
