@@ -422,9 +422,14 @@ o Garmin Connect o repete no relógio (ADR 0001). Tudo com `node:crypto`, sem de
   detalhe do tile nem trecho de resposta, porque aparece na tela bloqueada e no relógio. O teste
   `test/avisos.test.js` passa eventos de hook pelo store, pela Vigia e pelo envio até dois aparelhos falsos, que
   abrem o que chegou com a própria chave, e confere esse conteúdo.
-- **Service worker** (`public/sw.js`): no `push`, mostra a notificação ("Terminou · nome", com o projeto e a
-  máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o anterior e vibrar
-  de novo. O toque abre o painel (ou foca o que já está aberto) no detalhe da sessão, pelo `#sessao=<id>`.
+- **Service worker** (`public/sw.js`, registrado como módulo): no `push`, mostra a notificação ("Terminou · nome",
+  com o projeto e a máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o
+  anterior e vibrar de novo. `public/aviso.js` (puro) monta o Aviso e, pela Situação do `status` do payload
+  (`aparenciaDoAviso` em `public/aparencia.js`; segundo plano conta como rodando), escolhe o ícone (o Clawd da
+  Situação, 192 px), o badge (o CB em branco da barra do Android) e a imagem ao expandir (a arte da Situação). O
+  Aviso de teste leva o ícone do app, sem arte. Ícones e badge ficam em `public/pesados/avisos/`, guardados pelo
+  service worker com os outros pesados. O toque abre o painel (ou foca o que já está aberto) no detalhe da sessão,
+  pelo `#sessao=<id>`.
 - **Ajustes → Neste aparelho** (`public/push-settings.js`): a linha "Avisos neste aparelho" mostra o estado
   (recebendo, desligado, bloqueado, sem suporte), pede a licença com um toque, inscreve o aparelho e manda o Aviso
   de teste. Vale por aparelho, por isso funciona também no celular (as chaves de cima continuam só do Mac). Ao abrir
@@ -438,7 +443,9 @@ guarda estado: mostra a tela "Sem conexão com o Mac" quando o Mac não responde
 instalam como app uma página em HTTPS, por isso o Endereço do painel pelo Túnel. No próprio Mac, `http://127.0.0.1` já conta
 como seguro.
 
-Os ícones saem de `scripts/gerar-icones.js`, pixel art desenhada no próprio script:
+Os ícones saem de `scripts/gerar-icones.js`: os do app a partir do CB (`public/marca.js`) e os dos Avisos a partir
+do Clawd de estrelas (`scripts/icones-aviso.js`, com o desenho de `public/clawd-estrelas.js` e a cor e a pose de
+`public/aparencia.js`). Rode depois de mudar o CB, o Clawd ou as cores, e faça commit dos PNGs:
 
 ```bash
 node scripts/gerar-icones.js

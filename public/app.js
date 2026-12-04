@@ -260,9 +260,12 @@ ui.tokenForm.addEventListener('submit', (event) => {
   connect();
 });
 
-/** O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar. */
+/**
+ * O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar.
+ * É um módulo (importa aviso.js e a tabela de aparência); navegador sem service worker em módulo segue como página.
+ */
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js').catch(() => { /* sem service worker: segue como página */ });
+  navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch(() => { /* sem service worker: segue como página */ });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão.
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data?.type === 'open-hash' && sessionFromHash(event.data.hash)) location.hash = event.data.hash;

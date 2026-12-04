@@ -21,26 +21,26 @@ export const SITUACOES = Object.freeze({
  * Arquivos de cada Situação: loop em vídeo (topo do detalhe, vazio), arte parada e ícone do Aviso.
  * Caminhos literais e inteiros: o painel troca cada um pelo nome versionado ao servir este arquivo (src/pesados.js),
  * e caminho montado por pedaços não seria trocado.
- * O ícone do Aviso é a arte da Situação até o #59 gerar os ícones de 192 px do Clawd.
+ * O ícone do Aviso é o Clawd da Situação em 192 px (gerado por scripts/gerar-icones.js).
  */
-const ARQUIVOS = Object.freeze({
+export const ARQUIVOS = Object.freeze({
   esperando: Object.freeze({
-    loop: '/pesados/loops/esperando-loop.mp4', arte: '/pesados/situacoes/esperando.jpg', iconeAviso: '/pesados/situacoes/esperando.jpg',
+    loop: '/pesados/loops/esperando-loop.mp4', arte: '/pesados/situacoes/esperando.jpg', iconeAviso: '/pesados/avisos/esperando.png',
   }),
   rodando: Object.freeze({
-    loop: '/pesados/loops/rodando-loop.mp4', arte: '/pesados/situacoes/rodando.jpg', iconeAviso: '/pesados/situacoes/rodando.jpg',
+    loop: '/pesados/loops/rodando-loop.mp4', arte: '/pesados/situacoes/rodando.jpg', iconeAviso: '/pesados/avisos/rodando.png',
   }),
   terminou: Object.freeze({
-    loop: '/pesados/loops/terminou-loop.mp4', arte: '/pesados/situacoes/terminou.jpg', iconeAviso: '/pesados/situacoes/terminou.jpg',
+    loop: '/pesados/loops/terminou-loop.mp4', arte: '/pesados/situacoes/terminou.jpg', iconeAviso: '/pesados/avisos/terminou.png',
   }),
   erro: Object.freeze({
-    loop: '/pesados/loops/erro-loop.mp4', arte: '/pesados/situacoes/erro.jpg', iconeAviso: '/pesados/situacoes/erro.jpg',
+    loop: '/pesados/loops/erro-loop.mp4', arte: '/pesados/situacoes/erro.jpg', iconeAviso: '/pesados/avisos/erro.png',
   }),
   parada: Object.freeze({
-    loop: '/pesados/loops/parada-loop.mp4', arte: '/pesados/situacoes/parada.jpg', iconeAviso: '/pesados/situacoes/parada.jpg',
+    loop: '/pesados/loops/parada-loop.mp4', arte: '/pesados/situacoes/parada.jpg', iconeAviso: '/pesados/avisos/parada.png',
   }),
   encerrada: Object.freeze({
-    loop: '/pesados/loops/encerrada-loop.mp4', arte: '/pesados/situacoes/encerrada.jpg', iconeAviso: '/pesados/situacoes/encerrada.jpg',
+    loop: '/pesados/loops/encerrada-loop.mp4', arte: '/pesados/situacoes/encerrada.jpg', iconeAviso: '/pesados/avisos/encerrada.png',
   }),
 });
 
@@ -94,4 +94,27 @@ export function aparenciaDe(sessao) {
     // Arquivar tira a Sessão do movimento sem mudar a Situação dela.
     emMovimento: EM_MOVIMENTO.has(situacao) && !sessao.archived,
   };
+}
+
+/** O CB em branco que o Android mostra na barra de notificação: o mesmo em todo Aviso. */
+export const BADGE_DO_AVISO = '/pesados/avisos/badge-cb.png';
+/** O ícone do app, para o Aviso que não anuncia uma Situação (o de teste). */
+const ICONE_DO_APP = '/icon-192.png';
+
+/**
+ * A Situação que cada Aviso anuncia, pelo `status` que já vem no payload (ADR 0001, que não muda).
+ * Comando em segundo plano: o turno acabou, mas a Sessão continua rodando.
+ */
+const SITUACAO_DO_AVISO = Object.freeze({ done: 'terminou', error: 'erro', waiting: 'esperando', background: 'rodando' });
+
+/**
+ * O que o service worker mostra num Aviso: o Clawd da Situação no ícone, o CB na barra e a arte ao expandir.
+ * Status sem Situação (o Aviso de teste, um desconhecido): o ícone do app, sem arte.
+ * @param {string | undefined} status o `status` do payload
+ */
+export function aparenciaDoAviso(status) {
+  const situacao = Object.hasOwn(SITUACAO_DO_AVISO, String(status)) ? SITUACAO_DO_AVISO[status] : null;
+  if (!situacao) return { situacao: null, icone: ICONE_DO_APP, badge: BADGE_DO_AVISO, imagem: null };
+  const { iconeAviso, arte } = ARQUIVOS[situacao];
+  return { situacao, icone: iconeAviso, badge: BADGE_DO_AVISO, imagem: arte };
 }
