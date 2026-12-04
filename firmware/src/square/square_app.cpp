@@ -138,7 +138,7 @@ void SquareApp::buildLinkScreen(lv_obj_t* screen) {
   // em 340 px e, embaixo, a dica do que fazer.
   linkScreen_ = box(screen);
   lv_obj_set_size(linkScreen_, kSize, kSize);
-  paintSky(linkScreen_, 0x121430, 0x0A0B1A);
+  paintSky(linkScreen_, color::kBgTopSemConexao, color::kBgSemConexao);
   lv_obj_add_flag(linkScreen_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_flex_flow(linkScreen_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(linkScreen_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);

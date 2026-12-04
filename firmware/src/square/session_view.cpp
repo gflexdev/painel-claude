@@ -345,8 +345,7 @@ void SessionView::render() {
   const uint32_t c = statusColor(s);
   const bool waiting = s.status == "waiting";
 
-  const Situacao sit = situacaoDe(s);
-  clawd_.setSituacao(s.stale ? Situacao::Encerrada : sit, ClawdView::sementeDe(s.id));
+  clawd_.setSituacao(situacaoPintada(s), ClawdView::sementeDe(s.id));
   if (waiting != edgeOn_) {
     pulseBorder(edge_, waiting);
     // O pedido ganha o céu mais quente do canvas; o resto, o índigo de sempre.

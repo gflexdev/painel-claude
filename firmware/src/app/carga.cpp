@@ -9,17 +9,6 @@
 namespace painel {
 namespace {
 
-/** O peso de cada nível para achar a pior: sem leitura vale como alta (carga-nivel.js#RANK). */
-int peso(NivelCarga n) {
-  switch (n) {
-    case NivelCarga::Normal: return 0;
-    case NivelCarga::Alta: return 2;
-    case NivelCarga::SemLeitura: return 2;
-    case NivelCarga::Critica: return 3;
-  }
-  return 2;
-}
-
 bool igual(const char* a, const char* b) { return a && !std::strcmp(a, b); }
 
 NivelCarga nivelDe(const char* s) {
@@ -62,6 +51,7 @@ const JsonDocument& filtro() {
     JsonDocument d;
     d["success"] = true;
     d["error"] = true;
+    d["data"]["pior"]["id"] = true;
     JsonObject m = d["data"]["maquinas"][0].to<JsonObject>();
     for (const char* campo : {"id", "nome", "tipo", "nivel", "lidoEm", "erro", "puxou"}) m[campo] = true;
     m["medidas"]["cpu"]["ratio"] = true;
@@ -148,25 +138,21 @@ bool parseCarga(const char* json, size_t len, Carga& out, std::string& error) {
     return false;
   }
   Carga c;
+  JsonObjectConst pior = doc["data"]["pior"];
+  const std::string piorId = pior.isNull() ? "" : str(pior["id"], 40);
   for (JsonObjectConst o : doc["data"]["maquinas"].as<JsonArrayConst>()) {
-    if (c.maquinas.size() >= kMaxMaquinas) break;
-    c.maquinas.push_back(lerMaquina(o));
+    const bool guarda = c.maquinas.size() < kMaxMaquinas;
+    const bool ehPior = !pior.isNull() && !c.pior && str(o["id"], 40) == piorId;
+    if (!guarda && !ehPior) continue;  // a pior passa da oitava: ainda vale para o chip
+    Maquina m = lerMaquina(o);
+    if (ehPior) c.pior = m;
+    if (guarda) c.maquinas.push_back(std::move(m));
   }
   out = std::move(c);
   return true;
 }
 
-const Maquina* piorDe(const Carga& carga) {
-  const Maquina* pior = nullptr;
-  for (const Maquina& m : carga.maquinas) {
-    if (!pior || peso(m.nivel) > peso(pior->nivel)) {
-      pior = &m;
-    } else if (peso(m.nivel) == peso(pior->nivel) && pior->nivel == NivelCarga::SemLeitura && m.nivel == NivelCarga::Alta) {
-      pior = &m;  // uma alta de verdade ganha da sem leitura: tem número para mostrar
-    }
-  }
-  return pior;
-}
+const Maquina* piorDe(const Carga& carga) { return carga.pior ? &*carga.pior : nullptr; }
 
 bool cargaQuieta(const Carga& carga) {
   const Maquina* pior = piorDe(carga);
@@ -186,9 +172,8 @@ const char* palavraDoNivel(NivelCarga nivel) {
 int alturaDaBarra(const Maquina& m) {
   if (m.nivel == NivelCarga::Alta || m.nivel == NivelCarga::Critica) return 100;
   if (m.nivel == NivelCarga::SemLeitura) return 75;
-  constexpr float kTeto = 1.5f;  // a partir daqui o processador já é alta
-  const float ratio = std::clamp(m.proc, 0.0f, kTeto);
-  return 25 + static_cast<int>(ratio / kTeto * 25 + 0.5f);
+  const float ratio = std::clamp(m.proc, 0.0f, kProcAlta);  // a normal cresce até onde o processador vira alta
+  return 25 + static_cast<int>(ratio / kProcAlta * 25 + 0.5f);
 }
 
 std::string linhaDaMaquina(const Maquina& m, int64_t now) {

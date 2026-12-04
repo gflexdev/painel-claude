@@ -130,6 +130,17 @@ void test_em_movimento_e_arquivada() {
   TEST_ASSERT_TRUE(situacaoDe(arquivada) == Situacao::Rodando);
 }
 
+void test_sem_sinal_pinta_como_encerrada_e_volta_quando_o_sinal_volta() {
+  // O vidro e o Clawd seguem a Situação pintada: a mesma sessão rodando muda de cor ao perder e ao recuperar o sinal.
+  Session s = sessao("working");
+  TEST_ASSERT_TRUE(situacaoPintada(s) == Situacao::Rodando);
+  s.stale = true;
+  TEST_ASSERT_TRUE(situacaoPintada(s) == Situacao::Encerrada);
+  TEST_ASSERT_TRUE(situacaoDe(s) == Situacao::Rodando);  // a Situação em si não muda
+  s.stale = false;
+  TEST_ASSERT_TRUE(situacaoPintada(s) == Situacao::Rodando);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_situacao_sai_do_status);
@@ -141,5 +152,6 @@ int main(int, char**) {
   RUN_TEST(test_ordenar_poe_a_mais_urgente_primeiro_e_mantem_o_empate);
   RUN_TEST(test_mais_urgente_fica_com_a_primeira_no_empate);
   RUN_TEST(test_em_movimento_e_arquivada);
+  RUN_TEST(test_sem_sinal_pinta_como_encerrada_e_volta_quando_o_sinal_volta);
   return UNITY_END();
 }

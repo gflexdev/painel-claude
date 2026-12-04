@@ -55,7 +55,7 @@ class GridPage {
     ui::ClawdView clawd;
     std::string id;
     bool pulsing = false;
-    int situacao = -1;
+    int pintada = -1;  // a Situação pintada no vidro (situacaoPintada), para só repintar quando ela muda
   };
   struct Layout {
     const GridSpec* spec = nullptr;

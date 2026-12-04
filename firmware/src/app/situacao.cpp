@@ -14,6 +14,8 @@ Situacao situacaoDe(const Session& s) {
   return Situacao::Parada;
 }
 
+Situacao situacaoPintada(const Session& s) { return s.stale ? Situacao::Encerrada : situacaoDe(s); }
+
 bool emMovimento(const Session& s) {
   if (s.archived) return false;
   return urgencia(situacaoDe(s)) <= urgencia(Situacao::Rodando);

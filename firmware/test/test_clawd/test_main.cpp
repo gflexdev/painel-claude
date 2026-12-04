@@ -16,7 +16,7 @@ using clawd::Tinta;
 
 namespace {
 
-std::vector<Rect> deTinta(const std::vector<Rect>& rects, Tinta tinta) {
+std::vector<Rect> deTinta(const clawd::Quadro& rects, Tinta tinta) {
   std::vector<Rect> out;
   for (const Rect& r : rects) {
     if (r.tinta == tinta) out.push_back(r);
@@ -24,7 +24,7 @@ std::vector<Rect> deTinta(const std::vector<Rect>& rects, Tinta tinta) {
   return out;
 }
 
-const Rect* peca(const std::vector<Rect>& rects, clawd::Peca p) {
+const Rect* peca(const clawd::Quadro& rects, clawd::Peca p) {
   for (const Rect& r : rects) {
     if (r.tinta == Tinta::Corpo && r.peca == p) return &r;
   }
@@ -34,7 +34,7 @@ const Rect* peca(const std::vector<Rect>& rects, clawd::Peca p) {
 bool cobre(const Rect& r, int x, int y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
 
 /** Os furos dos olhos, relativos ao tronco (para não depender do pulo). */
-std::set<std::pair<int, int>> olhos(const std::vector<Rect>& rects) {
+std::set<std::pair<int, int>> olhos(const clawd::Quadro& rects) {
   const Rect* tronco = peca(rects, clawd::Peca::Tronco);
   std::set<std::pair<int, int>> out;
   for (const Rect& r : deTinta(rects, Tinta::Furo)) {
@@ -160,6 +160,23 @@ void test_tudo_cabe_na_area_de_desenho() {
   }
 }
 
+void test_o_quadro_mais_cheio_cabe_no_buffer_fixo() {
+  // O desenho não pede memória a cada degrau: o quadro é um buffer fixo, e nada pode ficar de fora dele.
+  int mais = 0;
+  int maisFuros = 0;
+  for (Pose pose : {Pose::Acena, Pose::Anda, Pose::Comemora, Pose::Treme, Pose::Dorme, Pose::Apagada}) {
+    for (int64_t ms = 0; ms < 6400; ms += 20) {
+      for (int64_t toque : {int64_t{-1}, ms % clawd::kPokeMs}) {
+        const clawd::Quadro q = clawd::frame(pose, ms, 3, toque);
+        mais = std::max(mais, q.size());
+        maisFuros = std::max(maisFuros, static_cast<int>(deTinta(q, Tinta::Furo).size()));
+      }
+    }
+  }
+  TEST_ASSERT_TRUE(mais < clawd::kMaxRects);  // com folga: um a mais e ainda caberia
+  TEST_ASSERT_TRUE(maisFuros <= clawd::kMaxFuros);
+}
+
 void test_chave_muda_so_quando_o_desenho_muda() {
   TEST_ASSERT_EQUAL_UINT32(clawd::keyOf(clawd::frame(Pose::Apagada, 0)), clawd::keyOf(clawd::frame(Pose::Apagada, 900)));
   TEST_ASSERT_NOT_EQUAL(clawd::keyOf(clawd::frame(Pose::Acena, 0)), clawd::keyOf(clawd::frame(Pose::Treme, 0)));
@@ -213,6 +230,7 @@ int main(int, char**) {
   RUN_TEST(test_poucos_pixels_piscam_sempre_no_corpo);
   RUN_TEST(test_apagada_nao_pisca);
   RUN_TEST(test_cada_clawd_pisca_no_seu_tempo);
+  RUN_TEST(test_o_quadro_mais_cheio_cabe_no_buffer_fixo);
   RUN_TEST(test_toque_pula_com_coracao_e_passa);
   RUN_TEST(test_tudo_cabe_na_area_de_desenho);
   RUN_TEST(test_chave_muda_so_quando_o_desenho_muda);

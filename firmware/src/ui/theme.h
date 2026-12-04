@@ -36,6 +36,18 @@ constexpr uint32_t kUnseen = aparencia(Situacao::Terminou).cor;
 constexpr uint32_t kWorking = aparencia(Situacao::Rodando).cor;
 constexpr uint32_t kIdle = aparencia(Situacao::Parada).cor;
 constexpr uint32_t kEnded = aparencia(Situacao::Encerrada).cor;
+// Céu mais escuro da tela de estado (sem conexão).
+constexpr uint32_t kBgTopSemConexao = 0x121430;
+constexpr uint32_t kBgSemConexao = 0x0A0B1A;
+// Carga (quadro Display do canvas; a cor de cada nível é a da Situação, como os tokens --cb-carga-*): a linha de
+// baixo, o fundo e a borda do chip e da linha da página.
+constexpr uint32_t kCargaNormalBorda = 0x23264A;
+constexpr uint32_t kCargaAltaLinha = 0xFFE1A0;
+constexpr uint32_t kCargaAltaFundo = 0x2A2414;
+constexpr uint32_t kCargaAltaBorda = 0x6B5320;
+constexpr uint32_t kCargaCriticaLinha = 0xFFC4CA;
+constexpr uint32_t kCargaCriticaFundo = 0x2B1B2E;
+constexpr uint32_t kCargaCriticaBorda = 0x6E3446;
 // Apoio.
 constexpr uint32_t kQuestion = 0x5FE0D0;
 constexpr uint32_t kPreviewBg = 0x160F26;
