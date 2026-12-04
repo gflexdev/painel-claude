@@ -392,7 +392,7 @@
   padding: 0 var(--cb-esp-5);
   border-radius: var(--cb-raio-m);
   background: var(--cb-tinta);
-  color: #14132B;
+  color: var(--cb-tinta-sobre-claro);
   font: 600 var(--cb-letra-g) / 1 var(--cb-fonte-texto);
 }
 .detail .chat-send:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
