@@ -1,16 +1,29 @@
 // Modo Mapa: a mesma hierarquia dos quadros (projeto → sessão → sessões que ela abriu) em órbita em volta de um
 // núcleo. Aqui fica só a conta, pura: a árvore e as posições na tela.
+import { ORDEM_DE_URGENCIA, situacaoDe } from './aparencia.js';
 
-/** Tom do círculo: a situação da sessão, com "terminou e você não viu" separado de "parada". */
-export const toneOf = (session) => (session.status === 'idle' && session.unseen ? 'unseen' : session.status);
-
-/** Do mais urgente para o menos: é o tom que o círculo de um pai mostra. */
-const URGENCY = ['waiting', 'error', 'unseen', 'working', 'idle', 'ended'];
-
+/** Contagem por Situação (aparencia.js) e a mais urgente: é a Situação que o círculo de um pai mostra. */
 function summarize(sessions) {
-  const counts = { waiting: 0, error: 0, unseen: 0, working: 0, idle: 0, ended: 0 };
-  sessions.forEach((session) => { counts[toneOf(session)] = (counts[toneOf(session)] ?? 0) + 1; });
-  return { total: sessions.length, counts, tone: URGENCY.find((tone) => counts[tone] > 0) ?? 'idle' };
+  const counts = Object.fromEntries(ORDEM_DE_URGENCIA.map((situacao) => [situacao, 0]));
+  sessions.forEach((session) => { counts[situacaoDe(session)] += 1; });
+  return { total: sessions.length, counts, situacao: ORDEM_DE_URGENCIA.find((situacao) => counts[situacao] > 0) ?? 'parada' };
+}
+
+/** Como cada Situação aparece no resumo de um projeto (um, vários). */
+const PALAVRA_NO_RESUMO = Object.freeze({
+  esperando: ['esperando', 'esperando'],
+  erro: ['com erro', 'com erro'],
+  terminou: ['para ver', 'para ver'],
+  rodando: ['rodando', 'rodando'],
+  parada: ['parada', 'paradas'],
+  encerrada: ['encerrada', 'encerradas'],
+});
+
+/** Resumo de um projeto (ou de qualquer nó com `counts`): as duas Situações mais urgentes, com quantas. */
+export function resumoDoGrupo({ counts }) {
+  return ORDEM_DE_URGENCIA.filter((situacao) => counts[situacao] > 0).slice(0, 2)
+    .map((situacao) => `${counts[situacao]} ${PALAVRA_NO_RESUMO[situacao][counts[situacao] === 1 ? 0 : 1]}`)
+    .join(', ');
 }
 
 /** A mesma chave dos quadros por projeto (groups.js), para o pino valer nas duas visões. */
@@ -18,7 +31,7 @@ const groupKey = (session) => `${session.machine ?? ''}\u0000${session.project |
 
 /**
  * Sessões (já na ordem de urgência) → árvore: raiz → projetos → sessões → sessões filhas.
- * Cada nó leva `sessions` (ele e tudo que está embaixo), a contagem por situação e o tom mais urgente.
+ * Cada nó leva `sessions` (ele e tudo que está embaixo), a contagem por Situação e a Situação mais urgente.
  */
 export function buildTree(sessions) {
   const byId = new Map(sessions.map((session) => [session.id, session]));
@@ -56,12 +69,12 @@ export function buildTree(sessions) {
 }
 
 /** Raio (em px do mapa) de cada nível: projetos, sessões, filhas, netas; daí em diante, mais um passo fixo. */
-const RADII = Object.freeze([0, 200, 370, 510, 640]);
+const RADII = Object.freeze([0, 220, 340, 470, 590]);
 const RADIUS_STEP = 115;
 /** Espaço que cada folha pede no anel das sessões; com mais folhas que isso, o mapa todo cresce. */
 const LEAF_ARC = 100;
-/** Raio do núcleo no centro, em px do mapa. */
-export const CORE_RADIUS = 70;
+/** Raio do núcleo de partículas no centro (nucleo.js), em px do mapa. */
+export const CORE_RADIUS = 150;
 /** Fatia mínima de um projeto, em folhas: o nome dele precisa de espaço. */
 const PROJECT_MIN = 1.6;
 /** Níveis: 1 = projetos, 2 = mais as sessões, 3 = tudo (filhas, netas…). */

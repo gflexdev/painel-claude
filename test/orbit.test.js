@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_LEVELS, CORE_RADIUS, LEVELS, buildTree, radialLayout, toneOf } from '../public/orbit.js';
+import { ALL_LEVELS, CORE_RADIUS, LEVELS, buildTree, radialLayout, resumoDoGrupo } from '../public/orbit.js';
 
 const s = (id, project, status = 'idle', extra = {}) => ({ id, name: id, project, status, machine: '', unseen: false, ...extra });
 
-test('mapa: árvore projeto → sessão → filhas, com o tom mais urgente subindo', () => {
+test('mapa: árvore projeto → sessão → filhas, com a Situação mais urgente subindo', () => {
   const tree = buildTree([
     s('mae', 'app'),
     s('filha', 'outro', 'working', { parentId: 'mae' }),
@@ -12,12 +12,23 @@ test('mapa: árvore projeto → sessão → filhas, com o tom mais urgente subin
     s('solta', 'app', 'idle', { unseen: true }),
     s('x', 'api'),
     s('orfa', 'api', 'idle', { parentId: 'sumiu' }),
+    s('pede', 'api', 'working', { permission: { id: 'p1', kind: 'tool' } }),
   ]);
-  assert.deepEqual(tree.children.map((p) => [p.label, p.total, p.tone]), [['app', 4, 'waiting'], ['api', 2, 'idle']]);
+  assert.deepEqual(tree.children.map((p) => [p.label, p.total, p.situacao]), [['app', 4, 'esperando'], ['api', 3, 'esperando']]);
   const app = tree.children[0];
-  assert.deepEqual(app.children.map((n) => [n.label, n.children.length, n.tone]), [['mae', 1, 'waiting'], ['solta', 0, 'unseen']]);
+  assert.deepEqual(app.children.map((n) => [n.label, n.children.length, n.situacao]), [['mae', 1, 'esperando'], ['solta', 0, 'terminou']]);
   assert.equal(app.children[0].children[0].children[0].label, 'neta');
-  assert.equal(toneOf(s('a', 'p', 'idle', { unseen: true })), 'unseen');
+  assert.deepEqual(tree.children[1].children.map((n) => n.situacao), ['parada', 'parada', 'esperando']);
+});
+
+test('mapa: o resumo de um projeto diz as duas Situações mais urgentes', () => {
+  const resumo = (...sessoes) => resumoDoGrupo(buildTree(sessoes).children[0]);
+  assert.equal(resumo(s('a', 'p', 'waiting'), s('b', 'p', 'working'), s('c', 'p', 'idle')), '1 esperando, 1 rodando');
+  assert.equal(resumo(s('a', 'p', 'waiting'), s('b', 'p', 'idle', { unseen: true })), '1 esperando, 1 para ver');
+  assert.equal(resumo(s('a', 'p', 'working'), s('b', 'p', 'working')), '2 rodando');
+  assert.equal(resumo(s('a', 'p', 'idle')), '1 parada');
+  assert.equal(resumo(s('a', 'p', 'error'), s('b', 'p', 'error'), s('c', 'p', 'ended')), '2 com erro, 1 encerrada');
+  assert.equal(resumo(s('a', 'p', 'ended'), s('b', 'p', 'ended')), '2 encerradas');
 });
 
 test('mapa: sessões num ciclo de pais não somem', () => {
@@ -47,7 +58,7 @@ test('mapa: filhos mais longe do centro que o pai, dentro da fatia dele, sem se 
     assert.ok(n.r > n.parent.r);
     assert.ok(Math.abs(n.angle - n.parent.angle) <= Math.PI / 3 + 1e-9);
   });
-  assert.ok(nodes.filter((n) => n.depth === 1).every((n) => n.r > CORE_RADIUS * 2), 'projetos fora do núcleo');
+  assert.ok(nodes.filter((n) => n.depth === 1).every((n) => n.r >= CORE_RADIUS + 60), 'projetos fora do núcleo');
   const ring = nodes.filter((n) => n.depth === 2);
   const closest = Math.min(...ring.flatMap((a, i) => ring.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
   assert.ok(closest > 80, `círculos a ${Math.round(closest)} px`);
