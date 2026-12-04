@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "app/carga.h"
@@ -31,19 +32,20 @@ CorDaCarga corDaCarga(NivelCarga nivel);
 /** Uma barra por Máquina, num objeto só que se desenha (sem leitura é só o contorno, tracejado). */
 class BarrasDaCarga {
  public:
-  struct Medida {
+  /** O tamanho das barras (não confundir com painel::Medida, a medida que puxou o nível). */
+  struct Tamanho {
     int barra;  // largura de cada barra
     int vao;
     int altura;
     int raio;
   };
-  lv_obj_t* create(lv_obj_t* parent, Medida medida);
+  lv_obj_t* create(lv_obj_t* parent, Tamanho tamanho);
   void set(const Carga& carga);
 
  private:
   static void onDraw(lv_event_t* e);
   lv_obj_t* obj_ = nullptr;
-  Medida medida_{};
+  Tamanho tamanho_{};
   uint8_t n_ = 0;
   std::array<uint8_t, kMaxMaquinas> altura_{};
   std::array<NivelCarga, kMaxMaquinas> nivel_{};
@@ -62,6 +64,7 @@ class CargaChip {
   lv_obj_t* pill_ = nullptr;
   BarrasDaCarga barras_;
   lv_obj_t* nome_ = nullptr;
+  std::optional<NivelCarga> nivel_;  // o nível pintado (as cores só mudam quando ele muda)
 };
 
 /** A página Carga: voltar, "lido há", o título com as barras e uma linha por Máquina. */
@@ -81,9 +84,12 @@ class CargaPage {
     lv_obj_t* nome = nullptr;
     lv_obj_t* texto = nullptr;
     lv_obj_t* palavra = nullptr;
-    NivelCarga nivel = NivelCarga::Normal;
+    std::optional<NivelCarga> nivel;  // o nível pintado (vazio = linha nova, ainda sem cor)
   };
-  void linha(size_t i);
+  /** A linha i, criada na primeira vez; nullptr de kMaxMaquinas em diante (o anel guarda o endereço da linha). */
+  Linha* linha(size_t i);
+  /** As cores da linha pelo nível (só quando ele muda). */
+  void pintar(Linha& l, NivelCarga nivel);
   static void onBack(lv_event_t* e);
   static void onGesture(lv_event_t* e);
   static void onDrawAnel(lv_event_t* e);

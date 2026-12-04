@@ -68,9 +68,13 @@ lv_obj_t* linhaFlex(lv_obj_t* parent, int gap) {
 
 CorDaCarga corDaCarga(NivelCarga nivel) {
   switch (nivel) {
-    case NivelCarga::Normal: return {color::kIdle, aparencia(Situacao::Parada).corTexto, kLinhaNormal, color::kTile, 0x23264A};
-    case NivelCarga::Alta: return {color::kWorking, color::kWorking, 0xFFE1A0, 0x2A2414, 0x6B5320};
-    case NivelCarga::Critica: return {color::kWaiting, aparencia(Situacao::Esperando).corTexto, 0xFFC4CA, 0x2B1B2E, 0x6E3446};
+    case NivelCarga::Normal:
+      return {color::kIdle, aparencia(Situacao::Parada).corTexto, kLinhaNormal, color::kTile, color::kCargaNormalBorda};
+    case NivelCarga::Alta:
+      return {color::kWorking, color::kWorking, color::kCargaAltaLinha, color::kCargaAltaFundo, color::kCargaAltaBorda};
+    case NivelCarga::Critica:
+      return {color::kWaiting, aparencia(Situacao::Esperando).corTexto, color::kCargaCriticaLinha,
+              color::kCargaCriticaFundo, color::kCargaCriticaBorda};
     case NivelCarga::SemLeitura: break;
   }
   return {aparencia(Situacao::Encerrada).corTexto, color::kInkDim, kLinhaNormal, color::kTile, color::kButtonLine};
@@ -78,10 +82,10 @@ CorDaCarga corDaCarga(NivelCarga nivel) {
 
 // --- Barras ---------------------------------------------------------------------------------------------------
 
-lv_obj_t* BarrasDaCarga::create(lv_obj_t* parent, Medida medida) {
-  medida_ = medida;
+lv_obj_t* BarrasDaCarga::create(lv_obj_t* parent, Tamanho tamanho) {
+  tamanho_ = tamanho;
   obj_ = passive(parent);
-  lv_obj_set_size(obj_, medida.barra, medida.altura);
+  lv_obj_set_size(obj_, tamanho.barra, tamanho.altura);
   lv_obj_add_event_cb(obj_, onDraw, LV_EVENT_DRAW_MAIN, this);
   return obj_;
 }
@@ -99,7 +103,7 @@ void BarrasDaCarga::set(const Carga& carga) {
   n_ = n;
   altura_ = altura;
   nivel_ = nivel;
-  lv_obj_set_width(obj_, std::max(1, n * medida_.barra + std::max(0, n - 1) * medida_.vao));
+  lv_obj_set_width(obj_, std::max(1, n * tamanho_.barra + std::max(0, n - 1) * tamanho_.vao));
   lv_obj_invalidate(obj_);
 }
 
@@ -108,7 +112,7 @@ void BarrasDaCarga::onDraw(lv_event_t* e) {
   lv_layer_t* layer = lv_event_get_layer(e);
   lv_area_t a;
   lv_obj_get_coords(self->obj_, &a);
-  const Medida& m = self->medida_;
+  const Tamanho& m = self->tamanho_;
   for (int i = 0; i < self->n_; ++i) {
     const int h = std::max(2, m.altura * self->altura_[i] / 100);
     const int x = a.x1 + i * (m.barra + m.vao);
@@ -149,10 +153,13 @@ void CargaChip::update(lv_obj_t* slot, const Carga* carga) {
   show(slot, visivel);
   if (!visivel) return;
   const Maquina& pior = *piorDe(*carga);
-  const CorDaCarga cor = corDaCarga(pior.nivel);
-  lv_obj_set_style_bg_color(pill_, hex(cor.fundo), 0);
-  lv_obj_set_style_border_color(pill_, hex(cor.borda), 0);
-  lv_obj_set_style_text_color(nome_, hex(cor.texto), 0);
+  if (nivel_ != pior.nivel) {
+    nivel_ = pior.nivel;
+    const CorDaCarga cor = corDaCarga(pior.nivel);
+    lv_obj_set_style_bg_color(pill_, hex(cor.fundo), 0);
+    lv_obj_set_style_border_color(pill_, hex(cor.borda), 0);
+    lv_obj_set_style_text_color(nome_, hex(cor.texto), 0);
+  }
   setText(nome_, pior.nome);
   barras_.set(*carga);
 }
@@ -216,7 +223,9 @@ void CargaPage::create(lv_obj_t* screen) {
   show(root_, false);
 }
 
-void CargaPage::linha(size_t i) {
+CargaPage::Linha* CargaPage::linha(size_t i) {
+  // O anel registra &linhas_.back() no evento de desenho: o vetor não pode crescer além do reserve(kMaxMaquinas).
+  if (i >= kMaxMaquinas) return nullptr;
   while (linhas_.size() <= i) {
     Linha l;
     l.caixa = linhaFlex(lista_, 12);
@@ -240,6 +249,7 @@ void CargaPage::linha(size_t i) {
     linhas_.push_back(l);
     lv_obj_add_event_cb(linhas_.back().anel, onDrawAnel, LV_EVENT_DRAW_MAIN, &linhas_.back());
   }
+  return &linhas_[i];
 }
 
 void CargaPage::update(const Carga* carga, int64_t now) {
@@ -250,24 +260,26 @@ void CargaPage::update(const Carga* carga, int64_t now) {
   setText(lido_, carga && now > 0 ? textoLido(*carga, now) : "");
   if (carga) barras_.set(*carga);
   for (size_t i = 0; i < n; ++i) {
-    linha(i);
-    Linha& l = linhas_[i];
+    Linha* l = linha(i);
+    if (!l) break;
     const Maquina& m = carga->maquinas[i];
-    const CorDaCarga cor = corDaCarga(m.nivel);
-    lv_obj_set_style_bg_color(l.caixa, hex(cor.fundo), 0);
-    lv_obj_set_style_border_color(l.caixa, hex(cor.borda), 0);
-    lv_obj_set_style_text_color(l.texto, hex(cor.linha), 0);
-    lv_obj_set_style_text_color(l.palavra, hex(cor.texto), 0);
-    setText(l.nome, m.nome);
-    setText(l.texto, linhaDaMaquina(m, now));
-    setText(l.palavra, palavraDoNivel(m.nivel));
-    if (l.nivel != m.nivel) {
-      l.nivel = m.nivel;
-      lv_obj_invalidate(l.anel);
-    }
-    show(l.caixa, true);
+    if (l->nivel != m.nivel) pintar(*l, m.nivel);
+    setText(l->nome, m.nome);
+    setText(l->texto, linhaDaMaquina(m, now));
+    setText(l->palavra, palavraDoNivel(m.nivel));
+    show(l->caixa, true);
   }
   for (size_t i = n; i < linhas_.size(); ++i) show(linhas_[i].caixa, false);
+}
+
+void CargaPage::pintar(Linha& l, NivelCarga nivel) {
+  l.nivel = nivel;
+  const CorDaCarga cor = corDaCarga(nivel);
+  lv_obj_set_style_bg_color(l.caixa, hex(cor.fundo), 0);
+  lv_obj_set_style_border_color(l.caixa, hex(cor.borda), 0);
+  lv_obj_set_style_text_color(l.texto, hex(cor.linha), 0);
+  lv_obj_set_style_text_color(l.palavra, hex(cor.texto), 0);
+  lv_obj_invalidate(l.anel);
 }
 
 void CargaPage::open() {
@@ -292,11 +304,12 @@ void CargaPage::onGesture(lv_event_t* e) {
 
 void CargaPage::onDrawAnel(lv_event_t* e) {
   const auto* l = static_cast<const Linha*>(lv_event_get_user_data(e));
+  if (!l->nivel) return;
   lv_area_t a;
   lv_obj_get_coords(l->anel, &a);
   lv_layer_t* layer = lv_event_get_layer(e);
-  const uint32_t c = corDaCarga(l->nivel).cor;
-  if (l->nivel == NivelCarga::SemLeitura) {
+  const uint32_t c = corDaCarga(*l->nivel).cor;
+  if (*l->nivel == NivelCarga::SemLeitura) {
     for (int k = 0; k < 8; ++k) arc(layer, a, k * 45, 24, c);
   } else {
     arc(layer, a, 0, 360, c);
