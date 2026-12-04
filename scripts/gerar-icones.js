@@ -1,61 +1,76 @@
-// Gera os ícones do app (PWA, Apple e favicon) a partir de um desenho em pixel art, sem dependências.
+// Gera os ícones do app (PWA, Apple e favicon) a partir do CB de poeira (public/marca.js), sem dependências.
 // Uso: node scripts/gerar-icones.js
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { CB_ALTURA, CB_LARGURA, cbSvg, quadradosDoCb } from '../public/marca.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 
-/** 16×16. O robô fica dentro do círculo seguro de ícone "maskable" (80% do centro). */
-export const ART = Object.freeze([
-  '................',
-  '................',
-  '................',
-  '.......rr.......',
-  '.......aa.......',
-  '...aaaaaaaaaa...',
-  '..aaaaaaaaaaaa..',
-  '..aaaweaaweaaa..',
-  '..aaaeeaaeeaaa..',
-  '...aaaaaaaaaa...',
-  '...aaammmmaaa...',
-  '...aaaaaaaaaa...',
-  '.....aa..aa.....',
-  '.....aa..aa.....',
-  '................',
-  '................',
+/**
+ * Quantas células da grade do CB cabem no lado do ícone. No maskable o Android recorta o ícone em círculo e só
+ * garante os 80% do centro, então o CB fica menor; no favicon não há recorte e ele ocupa mais da aba.
+ */
+const ENQUADRAMENTOS = Object.freeze({ maskable: 18, favicon: 12 });
+const RAIO_DO_CANTO = 0.18;
+/** Fundo índigo do canvas: gradiente radial do centro para a borda. */
+const FUNDO = Object.freeze([
+  [0, [0x1e, 0x22, 0x50]],
+  [0.6, [0x0e, 0x10, 0x24]],
+  [1, [0x08, 0x09, 0x17]],
 ]);
+const FUNDO_DO_FAVICON = '#0E1024';
+/** Amostras por lado de cada pixel: suaviza as bordas dos quadradinhos. */
+const AMOSTRAS = 3;
 
-const PALETTE = Object.freeze({
-  a: [0xff, 0xb2, 0x38], // corpo âmbar (a cor de "rodando")
-  r: [0xff, 0x4f, 0x6a], // lâmpada da antena (a cor de "esperando você")
-  e: [0x0e, 0x0f, 0x12], // olhos
-  w: [0xe8, 0xe4, 0xdc], // brilho dos olhos
-  m: [0x0e, 0x0f, 0x12], // boca
-});
-const BG_CENTER = [0x2a, 0x2e, 0x38];
-const BG_EDGE = [0x0e, 0x0f, 0x12];
-const SHADOW = [0x06, 0x07, 0x09];
-const GRID = ART.length;
-/** Margem em células ao redor do desenho: mantém o robô inteiro quando o Android recorta o ícone em círculo. */
-const PAD = 2;
-const VIEW = GRID + PAD * 2;
+const porCelula = new Map(quadradosDoCb().map((q) => [`${Math.floor(q.x)},${Math.floor(q.y)}`, q]));
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mix = (from, to, t) => from.map((c, i) => c + (to[i] - c) * t);
 
-const mix = (from, to, t) => from.map((c, i) => Math.round(c + (to[i] - c) * t));
-const cellAt = (gx, gy) => (gx >= 0 && gy >= 0 && gx < GRID && gy < GRID ? ART[gy][gx] : '.');
+/** O ponto (gx, gy), em células, cai dentro do quadradinho de cantos arredondados? */
+function dentro(q, gx, gy) {
+  const r = q.lado * RAIO_DO_CANTO;
+  const dx = Math.max(q.x + r - gx, 0, gx - (q.x + q.lado - r));
+  const dy = Math.max(q.y + r - gy, 0, gy - (q.y + q.lado - r));
+  const naCaixa = gx >= q.x && gx <= q.x + q.lado && gy >= q.y && gy <= q.y + q.lado;
+  return naCaixa && dx * dx + dy * dy <= r * r;
+}
 
-/** Cor do pixel (x, y) num ícone de lado `size`: robô nítido, sombra deslocada e fundo com gradiente radial. */
-export function pixelColor(x, y, size) {
-  const cell = size / VIEW;
-  const art = cellAt(Math.floor(x / cell) - PAD, Math.floor(y / cell) - PAD);
-  if (art !== '.') return PALETTE[art];
-  const shadowOffset = cell * 0.4;
-  const shadowArt = cellAt(Math.floor((x - shadowOffset) / cell) - PAD, Math.floor((y - shadowOffset) / cell) - PAD);
-  if (shadowArt !== '.') return SHADOW;
-  const dx = x / size - 0.5;
-  const dy = y / size - 0.45;
-  return mix(BG_CENTER, BG_EDGE, Math.min(1, Math.sqrt(dx * dx + dy * dy) / 0.72));
+/** Cor do CB no ponto (x, y) de um ícone de lado `size`, ou null quando o ponto é fundo. */
+export function marcaNoPonto(x, y, size, enquadramento = 'maskable') {
+  const vista = ENQUADRAMENTOS[enquadramento];
+  const celula = size / vista;
+  const gx = x / celula - (vista - CB_LARGURA) / 2;
+  const gy = y / celula - (vista - CB_ALTURA) / 2;
+  const q = porCelula.get(`${Math.floor(gx)},${Math.floor(gy)}`);
+  return q && dentro(q, gx, gy) ? q.cor : null;
+}
+
+function corDoFundo(x, y, size) {
+  const d = Math.min(1, Math.hypot(x / size - 0.5, y / size - 0.45) / 0.72);
+  const i = FUNDO.findIndex(([parada]) => parada >= d);
+  if (i <= 0) return FUNDO[0][1];
+  const [[p0, c0], [p1, c1]] = [FUNDO[i - 1], FUNDO[i]];
+  return mix(c0, c1, (d - p0) / (p1 - p0));
+}
+
+/** Cor do pixel (x, y): o CB nítido sobre o fundo índigo. */
+export function pixelColor(x, y, size, enquadramento = 'maskable') {
+  const marca = marcaNoPonto(x, y, size, enquadramento);
+  return marca ? rgb(marca) : corDoFundo(x, y, size);
+}
+
+/** Média das amostras dentro do pixel (px, py). */
+function pixelSuave(px, py, size, enquadramento) {
+  const soma = [0, 0, 0];
+  for (let sy = 0; sy < AMOSTRAS; sy += 1) {
+    for (let sx = 0; sx < AMOSTRAS; sx += 1) {
+      const cor = pixelColor(px + (sx + 0.5) / AMOSTRAS, py + (sy + 0.5) / AMOSTRAS, size, enquadramento);
+      cor.forEach((c, i) => { soma[i] += c; });
+    }
+  }
+  return soma.map((c) => Math.round(c / (AMOSTRAS * AMOSTRAS)));
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -80,13 +95,13 @@ function chunk(type, data) {
 }
 
 /** PNG RGB 8 bits, sem filtro por linha. */
-export function renderPng(size) {
+export function renderPng(size, enquadramento = 'maskable') {
   const rowLength = size * 3 + 1;
   const raw = Buffer.alloc(rowLength * size);
   for (let y = 0; y < size; y += 1) {
     raw[y * rowLength] = 0;
     for (let x = 0; x < size; x += 1) {
-      const [r, g, b] = pixelColor(x + 0.5, y + 0.5, size);
+      const [r, g, b] = pixelSuave(x, y, size, enquadramento);
       const at = y * rowLength + 1 + x * 3;
       raw[at] = r;
       raw[at + 1] = g;
@@ -105,31 +120,18 @@ export function renderPng(size) {
   ]);
 }
 
-const hex = (rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-
-/** Favicon vetorial com o mesmo desenho (fica nítido em qualquer tamanho). */
-export function renderSvg() {
-  const rects = ART.flatMap((row, y) => [...row].flatMap((ch, x) => (
-    ch === '.' ? [] : [`<rect x="${x}" y="${y}" width="1" height="1" fill="${hex(PALETTE[ch])}"/>`]
-  )));
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${GRID} ${GRID}" shape-rendering="crispEdges">`,
-    `<rect width="${GRID}" height="${GRID}" rx="3" fill="${hex(BG_EDGE)}"/>`,
-    ...rects,
-    '</svg>',
-    '',
-  ].join('\n');
-}
+/** Favicon vetorial: o CB parado sobre o fundo índigo (fica nítido em qualquer tamanho). */
+export const renderSvg = () => `${cbSvg({ fundo: FUNDO_DO_FAVICON })}\n`;
 
 const OUTPUTS = Object.freeze([
-  ['icon-512.png', 512],
-  ['icon-192.png', 192],
-  ['apple-touch-icon.png', 180],
-  ['favicon-32.png', 32],
+  ['icon-512.png', 512, 'maskable'],
+  ['icon-192.png', 192, 'maskable'],
+  ['apple-touch-icon.png', 180, 'maskable'],
+  ['favicon-32.png', 32, 'favicon'],
 ]);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  OUTPUTS.forEach(([name, size]) => writeFileSync(join(PUBLIC_DIR, name), renderPng(size)));
+  OUTPUTS.forEach(([name, size, enquadramento]) => writeFileSync(join(PUBLIC_DIR, name), renderPng(size, enquadramento)));
   writeFileSync(join(PUBLIC_DIR, 'icon.svg'), renderSvg());
   process.stdout.write(`ícones gerados em ${PUBLIC_DIR}: ${OUTPUTS.map(([n]) => n).join(', ')}, icon.svg\n`);
 }
