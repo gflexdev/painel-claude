@@ -197,37 +197,50 @@ function openFromHash() {
   detail.open(id, session);
 }
 
+/** Reconexão do SSE: começa em 1 s e dobra até 30 s; volta ao começo quando chega um snapshot. */
+const RETRY_START_MS = 1000;
+const RETRY_MAX_MS = 30_000;
+let retryMs = RETRY_START_MS;
+let stream = null;
+let retryTimer = null;
+
+function onSnapshot(data) {
+  const incoming = JSON.parse(data);
+  if (reloadIfOutdated(incoming.version)) return;
+  retryMs = RETRY_START_MS;
+  snapshot = { ...incoming, features: incoming.features ?? {} };
+  clockOffset = snapshot.now - Date.now();
+  lastContactAt = Date.now();
+  setOnline(true);
+  render();
+  tick();
+  detail.onSnapshot(snapshot);
+  openFromHash();
+}
+
+async function onStreamError(error) {
+  setOnline(false);
+  if (await accessLoginNeeded()) {
+    showAccessLogin();
+    return;
+  }
+  if (error.status === 401) {
+    askToken('Token recusado pelo Mac. Confira e cole de novo.');
+    return;
+  }
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, retryMs + Math.random() * 500);
+  retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+}
+
 function connect() {
   ui.link.dataset.state = 'connecting';
   carga.start();
-  const stream = new EventSource(api.streamUrl());
-  stream.addEventListener('snapshot', (event) => {
-    const incoming = JSON.parse(event.data);
-    if (reloadIfOutdated(incoming.version)) return;
-    snapshot = { ...incoming, features: incoming.features ?? {} };
-    clockOffset = snapshot.now - Date.now();
-    lastContactAt = Date.now();
-    setOnline(true);
-    render();
-    tick();
-    detail.onSnapshot(snapshot);
-    openFromHash();
-  });
-  stream.addEventListener('error', async () => {
-    setOnline(false);
-    if (await accessLoginNeeded()) {
-      stream.close();
-      showAccessLogin();
-      return;
-    }
-    try {
-      await api.get('/api/sessions');
-    } catch (error) {
-      if (error.status === 401) {
-        stream.close();
-        askToken('Token recusado pelo Mac. Confira e cole de novo.');
-      }
-    }
+  clearTimeout(retryTimer);
+  stream?.close();
+  stream = api.openStream({
+    onEvent: (event, data) => { if (event === 'snapshot') onSnapshot(data); },
+    onError: onStreamError,
   });
 }
 

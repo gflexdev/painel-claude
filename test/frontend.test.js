@@ -72,3 +72,13 @@ test('entrada do Access vencida: só o redirecionamento opaco conta, não a falt
   assert.equal(isAccessLogin({ type: 'basic', status: 401 }), false);
   assert.equal(isAccessLogin(undefined), false);
 });
+
+test('parser de SSE: junta pedaços, ignora comentários (ping) e entrega evento e dados', async () => {
+  const { createSseParser } = await import('../public/api.js');
+  const got = [];
+  const feed = createSseParser((event, data) => got.push([event, data]));
+  feed('event: snapshot\ndata: {"a":');
+  feed('1}\n\n: ping\n\n');
+  feed('data: linha 1\r\ndata: linha 2\r\n\r\n');
+  assert.deepEqual(got, [['snapshot', '{"a":1}'], ['message', 'linha 1\nlinha 2']]);
+});

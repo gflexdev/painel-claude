@@ -66,13 +66,19 @@ export function createAccessVerifier({ team, aud, fetchCerts = fetchCertsJson, n
     if (!pending) {
       fetchedAt = now();
       pending = fetchCerts(certsUrl)
-        .then((json) => { keys = keysFrom(json); })
+        .then((json) => {
+          // Lista vazia (resposta estranha da Cloudflare): fica com as chaves de antes em vez de recusar todo mundo.
+          const next = keysFrom(json);
+          if (next.size) keys = next;
+        })
         .finally(() => { pending = null; });
     }
     return pending;
   }
 
   async function keyFor(kid) {
+    // Uma busca em andamento (a primeira, ao abrir o painel com vários pedidos juntos) vale para todos.
+    if (pending) await pending.catch(() => {});
     const stale = now() - fetchedAt > CERTS_MAX_AGE_MS;
     const canRefetch = now() - fetchedAt >= REFETCH_MIN_MS;
     if (stale || (!keys.has(kid) && canRefetch)) await refresh();

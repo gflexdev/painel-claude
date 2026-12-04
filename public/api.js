@@ -29,6 +29,35 @@ export async function accessLoginNeeded() {
   }
 }
 
+/** Parser de Server-Sent Events: alimente com pedaços de texto; chama onEvent(nome, dados) a cada linha vazia. */
+export function createSseParser(onEvent) {
+  let pending = '';
+  let event = '';
+  let data = [];
+  const line = (text) => {
+    if (text === '') {
+      if (data.length) onEvent(event || 'message', data.join('\n'));
+      event = '';
+      data = [];
+      return;
+    }
+    if (text.startsWith(':')) return;
+    const colon = text.indexOf(':');
+    const field = colon < 0 ? text : text.slice(0, colon);
+    const value = colon < 0 ? '' : text.slice(colon + 1).replace(/^ /, '');
+    if (field === 'event') event = value;
+    else if (field === 'data') data.push(value);
+  };
+  return (chunk) => {
+    pending += chunk;
+    let at;
+    while ((at = pending.indexOf('\n')) >= 0) {
+      line(pending.slice(0, at).replace(/\r$/, ''));
+      pending = pending.slice(at + 1);
+    }
+  };
+}
+
 export function createApi(getToken) {
   const request = async (path, options = {}) => {
     const response = await fetch(path, {
@@ -45,6 +74,29 @@ export function createApi(getToken) {
   return {
     get: (path) => request(path),
     post: (path, payload) => request(path, { method: 'POST', body: JSON.stringify(payload ?? {}) }),
-    streamUrl: () => `/api/stream?t=${encodeURIComponent(getToken())}`,
+    /**
+     * SSE de /api/stream por fetch, com o token no cabeçalho (o EventSource só o levaria na URL, e a URL passa pela
+     * Cloudflare). Não reconecta sozinho: onError recebe o erro (com `status` se veio resposta) e quem chama decide.
+     */
+    openStream({ onEvent, onError }) {
+      const controller = new AbortController();
+      (async () => {
+        const response = await fetch('/api/stream', {
+          headers: { Authorization: `Bearer ${getToken()}`, Accept: 'text/event-stream' },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!response.ok || !response.body) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+        const feed = createSseParser(onEvent);
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          feed(value);
+        }
+        throw new Error('o Mac fechou a conexão');
+      })().catch((error) => { if (!controller.signal.aborted) onError(error); });
+      return { close: () => controller.abort() };
+    },
   };
 }

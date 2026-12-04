@@ -129,3 +129,28 @@ test('sem equipe ou sem aud não cria o conferente', async () => {
   assert.throws(() => createAccessVerifier({ team: TEAM, aud: '' }), /aud/);
   assert.throws(() => createAccessVerifier({ team: 'https://x/y', aud: AUD }), /equipe/);
 });
+
+test('resposta de chaves vazia não apaga as que já estavam no cache', async () => {
+  const key = keyPair('k1');
+  const { verifier, rotate, advance } = await verifierWith([key]);
+  assert.equal((await verifier.verify(jwt(key))).ok, true);
+  rotate([]);
+  advance(7 * 60 * 60_000);
+  assert.equal((await verifier.verify(jwt(key, { exp: (1_800_000_000_000 + 8 * 60 * 60_000) / 1000 }))).ok, true);
+});
+
+test('pedidos ao mesmo tempo esperam a primeira busca das chaves (sem 403 ao abrir o painel)', async () => {
+  const { createAccessVerifier } = await import('../src/access.js');
+  const key = keyPair('k1');
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let fetches = 0;
+  const verifier = createAccessVerifier({
+    team: TEAM, aud: AUD, now: () => NOW,
+    fetchCerts: async () => { fetches += 1; await gate; return { keys: [key.jwk] }; },
+  });
+  const all = Promise.all([verifier.verify(jwt(key)), verifier.verify(jwt(key)), verifier.verify(jwt(key))]);
+  release();
+  assert.deepEqual((await all).map((r) => r.ok), [true, true, true]);
+  assert.equal(fetches, 1);
+});
