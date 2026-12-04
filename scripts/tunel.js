@@ -41,12 +41,14 @@ export function checkTunnelSettings({ host, team, aud, name, port = DEFAULT_TUNN
   return { host, team, aud, name, port: numeric };
 }
 
+const xmlEscape = (text) => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
 /** Config do cloudflared: só o Endereço do painel vai para a porta do túnel; qualquer outro host dá 404. */
 export function cloudflaredConfig({ tunnelId, credentialsFile, host, port }) {
   return [
     '# Gerado por scripts/tunel.js (painel-claude). Rode de novo o "ligar" em vez de editar à mão.',
     `tunnel: ${tunnelId}`,
-    `credentials-file: ${credentialsFile}`,
+    `credentials-file: ${JSON.stringify(credentialsFile)}`,
     'ingress:',
     `  - hostname: ${host}`,
     `    service: http://127.0.0.1:${port}`,
@@ -64,12 +66,12 @@ export function tunnelPlistXml({ cloudflaredPath, configFile, name, logDir }) {
   <key>Label</key><string>${TUNNEL_LABEL}</string>
   <key>ProgramArguments</key>
   <array>
-${args.map((arg) => `    <string>${arg}</string>`).join('\n')}
+${args.map((arg) => `    <string>${xmlEscape(arg)}</string>`).join('\n')}
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>${join(logDir, 'tunel.log')}</string>
-  <key>StandardErrorPath</key><string>${join(logDir, 'tunel.log')}</string>
+  <key>StandardOutPath</key><string>${xmlEscape(join(logDir, 'tunel.log'))}</string>
+  <key>StandardErrorPath</key><string>${xmlEscape(join(logDir, 'tunel.log'))}</string>
 </dict>
 </plist>
 `;

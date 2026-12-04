@@ -51,7 +51,7 @@ test('hooks, uso e permissão do Mac nunca valem pelo túnel, mesmo com JWT', as
     verifier: { verify: async () => ({ ok: true, claims: {} }) },
     route: async () => { routed += 1; },
   });
-  for (const url of ['/hook', '/usage', '/permission', '/hook?x=1']) {
+  for (const url of ['/hook', '/usage', '/permission', '/hook?x=1', '/./hook', '/x/../permission', '//usage', '/hook#x']) {
     const res = fakeRes();
     await entry.handle({ ...fakeReq({ 'cf-access-jwt-assertion': 'bom' }, url), method: 'POST' }, res);
     assert.equal(res.status, 403, url);

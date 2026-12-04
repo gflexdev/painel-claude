@@ -4,6 +4,9 @@
 // é conferido; sem ele, 403.
 import { sendJson } from './http.js';
 
+/** O mesmo caminho que o roteador do servidor enxerga (com `.` e `..` resolvidos, sem query nem #). */
+export const pathOf = (rawUrl) => new URL(String(rawUrl ?? '/').replace(/^\/{2,}/, '/'), 'http://painel.local').pathname;
+
 /** Rotas que só o próprio Mac usa (hooks e status line). */
 const MAC_ONLY = new Set(['/hook', '/usage', '/permission']);
 
@@ -27,7 +30,7 @@ export function createTunnelEntry({ verifier, route, log = () => {} }) {
         log(`túnel recusou ${req.method} ${String(req.url ?? '').split('?')[0]}: ${result.reason}`);
         return sendJson(res, 403, { success: false, error: 'pedido sem o carimbo do Access' });
       }
-      const pathname = String(req.url ?? '/').split('?')[0].replace(/^\/{2,}/, '/');
+      const pathname = pathOf(req.url);
       if (MAC_ONLY.has(pathname)) {
         req.resume();
         return sendJson(res, 403, { success: false, error: 'só aceita isso do próprio Mac' });

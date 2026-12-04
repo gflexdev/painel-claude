@@ -170,7 +170,9 @@ const tunnel = setupTunnel(config.tunnel);
 const isLoopback = (req) => !tunnel?.entry.isTunnel(req) && isLocalHook(req.socket.remoteAddress ?? '', req.headers);
 
 /** Token das Telas: GET aceita o token na URL (EventSource não manda cabeçalho); ações só pelo cabeçalho. */
-const hasToken = createScreenTokenCheck(config.token);
+const checkScreenToken = createScreenTokenCheck(config.token);
+/** Pelo Túnel, o token só vale no cabeçalho: a URL (com ?t=) passa pela Cloudflare. */
+const hasToken = (req, url, opts = {}) => checkScreenToken(req, url, { ...opts, headerOnly: opts.headerOnly || Boolean(tunnel?.entry.isTunnel(req)) });
 /** Relógio (ADR 0002): token próprio, que só vale na lista dele. Gerar ou revogar: `node scripts/relogio.js`. */
 const watchToken = () => config.watch?.token ?? null;
 const watchRoutes = createWatchRoutes({ store, watchToken, hasScreenToken: hasToken });
