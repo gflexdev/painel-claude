@@ -104,7 +104,8 @@ main { padding: clamp(14px, 2vw, 24px); }
 }
 
 .tile {
-  --c: var(--ended);
+  /* --sit e --sit-texto: a cor da Situação, posta pelo módulo de aparência (tiles.js). */
+  --c: var(--sit, var(--ended));
   position: relative;
   display: grid;
   grid-template-columns: 56px 1fr;
@@ -142,29 +143,21 @@ main { padding: clamp(14px, 2vw, 24px); }
 .tile:active { transform: scale(0.97); }
 .tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
-.tile[data-status='working'] { --c: var(--working); }
-.tile[data-status='waiting'] { --c: var(--waiting); border-color: transparent; }
-.tile[data-status='waiting']::after { animation: pulse 1.4s ease-in-out infinite; }
-.tile[data-status='idle'] { --c: var(--idle); }
-.tile[data-status='error'] { --c: var(--error); }
+.tile[data-situacao='esperando'] { border-color: transparent; }
+.tile[data-situacao='esperando']::after { animation: pulse 1.4s ease-in-out infinite; }
 .tile[data-status='ended'] { opacity: 0.45; }
 .tile[data-stale] { --c: var(--ink-dim); }
 
-.bot { grid-row: 1 / span 3; width: 56px; color: var(--c); }
-.bot svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; overflow: visible; }
-.bot .eye, .detail-bot .eye { fill: var(--tile); }
-.bot .acc, .detail-bot .acc { color: var(--ink-dim); }
-.tile[data-status='working'] .acc-think { animation: blink 1.2s steps(2) infinite; }
-.tile[data-unseen] .acc-done { color: var(--unseen); }
+.bot { grid-row: 1 / span 3; width: 56px; padding: 5px; }
 
 /* terminou e você ainda não viu: listras que andam até você abrir */
-.tile[data-unseen] { --c: var(--unseen); border-color: color-mix(in srgb, var(--unseen) 45%, var(--line)); }
+.tile[data-unseen] { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
 .tile[data-unseen] .status-line::before {
   content: '';
   position: absolute;
   inset: auto 0 0 -20px;
   height: 3px;
-  background: repeating-linear-gradient(90deg, var(--unseen) 0 10px, transparent 10px 20px);
+  background: repeating-linear-gradient(90deg, var(--c) 0 10px, transparent 10px 20px);
   animation: slide 1.2s linear infinite;
 }
 .tile[data-unseen] .status-line { position: static; }
@@ -179,9 +172,6 @@ main { padding: clamp(14px, 2vw, 24px); }
   font-size: 13px;
 }
 .offline::before { content: '● '; color: var(--waiting); animation: blink 1s steps(2) infinite; }
-.tile[data-status='working'] .bot svg { animation: bob 0.9s steps(2) infinite; }
-.tile[data-status='working'] .bot .eye { animation: blink 2.6s steps(1) infinite; }
-.tile[data-status='waiting'] .bot svg { animation: nudge 1.4s var(--ease-out) infinite; }
 
 .name {
   margin: 0;
@@ -206,7 +196,7 @@ main { padding: clamp(14px, 2vw, 24px); }
   gap: 8px;
   font-size: 12px;
 }
-.status-word { color: var(--c); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
+.status-word { color: var(--sit-texto, var(--c)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
 .elapsed { color: var(--ink-dim); white-space: nowrap; }
 .detail-line {
   grid-column: 1 / -1;
@@ -268,9 +258,8 @@ main { padding: clamp(14px, 2vw, 24px); }
 .detail::backdrop { background: rgba(5, 6, 8, 0.72); }
 .detail article { display: flex; flex-direction: column; min-height: 100%; padding: 18px 20px 0; }
 .detail-head { display: flex; align-items: center; gap: 16px; }
-.detail-bot { width: 64px; flex: none; color: var(--c); }
-.detail-bot svg { display: block; width: 100%; shape-rendering: crispEdges; }
-.detail-bot .eye { fill: var(--tile); }
+.detail-bot { flex: none; padding: 5px; }
+.detail-bot .astro { --astro: 64px; }
 .detail-title { flex: 1; min-width: 0; }
 .detail-title h2 { margin: 0; font: 700 22px/1.15 var(--font-display); }
 .detail-meta { margin: 6px 0 0; font-size: 12px; color: var(--ink-faint); word-break: break-all; }

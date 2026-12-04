@@ -8,7 +8,7 @@
   border-bottom: 1px solid var(--line);
   background: #15171c;
 }
-.detail .detail-bot { width: 44px; }
+.detail .detail-bot .astro { --astro: 52px; }
 .detail .detail-title h2 { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; }
 .detail .detail-meta { margin-top: 4px; word-break: normal; overflow-wrap: anywhere; }
 .detail .close { flex: none; align-self: flex-start; width: 40px; height: 40px; border-radius: 11px; font-size: 16px; }

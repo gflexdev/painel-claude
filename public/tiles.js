@@ -1,8 +1,10 @@
-// O quadrado de uma sessão (tile): personagem, nome, projeto, o que está fazendo, situação e tempo.
+// O quadrado de uma sessão (tile): o Clawd de estrelas, nome, projeto, o que está fazendo, situação e tempo.
+// A atividade (editando, na web…) é texto na linha da situação, não um desenho ao lado do Clawd.
 // Também a forma dele numa família (proposta 3): solto, família fechada (cartas e barrinhas) ou membro da aberta.
-import { agentSvg } from './agents.js';
+import { aparenciaDe } from './aparencia.js';
+import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { fillStrip, stripLabel, subagentChips } from './family-view.js';
-import { ACTIVITY_WORD, STATUS_WORD, accessoryOf, el, elapsed, tokens } from './format.js';
+import { ACTIVITY_WORD, STATUS_WORD, el, elapsed, tokens } from './format.js';
 
 /** Marca de Sessão vigiada no tile (o texto para leitor de tela vai no aria-label do tile). */
 const watchedMark = () => {
@@ -23,9 +25,9 @@ export function statusWord(session) {
 }
 
 /**
- * @param {{ agentStyle: () => string, serverNow: () => number, onClick: (tile: object) => void }} options
+ * @param {{ serverNow: () => number, onClick: (tile: object) => void }} options
  */
-export function createTiles({ agentStyle, serverNow, onClick }) {
+export function createTiles({ serverNow, onClick }) {
   const tiles = new Map();
 
   function createTile(session) {
@@ -45,20 +47,23 @@ export function createTiles({ agentStyle, serverNow, onClick }) {
     statusLine.append(word, time);
     button.append(bot, lineage, name, project, detailLine, agents, strip, statusLine, badge);
     const tile = {
-      id: session.id, session, button, bot, lineage, name, project, detail: detailLine, agents, strip, badge, word, time, botKey: '', closedFamily: false,
+      id: session.id, session, button, bot, lineage, name, project, detail: detailLine, agents, strip, badge, word, time, astro: null, closedFamily: false,
     };
     button.addEventListener('click', () => onClick(tile));
     return tile;
   }
 
   function updateTile(tile, session) {
-    const accessory = accessoryOf(session);
-    const style = agentStyle();
-    const botKey = `${style}|${session.name}|${session.project}|${accessory}`;
-    if (tile.botKey !== botKey) {
-      tile.bot.replaceChildren(agentSvg(style, { id: session.id, name: session.name, project: session.project, accessory }));
-      tile.botKey = botKey;
+    const aparencia = aparenciaDe(session);
+    if (tile.astro) pintarAstro(tile.astro, aparencia);
+    else {
+      tile.astro = astroDe(aparencia);
+      tile.bot.replaceChildren(tile.astro);
     }
+    // A cor da Situação vem do módulo de aparência; o CSS do quadrado só a usa.
+    tile.button.style.setProperty('--sit', aparencia.cor);
+    tile.button.style.setProperty('--sit-texto', aparencia.corTexto);
+    tile.button.dataset.situacao = aparencia.situacao;
     tile.session = session;
     tile.button.dataset.status = session.status;
     tile.button.toggleAttribute('data-stale', session.stale);
@@ -144,8 +149,6 @@ export function createTiles({ agentStyle, serverNow, onClick }) {
       });
     },
     forEach: (fn) => tiles.forEach(fn),
-    /** O estilo do personagem mudou: redesenha todos na próxima vez. */
-    resetFaces: () => tiles.forEach((tile) => { tile.botKey = ''; }),
     /** Marca o tile da sessão aberta no painel lateral. */
     select: (id) => tiles.forEach((tile, tileId) => tile.button.toggleAttribute('data-selected', tileId === id)),
   };

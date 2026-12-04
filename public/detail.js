@@ -1,8 +1,9 @@
 // Detalhe de uma sessão: resumo, números, o cartão de pedido (permissão, plano ou pergunta), as ações e a
 // mensagem para a sessão. Em tela larga (≥ 900 px) abre como painel lateral, com a grade visível ao lado;
 // no celular, como folha de baixo.
-import { agentSvg } from './agents.js';
-import { ACTIVITY_WORD, STATUS_WORD, accessoryOf, el, elapsed, placeOf, tokens } from './format.js';
+import { aparenciaDe } from './aparencia.js';
+import { astroDe, pintarAstro } from './clawd-estrelas.js';
+import { ACTIVITY_WORD, STATUS_WORD, el, elapsed, placeOf, tokens } from './format.js';
 import { renderMarkdown } from './markdown.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
@@ -20,11 +21,11 @@ const $ = (id) => document.getElementById(id);
 const WIDE = '(min-width: 900px)';
 
 /**
- * @param {object} options api, serverNow, agentStyle, sessions (lista do snapshot), features (Ajustes do snapshot),
+ * @param {object} options api, serverNow, sessions (lista do snapshot), features (Ajustes do snapshot),
  *   launcher (janela "Nova sessão") e onOpenChange(id | null), avisado quando abre ou fecha.
  */
 export function createDetail({
-  api, serverNow, agentStyle = () => 'robo', sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},
+  api, serverNow, sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},
 }) {
   const dialog = $('detail');
   setupSheetResize($('detail-resize'));
@@ -55,9 +56,18 @@ export function createDetail({
     return `${word}${doing} ${since === 'agora' ? 'agora' : `há ${since}`} — ${data.detail}`;
   };
 
+  /** O Clawd de estrelas no topo: desenhado uma vez, depois só muda de Situação. */
+  function paintClawd(aparencia) {
+    const slot = $('detail-bot');
+    const astro = slot.querySelector('.astro');
+    if (astro) pintarAstro(astro, aparencia);
+    else slot.replaceChildren(astroDe(aparencia));
+    dialog.style.setProperty('--sit', aparencia.cor);
+  }
+
   function fillHeader(data) {
     dialog.dataset.status = data.status;
-    $('detail-bot').replaceChildren(agentSvg(agentStyle(), { id: data.id, name: data.name, project: data.project, accessory: accessoryOf(data) }));
+    paintClawd(aparenciaDe(data));
     $('detail-name').textContent = data.name;
     const meta = $('detail-meta');
     meta.textContent = [data.machine, data.watched ? '◉ vigiada' : '', data.scheduled ? '⏱ tarefa agendada' : '',
