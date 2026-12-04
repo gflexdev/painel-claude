@@ -146,6 +146,8 @@ const remoteRoutes = createRemoteRoutes({
   gate: remoteGate,
   store,
   permissions,
+  // Pelo Túnel, o JWT do Access (a Chave de aparelho da máquina) já foi conferido: vale o token da máquina.
+  isTunnel: (req) => Boolean(tunnel?.entry.isTunnel(req)),
   log: (line) => process.stderr.write(`[painel] ${new Date().toISOString()} ${line}\n`),
 });
 

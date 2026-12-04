@@ -23,10 +23,10 @@ function run(script, input, env) {
   });
 }
 
-/** Pasta de configuração como a da VPS, apontando para `url`. */
-function confDir(url) {
+/** Pasta de configuração como a da VPS, apontando para `url`. `extra` = linhas a mais no remoto.conf. */
+function confDir(url, extra = '') {
   const dir = mkdtempSync(join(tmpdir(), 'painel-hooks-'));
-  writeFileSync(join(dir, 'remoto.conf'), `PAINEL_URL=${url}\n`);
+  writeFileSync(join(dir, 'remoto.conf'), `PAINEL_URL=${url}\n${extra}`);
   writeFileSync(join(dir, 'remoto.header'), `Authorization: Bearer ${TOKEN}\n`);
   return dir;
 }
@@ -130,6 +130,43 @@ test('permissao.sh só repassa a resposta 200; erro do painel não vira saída',
   assert.equal(denied.stdout, '');
 });
 
+test('permissao.sh em fatias (pelo Túnel): registra, pergunta até a decisão e repassa só a saída do hook', async (t) => {
+  const decision = '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}';
+  let polls = 0;
+  const painel = await fakePainel(({ path }) => {
+    if (path === '/remote/permission/start') return [200, '{"success":true,"data":{"id":"abcdefghijklmnopqrstuvwx"}}'];
+    if (path.startsWith('/remote/permission/abcdefghijklmnopqrstuvwx?wait=')) {
+      polls += 1;
+      return polls < 3 ? [204, ''] : [200, decision];
+    }
+    return [404, '{}'];
+  });
+  const dir = confDir(painel.url, 'PAINEL_PERMISSAO=fatias\n');
+  t.after(() => { painel.close(); rmSync(dir, { recursive: true, force: true }); });
+  const result = await run('permissao.sh', '{"session_id":"s1","hook_event_name":"PermissionRequest"}', { PAINEL_REMOTO_DIR: dir });
+  assert.equal(result.code, 0);
+  assert.equal(result.stdout, decision);
+  assert.equal(polls, 3);
+  assert.equal(painel.requests[0].headers.authorization, `Bearer ${TOKEN}`);
+  assert.equal(painel.requests[0].body, '{"session_id":"s1","hook_event_name":"PermissionRequest"}');
+  assert.ok(painel.requests.slice(1).every((r) => r.headers.authorization === `Bearer ${TOKEN}`));
+});
+
+test('permissao.sh em fatias: sem decisão (410) ou painel fora do ar, sai com 0 e sem saída', async (t) => {
+  const gone = await fakePainel(({ path }) => (path === '/remote/permission/start'
+    ? [200, '{"success":true,"data":{"id":"abcdefghijklmnopqrstuvwx"}}']
+    : [410, '{"success":false}']));
+  const goneDir = confDir(gone.url, 'PAINEL_PERMISSAO=fatias\n');
+  const downDir = confDir('http://127.0.0.1:9', 'PAINEL_PERMISSAO=fatias\n');
+  t.after(() => { gone.close(); rmSync(goneDir, { recursive: true, force: true }); rmSync(downDir, { recursive: true, force: true }); });
+  const input = '{"session_id":"s1","hook_event_name":"PermissionRequest"}';
+  const a = await run('permissao.sh', input, { PAINEL_REMOTO_DIR: goneDir });
+  assert.deepEqual([a.code, a.stdout], [0, '']);
+  const b = await run('permissao.sh', input, { PAINEL_REMOTO_DIR: downDir });
+  assert.deepEqual([b.code, b.stdout], [0, '']);
+  assert.ok(b.ms < 4000, `desistiu em ${b.ms} ms`);
+});
+
 const other = { hooks: [{ type: 'command', command: 'bash "$HOME/.claude/hooks/outro.sh"' }] };
 
 test('instalação na VPS usa os caminhos de lá e mantém os hooks existentes', () => {
@@ -149,4 +186,17 @@ test('desinstalar na VPS tira só os hooks remotos do painel', () => {
   assert.deepEqual(withoutRemoteHooks(installed).hooks, { SessionStart: [other] });
   const withMac = withPainelHooks({});
   assert.deepEqual(withoutRemoteHooks(withMac), withMac, 'não mexe nos hooks do Mac');
+});
+
+test('acesso da VPS: pelo Túnel leva o Endereço, a Chave do Access e o modo em fatias; sem ele, a tailnet', async () => {
+  const { remoteAccess } = await import('../scripts/vps.js');
+  const tunnel = remoteAccess({ token: 'tok', tunnelHost: 'painel.gflex.dev', key: { id: 'abc.access', secret: 's' }, macIp: null, port: 7777 });
+  assert.equal(tunnel.url, 'https://painel.gflex.dev');
+  assert.equal(tunnel.conf, 'PAINEL_URL=https://painel.gflex.dev\nPAINEL_PERMISSAO=fatias\n');
+  assert.equal(tunnel.header, 'Authorization: Bearer tok\nCF-Access-Client-Id: abc.access\nCF-Access-Client-Secret: s\n');
+  const tailnet = remoteAccess({ token: 'tok', tunnelHost: '', key: null, macIp: '100.64.0.2', port: 7777 });
+  assert.equal(tailnet.conf, 'PAINEL_URL=http://100.64.0.2:7777\n');
+  assert.equal(tailnet.header, 'Authorization: Bearer tok\n');
+  assert.throws(() => remoteAccess({ token: 'tok', tunnelHost: '', key: null, macIp: null, port: 7777 }), /tailnet/);
+  assert.throws(() => remoteAccess({ token: 'tok', tunnelHost: 'painel.gflex.dev', key: { id: 'a\nX: 1', secret: 's' }, macIp: null, port: 7777 }), /Chave/);
 });

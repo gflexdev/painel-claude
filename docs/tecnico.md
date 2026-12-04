@@ -276,26 +276,35 @@ proíbem coletar ou intermediar as credenciais da assinatura (code.claude.com/do
 
 ## Sessões de outra máquina (VPS)
 
-Os hooks de lá **empurram** os eventos para o Mac pela tailnet (`http://<IP do Mac na tailnet>:7777/remote/*`).
-O estado, a espera de permissão e a API já estão no Mac. Do lado de lá bastam `sh`, `curl` e `jq`, sem serviço
-novo nem porta aberta.
+Os hooks de lá **empurram** os eventos para o Mac. Com o túnel da Cloudflare ligado e a Chave de aparelho da máquina
+guardada (`scripts/chave-aparelho.sh vps-dev`), vão ao Endereço do painel (`https://painel.gflex.dev/remote/*`,
+[ADR 0003](adr/0003-acesso-de-fora-pelo-tunel-da-cloudflare.md)). Sem isso, vão pela tailnet
+(`http://<IP do Mac na tailnet>:7777/remote/*`). O estado, a espera de permissão e a API já estão no Mac. Do lado
+de lá bastam `sh`, `curl` e `jq`, sem serviço novo nem porta aberta.
 
 O transcript fica na VPS. Quando o painel quer o resumo, o hook manda em segundo plano o fim do arquivo (768 KB),
 e o Mac interpreta.
 
 Segurança da entrada `/remote/*`:
 
-- só aceita conexão **direta** de um IP da tailnet (100.64.0.0/10 ou fd7a:115c:a1e0::/48). O que chega pelo
-  `tailscale serve` é recusado (403);
+- pela tailnet, só aceita conexão **direta** de um IP da tailnet (100.64.0.0/10 ou fd7a:115c:a1e0::/48). O que
+  chega pelo `tailscale serve` é recusado (403);
+- pelo Túnel, só depois de o Access aceitar a Chave de aparelho da máquina e de o painel conferir o JWT dele na
+  porta do túnel; aí não há IP para prender;
 - pede o **token da máquina**, separado do token das telas e comparado em tempo constante (401 se errar);
-- prende o token ao IP da máquina na tailnet: o token vindo de outro aparelho dá 403;
+- pela tailnet, prende o token ao IP da máquina: o token vindo de outro aparelho dá 403;
 - a origem sai do token, não do evento. Uma máquina não mexe em sessão do Mac nem de outra máquina (409);
 - limita o corpo: 4 MB por evento e 1 MB de transcript (413 acima disso).
 
-O hook de lá nunca segura o Claude. O de evento usa `--connect-timeout 1 -m 1` e sai sempre com 0. O de
-permissão segue a mesma regra do Mac: vale quem responder primeiro. Sem o Mac, ele desiste em ~1 s.
+O hook de lá nunca segura o Claude. O de evento usa `--connect-timeout 1 -m 1` (2 s pelo Túnel, por causa do TLS)
+e sai sempre com 0. O de permissão segue a mesma regra do Mac: vale quem responder primeiro. Sem o Mac, ele desiste
+logo. Pelo Túnel (`PAINEL_PERMISSAO=fatias` no `remoto.conf`), ele não segura uma conexão por até 590 s, porque a
+Cloudflare corta uma resposta que fica ~125 s sem dado: registra o pedido em `POST /remote/permission/start` e
+pergunta em `GET /remote/permission/:id?wait=55` (200 = a saída do hook, 204 = ainda esperando, 410 = acabou sem
+decisão). Se a máquina para de perguntar por 90 s (o diálogo de lá foi respondido), o pedido sai da tela.
 
-Instalar, do Mac (precisa de um alias SSH, aqui `vps-dev`, no `~/.ssh/config`, e da máquina na mesma tailnet):
+Instalar, do Mac (precisa de um alias SSH, aqui `vps-dev`, no `~/.ssh/config`, e do túnel com a Chave da máquina
+ou da máquina na mesma tailnet):
 
 ```bash
 npm run install-vps -- vps-dev --nome vps-dev

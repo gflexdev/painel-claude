@@ -48,6 +48,14 @@ test('origem errada: fora da tailnet, por proxy ou de outro IP da máquina presa
   assert.equal(gate.check('100.64.10.110', bearer(TOKEN)).status, 403, 'token da vps vindo de outro aparelho');
 });
 
+test('pelo Túnel (Access já conferido), vale o token da máquina sem exigir a tailnet nem o IP preso', () => {
+  const gate = createRemoteGate(remotes);
+  const viaTunnel = { viaTunnel: true };
+  assert.deepEqual(gate.check('127.0.0.1', { ...bearer(TOKEN), 'cf-ray': 'x', 'x-forwarded-for': '1.2.3.4' }, viaTunnel), { status: 200, machine: 'vps-dev' });
+  assert.equal(gate.check('127.0.0.1', bearer('x'.repeat(39)), viaTunnel).status, 401);
+  assert.equal(gate.check('127.0.0.1', bearer(TOKEN)).status, 403, 'sem o Túnel, loopback continua recusado');
+});
+
 test('máquina com token curto ou nome inválido é ignorada', () => {
   const gate = createRemoteGate({ curta: { token: 'abc' }, 'Nome Ruim': { token: TOKEN } });
   assert.deepEqual(gate.names, []);
@@ -71,13 +79,13 @@ test('summarizeTranscript tira meta e resumo do fim do arquivo', () => {
 });
 
 /** Servidor de teste com as rotas remotas; `from` faz de conta que o pedido veio daquele IP. */
-async function startRemote({ from = VPS_IP, limits } = {}) {
+async function startRemote({ from = VPS_IP, limits, poll } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'painel-remoto-'));
   const store = createStore({ stateFile: join(dir, 'state.json'), eventsLog: join(dir, 'e.log'), debug: false, onError: () => {} });
   const permissions = createPermissions({ timeoutMs: 5000, onChange: () => {} });
   const real = createRemoteGate(remotes);
   const gate = { check: (_addr, headers) => real.check(from, headers) };
-  const routes = createRemoteRoutes({ gate, store, permissions, ...(limits && { limits }) });
+  const routes = createRemoteRoutes({ gate, store, permissions, ...(limits && { limits }), ...(poll && { poll }) });
   const server = createServer((req, res) => {
     routes.handle(req, res, new URL(req.url, 'http://x').pathname)
       .then((handled) => { if (!handled) sendJson(res, 404, {}); })
@@ -90,12 +98,13 @@ async function startRemote({ from = VPS_IP, limits } = {}) {
     headers: { 'content-type': 'application/json', ...headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
+  const get = (path, headers = bearer(TOKEN)) => fetch(`${base}${path}`, { headers });
   const close = () => {
     server.closeAllConnections();
     server.close();
     rmSync(dir, { recursive: true, force: true });
   };
-  return { store, permissions, post, close };
+  return { store, permissions, post, get, routes, close };
 }
 
 const event = (hook_event_name, extra = {}) => ({
@@ -206,4 +215,59 @@ test('permissão da VPS espera a decisão do painel e devolve a saída do hook',
   const res = await answer;
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
+});
+
+const permissionEvent = () => event('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'touch /tmp/x' } });
+
+test('permissão em fatias: start devolve um id na hora; a fatia espera e devolve 204, depois a saída do hook', async (t) => {
+  const remote = await startRemote({ poll: { maxWaitMs: 200 } });
+  t.after(remote.close);
+  const start = await remote.post('/remote/permission/start', permissionEvent());
+  assert.equal(start.status, 200);
+  const { data: { id } } = await start.json();
+  assert.match(id, /^[\w-]{16,}$/);
+  assert.equal(remote.permissions.forSession('vps-s1').length, 1);
+
+  const started = Date.now();
+  const waiting = await remote.get(`/remote/permission/${id}?wait=55`);
+  assert.equal(waiting.status, 204);
+  assert.ok(Date.now() - started >= 150, 'a fatia espera até o máximo do servidor (aqui 200 ms), não os 55 s pedidos');
+
+  const slice = remote.get(`/remote/permission/${id}?wait=55`);
+  setTimeout(() => remote.permissions.decide(remote.permissions.forSession('vps-s1')[0].id, 'deny'), 30);
+  const decided = await slice;
+  assert.equal(decided.status, 200);
+  assert.deepEqual(await decided.json(), {
+    hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: 'Negado pelo painel de bancada.' } },
+  });
+  assert.equal((await remote.get(`/remote/permission/${id}?wait=1`)).status, 410, 'decidido uma vez só');
+});
+
+test('permissão em fatias: decisão que chegou entre duas fatias não se perde', async (t) => {
+  const remote = await startRemote({ poll: { maxWaitMs: 100 } });
+  t.after(remote.close);
+  const { data: { id } } = await (await remote.post('/remote/permission/start', permissionEvent())).json();
+  remote.permissions.decide(remote.permissions.forSession('vps-s1')[0].id, 'allow');
+  const res = await remote.get(`/remote/permission/${id}?wait=5`);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).hookSpecificOutput.decision.behavior, 'allow');
+});
+
+test('permissão em fatias: id de outra máquina, id inventado ou sem token não servem', async (t) => {
+  const remote = await startRemote({ poll: { maxWaitMs: 50 } });
+  t.after(remote.close);
+  const { data: { id } } = await (await remote.post('/remote/permission/start', permissionEvent())).json();
+  assert.equal((await remote.get(`/remote/permission/${id}?wait=1`, bearer(OTHER_TOKEN))).status, 410);
+  assert.equal((await remote.get('/remote/permission/naoexiste1234567890?wait=1')).status, 410);
+  assert.equal((await remote.get(`/remote/permission/${id}?wait=1`, {})).status, 401);
+  assert.equal(remote.permissions.forSession('vps-s1').length, 1, 'tentativas alheias não derrubam o pedido');
+});
+
+test('permissão em fatias: a VPS parou de perguntar (respondeu no diálogo de lá), o pedido sai da tela', async (t) => {
+  const remote = await startRemote({ poll: { maxWaitMs: 50, abandonAfterMs: 60, sweepMs: 20 } });
+  t.after(remote.close);
+  await remote.post('/remote/permission/start', permissionEvent());
+  assert.equal(remote.permissions.forSession('vps-s1').length, 1);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(remote.permissions.forSession('vps-s1').length, 0);
 });
