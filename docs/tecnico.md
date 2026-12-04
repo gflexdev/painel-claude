@@ -451,16 +451,12 @@ do Clawd de estrelas (`scripts/icones-aviso.js`, com o desenho de `public/clawd-
 node scripts/gerar-icones.js
 ```
 
-## Estilos de personagem
+## O Clawd
 
-`public/bot.js` desenha o robô e `public/agents.js` os outros estilos: Bichinho, Fantasminha, Astronauta e Selo.
-Regras comuns:
-
-- o corpo (forma ou cor) vem do id da sessão;
-- um detalhe tem a cor do projeto (a mesma do chapéu do robô);
-- a situação usa `currentColor`, que o CSS define pela situação do tile.
-
-O estilo escolhido fica no `localStorage` do aparelho (`painel-claude-agente`).
+Toda Sessão aparece com um personagem só, o Clawd de estrelas (ADR 0005), em Quadros, detalhe e Mapa.
+`public/aparencia.js` dá a Situação, a cor e a pose de cada Sessão; `public/clawd-estrelas.js` desenha o Clawd com
+essa aparência. Não há escolha de estilo: os cinco estilos de antes e o seletor saíram no 0.5.0, e o painel apaga do
+aparelho a preferência antiga (`painel-claude-agente`) ao abrir.
 
 ## Quadros, grade e mapa
 

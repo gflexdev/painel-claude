@@ -19,3 +19,13 @@ export function readList(key) {
   const value = readPref(key, []);
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
 }
+
+/** Chaves que nenhuma versão lê mais: o estilo do personagem (saiu no #44, ADR 0005: um Clawd só). */
+const CHAVES_ANTIGAS = Object.freeze(['painel-claude-agente']);
+
+/** Apaga deste aparelho as preferências que saíram; sem armazenamento, não faz nada. */
+export function esquecerPreferenciasAntigas(storage = globalThis.localStorage) {
+  CHAVES_ANTIGAS.forEach((chave) => {
+    try { storage?.removeItem(chave); } catch { /* sem armazenamento: nada a esquecer */ }
+  });
+}
