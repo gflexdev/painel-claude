@@ -44,6 +44,8 @@ constexpr int urgencia(Situacao s) { return static_cast<int>(s); }
 
 /** A Situação da sessão. Um pedido em aberto é sempre esperando você; idle sem ver é terminou. */
 Situacao situacaoDe(const Session& s);
+/** A Situação que a tela pinta (vidro, Clawd): sem sinal (stale) pinta como encerrada; o resto, a própria Situação. */
+Situacao situacaoPintada(const Session& s);
 /** Esperando, erro, terminou ou rodando, e não arquivada (arquivar não muda a Situação). */
 bool emMovimento(const Session& s);
 /** Mais urgente primeiro; o empate mantém a ordem de antes (a do servidor). */

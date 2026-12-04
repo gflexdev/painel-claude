@@ -119,12 +119,13 @@ void GridPage::fill(Tile& t, const GridSpec&, const Session& s, int64_t now) {
   const Situacao sit = situacaoDe(s);
   const bool moves = inMotion(s);
   const bool waiting = sit == Situacao::Esperando && !s.archived;
-  const Vidro vidro = vidroDe(s.stale ? Situacao::Encerrada : sit);
-  if (t.situacao != static_cast<int>(sit) || t.id != s.id) pintarVidro(t.obj, vidro);
-  t.situacao = static_cast<int>(sit);
+  const Situacao pintada = situacaoPintada(s);  // sem sinal muda o vidro sem mudar a Situação
+  const Vidro vidro = vidroDe(pintada);
+  if (t.pintada != static_cast<int>(pintada) || t.id != s.id) pintarVidro(t.obj, vidro);
+  t.pintada = static_cast<int>(pintada);
   if (waiting != t.pulsing) pulseOutline(t.obj, color::kWaiting, waiting);
   t.pulsing = waiting;
-  t.clawd.setSituacao(s.stale ? Situacao::Encerrada : sit, ClawdView::sementeDe(s.id));
+  t.clawd.setSituacao(pintada, ClawdView::sementeDe(s.id));
   setText(t.name, s.name.empty() ? s.id.substr(0, 8) : oneLine(s.name));
   lv_obj_set_style_text_color(t.name, hex(moves ? color::kInk : color::kInkDim), 0);
   setText(t.word, tileWordShort(s));
@@ -140,7 +141,7 @@ void GridPage::clear(Tile& t) {
   if (t.pulsing) pulseOutline(t.obj, color::kWaiting, false);
   t.pulsing = false;
   t.id.clear();
-  t.situacao = -1;
+  t.pintada = -1;
   show(t.obj, false);
 }
 
