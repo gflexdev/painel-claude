@@ -7,23 +7,16 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ensureWatchToken, revokeWatchToken } from '../src/config.js';
+import { ensureWatchToken, loadConfig, revokeWatchToken } from '../src/config.js';
 import { LABEL } from './mac.js';
 import { readDeviceKey } from './chaves.js';
 
-const TAILSCALE_BINS = ['tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'];
 const out = (line = '') => process.stdout.write(`${line}\n`);
 
-/** Endereço do painel na tailnet, o mesmo que o instalador mostra: https://<mac>.<rede>.ts.net */
-export function tailnetUrl() {
-  for (const bin of TAILSCALE_BINS) {
-    try {
-      const status = JSON.parse(execFileSync(bin, ['status', '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
-      const name = String(status.Self?.DNSName ?? '').replace(/\.$/, '');
-      if (name) return `https://${name}`;
-    } catch { /* tenta o próximo */ }
-  }
-  throw new Error('não achei o endereço do Mac na tailnet (`tailscale status --json`); passe --url https://…');
+/** Endereço do painel pelo Túnel (ADR 0004), o mesmo que o instalador mostra: https://<tunnel.host> */
+export function tunnelUrl(config = loadConfig()) {
+  if (config.tunnel?.host) return `https://${config.tunnel.host}`;
+  throw new Error('sem túnel no config.json (node scripts/tunel.js ligar …); passe --url https://…');
 }
 
 /** Só https: o Connect IQ recusa http (erro -1001), também no simulador. */
@@ -38,8 +31,8 @@ const monkeyString = (text) => `"${String(text).replaceAll('\\', '\\\\').replace
 
 /**
  * Fonte Monkey C com as constantes. Fica fora do git (relogio/gerado/).
- * `key` é a Chave de aparelho do relógio no Access (ADR 0003); sem ela, CF_ID e CF_SECRET ficam vazios e o app não
- * manda os cabeçalhos (como pelo Tailscale).
+ * `key` é a Chave de aparelho do relógio no Access (ADR 0004); sem ela, CF_ID e CF_SECRET ficam vazios e o app não
+ * manda os cabeçalhos.
  */
 export function secretsSource({ url, token, key = null }) {
   return [
@@ -92,7 +85,7 @@ function main([command, ...args]) {
     return;
   }
   if (command === 'segredos' && args[0] && !args[0].startsWith('--')) {
-    const url = checkUrl(argAfter(args, '--url') ?? process.env.PAINEL_URL ?? tailnetUrl());
+    const url = checkUrl(argAfter(args, '--url') ?? process.env.PAINEL_URL ?? tunnelUrl());
     const { token, created } = ensureWatchToken();
     if (created) restartPanel();
     mkdirSync(dirname(args[0]), { recursive: true });

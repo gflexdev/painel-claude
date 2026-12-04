@@ -41,7 +41,7 @@ class PainelView extends WatchUi.View {
         }
     }
 
-    // "Mac sem resposta", token recusado, sem tailnet…: o Clawd apagado, o motivo e o que fazer.
+    // "Mac sem resposta", token recusado, sem internet…: o Clawd apagado, o motivo e o que fazer.
     private function desenharEstado(dc as Graphics.Dc, erro as Array<String> or Null, ms as Number) as Void {
         var cx = dc.getWidth() / 2;
         var buscando = erro == null;

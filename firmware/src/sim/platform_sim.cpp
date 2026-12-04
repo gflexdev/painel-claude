@@ -98,9 +98,24 @@ class PosixConn final : public Conn {
   int fd_ = -1;
 };
 
+/** O simulador fala só HTTP com o painel do próprio Mac; o TLS do Túnel é coisa da placa. */
+class NoTlsConn final : public Conn {
+ public:
+  bool open(const std::string&, uint16_t, int, std::string& error) override {
+    error = "o simulador não fala TLS: use PAINEL_HOST=127.0.0.1 (o painel do próprio Mac)";
+    return false;
+  }
+  bool writeAll(const char*, size_t) override { return false; }
+  int read(char*, size_t, int) override { return -1; }
+  void close() override {}
+};
+
 }  // namespace
 
-std::unique_ptr<Conn> makeConn() { return std::make_unique<PosixConn>(); }
+std::unique_ptr<Conn> makeConn(bool tls) {
+  if (tls) return std::make_unique<NoTlsConn>();
+  return std::make_unique<PosixConn>();
+}
 
 int64_t monoMs() {
   using namespace std::chrono;

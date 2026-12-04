@@ -1,4 +1,4 @@
-// Chaves de aparelho (service tokens do Cloudflare Access, ADR 0003), guardadas por scripts/chave-aparelho.sh em
+// Chaves de aparelho (service tokens do Cloudflare Access, ADR 0004), guardadas por scripts/chave-aparelho.sh em
 // ~/.config/painel-claude/chaves/<aparelho>.env. Os valores nunca são impressos.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -49,7 +49,7 @@ O instalador acrescenta em `~/.claude/settings.json`:
   `~/.config/painel-claude/statusline-original.cmd`, e o `desinstalar.sh` devolve a configuração de antes.
 
 `/hook`, `/permission`, `/usage` e `/chat/wait` só aceitam pedidos do próprio Mac (127.0.0.1, sem cabeçalhos de
-proxy). O que chega pelo `tailscale serve` é recusado.
+proxy). O que chega pelo Túnel da Cloudflare é recusado, também na porta dele (`src/tunnel.js`).
 
 ## Aprovar permissão, pergunta e plano
 
@@ -222,7 +222,7 @@ recarrega sozinha, uma vez por versão.
 
 `config.json` ganha `features: { chat, launch, closeRemove, machines }`, todos `false` por padrão. O servidor lê na partida
 e muda só por `POST /api/settings`, que pede o token no cabeçalho **e** que o pedido venha do próprio Mac
-(`isLocalHook`: 127.0.0.1 sem cabeçalhos de proxy). O que chega pelo `tailscale serve` ou pela rede é recusado,
+(`isLocalHook`: 127.0.0.1 sem cabeçalhos de proxy). O que chega pelo Túnel ou pela rede é recusado,
 mesmo com o token. Com o ajuste desligado, a rota dele responde 403 "desligado nos Ajustes" e o botão some.
 
 ## Mensagens para a sessão
@@ -276,26 +276,33 @@ proíbem coletar ou intermediar as credenciais da assinatura (code.claude.com/do
 
 ## Sessões de outra máquina (VPS)
 
-Os hooks de lá **empurram** os eventos para o Mac pela tailnet (`http://<IP do Mac na tailnet>:7777/remote/*`).
-O estado, a espera de permissão e a API já estão no Mac. Do lado de lá bastam `sh`, `curl` e `jq`, sem serviço
-novo nem porta aberta.
+Os hooks de lá **empurram** os eventos para o Mac pelo Túnel da Cloudflare: vão ao Endereço do painel
+(`https://painel.gflex.dev/remote/*`, [ADR 0004](adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md)) com a Chave
+de aparelho da máquina (`scripts/chave-aparelho.sh vps-dev`). O estado, a espera de permissão e a API já estão no Mac.
+Do lado de lá bastam `sh`, `curl` e `jq`, sem serviço novo nem porta aberta.
 
 O transcript fica na VPS. Quando o painel quer o resumo, o hook manda em segundo plano o fim do arquivo (768 KB),
 e o Mac interpreta.
 
 Segurança da entrada `/remote/*`:
 
-- só aceita conexão **direta** de um IP da tailnet (100.64.0.0/10 ou fd7a:115c:a1e0::/48). O que chega pelo
-  `tailscale serve` é recusado (403);
+- só pela porta do Túnel, depois de o Access aceitar a Chave de aparelho da máquina e de o painel conferir o JWT
+  dele; o que chega por outro caminho (LAN, loopback) é recusado (403);
 - pede o **token da máquina**, separado do token das telas e comparado em tempo constante (401 se errar);
-- prende o token ao IP da máquina na tailnet: o token vindo de outro aparelho dá 403;
 - a origem sai do token, não do evento. Uma máquina não mexe em sessão do Mac nem de outra máquina (409);
 - limita o corpo: 4 MB por evento e 1 MB de transcript (413 acima disso).
 
-O hook de lá nunca segura o Claude. O de evento usa `--connect-timeout 1 -m 1` e sai sempre com 0. O de
-permissão segue a mesma regra do Mac: vale quem responder primeiro. Sem o Mac, ele desiste em ~1 s.
+O hook de lá nunca segura o Claude. O de evento só grava o evento numa fila local (`~/.config/painel-claude/fila/`)
+e sai na hora, com 0; o `enviar-fila.sh` manda em segundo plano, um por vez e na ordem (até 2 s cada; pelo Túnel,
+cada envio leva ~0,7 s por causa do TLS). Evento que não foi aceito é descartado. O de permissão esvazia a fila
+antes (até 3 s), para o `PreToolUse` não chegar depois do pedido, e segue a mesma regra do Mac: vale quem responder
+primeiro. Sem o Mac, ele desiste logo. Ele não segura uma conexão por até 590 s, porque a Cloudflare corta uma
+resposta que fica ~125 s sem dado: registra o pedido em `POST /remote/permission/start` e
+pergunta em `GET /remote/permission/:id?wait=55` (200 = a saída do hook, 204 = ainda esperando, 410 = acabou sem
+decisão). Se a máquina para de perguntar por 90 s (o diálogo de lá foi respondido), o pedido sai da tela.
 
-Instalar, do Mac (precisa de um alias SSH, aqui `vps-dev`, no `~/.ssh/config`, e da máquina na mesma tailnet):
+Instalar, do Mac (precisa de um alias SSH, aqui `vps-dev`, no `~/.ssh/config`, do túnel ligado e da Chave da
+máquina):
 
 ```bash
 npm run install-vps -- vps-dev --nome vps-dev
@@ -303,18 +310,15 @@ npm run install-vps -- vps-dev --nome vps-dev
 
 O que muda:
 
-- **no Mac:** `~/.config/painel-claude/config.json` ganha `remotes.<nome>`, com o token e o IP da máquina na
-  tailnet;
-- **na máquina:** os scripts vão para `~/.local/share/painel-claude/hooks/`, e o token vai para
-  `~/.config/painel-claude/` (modo 600). O token passa só pela entrada do ssh, nunca aparece em tela. Os hooks
+- **no Mac:** `~/.config/painel-claude/config.json` ganha `remotes.<nome>`, com o token da máquina;
+- **na máquina:** os scripts vão para `~/.local/share/painel-claude/hooks/`, e o token e a Chave de aparelho vão
+  para `~/.config/painel-claude/` (modo 600). O token passa só pela entrada do ssh, nunca aparece em tela. Os hooks
   entram em `~/.claude/settings.json`, com backup ao lado.
 
 Para desfazer: `npm run uninstall-vps -- vps-dev --nome vps-dev`.
 
 Limites:
 
-- Com VPN corporativa ligada (ex.: Cisco AnyConnect), o Mac às vezes perde as rotas do Tailscale. As sessões
-  remotas param de atualizar até desligar a VPN.
 - O resumo das sessões remotas fica só na memória. Depois de reiniciar o servidor, volta no próximo evento.
 
 ## Carga das Máquinas
@@ -358,8 +362,8 @@ aparece no painel. Os dois reiniciam o serviço.
 ## Relógio Garmin (Forerunner 165)
 
 O app do relógio fica em `relogio/` (passo a passo em [relogio/README.md](../relogio/README.md)). Ele pede
-`GET /api/watch` pelo celular (Garmin Connect → Tailscale do celular → `tailscale serve`) a cada 10 s com o app
-aberto.
+`GET /api/watch` pelo celular (Garmin Connect → Access da Cloudflare, com a Chave de aparelho do relógio → Túnel) a
+cada 10 s com o app aberto.
 
 - **A lista** (`src/watch.js`): só as sessões **em movimento** (rodando, esperando você, erro, terminou não visto),
   não arquivadas nem sem sinal, até 8, na ordem da grade. Leva o que o mostrador redondo mostra, e nada além:
@@ -379,7 +383,8 @@ aberto.
   só o das Telas, então ele recebe 401. O token das Telas também lê a lista. `node scripts/relogio.js token` gera e
   `node scripts/relogio.js revogar` apaga; os dois reiniciam o serviço, porque o token é lido no início.
 - **Na build**: `relogio/scripts/build.sh` chama `node scripts/relogio.js segredos`, que grava o endereço (o
-  `DNSName` do `tailscale status`, ou `PAINEL_URL`) e o token em `relogio/gerado/Segredos.mc`, fora do git. O
+  Endereço do painel, `tunnel.host` do config.json, ou `PAINEL_URL`), o token e a Chave de aparelho em
+  `relogio/gerado/Segredos.mc`, fora do git. O
   token nunca aparece na tela. Não são *properties*, porque o simulador guarda as da primeira execução.
 - **Vigiar pelo relógio**: no detalhe de uma sessão, o START chama `watch` ou `unwatch` e o relógio vibra curto
   quando o painel confirma. A marca de vigiada (o ◉, desenhado, porque as fontes do relógio não têm o caractere)
@@ -424,7 +429,7 @@ o Garmin Connect o repete no relógio (ADR 0001). Tudo com `node:crypto`, sem de
 
 O painel tem manifest, ícones (192, 512 e maskable), ícone da Apple e um service worker. O service worker não
 guarda estado: mostra a tela "Sem conexão com o Mac" quando o Mac não responde e recebe os Avisos (veja acima). O Android e o iPhone só
-instalam como app uma página em HTTPS, por isso o `tailscale serve`. No próprio Mac, `http://127.0.0.1` já conta
+instalam como app uma página em HTTPS, por isso o Endereço do painel pelo Túnel. No próprio Mac, `http://127.0.0.1` já conta
 como seguro.
 
 Os ícones saem de `scripts/gerar-icones.js`, pixel art desenhada no próprio script:

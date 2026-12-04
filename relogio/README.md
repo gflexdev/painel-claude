@@ -35,13 +35,15 @@ O relógio só vigia: não aprova permissões, não responde perguntas e não ma
 O que fica de fora do mostrador: o brilho que escurece sozinho (o relógio cuida da tela) e os botões de decidir
 pedidos. O relógio nunca recebe o comando, o pedido nem trecho de resposta.
 
-O pedido sai do relógio, passa pelo Garmin Connect do celular e pelo Tailscale do celular, e chega ao
-`tailscale serve` do Mac (`https://<mac>.<rede>.ts.net`). Por isso o Tailscale do celular precisa estar conectado
-(veja [docs/relogio-viabilidade.md](../docs/relogio-viabilidade.md)).
+O pedido sai do relógio, passa pelo Garmin Connect do celular e pela internet até o Endereço do painel
+(`https://painel.gflex.dev`), onde o Access da Cloudflare confere a Chave de aparelho do relógio e o Túnel o leva
+ao Mac ([ADR 0004](../docs/adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md)). No celular, basta o Garmin
+Connect.
 
 ## Instalar
 
-Precisa de: o painel instalado e o `tailscale serve` ligado (README da raiz), o SDK do Connect IQ marcado como
+Precisa de: o painel instalado com o túnel ligado (README da raiz), a Chave de aparelho do relógio guardada
+(`scripts/chave-aparelho.sh relogio`, com o service token `painel-relogio` do Access), o SDK do Connect IQ marcado como
 Current no SDK Manager, Java 11, a chave de desenvolvedor em `~/.garmin-ciq/developer_key.der` e o
 [OpenMTP](https://openmtp.ganeshrvel.com).
 
@@ -51,7 +53,7 @@ relogio/scripts/instalar.sh
 
 O script:
 1. gera o token do relógio, se ainda não houver, e reinicia o painel para ele valer;
-2. compila o app com o endereço do Mac na tailnet e o token como constantes (ADR 0002). Eles ficam em
+2. compila o app com o Endereço do painel, o token e a Chave de aparelho como constantes (ADR 0002). Eles ficam em
    `relogio/gerado/` e o `.prg` em `relogio/bin/`, as duas pastas fora do git;
 3. fecha o *Android File Transfer Agent*, mostra o `.prg` no Finder e abre o OpenMTP;
 4. diz o passo que falta: arrastar o `.prg` para **GARMIN → Apps** no relógio e desconectar o cabo.
@@ -76,7 +78,9 @@ compila com ele.
 
 | Na tela | Quer dizer |
 |---|---|
-| sem tailnet no celular | `-300` em menos de 2 s: o celular não achou o painel. Ligue o Tailscale do celular |
+| sem internet no celular | `-300` em menos de 2 s: o celular não chegou à internet |
+| Mac fora do ar | 502, 503 ou 52x/530 da Cloudflare: o Túnel não achou o Mac (dormindo, desligado ou sem rede) |
+| chave recusada | 403: o Access recusou a Chave de aparelho (vencida ou revogada). Guarde outra e instale de novo |
 | painel não respondeu | `-300` demorado: o Mac está desligado ou o painel caiu |
 | sem celular | `-104`: o relógio não está conectado ao celular |
 | token inválido | 401: o token foi revogado ou trocado. Instale o app de novo |
@@ -91,7 +95,7 @@ e o erro aparece numa pílula vermelha no topo.
 
 ```bash
 relogio/scripts/test.sh                 # testes (:test) da lógica pura, no simulador
-relogio/scripts/run-sim.sh              # compila e abre no simulador, contra o painel de verdade pelo ts.net
+relogio/scripts/run-sim.sh              # compila e abre no simulador, contra o painel de verdade pelo Túnel
 relogio/scripts/screenshot-sim.sh       # captura a janela do simulador em relogio/bin/simulador.png
 ```
 
@@ -105,7 +109,7 @@ relogio/scripts/screenshot-sim.sh       # captura a janela do simulador em relog
 - No `BehaviorDelegate`, o comportamento vem antes do evento bruto: a Visão geral, a lista e o detalhe devolvem `false` em
   `onSelect` para o START chegar em `onKey` e o toque em `onTap`, com as coordenadas.
 - `PAINEL_URL=https://…` no `build.sh` troca o endereço. O simulador também recusa `http` (`-1001`). Para testar um
-  painel de outro branch, suba-o numa porta livre, com uma cópia dos dados (`PAINEL_DIR`), e publique-o pela
-  tailnet só enquanto testa: `tailscale serve --https=8443 http://127.0.0.1:<porta>`, sem `--bg`, some ao fechar.
+  painel de outro branch, suba-o numa porta livre, com uma cópia dos dados (`PAINEL_DIR`) e `tunnel.port` próprio,
+  e aponte o `cloudflared` para essa porta só enquanto testa.
 - As capturas mostram sessões de verdade: ficam em `relogio/bin/`, fora do git.
 - Os scripts seguem os do projeto `garmin-hevy`, onde o ambiente do Connect IQ foi validado.

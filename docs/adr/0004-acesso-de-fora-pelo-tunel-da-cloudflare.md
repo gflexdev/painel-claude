@@ -33,8 +33,10 @@ aposentar o Tailscale.
   corta uma resposta que fica uns 125 s sem dado (medido em 04/12/2026).
 - **Mac:** o painel aberto em `http://127.0.0.1:7777` continua sem Access. É a própria máquina, e só por ali os
   Ajustes mudam.
-- **Tailscale:** o `tailscale serve` fica ligado umas duas semanas como reserva e depois sai. A VPS deixa de
-  depender da tailnet.
+- **Tailscale:** o `tailscale serve` sai, e a entrada do painel pela tailnet também. O Tailscale continua no Mac
+  para o SSH até as VPSs e a Carga das Máquinas ([ADR 0003](0003-carga-lida-pelo-mac-por-ssh.md)), mas o painel
+  não depende mais dele. A reserva de duas semanas foi dispensada pelo dono em 04/12/2026, com tudo já testado
+  pelo Túnel.
 
 ## Consequências
 

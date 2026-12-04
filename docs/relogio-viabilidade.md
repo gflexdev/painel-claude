@@ -1,5 +1,9 @@
 # Relógio Garmin: teste de viabilidade
 
+> Registro histórico. Desde 04/12/2026 o relógio não passa mais pelo Tailscale, e sim pelo Túnel da Cloudflare com
+> uma Chave de aparelho ([ADR 0004](adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md)); o caminho pelo Garmin
+> Connect foi testado de novo lá.
+
 Teste feito em 2026-11-23, antes de escrever o app do relógio ([ADR 0002](adr/0002-relogio-pelo-cabo-com-token-na-build.md)).
 A pergunta: um app Connect IQ no Forerunner 165 alcança o painel no endereço `https://…ts.net` do Tailscale?
 

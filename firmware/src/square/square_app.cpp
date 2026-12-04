@@ -289,6 +289,7 @@ void SquareApp::renderTopbar() {
     std::string text;
     const int64_t contact = client_.lastContactMs();
     if (link_ == Link::Unauthorized) text = "Token recusado pelo Mac";
+    else if (link_ == Link::Denied) text = "Chave do Access recusada";
     else if (!networkNote_.empty()) text = networkNote_;
     else if (contact > 0) text = "Mac sem resposta há " + elapsed(contact, platform::monoMs());
     else text = "Conectando ao Mac…";
@@ -366,7 +367,7 @@ void SquareApp::renderLinkScreen() {
     return;
   }
   clawd::Look look;
-  look.mood = link_ == Link::Unauthorized ? clawd::Mood::Error : clawd::Mood::Idle;
+  look.mood = link_ == Link::Unauthorized || link_ == Link::Denied ? clawd::Mood::Error : clawd::Mood::Idle;
   look.ground = screen.tone == LinkScreen::Tone::Warn ? color::kWorking : color::kInkFaint;
   linkClawd_.setLook(look);
   setText(linkTitle_, screen.title);

@@ -154,13 +154,13 @@ export function startService({ uid, plistChanged, label = LABEL, plistFile = PLI
   }
 }
 
-/** IPs por onde o tablet acha o Mac: rede local e Tailscale (100.64.0.0/10). */
+/** IPs por onde um aparelho na mesma rede acha o Mac. */
 export function reachableAddresses() {
   return Object.values(networkInterfaces())
     .flat()
     .filter((a) => a && a.family === 'IPv4' && !a.internal)
     .map((a) => ({
       address: a.address,
-      kind: /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address) ? 'Tailscale' : 'rede local',
+      kind: 'rede local',
     }));
 }

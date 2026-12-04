@@ -15,7 +15,14 @@ LinkScreen describeLink(const LinkState& st) {
     out.tone = LinkScreen::Tone::Bad;
     out.title = "Token recusado pelo Mac";
     out.text = "O servidor em " + st.where + " não aceitou o token gravado na placa.";
-    out.hint = "Confira PAINEL_TOKEN em include/secrets.h (o campo token de ~/.config/painel-claude/config.json) e grave de novo.";
+    out.hint = "No Mac: node scripts/bancada.js acesso firmware/include/acesso.h (ou PAINEL_TOKEN em include/secrets.h, na LAN) e grave de novo.";
+    return out;
+  }
+  if (st.link == Link::Denied) {
+    out.tone = LinkScreen::Tone::Bad;
+    out.title = "Chave do Access recusada";
+    out.text = "A Cloudflare não deixou a placa passar para " + st.where + ".";
+    out.hint = "A Chave de aparelho venceu ou foi revogada. No Mac: scripts/chave-aparelho.sh bancada, node scripts/bancada.js acesso firmware/include/acesso.h, e grave de novo.";
     return out;
   }
   if (st.link == Link::Online) return out;

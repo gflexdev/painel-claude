@@ -1,6 +1,6 @@
 # Plano: acesso de fora pelo Túnel da Cloudflare
 
-Plano da [ADR 0003](adr/0003-acesso-de-fora-pelo-tunel-da-cloudflare.md). Os termos (**Endereço do painel**,
+Plano da [ADR 0004](adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md). Os termos (**Endereço do painel**,
 **Túnel**, **Access**, **Segundo fator**, **Chave de aparelho**) estão no [GLOSSARY](../GLOSSARY.md).
 Aprovado pelo dono em 04/12/2026. Feito até aqui: os testes de risco (abaixo) e as partes 0, 1, 2 e 6 (falta ligar no
 painel instalado, depois do merge: `node scripts/tunel.js ligar --host painel.gflex.dev --equipe … --aud …`).
@@ -59,19 +59,27 @@ Feita em 04/12/2026: túnel `painel` (`~/.config/painel-claude/cloudflared/paine
 métodos de MFA liberados sem exigir nos outros apps, app do Access `painel` (políticas "So o Gui" e "Aparelhos do
 painel", MFA obrigatório com validade de 168 h, sessão de 1 semana) e as Chaves `painel-relogio`, `painel-bancada` e
 `painel-vps-dev` (validade de 1 ano), guardadas por `scripts/chave-aparelho.sh` em
-`~/.config/painel-claude/chaves/`. Falta a regra de rate limit (passo 6).
+`~/.config/painel-claude/chaves/`. O passo 6 (rate limit) não coube: o plano gratuito tem uma regra só, e ela
+já protege os logins de outros projetos; dividir o contador por IP com o painel faria um bloquear o outro. O passo 7
+(Cache Rule) veio depois, quando o celular ficou com arquivos velhos.
 
 Nada disso é feito sem o "pode" dele, um passo por vez:
 
 1. `cloudflared tunnel login` (abre o navegador; o dono escolhe a zona `gflex.dev`).
 2. `cloudflared tunnel create painel` e `cloudflared tunnel route dns painel painel.gflex.dev`.
 3. No Zero Trust: o time (nome da equipe), o login por código de e-mail liberado só para o e-mail do dono, o MFA
-   independente ligado e o segundo fator cadastrado pelo App Launcher.
+   independente ligado e o segundo fator cadastrado pelo App Launcher. O App Launcher precisa de uma política
+   (a mesma "So o Gui"); sem ela, o Access manda para uma página de "contate o administrador" e não dá para
+   cadastrar a passkey.
 4. App do Access para `painel.gflex.dev`: uma política **Allow** (o e-mail do dono, com MFA) e uma **Service Auth**
    (as Chaves de aparelho). Sessão de 30 dias (com a passkey, entrar de novo é rápido).
 5. Três Chaves de aparelho: `relogio`, `bancada`, `vps-dev`. Os segredos vão direto para os arquivos locais fora do
    git, nunca para o chat nem para o log.
 6. Uma regra de rate limit (o plano gratuito tem uma) para `/api/*` no host.
+7. Uma Cache Rule para o host (`http.host eq "painel.gflex.dev"`): Bypass cache e Browser TTL em "Respect origin
+   TTL". Sem ela, a zona troca o `no-cache` do painel por `max-age=14400` nos `.js` e guarda os arquivos na borda;
+   depois de uma atualização, o celular ficou com o `app.js` antigo (o SSE com `?t=`, recusado pelo Túnel) e não
+   conectava. Criada em 04/12/2026 ("painel sem cache").
 
 ## Parte 1: servidor
 
@@ -125,6 +133,10 @@ Nada disso é feito sem o "pode" dele, um passo por vez:
 
 ## Parte 4: firmware do display
 
+Feita em 04/12/2026 (gravada e testada na Guition pelo Túnel; o Negar chega ao Mac em menos de 1 s). Além do previsto:
+os buffers do mbedTLS foram para a PSRAM (na RAM interna sobravam ~60 KB com o SSE aberto) e as chamadas avulsas usam
+uma conexão HTTP/1.1 que fica aberta. O token do display e o `acesso.h` vêm de `scripts/bancada.js`.
+
 - Conexão TLS em `platform::Conn` (ESP32: `WiFiClientSecure` com o bundle de CAs do ESP-IDF; simulador: segue em
   HTTP contra o `127.0.0.1`).
 - Hora pelo SNTP antes da primeira conexão: sem ela, o certificado parece fora da validade.
@@ -135,6 +147,10 @@ Nada disso é feito sem o "pode" dele, um passo por vez:
 - `pio test -e test` cobrindo a montagem dos cabeçalhos; teste na placa em outro Wi-Fi (o roteador do celular).
 
 ## Parte 5: VPS
+
+Feita em 04/12/2026: a entrada `/remote/*` aceita pela porta do Túnel (JWT do Access + token da máquina), a permissão
+vai em fatias (`/remote/permission/start` e `/remote/permission/:id?wait=55`) e o `scripts/vps.js install` escolhe o
+Túnel quando há a Chave "vps-dev". O caminho pela tailnet continua de reserva até a parte 7.
 
 - `scripts/vps.js install` grava `PAINEL_URL=https://painel.gflex.dev` e um `remoto.header` com o token da máquina
   e os dois cabeçalhos do Access (pela entrada padrão do ssh, nunca impresso).
@@ -153,6 +169,11 @@ Nada disso é feito sem o "pode" dele, um passo por vez:
 - Logs do túnel em `~/.config/painel-claude/tunel.log`.
 
 ## Parte 7: migração e saída do Tailscale
+
+Feita em 04/12/2026, sem a reserva de duas semanas (o dono preferiu, com tudo já testado pelo Túnel): `tailscale serve`
+desligado, entrada `/remote/*` só pelo Túnel, relógio com os erros do Túnel e do Access, README e docs sem o
+Tailscale e o token das Telas trocado (ele apareceu numa saída de comando durante o trabalho). Não havia inscrição de
+Avisos do `ts.net` para apagar. O Tailscale continua no Mac para o SSH até as VPSs e a Carga das Máquinas.
 
 1. Túnel no ar com o `tailscale serve` ainda ligado.
 2. Celular: instalar o painel pelo endereço novo, colar o `?t=`, religar os Avisos, mandar o Aviso de teste.

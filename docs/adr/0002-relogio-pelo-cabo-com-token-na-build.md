@@ -4,7 +4,9 @@ status: accepted
 
 # Relógio instalado pelo cabo, com endereço e token dentro do arquivo
 
-O app do relógio precisa do endereço do painel (o link `https://…ts.net` do Tailscale) e de um token. Os ajustes
+O app do relógio precisa do endereço do painel (na época, o link `https://…ts.net` do Tailscale; desde a
+[ADR 0004](0004-acesso-de-fora-pelo-tunel-da-cloudflare.md), o Endereço do painel com uma Chave de aparelho) e de
+um token. Os ajustes
 de um app Connect IQ que não está publicado na loja (instalado pelo cabo ou como beta) não aparecem no Garmin
 Connect do celular, só no Garmin Express do computador, segundo os relatos do fórum de desenvolvedores. Por isso um
 script no Mac compila o app com o endereço e o token dentro e copia o `.prg` para `GARMIN/APPS` pelo USB. O arquivo

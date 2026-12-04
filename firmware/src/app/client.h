@@ -15,7 +15,8 @@
 
 namespace painel {
 
-enum class Link { Connecting, Online, Offline, Unauthorized };
+/** Unauthorized = o painel recusou o token (401); Denied = o Access da Cloudflare recusou a Chave de aparelho (403). */
+enum class Link { Connecting, Online, Offline, Unauthorized, Denied };
 
 struct ClientEvent {
   enum class Type { Snapshot, Link, Detail, Decision, Seen, Watch, Archive } type = Type::Link;
@@ -65,7 +66,7 @@ class Client {
   /** Uma conexão de SSE; volta quando ela cai. Devolve o status HTTP (0 = rede). */
   int streamOnce(std::string& error);
   void apiLoop();
-  void runCommand(const Command& cmd);
+  void runCommand(http::Session& session, const Command& cmd);
   void push(ClientEvent event);
   void enqueue(Command cmd);
 

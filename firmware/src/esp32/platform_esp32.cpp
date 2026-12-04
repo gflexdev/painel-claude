@@ -2,19 +2,25 @@
 // O brilho (setBacklight) fica na pasta de cada placa.
 #include <Arduino.h>
 #include <ESPmDNS.h>
+#include <NetworkClientSecure.h>
 #include <WiFi.h>
+#include <esp_heap_caps.h>
 #include <esp_pthread.h>
 #include <esp_timer.h>
+#include <mbedtls/platform.h>
 
 #include <cstdarg>
 #include <mutex>
 
 #include "app/platform.h"
+#include "esp32/ca_roots.h"
 
 namespace painel::platform {
 namespace {
 
 constexpr int64_t kResolveCacheMs = 60000;
+/** Antes disso a hora ainda não veio do SNTP, e todo certificado parece fora da validade. */
+constexpr time_t kClockSetAfter = 1700000000;
 
 std::mutex gResolveMutex;
 bool gMdnsStarted = false;
@@ -102,9 +108,82 @@ class WifiConn final : public Conn {
   WiFiClient client_;
 };
 
+/**
+ * O framework aloca o mbedTLS na RAM interna (CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC). Com as telas montadas e o Wi-Fi,
+ * o SSE por TLS deixava ~60 KB livres, e o handshake de mais uma conexão não cabia. Os buffers do TLS vão para a
+ * PSRAM (sobram ~7 MB); se ela faltar, voltam para a interna.
+ */
+void* tlsCalloc(size_t count, size_t size) {
+  void* p = heap_caps_calloc(count, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return p ? p : heap_caps_calloc(count, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
+void useSpiramForTls() {
+  static std::once_flag once;
+  std::call_once(once, [] { mbedtls_platform_set_calloc_free(tlsCalloc, heap_caps_free); });
+}
+
+/**
+ * HTTPS até o Endereço do painel pelo Túnel (ADR 0004): mbedTLS com as raízes da Cloudflare embutidas e SNI com o
+ * nome. Cada conexão aberta custa ~45 KB de heap interno; o handshake, ~2 s.
+ */
+class TlsConn final : public Conn {
+ public:
+  bool open(const std::string& host, uint16_t port, int timeoutMs, std::string& error) override {
+    if (WiFi.status() != WL_CONNECTED) {
+      error = "sem Wi-Fi";
+      return false;
+    }
+    if (time(nullptr) < kClockSetAfter) {
+      error = "acertando o relógio (o certificado precisa da hora)";
+      return false;
+    }
+    client_.setCACert(kCaRoots);
+    client_.setHandshakeTimeout(static_cast<unsigned long>(timeoutMs / 1000 + 1));
+    if (!client_.connect(host.c_str(), port, timeoutMs)) {
+      char detail[96] = {0};
+      client_.lastError(detail, sizeof detail);
+      error = "TLS com " + host + " falhou" + (detail[0] ? std::string(": ") + detail : std::string());
+      return false;
+    }
+    client_.setNoDelay(true);
+    return true;
+  }
+
+  bool writeAll(const char* data, size_t len) override {
+    return client_.write(reinterpret_cast<const uint8_t*>(data), len) == len;
+  }
+
+  int read(char* buf, size_t len, int timeoutMs) override {
+    const int64_t deadline = monoMs() + timeoutMs;
+    for (;;) {
+      const int available = client_.available();
+      if (available > 0) {
+        const size_t want = len < static_cast<size_t>(available) ? len : static_cast<size_t>(available);
+        const int n = client_.read(reinterpret_cast<uint8_t*>(buf), want);
+        return n > 0 ? n : -1;
+      }
+      if (!client_.connected()) return -1;
+      if (monoMs() >= deadline) return 0;
+      delay(5);
+    }
+  }
+
+  void close() override { client_.stop(); }
+
+ private:
+  NetworkClientSecure client_;
+};
+
 }  // namespace
 
-std::unique_ptr<Conn> makeConn() { return std::make_unique<WifiConn>(); }
+std::unique_ptr<Conn> makeConn(bool tls) {
+  if (tls) {
+    useSpiramForTls();
+    return std::make_unique<TlsConn>();
+  }
+  return std::make_unique<WifiConn>();
+}
 
 int64_t monoMs() { return esp_timer_get_time() / 1000; }
 

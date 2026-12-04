@@ -29,6 +29,7 @@ import { createPush, createPushRoutes, pushAviso } from './push.js';
 import { createAccessVerifier } from './access.js';
 import { createTunnelEntry } from './tunnel.js';
 import { createPairing, createPairingRoutes } from './pairing.js';
+import { createDisplayCheck } from './bancada.js';
 import { createCarga, listaDeMaquinas } from './carga.js';
 import { createCargaRoutes, createRunner } from './carga-rotas.js';
 
@@ -145,13 +146,15 @@ const remoteRoutes = createRemoteRoutes({
   gate: remoteGate,
   store,
   permissions,
+  // Pelo Túnel, o JWT do Access (a Chave de aparelho da máquina) já foi conferido: vale o token da máquina.
+  isTunnel: (req) => Boolean(tunnel?.entry.isTunnel(req)),
   log: (line) => process.stderr.write(`[painel] ${new Date().toISOString()} ${line}\n`),
 });
 
 const log = (line) => process.stdout.write(`[painel] ${new Date().toISOString()} ${line}\n`);
 
 /**
- * Porta do Túnel da Cloudflare (ADR 0003): só sobe com `tunnel: { team, aud }` no config.json. Tudo o que entra por
+ * Porta do Túnel da Cloudflare (ADR 0004): só sobe com `tunnel: { team, aud }` no config.json. Tudo o que entra por
  * ela passou pelo Access (o JWT é conferido de novo aqui) e nunca conta como "do próprio Mac".
  */
 const DEFAULT_TUNNEL_PORT = 7778;
@@ -175,9 +178,11 @@ const checkScreenToken = createScreenTokenCheck(config.token);
 const hasToken = (req, url, opts = {}) => checkScreenToken(req, url, { ...opts, headerOnly: opts.headerOnly || Boolean(tunnel?.entry.isTunnel(req)) });
 /** Relógio (ADR 0002): token próprio, que só vale na lista dele. Gerar ou revogar: `node scripts/relogio.js`. */
 const watchToken = () => config.watch?.token ?? null;
+/** Display da bancada: token próprio, só nas rotas que a placa usa (`node scripts/bancada.js token`). */
+const hasDisplayToken = createDisplayCheck({ hasScreenToken: hasToken, bancadaToken: () => config.bancada?.token ?? null });
 const watchRoutes = createWatchRoutes({ store, watchToken, hasScreenToken: hasToken });
 /** Vigiar e parar de vigiar: o token das Telas ou o do relógio, só no cabeçalho (o relógio só vigia). */
-const vigiaRoutes = createVigiaRoutes({ vigia, store, allowed: watchOrScreenToken(watchToken, hasToken), log });
+const vigiaRoutes = createVigiaRoutes({ vigia, store, allowed: watchOrScreenToken(watchToken, hasDisplayToken), log });
 
 /** Avisos por Web Push (ADR 0001): chaves VAPID no config.json, inscrições dos aparelhos em aparelhos.json. */
 const push = createPush({ file: DEVICES_FILE, vapid: ensureVapidKeys(), subject: config.vapid?.subject, log, onError: logError });
@@ -212,7 +217,7 @@ const actions = createActionRoutes({
   },
   vigia,
   isLoopback,
-  hasToken,
+  hasToken: hasDisplayToken,
   logError,
   log,
 });
@@ -359,14 +364,14 @@ async function route(req, res) {
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
   const seenRoute = pathname.match(/^\/api\/sessions\/([\w-]{1,80})\/seen$/);
   if (req.method === 'POST' && (decisionRoute || seenRoute)) {
-    if (!hasToken(req, url, { headerOnly: true })) return sendJson(res, 401, { success: false, error: 'token inválido' });
+    if (!hasDisplayToken(req, url, { headerOnly: true })) return sendJson(res, 401, { success: false, error: 'token inválido' });
     if (seenRoute) return sendJson(res, 200, { success: true, data: { changed: store.markSeen(seenRoute[1]) } });
     return handleDecision(req, res, decisionRoute[1]);
   }
   if (req.method !== 'GET') return sendJson(res, 405, { success: false, error: 'método não permitido' });
   if (pathname === '/health') return sendJson(res, 200, { success: true, data: { sessions: store.view().sessions.length } });
   if (pathname.startsWith('/api/')) {
-    if (!hasToken(req, url)) return sendJson(res, 401, { success: false, error: 'token inválido' });
+    if (!hasDisplayToken(req, url)) return sendJson(res, 401, { success: false, error: 'token inválido' });
     if (pathname === '/api/stream') return handleStream(req, res);
     if (pathname === '/api/sessions') return sendJson(res, 200, { success: true, data: store.view() });
     const match = pathname.match(/^\/api\/sessions\/([\w-]{1,80})$/);

@@ -1,23 +1,19 @@
 #!/bin/sh
-# Hook do Claude Code numa máquina remota (ex.: vps-dev): repassa o evento ao painel no Mac pela tailnet.
-# Nunca falha nem segura o Claude: no máximo ~1 s (Mac dormindo ou fora da rede) e saída sempre 0.
-# Quando o painel pede, manda o fim do transcript em segundo plano (transcript.sh).
+# Hook do Claude Code numa máquina remota (ex.: vps-dev): repassa o evento ao painel no Mac pelo Túnel da Cloudflare.
+# Nunca falha nem segura o Claude: grava o evento numa fila local e sai na hora; o enviar-fila.sh manda em segundo
+# plano, na ordem (pelo Túnel, cada envio leva ~0,7 s). Saída sempre 0.
 CONF="${PAINEL_REMOTO_DIR:-$HOME/.config/painel-claude}"
 URL=$(sed -n 's/^PAINEL_URL=//p' "$CONF/remoto.conf" 2>/dev/null)
 [ -n "$URL" ] && [ -r "$CONF/remoto.header" ] || { cat >/dev/null; exit 0; }
-EVENTO=$(cat)
-RESPOSTA=$(printf '%s' "$EVENTO" | curl -s -f --connect-timeout 1 -m 1 -X POST \
-  -H 'Content-Type: application/json' -H "@$CONF/remoto.header" \
-  --data-binary @- "$URL/remote/hook" 2>/dev/null)
-case "$RESPOSTA" in
-  *'"transcript":true'*)
-    command -v jq >/dev/null 2>&1 || exit 0
-    CAMPOS=$(printf '%s' "$EVENTO" | jq -r '[.session_id // "", .transcript_path // ""] | @tsv' 2>/dev/null)
-    SID=$(printf '%s' "$CAMPOS" | cut -f1)
-    CAMINHO=$(printf '%s' "$CAMPOS" | cut -f2-)
-    [ -n "$SID" ] && [ -n "$CAMINHO" ] || exit 0
-    # Subshell em segundo plano, sem stdin/stdout herdados: o Claude não espera por ele.
-    ( "$(dirname "$0")/transcript.sh" "$SID" "$CAMINHO" </dev/null >/dev/null 2>&1 & )
-    ;;
-esac
+FILA="$CONF/fila"
+mkdir -p "$FILA" 2>/dev/null || { cat >/dev/null; exit 0; }
+
+# Nome que ordena no tempo: nanossegundos (GNU date; no macOS, pelo perl) e o PID para não colidir.
+AGORA=$(date +%s%N)
+case "$AGORA" in *N | '') AGORA=$(perl -MTime::HiRes=time -e 'printf "%d", time * 1e9' 2>/dev/null) ;; esac
+NOME=$(printf '%020d-%07d' "${AGORA:-0}" "$$")
+cat > "$FILA/.$NOME.tmp" && mv "$FILA/.$NOME.tmp" "$FILA/$NOME.json"
+
+# Em segundo plano, sem stdin/stdout herdados: o Claude não espera por ele.
+( "$(dirname "$0")/enviar-fila.sh" </dev/null >/dev/null 2>&1 & )
 exit 0
