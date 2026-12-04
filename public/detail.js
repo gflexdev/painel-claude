@@ -3,8 +3,8 @@
 // no celular, como folha de baixo.
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { ACTIVITY_WORD, STATUS_WORD, el, elapsed } from './format.js';
-import { cabecaDoPedido, contextoDe, linhaDaSessao, midiaDoTopo, rotuloDoResponder, tipoDaFolha } from './detalhe-topo.js';
+import { el } from './format.js';
+import { cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tipoDaFolha } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
@@ -57,13 +57,6 @@ export function createDetail({
   const fillControls = (data) => {
     chatBox.fill(data, features()?.chat === true);
     actions.fill(data);
-  };
-
-  const statusLine = (data) => {
-    const word = STATUS_WORD[data.status] ?? data.status;
-    const doing = data.status === 'working' && data.activity ? ` · ${ACTIVITY_WORD[data.activity] ?? ''}` : '';
-    const since = elapsed(data.since, serverNow());
-    return `${word}${doing} ${since === 'agora' ? 'agora' : `há ${since}`} — ${data.detail}`;
   };
 
   /** O Clawd de estrelas no topo: desenhado uma vez, depois só muda de Situação. */
@@ -134,7 +127,7 @@ export function createDetail({
     if (data.cwd) meta.title = data.cwd;
     else meta.removeAttribute('title');
     $('detail-marcas').replaceChildren(...marcas.map((marca) => el('span', 'detalhe-marca', marca)));
-    $('detail-status').textContent = statusLine(data);
+    $('detail-status').textContent = linhaDaSituacao(data, serverNow());
     fillContext(data);
   }
 

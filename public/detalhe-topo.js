@@ -1,7 +1,7 @@
 // Topo do detalhe da sessão (#51): o loop da Situação, a linha da Sessão, o contexto numa barra e a cabeça do pedido.
 // Puro (sem DOM): detail.js põe na tela o que sai daqui.
 import { aparenciaDe } from './aparencia.js';
-import { elapsed, placeOf } from './format.js';
+import { ACTIVITY_WORD, elapsed, placeOf } from './format.js';
 
 /**
  * O que toca no topo do detalhe: o loop em vídeo da Situação (com a arte parada de poster enquanto carrega), ou só
@@ -15,6 +15,19 @@ export function midiaDoTopo(sessao, { movimentoReduzido = false } = {}) {
   return movimentoReduzido
     ? { situacao, tipo: 'imagem', src: arte }
     : { situacao, tipo: 'video', src: loop, poster: arte };
+}
+
+/**
+ * A linha da Situação sob o contexto ("terminou há 2 min — pronto"): a mesma Situação que o Clawd pinta, com a
+ * atividade de quem está rodando.
+ * @param {object} sessao a Sessão (do snapshot ou do GET do detalhe)
+ * @param {number} agora relógio do servidor, em ms
+ */
+export function linhaDaSituacao(sessao, agora) {
+  const { situacao, nome } = aparenciaDe(sessao);
+  const fazendo = situacao === 'rodando' && sessao.activity ? ` · ${ACTIVITY_WORD[sessao.activity] ?? ''}` : '';
+  const desde = elapsed(sessao.since, agora);
+  return `${nome}${fazendo} ${desde === 'agora' ? 'agora' : `há ${desde}`} — ${sessao.detail}`;
 }
 
 const ORIGEM = Object.freeze({ app: 'pelo app', cli: 'pelo terminal' });
