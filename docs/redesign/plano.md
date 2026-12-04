@@ -70,6 +70,8 @@ paralelo depois dela.
 - Comando ⌘K: achar sessão, Permitir, Vigiar, Arquivar, ir para uma visão, Nova sessão.
 - Nova sessão com Vigiar ligado; Ajustes completos no Mac (com Parear um aparelho); Este aparelho fora dele.
 - Carga das Máquinas no visual novo (medidor e modal), sem mudar o comportamento.
+- Cartão "Uso do plano" no menu com o aviso da PR #22: limite por modelo sem dado novo desde quando e o motivo
+  (`claude` do terminal deslogado), em âmbar; o limite velho some do cartão.
 - Estado vazio e abertura com os loops.
 
 ### Parte 2: celular (#33)
@@ -105,5 +107,3 @@ paralelo depois dela.
 - **Display:** memória do LVGL com o Clawd piscando e o TLS aberto (o plano de acesso mediu ~45 KB por conexão TLS).
 - **Relógio:** memória do Forerunner 165 com 6 sprites de 4 quadros.
 - **Branch longa:** conflito com o que entra na main; puxar a main com frequência.
-- **PR #22 aberta** (aviso de `claude` deslogado no uso do plano): se entrar, o aviso precisa de lugar no cartão
-  "Uso do plano" do menu novo.
