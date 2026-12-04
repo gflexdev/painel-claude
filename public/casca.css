@@ -1,0 +1,316 @@
+/*
+ * Casca do painel web (#47, quadro "Web · Quadros"): céu, menu de vidro com a gota, topo de vidro com os contadores
+ * e o rodapé do menu com a conexão e a hora. Só tokens de tokens.css. As visões de dentro ainda são as de hoje.
+ * Formas: menu inteiro (tela larga), trilho só com ícones (até 1100 px) e menu deitado no alto (até 720 px).
+ */
+
+html, body {
+  background:
+    radial-gradient(55% 45% at 85% 0%, var(--cb-ceu-alto) 0%, transparent 60%),
+    radial-gradient(40% 40% at 0% 100%, color-mix(in srgb, var(--cb-marca) 10%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, var(--cb-ceu), var(--cb-ceu-fundo));
+  background-attachment: fixed;
+}
+
+.casca {
+  --menu-largura: 256px;
+  --casca-margem: var(--cb-esp-5);
+  display: grid;
+  grid-template-columns: var(--menu-largura) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--casca-margem);
+  min-height: 100dvh;
+  padding: var(--casca-margem);
+  padding-left: max(var(--casca-margem), env(safe-area-inset-left));
+}
+
+/* ---------- menu de vidro ---------- */
+.menu {
+  position: sticky;
+  top: var(--casca-margem);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  height: calc(100dvh - 2 * var(--casca-margem));
+  min-height: 0;
+  padding: var(--cb-esp-5) 0 var(--cb-esp-5) var(--cb-esp-3);
+  border: var(--cb-vidro-borda);
+  border-radius: 28px;
+  background: var(--cb-vidro-fundo);
+  box-shadow: var(--cb-vidro-brilho), 0 30px 60px rgba(0, 0, 0, 0.35);
+  backdrop-filter: var(--cb-vidro-desfoque);
+  -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.menu-filtros { position: absolute; width: 0; height: 0; }
+
+.menu-marca { display: flex; align-items: center; gap: 10px; padding: 0 var(--cb-esp-3); }
+/* CB de poeira (marca.js): 12×11 células; o brilho de cada quadradinho vem do drop-shadow. */
+.brand-mark {
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 31px;
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--cb-marca) 45%, transparent));
+}
+.brand-mark svg { display: block; width: 100%; height: 100%; }
+.menu-nome { font: 500 var(--cb-letra-g) / 1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+
+.menu-secao { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
+.menu-rotulo { padding: 0 var(--cb-esp-3) 6px; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+
+/* As visões. A gota (e o rastro dela, fundidos pelo filtro goo) escorre até o item; a espinha brilha atrás. */
+.menu-visoes { position: relative; }
+.menu-lista { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: 0; padding: 0; list-style: none; }
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--cb-esp-3);
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--cb-esp-3);
+  border: 0;
+  border-radius: var(--cb-raio-m) 0 0 var(--cb-raio-m);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: 400 var(--cb-letra-nome) / 1 var(--cb-fonte-texto);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--cb-rapido) ease;
+}
+.menu-item svg { flex: none; }
+.menu-item[aria-current='page'] { font-weight: 600; color: var(--cb-tinta-forte); }
+.menu-item[data-gota] { color: var(--cb-ceu); font-weight: 600; }
+/* Sem a gota (movimento reduzido), o item sob o ponteiro ganha um fundo fraco. */
+.menu-item:hover:not([data-gota]) { background: rgba(233, 230, 255, 0.06); color: var(--cb-tinta-forte); }
+.menu-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: -2px; }
+
+.menu-liquido { position: absolute; inset: 0; filter: url(#menu-goo); pointer-events: none; }
+.menu-gota, .menu-rastro {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--gota-w, 0);
+  height: var(--gota-h, 0);
+  border-radius: var(--cb-raio-m) 0 0 var(--cb-raio-m);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cb-tinta) 92%, transparent), color-mix(in srgb, var(--cb-tinta) 75%, transparent));
+  transform: translate(var(--gota-x, 0), var(--gota-y, 0));
+}
+/* O rastro é menor, preso à espinha, e chega depois: entre os dois o filtro estica o líquido. */
+.menu-rastro { transform: translate(var(--gota-x, 0), var(--gota-y, 0)) scale(0.5, 0.6); transform-origin: right center; }
+.menu-espinha {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 7px;
+  height: calc(var(--gota-h, 0px) * 4);
+  border-radius: 7px 0 0 7px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--cb-tinta) 75%, transparent) 40%, color-mix(in srgb, var(--cb-tinta) 75%, transparent) 60%, transparent);
+  transform: translateY(calc(var(--gota-y, 0px) - var(--gota-h, 0px) * 1.5));
+  pointer-events: none;
+}
+.menu-visoes[data-pronta] .menu-gota { transition: transform 420ms var(--cb-ease-saida); }
+.menu-visoes[data-pronta] .menu-rastro { transition: transform 700ms var(--cb-ease-saida); }
+.menu-visoes[data-pronta] .menu-espinha { transition: transform 560ms var(--cb-ease-saida); }
+
+/* #55: o cartão Uso do plano mora aqui; vazio, ele só empurra o rodapé para baixo. */
+.menu-uso { margin: auto var(--cb-esp-3) 0 0; }
+
+.menu-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cb-esp-2);
+  margin-right: var(--cb-esp-3);
+  padding: 0 6px;
+  font-size: var(--cb-letra);
+  color: var(--cb-tinta-apagada);
+}
+.menu-conexao-linha { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.menu-conexao-linha .link { margin-right: var(--cb-esp-2); }
+.menu-conexao { overflow: hidden; text-overflow: ellipsis; }
+.menu-virgula { white-space: pre; }
+.clock { font: inherit; font-variant-numeric: tabular-nums; }
+.link { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cb-encerrada); }
+.link[data-state='online'] { background: var(--cb-parada); box-shadow: 0 0 8px var(--cb-parada); }
+.link[data-state='offline'] { background: var(--cb-esperando); animation: blink 1s steps(2) infinite; }
+.menu-ajustes {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-m);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  cursor: pointer;
+}
+.menu-ajustes:hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); }
+.menu-ajustes:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* ---------- palco: topo de vidro e a visão ---------- */
+.palco { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.palco main { padding: 0; }
+.palco > .usage { margin: 0; }
+
+.topbar {
+  position: sticky;
+  top: var(--casca-margem);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cb-esp-3) 14px;
+  padding: 18px 22px;
+  border: 1px solid rgba(233, 230, 255, 0.14);
+  border-radius: var(--cb-esp-6);
+  background: linear-gradient(170deg, rgba(233, 230, 255, 0.09), rgba(233, 230, 255, 0.025)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: var(--cb-vidro-desfoque);
+  -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+}
+.topo-titulo { margin: 0 var(--cb-esp-3) 0 var(--cb-esp-1); font: 500 var(--cb-letra-titulo) / 1.1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+.topo-espaco { flex: 1; }
+
+/* Contadores: um por Situação, com --c (cor) e --c-texto postos pelo app.js a partir de contadores.js. */
+.counters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.counter {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cb-esp-2);
+  padding: var(--cb-esp-2) var(--cb-esp-4);
+  border: 1px solid color-mix(in srgb, var(--c) 25%, transparent);
+  border-radius: var(--cb-raio-pilula);
+  background: color-mix(in srgb, var(--c) 8%, transparent);
+  font-size: var(--cb-letra-m);
+  color: var(--cb-tinta-suave);
+  white-space: nowrap;
+}
+.counter[hidden] { display: none; }
+.counter b { font: 600 var(--cb-letra-titulo) / 1 var(--cb-fonte-titulo); color: var(--c-texto); }
+/* Esperando você acende: vidro coral e o halo pulsando. Parada e os zerados ficam quietos. */
+.counter[data-situacao='esperando']:not([data-zero]) {
+  border-color: color-mix(in srgb, var(--c) 50%, transparent);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  animation: topo-halo 1.6s ease-out infinite;
+}
+.counter[data-situacao='parada'], .counter[data-zero] { border-color: var(--cb-linha); background: rgba(233, 230, 255, 0.04); }
+.counter[data-zero] b { color: var(--cb-tinta-apagada); }
+@keyframes topo-halo {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+
+/* Agendadas e arquivadas: botões de vidro fosco. */
+.topbar .top-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra) / 1 var(--cb-fonte-texto);
+}
+.topbar .top-btn:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
+.topbar .top-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* #54: o medidor da Carga entra no visual novo aqui; a casca só guarda o lugar. */
+.topo-carga { display: flex; align-items: center; }
+.topo-carga:not(:has(.carga-btn:not([hidden]))) { display: none; }
+
+.topo-nova {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-esp-2);
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-tinta);
+  color: var(--cb-ceu);
+  font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--cb-tinta) 18%, transparent);
+  cursor: pointer;
+  transition: transform var(--cb-rapido) var(--cb-ease-saida), background var(--cb-rapido) ease;
+}
+.topo-nova[hidden] { display: none; }
+.topo-nova:hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+.topo-nova:active { transform: translateY(0); }
+.topo-nova:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* ---------- trilho: só os ícones (tablet deitado e janelas médias) ---------- */
+@media (max-width: 1100px) {
+  .casca { --menu-largura: 76px; }
+  .menu { padding: var(--cb-esp-4) 0 var(--cb-esp-4) 10px; gap: var(--cb-esp-5); align-items: stretch; }
+  .menu-marca { justify-content: center; padding: 0 10px 0 0; }
+  .menu-nome, .menu-rotulo, .menu-item-nome, .menu-conexao, .menu-virgula {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .menu-item { justify-content: center; padding: 0 0 0 4px; }
+  .menu-rodape { flex-direction: column; gap: 10px; margin-right: 10px; padding: 0; font-size: var(--cb-letra-p); }
+  .menu-conexao-linha { flex-direction: column; gap: 6px; }
+  .menu-conexao-linha .link { margin-right: 0; }
+  /* Topo em duas linhas: nome da visão e botões em cima, contadores embaixo. */
+  .topo-titulo { flex: 1 0 auto; font-size: 20px; }
+  .topo-espaco { display: none; }
+  .counters { order: 2; flex-basis: 100%; gap: var(--cb-esp-2); }
+  .counter { padding: 6px 14px; }
+  .counter b { font-size: 19px; }
+}
+
+/* ---------- menu deitado no alto (tablet em pé e celular, até a barra de baixo da parte 2) ---------- */
+@media (max-width: 720px) {
+  .casca { --casca-margem: var(--cb-esp-3); grid-template-columns: minmax(0, 1fr); padding-top: max(var(--casca-margem), env(safe-area-inset-top)); }
+  .menu {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--cb-esp-3);
+    height: auto;
+    padding: 6px 10px;
+    border-radius: var(--cb-raio-xg);
+    overflow: visible;
+  }
+  .menu-marca { padding: 0; }
+  .brand-mark { width: 26px; height: 24px; }
+  .menu-secao { flex: 1; align-items: center; }
+  .menu-lista { flex-direction: row; gap: 2px; }
+  .menu-item, .menu-gota, .menu-rastro { border-radius: var(--cb-raio-m); }
+  .menu-item { width: 44px; padding: 0; }
+  .menu-rastro { transform: translate(var(--gota-x, 0), var(--gota-y, 0)) scale(0.6, 0.5); transform-origin: center bottom; }
+  .menu-espinha { display: none; }
+  .menu-uso { display: none; }
+  .menu-rodape { flex-direction: row; margin: 0; }
+  .menu-conexao-linha { flex-direction: row; }
+  .menu-conexao-linha .link { margin-right: 6px; }
+  .topbar { position: static; padding: var(--cb-esp-3) 14px; gap: 10px; border-radius: var(--cb-raio-g); }
+  .topo-titulo { margin: 0; font-size: 18px; }
+  .counter { padding: 6px var(--cb-esp-3); font-size: var(--cb-letra); }
+  .counter b { font-size: 18px; }
+  .topbar .top-btn, .topo-nova { height: 40px; min-height: 40px; }
+}
+
+@media (max-width: 520px) {
+  .menu { gap: 6px; padding: 6px 8px; }
+  .menu-item { width: 40px; }
+  .menu-rodape .clock { display: none; }
+  .counter[data-zero] { display: none; }
+  .topbar .top-btn { padding: 0 10px; font-size: var(--cb-letra-p); }
+  .top-btn .long { display: none; }
+  .top-btn .short { display: inline; }
+  .topo-nova span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .topo-nova { width: 40px; padding: 0; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* A gota fica parada na visão aberta (navegacao.js#ondeFicaAGota); sem escorrer, o rastro nem aparece. */
+  .menu-rastro { display: none; }
+  .counter[data-situacao='esperando']:not([data-zero]) { animation: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent); }
+}

@@ -25,54 +25,83 @@
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="orbit.css">
   <link rel="stylesheet" href="carga.css">
+  <link rel="stylesheet" href="casca.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <h1>Clawdboard</h1>
-    </div>
-    <ul class="counters" aria-label="Resumo das sessões">
-      <li class="counter" data-status="waiting"><b id="count-waiting">0</b> esperando<span class="long"> você</span></li>
-      <li class="counter" data-status="unseen"><b id="count-unseen">0</b> para ver</li>
-      <li class="counter" data-status="working"><b id="count-working">0</b> rodando</li>
-      <li class="counter" data-status="idle"><b id="count-idle">0</b> paradas</li>
-    </ul>
-    <div id="view-switch" class="view-switch" role="group" aria-label="Modo de ver">
-      <button type="button" data-view="quadros" aria-pressed="true">Quadros</button>
-      <button type="button" data-view="grade" aria-pressed="false">Grade</button>
-      <button type="button" data-view="mapa" aria-pressed="false">Mapa</button>
-    </div>
-    <div class="clock-wrap">
-      <button id="scheduled-button" class="top-btn" type="button" aria-pressed="true" hidden></button>
-      <button id="archived-button" class="top-btn" type="button" title="Sessões arquivadas no painel" hidden></button>
-      <button id="launch-button" class="top-btn square launch" type="button" aria-label="Nova sessão" title="Nova sessão" hidden>+</button>
-      <button id="carga-button" class="carga-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="carga" hidden>
-        <span class="carga-bars" aria-hidden="true"></span><span class="carga-text" hidden></span>
-      </button>
-      <button id="settings-button" class="top-btn square" type="button" aria-label="Ajustes" title="Ajustes">⚙</button>
-      <span id="link" class="link" data-state="connecting" title="Conexão com o Mac"></span>
-      <time id="clock" class="clock">--:--</time>
-    </div>
-  </header>
+  <div class="casca">
+    <!-- Menu de vidro (#47): marca, visões com a gota, cartão de uso (#55) e o rodapé com a conexão e a hora. -->
+    <nav class="menu" aria-label="Principal">
+      <svg class="menu-filtros" width="0" height="0" aria-hidden="true" focusable="false">
+        <!-- "goo": funde a gota com o rastro dela enquanto escorre. -->
+        <filter id="menu-goo" x="-20%" y="-50%" width="140%" height="200%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="borrada"/>
+          <feColorMatrix in="borrada" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" result="gota"/>
+          <feComposite in="SourceGraphic" in2="gota" operator="atop"/>
+        </filter>
+      </svg>
+      <div class="menu-marca">
+        <span class="brand-mark" role="img" aria-label="Clawdboard"></span>
+        <span class="menu-nome" aria-hidden="true">Clawdboard</span>
+      </div>
+      <!-- #52: a busca do ⌘K entra aqui, entre a marca e as visões. -->
+      <div class="menu-secao">
+        <span id="menu-rotulo" class="menu-rotulo">Ver como</span>
+        <div class="menu-visoes">
+          <span class="menu-espinha" aria-hidden="true"></span>
+          <div id="menu-liquido" class="menu-liquido" aria-hidden="true"><span class="menu-rastro"></span><span class="menu-gota"></span></div>
+          <ul id="menu-visoes" class="menu-lista" aria-labelledby="menu-rotulo"></ul>
+        </div>
+      </div>
+      <!-- #55: o cartão "Uso do plano" entra aqui (hoje o uso ainda é a faixa #usage no palco). -->
+      <div id="menu-uso" class="menu-uso"></div>
+      <footer class="menu-rodape">
+        <span class="menu-conexao-linha">
+          <span id="link" class="link" data-state="connecting"></span>
+          <span id="menu-conexao" class="menu-conexao">Conectando ao Mac</span><span class="menu-virgula">, </span><time id="clock" class="clock">--:--</time>
+        </span>
+        <button id="settings-button" class="menu-ajustes" type="button" aria-label="Ajustes" title="Ajustes">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+      </footer>
+    </nav>
 
-  <section id="usage" class="usage" aria-label="Uso do plano" hidden></section>
+    <div class="palco">
+      <!-- Topo de vidro (#47): nome da visão, contadores por Situação, medidor da Carga (#54) e Nova sessão. -->
+      <header class="topbar">
+        <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
+        <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
+        <span class="topo-espaco"></span>
+        <button id="scheduled-button" class="top-btn" type="button" aria-pressed="true" hidden></button>
+        <button id="archived-button" class="top-btn" type="button" title="Sessões arquivadas no painel" hidden></button>
+        <div class="topo-carga">
+          <button id="carga-button" class="carga-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="carga" hidden>
+            <span class="carga-bars" aria-hidden="true"></span><span class="carga-text" hidden></span>
+          </button>
+        </div>
+        <button id="launch-button" class="topo-nova" type="button" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova sessão</span>
+        </button>
+      </header>
 
-  <p id="offline" class="offline" role="status" hidden><span id="offline-text"></span> <a id="offline-login" class="offline-login" href="/" hidden>Entrar de novo</a></p>
+      <section id="usage" class="usage" aria-label="Uso do plano" hidden></section>
 
-  <main>
-    <section id="orbit" class="orbit" aria-label="Mapa das sessões" hidden></section>
-    <div id="grid-ruler" class="grid grid-ruler" aria-hidden="true"></div>
-    <section id="grid" class="grid" aria-live="polite" aria-label="Sessões"></section>
-    <p id="empty" class="empty" hidden>Nenhuma sessão agora.<br><small>Quando você abrir uma no Claude Code ela aparece aqui.</small></p>
-    <form id="token-form" class="token-form" hidden>
-      <h2>Conectar ao Mac</h2>
-      <p>Cole o token que o instalador mostrou (ou abra o link completo com <code>?t=</code>).</p>
-      <input id="token-input" type="password" autocomplete="off" placeholder="token" required>
-      <button type="submit">Conectar</button>
-    </form>
-  </main>
+      <p id="offline" class="offline" role="status" hidden><span id="offline-text"></span> <a id="offline-login" class="offline-login" href="/" hidden>Entrar de novo</a></p>
+
+      <main>
+        <section id="orbit" class="orbit" aria-label="Mapa das sessões" hidden></section>
+        <div id="grid-ruler" class="grid grid-ruler" aria-hidden="true"></div>
+        <section id="grid" class="grid" aria-live="polite" aria-label="Sessões"></section>
+        <p id="empty" class="empty" hidden>Nenhuma sessão agora.<br><small>Quando você abrir uma no Claude Code ela aparece aqui.</small></p>
+        <form id="token-form" class="token-form" hidden>
+          <h2>Conectar ao Mac</h2>
+          <p>Cole o token que o instalador mostrou (ou abra o link completo com <code>?t=</code>).</p>
+          <input id="token-input" type="password" autocomplete="off" placeholder="token" required>
+          <button type="submit">Conectar</button>
+        </form>
+      </main>
+    </div>
+  </div>
 
   <dialog id="detail" class="detail" aria-labelledby="detail-name">
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"
