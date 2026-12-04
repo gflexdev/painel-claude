@@ -79,20 +79,24 @@ compila com ele.
 
 ## O que o relógio diz quando algo falha
 
-| Na tela | Quer dizer |
-|---|---|
-| sem internet no celular | `-300` em menos de 2 s: o celular não chegou à internet |
-| Mac fora do ar | 502, 503 ou 52x/530 da Cloudflare: o Túnel não achou o Mac (dormindo, desligado ou sem rede) |
-| chave recusada | 403: o Access recusou a Chave de aparelho (vencida ou revogada). Guarde outra e instale de novo |
-| painel não respondeu | `-300` demorado: o Mac está desligado ou o painel caiu |
-| sem celular | `-104`: o relógio não está conectado ao celular |
-| token inválido | 401: o token foi revogado ou trocado. Instale o app de novo |
-| sessão encerrada | 404 ao vigiar: a sessão acabou antes do pedido chegar ao painel |
-| resposta grande | `-402`: a resposta passou do limite do 165 (~27 kB) |
-| precisa de https | `-1001`: o endereço compilado não é https |
+Os erros caem em três famílias, as mesmas do display: a **rede** (o caminho até o celular e a internet dele), o
+**Mac** (o painel não responde, ou responde mal) e a **credencial** (só volta instalando o app de novo).
 
-Sem dado ainda, a tela mostra o Clawd apagado, o motivo e o que fazer. Se já havia um painel na tela, ele fica,
-e o erro aparece numa pílula vermelha no topo.
+| Família | Na tela | Quer dizer |
+|---|---|---|
+| rede | sem celular | `-104`: o relógio não está conectado ao celular (os outros erros do Bluetooth, `-2` a `-103`, também são rede) |
+| rede | sem internet no celular | `-300` em menos de 2 s: o celular não chegou à internet |
+| Mac | painel não respondeu | `-300` demorado: o Mac está desligado ou o painel caiu |
+| Mac | Mac fora do ar | 502, 503 ou 52x/530 da Cloudflare: o Túnel não achou o Mac (dormindo, desligado ou sem rede) |
+| Mac | sessão encerrada | 404 ao vigiar: a sessão acabou antes do pedido chegar ao painel |
+| Mac | resposta grande | `-402`: a resposta passou do limite do 165 (~27 kB) |
+| credencial | token inválido | 401: o token foi revogado ou trocado. Instale o app de novo |
+| credencial | chave recusada | 403: o Access recusou a Chave de aparelho (vencida ou revogada). Guarde outra e instale de novo |
+| credencial | precisa de https | `-1001`: o endereço compilado não é https |
+
+Qualquer outro código ("erro 500") fica com o Mac. Sem dado ainda, a tela mostra o Clawd cinza, o motivo e o que
+fazer: dormindo com zzz na rede e no Mac (volta sozinho), com os olhos em X na credencial. Se já havia um painel na
+tela, ele fica, e o erro aparece numa pílula vermelha no topo.
 
 ## Desenvolver
 
@@ -103,13 +107,15 @@ relogio/scripts/screenshot-sim.sh       # captura a janela do simulador em relog
 ```
 
 - Lógica pura e testada: `source/model/` (`Leitura` lê as respostas, `Situacao` dá a Situação, a cor e a
-  urgência, `Palavras` monta os textos, `Cores` traz a paleta, `Erros` dá nome aos erros) e `source/clawd/`
+  urgência, `Palavras` monta os textos, `Cores` traz a paleta, `Erros` dá nome aos erros e a família de cada um) e `source/clawd/`
   (`Sprites` escolhe o sprite e o quadro da Situação; `Clawd` desenha o Clawd pequeno em código). As telas ficam
   em `source/ui/`; as medidas do mostrador (466 px) vão à tela por `Tela.s`, as do canvas (`Relogio.dc.html`, já
   em 390 px) por `Tela.d`.
 - Sprites do Clawd grande: `python3 relogio/tools/gerar-sprites.py` gera os 24 PNG (6 Situações x 4 quadros,
   96 x 72, paleta de 4 cores com o brilho assado sobre o preto) em `resources/sprites/`. Rode de novo depois de
   mudar uma cor ou uma pose e faça commit dos PNG. São carregados uma vez, na abertura (~86 KB no pool gráfico).
+- Ícone do app (o CB de poeira, 54 x 54, o launcherIcon do 165): sai de `node scripts/gerar-icones.js`, junto com
+  os ícones do painel, em `resources/drawables/launcher_icon.png`. Mudou o CB (`public/marca.js`)? Rode de novo.
   Não dá para reduzi-los com `drawBitmap2` (escala só com cor nativa): o Clawd do detalhe é o pequeno, em código.
 - Fontes: `relogio/tools/gerar-fontes.sh` baixa as mesmas do firmware e gera os BMFont de `resources/fonts/`
   (precisa do `uv`). Os tamanhos são maiores que a conta direta, porque a tela do 165 é fisicamente menor.

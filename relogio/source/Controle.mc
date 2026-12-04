@@ -18,6 +18,8 @@ class Controle {
 
     var painel as Painel or Null = null;
     var erro as Array<String> or Null = null;
+    // A família do erro (Erros.REDE, MAC ou CREDENCIAL): escolhe o Clawd da tela de estado.
+    var familia as Number = Erros.NENHUMA;
     var pagina as Number = 0;
     var cursor as Number = 0;
     var detalheId as String or Null = null;
@@ -91,6 +93,7 @@ class Controle {
         if (lido == null) {
             // 200 sem a lista conta como resposta estranha; o painel antigo fica na tela com o erro em cima.
             erro = codigo == 200 ? ["resposta estranha", "atualize o painel"] : Erros.mensagem(codigo, demora);
+            familia = codigo == 200 ? Erros.MAC : Erros.familia(codigo, demora);
             WatchUi.requestUpdate();
             return;
         }
@@ -98,6 +101,7 @@ class Controle {
         manterVigiaConfirmada(lido);
         painel = lido;
         erro = null;
+        familia = Erros.NENHUMA;
         _ultimoSegundo = agora();
         var novoCursor = lido.posicaoDe(focada == null ? null : focada.id);
         cursor = novoCursor >= 0 ? novoCursor : (cursor < lido.sessoes.size() ? cursor : 0);
