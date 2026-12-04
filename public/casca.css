@@ -1,7 +1,8 @@
 /*
  * Casca do painel web (#47, quadro "Web · Quadros"): céu, menu de vidro com a gota, topo de vidro com os contadores
  * e o rodapé do menu com a conexão e a hora. Só tokens de tokens.css. As visões de dentro ainda são as de hoje.
- * Formas: menu inteiro (tela larga), trilho só com ícones (até 1100 px) e menu deitado no alto (até 720 px).
+ * Formas: menu inteiro (tela larga) e trilho só com ícones (até 1100 px). No celular (até 720 px) a barra de baixo
+ * toma o lugar do menu: celular.css.
  */
 
 html, body {
@@ -264,48 +265,7 @@ html, body {
   .counter b { font-size: 19px; }
 }
 
-/* ---------- menu deitado no alto (tablet em pé e celular, até a barra de baixo da parte 2) ---------- */
-@media (max-width: 720px) {
-  .casca { --casca-margem: var(--cb-esp-3); grid-template-columns: minmax(0, 1fr); padding-top: max(var(--casca-margem), env(safe-area-inset-top)); }
-  .menu {
-    position: static;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--cb-esp-3);
-    height: auto;
-    padding: 6px 10px;
-    border-radius: var(--cb-raio-xg);
-    overflow: visible;
-  }
-  .menu-marca { padding: 0; }
-  .brand-mark { width: 26px; height: 24px; }
-  .menu-secao { flex: 1; align-items: center; }
-  .menu-lista { flex-direction: row; gap: 2px; }
-  .menu-item, .menu-gota, .menu-rastro { border-radius: var(--cb-raio-m); }
-  .menu-item { width: 44px; padding: 0; }
-  .menu-rastro { transform: translate(var(--gota-x, 0), var(--gota-y, 0)) scale(0.6, 0.5); transform-origin: center bottom; }
-  .menu-espinha { display: none; }
-  .menu-rodape { flex-direction: row; margin: 0; }
-  .menu-conexao-linha { flex-direction: row; }
-  .menu-conexao-linha .link { margin-right: 6px; }
-  .topbar { position: static; padding: var(--cb-esp-3) 14px; gap: 10px; border-radius: var(--cb-raio-g); }
-  .topo-titulo { margin: 0; font-size: 18px; }
-  .counter { padding: 6px var(--cb-esp-3); font-size: var(--cb-letra); }
-  .counter b { font-size: 18px; }
-  .topbar .top-btn, .topo-nova { height: 40px; min-height: 40px; }
-}
-
-@media (max-width: 520px) {
-  .menu { gap: 6px; padding: 6px 8px; }
-  .menu-item { width: 40px; }
-  .menu-rodape .clock { display: none; }
-  .counter[data-zero] { display: none; }
-  .topbar .top-btn { padding: 0 10px; font-size: var(--cb-letra-p); }
-  .top-btn .long { display: none; }
-  .top-btn .short { display: inline; }
-  .topo-nova span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .topo-nova { width: 40px; padding: 0; justify-content: center; }
-}
+/* ---------- celular (até 720 px): a barra de baixo no lugar do menu, em celular.css (#57) ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   /* A gota fica parada na visão aberta (navegacao.js#ondeFicaAGota); sem escorrer, o rastro nem aparece. */

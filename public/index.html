@@ -17,7 +17,6 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="detail.css">
   <link rel="stylesheet" href="uso.css">
   <link rel="stylesheet" href="clawd-estrelas.css">
   <link rel="stylesheet" href="families.css">
@@ -31,6 +30,8 @@
   <link rel="stylesheet" href="ajustes.css">
   <link rel="stylesheet" href="vazio.css">
   <link rel="stylesheet" href="comando.css">
+  <link rel="stylesheet" href="detail.css">
+  <link rel="stylesheet" href="celular.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -78,6 +79,8 @@
     <div class="palco">
       <!-- Topo de vidro (#47): nome da visão, contadores por Situação, medidor da Carga (#54) e Nova sessão. -->
       <header class="topbar">
+        <!-- Celular (#57): sem o menu, a marca vem para o topo, ao lado do nome da visão. -->
+        <span class="brand-mark topo-marca" role="img" aria-label="Clawdboard"></span>
         <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
         <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
         <span class="topo-espaco"></span>
@@ -88,6 +91,10 @@
             <span class="carga-bars" aria-hidden="true"></span><span class="carga-text" hidden></span>
           </button>
         </div>
+        <!-- Celular (#57): o ⌘K do menu vira a lupa do topo. -->
+        <button id="topo-busca" class="topo-busca" type="button" aria-label="Buscar" title="Buscar sessão ou comando" aria-haspopup="dialog" aria-controls="comando">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
         <button id="launch-button" class="topo-nova" type="button" hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova sessão</span>
         </button>
@@ -119,27 +126,39 @@
     </div>
   </div>
 
+  <!-- Barra de baixo do celular (#57): no lugar do menu de vidro até 720 px. barra.js põe os itens. -->
+  <nav id="barra" class="barra" aria-label="Principal"></nav>
+
   <dialog id="detail" class="detail" aria-labelledby="detail-name">
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"
       aria-label="Largura do painel: arraste ou use as setas" title="Arraste para mudar a largura; dois cliques voltam ao padrão"></div>
     <article>
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <!-- Preso no canto: o fechar fica à mão enquanto o resto rola. -->
+      <button id="detail-close" class="detalhe-fechar" type="button" aria-label="Fechar detalhe">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <!-- #51: o loop da Situação no topo (a arte parada com movimento reduzido), o Clawd, a linha e o contexto numa barra. -->
       <header class="detail-head">
-        <span class="sheet-grip" aria-hidden="true"></span>
-        <div id="detail-bot" class="detail-bot" aria-hidden="true"></div>
-        <div class="detail-title">
-          <h2 id="detail-name"></h2>
-          <p id="detail-meta" class="detail-meta"></p>
+        <figure id="detail-loop" class="detalhe-loop" aria-hidden="true"></figure>
+        <div class="detalhe-cabeca">
+          <div id="detail-bot" class="detail-bot" aria-hidden="true"></div>
+          <div class="detail-title">
+            <h2 id="detail-name"></h2>
+            <p id="detail-meta" class="detail-meta"></p>
+            <p id="detail-marcas" class="detalhe-marcas"></p>
+          </div>
         </div>
-        <button id="detail-close" class="close" type="button" aria-label="Fechar">✕</button>
-      </header>
-      <div class="detail-summary">
         <p id="detail-status" class="detail-status"></p>
-        <dl id="detail-stats" class="stats"></dl>
-      </div>
+        <div id="detail-contexto" class="detalhe-contexto" hidden>
+          <span class="detalhe-contexto-barra" aria-hidden="true"><span id="detail-contexto-cheio"></span></span>
+          <span id="detail-contexto-texto"></span>
+        </div>
+      </header>
 
       <section id="detail-request" class="request" hidden aria-labelledby="req-title">
-        <h3 id="req-title">Pedido de permissão</h3>
-        <p id="req-tool" class="req-tool"></p>
+        <span id="req-title" class="req-rotulo">Pedido de permissão</span>
+        <h3 id="req-tool" class="req-tool"></h3>
         <pre id="req-preview" class="req-preview"></pre>
         <div id="req-questions" class="req-questions"></div>
         <div class="req-actions">
@@ -149,14 +168,21 @@
         <p id="req-feedback" class="req-feedback" role="status"></p>
       </section>
 
-      <section class="detail-block">
-        <h3 id="detail-prompt-title">Último pedido</h3>
-        <p id="detail-prompt" class="prompt"></p>
-        <button id="detail-prompt-more" class="more-btn" type="button" aria-controls="detail-prompt" aria-expanded="false" hidden>ver tudo</button>
-      </section>
-      <section class="detail-block">
-        <h3>Última resposta</h3>
-        <div id="detail-answer" class="answer"></div>
+      <!-- A conversa: o seu último pedido (à direita), as ferramentas que ela usou e a última resposta (à esquerda). -->
+      <section class="detalhe-conversa" aria-label="Conversa">
+        <div class="detail-block detalhe-pedido">
+          <h3 id="detail-prompt-title">Último pedido</h3>
+          <p id="detail-prompt" class="prompt"></p>
+          <button id="detail-prompt-more" class="more-btn" type="button" aria-controls="detail-prompt" aria-expanded="false" hidden>ver tudo</button>
+        </div>
+        <div class="detail-block detalhe-passos">
+          <h3 id="detail-tools-title">Ferramentas recentes</h3>
+          <ul id="detail-tools" class="tools"></ul>
+        </div>
+        <div class="detail-block detalhe-resposta">
+          <h3>Última resposta</h3>
+          <div id="detail-answer" class="answer"></div>
+        </div>
       </section>
       <section id="chat-history" class="detail-block chat-history" hidden>
         <h3>Conversa pelo painel</h3>
@@ -170,10 +196,6 @@
         <h3>Sessões ligadas</h3>
         <ul id="detail-links-list" class="link-list"></ul>
       </section>
-      <details id="detail-tools-block" class="detail-block tools-block">
-        <summary><h3 id="detail-tools-title">Ferramentas recentes</h3></summary>
-        <ul id="detail-tools" class="tools"></ul>
-      </details>
 
       <section id="detail-actions" class="detail-block actions" aria-labelledby="act-title">
         <h3 id="act-title">Ações</h3>

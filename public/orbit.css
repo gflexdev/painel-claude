@@ -1,15 +1,18 @@
-/* Modo Mapa: projetos em volta do núcleo e Sessões em órbita, cada uma com o Clawd, com zoom e arrasto. */
+/* Mapa: o núcleo de partículas no centro, os projetos em volta e as Sessões em órbita, com zoom e arrasto.
+   Cores só dos tokens (tokens.css) e da aparência: cada círculo e cada linha recebem --sit (e --sit-texto) do
+   orbit-view.js, a partir de aparencia.js. */
 .orbit {
-  --t: var(--idle);
   position: relative;
   height: 70vh;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: radial-gradient(60% 55% at 50% 46%, #161922 0%, var(--bg) 70%);
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-xg);
+  background: radial-gradient(45% 50% at 50% 46%, color-mix(in srgb, var(--cb-ceu-alto) 80%, transparent) 0%, transparent 70%);
   overflow: hidden;
   cursor: grab;
   touch-action: none;
   user-select: none;
+  font-family: var(--cb-fonte-texto);
+  color: var(--cb-tinta);
 }
 .orbit[hidden] { display: none; }
 .orbit[data-dragging] { cursor: grabbing; }
@@ -17,63 +20,85 @@
 /* O mundo: tudo aqui dentro usa px do mapa, com o centro em (0, 0); zoom e arrasto são um transform só. */
 .orbit-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
 
-/* Anéis tracejados das órbitas */
+/* Órbitas: elipses finas tracejadas, quase sumindo no céu. */
 .orbit-rings { position: absolute; left: 0; top: 0; pointer-events: none; }
 .orbit-ring {
   position: absolute;
   left: 0;
   top: 0;
   translate: -50% -50%;
-  border: 1px dashed #22252e;
+  border: 1px dashed var(--cb-linha);
   border-radius: 50%;
 }
+.orbit-ring + .orbit-ring { border-style: solid; border-color: rgba(233, 230, 255, 0.06); }
 
-/* Linhas: a cor é a situação; quem espera você fica mais forte */
+/* Fios: do núcleo ao projeto, poeira clara tracejada; do projeto à Sessão (e da Sessão às filhas), na cor da
+   Situação. Quem está rodando tem o fio mais forte e correndo. */
 .orbit-links { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .orbit-links path {
-  --l: var(--idle);
   fill: none;
-  stroke: var(--l);
-  stroke-width: 2;
-  stroke-opacity: 0.4;
+  stroke: var(--sit, var(--cb-tinta-apagada));
+  stroke-width: 1.2;
+  stroke-dasharray: 2 6;
   stroke-linecap: round;
+  stroke-opacity: 0.75;
 }
-.orbit-links path[data-tone='waiting'] { --l: var(--waiting); stroke-opacity: 0.75; }
-.orbit-links path[data-tone='error'] { --l: var(--error); stroke-opacity: 0.6; }
-.orbit-links path[data-tone='unseen'] { --l: var(--unseen); stroke-opacity: 0.55; }
-.orbit-links path[data-tone='working'] { --l: var(--working); stroke-opacity: 0.55; }
-.orbit-links path[data-tone='ended'] { --l: var(--ended); }
+.orbit-links path[data-depth='1'] { stroke: var(--cb-tinta-suave); stroke-opacity: 0.35; stroke-dasharray: 3 7; }
+.orbit-links path[data-depth='1'][data-situacao='esperando'] { stroke: var(--cb-esperando); stroke-opacity: 0.5; }
+.orbit-links path[data-situacao='rodando']:not([data-depth='1']) {
+  stroke-width: 1.6;
+  stroke-dasharray: 4 10;
+  animation: orbit-fio 1.4s linear infinite;
+}
+.orbit-links path[data-situacao='encerrada'] { stroke-opacity: 0.4; }
+@keyframes orbit-fio { to { stroke-dashoffset: -28; } }
 
-/* Núcleo: o Clawd da Sessão mais urgente e o total */
+/* Núcleo: o canvas de partículas sobre um brilho na cor da Sessão mais urgente, respirando devagar. */
 .orbit-core {
-  --c: var(--working);
+  --sit: var(--cb-marca);
   position: absolute;
   left: 0;
   top: 0;
-  width: 116px;
-  height: 116px;
-  translate: -50% -50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 1px solid #343a4a;
-  border-radius: 50%;
-  background: var(--tile);
-  box-shadow: 0 0 60px color-mix(in srgb, var(--c) 18%, transparent);
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
-.orbit-core[data-tone='waiting'] { --c: var(--waiting); }
-.orbit-core-face { width: 40px; color: var(--c); }
-.orbit-core-face svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
-.orbit-core-count { font-size: 10px; color: var(--ink-dim); }
+.nucleo-brilho {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300px;
+  height: 300px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--cb-marca) 26%, transparent) 0%, color-mix(in srgb, var(--sit) 8%, transparent) 45%, transparent 70%);
+}
+.nucleo-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  animation: nucleo-respira 6s ease-in-out infinite;
+}
+@keyframes nucleo-respira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+.nucleo-legenda {
+  position: absolute;
+  left: 0;
+  top: 134px;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: var(--cb-letra);
+  color: var(--cb-tinta-suave);
+  text-shadow: 0 1px 8px var(--cb-ceu-fundo);
+}
 
-/* Círculos */
+/* Círculos: a Sessão é o astro (vidro, anel da Situação e o Clawd dentro), o nome e o que faz. */
 .orbit-orbs { position: absolute; left: 0; top: 0; }
 .orb {
-  --c: var(--ended);
+  --sit: var(--cb-encerrada);
+  --sit-texto: var(--cb-encerrada-texto);
   position: absolute;
-  translate: -50% -35px;
+  translate: -50% -29px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -81,122 +106,125 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--cb-tinta);
   font: inherit;
   cursor: pointer;
-  transition: left 600ms var(--ease-out), top 600ms var(--ease-out);
+  transition: left 600ms var(--cb-ease-saida), top 600ms var(--cb-ease-saida);
 }
-.orb[data-tone='waiting'] { --c: var(--waiting); }
-.orb[data-tone='error'] { --c: var(--error); }
-.orb[data-tone='unseen'] { --c: var(--unseen); }
-.orb[data-tone='working'] { --c: var(--working); }
-.orb[data-tone='idle'] { --c: var(--idle); }
-.orb-disc {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 70px;
-  height: 70px;
-  border: 2px solid var(--c);
-  border-radius: 50%;
-  background: var(--tile);
+.orb-disc { position: relative; display: grid; place-items: center; }
+.orb-face { display: grid; place-items: center; }
+.orb-face .astro { --astro: 58px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.orb[data-depth='3'], .orb[data-depth='4'] { translate: -50% -23px; }
+.orb:is([data-depth='3'], [data-depth='4']) .orb-face .astro { --astro: 46px; }
+/* No Mapa o Clawd fica parado na pose (a cara e a cor dizem a Situação; o anel é que se mexe), como no canvas:
+   40 Clawds animando com brilho derrubam o celular para 30 quadros por segundo. Passar o mouse e tocar continuam. */
+.orbit .clawd-estrelas:not(.ce-toque),
+.orbit .clawd-estrelas:not(.ce-toque) * { animation: none; }
+.orb-label { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; text-align: center; line-height: 1.3; }
+.orb-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 var(--cb-letra) / 1.3 var(--cb-fonte-texto);
+  color: var(--cb-tinta);
+  text-shadow: 0 1px 8px var(--cb-ceu-fundo);
 }
-.orb[data-depth='3'] .orb-disc, .orb[data-depth='4'] .orb-disc { width: 56px; height: 56px; }
-.orb[data-depth='3'], .orb[data-depth='4'] { translate: -50% -28px; }
-.orb[data-tone='waiting'] .orb-disc { animation: orb-alarm 1.4s ease-in-out infinite; }
-@keyframes orb-alarm {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--waiting) 50%, transparent); }
-  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--waiting) 0%, transparent), 0 0 30px color-mix(in srgb, var(--waiting) 45%, transparent); }
-}
-.orb-face { width: 36px; color: var(--c); display: grid; place-items: center; }
-.orb-face svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; overflow: visible; }
-.orb-label { display: flex; flex-direction: column; align-items: center; width: 150px; text-align: center; font-size: 11px; line-height: 1.3; }
-.orb-name { max-width: 100%; font: 700 12px/1.25 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.orb-sub { color: var(--c); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 10px; }
+.orb-sub { display: block; font-size: var(--cb-letra-p); color: var(--sit-texto); }
+.orb-sub::first-letter { text-transform: uppercase; }
 .orb-badge[hidden] { display: none; }
-.orb:hover .orb-disc { background: var(--tile-hi); }
+.orb:hover .astro { border-color: rgba(233, 230, 255, 0.32); }
 .orb:focus-visible { outline: none; }
-.orb:focus-visible .orb-disc { outline: 2px solid var(--unseen); outline-offset: 4px; }
-.orb[data-selected] .orb-disc { outline: 2px solid var(--ink); outline-offset: 4px; }
+.orb:focus-visible .orb-disc { outline: 2px solid var(--cb-link); outline-offset: 6px; border-radius: 50%; }
+.orb[data-selected] .orb-disc { outline: 2px solid var(--cb-tinta); outline-offset: 6px; border-radius: 50%; }
 
-/* Projeto: pílula com o nome e o resumo, sem Clawd */
+/* Projeto: pílula de vidro com o nome e o resumo das Situações, sem Clawd. */
 .orb[data-kind='project'] { translate: -50% -50%; z-index: 2; }
 .orb[data-kind='project'] .orb-disc {
-  width: auto;
   min-width: 132px;
-  height: 52px;
-  padding: 0 16px;
-  border-width: 1px;
-  border-color: color-mix(in srgb, var(--c) 55%, var(--line));
-  border-radius: 26px;
-  background: #12141a;
-  animation: none;
+  min-height: 52px;
+  padding: var(--cb-esp-2) 14px;
+  box-sizing: border-box;
+  border: 1px solid rgba(233, 230, 255, 0.14);
+  border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-ceu) 72%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
-.orb[data-kind='project'][data-tone='waiting'] .orb-disc { border-color: #4a2630; }
+.orb[data-kind='project'][data-situacao='esperando'] .orb-disc { border-color: color-mix(in srgb, var(--cb-esperando) 40%, transparent); }
 .orb[data-kind='project'] .orb-face { display: none; }
-.orb[data-kind='project'] .orb-label { position: absolute; top: 50%; translate: 0 -50%; width: 124px; pointer-events: none; }
-.orb[data-kind='project'] .orb-name { font: 600 12px/1.25 var(--font-mono); }
-.orb[data-kind='project'] .orb-sub { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.orb[data-kind='project'] .orb-label { position: absolute; top: 50%; translate: 0 -50%; width: 150px; pointer-events: none; }
+.orb[data-kind='project'] .orb-name { font: 600 var(--cb-letra-m) / 1.25 var(--cb-fonte-texto); color: var(--cb-tinta-forte); text-shadow: none; }
 .orb[data-kind='project'] .orb-badge {
   position: absolute;
-  right: -6px;
-  top: -6px;
+  right: -7px;
+  top: -7px;
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
-  border-radius: 10px;
-  background: var(--line);
-  color: var(--ink-dim);
-  font: 700 11px/20px var(--font-mono);
+  box-sizing: border-box;
+  border-radius: var(--cb-raio-pilula);
+  background: rgba(233, 230, 255, 0.14);
+  color: var(--cb-tinta-suave);
+  font: 600 var(--cb-letra-mini) / 20px var(--cb-fonte-titulo);
   text-align: center;
 }
-.orb[data-kind='project'][data-pinned] .orb-disc { border-color: var(--working); }
-.orb[data-kind='project'][data-pinned] .orb-badge { background: var(--working); color: #1a1205; }
+.orb[data-kind='project'][data-pinned] .orb-disc { border-color: color-mix(in srgb, var(--cb-rodando) 55%, transparent); }
+.orb[data-kind='project'][data-pinned] .orb-badge { background: var(--cb-rodando); color: var(--cb-ceu); }
+.orb[data-kind='project']:hover .orb-disc { border-color: var(--cb-linha-forte); background: color-mix(in srgb, var(--cb-ceu) 85%, transparent); }
 
-/* Controles embaixo à esquerda e a dica à direita */
+/* Controles: barra de vidro embaixo, no meio. */
 .orbit-tools {
   position: absolute;
-  left: 16px;
-  bottom: 16px;
+  left: 50%;
+  bottom: var(--cb-esp-6);
+  translate: -50% 0;
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 8px 10px;
+  gap: var(--cb-esp-1);
+  width: max-content;
   max-width: calc(100% - 32px);
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #15171c;
+  padding: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-vidro-fundo), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   cursor: default;
 }
-.orbit-tools-label { font-size: 11px; color: var(--ink-dim); }
-.orbit-levels { display: flex; gap: 4px; }
+.orbit-tools-label { padding: 0 var(--cb-esp-2) 0 10px; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+.orbit-tools-sep { width: 1px; height: 24px; margin: 0 6px; background: var(--cb-linha-forte); }
+.orbit-levels { display: flex; gap: var(--cb-esp-1); }
 .orbit-btn {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--tile-hi);
-  color: var(--ink);
-  font: 12px var(--font-mono);
+  min-width: 40px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--cb-raio-p);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
   cursor: pointer;
 }
-.orbit-btn.square { width: 32px; padding: 0; font-size: 16px; }
-.orbit-levels .orbit-btn { background: transparent; color: var(--ink-dim); }
-.orbit-levels .orbit-btn[aria-pressed='true'] { border-color: transparent; background: var(--line); color: var(--ink); }
-.orbit-btn:hover { border-color: var(--ink-faint); }
-.orbit-btn:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
-.orbit-hint { position: absolute; right: 20px; bottom: 22px; margin: 0; font-size: 11px; color: var(--ink-faint); pointer-events: none; }
+.orbit-btn.square { padding: 0; font-size: var(--cb-letra-g); }
+.orbit-btn:hover { background: rgba(233, 230, 255, 0.08); color: var(--cb-tinta-forte); }
+.orbit-levels .orbit-btn[aria-pressed='true'] { background: var(--cb-tinta); color: var(--cb-ceu); font-weight: 600; }
+.orbit-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.orbit-hint { position: absolute; left: var(--cb-esp-6); top: var(--cb-esp-5); margin: 0; font-size: var(--cb-letra-mini); color: var(--cb-tinta-apagada); pointer-events: none; }
 
-@media (max-width: 900px) { .orbit-hint { display: none; } }
+@media (max-width: 1100px) { .orbit-hint { display: none; } }
 @media (max-width: 520px) {
-  .orbit { border-radius: 16px; }
-  .orbit-tools { left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 6px 8px; }
-  .orbit-tools-label { display: none; }
+  .orbit { border-radius: var(--cb-raio-g); }
+  .orbit-tools { bottom: var(--cb-esp-2); max-width: calc(100% - 16px); padding: var(--cb-esp-1); }
+  .orbit-tools-label, .orbit-tools-sep { display: none; }
+  .orbit-btn { min-width: 36px; height: 36px; padding: 0 10px; font-size: var(--cb-letra); }
 }
-/* Sem animação para quem pediu menos movimento: quem espera você fica com o anel aceso, parado. */
+/* Movimento reduzido: o núcleo fica num quadro parado (nucleo-view.js), sem respirar, e os fios não correm. */
 @media (prefers-reduced-motion: reduce) {
   .orb { transition: none; }
-  .orb[data-tone='waiting'] .orb-disc { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--waiting) 35%, transparent); }
+  .nucleo-canvas, .orbit-links path { animation: none !important; }
 }

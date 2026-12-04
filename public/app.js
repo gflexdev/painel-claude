@@ -19,8 +19,9 @@ import { createOrbit } from './orbit-view.js';
 import { createLinhaFamilia } from './linha-familia-view.js';
 import { elapsed, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
-import { VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoGuardada } from './navegacao.js';
+import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
+import { createBarra } from './barra.js';
 import { createComando } from './comando-janela.js';
 import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
@@ -74,8 +75,8 @@ function reloadIfOutdated(serverVersion) {
 
 esquecerPreferenciasAntigas();
 ligarClawd();
-// A marca: CB animado no topo e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
-document.querySelector('.brand-mark').innerHTML = cbSvg({ animado: true });
+// A marca: CB animado no menu (e no topo do celular) e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
+document.querySelectorAll('.brand-mark').forEach((marca) => { marca.innerHTML = cbSvg({ animado: true }); });
 $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
 const launcher = createLauncher({ api });
@@ -108,14 +109,37 @@ const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChang
 const agora = createAgora({ raiz: ui.agora, serverNow, aoAbrir: openSession });
 /** Visão escolhida no menu; vale por aparelho (a chave é a do antigo modo de ver: a Grade guardada vira Agora). */
 const VISAO_KEY = 'painel-claude-modo';
+/** Celular: a barra de baixo no lugar do menu, e o painel abre na Agora. */
+const celular = window.matchMedia(MIDIA_DO_CELULAR);
+/** Uma visão escolhida no menu ou na barra: os dois marcam a mesma, e ela fica guardada no aparelho. */
+function escolherVisao(visao) {
+  writePref(VISAO_KEY, visao);
+  menu.marcar(visao);
+  barra.marcar(visao);
+  render();
+}
 const menu = createMenu({
   lista: $('menu-visoes'),
   liquido: $('menu-liquido'),
-  inicial: visaoGuardada(readPref(VISAO_KEY, VISAO_INICIAL)),
-  aoEscolher: (visao) => {
-    writePref(VISAO_KEY, visao);
-    render();
-  },
+  inicial: visaoInicial({ guardada: readPref(VISAO_KEY, VISAO_INICIAL), celular: celular.matches }),
+  aoEscolher: escolherVisao,
+});
+const barra = createBarra({
+  raiz: $('barra'),
+  inicial: menu.atual(),
+  aoEscolher: escolherVisao,
+  aoNova: () => launcher.open(),
+  // Este aparelho: a mesma janela do ⚙ do menu (fora do Mac ela já abre como Este aparelho, #53).
+  aoAparelho: () => abrirAjustes(),
+});
+// A janela estreitou até virar celular: os Quadros não estão na barra, então a Agora entra (sem mudar a guardada).
+celular.addEventListener('change', () => {
+  if (!celular.matches) return;
+  const visao = visaoNoCelular(menu.atual());
+  if (visao === menu.atual()) return;
+  menu.marcar(visao);
+  barra.marcar(visao);
+  render();
 });
 const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
 /** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
@@ -125,21 +149,23 @@ const comando = createComando({
   features: () => snapshot.features ?? {},
   visao: () => menu.atual(),
   aoAbrirSessao: openSession,
-  aoIrPara: (visao) => {
-    menu.marcar(visao);
-    writePref(VISAO_KEY, visao);
-    render();
-  },
+  aoIrPara: escolherVisao,
   aoNovaSessao: (pai) => launcher.open(pai ? { parent: pai } : {}),
 });
-$('settings-button').addEventListener('click', () => settings.open(snapshot.features));
+// No celular o menu (com o campo do ⌘K) sai; a lupa do topo abre o mesmo comando.
+$('topo-busca').addEventListener('click', () => comando.abrir());
 /** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
 const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */
 const pushSettings = createPushSettings({ api, root: $('settings-push') });
-$('settings-button').addEventListener('click', () => pushSettings.refresh());
 const pairSettings = createPairSettings({ api, root: $('settings-pair'), dialog: $('settings') });
-$('settings-button').addEventListener('click', () => pairSettings.refresh());
+/** Ajustes no Mac, Este aparelho fora dele: pelo ⚙ do menu ou pela barra de baixo do celular. */
+function abrirAjustes() {
+  settings.open(snapshot.features);
+  pushSettings.refresh();
+  pairSettings.refresh();
+}
+$('settings-button').addEventListener('click', abrirAjustes);
 
 function renderMap() {
   orbit ??= createOrbit({
@@ -185,6 +211,7 @@ function render() {
   ui.titulo.textContent = VISOES.find((v) => v.id === visao).nome;
   new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== tela.raiz; });
   topbar.update(snapshot);
+  barra.atualizar(snapshot.features);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   tela.desenhar();
   renderPalco();
