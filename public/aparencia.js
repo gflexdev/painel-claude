@@ -80,11 +80,16 @@ export const compararUrgencia = (a, b) => urgenciaDe(a) - urgenciaDe(b);
 export const maisUrgente = (sessoes) =>
   sessoes.reduce((melhor, sessao) => (melhor && compararUrgencia(melhor, sessao) <= 0 ? melhor : sessao), null);
 
+/** Os tipos de etapa (linha-familia.js) que são Sessão; Subagente e decisão (o pedido seu) não são. */
+const TIPOS_DE_SESSAO = new Set(['principal', 'filha']);
+
 /**
- * Só Sessão tem Clawd. Um Subagente (os itens de `session.subagents`, que trazem o `type` do agente) é um
- * ajudante dentro da Sessão: aparece como texto ou etapa dela, nunca com Clawd próprio.
+ * Só Sessão tem Clawd. Um Subagente é um ajudante dentro da Sessão: aparece como texto ou etapa dela, nunca com
+ * Clawd próprio. Decide pelo campo explícito `tipo` da etapa, onde Sessões e Subagentes aparecem juntos (a visão
+ * Famílias e a folha da família). Quadros, Agora, Mapa e detalhe só recebem Sessões do snapshot.
+ * @param {{ tipo?: string } | null} etapa
  */
-export const temClawd = (item) => Boolean(item) && !('type' in item);
+export const temClawd = (etapa) => TIPOS_DE_SESSAO.has(etapa?.tipo);
 
 /**
  * Tudo o que se vê de uma Sessão.

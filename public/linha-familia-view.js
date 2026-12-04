@@ -2,7 +2,7 @@
 // A lógica (etapas, lugares, fios, textos) é do linha-familia.js; aqui só se desenha. Família aberta e modo valem
 // por aparelho, e trocar de modo não troca de família.
 import { el, elapsed, pintarSituacao } from './format.js';
-import { aparenciaDe } from './aparencia.js';
+import { aparenciaDe, temClawd } from './aparencia.js';
 import { astroDe } from './clawd-estrelas.js';
 import { readPref, writePref } from './prefs.js';
 import {
@@ -52,7 +52,7 @@ function botaoDaEtapa(etapa, onOpen) {
 export function etapasComSessao(members) {
   const sessaoDe = new Map(members.map((m) => [m.session.id, m.session]));
   const { etapas, fios } = etapasDaFamilia(members);
-  return { etapas: etapas.map((e) => (e.situacao ? { ...e, sessao: sessaoDe.get(e.sessaoId) } : e)), fios };
+  return { etapas: etapas.map((e) => (temClawd(e) ? { ...e, sessao: sessaoDe.get(e.sessaoId) } : e)), fios };
 }
 
 /**
@@ -66,7 +66,7 @@ export function arvoreDaFamilia(etapas, onOpen) {
     item.style.setProperty('--recuo', String(etapa.coluna));
     const botao = botaoDaEtapa(etapa, onOpen);
     pintar(botao, etapa);
-    const icone = etapa.situacao ? astroDe(aparenciaDe(etapa.sessao)) : el('span', 'lf-icone');
+    const icone = temClawd(etapa) ? astroDe(aparenciaDe(etapa.sessao)) : el('span', 'lf-icone');
     const textos = el('span', 'lf-no-textos');
     textos.append(rotulo(etapa), el('strong', 'lf-nome', etapa.nome), el('span', 'lf-agora', etapa.agora));
     botao.append(icone, textos, el('span', 'lf-palavra', etapa.palavra));
