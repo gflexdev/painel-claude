@@ -1,0 +1,104 @@
+# Plano: Clawdboard, redesign Observatório
+
+O redesign de todas as **Telas** a partir do [canvas no Claude Design](https://claude.ai/artifact/Ft3RMSivNa8XTas3AMNXFL)
+(privado; o dono compartilha pelo menu Share). Os termos estão no [GLOSSARY](../../GLOSSARY.md); a decisão do
+personagem está na [ADR 0004](../adr/0004-clawd-de-estrelas-na-cor-da-situacao.md). Decisões fechadas com o dono em
+04/12/2026, numa entrevista sobre o layout novo.
+
+## Decisões
+
+| Tema | Decisão |
+|---|---|
+| Nome | O produto é **Clawdboard**. As Telas mantêm o nome: painel web, widget do Mac, display, relógio. Repositório, serviço do launchd, `~/.config/painel-claude` e `painel.gflex.dev` mudam numa tarefa à parte, depois do lançamento. |
+| Personagem | Só o **Clawd** de estrelas, corpo na cor da **Situação**, com as poses de hoje (anda, acena, comemora, dorme). Saem os outros cinco estilos e a escolha por aparelho. O ícone de atividade vira texto. |
+| Marca | CB de poeira. Nunca representa uma **Sessão**. |
+| Loops em vídeo | Só no painel web e no celular: estado vazio, abertura enquanto carrega e topo do detalhe da sessão. Os seis ficam guardados no aparelho (~800 KB). Movimento reduzido mostra a imagem parada. |
+| Avisos | Conteúdo igual ao da ADR 0001 (situação, nome, projeto). Ícone: o Clawd da situação. Barra do Android: o CB em branco. Ao expandir: a arte da situação. Tudo guardado no aparelho, nada baixado na hora. |
+| Ajustes | No Mac, completos: as quatro chaves (mensagens, abrir, fechar e apagar, agir nas máquinas) e Parear um aparelho. Nas outras Telas, a aba **Este aparelho**: os Avisos dele e as chaves só para ler. |
+| Sem conexão (display e relógio) | Três casos: Sem Wi-Fi; O Mac não responde (Túnel ou Mac fora, Mac dormindo); Chave recusada (Access ou token). Clawd cinza dormindo nos dois primeiros, olhos em X no terceiro. |
+| Visões do painel web | Quadros, Agora (lista por urgência, no lugar da Grade), Mapa e Famílias (Linha da família). |
+| Funções novas | Entram: Linha da família e comando ⌘K. Ficam para depois: Comparar sessões e Ditar mensagem. |
+| Tema | Só escuro, como hoje. |
+| Marca registrada | Repositório segue público. README e Sobre dizem "Projeto independente, sem ligação com a Anthropic", sem logo nem fonte da Anthropic. Antes do Release, o dono confere as regras de marca da Anthropic. |
+| Entrega | Tudo junto, numa versão só (0.5.0), quando todas as Telas estiverem prontas. |
+| Branch | Branch longa `redesign/clawdboard`; cada parte entra nela por PR. A main entra na branch toda semana (ou a cada PR grande que chegar na main) para o conflito não acumular. |
+
+## Ícones por Tela e momento
+
+| Momento | Painel web e celular | Display | Relógio | Widget do Mac |
+|---|---|---|---|---|
+| Sessão na lista ou no tile | Clawd em SVG, cor e pose da situação, cintilando | Clawd em pixels na cor da situação, alguns pixels piscando, com a pose | Sprite de 4 quadros por situação | Clawd parado na cor da situação |
+| Detalhe da sessão | Loop em vídeo da situação no topo; contexto numa barra | Clawd médio com o anel de contexto | Clawd com o anel de contexto | não tem |
+| Visão do conjunto | Mapa: núcleo de partículas com as cores das sessões | Visão geral: Clawd grande de pixels coloridos | Visão geral: Clawd do meio na situação mais urgente | Contagem e o Clawd da mais urgente |
+| Esperando você | Halo coral, borda viva, Clawd acenando | Borda da tela pulsando | Vibra e abre a sessão, Clawd acenando | Faixa coral |
+| Sem sessão | Loop parada ou encerrada | Clawd dormindo, "Tudo parado" | Clawd dormindo | Clawd dormindo |
+| Sem conexão | Clawd cinza dormindo | Os três casos acima | Os três casos acima | Clawd cinza |
+| Marca | CB animado no menu; CB parado na aba e no ícone do app | não aparece | CB no ícone do app | CB no app do Mac |
+| Carga | Medidor de barras no topo e modal | Chip de barras e página Carga | não aparece | não aparece |
+| Aviso | Clawd da situação; CB na barra; arte ao expandir | não recebe | repete o celular | não recebe |
+
+Cores das situações: esperando você `#FF6B7A`, rodando `#FFC24D`, terminou `#7FB2FF`, erro `#E070FF`, parada
+`#5BD6A0`, encerrada `#5E6280`. Carga: normal verde, alta âmbar, crítica coral, sem leitura cinza tracejado.
+
+## Arte
+
+Em [arte/](arte/): os seis loops (480 px, 57 a 215 KB), as seis artes das situações (900 px) e o CB em SVG e PNG.
+Foram gerados no Higgsfield (Seedance 2.5, Nano Banana 2, Recraft V4.1). O CB animado e o Clawd de estrelas das
+Telas são feitos em código, como nos quadros "Logo" e "Situações animadas" do canvas.
+
+## Partes
+
+Cada parte vira um ou mais PRs para `redesign/clawdboard`. As partes 1 a 3 dependem da 0; as outras podem andar em
+paralelo depois dela.
+
+### Parte 0: fundamentos
+- Tokens (cores, vidro, espaçamentos) e as fontes Unbounded, Instrument Sans e JetBrains Mono servidas pelo painel,
+  sem buscar na internet.
+- Componente do Clawd de estrelas em SVG: corpo na cor da situação, padrão de poeira, poses de hoje (`clawd.css`),
+  reação ao ponteiro e ao toque, movimento reduzido.
+- CB de poeira em código (animado e parado) e o favicon.
+- Tirar os outros cinco estilos (`agents.js`, `style-picker.js`, sprites) e a escolha de estilo.
+- Nome Clawdboard na interface, no `manifest.webmanifest` e no título.
+
+### Parte 1: painel web
+- Menu de vidro com a gota, topo com os contadores e o medidor da Carga, hora no rodapé do menu.
+- Quadros, Agora (substitui a Grade), Mapa com o núcleo de partículas (canvas 2D, até 600 pontos, para com a aba
+  escondida), Famílias (Linha da família, com Linha, Árvore e Lista).
+- Detalhe ao lado, com o loop da situação no topo, o pedido (permissão, pergunta, plano) e a mensagem.
+- Comando ⌘K: achar sessão, Permitir, Vigiar, Arquivar, ir para uma visão, Nova sessão.
+- Nova sessão com Vigiar ligado; Ajustes completos no Mac (com Parear um aparelho); Este aparelho fora dele.
+- Carga das Máquinas no visual novo (medidor e modal), sem mudar o comportamento.
+- Estado vazio e abertura com os loops.
+
+### Parte 2: celular
+- Lista Agora, barra de baixo (Agora, Mapa, Nova sessão, Famílias, Este aparelho).
+- Folhas de baixo: detalhe, pedido, pergunta, família, Carga.
+
+### Parte 3: Avisos
+- Ícones do Clawd por situação (192 px), badge do CB em branco, arte da situação ao expandir, ícones do app.
+- Tudo no cache do service worker; o payload não muda (ADR 0001).
+
+### Parte 4: display
+- Tema índigo, vidro em gradiente de dois tons, Clawd em pixels na cor da situação com poses e pixels piscando.
+- Chip da Carga e página Carga (só leitura). O token próprio do display, quando chegar (parte 5 do plano de acesso),
+  precisa ler a Carga.
+- Os três casos de sem conexão.
+
+### Parte 5: relógio
+- Cores novas, sprites do Clawd por situação, ícone do app com o CB, os três casos de sem conexão.
+
+### Parte 6: widget do Mac
+- Vidro sobre o papel de parede, Clawd parado na cor da situação, CB no app.
+
+### Parte 7: lançamento 0.5.0
+- README com as imagens novas e o aviso de projeto independente; Textos da interface conferidos contra o quadro
+  "Textos" do canvas.
+- Merge de `redesign/clawdboard` na main, Release, gravar o display e o relógio, recompilar o widget.
+- Depois, numa tarefa à parte: renomear repositório, serviço e pasta de config.
+
+## Riscos para medir cedo
+
+- **Desempenho do núcleo e da poeira** no celular e com muitas sessões: medir quadros por segundo com 40 sessões.
+- **Display:** memória do LVGL com o Clawd piscando e o TLS aberto (o plano de acesso mediu ~45 KB por conexão TLS).
+- **Relógio:** memória do Forerunner 165 com 6 sprites de 4 quadros.
+- **Branch longa:** conflito com o que entra na main; puxar a main com frequência.
