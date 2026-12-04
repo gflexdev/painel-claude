@@ -1,4 +1,4 @@
-// Token e acesso do display da bancada (Guition, ADR 0003). Nada aqui imprime segredo.
+// Token e acesso do display da bancada (Guition, ADR 0004). Nada aqui imprime segredo.
 //   node scripts/bancada.js token                       gera o token do display (se não houver) e reinicia o painel
 //   node scripts/bancada.js revogar                     apaga o token: a placa passa a receber 401
 //   node scripts/bancada.js acesso <arquivo.h>          grava firmware/include/acesso.h: Endereço do painel por TLS,

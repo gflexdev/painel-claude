@@ -9,7 +9,7 @@ URL=$(sed -n 's/^PAINEL_URL=//p' "$CONF/remoto.conf" 2>/dev/null)
 FILA="$CONF/fila"
 TRAVA="$FILA/.trava"
 [ -d "$FILA" ] || exit 0
-case "$URL" in https://*) LIMITE=2 ;; *) LIMITE=1 ;; esac
+LIMITE=2  # TLS até a Cloudflare e a ida até o Mac
 PRAZO=""
 [ -n "${1:-}" ] && PRAZO=$(( $(date +%s) + $1 ))
 

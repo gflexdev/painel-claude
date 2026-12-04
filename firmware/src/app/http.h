@@ -15,7 +15,7 @@ struct Endpoint {
   std::string host;
   uint16_t port = 7777;
   std::string token;
-  bool tls = false;          // HTTPS: o Endereço do painel pelo Túnel (ADR 0003); sem TLS, o Mac na LAN
+  bool tls = false;          // HTTPS: o Endereço do painel pelo Túnel (ADR 0004); sem TLS, o Mac na LAN
   std::string cfId;          // Chave de aparelho do Access (CF-Access-Client-Id); vazio = não manda
   std::string cfSecret;      // CF-Access-Client-Secret
 };

@@ -154,7 +154,7 @@ const remoteRoutes = createRemoteRoutes({
 const log = (line) => process.stdout.write(`[painel] ${new Date().toISOString()} ${line}\n`);
 
 /**
- * Porta do Túnel da Cloudflare (ADR 0003): só sobe com `tunnel: { team, aud }` no config.json. Tudo o que entra por
+ * Porta do Túnel da Cloudflare (ADR 0004): só sobe com `tunnel: { team, aud }` no config.json. Tudo o que entra por
  * ela passou pelo Access (o JWT é conferido de novo aqui) e nunca conta como "do próprio Mac".
  */
 const DEFAULT_TUNNEL_PORT = 7778;

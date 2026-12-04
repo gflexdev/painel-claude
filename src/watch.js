@@ -1,5 +1,5 @@
 // Lista do relógio (Forerunner 165): só as sessões em movimento, poucas e enxutas, com um token só dele.
-// O relógio pede pelo celular (Garmin Connect → Tailscale → tailscale serve) e a resposta tem de ficar bem abaixo
+// O relógio pede pelo celular (Garmin Connect → internet → Access → Túnel) e a resposta tem de ficar bem abaixo
 // dos ~27 kB que o 165 aceita (docs/relogio-viabilidade.md). Leva o que o mostrador redondo mostra (Clawd,
 // palavra do tile, contexto, uso do plano), nunca o comando, o pedido nem trecho de resposta.
 import { STATUS } from './state.js';

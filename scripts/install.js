@@ -65,7 +65,7 @@ if (process.argv.includes('--sem-servico')) {
   }
   const action = startService({ uid, plistChanged });
   out(`✔ serviço ${LABEL} ${action} (log em ${join(DATA_DIR, 'servidor.log')})`);
-  // Túnel da Cloudflare (ADR 0003): só se já foi ligado uma vez com `node scripts/tunel.js ligar`.
+  // Túnel da Cloudflare (ADR 0004): só se já foi ligado uma vez com `node scripts/tunel.js ligar`.
   if (config.tunnel?.host) {
     try {
       out(`✔ serviço ${TUNNEL_LABEL} ${ensureTunnelService(config.tunnel)} (https://${config.tunnel.host})`);

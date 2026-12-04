@@ -3,15 +3,16 @@ import Toybox.Lang;
 // Dá nome aos erros do pedido. Os códigos negativos são do Communications do Connect IQ.
 module Erros {
 
-    // -300 em menos que isso é o celular sem achar o painel (Tailscale do celular desligado):
-    // no teste de viabilidade voltou em ~0,3 s. Um -300 demorado é o painel que não respondeu.
-    const TAILNET_RAPIDO_MS = 2000;
+    // -300 em menos que isso é o celular sem chegar à internet (no teste de viabilidade, ~0,3 s).
+    // Um -300 demorado é o painel que não respondeu.
+    const SEM_REDE_RAPIDO_MS = 2000;
 
     const SEM_CELULAR = -104;          // BLE_CONNECTION_UNAVAILABLE
     const SEM_RESPOSTA = -300;         // NETWORK_REQUEST_TIMED_OUT
     const RESPOSTA_GRANDE = -402;      // NETWORK_RESPONSE_TOO_LARGE
     const PRECISA_HTTPS = -1001;       // SECURE_CONNECTION_REQUIRED
     const TOKEN_INVALIDO = 401;
+    const CHAVE_RECUSADA = 403;        // o Access da Cloudflare recusou a Chave de aparelho (ADR 0004)
     const NAO_ENCONTRADA = 404;        // vigiar uma sessão que o painel já encerrou
 
     // [título, dica] para mostrar, ou null quando não é erro (200).
@@ -20,8 +21,8 @@ module Erros {
             return null;
         }
         if (codigo == SEM_RESPOSTA) {
-            return demoraMs < TAILNET_RAPIDO_MS
-                ? ["sem tailnet no celular", "ligue o Tailscale"]
+            return demoraMs < SEM_REDE_RAPIDO_MS
+                ? ["sem internet no celular", "confira o celular"]
                 : ["painel não respondeu", "o Mac está ligado?"];
         }
         if (codigo == SEM_CELULAR) {
@@ -29,6 +30,13 @@ module Erros {
         }
         if (codigo == TOKEN_INVALIDO) {
             return ["token inválido", "instale o app de novo"];
+        }
+        if (codigo == CHAVE_RECUSADA) {
+            return ["chave recusada", "instale o app de novo"];
+        }
+        // 502, 503 e os 52x/530 da Cloudflare: o Túnel não achou o Mac (dormindo, desligado ou sem internet).
+        if (codigo == 502 || codigo == 503 || (codigo >= 520 && codigo <= 530)) {
+            return ["Mac fora do ar", "o Mac está ligado?"];
         }
         if (codigo == NAO_ENCONTRADA) {
             return ["sessão encerrada", "volte à lista"];

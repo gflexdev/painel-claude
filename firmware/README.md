@@ -66,7 +66,7 @@ Uma barra no topo e três páginas trocadas arrastando para o lado (as bolinhas 
 
    Sem `secrets.h` o build compila com os valores de exemplo (sai um aviso) e a placa não conecta.
 3. **Acesso pelo Túnel (recomendado, para funcionar em qualquer Wi-Fi).** Com o túnel da Cloudflare ligado no Mac
-   ([ADR 0003](../docs/adr/0003-acesso-de-fora-pelo-tunel-da-cloudflare.md)), na raiz do repositório:
+   ([ADR 0004](../docs/adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md)), na raiz do repositório:
 
    ```bash
    scripts/chave-aparelho.sh bancada

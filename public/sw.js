@@ -13,7 +13,7 @@ const OFFLINE_PAGE = `<!doctype html><html lang="pt-BR"><head><meta charset="utf
 </style></head><body><div>
   <img src="/icon-192.png" width="96" height="96" alt="">
   <b>Sem conexão com o Mac</b>
-  <small>Confira o Wi-Fi ou o Tailscale e se o Mac está ligado.</small><br>
+  <small>Confira a internet do aparelho e se o Mac está ligado.</small><br>
   <button onclick="location.reload()">Tentar de novo</button>
 </div></body></html>`;
 

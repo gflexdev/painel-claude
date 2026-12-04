@@ -1,4 +1,4 @@
-// Conferência do JWT que o Cloudflare Access põe em todo pedido que deixou passar (ADR 0003). O painel confere de
+// Conferência do JWT que o Cloudflare Access põe em todo pedido que deixou passar (ADR 0004). O painel confere de
 // novo, na porta do Túnel, para não ficar aberto se o Access for desligado ou mal configurado por engano.
 // RS256 com as chaves públicas da equipe (https://<equipe>/cdn-cgi/access/certs), só com node:crypto.
 import { createPublicKey, verify as verifySignature } from 'node:crypto';

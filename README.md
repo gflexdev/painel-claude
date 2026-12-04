@@ -118,7 +118,7 @@ só pelo painel aberto no próprio Mac:
 | Um Mac com macOS (testado no macOS 26) | O painel roda como um serviço do macOS. |
 | [Claude Code](https://claude.com/claude-code) instalado e aberto pelo menos uma vez | O painel lê os eventos dele. |
 | [Node.js](https://nodejs.org) 20 ou mais novo | O servidor do painel é em Node. Se faltar, o instalador oferece instalar pelo Homebrew. |
-| [Tailscale](https://tailscale.com) no Mac e no celular (opcional) | Abrir o painel no celular fora de casa e instalar como app. |
+| Conta na [Cloudflare](https://cloudflare.com) com um domínio e o `cloudflared` (opcional) | Abrir o painel de qualquer lugar e instalar como app no celular, com login e passkey. |
 | Xcode e XcodeGen (opcional) | Só para o widget do Mac. |
 
 ## Instalar no Mac
@@ -134,8 +134,6 @@ só pelo painel aberto no próprio Mac:
 
 3. Responda às perguntas que aparecerem:
    - **Instalar o Node.js?** Só aparece se ele faltar.
-   - **Ligar o HTTPS pelo Tailscale?** Só aparece se o Tailscale estiver ligado. Diga sim se quiser usar no
-     celular de qualquer lugar.
    - **Compilar o widget?** Só aparece se houver Xcode e XcodeGen.
 4. No fim, o instalador mostra o **link com o seu token**, algo como `http://127.0.0.1:7777/?t=…`. Abra no
    navegador do Mac para conferir.
@@ -177,24 +175,39 @@ Há dois jeitos.
 2. Abra esse link no navegador do celular. O token fica salvo no aparelho.
 3. Funciona como página, mas só na mesma rede. Para instalar como app, use o jeito abaixo.
 
-**De qualquer lugar, como app, pelo Tailscale (recomendado)**
+**De qualquer lugar, como app, pelo túnel da Cloudflare (recomendado)**
 
-O Tailscale cria uma rede privada entre os seus aparelhos. O painel continua visível só para você.
+O Mac abre uma conexão de saída até a Cloudflare (o `cloudflared`), e o painel ganha um endereço seu, como
+`https://painel.seu-dominio.com`. Nenhuma porta do roteador é aberta. Na frente de tudo fica o Cloudflare Access:
+para entrar, o celular e o navegador pedem um código por e-mail e a sua passkey (pode ficar no 1Password). O
+relógio, o display e a VPS entram com uma Chave de aparelho cada um. Detalhes e motivos na
+[ADR 0004](docs/adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md).
 
-1. Crie uma conta grátis em [tailscale.com](https://tailscale.com) e instale o app no Mac e no celular, com a
-   **mesma conta**.
-2. No [painel de administração do Tailscale](https://login.tailscale.com/admin/dns), ative **MagicDNS** e
-   **HTTPS Certificates**.
-3. Rode `bash instalar.sh` de novo e responda **sim** em "Ligar o HTTPS pelo Tailscale?". Se preferir fazer à
-   mão:
+1. Uma vez, na sua conta da Cloudflare: crie o túnel, o DNS e o app do Access com MFA (o passo a passo está na
+   [parte 0 do plano](docs/acesso-de-fora-plano.md#parte-0-conta-da-cloudflare-cada-passo-com-a-confirmação-do-dono)):
 
    ```bash
-   tailscale serve --bg --https=443 http://127.0.0.1:7777
+   cloudflared tunnel login
    ```
 
-4. O instalador mostra o link `https://<nome-do-mac>.<sua-rede>.ts.net/?t=…`. Com o `qrencode` instalado
-   (`brew install qrencode`), aparece também um QR code para apontar a câmera.
-5. Abra o link no celular, com o Tailscale ligado, e instale como app (veja o [FAQ](#faq)).
+   ```bash
+   cloudflared tunnel create --credentials-file ~/.config/painel-claude/cloudflared/painel.json painel
+   ```
+
+   ```bash
+   cloudflared tunnel route dns painel painel.seu-dominio.com
+   ```
+
+2. Ligue o túnel no Mac, com a equipe e o "Application Audience (AUD) Tag" do app do Access:
+
+   ```bash
+   node scripts/tunel.js ligar --host painel.seu-dominio.com --equipe sua-equipe.cloudflareaccess.com --aud <AUD>
+   ```
+
+   Ele cria o serviço do `cloudflared` no launchd, ao lado do painel. Rodar o instalador de novo mantém o serviço.
+3. No painel aberto no Mac, abra **Ajustes → Parear um aparelho** e aponte a câmera do celular para o QR. O código
+   vale 5 minutos e uma vez só, e o token não aparece em lugar nenhum.
+4. No celular, entre no Access (código por e-mail e passkey) e instale como app (veja o [FAQ](#faq)).
 
 ## Usando o painel
 
@@ -238,7 +251,7 @@ O Tailscale cria uma rede privada entre os seus aparelhos. O painel continua vis
 - **Avisos neste aparelho:** nos Ajustes, em "Neste aparelho". Toque em **Ligar** e permita as notificações: o
   Aviso chega mesmo com o app do painel fechado, e o relógio Garmin repete. **Mandar Aviso de teste** confere o
   caminho todo. A linha diz se o aparelho está recebendo, bloqueado (libere nas informações do site) ou sem
-  suporte. No Android, instale o painel como app pelo Chrome, pelo link `https` do Tailscale.
+  suporte. No Android, instale o painel como app pelo Chrome, pelo endereço `https` do túnel.
 - **Mac fora do ar:** uma faixa vermelha no topo diz há quanto tempo o painel não tem notícia do Mac.
 
 ## Segurança
@@ -246,16 +259,22 @@ O Tailscale cria uma rede privada entre os seus aparelhos. O painel continua vis
 - **O link com `?t=…` é a chave do seu Mac.** Quem tiver o link pode aprovar comandos no seu computador. Não
   mande o seu link para ninguém, nem em print.
 - Cada pessoa instala no próprio Mac e tem o próprio token, gerado na instalação.
-- Nada sai do seu Mac. O painel não usa servidor externo, e o Tailscale só liga os seus aparelhos.
-  **A exceção são os Avisos**, se você ligar: o Aviso passa pelo serviço de push do navegador do celular (no
+- **De fora, tudo passa pela Cloudflare.** Com o túnel ligado, os pedidos de fora chegam ao Mac pela Cloudflare,
+  e só depois de o Access conferir o seu login com passkey (ou a Chave de aparelho do relógio, do display e da VPS).
+  O painel confere de novo o carimbo do Access antes de responder. Sem o túnel, nada sai do seu Mac.
+- **Os Avisos**, se você ligar: o Aviso passa pelo serviço de push do navegador do celular (no
   Android, o do Google), criptografado de ponta a ponta para o aparelho, e leva só a situação, o nome da sessão e o
   projeto. Nunca o comando nem um trecho da resposta, porque aparece na tela bloqueada e no relógio.
 - **Ajustes desligados por padrão.** Mandar mensagens, abrir e fechar sessões ficam desligados até você ligar,
-  e só dá para ligar pelo painel aberto no próprio Mac (`http://127.0.0.1:7777`). Pelo celular, pelo Tailscale ou
+  e só dá para ligar pelo painel aberto no próprio Mac (`http://127.0.0.1:7777`). Pelo celular, pelo túnel ou
   pela rede, o pedido para mudar os Ajustes é recusado, mesmo com o token. Com eles ligados, quem tiver o link
   também pode mandar pedidos às suas sessões.
-- **O relógio tem token próprio**, que só lê a lista do relógio e liga ou desliga a vigia. Se o relógio se perder, rode
-  `node scripts/relogio.js revogar`: ele para de funcionar e o token das outras telas continua o mesmo.
+- **O relógio e o display têm tokens próprios.** O do relógio só lê a lista dele e liga ou desliga a vigia; o do
+  display só lê as sessões, decide pedidos, vigia e arquiva. Se um deles se perder, rode
+  `node scripts/relogio.js revogar` ou `node scripts/bancada.js revogar` e revogue a Chave de aparelho dele no Access:
+  ele para de funcionar e o token das outras telas continua o mesmo.
+- **Parear sem mostrar o token.** O QR de "Parear um aparelho" só aparece no painel aberto no próprio Mac e leva um
+  código de uso único que vale 5 minutos, nunca o token.
 - Para trocar o token (se ele vazar): apague a linha `"token"` de `~/.config/painel-claude/config.json` e rode
   `bash instalar.sh` de novo. Ele gera outro, e os aparelhos vão pedir o link novo.
 
@@ -268,7 +287,7 @@ os hooks precisam ser reescritos. Os dois estão em [Futuro](#futuro). Enquanto 
 **mandar as sessões dele** para o painel de um Mac (veja [Sessões de um servidor](#sessões-de-um-servidor-avançado)).
 
 **Como fixo o painel na tela inicial do celular?**
-Abra o link HTTPS do Tailscale e:
+Abra o endereço `https` do túnel e:
 
 - **iPhone (Safari):** botão Compartilhar → **Adicionar à Tela de Início**.
 - **Android (Chrome):** menu ⋮ → **Instalar app** ou **Adicionar à tela inicial**.
@@ -344,7 +363,7 @@ Não. Os hooks desistem em 1 s se o painel não responder, e o Claude segue norm
 com o Mac" até ele acordar.
 
 **O macOS perguntou se o "node" pode aceitar conexões.**
-Responda **Permitir** se quiser abrir o painel pela rede Wi-Fi. Pelo Tailscale com HTTPS, não precisa.
+Responda **Permitir** se quiser abrir o painel pela rede Wi-Fi. Pelo túnel, não precisa.
 
 **Tenho dois Macs.**
 Instale nos dois. Cada um tem o próprio painel e o próprio token.
@@ -367,15 +386,15 @@ compilar à mão, rode `bash widget-mac/instalar.sh` e depois adicione pela gale
 
 Um app para o Forerunner 165 com a cara do antigo mostrador redondo de mesa: o Mapa com o Clawd, a lista das sessões em
 movimento, o uso do plano e o detalhe de cada sessão. Vibra e abre a sessão quando ela passa a esperar você. No
-detalhe, o START vigia a sessão (ou para de vigiar). Ele só vigia: não aprova, não responde nem manda pedidos. Pede
-o Tailscale ligado no celular e é instalado pelo cabo, com um token próprio que só lê essa lista e liga ou desliga a
-vigia. Rode `relogio/scripts/instalar.sh`. Detalhes em [relogio/README.md](relogio/README.md).
+detalhe, o START vigia a sessão (ou para de vigiar). Ele só vigia: não aprova, não responde nem manda pedidos. Passa
+pelo túnel (o celular só precisa do Garmin Connect) e é instalado pelo cabo, com um token próprio que só lê essa lista e
+liga ou desliga a vigia, e a Chave de aparelho dele no Access. Rode `relogio/scripts/instalar.sh`. Detalhes em [relogio/README.md](relogio/README.md).
 
 ## Sessões de um servidor (avançado)
 
 Se você roda o Claude Code numa VPS ou noutra máquina Linux, as sessões de lá podem aparecer no painel do Mac,
-com o nome da máquina no tile e aprovação pelo painel. Precisa do Tailscale nas duas máquinas e de acesso SSH do
-Mac ao servidor:
+com o nome da máquina no tile e aprovação pelo painel. Precisa do túnel ligado, da Chave de aparelho da máquina
+(`scripts/chave-aparelho.sh vps-dev`) e de acesso SSH do Mac ao servidor:
 
 ```bash
 cd ~/.local/share/painel-claude/app

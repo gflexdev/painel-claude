@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila e carrega o app no simulador, que fala com o painel de verdade pelo ts.net.
+# Compila e carrega o app no simulador, que fala com o painel de verdade pelo Endereço do painel (o Túnel).
 # Uso: relogio/scripts/run-sim.sh [fr165|fr165m]   (padrão: fr165)
 set -euo pipefail
 DEVICE="${1:-${DEVICE:-fr165}}"

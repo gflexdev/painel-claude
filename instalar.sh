@@ -67,28 +67,17 @@ node scripts/install.js ${FLAGS[@]+"${FLAGS[@]}"}
 TOKEN="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(require("os").homedir()+"/.config/painel-claude/config.json","utf8")).token)')"
 LINK=""
 
-# 5. Acesso de fora. Com o túnel da Cloudflare ligado (node scripts/tunel.js ligar, docs/adr/0003), o celular usa o
-#    Endereço do painel e pareia pelo QR dos Ajustes. Sem ele, o HTTPS pelo Tailscale (opcional).
+# 5. Acesso de fora pelo túnel da Cloudflare (ADR 0004): o celular usa o Endereço do painel e pareia pelo QR dos
+#    Ajustes. O túnel e o Access são criados uma vez (veja docs/acesso-de-fora-plano.md, parte 0) e ligados com
+#    node scripts/tunel.js ligar; daí em diante este instalador mantém o serviço.
 TUNNEL_HOST="$(node -e 'const c=JSON.parse(require("fs").readFileSync(require("os").homedir()+"/.config/painel-claude/config.json","utf8"));process.stdout.write(c.tunnel?.host||"")')"
-TS="$(command -v tailscale || true)"
-[[ -z "$TS" && -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]] && TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 if [[ -n "$TUNNEL_HOST" ]]; then
-  LINK="https://$TUNNEL_HOST/?t=$TOKEN"
-  say "✔ acesso de fora pelo túnel da Cloudflare: https://$TUNNEL_HOST (pede o seu login no Access)"
+  LINK="https://$TUNNEL_HOST"
+  say "✔ acesso de fora pelo túnel da Cloudflare: $LINK (pede o seu login no Access)"
   say "  Para parear o celular sem copiar o token: painel no Mac → Ajustes (⚙) → Parear um aparelho."
-elif [[ -n "$TS" ]] && "$TS" status >/dev/null 2>&1; then
-  say
-  say "O Tailscale está ligado. Com HTTPS por ele, o painel abre no celular de qualquer lugar e instala como app."
-  say "Só aparelhos da SUA rede Tailscale enxergam esse endereço."
-  if ask "Ligar o HTTPS pelo Tailscale? [S/n]" s; then
-    if "$TS" serve --bg --https=443 "http://127.0.0.1:$PORT"; then
-      DNS="$("$TS" status --json | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>process.stdout.write((JSON.parse(d).Self?.DNSName||"").replace(/\.$/,"")))')"
-      [[ -n "$DNS" ]] && LINK="https://$DNS/?t=$TOKEN"
-      say "✔ HTTPS ligado. Para desligar: tailscale serve --https=443 off"
-    else
-      say "Não deu para ligar o HTTPS. No painel do Tailscale (admin), ative MagicDNS e HTTPS Certificates e rode de novo."
-    fi
-  fi
+else
+  say "• sem acesso de fora: o painel abre neste Mac e na rede local. Para o celular de qualquer lugar, veja"
+  say "  \"Abrir no celular\" no README (túnel da Cloudflare)."
 fi
 
 # 6. Widget do Mac (opcional, precisa do Xcode e do XcodeGen)
@@ -102,10 +91,7 @@ fi
 say
 say "Pronto. Abra o painel:"
 say "  neste Mac:  http://127.0.0.1:$PORT/?t=$TOKEN"
-[[ -n "$LINK" ]] && say "  celular:    $LINK"
-if [[ -n "$LINK" ]] && command -v qrencode >/dev/null 2>&1; then
-  qrencode -t ansiutf8 "$LINK"
-fi
+[[ -n "$LINK" ]] && say "  de fora:    $LINK (pareie o celular pelo QR dos Ajustes, no painel do Mac)"
 say
 say "Guarde o link: quem tiver o token pode aprovar comandos no seu Mac. Não compartilhe."
 say "Sessões do Claude Code que já estavam abertas aparecem em até 1 min; mensagens, abrir e fechar sessões ficam desligados até você ligar em Ajustes, no painel do Mac."
