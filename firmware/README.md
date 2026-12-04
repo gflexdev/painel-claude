@@ -55,9 +55,10 @@ terminou, cheio em erro e parada). Cor, pose, anel e ordem de urgência vêm de 
   relógio (`POST /api/sessions/:id/watch` e `/unwatch`). **Arquivar** pede um segundo toque em até
   4 s ("Toque p/ confirmar") e manda o `POST /api/sessions/:id/archive`: a sessão some das Telas e continua aberta
   no Mac (dá para desarquivar pelo painel web).
-- **Mac sem resposta**: depois de 45 s offline, ou se nunca conectou, tudo dá lugar ao Clawd dormindo com o motivo e
-  a contagem até a próxima tentativa (1 s, 2 s, 4 s… até 30 s). Token errado mostra **Token recusado**, com o Clawd
-  de olhos de X.
+- **Sem conexão**: a tela de estado separa três famílias, com o Clawd cinza. **Rede** (o Wi-Fi da placa não
+  conecta) e **Mac** (depois de 45 s offline, ou se nunca conectou: sem resposta, ou o Túnel sem o Mac) mostram o
+  Clawd dormindo, o motivo e a contagem até a próxima tentativa (1 s, 2 s, 4 s… até 30 s). **Credencial** (token
+  recusado ou Chave do Access recusada) mostra o Clawd de olhos em X e o que fazer no Mac para gravar de novo.
 - **Brilho**: cheio quando alguma sessão está esperando ou rodando, ou quando você tocou na tela no último minuto.
   Depois de 1,5 min sem nada disso, a tela escurece aos poucos. Com a tela escura, o primeiro toque só acende: não
   aperta botão nenhum sem querer.
@@ -144,7 +145,8 @@ pio run -e sim && .pio/build/sim/program
 ```
 
 Sem configuração, ele usa `127.0.0.1:7777` e lê o token de `~/.config/painel-claude/config.json`. Para mudar:
-`PAINEL_HOST`, `PAINEL_PORT`, `PAINEL_TOKEN` e `PAINEL_TZ_OFFSET_MIN`. O mouse faz o papel do dedo, e o brilho
+`PAINEL_HOST`, `PAINEL_PORT`, `PAINEL_TOKEN` e `PAINEL_TZ_OFFSET_MIN`. `PAINEL_SIM_SEM_WIFI=casa` finge que o Wi-Fi
+`casa` não conecta (a família rede da tela de estado). O mouse faz o papel do dedo, e o brilho
 aparece como um véu escuro sobre a tela.
 
 Dá para testar por script, sem mexer no mouse. Com `PAINEL_SIM_CMDS=/caminho/comandos.txt`, o simulador lê
@@ -191,7 +193,7 @@ src/app/     comum à placa e ao simulador, sem LVGL
   clawd      Clawd de estrelas em pixels: peças, caras e poses de clawd-estrelas.js/.css (em degraus), os
              poucos pixels que piscam e as cores do Clawd grande da visão geral
   wake       brilho e toque (a tela escura só acende no primeiro toque), comum às duas placas
-  link_screen  texto da tela de estado (Wi-Fi, Mac sem resposta, token recusado, Chave do Access recusada)
+  link_screen  tela de estado nas três famílias do sem conexão (rede, Mac, credencial): texto, dica e pose do Clawd
   format     textos ("terminou · ver", "3 min", "84k")
   carga      resumo da Carga das Máquinas (GET /api/carga, filtrado), a pior Máquina, as barras e os textos
   watch      botão de vigiar sem LVGL: um pedido por vez, o estado confirmado e o rótulo
