@@ -188,3 +188,18 @@ test('rotas: sem token ou com token errado respondem 401 e não mexem em nada', 
     await close();
   }
 });
+
+test('cada inscrição guarda a origem do painel (ts.net ou o Endereço do painel) e dá para esquecer uma origem', () => {
+  const file = tempFile();
+  const push = createPush({ file, vapid: VAPID });
+  push.subscribe(device('antigo'));
+  push.subscribe(device('tailscale'), { origin: 'https://mac.rede.ts.net' });
+  push.subscribe(device('novo'), { origin: 'https://painel.gflex.dev/qualquer/coisa' });
+  push.subscribe(device('lixo'), { origin: 'javascript:alert(1)' });
+  assert.deepEqual(createPush({ file, vapid: VAPID }).origins(), {
+    '': 2, 'https://mac.rede.ts.net': 1, 'https://painel.gflex.dev': 1,
+  });
+  assert.equal(push.forgetOrigin('https://mac.rede.ts.net'), 1);
+  assert.equal(push.forgetOrigin(''), 2);
+  assert.deepEqual(push.origins(), { 'https://painel.gflex.dev': 1 });
+});

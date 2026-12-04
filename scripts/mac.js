@@ -130,9 +130,9 @@ function isLoaded(target) {
  * Liga ou reinicia o serviço. O `bootout` volta antes de o launchd terminar de descarregar,
  * e um `bootstrap` logo em seguida falha com "5: Input/output error"; por isso espera e tenta de novo.
  */
-export function startService({ uid, plistChanged }) {
+export function startService({ uid, plistChanged, label = LABEL, plistFile = PLIST_FILE }) {
   const domain = `gui/${uid}`;
-  const target = `${domain}/${LABEL}`;
+  const target = `${domain}/${label}`;
   if (isLoaded(target) && !plistChanged) {
     launchctl('kickstart', '-k', target);
     return 'reiniciado';
@@ -143,7 +143,7 @@ export function startService({ uid, plistChanged }) {
   }
   for (let attempt = 1; ; attempt += 1) {
     try {
-      launchctl('bootstrap', domain, PLIST_FILE);
+      launchctl('bootstrap', domain, plistFile);
       return 'ligado';
     } catch (error) {
       if (attempt >= BOOTSTRAP_TRIES) {

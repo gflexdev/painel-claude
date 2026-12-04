@@ -9,6 +9,7 @@ import {
   plistXml, reachableAddresses, readSettings, startService, withPainelHooks, writeSettings,
 } from './mac.js';
 import { STATUSLINE_SCRIPT, saveOriginal, withPainelStatusLine } from './statusline.js';
+import { TUNNEL_LABEL, ensureTunnelService } from './tunel.js';
 
 const out = (line = '') => process.stdout.write(`${line}\n`);
 const uid = process.getuid();
@@ -64,6 +65,14 @@ if (process.argv.includes('--sem-servico')) {
   }
   const action = startService({ uid, plistChanged });
   out(`✔ serviço ${LABEL} ${action} (log em ${join(DATA_DIR, 'servidor.log')})`);
+  // Túnel da Cloudflare (ADR 0003): só se já foi ligado uma vez com `node scripts/tunel.js ligar`.
+  if (config.tunnel?.host) {
+    try {
+      out(`✔ serviço ${TUNNEL_LABEL} ${ensureTunnelService(config.tunnel)} (https://${config.tunnel.host})`);
+    } catch (error) {
+      out(`• túnel da Cloudflare não subiu: ${error.message}`);
+    }
+  }
 }
 
 out();

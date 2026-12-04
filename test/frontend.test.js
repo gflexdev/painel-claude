@@ -64,3 +64,11 @@ test('o manifesto vai com cookie: atrás do Access, sem ele vem a página de log
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(html, /<link rel="manifest" href="manifest\.webmanifest" crossorigin="use-credentials">/);
 });
+
+test('entrada do Access vencida: só o redirecionamento opaco conta, não a falta de rede nem um 401', async () => {
+  const { isAccessLogin } = await import('../public/api.js');
+  assert.equal(isAccessLogin({ type: 'opaqueredirect', status: 0 }), true);
+  assert.equal(isAccessLogin({ type: 'basic', status: 200 }), false);
+  assert.equal(isAccessLogin({ type: 'basic', status: 401 }), false);
+  assert.equal(isAccessLogin(undefined), false);
+});

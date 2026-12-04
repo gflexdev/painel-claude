@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { LABEL, PLIST_FILE, readSettings, withoutPainelHooks, writeSettings } from './mac.js';
 import { forgetOriginal, readOriginal, withoutPainelStatusLine } from './statusline.js';
+import { TUNNEL_LABEL, TUNNEL_PLIST } from './tunel.js';
 
 const out = (line) => process.stdout.write(`${line}\n`);
 
@@ -21,4 +22,11 @@ if (existsSync(PLIST_FILE)) {
     out('✔ serviço desligado');
   } catch { /* já estava desligado */ }
   rmSync(PLIST_FILE);
+}
+if (existsSync(TUNNEL_PLIST)) {
+  try {
+    execFileSync('launchctl', ['bootout', `gui/${process.getuid()}/${TUNNEL_LABEL}`], { stdio: 'ignore' });
+    out('✔ túnel da Cloudflare desligado (o túnel e o DNS continuam na sua conta)');
+  } catch { /* já estava desligado */ }
+  rmSync(TUNNEL_PLIST);
 }

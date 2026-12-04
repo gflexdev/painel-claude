@@ -40,11 +40,24 @@ export function cleanSubscription(raw) {
   return { endpoint: url.href, keys: { p256dh, auth } };
 }
 
+/**
+ * Origem do painel que fez a inscrição (`https://<mac>.ts.net`, o Endereço do painel…), para apagar as de uma origem
+ * que saiu de uso. '' = desconhecida (inscrições de antes de guardar a origem).
+ */
+export function cleanOrigin(raw) {
+  try {
+    const url = new URL(String(raw ?? ''));
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : '';
+  } catch {
+    return '';
+  }
+}
+
 function loadDevices(file) {
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8'));
     return (Array.isArray(raw.devices) ? raw.devices : [])
-      .map((d) => ({ ...cleanSubscription(d), addedAt: Number(d?.addedAt) || 0 }))
+      .map((d) => ({ ...cleanSubscription(d), addedAt: Number(d?.addedAt) || 0, origin: cleanOrigin(d?.origin) }))
       .filter((d) => d.endpoint)
       .slice(-MAX_DEVICES);
   } catch {
@@ -120,14 +133,26 @@ export function createPush({ file, vapid, subject = DEFAULT_SUBJECT, transport =
   return {
     publicKey: () => vapid.publicKey,
     count: () => devices.length,
-    /** Registra (ou atualiza as chaves de) um aparelho. false = inscrição inválida. */
-    subscribe(raw) {
+    /** Registra (ou atualiza as chaves ou a origem de) um aparelho. false = inscrição inválida. */
+    subscribe(raw, { origin = '' } = {}) {
       const device = cleanSubscription(raw);
       if (!device) return false;
+      const from = cleanOrigin(origin);
       const current = devices.find((d) => d.endpoint === device.endpoint);
-      if (current && current.keys.p256dh === device.keys.p256dh && current.keys.auth === device.keys.auth) return true;
-      commit([...devices.filter((d) => d.endpoint !== device.endpoint), { ...device, addedAt: current?.addedAt ?? now() }]);
+      if (current && current.keys.p256dh === device.keys.p256dh && current.keys.auth === device.keys.auth
+        && current.origin === from) return true;
+      commit([...devices.filter((d) => d.endpoint !== device.endpoint), { ...device, addedAt: current?.addedAt ?? now(), origin: from }]);
       return true;
+    },
+    /** Quantas inscrições há por origem ('' = desconhecida). */
+    origins: () => devices.reduce((acc, d) => ({ ...acc, [d.origin ?? '']: (acc[d.origin ?? ''] ?? 0) + 1 }), {}),
+    /** Apaga as inscrições de uma origem (ex.: a do ts.net no fim da reserva). Devolve quantas saíram. */
+    forgetOrigin(origin) {
+      const target = origin === '' ? '' : cleanOrigin(origin);
+      const next = devices.filter((d) => (d.origin ?? '') !== target);
+      const removed = devices.length - next.length;
+      if (removed) commit(next);
+      return removed;
     },
     /** Tira o aparelho da lista. false = não estava. */
     unsubscribe(endpoint) {
@@ -180,7 +205,7 @@ async function readJson(req) {
 export function createPushRoutes({ push, hasToken }) {
   const routes = new Map([
     [`GET ${PUSH_ROUTES.key}`, async () => [200, { publicKey: push.publicKey(), devices: push.count() }]],
-    [`POST ${PUSH_ROUTES.subscribe}`, async (body) => (push.subscribe(body)
+    [`POST ${PUSH_ROUTES.subscribe}`, async (body, req) => (push.subscribe(body, { origin: req.headers.origin })
       ? [200, { devices: push.count() }]
       : [400, 'inscrição inválida'])],
     [`POST ${PUSH_ROUTES.unsubscribe}`, async (body) => (typeof body.endpoint === 'string'
@@ -210,7 +235,7 @@ export function createPushRoutes({ push, hasToken }) {
         sendJson(res, 400, { success: false, error: 'corpo inválido' });
         return true;
       }
-      const [status, data] = await handler(body);
+      const [status, data] = await handler(body, req);
       sendJson(res, status, status === 200 ? { success: true, data } : { success: false, error: data });
       return true;
     },

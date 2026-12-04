@@ -28,6 +28,7 @@ import { ensureVapidKeys, DEVICES_FILE } from './config.js';
 import { createPush, createPushRoutes, pushAviso } from './push.js';
 import { createAccessVerifier } from './access.js';
 import { createTunnelEntry } from './tunnel.js';
+import { createPairing, createPairingRoutes } from './pairing.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -177,6 +178,13 @@ const vigiaRoutes = createVigiaRoutes({ vigia, store, allowed: watchOrScreenToke
 /** Avisos por Web Push (ADR 0001): chaves VAPID no config.json, inscrições dos aparelhos em aparelhos.json. */
 const push = createPush({ file: DEVICES_FILE, vapid: ensureVapidKeys(), subject: config.vapid?.subject, log, onError: logError });
 const pushRoutes = createPushRoutes({ push, hasToken });
+/** Parear um aparelho pelo QR do painel do Mac: código de uso único para o Endereço do painel (tunnel.host). */
+const pairingRoutes = createPairingRoutes({
+  pairing: createPairing({ token: config.token, host: config.tunnel?.host ?? '' }),
+  isLoopback,
+  hasToken,
+  log,
+});
 
 const actions = createActionRoutes({
   store,
@@ -336,6 +344,7 @@ async function route(req, res) {
   if (watchRoutes.handle(req, res, url)) return undefined;
   if (vigiaRoutes.handle(req, res, url)) return undefined;
   if (await pushRoutes.handle(req, res, url)) return undefined;
+  if (await pairingRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
   const seenRoute = pathname.match(/^\/api\/sessions\/([\w-]{1,80})\/seen$/);

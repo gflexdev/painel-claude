@@ -117,6 +117,15 @@ export function rememberClaudeBin(path) {
   return true;
 }
 
+/**
+ * Túnel da Cloudflare (ADR 0003): `{ host, team, aud, name, port }` no config.json, sem mexer no resto.
+ * O painel abre a porta do túnel no próximo início.
+ */
+export function saveTunnel(tunnel) {
+  const stored = readStored();
+  writeStored({ ...stored, tunnel: { ...tunnel } });
+}
+
 /** Grava os Ajustes no config.json (sem mexer no resto) e devolve o que ficou valendo. */
 export function saveFeatures(features) {
   const next = normalizeFeatures(features);
