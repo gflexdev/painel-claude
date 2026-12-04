@@ -67,6 +67,12 @@ module Clawd {
     // O Clawd com o meio do corpo em `cx` e os pés em `base`, `u` px por célula, sobre `fundo`.
     function desenhar(dc as Graphics.Dc, cx as Number, base as Number, u as Number, situacao as Number,
             fundo as Number) as Void {
+        desenharComCara(dc, cx, base, u, situacao, caraDe(situacao), fundo);
+    }
+
+    // Igual, com outra cara que a da Situação (o sem conexão: cinza com os olhos em X).
+    function desenharComCara(dc as Graphics.Dc, cx as Number, base as Number, u as Number, situacao as Number,
+            cara as Number, fundo as Number) as Void {
         var x = cx - MEIO_X * u;
         var y = base - LINHAS * u;
         var apagada = situacao == Situacao.ENCERRADA;
@@ -90,7 +96,7 @@ module Clawd {
             }
         }
         // Os olhos são furos: mostram o fundo.
-        retangulos(dc, x, y, u, olhos(caraDe(situacao)), fundo);
+        retangulos(dc, x, y, u, olhos(cara), fundo);
     }
 
     function olhos(cara as Number) as Array<Number> {

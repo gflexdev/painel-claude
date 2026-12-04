@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crc32, marcaNoPonto, pixelMac, renderPng, renderPngMac, renderSvg } from '../scripts/gerar-icones.js';
+import { readFileSync } from 'node:fs';
+import { crc32, ICONE_DO_RELOGIO, LADO_DO_ICONE_DO_RELOGIO, marcaNoPonto, pixelMac, pixelRelogio, renderPng, renderPngMac, renderPngRelogio, renderSvg } from '../scripts/gerar-icones.js';
 import { quadradosDoCb } from '../public/marca.js';
 
 const SIZE = 256;
@@ -86,4 +87,24 @@ test('o favicon vetorial é o CB parado, um quadradinho por célula', () => {
   const svg = renderSvg();
   assert.equal((svg.match(/<rect class="cb-q"/g) ?? []).length, quadradosDoCb().length);
   assert.doesNotMatch(svg, /animation/);
+});
+
+test('ícone do relógio: o CB no tamanho do launcher do Forerunner 165 (54 px), gravado no app', () => {
+  // compiler.json do fr165 e do fr165m no SDK do Connect IQ: launcherIcon 54 x 54.
+  assert.equal(LADO_DO_ICONE_DO_RELOGIO, 54);
+  const gravado = readFileSync(new URL(`../${ICONE_DO_RELOGIO}`, import.meta.url));
+  assert.equal(gravado.readUInt32BE(16), 54);
+  assert.equal(gravado.readUInt32BE(20), 54);
+  assert.ok(gravado.equals(renderPngRelogio()), 'rode node scripts/gerar-icones.js e faça commit do PNG');
+});
+
+test('ícone do relógio: fundo transparente e o CB inteiro dentro do círculo do menu', () => {
+  const size = 540;
+  assert.equal(pixelRelogio(2, 2, size)[3], 0, 'o canto devia ser transparente');
+  const pontos = pontosDaMarca(size, 'relogio');
+  const longe = Math.max(...pontos.map((p) => Math.hypot(p.x + 0.5 - size / 2, p.y + 0.5 - size / 2)));
+  assert.ok(longe < size / 2, `o CB passa do círculo: ${longe.toFixed(0)}px do centro`);
+  assert.ok(longe > size * 0.4, `o CB ficou pequeno: ${longe.toFixed(0)}px do centro`);
+  const cores = new Set(pontos.map((p) => p.cor));
+  assert.deepEqual([...cores].sort(), [...new Set(quadradosDoCb().map((q) => q.cor))].sort());
 });
