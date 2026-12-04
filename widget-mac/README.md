@@ -1,14 +1,18 @@
 # Painel Claude — widget do macOS
 
 Widget de mesa e da Central de Notificações (pequeno, médio e grande) que mostra as sessões do Claude Code que
-o servidor do painel conhece, na mesma ordem do painel web, com o Clawd de cada uma (parado, numa pose por situação). Quando uma sessão
-espera você, o widget mostra o pedido e deixa responder ali mesmo:
+o servidor do painel conhece, na mesma ordem de urgência do painel web, em vidro sobre o papel de parede, com o
+Clawd de estrelas de cada uma parado na cor da Situação. O pequeno mostra a contagem e o Clawd da mais urgente; o
+médio e o grande decidem o pedido mais urgente sem abrir o painel. Faixa coral em cima quando alguma sessão espera
+você, Clawd dormindo sem sessão e Clawd cinza sem conexão. O ícone do app é o CB de poeira.
+
+Quando uma sessão espera você, o médio e o grande mostram o pedido e deixam responder ali mesmo:
 
 | Pedido | Botões no widget |
 |---|---|
 | Permissão (Bash, Edit, …) | **Permitir** / **Negar** |
 | Plano (ExitPlanMode) | **Aprovar** / **Recusar** |
-| Pergunta (AskUserQuestion) com uma pergunta, escolha única | uma tecla por opção (até 4; no pequeno, até 2) |
+| Pergunta (AskUserQuestion) com uma pergunta, escolha única | uma tecla por opção (até 4) |
 | Pergunta com várias perguntas, múltipla escolha ou texto | **Responder no painel ›** (abre o painel web) |
 
 Tocar numa sessão abre o painel web no navegador, já no detalhe dela (`#sessao=<id>`). Vale quem responder primeiro: widget, painel web ou o
@@ -33,9 +37,13 @@ servidor :7777 ──SSE──▶ app "Painel Claude" (barra de menus) ──est
   token. O botão (uma App Intent) grava a decisão em `decisoes/`, o app manda `POST /api/permissions/:id`
   com o token no cabeçalho e o widget volta já atualizado (leva uns 0,2 s).
 - O "há quanto tempo" anda sozinho: cada recarga gera 30 entradas, uma por minuto.
-- `Shared/Clawd.swift` é o porte de `public/clawd.js`: mesmas peças e mesmos pixels. O WidgetKit não anima, então
-  cada situação vira uma pose parada (a cara que ele faz na web).
-- `Shared/Robo.swift` é o porte de `public/bot.js` (o robô de antes); dele o Clawd usa os ícones de atividade.
+- `Shared/Aparencia.swift` é o porte de `public/aparencia.js`: a Situação de cada sessão, as seis cores, a pose e a
+  ordem de urgência. `test/widget-mac.test.js` (no `npm test`) confere as cores e a ordem contra o painel web; a
+  regra da Situação tem testes em Swift (`./testar.sh`).
+- `Shared/Clawd.swift` é o porte de `public/clawd-estrelas.js`: mesmas peças e mesmos olhos, o corpo de poeira em
+  50% da cor com brilho em volta. O WidgetKit não anima, então cada pose vira o Clawd parado, como o painel web com
+  "reduzir movimento".
+- `App/AppIcon.icns` sai de `node scripts/gerar-icones.js` (na pasta de cima), junto com os ícones do painel web.
 
 ## Compilar e instalar
 
@@ -52,6 +60,13 @@ O script gera o `PainelClaude.xcodeproj` a partir do `project.yml`, compila em R
 
 ```bash
 xcodegen generate && xcodebuild -project PainelClaude.xcodeproj -scheme PainelClaude -configuration Release -derivedDataPath build/dd build
+```
+
+Testes e capturas não precisam do Xcode, só das Command Line Tools:
+
+```bash
+./testar.sh                 # regra da Situação, ordem de urgência e os quatro estados
+./previas.sh build/previas  # um PNG por estado (normal, esperando você, sem sessão, sem conexão) nos três tamanhos
 ```
 
 Depois, para pôr o widget na tela: clique com o botão direito na mesa → **Editar Widgets…** → procure
