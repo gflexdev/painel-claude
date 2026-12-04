@@ -2,7 +2,7 @@
 
 Plano da [ADR 0003](adr/0003-acesso-de-fora-pelo-tunel-da-cloudflare.md). Os termos (**Endereço do painel**,
 **Túnel**, **Access**, **Segundo fator**, **Chave de aparelho**) estão no [GLOSSARY](../GLOSSARY.md).
-Ainda **não aprovado pelo dono**: nada aqui foi implementado.
+Aprovado pelo dono em 04/12/2026. Feito até aqui: os testes de risco (abaixo) e a parte 0.
 
 ```
 celular / navegador ──login + 2º fator──┐
@@ -31,7 +31,33 @@ a parte 0 estiver feita.
 5. **Painel instalado no Android atrás do Access.** Instalar, receber um Aviso com o app fechado, tocar nele e cair
    no detalhe; repetir depois de a sessão do Access vencer.
 
+### Resultados (04/12/2026)
+
+Feitos com o túnel `painel` ligado a um servidor de teste descartável (nunca ao painel), atrás do Access.
+
+| Teste | Resultado |
+|---|---|
+| HTTP/1.0 pela Cloudflare | A borda responde `HTTP/1.1 200` com `Connection: close` e **sem `chunked`**, também no SSE. O parser do display serve como está. |
+| SSE com ping de 25 s | Estável por mais de 200 s, eventos na hora (o `cloudflared` não segura `text/event-stream`). |
+| SSE em silêncio | A Cloudflare corta depois de **125 s** sem dado nenhum. |
+| Resposta que demora a começar | 110 s passou (200). O corte real fica perto de 125 s; os 570 s do pedido de permissão da VPS continuam pedindo as fatias de 55 s. |
+| Access sem credencial | 302 para o login (`summer-sound-71b0.cloudflareaccess.com`). |
+| Chave de aparelho errada | **401**, sem redirecionar: a conta tem o "strict service token authentication" ligado. |
+| Chaves `relogio`, `bancada`, `vps-dev` | 200, e a origem recebe o `Cf-Access-Jwt-Assertion`. |
+| Passkey no Access | O MFA independente da conta oferece Biometrics, Security key e Authenticator app (TOTP). |
+| Display com TLS (sonda na Guition) | Cada conexão TLS aberta custa **~45 KB** de heap interno; o handshake da segunda leva o mínimo a mais **~53 KB** para baixo. Com os 191 KB livres do firmware real, SSE aberto + handshake de uma chamada deixam uns 90 KB. mbedTLS na RAM interna, sem precisar da PSRAM. **Handshake de ~2 s** por conexão. Certificado ECDSA da Let's Encrypt (ISRG Root X1/X2). |
+| Relógio pelo Garmin Connect | Pendente: build com a Chave de aparelho instalada no relógio, esperando o primeiro pedido. |
+
+Consequência para a parte 4: cada toque em Permitir abriria uma conexão TLS nova (+2 s). O firmware deve manter a
+conexão das chamadas avulsas aberta (HTTP/1.1 com keep-alive) ou retomar a sessão TLS.
+
 ## Parte 0: conta da Cloudflare (cada passo com a confirmação do dono)
+
+Feita em 04/12/2026: túnel `painel` (`~/.config/painel-claude/cloudflared/painel.json`), CNAME `painel.gflex.dev`,
+métodos de MFA liberados sem exigir nos outros apps, app do Access `painel` (políticas "So o Gui" e "Aparelhos do
+painel", MFA obrigatório com validade de 168 h, sessão de 1 semana) e as Chaves `painel-relogio`, `painel-bancada` e
+`painel-vps-dev` (validade de 1 ano), guardadas por `scripts/chave-aparelho.sh` em
+`~/.config/painel-claude/chaves/`. Falta a regra de rate limit (passo 6).
 
 Nada disso é feito sem o "pode" dele, um passo por vez:
 
@@ -61,8 +87,8 @@ Nada disso é feito sem o "pode" dele, um passo por vez:
   tailnet durante a reserva. O `address` da máquina deixa de ser exigido pela 7778.
 - **Permissão da VPS em fatias:** `POST /remote/permission` registra o pedido e responde logo com o `id`;
   `GET /remote/permission/:id?wait=55` espera até 55 s e devolve a decisão, "ainda não" ou "acabou". Assim nenhuma
-  resposta passa dos ~100 s da Cloudflare. A rota antiga continua para quem ainda está na tailnet.
-- **SSE:** o ping de 25 s já está abaixo dos ~100 s de silêncio que a Cloudflare tolera; só registrar isso num
+  resposta passa dos ~125 s medidos na Cloudflare. A rota antiga continua para quem ainda está na tailnet.
+- **SSE:** o ping de 25 s já está abaixo dos 125 s de silêncio que a Cloudflare tolera (medido); só registrar isso num
   teste.
 - **Testes:** porta do túnel recusando hooks e Ajustes; JWT válido, vencido, de outro `aud` e com assinatura errada;
   escopo do token do display; o long-poll da VPS em fatias.

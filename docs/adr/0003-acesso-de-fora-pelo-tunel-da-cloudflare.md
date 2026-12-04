@@ -30,7 +30,7 @@ aposentar o Tailscale.
   aparelho e um token do painel só dele (como o relógio), para funcionar em qualquer Wi-Fi.
 - **VPS pelo túnel:** os hooks da `vps-dev` vão ao Endereço do painel com a Chave de aparelho dela. O pedido de
   permissão deixa de segurar a conexão por até 570 s e passa a perguntar em fatias de até 60 s, porque a Cloudflare
-  corta uma resposta que fica uns 100 s sem começar (erro 524).
+  corta uma resposta que fica uns 125 s sem dado (medido em 04/12/2026).
 - **Mac:** o painel aberto em `http://127.0.0.1:7777` continua sem Access. É a própria máquina, e só por ali os
   Ajustes mudam.
 - **Tailscale:** o `tailscale serve` fica ligado umas duas semanas como reserva e depois sai. A VPS deixa de
