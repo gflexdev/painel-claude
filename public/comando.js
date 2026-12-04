@@ -1,6 +1,7 @@
 // Comando ⌘K (quadro "Web · Comando"): achar uma Sessão pelo nome ou projeto e agir nela, ir para uma visão ou abrir
 // Nova sessão. Puro, sem DOM: a busca, as ações (com as mesmas rotas dos botões do detalhe) e o teclado.
 // O comando-janela.js desenha e executa.
+import { FEITO, pedidoDe, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
 import { VISOES } from './navegacao.js';
 
@@ -41,31 +42,22 @@ export function buscarSessoes(sessoes, busca, { limite = Infinity } = {}) {
     .slice(0, limite);
 }
 
-/** Rota de ação da Sessão, a mesma de session-actions.js (`/api/sessions/:id/<acao>`). */
-const rotaDaSessao = (id, acao) => `/api/sessions/${encodeURIComponent(id)}/${acao}`;
-
-/** O que a ação faz com o pedido em aberto; as respostas do detail.js (REQUEST_COPY). */
+/** O que a ação faz com o pedido em aberto: os mesmos textos e rota do cartão do detalhe (acoes.js). */
 function acaoDoPedido(sessao) {
   const pedido = sessao.permission;
   if (!pedido) return null;
+  const textos = pedidoDe(pedido.kind);
   // A pergunta precisa das escolhas do dono: o comando abre o detalhe, onde ficam as opções.
-  if (pedido.kind === 'question') {
-    return { id: 'responder', rotulo: 'Responder a pergunta', icone: '?', tom: 'esperando', acao: { tipo: 'abrir', sessaoId: sessao.id } };
+  if (textos.precisaDeEscolha) {
+    return { id: 'responder', rotulo: textos.noComando(pedido), icone: '?', tom: 'esperando', acao: { tipo: 'abrir', sessaoId: sessao.id } };
   }
-  const plano = pedido.kind === 'plan';
-  const rotulo = plano ? 'Aprovar o plano' : `Permitir ${pedido.toolName === 'Bash' || !pedido.toolName ? 'o comando' : pedido.toolName}`;
   return {
     id: 'permitir',
-    rotulo,
+    rotulo: textos.noComando(pedido),
     icone: '✓',
     tom: 'permitir',
     principal: true,
-    acao: {
-      tipo: 'post',
-      caminho: `/api/permissions/${encodeURIComponent(pedido.id)}`,
-      corpo: { decision: 'allow' },
-      feito: plano ? '✓ Plano aprovado.' : '✓ Permitido. O Claude segue.',
-    },
+    acao: { tipo: 'post', caminho: rotaDoPedido(pedido.id), corpo: { decision: 'allow' }, feito: textos.feito },
   };
 }
 
@@ -86,16 +78,16 @@ export function acoesDaSessao(sessao, features = {}) {
       icone: '◉',
       tom: 'vigiar',
       acao: vigiada
-        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unwatch'), feito: '✓ Não é mais vigiada: esta sessão não manda Aviso.' }
-        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'watch'), feito: '✓ Vigiada: chega um Aviso quando ela terminar, der erro ou esperar você.' },
+        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unwatch'), feito: FEITO.unwatch }
+        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'watch'), feito: FEITO.watch },
     },
     {
       id: 'arquivar',
       rotulo: sessao.archived ? 'Desarquivar' : 'Arquivar no painel',
       icone: '↧',
       acao: sessao.archived
-        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unarchive'), feito: '✓ Desarquivada: volta aos quadros e ao mapa.' }
-        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'archive'), feito: '✓ Arquivada no painel (o app do Claude não muda). Some dos quadros e do mapa; volta se pedir algo a você.' },
+        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unarchive'), feito: FEITO.unarchive }
+        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'archive'), feito: FEITO.archive },
     },
     // Como o "+ sessão filha" do detalhe: chave "abrir sessões", Sessão viva e deste Mac.
     features.launch === true && viva && !sessao.machine && {
@@ -104,13 +96,11 @@ export function acoesDaSessao(sessao, features = {}) {
   ].filter(Boolean);
 }
 
-const PEDIDO_EM_ABERTO = Object.freeze({ permission: 'Aprovar comando', plan: 'Aprovar plano', question: 'Responder pergunta' });
-
 /** O texto à direita da Sessão: o pedido em aberto, "Arquivada" ou a Situação. `situacao` dá a cor (null: apagada). */
 function estadoDe(sessao) {
   if (sessao.archived) return { texto: 'Arquivada', situacao: null };
   const situacao = situacaoDe(sessao);
-  const pedido = sessao.permission && (PEDIDO_EM_ABERTO[sessao.permission.kind] ?? PEDIDO_EM_ABERTO.permission);
+  const pedido = sessao.permission && pedidoDe(sessao.permission.kind).emAberto;
   const nome = SITUACOES[situacao].nome;
   return { texto: pedido || nome.charAt(0).toUpperCase() + nome.slice(1), situacao };
 }

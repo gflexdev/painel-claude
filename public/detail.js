@@ -1,6 +1,7 @@
 // Detalhe de uma sessão: resumo, números, o cartão de pedido (permissão, plano ou pergunta), as ações e a
 // mensagem para a sessão. Em tela larga (≥ 900 px) abre como painel lateral, com a grade visível ao lado;
 // no celular, como folha de baixo.
+import { NEGADO, pedidoDe, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el } from './format.js';
@@ -12,11 +13,6 @@ import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
 const REFRESH_AFTER_DECISION_MS = 1500;
-const REQUEST_COPY = Object.freeze({
-  permission: { allow: 'Permitir', deny: 'Negar', done: '✓ Permitido. O Claude segue.', mac: 'O pedido também está aberto no Mac. Vale a primeira resposta.' },
-  plan: { allow: 'Aprovar plano', deny: 'Recusar', done: '✓ Plano aprovado.', mac: 'O plano também está aberto no Mac. Vale a primeira resposta.' },
-  question: { allow: 'Responder', deny: 'Dispensar', done: '✓ Resposta enviada.', mac: 'A pergunta também está aberta no Mac. Vale a primeira resposta.' },
-});
 
 const $ = (id) => document.getElementById(id);
 const WIDE = '(min-width: 900px)';
@@ -265,7 +261,7 @@ export function createDetail({
     syncRequestClock();
     if (!request || sameRequest) return;
     picks = {};
-    const copy = REQUEST_COPY[request.kind] ?? REQUEST_COPY.permission;
+    const copy = pedidoDe(request.kind);
     section.dataset.kind = request.kind;
     const { titulo } = cabecaDoPedido(request, serverNow());
     $('req-tool').textContent = titulo;
@@ -274,8 +270,8 @@ export function createDetail({
     preview.hidden = !request.preview;
     preview.textContent = request.preview;
     $('req-questions').replaceChildren(...(request.questions ?? []).map(renderQuestion));
-    $('req-allow').textContent = copy.allow;
-    $('req-deny').textContent = copy.deny;
+    $('req-allow').textContent = copy.permitir;
+    $('req-deny').textContent = copy.negar;
     $('req-feedback').textContent = copy.mac;
     $('req-deny').disabled = false;
     syncAllowButton();
@@ -311,7 +307,7 @@ export function createDetail({
     // O pedido do snapshot já diz a folha (pedido e pergunta abrem inteiros); o GET logo abaixo confirma.
     show(tipoDaFolha(session?.permission ?? shown));
     onOpenChange(id);
-    if (session?.unseen) api.post(`/api/sessions/${encodeURIComponent(id)}/seen`).catch(() => {});
+    if (session?.unseen) api.post(rotaDaSessao(id, 'seen')).catch(() => {});
     try {
       const data = await api.get(`/api/sessions/${encodeURIComponent(id)}`);
       if (openId !== id) return;
@@ -338,10 +334,8 @@ export function createDetail({
     feedback.textContent = 'enviando…';
     try {
       const answers = behavior === 'allow' && request.kind === 'question' ? picks : undefined;
-      await api.post(`/api/permissions/${encodeURIComponent(request.id)}`, { decision: behavior, answers });
-      feedback.textContent = behavior === 'allow'
-        ? (REQUEST_COPY[request.kind] ?? REQUEST_COPY.permission).done
-        : '✕ Recusado. O Claude foi avisado.';
+      await api.post(rotaDoPedido(request.id), { decision: behavior, answers });
+      feedback.textContent = behavior === 'allow' ? pedidoDe(request.kind).feito : NEGADO;
       setTimeout(() => {
         deciding = false;
         if (openId) open(openId);

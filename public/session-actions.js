@@ -1,5 +1,6 @@
 // Abrir sessão nova (janela "Nova sessão") e a linha de ações do detalhe: vigiar, + sessão filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
+import { FEITO, rotaDaSessao } from './acoes.js';
 import { el } from './format.js';
 import { VIGIAR_DE_PARTIDA, pedidoDaNovaSessao } from './nova-sessao.js';
 
@@ -125,14 +126,14 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   const note = $('act-note');
   let current = null;
 
-  const run = async (path, done) => {
+  const run = async (acao) => {
     const id = sessionId();
     if (!id) return;
     note.textContent = 'enviando…';
     try {
-      await api.post(`/api/sessions/${encodeURIComponent(id)}/${path}`);
-      note.textContent = done;
-      onDone(path);
+      await api.post(rotaDaSessao(id, acao));
+      note.textContent = FEITO[acao];
+      onDone(acao);
     } catch (error) {
       note.textContent = `Não deu: ${error.message}`;
     }
@@ -140,17 +141,15 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
 
   watch.addEventListener('click', () => {
     if (!current) return;
-    if (current.watched) run('unwatch', '✓ Não é mais vigiada: esta sessão não manda Aviso.');
-    else run('watch', '✓ Vigiada: chega um Aviso quando ela terminar, der erro ou esperar você.');
+    run(current.watched ? 'unwatch' : 'watch');
   });
   child.addEventListener('click', () => { if (current) launcher.open({ parent: current }); });
   archive.addEventListener('click', () => {
     if (!current) return;
-    if (current.archived) run('unarchive', '✓ Desarquivada: volta aos quadros e ao mapa.');
-    else run('archive', '✓ Arquivada no painel (o app do Claude não muda). Some dos quadros e do mapa; volta se pedir algo a você.');
+    run(current.archived ? 'unarchive' : 'archive');
   });
-  const disarmClose = confirmable(close, 'fechar sessão', 'toque de novo para fechar', () => run('close', '✓ Sessão fechada (claude stop).'));
-  const disarmRemove = confirmable(remove, 'apagar sessão', 'toque de novo para apagar (e o worktree)', () => run('remove', '✓ Sessão e worktree apagados (claude rm).'));
+  const disarmClose = confirmable(close, 'fechar sessão', 'toque de novo para fechar', () => run('close'));
+  const disarmRemove = confirmable(remove, 'apagar sessão', 'toque de novo para apagar (e o worktree)', () => run('remove'));
 
   return {
     /** `data` é o item do snapshot ou o detalhe da sessão. */

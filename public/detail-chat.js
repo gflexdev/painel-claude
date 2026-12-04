@@ -1,6 +1,7 @@
 // "Mensagem para esta sessão" no pé do detalhe (Ajustes → "Mandar mensagens às sessões") e a conversa pelo
 // painel: as últimas mensagens mandadas daqui, com a situação de cada uma (entregue, na fila, descartada). A caixa
 // "vigiar" liga a vigia junto com a mensagem; some quando a sessão já é vigiada.
+import { rotaDaSessao } from './acoes.js';
 import { el } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -86,7 +87,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     sync();
     try {
       const vigiar = watch.checked;
-      const { status, watched } = await api.post(`/api/sessions/${encodeURIComponent(id)}/message`, { text, ...(vigiar && { vigiar }) });
+      const { status, watched } = await api.post(rotaDaSessao(id, 'message'), { text, ...(vigiar && { vigiar }) });
       if (sessionId() === id) {
         input.value = '';
         watch.checked = false;
