@@ -1,6 +1,6 @@
 // Tela quadrada de bancada (Guition ESP32-4848S040, 480×480): barra do topo e um carrossel com a Grade de
 // sessões (página inicial), a Visão geral e o Uso do plano; toque abre o detalhe da sessão; quem espera você
-// aparece sozinho, com Permitir / Negar. Roda na thread da interface, como o RoundApp do mostrador redondo.
+// aparece sozinho, com Permitir / Negar. Roda na thread da interface; a rede conversa com ela pela fila do Client.
 #pragma once
 
 #include <lvgl.h>
@@ -89,7 +89,6 @@ class SquareApp {
   std::shared_ptr<Snapshot> snapshot_;
   int64_t snapshotMono_ = 0;
   std::set<std::string> waitingIds_;
-  bool seenFirstSnapshot_ = false;
   Link link_ = Link::Connecting;
   std::string linkMessage_;
   std::string networkNote_;

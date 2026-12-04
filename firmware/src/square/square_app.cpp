@@ -240,11 +240,8 @@ void SquareApp::applySnapshot(std::shared_ptr<Snapshot> snap) {
     if (!waitingIds_.count(s.id) && fresh.empty()) fresh = s.id;
   }
   waitingIds_ = std::move(waiting);
-  const bool firstSnapshot = !seenFirstSnapshot_;
-  seenFirstSnapshot_ = true;
   if (!fresh.empty()) {
     wake_.poke();
-    if (!firstSnapshot) platform::playChime(Chime::Waiting);  // a Guition não tem alto-falante: não faz nada
     if (!session_->asksYou()) {
       answeredAt_ = 0;
       openSession(fresh);

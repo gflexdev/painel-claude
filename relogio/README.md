@@ -1,8 +1,12 @@
 # App do relógio (Forerunner 165)
 
-Watch-app Connect IQ com a cara e as visões do mostrador redondo (`firmware/src/round/`): as mesmas cores, as
-mesmas fontes (Space Grotesk e JetBrains Mono) e o Clawd com as mesmas poses. Mostra as sessões **em movimento**,
-até 8, na ordem de urgência da grade, e deixa vigiar cada uma.
+Watch-app Connect IQ com a cara e as visões do mostrador redondo de mesa: as mesmas cores, as mesmas fontes
+(Space Grotesk e JetBrains Mono) e o Clawd com as mesmas poses. Mostra as sessões **em movimento**, até 8, na ordem
+de urgência da grade, e deixa vigiar cada uma.
+
+O mostrador redondo (Waveshare AMOLED 1,75") foi descontinuado em 04/12/2026. Os comentários do relógio que citam
+`firmware/src/round/` e "o mostrador" falam do código de onde ele foi portado, que continua no git: o commit
+`f73eae6` (`git show f73eae6:firmware/src/round/pages.cpp`, por exemplo) é o último com ele.
 
 - **Três páginas**, trocadas deslizando para o lado ou com UP/DOWN (as bolinhas embaixo dizem onde você está):
   - **Visão geral**: o Mapa em órbita, com um Clawd por sessão e o Clawd grande no meio, na situação mais

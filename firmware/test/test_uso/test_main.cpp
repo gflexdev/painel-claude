@@ -1,5 +1,5 @@
-// Testes dos textos do Uso do plano (comuns ao mostrador redondo e à tela quadrada): quanto da janela passou,
-// o ritmo, quando zera e se a semana está no ritmo. Rodam no Mac, sem placa nem LVGL: pio test -e test
+// Testes dos textos do Uso do plano: quanto da janela passou, o ritmo, quando zera e se a semana está no ritmo.
+// Rodam no Mac, sem placa nem LVGL: pio test -e test
 #include <unity.h>
 
 #include <string>

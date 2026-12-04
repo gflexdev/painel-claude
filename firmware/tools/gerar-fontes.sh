@@ -19,7 +19,7 @@ curl -fsSL -o "$TMP/mono-semibold.ttf" \
 # ASCII + Latin-1 (acentos do português) + pontuação tipográfica comum em nomes e prompts.
 RANGE="0x20-0x7E,0xA0-0xFF,0x2013-0x2014,0x2018-0x201D,0x2022,0x2026,0x2039-0x203A"
 
-# Números grandes do mostrador redondo: só algarismos e o que aparece junto deles.
+# Números grandes do Uso do plano: só algarismos e o que aparece junto deles.
 DIGITS="0x25,0x2C-0x2E,0x30-0x3A,0x2014"
 
 gen() { # nome arquivo tamanho [faixa]

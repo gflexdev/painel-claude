@@ -12,82 +12,16 @@ Sessões do Claude Code ──hooks──▶ painel-claude no Mac (:7777) ──
 O mesmo código roda num **simulador no Mac** (janela SDL de 480×480), ligado ao servidor de verdade. Assim dá para
 mexer na interface sem a placa.
 
-## Mostrador redondo (Waveshare ESP32-S3-Touch-AMOLED-1.75)
-
-O mesmo cliente também roda na **Waveshare ESP32-S3-Touch-AMOLED-1.75** (inclui a `-G`, com GPS): AMOLED redonda
-de 1,75" e 466×466 com CO5300 por QSPI, toque CST9217, ESP32-S3R8 com 8 MB de PSRAM e 16 MB de flash. É um
-mostrador de mesa, mais de visão geral que de detalhe. Protótipo das telas no Claude Design:
-<https://claude.ai/artifact/8RZDAqUh62Z2nEUVsb6q49>.
-
-- **Três visões**, trocadas arrastando para o lado (as bolinhas embaixo mostram onde você está):
-  - **Visão geral**: o Mapa em órbita, com um Clawd por sessão em movimento (até 8) e o Clawd grande no meio.
-    O do meio mostra a situação mais urgente: pula e acena (esperando você), anda digitando (rodando), comemora
-    (terminou), olhos de X (erro) ou dorme com zzz (tudo parado). Tocar nele faz ele pular com um coração.
-  - **Sessões**: lista com o Clawd, o ícone da atividade e a palavra do tile ("APROVAR?", "EDITANDO"…).
-  - **Uso do plano**: janela de 5 h por fora e semana por dentro, com o tracinho do ritmo e quando zera.
-- **Detalhe**: toque numa sessão. Mostra o Clawd dela, o contexto no anel, os números e o que está fazendo.
-  Arrastar para baixo ou tocar no ^ volta.
-- **Vigiar**: no pé do detalhe, **Vigiar / Parar de vigiar** liga ou desliga a Vigia da sessão
-  (`POST /api/sessions/:id/watch` e `/unwatch`, com o mesmo token). A vigia é uma só: ligar aqui aparece no painel
-  web e no relógio, e o contrário também. Enquanto o pedido vai, o botão fica apagado ("vigiando…"); a resposta do
-  Mac vira um aviso curto ("Vigiando", "Parou de vigiar" ou o erro). A sessão vigiada leva o **◉** (anel e ponto
-  na cor de pergunta, como no relógio) no botão, na linha da lista e no círculo dela na órbita. Na sessão que
-  espera você, o botão fica abaixo de Permitir / Negar, sem cobrir nada; com vários pedidos, o chip do topo diz
-  qual é este ("1 DE 3"). O mostrador não recebe Avisos: eles vão ao celular e ao relógio pelo Web Push.
-- **Esperando você**: o pedido novo abre sozinho, com a borda pulsando em vermelho e **Permitir / Negar** (ou
-  **Aprovar / Recusar** o plano). Depois de responder, vai para o próximo pedido; se não houver outro, fica na
-  sessão respondida e, depois de 30 s sem toque, volta sozinho para a Visão geral. Vale também para o pedido
-  respondido no Mac ou no celular. Pergunta com opções fica para o Mac ou o celular.
-- **Som**: quando uma sessão passa a esperar você, toca um "plim-plim" curto (gerado na hora, sem arquivo) no
-  alto-falante do kit, ligado no conector **SPK**. O volume é `PAINEL_SOM_VOLUME` em `secrets.h` (0 a 100; 0 =
-  mudo). Ao ligar, quem já esperava não toca de novo. O amplificador fica ligado o tempo todo (ligado só na hora
-  do som, ele não acordava a tempo e o alto-falante ficava mudo). A antena de GPS não é usada: pode ficar fora.
-- **Brilho**: o mesmo da Guition, mas pelo comando de brilho do próprio AMOLED (não há backlight).
-- Fundo preto puro: no AMOLED o pixel preto fica apagado e a borda do vidro some.
-
-Gravar (o `secrets.h` é o mesmo da Guition). A placa usa o USB nativo do ESP32-S3, então a porta aparece como
-`/dev/cu.usbmodem*`:
-
-```bash
-pio run -e amoled -t upload
-```
-
-```bash
-pio device monitor -e amoled
-```
-
-Se o upload não começar, segure **BOOT**, aperte e solte **RST** e solte **BOOT**. No monitor devem aparecer
-`[toque] CST9217 em 0x5A`, `[som] ES8311 pronto`, `[painel] telas prontas: heap interno … KB` e
-`[wifi] conectado: …`. Gravado e conferido na placa em 25/11/2026: imagem centrada, toque no lugar certo e som.
-
-Simulador redondo (janela de 466×466 com máscara redonda; aceita `swipe X1 Y1 X2 Y2` nos comandos; o som sai no
-alto-falante do Mac, com `PAINEL_SOM_VOLUME=0` para calar):
-
-```bash
-pio run -e sim-round && .pio/build/sim-round/program
-```
-
-| Sintoma na primeira vez | O que mexer |
-|---|---|
-| Imagem deslocada alguns pixels para o lado | `kColumnOffset` em `src/board_amoled/pins.h` (6 é o valor da Waveshare) |
-| Toque espelhado ou trocado | em `src/board_amoled/touch.cpp`, a função `read` já espelha X e Y como o BSP da Waveshare; se vier ao contrário, tire o `kWidth - 1 -` |
-| Sem som | confira o alto-falante no conector SPK (não no BAT, que é igual) e, no monitor, `[som] ES8311 pronto` e `[som] tocou …` a cada aviso; `PAINEL_SOM_VOLUME` acima de 0 |
-| Cores trocadas | troque `draw16bitRGBBitmap` por `draw16bitBeRGBBitmap` em `src/board_amoled/display.cpp` |
-
-Pinos e endereços vieram do `HARDWARE_REFERENCE.md` do repositório `waveshareteam/ESP32-S3-Touch-AMOLED-1.75`.
-Tela pela Arduino_GFX 1.6.9 e toque pela SensorLib 0.5.2.
-
 ## O que tem na tela
 
-A tela quadrada segue o mostrador redondo, com o espaço do quadrado: uma barra no topo e três páginas trocadas
-arrastando para o lado (as bolinhas embaixo mostram onde você está).
+Uma barra no topo e três páginas trocadas arrastando para o lado (as bolinhas embaixo mostram onde você está).
 
 - **Barra do topo** (todas as páginas): contadores das sessões em movimento (esperando, rodando, ver, erro; "tudo
   parado" sem nenhuma), o uso da janela de 5 h ("5h 42%", vermelho a partir de 90%), o ponto de conexão e o relógio
   na hora do Mac. Sem conexão, os contadores dão lugar a "Mac sem resposta há X".
 - **Grade** (página inicial): um quadrado por sessão aberta, em movimento primeiro e depois as paradas, na ordem do
   servidor. O tamanho acompanha quantas há: **2×2** com até 4, **3×3** até 9 e **4×4** acima (depois da 16ª, a
-  grade rola para cima e para baixo). Cada quadrado tem o Clawd da sessão (o mesmo jeito de se mexer do redondo),
+  grade rola para cima e para baixo). Cada quadrado tem o Clawd da sessão (o mesmo jeito de se mexer da web),
   o nome, a palavra do tile ("APROVAR?", "EDITANDO", "TERMINOU · VER"…), a barra lateral na cor da situação e, nos
   maiores, o tempo e o contexto. Quem espera você fica tingido, com o **!** e o contorno vermelho pulsando; a
   vigiada leva o **◉**.
@@ -103,7 +37,7 @@ arrastando para o lado (as bolinhas embaixo mostram onde você está).
   ("1 DE 3"). Depois de responder, vai para o próximo; sem outro, fica na sessão e, depois de 30 s sem toque, volta
   para a Grade. Pergunta com opções fica para o Mac ou o celular.
 - **Vigiar / Arquivar**: no pé do detalhe, longe de Permitir / Negar. **Vigiar** é a mesma vigia do painel web, do
-  relógio e do mostrador (`POST /api/sessions/:id/watch` e `/unwatch`). **Arquivar** pede um segundo toque em até
+  relógio (`POST /api/sessions/:id/watch` e `/unwatch`). **Arquivar** pede um segundo toque em até
   4 s ("Toque p/ confirmar") e manda o `POST /api/sessions/:id/archive`: a sessão some das Telas e continua aberta
   no Mac (dá para desarquivar pelo painel web).
 - **Mac sem resposta**: depois de 45 s offline, ou se nunca conectou, tudo dá lugar ao Clawd dormindo com o motivo e
@@ -227,13 +161,11 @@ src/app/     comum à placa e ao simulador, sem LVGL
   format     textos ("terminou · ver", "3 min", "84k")
   watch      botão de vigiar sem LVGL: um pedido por vez, o estado confirmado e o rótulo
   pace       textos do uso do plano: quanto da janela passou, o ritmo e quando zera
-src/ui/      LVGL comum às duas telas: tema (cores da web), Clawd num canvas e look (situação da sessão,
+src/ui/      LVGL que não depende da medida da tela: tema (cores da web), Clawd num canvas e look (situação da sessão,
              palavras, cores de apoio, marca de vigiada, contorno que pulsa)
 src/square/  tela quadrada (Guition): barra do topo, carrossel (grade adaptativa, visão geral, uso), detalhe e
              tela de estado
-src/round/   mostrador redondo: carrossel (visão geral, sessões, uso), detalhe e tela de estado
-src/board_amoled/  Waveshare AMOLED 1,75": CO5300 (Arduino_GFX), CST9217 (SensorLib) e main
-src/esp32/   comum às placas ESP32: TCP pelo WiFiClient, mDNS e pthreads
+src/esp32/   o que é do ESP32: TCP pelo WiFiClient, mDNS e pthreads
 src/board/   placa: ST7701 (init por SPI de 3 fios em software + painel RGB com bounce buffer), GT911,
              Wi-Fi/TCP, mDNS e PWM do brilho
 src/sim/     simulador: sockets POSIX, janela SDL, toque e captura por script

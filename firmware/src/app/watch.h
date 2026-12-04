@@ -1,5 +1,5 @@
-// Botão de vigiar no detalhe do mostrador, sem LVGL: um pedido por vez a caminho do painel, o estado que o
-// painel confirmou e o rótulo do botão. A vigia é uma só (painel web, relógio e mostrador): a tela segue o
+// Botão de vigiar no detalhe da tela, sem LVGL: um pedido por vez a caminho do painel, o estado que o
+// painel confirmou e o rótulo do botão. A vigia é uma só (painel web, relógio e tela de bancada): a tela segue o
 // que o servidor devolve.
 #pragma once
 

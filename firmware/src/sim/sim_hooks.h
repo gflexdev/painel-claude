@@ -8,8 +8,8 @@
 
 namespace painel::sim {
 
-/** Cria o véu de brilho e o "dedo" virtual. Chame depois de criar o display. `round` = máscara redonda. */
-void init(lv_display_t* display, bool round = false);
+/** Cria o véu de brilho e o "dedo" virtual. Chame depois de criar o display. */
+void init(lv_display_t* display);
 void setBrightness(uint8_t percent);
 /** O "dedo" que os comandos tap usam (para passar pelo mesmo filtro de toque do mouse). */
 lv_indev_t* finger();

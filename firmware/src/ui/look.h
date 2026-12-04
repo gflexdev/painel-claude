@@ -1,5 +1,5 @@
-// Peças comuns ao mostrador redondo e à tela quadrada: em que pé cada sessão está (para o Clawd e as palavras),
-// cores de apoio e pequenos construtores LVGL que não dependem do formato da tela.
+// Em que pé cada sessão está (para o Clawd e as palavras), cores de apoio e pequenos construtores LVGL que não
+// dependem da medida da tela.
 #pragma once
 
 #include <lvgl.h>
