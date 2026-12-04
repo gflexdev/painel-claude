@@ -1,5 +1,6 @@
-// Modos Quadros e Grade: os itens da grade (sessões soltas e famílias da proposta 3) direto na grade, ou dentro
-// de um quadro por projeto. Famílias abertas, quadros recolhidos e fixados valem por aparelho.
+// Quadros: os itens da grade (sessões soltas e famílias da proposta 3), cada um dentro de um quadro por projeto.
+// A Grade (a lista plana) saiu: a Agora tomou o lugar dela (#48). Famílias abertas, quadros recolhidos e fixados
+// valem por aparelho.
 import { groupFamilies } from './families.js';
 import { createFamilyBlock } from './family-view.js';
 import { groupItems, pinnedFirst, spanOf } from './groups.js';
@@ -30,7 +31,6 @@ export function createGridView({ grid, ruler, tiles, onChange }) {
   const families = new Map();
   const boards = new Map();
   let shownColumns = 0;
-  let grouped = true;
 
   const saveSet = (key, set) => writePref(key, [...set].slice(-MAX_KEPT));
   const toggleIn = (set, id, on) => {
@@ -124,9 +124,8 @@ export function createGridView({ grid, ruler, tiles, onChange }) {
   return {
     openFamily,
     pinned: () => pinned,
-    /** Desenha as sessões visíveis, em quadros (`grouped`) ou direto na grade. */
-    render(sessions, { grouped: asBoards }) {
-      grouped = asBoards;
+    /** Desenha as sessões visíveis em quadros. */
+    render(sessions) {
       const seen = new Set();
       const items = buildItems(sessions, seen);
       const openIds = new Set(items.filter((i) => i.familyId).map((i) => i.familyId));
@@ -134,15 +133,11 @@ export function createGridView({ grid, ruler, tiles, onChange }) {
         families.get(id).section.remove();
         families.delete(id);
       });
-      grid.toggleAttribute('data-grouped', grouped);
-      if (grouped) renderBoards(items);
-      else {
-        boards.clear();
-        place(grid, items.map((item) => item.node));
-      }
+      grid.toggleAttribute('data-grouped', true);
+      renderBoards(items);
       tiles.prune(seen);
     },
     /** A janela mudou de largura: os quadros precisam de outra largura se o número de colunas mudou. */
-    needsResize: () => grouped && gridColumns() !== shownColumns,
+    needsResize: () => gridColumns() !== shownColumns,
   };
 }
