@@ -1,6 +1,12 @@
-// Service worker do painel: sem cache (o estado tem que ser sempre o do Mac agora).
-// Cuida de duas coisas: se o Mac não responder ao abrir o app, mostra uma tela de "sem conexão" em vez do erro do
-// navegador; e recebe os Avisos (Web Push), mesmo com o app fechado, e os mostra como notificação.
+// Service worker do painel. O estado e a interface nunca ficam em cache (têm que ser sempre os do Mac agora).
+// Cuida de três coisas: guarda os arquivos pesados (fontes, loops, artes) pelo nome versionado, para o celular não
+// baixar tudo de novo pelo Túnel a cada visita; se o Mac não responder ao abrir o app, mostra uma tela de
+// "sem conexão" em vez do erro do navegador; e recebe os Avisos (Web Push), mesmo com o app fechado.
+// O painel troca a versão e o marcador pela lista dos pesados desta versão (src/pesados.js): este arquivo muda de
+// bytes a cada versão da interface, o navegador instala o service worker novo e ele confere o que falta guardar.
+const VERSAO = '__ASSET_VERSION__';
+const PESADOS = /*__PESADOS__*/[];
+
 const OFFLINE_PAGE = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0e0f12">
 <title>Clawdboard</title>
@@ -19,15 +25,81 @@ const OFFLINE_PAGE = `<!doctype html><html lang="pt-BR"><head><meta charset="utf
 
 const OFFLINE_CACHE = 'painel-offline-v1';
 const OFFLINE_ICON = '/icon-192.png';
+// Um cache só para os pesados: o nome versionado já diz se é o mesmo arquivo, então ele atravessa as versões e só
+// perde o que saiu da lista.
+const PESADOS_CACHE = 'painel-pesados-v1';
+const PESADOS_PREFIXO = '/pesados/';
+
+/** Guarda os pesados que faltam. Um que falhe (rede ruim) não impede os outros: é buscado de novo quando for pedido. */
+async function guardarPesados() {
+  const cache = await caches.open(PESADOS_CACHE);
+  const guardados = new Set((await cache.keys()).map((req) => new URL(req.url).pathname));
+  await Promise.allSettled(PESADOS.filter((url) => !guardados.has(url)).map((url) => cache.add(url)));
+}
+
+/** Tira do cache os pesados que não são mais desta versão. */
+async function limparPesados() {
+  const cache = await caches.open(PESADOS_CACHE);
+  const atuais = new Set(PESADOS);
+  const velhos = (await cache.keys()).filter((req) => !atuais.has(new URL(req.url).pathname));
+  await Promise.all(velhos.map((req) => cache.delete(req)));
+}
 
 self.addEventListener('install', (event) => {
-  // Só o ícone da tela de "sem conexão" fica guardado; nada de estado ou interface em cache.
-  event.waitUntil(caches.open(OFFLINE_CACHE).then((cache) => cache.add(OFFLINE_ICON)).catch(() => {}).then(() => self.skipWaiting()));
+  event.waitUntil(Promise.allSettled([
+    caches.open(OFFLINE_CACHE).then((cache) => cache.add(OFFLINE_ICON)),
+    guardarPesados(),
+  ]).then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (event) => event.waitUntil(limparPesados().catch(() => {}).then(() => self.clients.claim())));
+
+/** Um pedaço do arquivo guardado, para o <video> que pede intervalo (Range). */
+async function pedaco(inteira, range) {
+  const corpo = await inteira.blob();
+  const partes = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  const tamanho = corpo.size;
+  let inicio = partes?.[1] ? Number(partes[1]) : NaN;
+  let fim = partes?.[2] ? Number(partes[2]) : tamanho - 1;
+  if (partes && !partes[1] && partes[2]) {
+    inicio = Math.max(0, tamanho - Number(partes[2]));
+    fim = tamanho - 1;
+  }
+  fim = Math.min(fim, tamanho - 1);
+  if (!(inicio >= 0) || inicio > fim) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${tamanho}` } });
+  }
+  return new Response(corpo.slice(inicio, fim + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': inteira.headers.get('Content-Type') ?? 'application/octet-stream',
+      'Content-Range': `bytes ${inicio}-${fim}/${tamanho}`,
+      'Content-Length': String(fim - inicio + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}
+
+/** Pesado: do cache pelo nome; se não estiver, busca inteiro, guarda e responde (inteiro ou o pedaço pedido). */
+async function servirPesado(request) {
+  const cache = await caches.open(PESADOS_CACHE);
+  const url = new URL(request.url).pathname;
+  let inteira = await cache.match(url);
+  if (!inteira) {
+    const resposta = await fetch(url, { credentials: 'same-origin' });
+    if (!resposta.ok || !PESADOS.includes(url)) return resposta;
+    await cache.put(url, resposta.clone());
+    inteira = resposta;
+  }
+  const range = request.headers.get('Range');
+  return range ? pedaco(inteira, range) : inteira;
+}
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  if (url.origin === self.location.origin && url.pathname.startsWith(PESADOS_PREFIXO) && event.request.method === 'GET') {
+    event.respondWith(servirPesado(event.request));
+    return;
+  }
   if (url.pathname === OFFLINE_ICON) {
     event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE_ICON)));
     return;
