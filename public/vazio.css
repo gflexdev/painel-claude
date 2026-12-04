@@ -1,0 +1,86 @@
+/* O palco sem sessão (#56): abertura, vazio e sem conexão, com o loop da Situação (vazio.js, vazio-view.js).
+   Medidas dos quadros Loops e Display (sem conexão) do canvas: loop quadrado de cantos 22 px, título 20–22 px, texto 15 px. */
+
+.vazio {
+  --sit: var(--cb-parada);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cb-esp-3);
+  max-width: 440px;
+  margin: clamp(32px, 10vh, 112px) auto var(--cb-esp-8);
+  padding: 0 var(--cb-esp-4);
+  text-align: center;
+}
+.vazio[hidden] { display: none; }
+
+.vazio-midia {
+  position: relative;
+  width: min(320px, 72vw);
+  aspect-ratio: 1;
+  margin-bottom: var(--cb-esp-3);
+}
+/* Halo da Situação atrás do loop, como os cartões das Situações do canvas. */
+.vazio-midia::before {
+  content: '';
+  position: absolute;
+  inset: -18%;
+  z-index: -1;
+  background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--sit) 22%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.vazio-loop {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 22px;
+  border: 1px solid rgba(233, 230, 255, 0.12);
+  background: var(--cb-ceu);
+}
+.vazio[data-estado='sem-conexao'] .vazio-loop { opacity: 0.85; }
+
+.vazio-titulo {
+  margin: 0;
+  font: 600 22px / 1.25 var(--cb-fonte-texto);
+  color: var(--cb-tinta-forte);
+  text-wrap: balance;
+}
+.vazio-texto {
+  margin: 0;
+  max-width: 380px;
+  font: 400 15px / 1.5 var(--cb-fonte-texto);
+  color: var(--cb-tinta-suave);
+  text-wrap: pretty;
+}
+
+/* A ação tem a cara do "+ Nova sessão" do topo. */
+.vazio-acao {
+  margin-top: var(--cb-esp-3);
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-tinta);
+  color: var(--cb-ceu);
+  font: 600 15px / 1 var(--cb-fonte-texto);
+  cursor: pointer;
+  transition: transform var(--cb-rapido) var(--cb-ease-saida), background var(--cb-rapido) ease;
+}
+.vazio-acao[hidden] { display: none; }
+.vazio-acao:hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+.vazio-acao:active { transform: translateY(0); }
+.vazio-acao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* Abertura e sem conexão tomam o palco: as visões (e as sessões velhas) ficam escondidas até o Mac falar. */
+body[data-palco='abertura'] main > :not(.vazio),
+body[data-palco='sem-conexao'] main > :not(.vazio) { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vazio-acao { transition: none; }
+}
+
+@media (max-width: 520px) {
+  .vazio { margin-top: var(--cb-esp-8); gap: 10px; }
+  .vazio-titulo { font-size: 20px; }
+}

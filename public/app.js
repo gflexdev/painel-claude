@@ -22,6 +22,8 @@ import { VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoGuardada } from 
 import { createMenu } from './menu.js';
 import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
+import { estadoDoPalco, textoDoPalco } from './vazio.js';
+import { createPalcoVazio } from './vazio-view.js';
 
 const TICK_MS = 1000;
 const $ = (id) => document.getElementById(id);
@@ -48,7 +50,9 @@ let snapshot = { sessions: [], features: {} };
 let shown = [];
 let clockOffset = 0;
 let lastContactAt = null;
-let online = false;
+/** Desde quando o SSE não fala com o Mac (null com ele falando) e quando o painel tenta de novo: o palco sem conexão. */
+let semConexaoDesde = null;
+let proximaTentativaEm = null;
 let orbit = null;
 
 const serverNow = () => Date.now() + clockOffset;
@@ -74,6 +78,8 @@ $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
 const launcher = createLauncher({ api });
 const settings = createSettingsDialog({ api });
+/** Palco sem sessão (#56): abertura, vazio (com Nova sessão) e sem conexão, com os loops. */
+const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
 const detail = createDetail({
   api,
   serverNow,
@@ -161,8 +167,23 @@ function render() {
   topbar.update(snapshot);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   tela.desenhar();
-  ui.empty.hidden = asking || shown.length > 0;
+  renderPalco();
   renderCounters();
+}
+
+/** O que ocupa o palco quando não há sessão para mostrar (vazio.js). */
+function renderPalco() {
+  const contexto = {
+    agora: Date.now(),
+    jaConectou: lastContactAt !== null,
+    semConexaoDesde,
+    proximaTentativaEm,
+    podeAbrir: Boolean(snapshot.features?.launch),
+  };
+  const estado = estadoDoPalco({
+    ...contexto, pedindoToken: !ui.tokenForm.hidden, accessLogin, sessoes: shown.length,
+  });
+  palco.mostrar(estado, estado ? textoDoPalco(estado, contexto) : undefined);
 }
 
 /** Contadores do topo: um por Situação (contadores.js), contados sobre as mesmas sessões que a visão mostra. */
@@ -203,10 +224,8 @@ function renderOffline() {
     ui.offlineText.textContent = 'Sua entrada no Access venceu.';
     return;
   }
-  ui.offline.hidden = online || lastContactAt === null;
-  if (!ui.offline.hidden) {
-    ui.offlineText.textContent = `Mac sem resposta · último contato há ${elapsed(lastContactAt, Date.now())} · tentando de novo`;
-  }
+  // O Mac sem resposta não é mais faixa: o palco mostra o Clawd cinza dormindo (renderPalco).
+  ui.offline.hidden = true;
 }
 
 /** Estado da conexão para o rodapé do menu (navegacao.js#rodapeDoMenu). */
@@ -235,10 +254,12 @@ function tick() {
   });
   agora.atualizarTempos();
   renderOffline();
+  renderPalco();
 }
 
 function setOnline(value) {
-  online = value;
+  if (value) proximaTentativaEm = null;
+  semConexaoDesde = value ? null : (semConexaoDesde ?? Date.now());
   ui.link.dataset.state = value ? 'online' : 'offline';
   renderOffline();
   renderFooter();
@@ -287,12 +308,15 @@ async function onStreamError(error) {
     return;
   }
   clearTimeout(retryTimer);
-  retryTimer = setTimeout(connect, retryMs + Math.random() * 500);
+  const espera = retryMs + Math.random() * 500;
+  proximaTentativaEm = Date.now() + espera;
+  retryTimer = setTimeout(connect, espera);
   retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
 }
 
 function connect() {
   ui.link.dataset.state = 'connecting';
+  proximaTentativaEm = null;
   renderFooter();
   carga.start();
   clearTimeout(retryTimer);
