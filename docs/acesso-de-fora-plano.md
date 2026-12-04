@@ -46,7 +46,7 @@ Feitos com o túnel `painel` ligado a um servidor de teste descartável (nunca a
 | Chaves `relogio`, `bancada`, `vps-dev` | 200, e a origem recebe o `Cf-Access-Jwt-Assertion`. |
 | Passkey no Access | O MFA independente da conta oferece Biometrics, Security key e Authenticator app (TOTP). |
 | Display com TLS (sonda na Guition) | Cada conexão TLS aberta custa **~45 KB** de heap interno; o handshake da segunda leva o mínimo a mais **~53 KB** para baixo. Com os 191 KB livres do firmware real, SSE aberto + handshake de uma chamada deixam uns 90 KB. mbedTLS na RAM interna, sem precisar da PSRAM. **Handshake de ~2 s** por conexão. Certificado ECDSA da Let's Encrypt (ISRG Root X1/X2). |
-| Relógio pelo Garmin Connect | Pendente: build com a Chave de aparelho instalada no relógio, esperando o primeiro pedido. |
+| Relógio pelo Garmin Connect | O Forerunner 165 pediu `/api/watch` pelo Garmin Connect do Android (user-agent `Mozilla/5.0 ( compatible )`); o Access aceitou a Chave `painel-relogio` e o painel recebeu o JWT e o `Authorization`. Sem Tailscale no celular. |
 
 Consequência para a parte 4: cada toque em Permitir abriria uma conexão TLS nova (+2 s). O firmware deve manter a
 conexão das chamadas avulsas aberta (HTTP/1.1 com keep-alive) ou retomar a sessão TLS.
