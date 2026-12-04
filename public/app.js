@@ -19,6 +19,7 @@ import { elapsed, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoGuardada } from './navegacao.js';
 import { createMenu } from './menu.js';
+import { createComando } from './comando-janela.js';
 import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
 
@@ -106,6 +107,20 @@ const menu = createMenu({
   },
 });
 const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
+/** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
+const comando = createComando({
+  api,
+  sessoes: () => snapshot.sessions,
+  features: () => snapshot.features ?? {},
+  visao: () => menu.atual(),
+  aoAbrirSessao: openSession,
+  aoIrPara: (visao) => {
+    menu.marcar(visao);
+    writePref(VISAO_KEY, visao);
+    render();
+  },
+  aoNovaSessao: (pai) => launcher.open(pai ? { parent: pai } : {}),
+});
 $('settings-button').addEventListener('click', () => settings.open(snapshot.features));
 /** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
 const carga = createCarga({ api });
@@ -262,6 +277,7 @@ function onSnapshot(data) {
   render();
   tick();
   detail.onSnapshot(snapshot);
+  comando.atualizar();
   openFromHash();
 }
 
