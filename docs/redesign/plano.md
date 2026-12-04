@@ -3,7 +3,7 @@
 O redesign de todas as **Telas** a partir do [canvas no Claude Design](https://claude.ai/artifact/Ft3RMSivNa8XTas3AMNXFL)
 (privado; o dono compartilha pelo menu Share). Os termos estão no [GLOSSARY](../../GLOSSARY.md); a decisão do
 personagem está na [ADR 0004](../adr/0004-clawd-de-estrelas-na-cor-da-situacao.md). Decisões fechadas com o dono em
-04/12/2026, numa entrevista sobre o layout novo.
+04/12/2026, numa entrevista sobre o layout novo. Acompanhamento na issue #30, com uma sub-issue por parte.
 
 ## Decisões
 
@@ -51,7 +51,7 @@ Telas são feitos em código, como nos quadros "Logo" e "Situações animadas" d
 Cada parte vira um ou mais PRs para `redesign/clawdboard`. As partes 1 a 3 dependem da 0; as outras podem andar em
 paralelo depois dela.
 
-### Parte 0: fundamentos
+### Parte 0: fundamentos (#31)
 - Tokens (cores, vidro, espaçamentos) e as fontes Unbounded, Instrument Sans e JetBrains Mono servidas pelo painel,
   sem buscar na internet.
 - Componente do Clawd de estrelas em SVG: corpo na cor da situação, padrão de poeira, poses de hoje (`clawd.css`),
@@ -60,7 +60,7 @@ paralelo depois dela.
 - Tirar os outros cinco estilos (`agents.js`, `style-picker.js`, sprites) e a escolha de estilo.
 - Nome Clawdboard na interface, no `manifest.webmanifest` e no título.
 
-### Parte 1: painel web
+### Parte 1: painel web (#32)
 - Menu de vidro com a gota, topo com os contadores e o medidor da Carga, hora no rodapé do menu.
 - Quadros, Agora (substitui a Grade), Mapa com o núcleo de partículas (canvas 2D, até 600 pontos, para com a aba
   escondida), Famílias (Linha da família, com Linha, Árvore e Lista).
@@ -70,27 +70,27 @@ paralelo depois dela.
 - Carga das Máquinas no visual novo (medidor e modal), sem mudar o comportamento.
 - Estado vazio e abertura com os loops.
 
-### Parte 2: celular
+### Parte 2: celular (#33)
 - Lista Agora, barra de baixo (Agora, Mapa, Nova sessão, Famílias, Este aparelho).
 - Folhas de baixo: detalhe, pedido, pergunta, família, Carga.
 
-### Parte 3: Avisos
+### Parte 3: Avisos (#34)
 - Ícones do Clawd por situação (192 px), badge do CB em branco, arte da situação ao expandir, ícones do app.
 - Tudo no cache do service worker; o payload não muda (ADR 0001).
 
-### Parte 4: display
+### Parte 4: display (#35)
 - Tema índigo, vidro em gradiente de dois tons, Clawd em pixels na cor da situação com poses e pixels piscando.
 - Chip da Carga e página Carga (só leitura). O token próprio do display, quando chegar (parte 5 do plano de acesso),
   precisa ler a Carga.
 - Os três casos de sem conexão.
 
-### Parte 5: relógio
+### Parte 5: relógio (#36)
 - Cores novas, sprites do Clawd por situação, ícone do app com o CB, os três casos de sem conexão.
 
-### Parte 6: widget do Mac
+### Parte 6: widget do Mac (#37)
 - Vidro sobre o papel de parede, Clawd parado na cor da situação, CB no app.
 
-### Parte 7: lançamento 0.5.0
+### Parte 7: lançamento 0.5.0 (#38)
 - README com as imagens novas e o aviso de projeto independente; Textos da interface conferidos contra o quadro
   "Textos" do canvas.
 - Merge de `redesign/clawdboard` na main, Release, gravar o display e o relógio, recompilar o widget.
