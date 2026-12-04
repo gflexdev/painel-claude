@@ -14,7 +14,7 @@
 #ifdef PAINEL_ROUND
 #include "round/round_app.h"
 #else
-#include "app/app.h"
+#include "square/square_app.h"
 #endif
 #include "app/client.h"
 #include "app/platform.h"
@@ -75,9 +75,9 @@ int main() {
   options.tzOffsetMin = tz;
   painel::round::RoundApp app(client, options);
 #else
-  painel::AppOptions options;
+  painel::square::SquareOptions options;
   options.tzOffsetMin = tz;
-  painel::App app(client, options);
+  painel::square::SquareApp app(client, options);
 #endif
   app.build(lv_screen_active());
   app.wrapTouch(mouse);

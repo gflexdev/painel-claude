@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "app/format.h"
+#include "app/pace.h"
 #include "round/look.h"
 
 namespace painel::round {
@@ -25,9 +26,6 @@ constexpr int kUsageInner = 378;
 constexpr int kUsageWidth = 14;
 constexpr int kUsageSweep = 270;
 constexpr int kUsageRotation = 135;  // abre embaixo, como um mostrador
-constexpr int kNearLimit = 90;
-constexpr int64_t kFiveHoursMs = 5LL * 3600 * 1000;
-constexpr int64_t kWeekMs = 7LL * 24 * 3600 * 1000;
 
 /** Caixa sem clique: o toque passa para quem está embaixo (linha, página). */
 lv_obj_t* passive(lv_obj_t* parent) {
@@ -48,28 +46,6 @@ lv_obj_t* dot(lv_obj_t* parent, int size, uint32_t c) {
 std::string percentText(int p) { return std::to_string(p) + "%"; }
 
 uint32_t usageColor(int percent, uint32_t base) { return percent >= kNearLimit ? color::kWaiting : base; }
-
-/** Quanto da janela já passou (0–1), ou -1 se não dá para saber. */
-double elapsedFraction(const UsageWindow& w, int64_t now, int64_t windowMs) {
-  if (!w.known || w.resetsAt <= now) return -1;
-  const double left = static_cast<double>(w.resetsAt - now) / static_cast<double>(windowMs);
-  return std::clamp(1.0 - left, 0.0, 1.0);
-}
-
-/** "nesse ritmo fecha em ~84%", como a barra de uso da web. */
-std::string paceText(const UsageWindow& w, double fraction) {
-  if (fraction < 0.08) return "começou agora";
-  const int projected = static_cast<int>(std::lround(w.percent / fraction));
-  if (projected > 100) return "nesse ritmo acaba antes de zerar";
-  return "nesse ritmo fecha em ~" + std::to_string(projected) + "%";
-}
-
-std::string resetText(int64_t resetsAt, const Frame& f, bool week) {
-  if (resetsAt <= 0) return "";
-  if (resetsAt <= f.now) return "zera logo";
-  const std::string when = week ? weekdayClock(resetsAt, f.tzOffsetMin) : clockText(resetsAt, f.tzOffsetMin);
-  return "zera " + when + " · em " + elapsed(f.now, resetsAt);
-}
 
 void styleUsageArc(lv_obj_t* arc) {
   lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_MAIN);
@@ -355,10 +331,7 @@ void ListPage::update(const Frame& f) {
   setText(subtitle_, std::to_string(moving.size()) + " em movimento · " + clockText(f.now, f.tzOffsetMin));
 
   // Em movimento primeiro (na ordem do servidor), depois as paradas.
-  std::vector<const Session*> shownList(moving.begin(), moving.end());
-  for (const Session& s : f.snap->sessions) {
-    if (!s.archived && s.status != "ended" && !inMotion(s)) shownList.push_back(&s);
-  }
+  const std::vector<const Session*> shownList = shownOf(*f.snap);
 
   ids_.clear();
   int shown = 0;
@@ -477,7 +450,7 @@ void UsagePage::update(const Frame& f) {
   lv_obj_set_style_text_color(big_, hex(c), 0);
   lv_obj_set_style_text_color(percentSign_, hex(c), 0);
   setText(pace_, fraction >= 0 ? paceText(primary, fraction) : "");
-  setText(reset_, resetText(primary.resetsAt, f, !hasFive));
+  setText(reset_, resetText(primary.resetsAt, f.now, f.tzOffsetMin, !hasFive));
 
   // Arco de dentro e linhas: a semana (se a de fora é a de 5 h) e os limites por modelo.
   struct Line {
@@ -512,14 +485,7 @@ void UsagePage::update(const Frame& f) {
     setText(rowValue_[i], percentText(l.percent));
     lv_obj_set_style_text_color(rowValue_[i], hex(lc), 0);
   }
-  std::string foot;
-  if (weekInside && u.sevenDay.resetsAt > 0) {
-    const double wf = elapsedFraction(u.sevenDay, f.now, kWeekMs);
-    const bool onPace = wf < 0 || u.sevenDay.percent <= static_cast<int>(wf * 100) + 5;
-    foot = std::string(onPace ? "semana no ritmo" : "semana acima do ritmo") + " · zera " +
-           weekdayClock(u.sevenDay.resetsAt, f.tzOffsetMin);
-  }
-  setText(footnote_, foot);
+  setText(footnote_, weekInside ? weekPaceText(u.sevenDay, f.now, f.tzOffsetMin) : "");
 }
 
 }  // namespace painel::round

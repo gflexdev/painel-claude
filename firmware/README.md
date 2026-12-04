@@ -2,7 +2,8 @@
 
 Firmware da **Guition ESP32-4848S040** (ESP32-S3, 16 MB de flash e 8 MB de PSRAM, tela IPS de 4" 480×480 com
 ST7701 e touch GT911) para o `painel-claude`. É um cliente do servidor que já roda no Mac: mostra as sessões do
-Claude Code numa grade 4×4 e deixa aprovar permissões, aprovar planos e responder perguntas pela tela.
+Claude Code numa grade de quadrados com o Clawd de cada uma e deixa aprovar permissões e planos, vigiar e arquivar
+pela tela.
 
 ```
 Sessões do Claude Code ──hooks──▶ painel-claude no Mac (:7777) ──SSE/JSON──▶ esta placa (Wi-Fi)
@@ -78,23 +79,41 @@ Tela pela Arduino_GFX 1.6.9 e toque pela SensorLib 0.5.2.
 
 ## O que tem na tela
 
-- **Grade 4×4 com páginas.** Deslize para o lado ou toque nas setas. A ordem vem do servidor: primeiro quem espera
-  você, depois erro, **terminou · ver**, rodando e parada.
-- **Tile:** cor do status na barra lateral e no texto, o robozinho da versão web (corpo pela sessão, chapéu pelo
-  projeto, ícone pela atividade), o tempo no status e o contexto em tokens. Esperando você: borda vermelha que
-  pulsa. Rodando: o robô balança. Terminou e você não viu: listras azuis andando.
-- **Detalhe** (toque no tile): status, números (modelo, contexto, pedidos, há quanto tempo está aberta), último
-  pedido, última resposta e ferramentas recentes. Se a sessão estava em "terminou · ver", abrir manda o
-  `POST /api/sessions/:id/seen`.
-- **Cartão de pedido:** **Permitir/Negar**, **Aprovar plano/Recusar** ou as opções da pergunta, com escolha
-  múltipla e campo de texto com teclado na tela. Se o pedido já foi respondido no Mac (410), a tela avisa.
-- **Barra do topo:** contadores (esperando, para ver, rodando, paradas), ponto de conexão e relógio na hora do
-  Mac. Sem conexão, a barra mostra "Mac sem resposta há X". Depois de 45 s offline, ou se nunca conectou, a grade
-  dá lugar à tela **Mac sem resposta**, com o motivo e a contagem até a próxima tentativa. A reconexão espera
-  1 s, 2 s, 4 s… até 30 s. Token errado mostra a tela **Token recusado**.
-- **Brilho:** cheio quando alguma sessão está esperando ou rodando, ou quando você tocou na tela no último minuto.
+A tela quadrada segue o mostrador redondo, com o espaço do quadrado: uma barra no topo e três páginas trocadas
+arrastando para o lado (as bolinhas embaixo mostram onde você está).
+
+- **Barra do topo** (todas as páginas): contadores das sessões em movimento (esperando, rodando, ver, erro; "tudo
+  parado" sem nenhuma), o uso da janela de 5 h ("5h 42%", vermelho a partir de 90%), o ponto de conexão e o relógio
+  na hora do Mac. Sem conexão, os contadores dão lugar a "Mac sem resposta há X".
+- **Grade** (página inicial): um quadrado por sessão aberta, em movimento primeiro e depois as paradas, na ordem do
+  servidor. O tamanho acompanha quantas há: **2×2** com até 4, **3×3** até 9 e **4×4** acima (depois da 16ª, a
+  grade rola para cima e para baixo). Cada quadrado tem o Clawd da sessão (o mesmo jeito de se mexer do redondo),
+  o nome, a palavra do tile ("APROVAR?", "EDITANDO", "TERMINOU · VER"…), a barra lateral na cor da situação e, nos
+  maiores, o tempo e o contexto. Quem espera você fica tingido, com o **!** e o contorno vermelho pulsando; a
+  vigiada leva o **◉**.
+- **Visão geral**: o Clawd grande do conjunto (toque nele e ele pula), quantas estão em movimento, um quadradinho
+  por situação e a sessão **mais urgente**, que abre com um toque.
+- **Uso do plano**: o número grande da janela de 5 h (ou da semana, se só ela vier), a barra com o tracinho do
+  ritmo, "nesse ritmo fecha em ~X%" e quando zera; embaixo, a semana e os limites por modelo em barras.
+- **Detalhe** (toque num quadrado): o Clawd, o nome, projeto e modelo, contexto, pedidos e há quanto tempo está
+  aberta, o último pedido e o que está fazendo agora. **voltar** no canto ou arrastar para baixo fecha. Abrir uma
+  sessão em "terminou · ver" manda o `POST /api/sessions/:id/seen`.
+- **Esperando você**: o pedido novo abre sozinho, com a borda da tela pulsando em vermelho, o pedido inteiro e
+  **Permitir / Negar** (ou **Aprovar / Recusar** o plano). Com vários pedidos, o chip do topo diz qual é este
+  ("1 DE 3"). Depois de responder, vai para o próximo; sem outro, fica na sessão e, depois de 30 s sem toque, volta
+  para a Grade. Pergunta com opções fica para o Mac ou o celular.
+- **Vigiar / Arquivar**: no pé do detalhe, longe de Permitir / Negar. **Vigiar** é a mesma vigia do painel web, do
+  relógio e do mostrador (`POST /api/sessions/:id/watch` e `/unwatch`). **Arquivar** pede um segundo toque em até
+  4 s ("Toque p/ confirmar") e manda o `POST /api/sessions/:id/archive`: a sessão some das Telas e continua aberta
+  no Mac (dá para desarquivar pelo painel web).
+- **Mac sem resposta**: depois de 45 s offline, ou se nunca conectou, tudo dá lugar ao Clawd dormindo com o motivo e
+  a contagem até a próxima tentativa (1 s, 2 s, 4 s… até 30 s). Token errado mostra **Token recusado**, com o Clawd
+  de olhos de X.
+- **Brilho**: cheio quando alguma sessão está esperando ou rodando, ou quando você tocou na tela no último minuto.
   Depois de 1,5 min sem nada disso, a tela escurece aos poucos. Com a tela escura, o primeiro toque só acende: não
   aperta botão nenhum sem querer.
+- **Sem som e sem microfone**: a Guition não tem alto-falante nem microfone. O aviso de pedido novo é a tela acender
+  e abrir o pedido; os Avisos vão ao celular e ao relógio pelo Web Push.
 
 ## Preparar (uma vez)
 
@@ -113,7 +132,7 @@ Tela pela Arduino_GFX 1.6.9 e toque pela SensorLib 0.5.2.
 
    Sem `secrets.h` o build compila com os valores de exemplo (sai um aviso) e a placa não conecta.
 
-## Gravar na placa (quando ela chegar)
+## Gravar na placa
 
 1. Ligue a placa no Mac pelo USB-C. A porta aparece como `/dev/cu.usbserial-*` ou `/dev/cu.wchusbserial-*`
    (ponte USB-serial; o firmware usa `ARDUINO_USB_CDC_ON_BOOT=0`).
@@ -128,8 +147,10 @@ Tela pela Arduino_GFX 1.6.9 e toque pela SensorLib 0.5.2.
    ```
 
    Se o upload não começar, segure **BOOT**, aperte e solte **RST** e solte **BOOT**. Depois tente de novo.
-3. No monitor devem aparecer `[touch] GT911 em 0x5D`, `[wifi] conectado: 192.168.x.x` e, sem erros de `[sse]`, a
-   grade com as sessões.
+3. No monitor devem aparecer `[touch] GT911 em 0x5D`, `[painel] telas prontas: heap interno … KB`,
+   `[wifi] conectado: 192.168.x.x` e, sem erros de `[sse]`, a grade com as sessões. Gravado na placa em 04/12/2026:
+   imagem, cores e toque no lugar, Wi-Fi e SSE estáveis (190 KB de heap interno livres com as telas montadas).
+   Os valores de `pins.h` e do init do ST7701 serviram sem ajuste.
 4. O Mac precisa aceitar conexões de fora na porta 7777. O servidor já ouve em `0.0.0.0`. Se o firewall do macOS
    perguntar sobre o `node`, permita.
 
@@ -186,7 +207,7 @@ curl -s -X POST http://127.0.0.1:7777/hook -H 'Content-Type: application/json' -
 
 ## Testes
 
-A lógica pura (modelo e vigia) tem testes com Unity que rodam no Mac, sem placa nem LVGL:
+A lógica pura (modelo, vigia e os textos do uso do plano) tem testes com Unity que rodam no Mac, sem placa nem LVGL:
 
 ```bash
 pio test -e test
@@ -205,8 +226,11 @@ src/app/     comum à placa e ao simulador, sem LVGL
   link_screen  texto da tela de estado (Wi-Fi, Mac sem resposta, token recusado)
   format     textos ("terminou · ver", "3 min", "84k")
   watch      botão de vigiar sem LVGL: um pedido por vez, o estado confirmado e o rótulo
-  app        liga cliente e telas, barra do topo, telas de estado e brilho
-src/ui/      LVGL: tema (cores da web), grade, detalhe, robô e Clawd num canvas
+  pace       textos do uso do plano: quanto da janela passou, o ritmo e quando zera
+src/ui/      LVGL comum às duas telas: tema (cores da web), Clawd num canvas e look (situação da sessão,
+             palavras, cores de apoio, marca de vigiada, contorno que pulsa)
+src/square/  tela quadrada (Guition): barra do topo, carrossel (grade adaptativa, visão geral, uso), detalhe e
+             tela de estado
 src/round/   mostrador redondo: carrossel (visão geral, sessões, uso), detalhe e tela de estado
 src/board_amoled/  Waveshare AMOLED 1,75": CO5300 (Arduino_GFX), CST9217 (SensorLib) e main
 src/esp32/   comum às placas ESP32: TCP pelo WiFiClient, mDNS e pthreads

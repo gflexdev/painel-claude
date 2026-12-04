@@ -160,6 +160,8 @@ void RoundApp::handle(ClientEvent& ev) {
     case ClientEvent::Type::Watch:
       onWatch(ev);
       break;
+    case ClientEvent::Type::Archive:  // o mostrador redondo não arquiva
+      break;
   }
 }
 
