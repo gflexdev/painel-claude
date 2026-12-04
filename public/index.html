@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="orbit.css">
   <link rel="stylesheet" href="carga.css">
   <link rel="stylesheet" href="casca.css">
+  <link rel="stylesheet" href="vazio.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -92,7 +93,14 @@
         <section id="orbit" class="orbit" aria-label="Mapa das sessões" hidden></section>
         <div id="grid-ruler" class="grid grid-ruler" aria-hidden="true"></div>
         <section id="grid" class="grid" aria-live="polite" aria-label="Sessões"></section>
-        <p id="empty" class="empty" hidden>Nenhuma sessão agora.<br><small>Quando você abrir uma no Claude Code ela aparece aqui.</small></p>
+        <!-- Palco sem sessão (#56): abertura, vazio e sem conexão, com o loop da Situação (vazio-view.js). -->
+        <section id="empty" class="vazio" data-estado="abertura" aria-labelledby="vazio-titulo">
+          <div class="vazio-midia" aria-hidden="true"></div>
+          <!-- Só o título é anunciado: o texto conta os segundos até a próxima tentativa. -->
+          <h2 id="vazio-titulo" class="vazio-titulo" aria-live="polite">Conectando ao Mac</h2>
+          <p class="vazio-texto"></p>
+          <button class="vazio-acao" type="button" hidden></button>
+        </section>
         <form id="token-form" class="token-form" hidden>
           <h2>Conectar ao Mac</h2>
           <p>Cole o token que o instalador mostrou (ou abra o link completo com <code>?t=</code>).</p>

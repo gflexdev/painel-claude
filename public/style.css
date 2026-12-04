@@ -155,14 +155,13 @@ main { padding: clamp(14px, 2vw, 24px); }
   text-overflow: ellipsis;
 }
 
-.empty, .token-form {
+.token-form {
   max-width: 420px;
   margin: 18vh auto 0;
   text-align: center;
   color: var(--ink-dim);
   font: 500 20px/1.4 var(--font-display);
 }
-.empty small { font: 400 13px/1.6 var(--font-mono); color: var(--ink-faint); }
 .token-form h2 { margin: 0 0 8px; color: var(--ink); }
 .token-form p { font: 400 13px/1.6 var(--font-mono); }
 .token-form input, .token-form button {
