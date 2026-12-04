@@ -10,10 +10,12 @@
 #include <set>
 #include <string>
 
+#include "app/carga.h"
 #include "app/client.h"
 #include "app/model.h"
 #include "app/wake.h"
 #include "app/watch.h"
+#include "square/carga_view.h"
 #include "square/grid_page.h"
 #include "square/pages.h"
 #include "square/session_view.h"
@@ -28,6 +30,9 @@ struct SquareOptions {
   int64_t offlineScreenAfterMs = 45000;
   /** Depois de um pedido respondido (aqui, no Mac ou no celular), sem toque por isso: volta à Grade. */
   int64_t homeAfterAnswerMs = 30000;
+  /** De quanto em quanto lê a Carga das Máquinas (GET /api/carga): devagar no topo, mais rápido com a página aberta. */
+  int64_t cargaEveryMs = 60000;
+  int64_t cargaOpenEveryMs = 15000;
 };
 
 class SquareApp {
@@ -52,6 +57,10 @@ class SquareApp {
   void renderPager();
   void openSession(const std::string& id);
   void openNextWaiting(const std::string& except);
+  void onCarga(const ClientEvent& ev);
+  void pollCarga(int64_t now);
+  void openCarga();
+  void renderCarga();
   void goHomeWhenIdle(int64_t now);
   int64_t serverNow() const;
   bool busy() const;
@@ -65,6 +74,8 @@ class SquareApp {
   OverviewPage overview_;
   UsagePage usage_;
   std::unique_ptr<SessionView> session_;
+  CargaChip cargaChip_;
+  CargaPage cargaPage_;
 
   lv_obj_t* tiles_ = nullptr;
   std::array<lv_obj_t*, kPages> pages_{};
@@ -99,6 +110,9 @@ class SquareApp {
   int64_t startedMono_ = 0;
   int64_t offlineSince_ = 0;
   int64_t lastSecond_ = 0;
+  /** A última Carga lida (nullptr = nunca, ou o Mac não deixa este token ler). */
+  std::shared_ptr<Carga> carga_;
+  int64_t cargaAskedAt_ = 0;
   /** Quando o pedido aberto foi respondido (0 = nada para voltar). */
   int64_t answeredAt_ = 0;
 };

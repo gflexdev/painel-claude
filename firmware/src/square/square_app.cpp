@@ -62,6 +62,7 @@ void SquareApp::build(lv_obj_t* screen) {
   session_ = std::make_unique<SessionView>(client_, watch_, [this] { return serverNow(); });
   session_->create(screen);
   session_->onDecided([this](const std::string& decided) { openNextWaiting(decided); });
+  cargaPage_.create(screen);
 
   buildLinkScreen(screen);
 
@@ -125,6 +126,7 @@ void SquareApp::buildTopbar(lv_obj_t* screen) {
   cargaSlot_ = passive(bar);
   lv_obj_set_size(cargaSlot_, LV_SIZE_CONTENT, 24);
   show(cargaSlot_, false);
+  cargaChip_.create(cargaSlot_, [this] { openCarga(); });
 
   usageChip_ = label(bar, &font_mono_12, color::kUnseen);
   linkDot_ = dot(bar, 8, color::kInkFaint);
@@ -172,6 +174,8 @@ void SquareApp::loop() {
     session_->tick();
     renderTopbar();
     renderLinkScreen();
+    renderCarga();
+    pollCarga(now);
   }
   goHomeWhenIdle(now);
   wake_.update(busy());
@@ -219,6 +223,9 @@ void SquareApp::handle(ClientEvent& ev) {
       break;
     case ClientEvent::Type::Archive:
       session_->onArchive(ev);
+      break;
+    case ClientEvent::Type::Carga:
+      onCarga(ev);
       break;
   }
 }
@@ -334,8 +341,46 @@ void SquareApp::renderTopbar() {
   setText(clock_, clockText(serverNow(), opt_.tzOffsetMin));
 }
 
+void SquareApp::onCarga(const ClientEvent& ev) {
+  if (ev.carga) {
+    carga_ = ev.carga;
+  } else {
+    platform::log("[api] carga falhou: %d %s", ev.status, ev.message.c_str());
+    // O Mac recusou (painel antigo sem a rota no token do display, ou sem a Carga): o chip some. Rede caída fica
+    // com a última leitura, que a página mostra com "lido há".
+    if (ev.status >= 400) carga_.reset();
+  }
+  renderCarga();
+}
+
+void SquareApp::pollCarga(int64_t now) {
+  if (link_ != Link::Online) return;
+  const int64_t every = cargaPage_.isOpen() ? opt_.cargaOpenEveryMs : opt_.cargaEveryMs;
+  if (cargaAskedAt_ != 0 && now - cargaAskedAt_ < every) return;
+  cargaAskedAt_ = now;
+  client_.requestCarga();
+}
+
+void SquareApp::openCarga() {
+  cargaPage_.open();
+  renderCarga();
+  // Abriu: lê agora, se a última leitura já tem um tempo.
+  const int64_t now = platform::monoMs();
+  if (link_ == Link::Online && now - cargaAskedAt_ >= opt_.cargaOpenEveryMs / 3) {
+    cargaAskedAt_ = now;
+    client_.requestCarga();
+  }
+}
+
+void SquareApp::renderCarga() {
+  const bool online = link_ == Link::Online;
+  cargaChip_.update(cargaSlot_, online ? carga_.get() : nullptr);
+  if (cargaPage_.isOpen()) cargaPage_.update(carga_.get(), serverNow());
+}
+
 void SquareApp::openSession(const std::string& id) {
   if (!snapshot_) return;
+  cargaPage_.close();  // um pedido novo não pode ficar escondido atrás da Carga
   auto it = std::find_if(snapshot_->sessions.begin(), snapshot_->sessions.end(),
                          [&](const Session& s) { return s.id == id; });
   if (it != snapshot_->sessions.end()) session_->open(*it);
@@ -346,6 +391,7 @@ void SquareApp::openNextWaiting(const std::string& except) {
     for (const Session& s : snapshot_->sessions) {
       if (s.hasPermission && !s.archived && s.id != except && s.permission.kind != "question") {
         answeredAt_ = 0;
+        cargaPage_.close();
         session_->open(s);
         return;
       }

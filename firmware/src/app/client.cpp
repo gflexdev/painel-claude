@@ -40,10 +40,10 @@ bool Client::poll(ClientEvent& out) {
 
 void Client::push(ClientEvent event) {
   std::lock_guard<std::mutex> lock(eventsMutex_);
-  // Snapshots antigos ainda não lidos não servem para nada: fica só o mais novo.
-  if (event.type == ClientEvent::Type::Snapshot) {
-    events_.erase(std::remove_if(events_.begin(), events_.end(),
-                                 [](const ClientEvent& e) { return e.type == ClientEvent::Type::Snapshot; }),
+  // Snapshots (e Cargas) antigos ainda não lidos não servem para nada: fica só o mais novo.
+  if (event.type == ClientEvent::Type::Snapshot || event.type == ClientEvent::Type::Carga) {
+    const ClientEvent::Type type = event.type;
+    events_.erase(std::remove_if(events_.begin(), events_.end(), [type](const ClientEvent& e) { return e.type == type; }),
                   events_.end());
   }
   // Fila cheia: descarta o aviso de conexão mais antigo; respostas de detalhe e decisão nunca se perdem.
@@ -153,10 +153,11 @@ int Client::streamOnce(std::string& error) {
 void Client::enqueue(Command cmd) {
   {
     std::lock_guard<std::mutex> lock(commandsMutex_);
-    // Pedir o mesmo detalhe duas vezes seguidas é desperdício: troca o pendente.
-    if (cmd.kind == Command::Kind::Detail) {
+    // Pedir o mesmo detalhe (ou a Carga) duas vezes seguidas é desperdício: troca o pendente.
+    if (cmd.kind == Command::Kind::Detail || cmd.kind == Command::Kind::Carga) {
+      const Command::Kind kind = cmd.kind;
       commands_.erase(std::remove_if(commands_.begin(), commands_.end(),
-                                     [](const Command& c) { return c.kind == Command::Kind::Detail; }),
+                                     [kind](const Command& c) { return c.kind == kind; }),
                       commands_.end());
     }
     commands_.push_back(std::move(cmd));
@@ -183,6 +184,8 @@ void Client::postWatch(const std::string& sessionId, bool watch) {
 void Client::postArchive(const std::string& sessionId) {
   if (validId(sessionId)) enqueue({Command::Kind::Archive, sessionId, "{}", false});
 }
+
+void Client::requestCarga() { enqueue({Command::Kind::Carga, "", "", false}); }
 
 void Client::apiLoop() {
   // Uma conexão só para as chamadas avulsas, reaproveitada: pelo Túnel, abrir outra custa ~2 s de TLS a cada toque.
@@ -236,6 +239,18 @@ void Client::runCommand(http::Session& session, const Command& cmd) {
       if (ev.message.empty()) ev.message = "HTTP " + std::to_string(res.status);
     }
     platform::log("[api] %s %s → %d", cmd.allow ? "vigiar" : "parar de vigiar", cmd.id.substr(0, 8).c_str(), res.status);
+  } else if (cmd.kind == Command::Kind::Carga) {
+    ev.type = ClientEvent::Type::Carga;
+    const http::Response res = session.request("GET", "/api/carga");
+    ev.status = res.status;
+    if (res.status == 200) {
+      auto carga = std::make_shared<Carga>();
+      if (parseCarga(res.body.data(), res.body.size(), *carga, ev.message)) ev.carga = std::move(carga);
+      else ev.status = 0;
+    } else {
+      ev.message = res.status ? parseError(res.body.data(), res.body.size()) : res.error;
+      if (ev.message.empty()) ev.message = "HTTP " + std::to_string(res.status);
+    }
   } else if (cmd.kind == Command::Kind::Archive) {
     ev.type = ClientEvent::Type::Archive;
     const http::Response res = session.request("POST", "/api/sessions/" + cmd.id + "/archive", cmd.body);
