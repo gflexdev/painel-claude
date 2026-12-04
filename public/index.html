@@ -19,8 +19,6 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="detail.css">
   <link rel="stylesheet" href="usage.css">
-  <link rel="stylesheet" href="agents.css">
-  <link rel="stylesheet" href="clawd.css">
   <link rel="stylesheet" href="clawd-estrelas.css">
   <link rel="stylesheet" href="families.css">
   <link rel="stylesheet" href="boards.css">
@@ -62,7 +60,6 @@
           <span id="link" class="link" data-state="connecting"></span>
           <span id="menu-conexao" class="menu-conexao">Conectando ao Mac</span><span class="menu-virgula">, </span><time id="clock" class="clock">--:--</time>
         </span>
-        <button id="style-button" class="style-button" type="button" aria-label="Escolher o estilo do agente"></button>
         <button id="settings-button" class="menu-ajustes" type="button" aria-label="Ajustes" title="Ajustes">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </button>
@@ -105,19 +102,6 @@
       </main>
     </div>
   </div>
-
-  <dialog id="style-picker" class="picker" aria-labelledby="picker-title">
-    <div class="picker-card">
-      <header class="picker-head">
-        <div>
-          <h2 id="picker-title">Estilo do agente</h2>
-          <p class="picker-sub">Vale só para este aparelho.</p>
-        </div>
-        <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
-      </header>
-      <div id="picker-options" class="picker-options" role="radiogroup" aria-labelledby="picker-title"></div>
-    </div>
-  </dialog>
 
   <dialog id="detail" class="detail" aria-labelledby="detail-name">
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"

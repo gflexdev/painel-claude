@@ -244,8 +244,6 @@ main { padding: clamp(14px, 2vw, 24px); }
 /* ---------- movimento ---------- */
 @keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 @keyframes blink { 0%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
-@keyframes bob { 0% { transform: translateY(0); } 100% { transform: translateY(-3%); } }
-@keyframes nudge { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-6deg); } 86% { transform: rotate(6deg); } }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 @keyframes slide { from { transform: translateX(-20px); } to { transform: translateX(0); } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }

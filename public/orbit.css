@@ -1,4 +1,4 @@
-/* Modo Mapa: projetos em volta do núcleo (o robô) e sessões em órbita, com zoom e arrasto. */
+/* Modo Mapa: projetos em volta do núcleo e Sessões em órbita, cada uma com o Clawd, com zoom e arrasto. */
 .orbit {
   --t: var(--idle);
   position: relative;
@@ -44,7 +44,7 @@
 .orbit-links path[data-tone='working'] { --l: var(--working); stroke-opacity: 0.55; }
 .orbit-links path[data-tone='ended'] { --l: var(--ended); }
 
-/* Núcleo: o robô do painel e o total */
+/* Núcleo: o Clawd da Sessão mais urgente e o total */
 .orbit-core {
   --c: var(--working);
   position: absolute;
@@ -66,7 +66,6 @@
 .orbit-core[data-tone='waiting'] { --c: var(--waiting); }
 .orbit-core-face { width: 40px; color: var(--c); }
 .orbit-core-face svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
-.orbit-core-face .eye { fill: var(--tile); }
 .orbit-core-count { font-size: 10px; color: var(--ink-dim); }
 
 /* Círculos */
@@ -111,9 +110,6 @@
 }
 .orb-face { width: 36px; color: var(--c); display: grid; place-items: center; }
 .orb-face svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; overflow: visible; }
-.orb-face .eye { fill: var(--tile); }
-.orb-face .acc { color: var(--ink-dim); }
-.orb[data-tone='working'] .orb-face svg { animation: bob 0.9s steps(2) infinite; }
 .orb-label { display: flex; flex-direction: column; align-items: center; width: 150px; text-align: center; font-size: 11px; line-height: 1.3; }
 .orb-name { max-width: 100%; font: 700 12px/1.25 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orb-sub { color: var(--c); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 10px; }
@@ -123,7 +119,7 @@
 .orb:focus-visible .orb-disc { outline: 2px solid var(--unseen); outline-offset: 4px; }
 .orb[data-selected] .orb-disc { outline: 2px solid var(--ink); outline-offset: 4px; }
 
-/* Projeto: pílula com o nome e o resumo, sem personagem */
+/* Projeto: pílula com o nome e o resumo, sem Clawd */
 .orb[data-kind='project'] { translate: -50% -50%; z-index: 2; }
 .orb[data-kind='project'] .orb-disc {
   width: auto;

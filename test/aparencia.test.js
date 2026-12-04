@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SITUACOES, aparenciaDe, compararUrgencia, temClawd, urgenciaDe } from '../public/aparencia.js';
+import {
+  SITUACOES, aparenciaDe, aparenciaDoAviso, compararUrgencia, maisUrgente, temClawd, urgenciaDe,
+} from '../public/aparencia.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 /** O arquivo que o painel serve num caminho lógico ("/pesados/loops/x.mp4" → public/pesados/loops/x.mp4). */
@@ -128,4 +130,47 @@ test('a pose diz o mesmo que a cor: anda, acena, comemora, treme, dorme, apagada
   assert.equal(pose({ status: 'error', unseen: true }), 'treme');
   assert.equal(pose({ status: 'idle' }), 'dorme');
   assert.equal(pose({ status: 'ended' }), 'apagada');
+});
+
+test('o ícone do Aviso é o Clawd de 192 px da Situação, guardado com os pesados', () => {
+  assert.equal(aparenciaDe(exemplo.esperando).iconeAviso, '/pesados/avisos/esperando.png');
+  assert.equal(aparenciaDe(exemplo.encerrada).iconeAviso, '/pesados/avisos/encerrada.png');
+});
+
+test('cada Aviso do payload (ADR 0001) mostra a Situação que anuncia: Clawd no ícone, CB na barra, arte ao expandir', () => {
+  assert.deepEqual(aparenciaDoAviso('done'), {
+    situacao: 'terminou',
+    icone: '/pesados/avisos/terminou.png',
+    badge: '/pesados/avisos/badge-cb.png',
+    imagem: '/pesados/situacoes/terminou.jpg',
+  });
+  assert.equal(aparenciaDoAviso('error').situacao, 'erro');
+  assert.equal(aparenciaDoAviso('waiting').icone, '/pesados/avisos/esperando.png');
+  // O turno acabou deixando só comandos em segundo plano: a Sessão continua rodando.
+  assert.equal(aparenciaDoAviso('background').imagem, '/pesados/situacoes/rodando.jpg');
+});
+
+test('Aviso de teste ou de status desconhecido: o ícone do app e o CB na barra, sem arte', () => {
+  const doApp = { situacao: null, icone: '/icon-192.png', badge: '/pesados/avisos/badge-cb.png', imagem: null };
+  assert.deepEqual(aparenciaDoAviso('test'), doApp);
+  assert.deepEqual(aparenciaDoAviso('qualquer'), doApp);
+  assert.deepEqual(aparenciaDoAviso(undefined), doApp);
+  assert.deepEqual(aparenciaDoAviso('toString'), doApp);
+});
+
+test('ícones, badge e artes dos Avisos são arquivos servidos', () => {
+  ['done', 'error', 'waiting', 'background'].forEach((status) => {
+    const { icone, badge, imagem } = aparenciaDoAviso(status);
+    [icone, badge, imagem].forEach((caminho) => assert.ok(servido(caminho), `${status}: ${caminho}`));
+  });
+});
+
+test('maisUrgente: a Sessão que precisa do dono primeiro; nenhuma quando não há Sessão', () => {
+  const rodando = { id: 'r', status: 'working' };
+  const terminou = { id: 't', status: 'idle', unseen: true };
+  const pedido = { id: 'p', status: 'working', permission: { id: 'x' } };
+  assert.equal(maisUrgente([rodando, terminou]), terminou);
+  assert.equal(maisUrgente([rodando, terminou, pedido]), pedido);
+  assert.equal(maisUrgente([{ id: 'a', status: 'idle' }, { id: 'b', status: 'idle' }]).id, 'a');
+  assert.equal(maisUrgente([]), null);
 });

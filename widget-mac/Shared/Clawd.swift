@@ -1,131 +1,142 @@
-// O Clawd, o laranjinha do Claude Code (porte de public/clawd.js): mesmas peças, mesmos pixels. O widget não
-// anima, então cada situação vira uma pose parada — a mesma cara que ele faz na web.
+// O Clawd de estrelas (ADR 0005), porte de public/clawd-estrelas.js: mesmas peças e mesmos olhos. O corpo é poeira
+// de estrelas na cor da Situação: o desenho em 50% da cor, pontos brancos por cima e brilho em volta. O WidgetKit
+// não anima, então cada pose vira o Clawd parado, como o painel web com "reduzir movimento".
 import SwiftUI
 
 enum Clawd {
-    static let corCorpo = Color(hex: 0xD97757)
-    static let tinta = Color(hex: 0x16110D)
-    /// Tela da web: colunas 0…19 (16 do bicho + 4 do ícone de atividade) e linhas 1…11.
-    static let colunas = 20
-    static let linhas = 11
-    static let primeiraLinha = 1
-
     typealias Retangulo = (x: Int, y: Int, largura: Int, altura: Int)
 
-    static let chao: [Retangulo] = [(3, 11, 10, 1)]
-    static let pernasA: [Retangulo] = [(3, 9, 1, 2), (10, 9, 1, 2)]
-    static let pernasB: [Retangulo] = [(5, 9, 1, 2), (12, 9, 1, 2)]
-    static let corpo: [Retangulo] = [(2, 4, 12, 5)]
-    static let bracoEsquerdo: [Retangulo] = [(0, 7, 2, 1)]
-    static let bracoDireito: [Retangulo] = [(14, 7, 2, 1)]
-    static let boca: [Retangulo] = [(7, 7, 2, 1)]
+    /// Peças na grade do canvas (22 × 15 células). Pernas "a" são as de fora e "b" as de dentro.
+    static let corpo: [Retangulo] = [(3, 2, 16, 9)]
+    static let bracoEsquerdo: [Retangulo] = [(0, 5, 3, 3)]
+    static let bracoDireito: [Retangulo] = [(19, 5, 3, 3)]
+    static let pernasA: [Retangulo] = [(4, 11, 2, 4), (16, 11, 2, 4)]
+    static let pernasB: [Retangulo] = [(7, 11, 2, 4), (13, 11, 2, 4)]
 
-    enum Cara { case aberta, fechada, feliz, xis }
+    enum Cara { case abertos, fechados, felizes, x }
 
+    /// Furos dos olhos no corpo (evenodd).
     static let olhos: [Cara: [Retangulo]] = [
-        .aberta: [(4, 5, 1, 2), (11, 5, 1, 2)],
-        .fechada: [(3, 6, 2, 1), (11, 6, 2, 1)],
-        .feliz: [(3, 6, 1, 1), (4, 5, 1, 1), (5, 6, 1, 1), (10, 6, 1, 1), (11, 5, 1, 1), (12, 6, 1, 1)],
-        .xis: [
-            (3, 4, 1, 1), (5, 4, 1, 1), (4, 5, 1, 1), (3, 6, 1, 1), (5, 6, 1, 1),
-            (10, 4, 1, 1), (12, 4, 1, 1), (11, 5, 1, 1), (10, 6, 1, 1), (12, 6, 1, 1),
+        .abertos: [(6, 4, 2, 2), (14, 4, 2, 2)],
+        .fechados: [(6, 5, 2, 1), (14, 5, 2, 1)],
+        .felizes: [(5, 5, 1, 1), (6, 4, 2, 1), (8, 5, 1, 1), (13, 5, 1, 1), (14, 4, 2, 1), (16, 5, 1, 1)],
+        .x: [
+            (5, 4, 1, 1), (7, 4, 1, 1), (6, 5, 1, 1), (5, 6, 1, 1), (7, 6, 1, 1),
+            (14, 4, 1, 1), (16, 4, 1, 1), (15, 5, 1, 1), (14, 6, 1, 1), (16, 6, 1, 1),
         ],
     ]
 
-    static let brilho = (x: 0, y: 1, forma: [".#.", "###", ".#."])
-    /// Na web o zzz sobe acima do desenho; parado, ele fica na coluna do ícone (vazia quando a sessão dorme).
-    static let zzz = (x: 16, y: 1, forma: ["####", "..#.", ".#..", "####"])
+    /// Efeitos em volta (desenho de pixel e onde começa): o zzz de quem dorme e os brilhos de quem comemora.
+    static let zzz = [(x: 19, y: -2, forma: ["###", ".#.", "###"]), (x: 22, y: -5, forma: ["##", "##"])]
+    static let brilhos = [(x: -1, y: -1, forma: [".#.", "###", ".#."]), (x: 20, y: -2, forma: [".#.", "###", ".#."])]
+    static let corDoZzz = Color(hex: 0x9FB6E0)
 
-    /// O que muda de uma situação para outra: cara, braços (em pixels, negativo é para cima) e enfeites.
-    struct Pose: Equatable {
-        var cara: Cara = .aberta
-        var boca = false
+    /// A tela: a do painel web (-1…23 × -1…17), com espaço em cima e à direita para o zzz e os brilhos caberem.
+    static let tela = CGRect(x: -1, y: -5, width: 25, height: 21)
+
+    /// O Clawd parado de cada pose: a cara e quanto cada peça sobe (negativo) ou desce, em células. As mesmas poses
+    /// paradas dos ícones dos Avisos (scripts/icones-aviso.js).
+    struct Postura: Equatable {
+        var cara: Cara = .abertos
         var bracoEsquerdo = 0
         var bracoDireito = 0
-        /// Quanto o corpo afunda nas pernas (dormindo, ele "senta").
-        var corpo = 0
-        var passo = false
-        var brilho = false
+        var pernasA = 0
         var zzz = false
-        var apagado = false
+        var brilhos = false
+        var brilhoEmVolta = true
     }
 
-    static func pose(_ sessao: Sessao) -> Pose {
-        if sessao.naoViu { return Pose(cara: .feliz, bracoEsquerdo: -2, bracoDireito: -2, brilho: true) }
-        switch sessao.status {
-        case "working": return Pose(bracoEsquerdo: -1, passo: true)
-        case "waiting": return Pose(boca: true, bracoDireito: -2)
-        case "idle": return Pose(cara: .fechada, corpo: 1, zzz: true)
-        case "error": return Pose(cara: .xis, bracoEsquerdo: 1, bracoDireito: 1)
-        default: return Pose(cara: .fechada, apagado: true)
+    static func postura(_ pose: Pose) -> Postura {
+        switch pose {
+        case .acena: return Postura(bracoDireito: -3)
+        case .anda: return Postura(pernasA: -1)
+        case .comemora: return Postura(cara: .felizes, bracoEsquerdo: -2, bracoDireito: -2, brilhos: true)
+        case .treme: return Postura(cara: .x, bracoEsquerdo: 1, bracoDireito: 1)
+        case .dorme: return Postura(cara: .fechados, zzz: true)
+        case .apagada: return Postura(cara: .fechados, brilhoEmVolta: false)
         }
     }
 }
 
-/// O Clawd desenhado em pixels nítidos.
+/// O Clawd de estrelas parado, numa pose e numa cor.
 struct ClawdView: View {
-    let pose: Clawd.Pose
-    let acessorio: String?
-    /// A cor da situação: vai no chão embaixo dele, como `currentColor` na web.
-    let corSituacao: Color
-    var corAcessorio: Color = Tema.tintaFraca
+    let pose: Pose
+    /// Cor do corpo (`corCorpo` da aparência).
+    let cor: Color
 
     var body: some View {
+        let postura = Clawd.postura(pose)
         Canvas { contexto, tamanho in
-            // Lado do pixel em múltiplos de meio ponto (um pixel de tela no Retina), para não borrar.
-            let bruto = min(tamanho.width / CGFloat(Clawd.colunas), tamanho.height / CGFloat(Clawd.linhas))
-            let lado = max(0.5, (bruto * 2).rounded(.down) / 2)
-            let origem = CGPoint(
-                x: ((tamanho.width - lado * CGFloat(Clawd.colunas)) / 2).rounded(),
-                y: ((tamanho.height - lado * CGFloat(Clawd.linhas)) / 2).rounded()
+            let tela = Clawd.tela
+            let lado = min(tamanho.width / tela.width, tamanho.height / tela.height)
+            contexto.translateBy(
+                x: (tamanho.width - tela.width * lado) / 2 - tela.minX * lado,
+                y: (tamanho.height - tela.height * lado) / 2 - tela.minY * lado
             )
-            func pintar(_ retangulos: [Clawd.Retangulo], _ cor: Color, dy: Int = 0, opacidade: Double = 1) {
+            contexto.scaleBy(x: lado, y: lado)
+
+            func caminho(_ retangulos: [Clawd.Retangulo], dy: Int = 0) -> Path {
+                var path = Path()
                 for r in retangulos {
-                    let caixa = CGRect(
-                        x: origem.x + CGFloat(r.x) * lado,
-                        y: origem.y + CGFloat(r.y + dy - Clawd.primeiraLinha) * lado,
-                        width: CGFloat(r.largura) * lado,
-                        height: CGFloat(r.altura) * lado
-                    )
-                    contexto.fill(Path(caixa), with: .color(cor.opacity(opacidade)))
+                    path.addRect(CGRect(x: r.x, y: r.y + dy, width: r.largura, height: r.altura))
+                }
+                return path
+            }
+            func peca(_ path: Path) {
+                let estilo = FillStyle(eoFill: true)
+                contexto.fill(path, with: .color(cor.opacity(0.5)), style: estilo)
+                contexto.drawLayer { camada in
+                    camada.clip(to: path, style: estilo)
+                    poeira(camada, em: path.boundingRect)
                 }
             }
-            func desenho(_ forma: [String], _ x: Int, _ y: Int, _ cor: Color) {
+            func desenho(_ forma: [String], _ x: Int, _ y: Int, _ tinta: Color) {
                 for (linha, texto) in forma.enumerated() {
                     for (coluna, c) in texto.enumerated() where c == "#" {
-                        pintar([(x + coluna, y + linha, 1, 1)], cor)
+                        contexto.fill(Path(CGRect(x: x + coluna, y: y + linha, width: 1, height: 1)), with: .color(tinta))
                     }
                 }
             }
 
-            let corpo = pose.apagado ? Tema.encerrada : Clawd.corCorpo
-            pintar(Clawd.chao, corSituacao, opacidade: 0.45)
-            pintar(Clawd.pernasA, corpo, dy: pose.passo ? -1 : 0)
-            pintar(Clawd.pernasB, corpo)
-            pintar(Clawd.bracoEsquerdo, corpo, dy: pose.corpo + pose.bracoEsquerdo)
-            pintar(Clawd.bracoDireito, corpo, dy: pose.corpo + pose.bracoDireito)
-            pintar(Clawd.corpo, corpo, dy: pose.corpo)
-            pintar(Clawd.olhos[pose.cara] ?? [], Clawd.tinta, dy: pose.corpo)
-            if pose.boca { pintar(Clawd.boca, Clawd.tinta, dy: pose.corpo) }
-            if pose.brilho { desenho(Clawd.brilho.forma, Clawd.brilho.x, Clawd.brilho.y, Tema.naoViu) }
-            if pose.zzz { desenho(Clawd.zzz.forma, Clawd.zzz.x, Clawd.zzz.y, Tema.tintaFraca) }
-            if let nome = acessorio, let glifo = Robo.acessorios[nome] {
-                desenho(glifo, 16, 1, corAcessorio)
+            peca(caminho(Clawd.pernasA, dy: postura.pernasA))
+            peca(caminho(Clawd.pernasB))
+            peca(caminho(Clawd.bracoEsquerdo, dy: postura.bracoEsquerdo))
+            peca(caminho(Clawd.bracoDireito, dy: postura.bracoDireito))
+            peca(caminho(Clawd.corpo + (Clawd.olhos[postura.cara] ?? [])))
+            if postura.zzz {
+                for z in Clawd.zzz { desenho(z.forma, z.x, z.y, Clawd.corDoZzz) }
+            }
+            if postura.brilhos {
+                for b in Clawd.brilhos { desenho(b.forma, b.x, b.y, cor) }
             }
         }
-        .aspectRatio(CGFloat(Clawd.colunas) / CGFloat(Clawd.linhas), contentMode: .fit)
+        .aspectRatio(Clawd.tela.width / Clawd.tela.height, contentMode: .fit)
+        .shadow(color: postura.brilhoEmVolta ? cor : .clear, radius: 1)
+        .shadow(color: postura.brilhoEmVolta ? cor.opacity(0.8) : .clear, radius: 3)
         .accessibilityHidden(true)
+    }
+
+    /// Os pontos brancos da poeira (o padrão `#clawd-poeira`: 2,2 × 2,2 células, dois pontos por ladrilho).
+    private func poeira(_ contexto: GraphicsContext, em caixa: CGRect) {
+        let passo = 2.2
+        var y = (caixa.minY / passo).rounded(.down) * passo
+        while y < caixa.maxY {
+            var x = (caixa.minX / passo).rounded(.down) * passo
+            while x < caixa.maxX {
+                contexto.fill(Path(ellipseIn: CGRect(x: x + 0.6 - 0.42, y: y + 0.7 - 0.42, width: 0.84, height: 0.84)),
+                              with: .color(.white.opacity(0.9)))
+                contexto.fill(Path(ellipseIn: CGRect(x: x + 1.7 - 0.28, y: y + 1.6 - 0.28, width: 0.56, height: 0.56)),
+                              with: .color(.white.opacity(0.6)))
+                x += passo
+            }
+            y += passo
+        }
     }
 }
 
 extension ClawdView {
-    init(sessao: Sessao) {
-        let acessorio = Formato.acessorio(sessao)
-        self.init(
-            pose: Clawd.pose(sessao),
-            acessorio: acessorio,
-            corSituacao: Tema.cor(de: sessao),
-            corAcessorio: acessorio == "done" ? Tema.naoViu : Tema.tintaFraca
-        )
+    /// O Clawd de uma Sessão: pose e cor da Situação dela.
+    init(situacao: Situacao) {
+        self.init(pose: situacao.pose, cor: Color(hex: situacao.cores.corpo))
     }
 }

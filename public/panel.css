@@ -7,6 +7,23 @@
 @media (min-width: 900px) {
   body[data-sheet] :is(main, .usage, .offline) { margin-right: var(--sheet); }
 }
+/* Janelas de Nova sessão, Ajustes e Arquivadas: a mesma moldura (classe .picker, de quando havia o seletor de estilo). */
+.picker {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--tile);
+  color: var(--ink);
+}
+.picker::backdrop { background: rgba(5, 6, 8, 0.72); }
+.picker-card { padding: 20px 20px 22px; }
+.picker-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.picker-head h2 { margin: 0; font: 700 22px/1.15 var(--font-display); }
+.picker-sub { margin: 4px 0 0; font-size: 12px; color: var(--ink-faint); }
+.picker-head form { margin: 0; }
+
 /* Quadrado da sessão aberta no painel: anel claro. */
 .tile[data-selected] { outline: 2px solid var(--ink); outline-offset: 2px; }
 

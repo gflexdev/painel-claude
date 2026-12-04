@@ -147,11 +147,11 @@ await sleep(22_000);
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const url = (hash = '') => `${BASE}/?t=${TOKEN}${hash}`;
 
-async function shot(name, { width, height, scale, hash = '', style = 'robo', view = 'quadros', action }) {
+async function shot(name, { width, height, scale, hash = '', view = 'quadros', action }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: 'dark' });
-  await context.addInitScript(([s, v]) => {
-    try { localStorage.setItem('painel-claude-agente', s); localStorage.setItem('painel-claude-modo', JSON.stringify(v)); } catch {}
-  }, [style, view]);
+  await context.addInitScript((v) => {
+    try { localStorage.setItem('painel-claude-modo', JSON.stringify(v)); } catch {}
+  }, view);
   const page = await context.newPage();
   await page.goto(url(hash));
   await page.waitForSelector(view === 'mapa' ? '#orbit:not([hidden])' : '.tile');
@@ -198,11 +198,6 @@ await shot('celular-pergunta.png', { width: 390, height: 844, scale: 2, hash: '#
   await page.getByText('Zod', { exact: true }).click();
   await sleep(300);
 } });
-await shot('estilos.png', { width: 640, height: 640, scale: 2, action: async (page) => {
-  await page.click('#style-button');
-  await sleep(500);
-} });
-await shot('celular-bichinho.png', { width: 390, height: 844, scale: 2, style: 'bicho' });
 // Por último: abrir o detalhe marca a sessão como vista e mudaria as outras capturas.
 await shot('celular-resposta.png', { width: 390, height: 844, scale: 2, hash: '#sessao=demo-docs' });
 

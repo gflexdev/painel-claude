@@ -33,6 +33,8 @@ targets:
       properties:
         CFBundleDisplayName: Painel Claude
         CFBundleDevelopmentRegion: pt-BR
+        # O CB de poeira (gerado por scripts/gerar-icones.js); vai como recurso do app, sem catálogo de imagens.
+        CFBundleIconFile: AppIcon
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.developer-tools
         CFBundleURLTypes:

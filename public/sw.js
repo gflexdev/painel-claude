@@ -4,6 +4,9 @@
 // "sem conexão" em vez do erro do navegador; e recebe os Avisos (Web Push), mesmo com o app fechado.
 // O painel troca a versão e o marcador pela lista dos pesados desta versão (src/pesados.js): este arquivo muda de
 // bytes a cada versão da interface, o navegador instala o service worker novo e ele confere o que falta guardar.
+// É um módulo (registrado com type: 'module' em app.js): o Aviso vem de aviso.js, que lê a tabela de aparência.
+import { avisoNotification } from './aviso.js';
+
 const VERSAO = '__ASSET_VERSION__';
 const PESADOS = /*__PESADOS__*/[];
 
@@ -111,39 +114,15 @@ self.addEventListener('fetch', (event) => {
   })));
 });
 
-// Avisos (Web Push). O payload chega já aberto pelo navegador: { status, name?, project?, machine?, sessionId? }.
-// Nunca leva comando nem trecho de resposta, porque aparece na tela bloqueada e no relógio.
-const AVISO_TITLES = Object.freeze({
-  done: 'Terminou',
-  error: 'Erro',
-  waiting: 'Esperando você',
-  background: 'Só comandos em segundo plano',
-});
-const SESSION_ID = /^[\w-]{1,80}$/;
-
-function avisoNotification(aviso) {
-  if (aviso.status === 'test') {
-    return { title: 'Aviso de teste', body: 'Os Avisos do painel chegam neste aparelho.', tag: 'painel-teste', url: '/' };
-  }
-  const id = SESSION_ID.test(aviso.sessionId ?? '') ? aviso.sessionId : null;
-  const situation = AVISO_TITLES[aviso.status] ?? 'Aviso';
-  const name = String(aviso.name ?? '').slice(0, 80);
-  const where = [aviso.project, aviso.machine].filter((part) => typeof part === 'string' && part).join(' · ');
-  return {
-    title: name ? `${situation} · ${name}` : situation,
-    body: where,
-    tag: id ? `sessao-${id}` : 'painel-aviso',
-    url: id ? `/#sessao=${id}` : '/',
-  };
-}
-
+// Avisos (Web Push). O payload chega já aberto pelo navegador e não muda (ADR 0001); aviso.js monta o texto e escolhe
+// o Clawd da Situação (ícone), o CB em branco (badge da barra do Android) e a arte da Situação (ao expandir).
 self.addEventListener('push', (event) => {
   let aviso = {};
   try { aviso = event.data?.json() ?? {}; } catch { /* payload estranho: mostra um Aviso genérico */ }
-  const { title, body, tag, url } = avisoNotification(aviso);
+  const { title, body, tag, url, icon, badge, image } = avisoNotification(aviso);
   // Uma etiqueta por sessão: o Aviso novo da mesma sessão substitui o anterior na bandeja e vibra de novo.
   event.waitUntil(self.registration.showNotification(title, {
-    body, tag, renotify: true, icon: '/icon-192.png', badge: '/icon-192.png', data: { url },
+    body, tag, renotify: true, icon, badge, ...(image && { image }), data: { url },
   }));
 });
 

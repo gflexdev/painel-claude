@@ -9,23 +9,25 @@
 /* Begin PBXBuildFile section */
 		1AA279311A5A244BE16EBE60 /* Clawd.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF293364C3B0375B09599940 /* Clawd.swift */; };
 		29BB85109C53E077E049AD3E /* Armazem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1486336F26F3E03172199B22 /* Armazem.swift */; };
+		2CE0CC6841196E7DD7BCD196 /* Aparencia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6519268313A90887D1CC8564 /* Aparencia.swift */; };
 		2D27B790861BBAE4753573AD /* Armazem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1486336F26F3E03172199B22 /* Armazem.swift */; };
 		4939C49B30715D034FD734E0 /* Modelo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30632654F4225D2F1E7AA27D /* Modelo.swift */; };
 		5E4E69B82CC8879AFF505A8E /* Token.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC1FE9AD567B259FE0D1385 /* Token.swift */; };
+		5FE66E33904A977AFA326E5F /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 11392CF743D6B2F8BCEED56F /* AppIcon.icns */; };
 		630C8C90E352CA8254CF9CD4 /* Modelo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30632654F4225D2F1E7AA27D /* Modelo.swift */; };
 		73B2053CC9AB47583E6E6762 /* Cliente.swift in Sources */ = {isa = PBXBuildFile; fileRef = D994BE571587E40715E84C0B /* Cliente.swift */; };
+		94C43C6A2E88E93C299D72EF /* Aparencia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6519268313A90887D1CC8564 /* Aparencia.swift */; };
 		94F0A60D5CD367BF335EFB9D /* Formato.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40DD614A1CC6ED4550DB91AF /* Formato.swift */; };
 		A61993DA65EC2EFC34252344 /* Pacote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05FABE690E6EFE1714B9CE95 /* Pacote.swift */; };
 		A7D7E593B94D18CCA74C4798 /* PainelClaudeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 555D8866B8B6F7B5DEB665B1 /* PainelClaudeApp.swift */; };
 		CC9C2839DC5AD3B7C6F30BC1 /* Clawd.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF293364C3B0375B09599940 /* Clawd.swift */; };
 		CCD8CAEB833354A87E710886 /* Vistas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BFA0195913077CB786E7789 /* Vistas.swift */; };
 		CCE2D9C323E8D94BB49247BD /* Sincronizador.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C11E852C7155510705C84EA /* Sincronizador.swift */; };
-		CE520868B78F60959B846EB0 /* Robo.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8984F56EDEBD35990B899E1 /* Robo.swift */; };
 		CF514929169A7234672F7822 /* Formato.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40DD614A1CC6ED4550DB91AF /* Formato.swift */; };
 		D6059FCFC92BC182B9817322 /* PainelClaudeWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 184310F9F6CD189A52A10B5A /* PainelClaudeWidget.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		D9A219D84E72BE51F99C1009 /* Robo.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8984F56EDEBD35990B899E1 /* Robo.swift */; };
 		DE5C3EFA31A77D92FA8EC67C /* Intencoes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E44481C745175978395CB056 /* Intencoes.swift */; };
 		EDA1A27AEB22932D147096E3 /* PainelWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 062DE0477D55925782F8B73A /* PainelWidget.swift */; };
+		EEE916050547B868D83CAA49 /* CartaoPedido.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AFBEF02ADEFB042AF55142D /* CartaoPedido.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,12 +57,15 @@
 /* Begin PBXFileReference section */
 		05FABE690E6EFE1714B9CE95 /* Pacote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pacote.swift; sourceTree = "<group>"; };
 		062DE0477D55925782F8B73A /* PainelWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PainelWidget.swift; sourceTree = "<group>"; };
+		11392CF743D6B2F8BCEED56F /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		1486336F26F3E03172199B22 /* Armazem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Armazem.swift; sourceTree = "<group>"; };
 		184310F9F6CD189A52A10B5A /* PainelClaudeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PainelClaudeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2AFBEF02ADEFB042AF55142D /* CartaoPedido.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CartaoPedido.swift; sourceTree = "<group>"; };
 		30632654F4225D2F1E7AA27D /* Modelo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Modelo.swift; sourceTree = "<group>"; };
 		3DC1FE9AD567B259FE0D1385 /* Token.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Token.swift; sourceTree = "<group>"; };
 		40DD614A1CC6ED4550DB91AF /* Formato.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formato.swift; sourceTree = "<group>"; };
 		555D8866B8B6F7B5DEB665B1 /* PainelClaudeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PainelClaudeApp.swift; sourceTree = "<group>"; };
+		6519268313A90887D1CC8564 /* Aparencia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Aparencia.swift; sourceTree = "<group>"; };
 		7392F3C9AFAC88CC2A9D9C67 /* PainelClaude.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PainelClaude.entitlements; sourceTree = "<group>"; };
 		891DBF68F38951E5638F884C /* PainelClaude.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PainelClaude.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		96FE9F090EFCA675C0E8BA8E /* PainelClaudeWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PainelClaudeWidget.entitlements; sourceTree = "<group>"; };
@@ -69,7 +74,6 @@
 		AF293364C3B0375B09599940 /* Clawd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clawd.swift; sourceTree = "<group>"; };
 		B936076E408ECEE3AE37D653 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BCD4079AB29B40965BD2E149 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		D8984F56EDEBD35990B899E1 /* Robo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Robo.swift; sourceTree = "<group>"; };
 		D994BE571587E40715E84C0B /* Cliente.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cliente.swift; sourceTree = "<group>"; };
 		E44481C745175978395CB056 /* Intencoes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intencoes.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -78,11 +82,11 @@
 		55882AE9AE95B2FE51DB9A6D /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				6519268313A90887D1CC8564 /* Aparencia.swift */,
 				1486336F26F3E03172199B22 /* Armazem.swift */,
 				AF293364C3B0375B09599940 /* Clawd.swift */,
 				40DD614A1CC6ED4550DB91AF /* Formato.swift */,
 				30632654F4225D2F1E7AA27D /* Modelo.swift */,
-				D8984F56EDEBD35990B899E1 /* Robo.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -100,6 +104,7 @@
 		89BBE5AA3002DD23E902CEE8 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				11392CF743D6B2F8BCEED56F /* AppIcon.icns */,
 				D994BE571587E40715E84C0B /* Cliente.swift */,
 				B936076E408ECEE3AE37D653 /* Info.plist */,
 				7392F3C9AFAC88CC2A9D9C67 /* PainelClaude.entitlements */,
@@ -113,6 +118,7 @@
 		89F2A3CE78BEB79EB7A88B92 /* Widget */ = {
 			isa = PBXGroup;
 			children = (
+				2AFBEF02ADEFB042AF55142D /* CartaoPedido.swift */,
 				BCD4079AB29B40965BD2E149 /* Info.plist */,
 				E44481C745175978395CB056 /* Intencoes.swift */,
 				05FABE690E6EFE1714B9CE95 /* Pacote.swift */,
@@ -157,6 +163,7 @@
 			buildConfigurationList = 1D4234179CFECAE431AD911F /* Build configuration list for PBXNativeTarget "PainelClaude" */;
 			buildPhases = (
 				61FF31F5E871B5966CE0AE68 /* Sources */,
+				614CED720218B13BAD365BBF /* Resources */,
 				518EF2BF87E3D03C2BBFA8EE /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -210,18 +217,29 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		614CED720218B13BAD365BBF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5FE66E33904A977AFA326E5F /* AppIcon.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		61FF31F5E871B5966CE0AE68 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2CE0CC6841196E7DD7BCD196 /* Aparencia.swift in Sources */,
 				29BB85109C53E077E049AD3E /* Armazem.swift in Sources */,
 				CC9C2839DC5AD3B7C6F30BC1 /* Clawd.swift in Sources */,
 				73B2053CC9AB47583E6E6762 /* Cliente.swift in Sources */,
 				CF514929169A7234672F7822 /* Formato.swift in Sources */,
 				4939C49B30715D034FD734E0 /* Modelo.swift in Sources */,
 				A7D7E593B94D18CCA74C4798 /* PainelClaudeApp.swift in Sources */,
-				CE520868B78F60959B846EB0 /* Robo.swift in Sources */,
 				CCE2D9C323E8D94BB49247BD /* Sincronizador.swift in Sources */,
 				5E4E69B82CC8879AFF505A8E /* Token.swift in Sources */,
 			);
@@ -231,14 +249,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				94C43C6A2E88E93C299D72EF /* Aparencia.swift in Sources */,
 				2D27B790861BBAE4753573AD /* Armazem.swift in Sources */,
+				EEE916050547B868D83CAA49 /* CartaoPedido.swift in Sources */,
 				1AA279311A5A244BE16EBE60 /* Clawd.swift in Sources */,
 				94F0A60D5CD367BF335EFB9D /* Formato.swift in Sources */,
 				DE5C3EFA31A77D92FA8EC67C /* Intencoes.swift in Sources */,
 				630C8C90E352CA8254CF9CD4 /* Modelo.swift in Sources */,
 				A61993DA65EC2EFC34252344 /* Pacote.swift in Sources */,
 				EDA1A27AEB22932D147096E3 /* PainelWidget.swift in Sources */,
-				D9A219D84E72BE51F99C1009 /* Robo.swift in Sources */,
 				CCD8CAEB833354A87E710886 /* Vistas.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
