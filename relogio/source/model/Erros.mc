@@ -1,7 +1,18 @@
 import Toybox.Lang;
 
-// Dá nome aos erros do pedido. Os códigos negativos são do Communications do Connect IQ.
+// Dá nome aos erros do pedido e os junta nas três famílias do sem conexão (docs/redesign/plano.md): a rede
+// (o caminho até o celular e a internet dele), o Mac (o painel não responde, ou responde mal) e a credencial
+// (o token, a Chave do Access ou a instalação, que só voltam instalando de novo). Os códigos negativos são do
+// Communications do Connect IQ.
 module Erros {
+
+    // Famílias do sem conexão. NENHUMA = não é erro (200).
+    enum {
+        NENHUMA,
+        REDE,
+        MAC,
+        CREDENCIAL
+    }
 
     // -300 em menos que isso é o celular sem chegar à internet (no teste de viabilidade, ~0,3 s).
     // Um -300 demorado é o painel que não respondeu.
@@ -15,13 +26,36 @@ module Erros {
     const CHAVE_RECUSADA = 403;        // o Access da Cloudflare recusou a Chave de aparelho (ADR 0004)
     const NAO_ENCONTRADA = 404;        // vigiar uma sessão que o painel já encerrou
 
+    // A família do erro: decide o Clawd da tela de estado (dorme na rede e no Mac, olhos em X na credencial).
+    function familia(codigo as Number, demoraMs as Number) as Number {
+        if (codigo == 200) {
+            return NENHUMA;
+        }
+        if (codigo == TOKEN_INVALIDO || codigo == CHAVE_RECUSADA || codigo == PRECISA_HTTPS) {
+            return CREDENCIAL;
+        }
+        if (codigo == SEM_RESPOSTA) {
+            return semInternet(demoraMs) ? REDE : MAC;
+        }
+        // -2 a -104: os erros do Bluetooth, o caminho até o celular.
+        if (codigo <= -2 && codigo >= SEM_CELULAR) {
+            return REDE;
+        }
+        // O resto (o Túnel sem o Mac, o painel que respondeu mal) é o Mac, como no display.
+        return MAC;
+    }
+
+    function semInternet(demoraMs as Number) as Boolean {
+        return demoraMs < SEM_REDE_RAPIDO_MS;
+    }
+
     // [título, dica] para mostrar, ou null quando não é erro (200).
     function mensagem(codigo as Number, demoraMs as Number) as Array<String> or Null {
         if (codigo == 200) {
             return null;
         }
         if (codigo == SEM_RESPOSTA) {
-            return demoraMs < SEM_REDE_RAPIDO_MS
+            return semInternet(demoraMs)
                 ? ["sem internet no celular", "confira o celular"]
                 : ["painel não respondeu", "o Mac está ligado?"];
         }

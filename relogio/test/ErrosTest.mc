@@ -49,3 +49,48 @@ function todoErroTemDica(logger as Logger) as Boolean {
     }
     return true;
 }
+
+// As três famílias do sem conexão (docs/redesign/plano.md): a rede do relógio, o Mac e a credencial.
+// Cada erro cai na sua família e continua com a mensagem de hoje.
+function confereFamilia(codigo as Number, demoraMs as Number, familia as Number, titulo as String) as Void {
+    Test.assertEqual(Erros.familia(codigo, demoraMs), familia);
+    Test.assertEqual(Erros.mensagem(codigo, demoraMs)[0], titulo);
+}
+
+(:test)
+function familiaDaRede(logger as Logger) as Boolean {
+    confereFamilia(-104, 10, Erros.REDE, "sem celular");
+    confereFamilia(-300, 299, Erros.REDE, "sem internet no celular");
+    // Os outros códigos do Bluetooth (-2 a -103) também são o caminho até o celular.
+    confereFamilia(-2, 400, Erros.REDE, "erro -2");
+    confereFamilia(-101, 400, Erros.REDE, "erro -101");
+    return true;
+}
+
+(:test)
+function familiaDoMac(logger as Logger) as Boolean {
+    confereFamilia(-300, 30000, Erros.MAC, "painel não respondeu");
+    confereFamilia(530, 300, Erros.MAC, "Mac fora do ar");
+    confereFamilia(502, 300, Erros.MAC, "Mac fora do ar");
+    confereFamilia(503, 300, Erros.MAC, "Mac fora do ar");
+    // O resto (o painel respondeu, mas mal) fica com o Mac, como no display.
+    confereFamilia(500, 400, Erros.MAC, "erro 500");
+    confereFamilia(-402, 400, Erros.MAC, "resposta grande");
+    confereFamilia(404, 400, Erros.MAC, "sessão encerrada");
+    return true;
+}
+
+(:test)
+function familiaDaCredencial(logger as Logger) as Boolean {
+    confereFamilia(401, 400, Erros.CREDENCIAL, "token inválido");
+    confereFamilia(403, 300, Erros.CREDENCIAL, "chave recusada");
+    // Instalado com uma URL sem https: também só se resolve instalando de novo.
+    confereFamilia(-1001, 10, Erros.CREDENCIAL, "precisa de https");
+    return true;
+}
+
+(:test)
+function duzentosNaoTemFamilia(logger as Logger) as Boolean {
+    Test.assertEqual(Erros.familia(200, 500), Erros.NENHUMA);
+    return true;
+}

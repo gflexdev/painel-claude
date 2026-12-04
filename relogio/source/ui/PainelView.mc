@@ -41,11 +41,16 @@ class PainelView extends WatchUi.View {
         }
     }
 
-    // "Mac sem resposta", token recusado, sem internet…: o Clawd apagado, o motivo e o que fazer.
+    // Sem celular, Mac fora do ar, token recusado…: o Clawd cinza da família (SemConexao), o motivo e o que fazer.
     private function desenharEstado(dc as Graphics.Dc, erro as Array<String> or Null, ms as Number) as Void {
         var cx = dc.getWidth() / 2;
         var buscando = erro == null;
-        Sprites.desenhar(dc, buscando ? Situacao.PARADA : Situacao.ENCERRADA, cx, Tela.s(dc, 96) + 72, ms, -1);
+        var base = Tela.s(dc, 96) + 72;
+        if (buscando) {
+            Sprites.desenhar(dc, Situacao.PARADA, cx, base, ms, -1);
+        } else {
+            SemConexao.desenhar(dc, _controle.familia, cx, base, ms);
+        }
         var titulo = buscando ? "conectando…" : erro[0];
         var dica = buscando ? "buscando as sessões no Mac" : erro[1];
         Tela.texto(dc, cx, Tela.s(dc, 252), Tela.DISP_MED, buscando ? Cores.TINTA : Cores.suave(Cores.ESPERANDO),
