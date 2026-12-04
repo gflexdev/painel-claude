@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { SITUACOES, aparenciaDe, compararUrgencia, temClawd, urgenciaDe } from '../public/aparencia.js';
+import { SITUACOES, aparenciaDe, compararUrgencia, maisUrgente, temClawd, urgenciaDe } from '../public/aparencia.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 /** O arquivo que o painel serve num caminho lógico ("/pesados/loops/x.mp4" → public/pesados/loops/x.mp4). */
@@ -128,4 +128,14 @@ test('a pose diz o mesmo que a cor: anda, acena, comemora, treme, dorme, apagada
   assert.equal(pose({ status: 'error', unseen: true }), 'treme');
   assert.equal(pose({ status: 'idle' }), 'dorme');
   assert.equal(pose({ status: 'ended' }), 'apagada');
+});
+
+test('maisUrgente: a Sessão que precisa do dono primeiro; nenhuma quando não há Sessão', () => {
+  const rodando = { id: 'r', status: 'working' };
+  const terminou = { id: 't', status: 'idle', unseen: true };
+  const pedido = { id: 'p', status: 'working', permission: { id: 'x' } };
+  assert.equal(maisUrgente([rodando, terminou]), terminou);
+  assert.equal(maisUrgente([rodando, terminou, pedido]), pedido);
+  assert.equal(maisUrgente([{ id: 'a', status: 'idle' }, { id: 'b', status: 'idle' }]).id, 'a');
+  assert.equal(maisUrgente([]), null);
 });

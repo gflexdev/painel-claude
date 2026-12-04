@@ -93,9 +93,9 @@
 
 /* passar o mouse: acena; quem dormia abre o olho para espiar */
 @media (hover: hover) {
-  :is(.tile:hover, .detail-bot:hover) .clawd-estrelas:not([data-pose='apagada']) .ce-braco-d { animation: ce-aceno 0.36s steps(1) infinite; }
-  :is(.tile:hover, .detail-bot:hover) .clawd-estrelas[data-pose='dorme'] .ce-olhos-fechados { display: none; }
-  :is(.tile:hover, .detail-bot:hover) .clawd-estrelas[data-pose='dorme'] .ce-olhos-abertos { display: inline; }
+  :is(.tile:hover, .detail-bot:hover, .orb:hover) .clawd-estrelas:not([data-pose='apagada']) .ce-braco-d { animation: ce-aceno 0.36s steps(1) infinite; }
+  :is(.tile:hover, .detail-bot:hover, .orb:hover) .clawd-estrelas[data-pose='dorme'] .ce-olhos-fechados { display: none; }
+  :is(.tile:hover, .detail-bot:hover, .orb:hover) .clawd-estrelas[data-pose='dorme'] .ce-olhos-abertos { display: inline; }
 }
 
 /* toque: pula com um coração ou dá uma pirueta (alternando) */

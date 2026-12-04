@@ -19,8 +19,6 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="detail.css">
   <link rel="stylesheet" href="usage.css">
-  <link rel="stylesheet" href="agents.css">
-  <link rel="stylesheet" href="clawd.css">
   <link rel="stylesheet" href="clawd-estrelas.css">
   <link rel="stylesheet" href="families.css">
   <link rel="stylesheet" href="boards.css">
@@ -54,7 +52,6 @@
         <span class="carga-bars" aria-hidden="true"></span><span class="carga-text" hidden></span>
       </button>
       <button id="settings-button" class="top-btn square" type="button" aria-label="Ajustes" title="Ajustes">⚙</button>
-      <button id="style-button" class="style-button" type="button" aria-label="Escolher o estilo do agente"></button>
       <span id="link" class="link" data-state="connecting" title="Conexão com o Mac"></span>
       <time id="clock" class="clock">--:--</time>
     </div>
@@ -76,19 +73,6 @@
       <button type="submit">Conectar</button>
     </form>
   </main>
-
-  <dialog id="style-picker" class="picker" aria-labelledby="picker-title">
-    <div class="picker-card">
-      <header class="picker-head">
-        <div>
-          <h2 id="picker-title">Estilo do agente</h2>
-          <p class="picker-sub">Vale só para este aparelho.</p>
-        </div>
-        <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
-      </header>
-      <div id="picker-options" class="picker-options" role="radiogroup" aria-labelledby="picker-title"></div>
-    </div>
-  </dialog>
 
   <dialog id="detail" class="detail" aria-labelledby="detail-name">
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"
