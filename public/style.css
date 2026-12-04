@@ -54,18 +54,20 @@ html, body {
 }
 
 .brand { display: flex; align-items: center; gap: 10px; }
+/* CB de poeira (marca.js): 12×11 células; o brilho de cada quadradinho vem do drop-shadow. */
 .brand-mark {
-  width: 14px; height: 14px;
-  background: var(--working);
-  box-shadow: 6px 6px 0 var(--waiting), -6px 6px 0 var(--idle);
-  transform: translateY(-4px);
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 31px;
+  filter: drop-shadow(0 0 2px rgba(240, 132, 76, 0.45));
 }
+.brand-mark svg { display: block; width: 100%; height: 100%; }
 .brand h1 {
   margin: 0;
-  font: 700 20px/1 var(--font-display);
+  font: 500 20px/1 var(--font-display);
   letter-spacing: -0.02em;
 }
-.brand h1 span { color: var(--ink-dim); font-weight: 500; }
 
 .counters {
   display: flex;

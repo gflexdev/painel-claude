@@ -3,7 +3,7 @@
 // navegador; e recebe os Avisos (Web Push), mesmo com o app fechado, e os mostra como notificação.
 const OFFLINE_PAGE = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0e0f12">
-<title>Painel Claude</title>
+<title>Clawdboard</title>
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0f12;color:#eceae4;
     font:16px/1.5 ui-monospace,monospace;text-align:center;padding:24px;box-sizing:border-box}
