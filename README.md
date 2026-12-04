@@ -365,7 +365,7 @@ compilar à mão, rode `bash widget-mac/instalar.sh` e depois adicione pela gale
 
 ## Relógio Garmin (opcional)
 
-Um app para o Forerunner 165 com a cara do mostrador redondo: o Mapa com o Clawd, a lista das sessões em
+Um app para o Forerunner 165 com a cara do antigo mostrador redondo de mesa: o Mapa com o Clawd, a lista das sessões em
 movimento, o uso do plano e o detalhe de cada sessão. Vibra e abre a sessão quando ela passa a esperar você. No
 detalhe, o START vigia a sessão (ou para de vigiar). Ele só vigia: não aprova, não responde nem manda pedidos. Pede
 o Tailscale ligado no celular e é instalado pelo cabo, com um token próprio que só lê essa lista e liga ou desliga a

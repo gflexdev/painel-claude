@@ -1,4 +1,4 @@
-// Testes do que é lógica pura na vigia do mostrador: ler o `watched` das sessões, ler a resposta de
+// Testes do que é lógica pura na vigia da tela: ler o `watched` das sessões, ler a resposta de
 // POST /api/sessions/:id/watch e /unwatch, e o estado do botão (a caminho, confirmado, rótulo).
 // Rodam no Mac, sem placa nem LVGL: pio test -e test
 #include <unity.h>

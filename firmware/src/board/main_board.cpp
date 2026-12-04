@@ -3,11 +3,11 @@
 #include <WiFi.h>
 #include <lvgl.h>
 
-#include "app/app.h"
 #include "app/client.h"
 #include "app/platform.h"
 #include "board/display.h"
 #include "board/touch.h"
+#include "square/square_app.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -28,7 +28,7 @@ namespace {
 constexpr uint32_t kWifiCheckMs = 500;
 
 painel::Client* gClient = nullptr;
-painel::App* gApp = nullptr;
+painel::square::SquareApp* gApp = nullptr;
 uint32_t gLastWifiCheck = 0;
 
 uint32_t tick() { return millis(); }
@@ -70,13 +70,15 @@ void setup() {
   endpoint.token = PAINEL_TOKEN;
   gClient = new painel::Client(endpoint);
 
-  painel::AppOptions options;
+  painel::square::SquareOptions options;
   options.tzOffsetMin = PAINEL_TZ_OFFSET_MIN;
-  options.brightFull = PAINEL_BRILHO_CHEIO;
-  options.brightLow = PAINEL_BRILHO_BAIXO;
-  gApp = new painel::App(*gClient, options);
+  options.wake.brightFull = PAINEL_BRILHO_CHEIO;
+  options.wake.brightLow = PAINEL_BRILHO_BAIXO;
+  gApp = new painel::square::SquareApp(*gClient, options);
   gApp->build(lv_screen_active());
   if (touch) gApp->wrapTouch(touch);
+  Serial.printf("[painel] telas prontas: heap interno %u KB, PSRAM %u KB livres\n",
+                heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024, ESP.getFreePsram() / 1024);
 
   startWifi();
   gClient->start();

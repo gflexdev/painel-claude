@@ -1,7 +1,7 @@
-// Detalhe de uma sessão no mostrador redondo, por cima do carrossel: o Clawd dela, a situação, o contexto
-// no anel e o que está fazendo agora. Se ela espera você, mostra o pedido e Permitir / Negar (ou Aprovar /
-// Recusar o plano); pergunta com opções fica para o Mac ou o celular. Embaixo, Vigiar / Parar de vigiar, longe
-// de Permitir / Negar.
+// Detalhe de uma sessão na tela quadrada, por cima do carrossel: o Clawd dela, os números, o último pedido e o
+// que está fazendo agora. Se ela espera você, mostra o pedido e Permitir / Negar (ou Aprovar / Recusar o plano);
+// pergunta com opções fica para o Mac ou o celular. Embaixo, Vigiar e Arquivar (com um segundo toque para
+// confirmar), longe de Permitir / Negar.
 #pragma once
 
 #include <lvgl.h>
@@ -15,7 +15,7 @@
 #include "app/watch.h"
 #include "ui/clawd_view.h"
 
-namespace painel::round {
+namespace painel::square {
 
 class SessionView {
  public:
@@ -30,7 +30,6 @@ class SessionView {
   bool answered() const { return isOpen() && answered_; }
   /** Há um pedido aberto na tela esperando a sua resposta. */
   bool asksYou() const { return isOpen() && session_.hasPermission && !answered_; }
-  const std::string& openId() const { return openId_; }
 
   /** Depois de uma decisão aceita (e do aviso na tela), a app escolhe o próximo pedido ou fica nesta sessão. */
   void onDecided(std::function<void(const std::string& decidedId)> next) { onDecided_ = std::move(next); }
@@ -40,18 +39,24 @@ class SessionView {
   void onDecision(const ClientEvent& ev);
   /** Resposta do vigiar / parar de vigiar (o estado novo já chegou por onSnapshot). */
   void onWatch(const ClientEvent& ev);
-  /** Chame no laço: cuida do tempo do aviso. */
+  void onArchive(const ClientEvent& ev);
+  /** Chame no laço: cuida do tempo do aviso e da confirmação de arquivar. */
   void loop();
   /** Chame a cada segundo: atualiza os tempos. */
   void tick();
 
  private:
+  enum class After { Stay, Next, Close };
+
   void render();
+  void renderCalm(const Session& s, int64_t now);
+  void renderAsk(const Session& s);
+  void renderWatch(const Session& s);
+  void renderArchive();
   void decide(bool allow);
   void toggleWatch();
-  void renderWatch(const Session& s);
-  void showToast(const std::string& text, uint32_t bg, uint32_t ink, bool thenNext);
-  void setEdge(bool on);
+  void archive();
+  void showToast(const std::string& text, uint32_t bg, uint32_t ink, After after);
   const Request* request() const;
 
   static void onBack(lv_event_t* e);
@@ -59,6 +64,7 @@ class SessionView {
   static void onAllow(lv_event_t* e);
   static void onDeny(lv_event_t* e);
   static void onWatchTap(lv_event_t* e);
+  static void onArchiveTap(lv_event_t* e);
 
   Client& client_;
   WatchToggle& watch_;
@@ -77,10 +83,12 @@ class SessionView {
   bool answered_ = false;
   bool edgeOn_ = false;
   int64_t toastUntil_ = 0;
-  bool toastThenNext_ = false;
+  After toastAfter_ = After::Stay;
+  /** Primeiro toque em Arquivar: até quando o segundo confirma (0 = não armado). */
+  int64_t archiveArmedUntil_ = 0;
+  bool archiving_ = false;
 
   lv_obj_t* root_ = nullptr;
-  lv_obj_t* ring_ = nullptr;
   lv_obj_t* edge_ = nullptr;
   ui::ClawdView clawd_;
   lv_obj_t* chip_ = nullptr;
@@ -88,12 +96,12 @@ class SessionView {
   lv_obj_t* chipText_ = nullptr;
   lv_obj_t* name_ = nullptr;
   lv_obj_t* sub_ = nullptr;
+  lv_obj_t* statValue_[3] = {};
+  lv_obj_t* ctxBar_ = nullptr;
 
   lv_obj_t* calm_ = nullptr;
-  lv_obj_t* statValue_[3] = {};
-  lv_obj_t* statLabel_[3] = {};
+  lv_obj_t* prompt_ = nullptr;
   lv_obj_t* now_ = nullptr;
-  lv_obj_t* footer_ = nullptr;
 
   lv_obj_t* asks_ = nullptr;
   lv_obj_t* reqTitle_ = nullptr;
@@ -108,9 +116,11 @@ class SessionView {
   lv_obj_t* watchBtn_ = nullptr;
   lv_obj_t* watchMark_ = nullptr;
   lv_obj_t* watchText_ = nullptr;
+  lv_obj_t* archiveBtn_ = nullptr;
+  lv_obj_t* archiveText_ = nullptr;
 
   lv_obj_t* toast_ = nullptr;
   lv_obj_t* toastText_ = nullptr;
 };
 
-}  // namespace painel::round
+}  // namespace painel::square

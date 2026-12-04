@@ -1,15 +1,20 @@
-#include "round/look.h"
+#include "ui/look.h"
 
 #include <algorithm>
 
 #include "app/format.h"
 
-namespace painel::round {
+namespace painel::ui {
 
-using ui::color::kError;
-using ui::color::kUnseen;
-using ui::color::kWaiting;
-using ui::color::kWorking;
+using color::kError;
+using color::kUnseen;
+using color::kWaiting;
+using color::kWorking;
+
+namespace {
+/** Fundo de chip sem situação (parada, encerrada). */
+constexpr uint32_t kChipTint = 0x121318;
+}  // namespace
 
 bool inMotion(const Session& s) {
   if (s.archived || s.stale) return false;
@@ -24,6 +29,14 @@ std::vector<const Session*> inMotionOf(const Snapshot& snap) {
   return out;
 }
 
+std::vector<const Session*> shownOf(const Snapshot& snap) {
+  std::vector<const Session*> out = inMotionOf(snap);
+  for (const Session& s : snap.sessions) {
+    if (!s.archived && s.status != "ended" && !inMotion(s)) out.push_back(&s);
+  }
+  return out;
+}
+
 std::string situationWord(const Session& s) {
   if (s.stale) return "sem sinal";
   if (s.status == "idle" && s.unseen) return "terminou";
@@ -33,7 +46,7 @@ std::string situationWord(const Session& s) {
 std::string tileWordUpper(const Session& s) {
   if (s.stale) return "SEM SINAL";
   if (s.status == "idle") return s.unseen ? "TERMINOU · VER" : "PARADA";
-  return ui::upper(tileWord(s));
+  return upper(tileWord(s));
 }
 
 clawd::Mood moodOf(const Session& s) {
@@ -48,11 +61,11 @@ clawd::Mood moodOf(const Session& s) {
 clawd::Look clawdLookOf(const Session& s, bool withAccessory) {
   clawd::Look look;
   look.mood = moodOf(s);
-  look.ground = ui::statusColor(s);
+  look.ground = statusColor(s);
   look.sparkle = kUnseen;
   if (withAccessory) {
     look.accessory = accessoryOf(s);
-    look.accessoryColor = ui::statusColor(s);
+    look.accessoryColor = statusColor(s);
   }
   return look;
 }
@@ -61,7 +74,7 @@ clawd::Look clawdLookOfAll(const std::vector<const Session*>& moving) {
   if (moving.empty()) {
     clawd::Look look;
     look.mood = clawd::Mood::Idle;
-    look.ground = ui::color::kIdle;
+    look.ground = color::kIdle;
     return look;
   }
   return clawdLookOf(*moving.front(), false);  // o servidor já manda na ordem de urgência
@@ -80,42 +93,13 @@ uint32_t tintColor(uint32_t c) {
   if (c == kWorking) return 0x241a08;
   if (c == kUnseen) return 0x0f1630;
   if (c == kError) return 0x210d2a;
-  return tone::kChip;
-}
-
-lv_obj_t* makeArc(lv_obj_t* parent, int diameter, int width, uint32_t color, bool rounded) {
-  lv_obj_t* arc = lv_arc_create(parent);
-  lv_obj_set_size(arc, diameter, diameter);
-  lv_obj_set_pos(arc, kCenter - diameter / 2, kCenter - diameter / 2);
-  lv_obj_remove_style(arc, nullptr, LV_PART_KNOB);
-  lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_set_style_pad_all(arc, 0, 0);
-  lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_arc_opa(arc, LV_OPA_TRANSP, LV_PART_MAIN);
-  lv_obj_set_style_arc_width(arc, width, LV_PART_MAIN);
-  lv_obj_set_style_arc_width(arc, width, LV_PART_INDICATOR);
-  lv_obj_set_style_arc_color(arc, ui::hex(color), LV_PART_INDICATOR);
-  lv_obj_set_style_arc_rounded(arc, rounded, LV_PART_MAIN);
-  lv_obj_set_style_arc_rounded(arc, rounded, LV_PART_INDICATOR);
-  lv_arc_set_bg_angles(arc, 0, 360);
-  lv_arc_set_rotation(arc, 270);  // 0° no topo, sentido horário
-  lv_arc_set_angles(arc, 0, 0);
-  return arc;
-}
-
-lv_obj_t* centeredLabel(lv_obj_t* parent, const lv_font_t* font, uint32_t color, int y, int w,
-                        const std::string& text) {
-  lv_obj_t* l = ui::label(parent, font, color, text);
-  lv_obj_set_width(l, w);
-  lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_pos(l, kCenter - w / 2, y);
-  return l;
+  return kChipTint;
 }
 
 lv_obj_t* pill(lv_obj_t* parent, uint32_t bg) {
-  lv_obj_t* p = ui::box(parent);
+  lv_obj_t* p = box(parent);
   lv_obj_set_size(p, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-  lv_obj_set_style_bg_color(p, ui::hex(bg), 0);
+  lv_obj_set_style_bg_color(p, hex(bg), 0);
   lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(p, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_pad_hor(p, 12, 0);
@@ -128,26 +112,26 @@ lv_obj_t* pill(lv_obj_t* parent, uint32_t bg) {
 
 lv_obj_t* watchMark(lv_obj_t* parent, int r, uint32_t bg) {
   const int ring = std::max(1, r / 3);
-  lv_obj_t* m = ui::box(parent);
+  lv_obj_t* m = box(parent);
   lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_size(m, r * 2, r * 2);
   lv_obj_set_style_radius(m, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_opa(m, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(m, ui::hex(bg), 0);
+  lv_obj_set_style_bg_color(m, hex(bg), 0);
   lv_obj_set_style_border_width(m, ring, 0);
-  lv_obj_set_style_border_color(m, ui::hex(ui::color::kQuestion), 0);
-  lv_obj_t* dot = ui::box(m);
+  lv_obj_set_style_border_color(m, hex(color::kQuestion), 0);
+  lv_obj_t* dot = box(m);
   lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
   const int d = std::max(2, (r - ring * 2) * 2);
   lv_obj_set_size(dot, d, d);
   lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(dot, ui::hex(ui::color::kQuestion), 0);
+  lv_obj_set_style_bg_color(dot, hex(color::kQuestion), 0);
   lv_obj_center(dot);
   return m;
 }
 
-void setWatchMarkBg(lv_obj_t* mark, uint32_t bg) { lv_obj_set_style_bg_color(mark, ui::hex(bg), 0); }
+void setWatchMarkBg(lv_obj_t* mark, uint32_t bg) { lv_obj_set_style_bg_color(mark, hex(bg), 0); }
 
 void setText(lv_obj_t* label, const std::string& text) {
   const char* current = lv_label_get_text(label);
@@ -167,7 +151,7 @@ void outlineOpa(void* obj, int32_t v) { lv_obj_set_style_outline_opa(static_cast
 
 void pulseOutline(lv_obj_t* obj, uint32_t color, bool on) {
   lv_anim_delete(obj, outlineOpa);
-  lv_obj_set_style_outline_color(obj, ui::hex(color), 0);
+  lv_obj_set_style_outline_color(obj, hex(color), 0);
   if (!on) {
     lv_obj_set_style_outline_opa(obj, LV_OPA_TRANSP, 0);
     return;
@@ -184,4 +168,4 @@ void pulseOutline(lv_obj_t* obj, uint32_t color, bool on) {
   lv_anim_start(&a);
 }
 
-}  // namespace painel::round
+}  // namespace painel::ui

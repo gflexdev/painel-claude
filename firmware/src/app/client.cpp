@@ -176,6 +176,10 @@ void Client::postWatch(const std::string& sessionId, bool watch) {
   if (validId(sessionId)) enqueue({Command::Kind::Watch, sessionId, "{}", watch});
 }
 
+void Client::postArchive(const std::string& sessionId) {
+  if (validId(sessionId)) enqueue({Command::Kind::Archive, sessionId, "{}", false});
+}
+
 void Client::apiLoop() {
   for (;;) {
     Command cmd;
@@ -226,6 +230,15 @@ void Client::runCommand(const Command& cmd) {
       if (ev.message.empty()) ev.message = "HTTP " + std::to_string(res.status);
     }
     platform::log("[api] %s %s → %d", cmd.allow ? "vigiar" : "parar de vigiar", cmd.id.substr(0, 8).c_str(), res.status);
+  } else if (cmd.kind == Command::Kind::Archive) {
+    ev.type = ClientEvent::Type::Archive;
+    const http::Response res = http::request(endpoint_, "POST", "/api/sessions/" + cmd.id + "/archive", cmd.body);
+    ev.status = res.status;
+    if (res.status != 200) {
+      ev.message = res.status ? parseError(res.body.data(), res.body.size()) : res.error;
+      if (ev.message.empty()) ev.message = "HTTP " + std::to_string(res.status);
+    }
+    platform::log("[api] arquivar %s → %d", cmd.id.substr(0, 8).c_str(), res.status);
   } else {
     ev.type = ClientEvent::Type::Seen;
     const http::Response res = http::request(endpoint_, "POST", "/api/sessions/" + cmd.id + "/seen", cmd.body);
