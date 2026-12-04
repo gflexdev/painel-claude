@@ -1,0 +1,139 @@
+/*
+ * Comando ⌘K (#52, quadro "Web · Comando"): o botão de busca no menu de vidro e a janela de vidro com a busca,
+ * as Sessões, as ações da Sessão escolhida e o "Ir para". Só tokens de tokens.css.
+ */
+
+/* ---------- botão no menu, entre a marca e as visões ---------- */
+.menu-busca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  margin-right: var(--cb-esp-3);
+  padding: 0 10px 0 var(--cb-esp-3);
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta-apagada);
+  font: 400 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--cb-rapido) ease, color var(--cb-rapido) ease;
+}
+.menu-busca svg { flex: none; color: var(--cb-tinta-suave); }
+.menu-busca-texto { flex: 1; }
+.menu-busca-tecla, .comando-esc, .comando-tecla {
+  font: 400 var(--cb-letra-p) / 1 var(--cb-fonte-texto);
+  color: var(--cb-tinta-apagada);
+}
+.menu-busca-tecla, .comando-esc {
+  padding: 3px 7px;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: 6px;
+}
+.menu-busca:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-suave); }
+.menu-busca:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* ---------- a janela ---------- */
+.comando {
+  width: min(560px, calc(100vw - 2 * var(--cb-esp-4)));
+  max-height: min(640px, calc(100dvh - 20vh));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid rgba(233, 230, 255, 0.2);
+  border-radius: var(--cb-raio-xg);
+  background:
+    linear-gradient(170deg, rgba(233, 230, 255, 0.14), rgba(233, 230, 255, 0.04)),
+    color-mix(in srgb, var(--cb-ceu) 72%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 40px 90px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+  overflow: hidden;
+}
+.comando[open] { display: flex; flex-direction: column; }
+.comando::backdrop { background: rgba(8, 9, 23, 0.5); }
+
+.comando-busca {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--cb-esp-3);
+  padding: 18px var(--cb-esp-5);
+  border-bottom: 1px solid rgba(233, 230, 255, 0.12);
+  color: var(--cb-tinta-suave);
+}
+.comando-busca svg { flex: none; }
+.comando-campo {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--cb-tinta-forte);
+  font: 400 19px / 1.3 var(--cb-fonte-texto);
+}
+.comando-campo::placeholder { color: var(--cb-tinta-apagada); }
+
+.comando-vazio { margin: 0; padding: var(--cb-esp-4) var(--cb-esp-6) 0; font-size: var(--cb-letra-m); color: var(--cb-tinta-dim); }
+
+.comando-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: var(--cb-esp-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.comando-grupo { display: flex; flex-direction: column; gap: 2px; }
+.comando-grupo-titulo { padding: var(--cb-esp-3) var(--cb-esp-3) var(--cb-esp-1); font-size: var(--cb-letra); color: #8E8FB0; }
+.comando-grupo:first-child .comando-grupo-titulo { padding-top: var(--cb-esp-2); }
+
+.comando-item {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-esp-3);
+  min-height: 44px;
+  padding: 0 var(--cb-esp-3);
+  border-radius: 12px;
+  color: #E4E2F8;
+  font-size: var(--cb-letra-nome);
+  cursor: pointer;
+}
+.comando-item[aria-selected='true'] { background: rgba(233, 230, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(233, 230, 255, 0.08); }
+.comando-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comando-texto strong, .comando-texto .comando-texto strong { font-weight: 600; color: var(--cb-tinta-forte); }
+/* O projeto vai dentro do nome, menor e apagado; o trecho achado nele também fica forte. */
+.comando-texto .comando-texto, .comando-projeto { flex: none; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+
+.comando-ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.comando-ponto[data-aceso] { box-shadow: 0 0 10px var(--c); }
+.comando-ponto[data-apagado] { opacity: 0.55; }
+.comando-estado { flex: none; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); white-space: nowrap; }
+
+.comando-icone { flex: none; width: 20px; text-align: center; color: var(--cb-tinta-suave); }
+.comando-icone[data-tom='permitir'] { color: var(--cb-parada); }
+.comando-icone[data-tom='vigiar'] { color: var(--cb-link); }
+.comando-icone[data-tom='esperando'] { color: var(--cb-esperando-texto); }
+
+.comando-nota { flex: none; margin: 0; padding: 0 var(--cb-esp-6); font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
+.comando-nota:not(:empty) { padding: var(--cb-esp-3) var(--cb-esp-6) var(--cb-esp-4); border-top: 1px solid rgba(233, 230, 255, 0.1); }
+
+/* ---------- formas do menu ---------- */
+/* Trilho (até 1100 px): só a lupa; o nome segue para a leitura de tela. */
+@media (max-width: 1100px) {
+  .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; transform: translateX(-5px); }
+  .menu-busca-texto, .menu-busca-tecla {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+/* Menu deitado no alto (até 720 px): a lupa ao lado da marca. */
+@media (max-width: 720px) {
+  .menu-busca { flex: none; width: 40px; height: 40px; margin: 0; transform: none; }
+  .comando { margin-top: max(var(--cb-esp-4), env(safe-area-inset-top)); max-height: calc(100dvh - 2 * var(--cb-esp-4)); }
+  .comando-campo { font-size: 17px; }
+  .comando-esc, .comando-tecla { display: none; }
+}

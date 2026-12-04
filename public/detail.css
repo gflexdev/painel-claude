@@ -27,7 +27,7 @@
 
 @media (min-width: 900px) {
   /* A visão encolhe para o detalhe caber ao lado, com o mesmo respiro da casca entre os dois. */
-  body[data-sheet] :is(main, .usage, .offline) { margin-right: calc(var(--sheet) + var(--cb-esp-5)); }
+  body[data-sheet] :is(main, .offline) { margin-right: calc(var(--sheet) + var(--cb-esp-5)); }
   .sheet-resize { top: calc(var(--topbar-h, 0px) + 22px); bottom: var(--cb-esp-5); right: calc(var(--sheet) + var(--cb-esp-5) - 5px); }
   .sheet-resize::after { background: var(--cb-linha-forte); }
   .sheet-resize:hover::after, .sheet-resize:focus-visible::after, body[data-resizing] .sheet-resize::after { background: var(--cb-link); }

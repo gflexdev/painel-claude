@@ -80,7 +80,9 @@ export function createPairSettings({ api, root, dialog }) {
     try {
       const { url, expiresAt } = await api.post('/api/parear/novo');
       shownAt = Date.now() - 1000;
-      render({ qr: qrSvg(url), note: `Aponte a câmera do celular. Vale até ${hhmm(expiresAt)}, uma vez só.` });
+      const qr = qrSvg(url);
+      render({ qr, note: `Aponte a câmera do celular. Vale até ${hhmm(expiresAt)}, uma vez só.` });
+      qr.scrollIntoView({ block: 'nearest' });
       timer = setTimeout(poll, POLL_MS);
     } catch (error) {
       render({ note: `Não deu: ${error.message}` });

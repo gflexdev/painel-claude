@@ -1,0 +1,204 @@
+// Janela do comando ⌘K: camada fina de DOM sobre comando.js, que decide a busca, as ações e o teclado.
+// Combobox com listbox (aria-activedescendant): o foco fica sempre no campo; as setas escolhem, Enter age, Esc fecha.
+import { SITUACOES } from './aparencia.js';
+import { ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
+import { el } from './format.js';
+
+const $ = (id) => document.getElementById(id);
+/** Depois de uma ação que deu certo, o quadro mostra a resposta por este tempo e fecha. */
+const FECHA_DEPOIS_MS = 1200;
+
+/** O texto com o trecho achado em negrito (só nós de texto, nada de innerHTML). */
+function comTrecho(texto, trecho) {
+  const caixa = el('span', 'comando-texto');
+  if (!trecho) {
+    caixa.textContent = texto;
+    return caixa;
+  }
+  const [inicio, fim] = trecho;
+  caixa.append(texto.slice(0, inicio), el('strong', '', texto.slice(inicio, fim)), texto.slice(fim));
+  return caixa;
+}
+
+function linhaDaSessao(item) {
+  const { sessao, trechos, estado } = item;
+  const cor = estado.situacao ? SITUACOES[estado.situacao] : null;
+  const ponto = el('span', 'comando-ponto');
+  ponto.style.setProperty('--c', cor ? cor.cor : SITUACOES.parada.cor);
+  if (estado.situacao === 'esperando') ponto.dataset.aceso = '';
+  if (!cor) ponto.dataset.apagado = '';
+  const nome = comTrecho(sessao.name, trechos.nome);
+  if (sessao.project) nome.append(el('span', 'comando-projeto', ' · '), comTrecho(sessao.project, trechos.projeto));
+  const situacao = el('span', 'comando-estado', estado.texto);
+  if (cor) situacao.style.color = cor.corTexto;
+  return [ponto, nome, situacao];
+}
+
+function linhaDeAcao(item, teclaPrincipal) {
+  const icone = el('span', 'comando-icone', item.icone);
+  icone.setAttribute('aria-hidden', 'true');
+  if (item.tom) icone.dataset.tom = item.tom;
+  const partes = [icone, el('span', 'comando-texto', item.rotulo)];
+  if (item.principal) {
+    const tecla = el('kbd', 'comando-tecla', teclaPrincipal);
+    tecla.setAttribute('aria-hidden', 'true');
+    partes.push(tecla);
+  }
+  return partes;
+}
+
+/**
+ * @param {object} opcoes
+ *   api; sessoes() e features() do último snapshot; visao(): a visão aberta;
+ *   aoAbrirSessao(id), aoIrPara(visao), aoNovaSessao(pai | undefined): o que os botões de hoje fazem.
+ */
+export function createComando({ api, sessoes, features, visao, aoAbrirSessao, aoIrPara, aoNovaSessao }) {
+  const dialog = $('comando');
+  const campo = $('comando-busca');
+  const lista = $('comando-lista');
+  const vazio = $('comando-vazio');
+  const nota = $('comando-nota');
+  const botao = $('comando-botao');
+  const mac = ehMac(navigator.userAgentData?.platform || navigator.platform);
+  const teclaPrincipal = mac ? '⌘↵' : 'Ctrl ↵';
+
+  let itens = [];
+  let ativoId = null;
+  let alvoId = null;
+  let ocupado = false;
+  let fechaTimer = null;
+
+  const indiceAtivo = () => itens.findIndex((item) => item.id === ativoId);
+
+  function desenhar({ rolar = true } = {}) {
+    const busca = campo.value;
+    const montagem = itensDoComando({ sessoes: sessoes(), busca, features: features() ?? {}, visaoAtual: visao(), alvoId });
+    itens = montagem.itens;
+    if (indiceAtivo() < 0) ativoId = itens[0]?.id ?? null;
+    vazio.hidden = !(montagem.semSessao && busca.trim());
+    let ativoNo = null;
+    lista.replaceChildren(...montagem.grupos.map((grupo) => {
+      const caixa = el('div', 'comando-grupo');
+      caixa.setAttribute('role', 'group');
+      const titulo = el('span', 'comando-grupo-titulo', grupo.titulo);
+      titulo.id = `comando-grupo-${grupo.id}`;
+      caixa.setAttribute('aria-labelledby', titulo.id);
+      caixa.append(titulo, ...grupo.itens.map((item) => {
+        const linha = el('div', 'comando-item');
+        linha.id = `comando-op-${itens.indexOf(item)}`;
+        linha.setAttribute('role', 'option');
+        linha.dataset.id = item.id;
+        const ativo = item.id === ativoId;
+        linha.setAttribute('aria-selected', String(ativo));
+        if (ativo) ativoNo = linha;
+        linha.append(...(item.sessao ? linhaDaSessao(item) : linhaDeAcao(item, teclaPrincipal)));
+        return linha;
+      }));
+      return caixa;
+    }));
+    if (ativoNo) campo.setAttribute('aria-activedescendant', ativoNo.id);
+    else campo.removeAttribute('aria-activedescendant');
+    if (rolar) ativoNo?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Escolhe o item; escolher uma Sessão faz das ações dela as do grupo "Ações para". */
+  function escolher(id, opcoes) {
+    ativoId = id;
+    const item = itens.find((i) => i.id === id);
+    if (item?.sessao) alvoId = item.sessao.id;
+    desenhar(opcoes);
+  }
+
+  function fechar() {
+    clearTimeout(fechaTimer);
+    if (dialog.open) dialog.close();
+  }
+
+  async function agir(item) {
+    if (!item || ocupado) return;
+    const { acao } = item;
+    if (acao.tipo === 'abrir') {
+      fechar();
+      aoAbrirSessao(acao.sessaoId);
+      return;
+    }
+    if (acao.tipo === 'visao') {
+      fechar();
+      aoIrPara(acao.visao);
+      return;
+    }
+    if (acao.tipo === 'nova') {
+      fechar();
+      aoNovaSessao(acao.paiId ? sessoes().find((s) => s.id === acao.paiId) : undefined);
+      return;
+    }
+    ocupado = true;
+    nota.textContent = 'enviando…';
+    try {
+      await api.post(acao.caminho, acao.corpo);
+      nota.textContent = acao.feito;
+      fechaTimer = setTimeout(fechar, FECHA_DEPOIS_MS);
+    } catch (error) {
+      nota.textContent = error.status === 410 ? 'Esse pedido já foi respondido no Mac.' : `Não deu: ${error.message}`;
+    }
+    ocupado = false;
+  }
+
+  function abrir() {
+    // Outra janela modal aberta (Nova sessão, Ajustes…): o ⌘K espera ela fechar.
+    if (document.querySelector('dialog:modal:not(#detail):not(#comando)')) return;
+    clearTimeout(fechaTimer);
+    campo.value = '';
+    ativoId = null;
+    alvoId = null;
+    nota.textContent = '';
+    if (!dialog.open) dialog.showModal();
+    desenhar();
+    campo.focus();
+  }
+
+  campo.addEventListener('input', () => {
+    ativoId = null;
+    alvoId = null;
+    nota.textContent = '';
+    desenhar();
+  });
+  campo.addEventListener('keydown', (event) => {
+    const passo = teclaDoComando(event, { indice: indiceAtivo(), total: itens.length, mac });
+    if (!passo) return;
+    event.preventDefault();
+    if (passo.tipo === 'mover') escolher(itens[passo.indice].id);
+    else if (passo.tipo === 'agir') agir(itens[indiceAtivo()]);
+    else if (passo.tipo === 'principal') agir(itens.find((i) => i.principal));
+  });
+  // O ponteiro escolhe sem tirar o foco do campo; o toque age.
+  lista.addEventListener('mousedown', (event) => event.preventDefault());
+  lista.addEventListener('pointermove', (event) => {
+    const linha = event.target.closest('.comando-item');
+    if (linha && linha.dataset.id !== ativoId) escolher(linha.dataset.id, { rolar: false });
+  });
+  lista.addEventListener('click', (event) => {
+    const linha = event.target.closest('.comando-item');
+    if (linha) agir(itens.find((i) => i.id === linha.dataset.id));
+  });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) fechar(); });
+  dialog.addEventListener('close', () => clearTimeout(fechaTimer));
+
+  document.addEventListener('keydown', (event) => {
+    if (!ehAtalhoDoComando(event, mac)) return;
+    event.preventDefault();
+    if (dialog.open) fechar();
+    else abrir();
+  });
+  botao.addEventListener('click', abrir);
+  $('comando-botao-tecla').textContent = mac ? '⌘K' : 'Ctrl K';
+  botao.setAttribute('aria-keyshortcuts', mac ? 'Meta+K' : 'Control+K');
+
+  return {
+    abrir,
+    /** Snapshot novo com o quadro aberto: Situações e pedidos mudam na hora. */
+    atualizar() {
+      if (dialog.open) desenhar({ rolar: false });
+    },
+  };
+}

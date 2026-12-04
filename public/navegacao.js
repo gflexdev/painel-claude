@@ -4,16 +4,15 @@
 /**
  * As visões do menu, na ordem em que aparecem.
  * - id: o que fica guardado no aparelho e no `body[data-visao]`;
- * - tela: quem desenha a visão no app.js (a tabela TELAS de lá). Enquanto a visão não tem tela própria, aponta
- *   para a tela de hoje mais próxima: Agora usa a Grade até o #48 e Famílias usa os Quadros até o #50.
- *   O ticket da visão troca só o `tela` daqui e põe a função dela na tabela do app.js.
+ * - tela: quem desenha a visão no app.js (a tabela TELAS de lá). Visão nova: a função dela entra na tabela do
+ *   app.js e o `tela` daqui aponta para ela.
  * - icone: o desenho do menu.js.
  */
 export const VISOES = Object.freeze([
   Object.freeze({ id: 'quadros', nome: 'Quadros', icone: 'quadros', tela: 'quadros' }),
-  Object.freeze({ id: 'agora', nome: 'Agora', icone: 'agora', tela: 'grade' }),
+  Object.freeze({ id: 'agora', nome: 'Agora', icone: 'agora', tela: 'agora' }),
   Object.freeze({ id: 'mapa', nome: 'Mapa', icone: 'mapa', tela: 'mapa' }),
-  Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'quadros' }),
+  Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
 ]);
 
 export const VISAO_INICIAL = 'quadros';
