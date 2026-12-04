@@ -18,8 +18,9 @@ import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
 import { elapsed, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
-import { VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoGuardada } from './navegacao.js';
+import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
+import { createBarra } from './barra.js';
 import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
 
@@ -68,8 +69,8 @@ function reloadIfOutdated(serverVersion) {
 
 esquecerPreferenciasAntigas();
 ligarClawd();
-// A marca: CB animado no topo e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
-document.querySelector('.brand-mark').innerHTML = cbSvg({ animado: true });
+// A marca: CB animado no menu (e no topo do celular) e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
+document.querySelectorAll('.brand-mark').forEach((marca) => { marca.innerHTML = cbSvg({ animado: true }); });
 $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
 const launcher = createLauncher({ api });
@@ -100,14 +101,37 @@ const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChang
 const agora = createAgora({ raiz: ui.agora, serverNow, aoAbrir: openSession });
 /** Visão escolhida no menu; vale por aparelho (a chave é a do antigo modo de ver: a Grade guardada vira Agora). */
 const VISAO_KEY = 'painel-claude-modo';
+/** Celular: a barra de baixo no lugar do menu, e o painel abre na Agora. */
+const celular = window.matchMedia(MIDIA_DO_CELULAR);
+/** Uma visão escolhida no menu ou na barra: os dois marcam a mesma, e ela fica guardada no aparelho. */
+function escolherVisao(visao) {
+  writePref(VISAO_KEY, visao);
+  menu.marcar(visao);
+  barra.marcar(visao);
+  render();
+}
 const menu = createMenu({
   lista: $('menu-visoes'),
   liquido: $('menu-liquido'),
-  inicial: visaoGuardada(readPref(VISAO_KEY, VISAO_INICIAL)),
-  aoEscolher: (visao) => {
-    writePref(VISAO_KEY, visao);
-    render();
-  },
+  inicial: visaoInicial({ guardada: readPref(VISAO_KEY, VISAO_INICIAL), celular: celular.matches }),
+  aoEscolher: escolherVisao,
+});
+const barra = createBarra({
+  raiz: $('barra'),
+  inicial: menu.atual(),
+  aoEscolher: escolherVisao,
+  aoNova: () => launcher.open(),
+  // Este aparelho: abre a janela dos Ajustes pelo mesmo botão do menu (o #53 a divide em Ajustes e Este aparelho).
+  aoAparelho: () => $('settings-button').click(),
+});
+// A janela estreitou até virar celular: os Quadros não estão na barra, então a Agora entra (sem mudar a guardada).
+celular.addEventListener('change', () => {
+  if (!celular.matches) return;
+  const visao = visaoNoCelular(menu.atual());
+  if (visao === menu.atual()) return;
+  menu.marcar(visao);
+  barra.marcar(visao);
+  render();
 });
 const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
 $('settings-button').addEventListener('click', () => settings.open(snapshot.features));
@@ -159,6 +183,7 @@ function render() {
   ui.titulo.textContent = VISOES.find((v) => v.id === visao).nome;
   new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== tela.raiz; });
   topbar.update(snapshot);
+  barra.atualizar(snapshot.features);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   tela.desenhar();
   ui.empty.hidden = asking || shown.length > 0;

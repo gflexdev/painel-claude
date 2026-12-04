@@ -18,6 +18,20 @@ export const VISOES = Object.freeze([
 
 export const VISAO_INICIAL = 'quadros';
 
+/**
+ * A barra de baixo do celular (quadro "Celular, lista"), na ordem em que aparece. Os Quadros não cabem no celular;
+ * no lugar deles a barra leva as duas ações que no painel largo moram no topo e no rodapé do menu.
+ * - tipo 'visao': troca a visão (o id é o de VISOES);
+ * - tipo 'acao': abre uma janela (Nova sessão, Este aparelho) sem trocar a visão.
+ */
+export const ITENS_DA_BARRA = Object.freeze([
+  Object.freeze({ id: 'agora', nome: 'Agora', tipo: 'visao' }),
+  Object.freeze({ id: 'mapa', nome: 'Mapa', tipo: 'visao' }),
+  Object.freeze({ id: 'nova', nome: 'Nova sessão', tipo: 'acao' }),
+  Object.freeze({ id: 'familias', nome: 'Famílias', tipo: 'visao' }),
+  Object.freeze({ id: 'aparelho', nome: 'Este aparelho', tipo: 'acao' }),
+]);
+
 /** Valores antigos da preferência que viraram outra visão (a Grade saiu; quem a tinha cai na Agora). */
 const RENOMEADAS = Object.freeze({ grade: 'agora' });
 
@@ -27,6 +41,31 @@ const visao = (id) => VISOES.find((v) => v.id === id);
 export function visaoGuardada(valor) {
   const id = RENOMEADAS[valor] ?? valor;
   return visao(id) ? id : VISAO_INICIAL;
+}
+
+/** Os itens que a barra mostra agora: Nova sessão some com o ajuste desligado, como o botão do topo. */
+export function itensDaBarra(features) {
+  return ITENS_DA_BARRA.filter((item) => item.id !== 'nova' || features?.launch === true);
+}
+
+/** Tela de celular: a barra de baixo no lugar do menu. O mesmo corte do celular.css. */
+export const MIDIA_DO_CELULAR = '(max-width: 720px)';
+
+/** O começo do celular: a Agora, a lista de quem precisa de você. */
+const INICIO_DO_CELULAR = 'agora';
+
+/**
+ * A visão com que o painel abre. No celular é sempre a Agora (o início); na tela larga, a guardada no aparelho.
+ * @param {{ guardada: unknown, celular: boolean }} opcoes
+ */
+export function visaoInicial({ guardada, celular }) {
+  return celular ? INICIO_DO_CELULAR : visaoGuardada(guardada);
+}
+
+/** A visão que fica aberta quando a tela vira celular: a mesma, se a barra tem; senão (Quadros) a Agora. */
+export function visaoNoCelular(id) {
+  const naBarra = ITENS_DA_BARRA.some((item) => item.tipo === 'visao' && item.id === id);
+  return naBarra ? id : INICIO_DO_CELULAR;
 }
 
 /** A tela que desenha a visão. */

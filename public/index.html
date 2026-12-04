@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="carga.css">
   <link rel="stylesheet" href="casca.css">
   <link rel="stylesheet" href="agora.css">
+  <link rel="stylesheet" href="celular.css">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -70,6 +71,8 @@
     <div class="palco">
       <!-- Topo de vidro (#47): nome da visão, contadores por Situação, medidor da Carga (#54) e Nova sessão. -->
       <header class="topbar">
+        <!-- Celular (#57): sem o menu, a marca vem para o topo, ao lado do nome da visão. -->
+        <span class="brand-mark topo-marca" role="img" aria-label="Clawdboard"></span>
         <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
         <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
         <span class="topo-espaco"></span>
@@ -104,6 +107,9 @@
       </main>
     </div>
   </div>
+
+  <!-- Barra de baixo do celular (#57): no lugar do menu de vidro até 720 px. barra.js põe os itens. -->
+  <nav id="barra" class="barra" aria-label="Principal"></nav>
 
   <dialog id="detail" class="detail" aria-labelledby="detail-name">
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"
