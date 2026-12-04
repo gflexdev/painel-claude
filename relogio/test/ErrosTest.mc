@@ -8,11 +8,21 @@ function duzentosNaoEErro(logger as Logger) as Boolean {
 }
 
 (:test)
-function tempoEsgotadoRapidoESemTailnet(logger as Logger) as Boolean {
-    // No teste de viabilidade, com o Tailscale do celular desligado, o -300 voltou em ~0,3 s.
-    Test.assertEqual(Erros.mensagem(-300, 299)[0], "sem tailnet no celular");
-    Test.assertEqual(Erros.mensagem(-300, 1999)[0], "sem tailnet no celular");
+function tempoEsgotadoRapidoESemInternet(logger as Logger) as Boolean {
+    // Um -300 que volta em menos de 2 s é o celular sem chegar à internet (no teste de viabilidade, ~0,3 s).
+    Test.assertEqual(Erros.mensagem(-300, 299)[0], "sem internet no celular");
+    Test.assertEqual(Erros.mensagem(-300, 1999)[0], "sem internet no celular");
     Test.assertEqual(Erros.mensagem(-300, 30000)[0], "painel não respondeu");
+    return true;
+}
+
+(:test)
+function errosDoTunelEDoAccess(logger as Logger) as Boolean {
+    // 403: o Access da Cloudflare recusou a Chave de aparelho. 502/503/530: o Túnel não achou o Mac.
+    Test.assertEqual(Erros.mensagem(403, 300)[0], "chave recusada");
+    Test.assertEqual(Erros.mensagem(530, 300)[0], "Mac fora do ar");
+    Test.assertEqual(Erros.mensagem(502, 300)[0], "Mac fora do ar");
+    Test.assertEqual(Erros.mensagem(503, 300)[0], "Mac fora do ar");
     return true;
 }
 
@@ -30,7 +40,7 @@ function errosComNome(logger as Logger) as Boolean {
 
 (:test)
 function todoErroTemDica(logger as Logger) as Boolean {
-    var codigos = [-300, -104, 401, -402, -1001, 500] as Array<Number>;
+    var codigos = [-300, -104, 401, 403, 530, -402, -1001, 500] as Array<Number>;
     for (var i = 0; i < codigos.size(); i++) {
         var mensagem = Erros.mensagem(codigos[i], 100);
         Test.assertEqual(mensagem.size(), 2);

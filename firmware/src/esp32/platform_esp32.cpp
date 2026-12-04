@@ -124,7 +124,7 @@ void useSpiramForTls() {
 }
 
 /**
- * HTTPS até o Endereço do painel pelo Túnel (ADR 0003): mbedTLS com as raízes da Cloudflare embutidas e SNI com o
+ * HTTPS até o Endereço do painel pelo Túnel (ADR 0004): mbedTLS com as raízes da Cloudflare embutidas e SNI com o
  * nome. Cada conexão aberta custa ~45 KB de heap interno; o handshake, ~2 s.
  */
 class TlsConn final : public Conn {

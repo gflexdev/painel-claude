@@ -77,13 +77,14 @@ function writeStored(stored) {
 
 /**
  * Token da máquina remota (ex.: "vps-dev"), separado do token das telas.
- * Gera um na primeira vez; `address` prende a máquina ao IP dela na tailnet.
+ * Gera um na primeira vez. O `address` da tailnet, de antes do Túnel (ADR 0004), sai na próxima instalação.
  */
-export function ensureRemote(name, { address } = {}) {
+export function ensureRemote(name) {
   const stored = readStored();
-  const current = stored.remotes?.[name] ?? {};
-  const entry = { ...current, token: current.token ?? randomBytes(32).toString('base64url'), ...(address && { address }) };
-  if (JSON.stringify(entry) !== JSON.stringify(current)) {
+  const before = stored.remotes?.[name] ?? {};
+  const { address: _old, ...current } = before;
+  const entry = { ...current, token: current.token ?? randomBytes(32).toString('base64url') };
+  if (JSON.stringify(entry) !== JSON.stringify(before)) {
     writeStored({ ...stored, remotes: { ...stored.remotes, [name]: entry } });
   }
   return entry;
@@ -153,7 +154,7 @@ export function rememberClaudeBin(path) {
 }
 
 /**
- * Túnel da Cloudflare (ADR 0003): `{ host, team, aud, name, port }` no config.json, sem mexer no resto.
+ * Túnel da Cloudflare (ADR 0004): `{ host, team, aud, name, port }` no config.json, sem mexer no resto.
  * O painel abre a porta do túnel no próximo início.
  */
 export function saveTunnel(tunnel) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compila o app com o endereço do painel e o token do relógio dentro (ADR 0002).
 # Uso: relogio/scripts/build.sh [fr165|fr165m]   (padrão: fr165)
-# PAINEL_URL=https://… troca o endereço (padrão: o do Mac na tailnet).
+# PAINEL_URL=https://… troca o endereço (padrão: o Endereço do painel, config.json → tunnel.host).
 set -euo pipefail
 DEVICE="${1:-${DEVICE:-fr165}}"
 source "$(dirname "$0")/sdk-env.sh"

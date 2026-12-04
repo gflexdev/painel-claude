@@ -1,6 +1,6 @@
 # Plano: acesso de fora pelo Túnel da Cloudflare
 
-Plano da [ADR 0003](adr/0003-acesso-de-fora-pelo-tunel-da-cloudflare.md). Os termos (**Endereço do painel**,
+Plano da [ADR 0004](adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md). Os termos (**Endereço do painel**,
 **Túnel**, **Access**, **Segundo fator**, **Chave de aparelho**) estão no [GLOSSARY](../GLOSSARY.md).
 Aprovado pelo dono em 04/12/2026. Feito até aqui: os testes de risco (abaixo) e as partes 0, 1, 2 e 6 (falta ligar no
 painel instalado, depois do merge: `node scripts/tunel.js ligar --host painel.gflex.dev --equipe … --aud …`).

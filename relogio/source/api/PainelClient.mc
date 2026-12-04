@@ -4,7 +4,7 @@ import Toybox.PersistedContent;
 
 typedef RespostaWeb as Method(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void;
 
-// Fala com o painel pelo celular: Garmin Connect → internet → Access da Cloudflare → Túnel → painel no Mac (ADR 0003).
+// Fala com o painel pelo celular: Garmin Connect → internet → Access da Cloudflare → Túnel → painel no Mac (ADR 0004).
 // Endereço, token e Chave de aparelho são constantes da build (ADR 0002), nunca properties.
 class PainelClient {
 

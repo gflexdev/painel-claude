@@ -1,5 +1,5 @@
 // Raízes que assinam os certificados da Cloudflare (Let's Encrypt, Google Trust Services e SSL.com), para o TLS
-// da placa com o Endereço do painel (ADR 0003). Tiradas do SystemRootCertificates do macOS em 04/12/2026.
+// da placa com o Endereço do painel (ADR 0004). Tiradas do SystemRootCertificates do macOS em 04/12/2026.
 #pragma once
 
 static const char kCaRoots[] =

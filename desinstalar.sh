@@ -14,5 +14,5 @@ if [[ " $* " == *" --tudo "* ]]; then
   rm -rf "$HOME/.local/share/painel-claude" "$HOME/.config/painel-claude"
   echo "✔ app e dados apagados"
 fi
-echo "Se você ligou o HTTPS pelo Tailscale e não usa para mais nada: tailscale serve --https=443 off"
+echo "O túnel e o app do Access continuam na sua conta da Cloudflare; apague por lá se não for usar mais."
 echo "O widget, se instalado, sai apagando ~/Applications/Painel Claude.app."

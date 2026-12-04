@@ -1,4 +1,4 @@
-// Túnel da Cloudflare no Mac (ADR 0003): o `cloudflared` como serviço do launchd, ao lado do painel, entregando o
+// Túnel da Cloudflare no Mac (ADR 0004): o `cloudflared` como serviço do launchd, ao lado do painel, entregando o
 // Endereço do painel na porta do túnel (127.0.0.1:7778). O túnel e o DNS são criados antes, uma vez:
 //   cloudflared tunnel login
 //   cloudflared tunnel create --credentials-file ~/.config/painel-claude/cloudflared/painel.json painel

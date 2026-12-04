@@ -1,7 +1,7 @@
-// Entrada das outras máquinas (ex.: vps-dev): os hooks de lá chegam pela tailnet com um token próprio.
+// Entrada das outras máquinas (ex.: vps-dev): os hooks de lá chegam pelo Túnel da Cloudflare (ADR 0004), com a Chave
+// de aparelho da máquina no Access e um token próprio no painel.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { isTailnetDirect, plainAddress } from './network.js';
-import { SESSION_ID, holdPermission, readBody, readHookEvent, sendJson } from './http.js';
+import { SESSION_ID, readBody, readHookEvent, sendJson } from './http.js';
 import { hookOutput } from './permissions.js';
 import { extractMeta, extractSummary, parseLines } from './transcript.js';
 
@@ -18,30 +18,27 @@ export const REMOTE_LIMITS = Object.freeze({
 const digest = (text) => createHash('sha256').update(String(text)).digest();
 
 /**
- * Quem pode falar pela entrada remota: `remotes` = { nome: { token, address? } } do config.json.
+ * Quem pode falar pela entrada remota: `remotes` = { nome: { token } } do config.json.
  * `check` devolve { status: 200, machine } ou { status: 401 | 403, error }.
  */
 export function createRemoteGate(remotes = {}) {
   const machines = Object.entries(remotes ?? {})
     .filter(([name, r]) => MACHINE_NAME.test(name) && typeof r?.token === 'string' && r.token.length >= MIN_TOKEN_LENGTH)
-    .map(([name, r]) => ({ name, address: r.address ? plainAddress(r.address) : null, hash: digest(r.token) }));
+    .map(([name, r]) => ({ name, hash: digest(r.token) }));
 
   return {
     names: machines.map((m) => m.name),
     /**
-     * viaTunnel: o pedido entrou pela porta do Túnel, que já conferiu o JWT do Access (a Chave de aparelho da máquina).
-     * Aí vale só o token da máquina: não há tailnet nem IP para conferir.
+     * Só pelo Túnel (viaTunnel): a porta dele já conferiu o JWT do Access, que só existe se a Cloudflare aceitou a
+     * Chave de aparelho da máquina. Aqui confere o token da máquina, que diz quem ela é.
      */
-    check(remoteAddress, headers, { viaTunnel = false } = {}) {
-      if (!viaTunnel && !isTailnetDirect(remoteAddress, headers)) return { status: 403, error: 'só aceita conexão direta pela tailnet' };
+    check(headers, { viaTunnel = false } = {}) {
+      if (!viaTunnel) return { status: 403, error: 'só aceita pelo Túnel do painel' };
       const header = typeof headers.authorization === 'string' ? headers.authorization : '';
       const given = digest(header.startsWith('Bearer ') ? header.slice(7) : `\0${header}`);
       // Compara com todas as máquinas, sem parar na primeira, para o tempo não dizer qual quase bateu.
       const found = machines.reduce((hit, m) => (timingSafeEqual(given, m.hash) && !hit ? m : hit), null);
       if (!found) return { status: 401, error: 'token inválido' };
-      if (!viaTunnel && found.address && found.address !== plainAddress(remoteAddress)) {
-        return { status: 403, error: 'endereço não confere com o da máquina' };
-      }
       return { status: 200, machine: found.name };
     },
   };
@@ -63,7 +60,7 @@ function parseTurns(value) {
 }
 
 /**
- * Permissão em fatias (ADR 0003): a Cloudflare corta uma resposta que fica ~125 s sem dado, e um pedido de permissão
+ * Permissão em fatias (ADR 0004): a Cloudflare corta uma resposta que fica ~125 s sem dado, e um pedido de permissão
  * espera até 570 s. Pelo Túnel, a VPS registra o pedido e pergunta em fatias de até 55 s.
  * abandonAfterMs: sem pergunta da VPS por esse tempo (o diálogo de lá foi respondido, o hook morreu), o pedido sai da
  * tela.
@@ -72,8 +69,8 @@ export const REMOTE_POLL = Object.freeze({ maxWaitMs: 55_000, abandonAfterMs: 90
 const POLL_ID = /^[\w-]{16,64}$/;
 
 /**
- * Rotas /remote/hook, /remote/permission (segura a conexão; tailnet), /remote/permission/start e
- * /remote/permission/:id (em fatias; Túnel) e /remote/transcript. `handle` devolve false quando o caminho não é dela.
+ * Rotas /remote/hook, /remote/permission/start e /remote/permission/:id (a permissão em fatias) e /remote/transcript.
+ * `handle` devolve false quando o caminho não é dela.
  * isTunnel(req): o pedido entrou pela porta do Túnel.
  */
 export function createRemoteRoutes({
@@ -144,7 +141,7 @@ export function createRemoteRoutes({
     res.end(JSON.stringify(hookOutput(entry.result)));
   }
 
-  async function hook(req, res, machine, { permission }) {
+  async function hook(req, res, machine) {
     const event = await readHookEvent(req, res, limits.hook);
     if (!event) return;
     if (typeof event.session_id !== 'string' || !SESSION_ID.test(event.session_id)) {
@@ -154,10 +151,6 @@ export function createRemoteRoutes({
     const result = store.ingest(event, { machine });
     if (result?.conflict) {
       sendJson(res, 409, { success: false, error: 'sessão pertence a outra máquina' });
-      return;
-    }
-    if (permission) {
-      await holdPermission(res, event, permissions);
       return;
     }
     sendJson(res, 200, { success: true, data: { transcript: result?.wantsTranscript === true } });
@@ -188,7 +181,7 @@ export function createRemoteRoutes({
         sendJson(res, 405, { success: false, error: 'método não permitido' });
         return true;
       }
-      const access = gate.check(req.socket.remoteAddress ?? '', req.headers, { viaTunnel: isTunnel(req) });
+      const access = gate.check(req.headers, { viaTunnel: isTunnel(req) });
       if (access.status !== 200) {
         req.resume();
         log(`entrada remota recusada (${access.status}) de ${req.socket.remoteAddress}`);
@@ -199,8 +192,7 @@ export function createRemoteRoutes({
         if (POLL_ID.test(pollRoute[1])) await pollPermission(req, res, access.machine, pollRoute[1], new URL(req.url ?? '/', 'http://painel.local'));
         else sendJson(res, 410, { success: false, error: 'pedido não existe mais' });
       } else if (pathname === '/remote/permission/start') await startPermission(req, res, access.machine);
-      else if (pathname === '/remote/hook') await hook(req, res, access.machine, { permission: false });
-      else if (pathname === '/remote/permission') await hook(req, res, access.machine, { permission: true });
+      else if (pathname === '/remote/hook') await hook(req, res, access.machine);
       else if (pathname === '/remote/transcript') await transcript(req, res, access.machine);
       else sendJson(res, 404, { success: false, error: 'rota não existe' });
       return true;

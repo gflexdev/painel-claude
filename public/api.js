@@ -16,7 +16,7 @@ export function saveToken(token) {
 }
 
 /**
- * A entrada no Access (ADR 0003) venceu: o pedido ao próprio painel volta como redirecionamento para o login da
+ * A entrada no Access (ADR 0004) venceu: o pedido ao próprio painel volta como redirecionamento para o login da
  * Cloudflare, que o fetch com `redirect: 'manual'` mostra como `opaqueredirect`. No Mac e na LAN nunca acontece.
  */
 export const isAccessLogin = (response) => response?.type === 'opaqueredirect';

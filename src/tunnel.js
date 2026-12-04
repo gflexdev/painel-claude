@@ -1,4 +1,4 @@
-// Porta do Túnel (ADR 0003): o `cloudflared` entrega aqui os pedidos feitos ao Endereço do painel. Tudo o que chega
+// Porta do Túnel (ADR 0004): o `cloudflared` entrega aqui os pedidos feitos ao Endereço do painel. Tudo o que chega
 // por ela é "de fora", sem depender de cabeçalho: os hooks, o uso e o pedido de permissão do Mac nunca valem, e os
 // Ajustes não mudam (quem pergunta `isTunnel` é o `isLoopback` do servidor). Antes de qualquer rota, o JWT do Access
 // é conferido; sem ele, 403.
