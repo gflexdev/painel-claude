@@ -12,6 +12,10 @@ URL=$(sed -n 's/^PAINEL_URL=//p' "$CONF/remoto.conf" 2>/dev/null)
 MODO=$(sed -n 's/^PAINEL_PERMISSAO=//p' "$CONF/remoto.conf" 2>/dev/null)
 [ -n "$URL" ] && [ -r "$CONF/remoto.header" ] || { cat >/dev/null; exit 0; }
 
+# Os eventos de antes (o PreToolUse deste pedido) vão primeiro, senão chegariam depois e tirariam a sessão de
+# "esperando você". Prazo de 3 s para não segurar o pedido se a fila estiver presa.
+"$(dirname "$0")/enviar-fila.sh" 3 </dev/null >/dev/null 2>&1
+
 if [ "$MODO" != "fatias" ]; then
   curl -s -f --connect-timeout 1 -m 590 -X POST \
     -H 'Content-Type: application/json' -H "@$CONF/remoto.header" \

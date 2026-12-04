@@ -31,7 +31,7 @@ function confDir(url, extra = '') {
   return dir;
 }
 
-async function fakePainel(reply) {
+async function fakePainel(reply, { delayMs = 0 } = {}) {
   const requests = [];
   const server = createServer((req, res) => {
     const chunks = [];
@@ -40,8 +40,10 @@ async function fakePainel(reply) {
       const request = { path: req.url, headers: req.headers, body: Buffer.concat(chunks).toString('utf8') };
       requests.push(request);
       const [status, body] = reply(request);
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(body);
+      setTimeout(() => {
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(body);
+      }, delayMs);
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -73,6 +75,34 @@ test('evento.sh manda o evento com o token e, quando pedido, o fim do transcript
   assert.equal(push.headers['x-painel-session'], 's1');
   assert.equal(push.headers['x-painel-turns'], '2');
   assert.match(push.body, /"customTitle":"T"/);
+});
+
+test('evento.sh sai na hora mesmo com o painel lento, e os eventos chegam na ordem em que aconteceram', async (t) => {
+  const painel = await fakePainel(() => [200, '{"success":true,"data":{}}'], { delayMs: 250 });
+  const dir = confDir(painel.url);
+  t.after(() => { painel.close(); rmSync(dir, { recursive: true, force: true }); });
+  for (let i = 0; i < 5; i += 1) {
+    const result = await run('evento.sh', JSON.stringify({ session_id: 's1', hook_event_name: `E${i}` }), { PAINEL_REMOTO_DIR: dir });
+    assert.equal(result.code, 0);
+    assert.equal(result.stdout, '');
+    assert.ok(result.ms < 200, `evento ${i} segurou o Claude por ${result.ms} ms`);
+  }
+  await waitFor(() => painel.requests.length >= 5);
+  assert.deepEqual(painel.requests.map((r) => JSON.parse(r.body).hook_event_name), ['E0', 'E1', 'E2', 'E3', 'E4']);
+  assert.ok(painel.requests.every((r) => r.path === '/remote/hook' && r.headers.authorization === `Bearer ${TOKEN}`));
+});
+
+test('permissao.sh espera a fila de eventos esvaziar antes de registrar o pedido', async (t) => {
+  const painel = await fakePainel(({ path }) => {
+    if (path === '/remote/permission/start') return [200, '{"success":true,"data":{"id":"abcdefghijklmnopqrstuvwx"}}'];
+    if (path.startsWith('/remote/permission/')) return [410, '{}'];
+    return [200, '{"success":true,"data":{}}'];
+  }, { delayMs: 200 });
+  const dir = confDir(painel.url, 'PAINEL_PERMISSAO=fatias\n');
+  t.after(() => { painel.close(); rmSync(dir, { recursive: true, force: true }); });
+  await run('evento.sh', '{"session_id":"s1","hook_event_name":"PreToolUse"}', { PAINEL_REMOTO_DIR: dir });
+  await run('permissao.sh', '{"session_id":"s1","hook_event_name":"PermissionRequest"}', { PAINEL_REMOTO_DIR: dir });
+  assert.deepEqual(painel.requests.slice(0, 2).map((r) => r.path), ['/remote/hook', '/remote/permission/start']);
 });
 
 test('transcript.sh não lê arquivo fora de ~/.claude/projects', async (t) => {
