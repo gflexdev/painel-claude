@@ -1,5 +1,5 @@
-// Testes da Carga do display (#62): o modelo lê GET /api/carga e diz qual é a pior Máquina, com sem leitura pesando
-// como alta (a mesma regra de src/carga-nivel.js#pior). Rodam no Mac, sem placa nem LVGL: pio test -e test
+// Testes da Carga do display (#62): o modelo lê GET /api/carga e a pior Máquina que o servidor manda (data.pior,
+// calculada por src/carga-nivel.js#pior). Rodam no Mac, sem placa nem LVGL: pio test -e test
 #include <unity.h>
 
 #include <string>
@@ -16,8 +16,9 @@ std::string maquina(const char* id, const char* tipo, const char* nivel, const c
          "\",\"intervaloMs\":30000" + extra + "}";
 }
 
-std::string resumo(const std::string& maquinas) {
-  return "{\"success\":true,\"data\":{\"maquinas\":[" + maquinas + "],\"pior\":null,\"acoes\":false}}";
+/** O resumo de GET /api/carga; `pior` é o { id, nivel } que o servidor calculou (null sem Máquina). */
+std::string resumo(const std::string& maquinas, const std::string& pior = "null") {
+  return "{\"success\":true,\"data\":{\"maquinas\":[" + maquinas + "],\"pior\":" + pior + ",\"acoes\":false}}";
 }
 
 Carga ler(const std::string& json) {
@@ -41,35 +42,34 @@ void test_le_as_maquinas_na_ordem_do_servidor() {
   TEST_ASSERT_TRUE(c.maquinas[1].nivel == NivelCarga::Alta);
 }
 
-void test_sem_leitura_pesa_como_alta_e_ganha_da_normal() {
-  const Carga c = ler(resumo(maquina("mac", "mac", "normal") + "," + maquina("vps-x", "linux", "sem-leitura")));
+void test_a_pior_e_a_que_o_servidor_manda() {
+  // O display não refaz a conta de src/carga-nivel.js#pior: usa o data.pior do resumo, mesmo que a ordem sugira outra.
+  const Carga c = ler(resumo(maquina("vps-a", "linux", "alta") + "," + maquina("vps-b", "linux", "sem-leitura"),
+                             "{\"id\":\"vps-b\",\"nivel\":\"sem-leitura\"}"));
   const Maquina* p = piorDe(c);
   TEST_ASSERT_NOT_NULL(p);
-  TEST_ASSERT_EQUAL_STRING("vps-x", p->id.c_str());
+  TEST_ASSERT_EQUAL_STRING("vps-b", p->nome.c_str());
+  TEST_ASSERT_TRUE(p->nivel == NivelCarga::SemLeitura);
   TEST_ASSERT_FALSE(cargaQuieta(c));
 }
 
-void test_alta_de_verdade_ganha_da_sem_leitura_no_empate() {
-  const Carga c = ler(resumo(maquina("vps-x", "linux", "sem-leitura") + "," + maquina("vps-dev", "linux", "alta")));
-  TEST_ASSERT_EQUAL_STRING("vps-dev", piorDe(c)->id.c_str());
+void test_a_pior_depois_da_oitava_maquina_ainda_acende_o_chip() {
+  // O display guarda só as 8 primeiras, mas a pior do servidor pode estar depois delas.
+  std::string lista;
+  for (int i = 1; i <= 9; ++i) lista += (i > 1 ? "," : "") + maquina(("vps-" + std::to_string(i)).c_str(), "linux", "normal");
+  lista += "," + maquina("vps-10", "linux", "critica");
+  const Carga c = ler(resumo(lista, "{\"id\":\"vps-10\",\"nivel\":\"critica\"}"));
+  TEST_ASSERT_EQUAL(kMaxMaquinas, c.maquinas.size());
+  const Maquina* p = piorDe(c);
+  TEST_ASSERT_NOT_NULL(p);
+  TEST_ASSERT_EQUAL_STRING("vps-10", p->nome.c_str());
+  TEST_ASSERT_TRUE(p->nivel == NivelCarga::Critica);
+  TEST_ASSERT_FALSE(cargaQuieta(c));
 }
 
-void test_no_empate_de_nivel_fica_a_primeira() {
-  // Uma alta antes da sem leitura continua a pior; entre iguais, a primeira da lista (o Mac vem primeiro).
-  const Carga c = ler(resumo(maquina("vps-a", "linux", "alta") + "," + maquina("vps-b", "linux", "sem-leitura")));
-  TEST_ASSERT_EQUAL_STRING("vps-a", piorDe(c)->id.c_str());
-  const Carga d = ler(resumo(maquina("mac", "mac", "sem-leitura") + "," + maquina("vps-b", "linux", "sem-leitura")));
-  TEST_ASSERT_EQUAL_STRING("mac", piorDe(d)->id.c_str());
-}
-
-void test_critica_ganha_de_todas() {
-  const Carga c = ler(resumo(maquina("mac", "mac", "alta") + "," + maquina("vps-x", "linux", "sem-leitura") + "," +
-                             maquina("vps-dev", "linux", "critica")));
-  TEST_ASSERT_EQUAL_STRING("vps-dev", piorDe(c)->id.c_str());
-}
-
-void test_tudo_normal_fica_quieto_e_sem_maquina_nao_ha_pior() {
-  const Carga c = ler(resumo(maquina("mac", "mac", "normal") + "," + maquina("vps-dev", "linux", "normal")));
+void test_pior_normal_fica_quieto_e_sem_pior_nao_ha_chip() {
+  const Carga c = ler(resumo(maquina("mac", "mac", "normal") + "," + maquina("vps-dev", "linux", "normal"),
+                             "{\"id\":\"mac\",\"nivel\":\"normal\"}"));
   TEST_ASSERT_EQUAL_STRING("mac", piorDe(c)->id.c_str());
   TEST_ASSERT_TRUE(cargaQuieta(c));
   const Carga vazia = ler(resumo(""));
@@ -164,11 +164,9 @@ void test_palavra_do_nivel() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_le_as_maquinas_na_ordem_do_servidor);
-  RUN_TEST(test_sem_leitura_pesa_como_alta_e_ganha_da_normal);
-  RUN_TEST(test_alta_de_verdade_ganha_da_sem_leitura_no_empate);
-  RUN_TEST(test_no_empate_de_nivel_fica_a_primeira);
-  RUN_TEST(test_critica_ganha_de_todas);
-  RUN_TEST(test_tudo_normal_fica_quieto_e_sem_maquina_nao_ha_pior);
+  RUN_TEST(test_a_pior_e_a_que_o_servidor_manda);
+  RUN_TEST(test_a_pior_depois_da_oitava_maquina_ainda_acende_o_chip);
+  RUN_TEST(test_pior_normal_fica_quieto_e_sem_pior_nao_ha_chip);
   RUN_TEST(test_nivel_desconhecido_vale_sem_leitura_nunca_normal);
   RUN_TEST(test_resposta_sem_sucesso_ou_quebrada_falha);
   RUN_TEST(test_linha_da_normal_mostra_processador_e_disco);

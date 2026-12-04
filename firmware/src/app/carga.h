@@ -1,11 +1,11 @@
 // Carga das Máquinas no display (#62): o resumo de GET /api/carga, só leitura. Sem LVGL: o chip do topo e a
-// página Carga leem daqui. A pior Máquina segue src/carga-nivel.js#pior (sem leitura pesa como alta, mas uma alta de
-// verdade ganha dela no empate; em empate de nível fica a primeira, e o Mac vem primeiro). Os textos seguem
-// public/carga-format.js e o quadro Display do canvas.
+// página Carga leem daqui. A pior Máquina é a que o servidor manda em data.pior (src/carga-nivel.js#pior): o display
+// não refaz a conta. Os textos seguem public/carga-format.js e o quadro Display do canvas.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,12 +35,17 @@ struct Maquina {
 constexpr size_t kMaxMaquinas = 8;
 
 struct Carga {
-  std::vector<Maquina> maquinas;
+  std::vector<Maquina> maquinas;  // as primeiras kMaxMaquinas, na ordem do servidor
+  std::optional<Maquina> pior;    // data.pior do servidor (pode estar depois da oitava); vazio sem Máquina
 };
+
+/** Processador (carga de 1 min ÷ núcleos) a partir do qual a Máquina é alta: LIMITES.cpu.alta de src/carga-nivel.js
+ *  (test/display-carga.test.js confere os dois). */
+constexpr float kProcAlta = 1.5f;
 
 /** Resposta de GET /api/carga (envelope { success, data: { maquinas } }). */
 bool parseCarga(const char* json, size_t len, Carga& out, std::string& error);
-/** A pior Máquina (nullptr sem Máquina). */
+/** A pior Máquina, a do servidor (nullptr sem Máquina). */
 const Maquina* piorDe(const Carga& carga);
 /** Tudo normal (ou nenhuma Máquina): o chip do topo some. */
 bool cargaQuieta(const Carga& carga);
