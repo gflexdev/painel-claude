@@ -1,5 +1,5 @@
 // Peças da tela quadrada (Guition ESP32-4848S040, IPS 480×480): medidas, tons e construtores pequenos.
-// Fundo do tema da web (não preto puro): no IPS a luz de fundo acende a tela inteira de qualquer jeito.
+// Céu índigo do tema (não preto puro): no IPS a luz de fundo acende a tela inteira de qualquer jeito.
 #pragma once
 
 #include <lvgl.h>
@@ -16,7 +16,7 @@ using namespace ui;
 
 constexpr int kSize = 480;
 /** Barra do topo (contadores, uso, conexão e relógio), presente em todas as páginas. */
-constexpr int kTopbarH = 44;
+constexpr int kTopbarH = 48;
 /** Faixa das bolinhas do carrossel, embaixo. */
 constexpr int kPagerH = 20;
 /** Área de cada página do carrossel. */
@@ -24,14 +24,17 @@ constexpr int kPageH = kSize - kTopbarH - kPagerH;
 constexpr int kMargin = 8;
 
 namespace tone {
-constexpr uint32_t kTrack = 0x1d2027;
-constexpr uint32_t kBox = 0x13151a;
-constexpr uint32_t kBoxLine = 0x262a33;
-constexpr uint32_t kDot = 0x3a3e48;
-constexpr uint32_t kButtonLine = 0x3a3e48;
-constexpr uint32_t kInkSoft = 0xb9bcc4;
-constexpr uint32_t kErrorInk = 0x1a0508;
+constexpr uint32_t kTrack = color::kLine;
+constexpr uint32_t kBox = color::kTile;
+constexpr uint32_t kBoxLine = color::kLine;
+constexpr uint32_t kDot = color::kButtonLine;
+constexpr uint32_t kButtonLine = color::kButtonLine;
+constexpr uint32_t kInkSoft = 0xB9B7D6;
+constexpr uint32_t kErrorInk = 0x2A0A10;
 }  // namespace tone
+
+/** O céu: gradiente de cima para baixo, o fundo de toda tela cheia. */
+void paintSky(lv_obj_t* obj, uint32_t top = color::kBgTop, uint32_t bottom = color::kBg);
 
 /** Caixa sem clique: o toque passa para quem está embaixo (tile, página). */
 lv_obj_t* passive(lv_obj_t* parent);

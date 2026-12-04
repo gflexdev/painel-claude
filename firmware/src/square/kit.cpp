@@ -5,6 +5,13 @@
 
 namespace painel::square {
 
+void paintSky(lv_obj_t* obj, uint32_t top, uint32_t bottom) {
+  lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(obj, hex(top), 0);
+  lv_obj_set_style_bg_grad_color(obj, hex(bottom), 0);
+  lv_obj_set_style_bg_grad_dir(obj, LV_GRAD_DIR_VER, 0);
+}
+
 lv_obj_t* passive(lv_obj_t* parent) {
   lv_obj_t* b = box(parent);
   lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
@@ -39,7 +46,7 @@ lv_obj_t* wrapLabel(lv_obj_t* parent, const lv_font_t* font, uint32_t c, int w, 
 lv_obj_t* button(lv_obj_t* parent, int w, int h, uint32_t bg, uint32_t line, uint32_t ink, lv_obj_t** text) {
   lv_obj_t* b = box(parent);
   lv_obj_set_size(b, w, h);
-  lv_obj_set_style_radius(b, 12, 0);
+  lv_obj_set_style_radius(b, 16, 0);
   lv_obj_set_style_bg_opa(b, bg ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
   lv_obj_set_style_bg_color(b, hex(bg), 0);
   lv_obj_set_style_border_width(b, line ? 2 : 0, 0);
