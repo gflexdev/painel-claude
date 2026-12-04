@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="detail.css">
-  <link rel="stylesheet" href="usage.css">
+  <link rel="stylesheet" href="uso.css">
   <link rel="stylesheet" href="clawd-estrelas.css">
   <link rel="stylesheet" href="families.css">
   <link rel="stylesheet" href="boards.css">
@@ -55,8 +55,8 @@
           <ul id="menu-visoes" class="menu-lista" aria-labelledby="menu-rotulo"></ul>
         </div>
       </div>
-      <!-- #55: o cartão "Uso do plano" entra aqui (hoje o uso ainda é a faixa #usage no palco). -->
-      <div id="menu-uso" class="menu-uso"></div>
+      <!-- #55: cartão "Uso do plano" (uso-cartao.js); some enquanto o servidor não tem nenhum uso. -->
+      <section id="menu-uso" class="menu-uso uso" aria-labelledby="uso-titulo" hidden></section>
       <footer class="menu-rodape">
         <span class="menu-conexao-linha">
           <span id="link" class="link" data-state="connecting"></span>
@@ -85,8 +85,6 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova sessão</span>
         </button>
       </header>
-
-      <section id="usage" class="usage" aria-label="Uso do plano" hidden></section>
 
       <p id="offline" class="offline" role="status" hidden><span id="offline-text"></span> <a id="offline-login" class="offline-login" href="/" hidden>Entrar de novo</a></p>
 

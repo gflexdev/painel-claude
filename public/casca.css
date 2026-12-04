@@ -117,7 +117,7 @@ html, body {
 .menu-visoes[data-pronta] .menu-rastro { transition: transform 700ms var(--cb-ease-saida); }
 .menu-visoes[data-pronta] .menu-espinha { transition: transform 560ms var(--cb-ease-saida); }
 
-/* #55: o cartão Uso do plano mora aqui; vazio, ele só empurra o rodapé para baixo. */
+/* #55: o cartão Uso do plano (uso.css) mora aqui e empurra o rodapé para baixo. */
 .menu-uso { margin: auto var(--cb-esp-3) 0 0; }
 
 .menu-rodape {
@@ -156,7 +156,6 @@ html, body {
 /* ---------- palco: topo de vidro e a visão ---------- */
 .palco { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .palco main { padding: 0; }
-.palco > .usage { margin: 0; }
 
 .topbar {
   position: sticky;
@@ -286,7 +285,6 @@ html, body {
   .menu-item { width: 44px; padding: 0; }
   .menu-rastro { transform: translate(var(--gota-x, 0), var(--gota-y, 0)) scale(0.6, 0.5); transform-origin: center bottom; }
   .menu-espinha { display: none; }
-  .menu-uso { display: none; }
   .menu-rodape { flex-direction: row; margin: 0; }
   .menu-conexao-linha { flex-direction: row; }
   .menu-conexao-linha .link { margin-right: 6px; }
