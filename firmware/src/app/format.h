@@ -18,8 +18,6 @@ std::string tileWord(const Session& session);
 std::string elapsed(int64_t since, int64_t now);
 /** 84213 → "84k"; 1250000 → "1,3M" */
 std::string tokens(int64_t count);
-/** Ícone ao lado do robozinho: atividade enquanto trabalha/espera, "done" se terminou sem você ver. */
-std::string accessoryOf(const Session& session);
 /** Hora local "HH:MM" a partir de epoch em ms e do fuso em minutos. */
 std::string clockText(int64_t epochMs, int tzOffsetMin);
 /** Dia da semana e hora local, "qui 21:00". */

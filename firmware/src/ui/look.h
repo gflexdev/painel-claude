@@ -1,5 +1,5 @@
 // Em que pé cada sessão está (para o Clawd e as palavras), cores de apoio e pequenos construtores LVGL que não
-// dependem da medida da tela.
+// dependem da medida da tela. A Situação, a cor e a ordem vêm de app/situacao.h.
 #pragma once
 
 #include <lvgl.h>
@@ -8,30 +8,29 @@
 #include <string>
 #include <vector>
 
-#include "app/clawd.h"
 #include "app/model.h"
+#include "app/situacao.h"
 #include "ui/theme.h"
 
 namespace painel::ui {
 
-/** Rodando, esperando você, erro ou terminou sem ver — e não arquivada nem sem sinal. */
+/** Em movimento (esperando você, erro, terminou ou rodando), não arquivada e não sem sinal. */
 bool inMotion(const Session& s);
-/** As sessões em movimento, na ordem do servidor (a mais urgente primeiro). */
+/** As sessões em movimento, a mais urgente primeiro (empate na ordem do servidor). */
 std::vector<const Session*> inMotionOf(const Snapshot& snap);
-/** As que aparecem nas Telas: em movimento primeiro (na ordem do servidor), depois as paradas. Sem arquivadas
- *  nem encerradas. */
+/** As que aparecem nas Telas: em movimento primeiro, depois as paradas. Sem arquivadas nem encerradas. */
 std::vector<const Session*> shownOf(const Snapshot& snap);
+/** Quantas sessões em movimento há em cada Situação (índice = urgência). */
+void countBySituation(const std::vector<const Session*>& moving, int out[kSituacoes]);
 /** "esperando você", "rodando", "terminou", "parada", "erro"… */
 std::string situationWord(const Session& s);
-/** Palavra curta em maiúsculas, como nos tiles da web: "APROVAR?", "EDITANDO", "TERMINOU · VER"… */
+/** Palavra curta do quadro, com a primeira em maiúscula: "Aprovar?", "Editando", "Terminou · ver"… */
+std::string tileWordShort(const Session& s);
+/** Palavra curta em maiúsculas, para chips: "APROVAR?", "EDITANDO", "TERMINOU · VER"… */
 std::string tileWordUpper(const Session& s);
-/** O Clawd da sessão: jeito de se mexer pela situação, chão na cor dela e o ícone da atividade. */
-clawd::Look clawdLookOf(const Session& s, bool withAccessory);
-/** O Clawd do conjunto: a situação mais urgente entre as sessões em movimento (ou dormindo). */
-clawd::Look clawdLookOfAll(const std::vector<const Session*>& moving);
-/** Cor mais clara da mesma situação, para texto pequeno sobre fundo escuro. */
+/** Cor mais clara da mesma Situação, para texto pequeno sobre o céu (corTexto de aparencia.js). */
 uint32_t softColor(uint32_t statusColor);
-/** Fundo escuro tingido da situação (chip, linha de destaque). */
+/** Fundo escuro tingido da cor (chip, botão ligado). */
 uint32_t tintColor(uint32_t statusColor);
 
 /** Pílula: caixa arredondada com fundo, conteúdo em linha. */

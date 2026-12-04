@@ -73,8 +73,11 @@ class SquareApp {
   lv_obj_t* counters_ = nullptr;
   std::array<lv_obj_t*, 4> countItem_{};
   std::array<lv_obj_t*, 4> countN_{};
+  std::array<lv_obj_t*, 4> countWord_{};
   lv_obj_t* calm_ = nullptr;
   lv_obj_t* offline_ = nullptr;
+  /** Lugar do chip da Carga (#62): entre os contadores e o uso, vazio e escondido até lá. */
+  lv_obj_t* cargaSlot_ = nullptr;
   lv_obj_t* usageChip_ = nullptr;
   lv_obj_t* linkDot_ = nullptr;
   lv_obj_t* clock_ = nullptr;

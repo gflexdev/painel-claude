@@ -16,23 +16,32 @@ mexer na interface sem a placa.
 
 Uma barra no topo e três páginas trocadas arrastando para o lado (as bolinhas embaixo mostram onde você está).
 
-- **Barra do topo** (todas as páginas): contadores das sessões em movimento (esperando, rodando, ver, erro; "tudo
-  parado" sem nenhuma), o uso da janela de 5 h ("5h 42%", vermelho a partir de 90%), o ponto de conexão e o relógio
-  na hora do Mac. Sem conexão, os contadores dão lugar a "Mac sem resposta há X".
+Tema índigo do Clawdboard (canvas `Display.dc.html`): céu em gradiente, cartões de vidro em dois tons com borda de
+1 px, e cada sessão é um **astro**: o Clawd de pixels na cor da Situação, com a pose dela e alguns pixels piscando,
+dentro de uma bolha com o anel da Situação (halo que pulsa esperando você, arco que gira rodando, tracejado em
+terminou, cheio em erro e parada). Cor, pose, anel e ordem de urgência vêm de `public/aparencia.js`
+(`src/app/situacao.h` é o porte; `npm test` confere que os dois batem).
+
+- **Barra do topo** (todas as páginas): contadores das sessões em movimento ("1 espera", "1 erro", "2 ver",
+  "4 rodam"; "tudo parado" sem nenhuma), o lugar do chip da Carga, o uso da janela de 5 h ("5 h 42%", coral a
+  partir de 90%), o ponto de conexão e o relógio na hora do Mac. Sem conexão, os contadores dão lugar a "Mac sem
+  resposta há X".
 - **Grade** (página inicial): um quadrado por sessão aberta, em movimento primeiro e depois as paradas, na ordem do
   servidor. O tamanho acompanha quantas há: **2×2** com até 4, **3×3** até 9 e **4×4** acima (depois da 16ª, a
-  grade rola para cima e para baixo). Cada quadrado tem o Clawd da sessão (o mesmo jeito de se mexer da web),
-  o nome, a palavra do tile ("APROVAR?", "EDITANDO", "TERMINOU · VER"…), a barra lateral na cor da situação e, nos
-  maiores, o tempo e o contexto. Quem espera você fica tingido, com o **!** e o contorno vermelho pulsando; a
-  vigiada leva o **◉**.
-- **Visão geral**: o Clawd grande do conjunto (toque nele e ele pula), quantas estão em movimento, um quadradinho
-  por situação e a sessão **mais urgente**, que abre com um toque.
+  grade rola para cima e para baixo), a mais urgente primeiro. Cada quadrado é um vidro na cor da Situação com o
+  astro da sessão, o nome, a palavra do quadro ("Aprovar?", "Editando", "Terminou · ver"…) e, nos maiores, o
+  tempo e o contexto. Quem espera você leva a borda coral e o contorno pulsando; a vigiada leva o **◉**. Sem
+  sessão aberta: o Clawd dormindo e "Tudo parado".
+- **Visão geral**: o Clawd grande de pixels coloridos, cada pixel na cor de uma sessão em movimento, na proporção
+  delas, com a pose da mais urgente (toque nele e ele pula); quantas estão em movimento ("Tudo parado" e o Clawd
+  dormindo sem nenhuma) e a sessão **mais urgente** num cartão, que abre com um toque.
 - **Uso do plano**: o número grande da janela de 5 h (ou da semana, se só ela vier), a barra com o tracinho do
   ritmo, "nesse ritmo fecha em ~X%" e quando zera; embaixo, a semana e os limites por modelo em barras.
-- **Detalhe** (toque num quadrado): o Clawd, o nome, projeto e modelo, contexto, pedidos e há quanto tempo está
+- **Detalhe** (toque num quadrado): o astro médio com o anel de contexto, o nome, projeto e modelo, contexto,
+  pedidos e há quanto tempo está
   aberta, o último pedido e o que está fazendo agora. **voltar** no canto ou arrastar para baixo fecha. Abrir uma
   sessão em "terminou · ver" manda o `POST /api/sessions/:id/seen`.
-- **Esperando você**: o pedido novo abre sozinho, com a borda da tela pulsando em vermelho, o pedido inteiro e
+- **Esperando você**: o pedido novo abre sozinho, com a borda da tela pulsando em coral, o pedido inteiro e
   **Permitir / Negar** (ou **Aprovar / Recusar** o plano). Com vários pedidos, o chip do topo diz qual é este
   ("1 DE 3"). Depois de responder, vai para o próximo; sem outro, fica na sessão e, depois de 30 s sem toque, volta
   para a Grade. Pergunta com opções fica para o Mac ou o celular.
@@ -157,7 +166,8 @@ curl -s -X POST http://127.0.0.1:7777/hook -H 'Content-Type: application/json' -
 
 ## Testes
 
-A lógica pura (modelo, vigia e os textos do uso do plano) tem testes com Unity que rodam no Mac, sem placa nem LVGL:
+A lógica pura (modelo, vigia, textos do uso do plano, a Situação com cor, pose e urgência, e o Clawd de pixels)
+tem testes com Unity que rodam no Mac, sem placa nem LVGL:
 
 ```bash
 pio test -e test
@@ -171,15 +181,17 @@ src/app/     comum à placa e ao simulador, sem LVGL
   http       HTTP mínimo: SSE em HTTP/1.0, chamadas avulsas numa Session HTTP/1.1 que fica aberta (lê
              Content-Length e chunked), cabeçalhos da Chave do Access e parser de SSE
   client     thread do SSE (reconexão com backoff) + thread das chamadas avulsas; fila para a interface
-  bot        robozinho: porte fiel de public/bot.js (mesmo hash, mesmo xorshift, mesmos chapéus)
-  clawd      Clawd: porte de public/clawd.js e das animações de clawd.css (poses em degraus)
+  situacao   a Situação da sessão, cor, pose, anel e ordem de urgência: porte de public/aparencia.js
+  clawd      Clawd de estrelas em pixels: peças, caras e poses de clawd-estrelas.js/.css (em degraus), os
+             poucos pixels que piscam e as cores do Clawd grande da visão geral
   wake       brilho e toque (a tela escura só acende no primeiro toque), comum às duas placas
   link_screen  texto da tela de estado (Wi-Fi, Mac sem resposta, token recusado, Chave do Access recusada)
   format     textos ("terminou · ver", "3 min", "84k")
   watch      botão de vigiar sem LVGL: um pedido por vez, o estado confirmado e o rótulo
   pace       textos do uso do plano: quanto da janela passou, o ritmo e quando zera
-src/ui/      LVGL que não depende da medida da tela: tema (cores da web), Clawd num canvas e look (situação da sessão,
-             palavras, cores de apoio, marca de vigiada, contorno que pulsa)
+src/ui/      LVGL que não depende da medida da tela: tema índigo (céu, vidro, cores das Situações), o astro (Clawd
+             desenhado pelo LVGL num objeto só, sem buffer, com a bolha e o anel) e look (palavras, cores de
+             apoio, marca de vigiada, contorno que pulsa)
 src/square/  tela quadrada (Guition): barra do topo, carrossel (grade adaptativa, visão geral, uso), detalhe e
              tela de estado
 src/esp32/   o que é do ESP32: TCP pelo WiFiClient, TLS pelo NetworkClientSecure (raízes da Cloudflare em
