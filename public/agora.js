@@ -2,7 +2,7 @@
 // Puro, sem DOM: decide a ordem e os grupos; o agora-view.js desenha.
 import { pedidoDe } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
-import { ACTIVITY_WORD } from './format.js';
+import { ACTIVITY_WORD, maiuscula } from './format.js';
 import { groupFamilies } from './families.js';
 
 /** O título de cada grupo da lista, na ordem de urgência. "Para ver" é o terminou, como nos contadores. */
@@ -55,8 +55,6 @@ export function gruposDaAgora(sessoes, ordem) {
   return ORDEM_DE_URGENCIA.filter((situacao) => grupos.has(situacao))
     .map((situacao) => ({ situacao, titulo: TITULOS[situacao], itens: grupos.get(situacao) }));
 }
-
-const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 /**
  * A palavra da direita na linha: com pedido em aberto, o que fazer (Aprovar, Responder…); terminou, Ver; rodando,

@@ -3,6 +3,7 @@
 // O comando-janela.js desenha e executa.
 import { FEITO, pedidoDe, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
+import { maiuscula } from './format.js';
 import { VISOES } from './navegacao.js';
 
 /** Texto para comparar: sem acento e em minúsculas, com o índice de cada letra no original (para marcar o trecho). */
@@ -102,7 +103,7 @@ function estadoDe(sessao) {
   const situacao = situacaoDe(sessao);
   const pedido = sessao.permission && pedidoDe(sessao.permission.kind).emAberto;
   const nome = SITUACOES[situacao].nome;
-  return { texto: pedido || nome.charAt(0).toUpperCase() + nome.slice(1), situacao };
+  return { texto: pedido || maiuscula(nome), situacao };
 }
 
 /** Ícones de texto das visões no "Ir para" (o desenho do menu fica no menu.js). */

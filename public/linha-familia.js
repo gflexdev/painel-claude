@@ -3,9 +3,7 @@
 // Usa só o que o snapshot já traz (parentId, subagents, permission); nenhuma rota nova.
 import { ORDEM_DE_URGENCIA, aparenciaDe, situacaoDe } from './aparencia.js';
 import { groupFamilies } from './families.js';
-import { ACTIVITY_WORD } from './format.js';
-
-const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+import { ACTIVITY_WORD, maiuscula } from './format.js';
 
 /** O que o pedido em aberto pede de você, pelo tipo do cartão (o mesmo do detalhe). */
 const PEDIDOS = Object.freeze({

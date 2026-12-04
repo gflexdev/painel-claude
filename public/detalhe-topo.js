@@ -1,7 +1,7 @@
 // Topo do detalhe da sessão (#51): o loop da Situação, a linha da Sessão, o contexto numa barra e a cabeça do pedido.
 // Puro (sem DOM): detail.js põe na tela o que sai daqui.
 import { aparenciaDe } from './aparencia.js';
-import { ACTIVITY_WORD, elapsed, placeOf } from './format.js';
+import { ACTIVITY_WORD, elapsed, maiuscula, placeOf } from './format.js';
 
 /**
  * O que toca no topo do detalhe: o loop em vídeo da Situação (com a arte parada de poster enquanto carrega), ou só
@@ -128,7 +128,7 @@ function tituloDoPedido({ kind, tool = '' }) {
  */
 export function cabecaDoPedido(pedido, agora) {
   const frase = fraseDoPedido(pedido);
-  const quem = pedido.agentType ? `◇ ${pedido.agentType} ${frase}` : frase[0].toUpperCase() + frase.slice(1);
+  const quem = pedido.agentType ? `◇ ${pedido.agentType} ${frase}` : maiuscula(frase);
   return { rotulo: `${quem}${esperaDoPedido(pedido.createdAt, agora)}`, titulo: tituloDoPedido(pedido) };
 }
 

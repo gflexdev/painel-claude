@@ -12,6 +12,9 @@ export const ACTIVITY_WORD = Object.freeze({
   compact: 'compactando',
 });
 
+/** "esperando você" → "Esperando você": só a primeira letra sobe. */
+export const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+
 export function elapsed(since, now) {
   const seconds = Math.max(0, Math.round((now - since) / 1000));
   if (seconds < 10) return 'agora';
