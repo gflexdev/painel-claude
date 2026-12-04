@@ -1,13 +1,11 @@
 /* ---------- detalhe: painel lateral (tela larga) e folha de baixo (celular) ---------- */
-/* --sit: a cor da Situação, posta pelo módulo de aparência (detail.js). */
-.detail { --c: var(--sit, var(--ended)); }
 .sheet-grip { display: none; }
 
 /* Tela larga: a página abre espaço para o painel em vez de ficar coberta por ele. */
 @media (min-width: 900px) {
   body[data-sheet] :is(main, .offline) { margin-right: var(--sheet); }
 }
-/* Janelas de Nova sessão, Ajustes e Arquivadas: a mesma moldura (classe .picker, de quando havia o seletor de estilo). */
+/* Janelas de Nova sessão, Ajustes e Arquivadas: a mesma moldura (.picker). */
 .picker {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
@@ -112,7 +110,6 @@ body[data-resizing] .tile { animation: none; }
 .chat-send:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .chat-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--ink-dim); }
 .chat-note:empty { display: none; }
-.chat-hint { font-size: 10px; line-height: 1.4; color: var(--ink-faint); }
 
 /* Conversa pelo painel: as mensagens mandadas daqui, à direita, com a situação embaixo. */
 .chat-history .chat-list { margin-top: 8px; }
@@ -313,25 +310,13 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
 
 /* ---------- celular e tela estreita: o detalhe vira folha de baixo ---------- */
 @media (max-width: 899px) {
-  .detail {
-    inset: auto 0 0 0;
-    width: 100vw;
-    max-height: 92vh;
-    max-height: 92dvh;
-    border: 1px solid #343a4a;
-    border-bottom: 0;
-    border-radius: 22px 22px 0 0;
-    box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.45);
-  }
+  .detail { width: 100vw; }
   .detail[open] { animation: rise 260ms var(--ease-out); }
-  .detail article { padding: 10px 16px 0; min-height: 0; }
-  .detail .detail-head { margin: -10px -16px 0; padding: 20px 16px 10px; gap: 12px; border-radius: 22px 22px 0 0; }
-  .detail .detail-bot .astro { --astro: 40px; }
-  .detail .detail-title h2 { font-size: 17px; }
-  .detail .chat { margin: 16px -16px 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .detail article { min-height: 0; }
+  /* A alça da Carga e da família (a do detalhe é do folhas.css). */
+  .sheet-grip { display: block; position: absolute; top: 7px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: #343a4a; }
   /* No celular o rótulo vira só leitura de tela: o campo já diz o que é. */
   .detail .chat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .sheet-grip { display: block; position: absolute; top: 7px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: #343a4a; }
   .sheet-resize { display: none; }
   .chat-text, .launch-input { font-size: 16px; }
 }

@@ -177,12 +177,10 @@ main { padding: clamp(14px, 2vw, 24px); }
 .token-form button { background: var(--working); color: #1a1205; border: 0; }
 
 /* ---------- detalhe ---------- */
-/* Tela larga: painel lateral à direita, abaixo da barra do topo, com a grade visível ao lado (panel.css).
-   Celular: folha de baixo (no fim deste arquivo). */
+/* A caixa do detalhe; a moldura (vidro, cantos, lugar) é do detail.css e a folha de baixo, do folhas.css. */
 :root { --sheet: min(var(--sheet-w, 460px), 100vw); }
 .detail {
   position: fixed;
-  inset: var(--topbar-h, 0px) 0 0 auto;
   z-index: 5;
   width: var(--sheet);
   height: auto;
@@ -190,25 +188,13 @@ main { padding: clamp(14px, 2vw, 24px); }
   max-height: none;
   margin: 0;
   padding: 0;
-  border: 0;
-  border-left: 1px solid #343a4a;
-  border-radius: 0;
-  background: #15171c;
-  color: var(--ink);
   overflow-y: auto;
   overscroll-behavior: contain;
-  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.35);
-  --c: var(--ended);
 }
 .detail[open] { animation: sheet-in 240ms var(--ease-out); }
-.detail::backdrop { background: rgba(5, 6, 8, 0.72); }
-.detail article { display: flex; flex-direction: column; min-height: 100%; padding: 18px 20px 0; }
-.detail-head { display: flex; align-items: center; gap: 16px; }
-.detail-bot { flex: none; padding: 5px; }
-.detail-bot .astro { --astro: 64px; }
+.detail article { display: flex; flex-direction: column; min-height: 100%; }
 .detail-title { flex: 1; min-width: 0; }
-.detail-title h2 { margin: 0; font: 700 22px/1.15 var(--font-display); }
-.detail-meta { margin: 6px 0 0; font-size: 12px; color: var(--ink-faint); word-break: break-all; }
+/* O ✕ das Arquivadas (Nova sessão e Ajustes têm o deles em ajustes.css). */
 .close {
   width: 48px; height: 48px;
   border-radius: 12px;
@@ -217,14 +203,6 @@ main { padding: clamp(14px, 2vw, 24px); }
   color: var(--ink);
   font-size: 18px;
   cursor: pointer;
-}
-.detail-status {
-  margin: 18px 0 4px;
-  padding: 10px 14px;
-  border-left: 4px solid var(--c);
-  background: var(--tile-hi);
-  border-radius: 0 10px 10px 0;
-  font-size: 14px;
 }
 .detail-block h3 {
   margin: 20px 0 6px;
