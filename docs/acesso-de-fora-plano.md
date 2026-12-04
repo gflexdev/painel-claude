@@ -140,6 +140,10 @@ uma conexão HTTP/1.1 que fica aberta. O token do display e o `acesso.h` vêm de
 
 ## Parte 5: VPS
 
+Feita em 04/12/2026: a entrada `/remote/*` aceita pela porta do Túnel (JWT do Access + token da máquina), a permissão
+vai em fatias (`/remote/permission/start` e `/remote/permission/:id?wait=55`) e o `scripts/vps.js install` escolhe o
+Túnel quando há a Chave "vps-dev". O caminho pela tailnet continua de reserva até a parte 7.
+
 - `scripts/vps.js install` grava `PAINEL_URL=https://painel.gflex.dev` e um `remoto.header` com o token da máquina
   e os dois cabeçalhos do Access (pela entrada padrão do ssh, nunca impresso).
 - `hooks/remoto/permissao.sh` passa ao novo jeito: POST, depois GET em fatias até a decisão ou até 590 s. Com o
