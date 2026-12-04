@@ -2,7 +2,7 @@
 // Combobox com listbox (aria-activedescendant): o foco fica sempre no campo; as setas escolhem, Enter age, Esc fecha.
 import { SITUACOES } from './aparencia.js';
 import { ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
-import { el } from './format.js';
+import { el, pintarSituacao } from './format.js';
 
 const $ = (id) => document.getElementById(id);
 /** Depois de uma ação que deu certo, o quadro mostra a resposta por este tempo e fecha. */
@@ -24,7 +24,7 @@ function linhaDaSessao(item) {
   const { sessao, trechos, palavra } = item;
   const cor = palavra.situacao ? SITUACOES[palavra.situacao] : null;
   const ponto = el('span', 'comando-ponto');
-  ponto.style.setProperty('--c', cor ? cor.cor : SITUACOES.parada.cor);
+  pintarSituacao(ponto, cor ?? SITUACOES.parada);
   if (palavra.situacao === 'esperando') ponto.dataset.aceso = '';
   if (!cor) ponto.dataset.apagado = '';
   const nome = comTrecho(sessao.name, trechos.nome);

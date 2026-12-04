@@ -1,7 +1,7 @@
 // Visão Famílias (quadro "Web · Família" do canvas): a família aberta em Linha, Árvore ou Lista.
 // A lógica (etapas, lugares, fios, textos) é do linha-familia.js; aqui só se desenha. Família aberta e modo valem
 // por aparelho, e trocar de modo não troca de família.
-import { el, elapsed } from './format.js';
+import { el, elapsed, pintarSituacao } from './format.js';
 import { aparenciaDe } from './aparencia.js';
 import { astroDe } from './clawd-estrelas.js';
 import { readPref, writePref } from './prefs.js';
@@ -27,10 +27,8 @@ function pintar(node, etapa) {
   node.dataset.etapa = etapa.id;
   node.dataset.tipo = etapa.tipo;
   if (etapa.situacao) {
-    const { cor, corTexto } = aparenciaDe(etapa.sessao);
     node.dataset.situacao = etapa.situacao;
-    node.style.setProperty('--sit', cor);
-    node.style.setProperty('--sit-texto', corTexto);
+    pintarSituacao(node, aparenciaDe(etapa.sessao));
   }
   node.toggleAttribute('data-em-curso', etapa.emCurso);
 }

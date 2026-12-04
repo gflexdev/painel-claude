@@ -3,7 +3,7 @@
 import { aparenciaDe, SITUACOES } from './aparencia.js';
 import { gruposDaAgora, ordemDaAgora, palavraDaLinha } from './agora.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { el, elapsed } from './format.js';
+import { el, elapsed, pintarSituacao } from './format.js';
 import { resumoDaFamilia } from './linha-familia.js';
 
 /** Deixa `pai` com exatamente estes filhos, nesta ordem, mexendo só no que está fora do lugar (o foco não se perde). */
@@ -60,8 +60,7 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
     linha.sessao = sessao;
     const { botao } = linha;
     botao.dataset.situacao = aparencia.situacao;
-    botao.style.setProperty('--sit', aparencia.cor);
-    botao.style.setProperty('--sit-texto', aparencia.corTexto);
+    pintarSituacao(botao, aparencia);
     botao.toggleAttribute('data-filha', nivel > 0);
     botao.style.setProperty('--nivel', String(Math.min(nivel, 3)));
     botao.toggleAttribute('data-selected', sessao.id === aberta);
@@ -86,7 +85,7 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
     if (!grupos.has(situacao)) {
       const secao = el('section', 'agora-grupo');
       secao.dataset.situacao = situacao;
-      secao.style.setProperty('--sit-texto', SITUACOES[situacao].corTexto);
+      pintarSituacao(secao, SITUACOES[situacao]);
       const h2 = el('h2', 'agora-titulo', titulo);
       h2.id = `agora-${situacao}`;
       secao.setAttribute('aria-labelledby', h2.id);

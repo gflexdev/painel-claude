@@ -109,8 +109,8 @@
 /* O projeto vai dentro do nome, menor e apagado; o trecho achado nele também fica forte. */
 .comando-texto .comando-texto, .comando-projeto { flex: none; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
 
-.comando-ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.comando-ponto[data-aceso] { box-shadow: 0 0 10px var(--c); }
+.comando-ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sit); }
+.comando-ponto[data-aceso] { box-shadow: 0 0 10px var(--sit); }
 .comando-ponto[data-apagado] { opacity: 0.55; }
 .comando-situacao { flex: none; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); white-space: nowrap; }
 

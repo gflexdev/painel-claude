@@ -179,32 +179,32 @@ html, body {
 .topo-titulo { margin: 0 var(--cb-esp-3) 0 var(--cb-esp-1); font: 500 var(--cb-letra-titulo) / 1.1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
 .topo-espaco { flex: 1; }
 
-/* Contadores: um por Situação, com --c (cor) e --c-texto postos pelo app.js a partir de contadores.js. */
+/* Contadores: um por Situação, com --sit (cor) e --sit-texto postos pelo app.js a partir de contadores.js. */
 .counters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .counter {
   display: flex;
   align-items: baseline;
   gap: var(--cb-esp-2);
   padding: var(--cb-esp-2) var(--cb-esp-4);
-  border: 1px solid color-mix(in srgb, var(--c) 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sit) 25%, transparent);
   border-radius: var(--cb-raio-pilula);
-  background: color-mix(in srgb, var(--c) 8%, transparent);
+  background: color-mix(in srgb, var(--sit) 8%, transparent);
   font-size: var(--cb-letra-m);
   color: var(--cb-tinta-suave);
   white-space: nowrap;
 }
 .counter[hidden] { display: none; }
-.counter b { font: 600 var(--cb-letra-titulo) / 1 var(--cb-fonte-titulo); color: var(--c-texto); }
+.counter b { font: 600 var(--cb-letra-titulo) / 1 var(--cb-fonte-titulo); color: var(--sit-texto); }
 /* Esperando você acende: vidro coral e o halo pulsando. Parada e os zerados ficam quietos. */
 .counter[data-situacao='esperando']:not([data-zero]) {
-  border-color: color-mix(in srgb, var(--c) 50%, transparent);
-  background: color-mix(in srgb, var(--c) 14%, transparent);
+  border-color: color-mix(in srgb, var(--sit) 50%, transparent);
+  background: color-mix(in srgb, var(--sit) 14%, transparent);
   animation: topo-halo 1.6s ease-out infinite;
 }
 .counter[data-situacao='parada'], .counter[data-zero] { border-color: var(--cb-linha); background: rgba(233, 230, 255, 0.04); }
 .counter[data-zero] b { color: var(--cb-tinta-apagada); }
 @keyframes topo-halo {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
   100% { box-shadow: 0 0 0 14px transparent; }
 }
 
@@ -270,5 +270,5 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   /* A gota fica parada na visão aberta (navegacao.js#ondeFicaAGota); sem escorrer, o rastro nem aparece. */
   .menu-rastro { display: none; }
-  .counter[data-situacao='esperando']:not([data-zero]) { animation: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent); }
+  .counter[data-situacao='esperando']:not([data-zero]) { animation: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--sit) 35%, transparent); }
 }

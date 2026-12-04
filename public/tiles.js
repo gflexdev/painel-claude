@@ -4,7 +4,7 @@
 import { aparenciaDe, palavraCurta } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { fillStrip, stripLabel, subagentChips } from './family-view.js';
-import { ACTIVITY_WORD, el, elapsed, tokens } from './format.js';
+import { ACTIVITY_WORD, el, elapsed, pintarSituacao, tokens } from './format.js';
 
 /** Marca de Sessão vigiada no tile (o texto para leitor de tela vai no aria-label do tile). */
 const watchedMark = () => {
@@ -50,8 +50,7 @@ export function createTiles({ serverNow, onClick }) {
       tile.bot.replaceChildren(tile.astro);
     }
     // A cor da Situação vem do módulo de aparência; o CSS do quadrado só a usa.
-    tile.button.style.setProperty('--sit', aparencia.cor);
-    tile.button.style.setProperty('--sit-texto', aparencia.corTexto);
+    pintarSituacao(tile.button, aparencia);
     tile.button.dataset.situacao = aparencia.situacao;
     tile.session = session;
     tile.button.dataset.status = session.status;

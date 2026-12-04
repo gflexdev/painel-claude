@@ -33,6 +33,17 @@ export function tokens(count) {
   return `${Math.round(count / 1000)}k`;
 }
 
+/**
+ * Põe no nó o par de cores da Situação: --sit (anel, borda, brilho) e --sit-texto (letra pequena sobre o céu).
+ * Um nome só em todo o CSS; as cores vêm de aparencia.js (SITUACOES ou aparenciaDe).
+ * @param {HTMLElement | SVGElement} node
+ * @param {{ cor: string, corTexto: string }} cores
+ */
+export function pintarSituacao(node, { cor, corTexto }) {
+  node.style.setProperty('--sit', cor);
+  node.style.setProperty('--sit-texto', corTexto);
+}
+
 export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;

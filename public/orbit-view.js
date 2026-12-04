@@ -4,7 +4,7 @@
 // Tocar numa sessão abre o detalhe.
 import { SITUACOES, aparenciaDe, palavraCurta } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { el } from './format.js';
+import { el, pintarSituacao } from './format.js';
 import { createNucleo } from './nucleo-view.js';
 import { ALL_LEVELS, LEVELS, radialLayout, resumoDoGrupo } from './orbit.js';
 import { readPref, writePref } from './prefs.js';
@@ -238,8 +238,7 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [] }) {
     // A cor vem da aparência: a Sessão pela dela; o projeto pela Situação mais urgente de dentro.
     const cores = node.kind === 'session' ? aparenciaDe(node.session) : SITUACOES[node.situacao];
     orb.button.dataset.situacao = node.kind === 'session' ? cores.situacao : node.situacao;
-    orb.button.style.setProperty('--sit', cores.cor);
-    orb.button.style.setProperty('--sit-texto', cores.corTexto);
+    pintarSituacao(orb.button, cores);
     orb.button.dataset.kind = node.kind;
     orb.button.dataset.depth = String(Math.min(item.depth, 4));
     orb.button.style.left = `${(item.x * wide).toFixed(1)}px`;
@@ -282,7 +281,7 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [] }) {
       line.path.setAttribute('d', d);
     }
     line.path.setAttribute('data-situacao', item.node.situacao);
-    line.path.style.setProperty('--sit', SITUACOES[item.node.situacao].cor);
+    pintarSituacao(line.path, SITUACOES[item.node.situacao]);
     line.path.setAttribute('data-depth', String(Math.min(item.depth, 4)));
   }
 
@@ -320,7 +319,7 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [] }) {
     bounds = layout.bounds;
     const shown = new Set(layout.nodes.map((item) => item.id));
     // No centro, o núcleo de partículas nas cores das Sessões; o brilho em volta, na cor da mais urgente.
-    nucleus.style.setProperty('--sit', SITUACOES[tree.situacao].cor);
+    pintarSituacao(nucleus, SITUACOES[tree.situacao]);
     nucleo.mostrar(tree.sessions);
     levelButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.level) === levels)));
     drawRings(layout);

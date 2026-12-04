@@ -4,7 +4,7 @@
 import { NEGADO, pedidoDe, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { el } from './format.js';
+import { el, pintarSituacao } from './format.js';
 import { cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tipoDaFolha } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { fillAgents, fillLinks } from './detail-links.js';
@@ -61,8 +61,7 @@ export function createDetail({
     const astro = slot.querySelector('.astro');
     if (astro) pintarAstro(astro, aparencia);
     else slot.replaceChildren(astroDe(aparencia));
-    dialog.style.setProperty('--sit', aparencia.cor);
-    dialog.style.setProperty('--sit-texto', aparencia.corTexto);
+    pintarSituacao(dialog, aparencia);
     dialog.dataset.situacao = aparencia.situacao;
   }
 

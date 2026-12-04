@@ -18,7 +18,7 @@ import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
 import { createLinhaFamilia } from './linha-familia-view.js';
 import { createFamiliaFolha } from './familia-folha.js';
-import { elapsed, sessionFromHash } from './format.js';
+import { elapsed, pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
@@ -248,8 +248,7 @@ function renderCounters() {
       const item = document.createElement('li');
       item.className = 'counter';
       item.dataset.situacao = situacao;
-      item.style.setProperty('--c', cor);
-      item.style.setProperty('--c-texto', corTexto);
+      pintarSituacao(item, { cor, corTexto });
       item.append(document.createElement('b'), document.createElement('span'));
       ui.contadores.append(item);
       counterNodes.set(situacao, item);
