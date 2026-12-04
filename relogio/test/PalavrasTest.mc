@@ -109,3 +109,16 @@ function linhaDaVigiaNoDetalhe(logger as Logger) as Boolean {
     Test.assertEqual(Palavras.rotuloVigia(s, true), "parando de vigiar…");
     return true;
 }
+
+(:test)
+function contadoresDaVisaoGeralComoNoCanvas(logger as Logger) as Boolean {
+    // "1 espera  4 rodam  1 ver" (Relogio.dc.html).
+    Test.assertEqual(Palavras.contador(1, Situacao.ESPERANDO), "espera");
+    Test.assertEqual(Palavras.contador(2, Situacao.ESPERANDO), "esperam");
+    Test.assertEqual(Palavras.contador(1, Situacao.RODANDO), "roda");
+    Test.assertEqual(Palavras.contador(4, Situacao.RODANDO), "rodam");
+    Test.assertEqual(Palavras.contador(3, Situacao.TERMINOU), "ver");
+    Test.assertEqual(Palavras.contador(1, Situacao.ERRO), "erro");
+    Test.assertEqual(Palavras.contador(2, Situacao.ERRO), "erros");
+    return true;
+}

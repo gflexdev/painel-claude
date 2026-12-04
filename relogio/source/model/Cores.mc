@@ -18,7 +18,6 @@ module Cores {
     const TINTA_SUAVE = 0xC8C6E4;
     const TINTA_APAGADA = 0x9C9BBC;
     const TINTA_FRACA = 0x5E6280;
-    const TINTA_AGORA = 0xDCDAF2;
 
     // As seis Situações (SITUACOES de aparencia.js; os --cb-* de tokens.css batem com estas).
     const ESPERANDO = 0xFF6B7A;

@@ -48,8 +48,8 @@ OLHOS = {
 }
 # EFEITOS, em desenho de pixel (células). Os zzz ficam um pouco mais perto do que na web para caber nos 24 x 18.
 BRILHINHO = [".#.", "###", ".#."]
-Z_GRANDE = ["####", "..#.", ".#..", "####"]
-Z_PEQUENO = ["###", ".#.", "###"]
+Z_GRANDE = ["###", "..#", ".#.", "#..", "###"]
+Z_PEQUENO = ["##.", ".#.", ".##"]
 
 
 def pose(nome, q):
@@ -90,10 +90,10 @@ def pose(nome, q):
         p["olhos"] = "fechados"
         p["cima_y"] = 0 if q < 2 else 1
         p["efeitos"] = [
-            [(Z_GRANDE, 16, -2, "fraca")],
-            [(Z_GRANDE, 15, -3, "fraca"), (Z_PEQUENO, 20, -3, "fraca")],
-            [(Z_PEQUENO, 20, -3, "fraca")],
-            [],
+            [(Z_PEQUENO, 16, -1, "fraca")],
+            [(Z_GRANDE, 17, -3, "fraca")],
+            [(Z_GRANDE, 19, -3, "fraca"), (Z_PEQUENO, 15, -1, "fraca")],
+            [(Z_PEQUENO, 20, -2, "fraca")],
         ][q]
     else:
         # apagada: olhos fechados, quieta, sem brilho; uns pontos se soltam devagar.

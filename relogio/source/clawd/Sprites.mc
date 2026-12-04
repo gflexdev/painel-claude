@@ -13,6 +13,7 @@ module Sprites {
     const ALTURA = 72;
     const U = 4;            // px por célula do Clawd
     const MEIO_X = 48;      // meio do corpo, em px do sprite
+    const METADE_DO_CORPO = 30;  // do meio do corpo aos pés (15 células de 4 px / 2)
     const PULO_MS = 620;    // pulo com coração do toque
     const CORACAO = 0xFF8A96;
     // EFEITOS.coracao de clawd-estrelas.js: em (9, -5) do Clawd, em pares x, y.

@@ -2,7 +2,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 
-// Sessões (firmware/src/round/pages.cpp, ListPage): uma linha por sessão em movimento, com o Clawd, o ícone da
+// Sessões (firmware/src/round/pages.cpp, ListPage, nas cores do Clawdboard): uma linha por sessão em movimento, com o Clawd, o ícone da
 // atividade, a palavra do tile e o tempo na situação; a Sessão vigiada leva o ◉ no fim do nome.
 // UP/DOWN anda pela lista; START ou tocar abre a sessão.
 module PaginaSessoes {
@@ -61,10 +61,11 @@ module PaginaSessoes {
 
     function desenharLinha(dc as Graphics.Dc, s as Sessao, x as Number, y as Number, w as Number, h as Number,
             escolhida as Boolean, ms as Number) as Void {
-        var cor = Situacao.cor(Situacao.de(s.status));
-        var esperando = s.status.equals("waiting");
+        var situacao = Situacao.de(s.status);
+        var cor = Situacao.cor(situacao);
+        var esperando = situacao == Situacao.ESPERANDO;
         var raio = Tela.s(dc, 12);
-        var fundo = escolhida ? Cores.TILE_ALTO : esperando ? Cores.tingida(cor) : Cores.LINHA;
+        var fundo = escolhida ? Cores.TILE_ALTO : esperando ? Situacao.fundo(situacao) : Cores.LINHA;
         if (esperando) {
             dc.setColor(Cores.misturar(Cores.ESPERANDO, Cores.PRETO, Tela.pulso(ms, 60)), Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(x - 1, y - 1, w + 2, h + 2, raio + 1);
@@ -79,8 +80,10 @@ module PaginaSessoes {
         dc.fillRoundedRectangle(x + 3, y, w - 3, h, raio);
 
         var meio = y + h / 2;
-        Clawd.desenhar(dc, x + Tela.s(dc, 10), meio - 22, 2, Clawd.humorDe(s.status), cor, fundo,
-            Palavras.acessorio(s), cor, ms, -1);
+        // Clawd de 2 px por célula (44 x 30) e, no canto de cima, o ícone da atividade.
+        var clawdX = x + Tela.s(dc, 10);
+        Clawd.desenhar(dc, clawdX + 22, meio + 15, 2, situacao, fundo);
+        Clawd.desenharAcessorio(dc, clawdX + 38, meio - 21, 2, Palavras.acessorio(s), Situacao.corTexto(situacao));
 
         // Nome com a linha inteira; embaixo, a palavra do tile e, à direita, o tempo na situação.
         var texto = x + Tela.s(dc, 10) + 44 + Tela.s(dc, 8);
@@ -101,7 +104,7 @@ module PaginaSessoes {
         Tela.texto(dc, direita, linhaDeBaixo, Tela.MONO_PEQ, Cores.TINTA_APAGADA, tempo,
             Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
         var largura = direita - Tela.largura(dc, tempo, Tela.MONO_PEQ) - Tela.s(dc, 10) - texto;
-        Tela.texto(dc, texto, linhaDeBaixo, Tela.MONO_PEQ, Cores.suave(cor),
+        Tela.texto(dc, texto, linhaDeBaixo, Tela.MONO_PEQ, Situacao.corTexto(situacao),
             Tela.cortar(dc, Palavras.tileMaiusculo(s), Tela.MONO_PEQ, largura), esquerda);
     }
 
