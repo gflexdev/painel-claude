@@ -21,15 +21,15 @@ function comTrecho(texto, trecho) {
 }
 
 function linhaDaSessao(item) {
-  const { sessao, trechos, estado } = item;
-  const cor = estado.situacao ? SITUACOES[estado.situacao] : null;
+  const { sessao, trechos, palavra } = item;
+  const cor = palavra.situacao ? SITUACOES[palavra.situacao] : null;
   const ponto = el('span', 'comando-ponto');
   ponto.style.setProperty('--c', cor ? cor.cor : SITUACOES.parada.cor);
-  if (estado.situacao === 'esperando') ponto.dataset.aceso = '';
+  if (palavra.situacao === 'esperando') ponto.dataset.aceso = '';
   if (!cor) ponto.dataset.apagado = '';
   const nome = comTrecho(sessao.name, trechos.nome);
   if (sessao.project) nome.append(el('span', 'comando-projeto', ' · '), comTrecho(sessao.project, trechos.projeto));
-  const situacao = el('span', 'comando-estado', estado.texto);
+  const situacao = el('span', 'comando-situacao', palavra.texto);
   if (cor) situacao.style.color = cor.corTexto;
   return [ponto, nome, situacao];
 }

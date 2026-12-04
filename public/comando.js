@@ -97,8 +97,8 @@ export function acoesDaSessao(sessao, features = {}) {
   ].filter(Boolean);
 }
 
-/** O texto à direita da Sessão: o pedido em aberto, "Arquivada" ou a Situação. `situacao` dá a cor (null: apagada). */
-function estadoDe(sessao) {
+/** A palavra à direita da Sessão: o pedido em aberto, "Arquivada" ou a Situação. `situacao` dá a cor (null: apagada). */
+function palavraNoComando(sessao) {
   if (sessao.archived) return { texto: 'Arquivada', situacao: null };
   const situacao = situacaoDe(sessao);
   const pedido = sessao.permission && pedidoDe(sessao.permission.kind).emAberto;
@@ -144,7 +144,7 @@ export function itensDoComando({ sessoes, busca, features = {}, visaoAtual, alvo
         rotulo: sessao.name,
         sessao,
         trechos,
-        estado: estadoDe(sessao),
+        palavra: palavraNoComando(sessao),
         acao: { tipo: 'abrir', sessaoId: sessao.id },
       })),
     },

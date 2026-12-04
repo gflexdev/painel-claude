@@ -62,15 +62,15 @@ export function etapasDaFamilia(members) {
       palavra: maiuscula(nome),
       emCurso: situacao === 'rodando',
     });
-    const agentes = sessao.subagents ?? [];
-    const doAgente = sessao.permission?.agentType
-      ? agentes.find((a) => a.type === sessao.permission.agentType && a.status === 'waiting')
-        ?? agentes.find((a) => a.type === sessao.permission.agentType)
+    const subagentes = sessao.subagents ?? [];
+    const doSubagente = sessao.permission?.agentType
+      ? subagentes.find((a) => a.type === sessao.permission.agentType && a.status === 'waiting')
+        ?? subagentes.find((a) => a.type === sessao.permission.agentType)
       : null;
-    if (sessao.permission && !doAgente) pedido(sessao, sessao.id, sessao.name);
+    if (sessao.permission && !doSubagente) pedido(sessao, sessao.id, sessao.name);
     filhasDe(sessao.id).forEach((filha) => daSessao(filha, sessao.id));
-    agentes.forEach((agente) => {
-      const id = `${sessao.id}/${agente.id}`;
+    subagentes.forEach((subagente) => {
+      const id = `${sessao.id}/${subagente.id}`;
       etapas.push({
         id,
         tipo: 'subagente',
@@ -78,13 +78,13 @@ export function etapasDaFamilia(members) {
         paiId: sessao.id,
         sessaoId: sessao.id,
         situacao: null,
-        nome: agente.type,
-        agora: [agente.description, agente.detail].filter(Boolean).join(' · '),
+        nome: subagente.type,
+        agora: [subagente.description, subagente.detail].filter(Boolean).join(' · '),
         // Subagente não tem Situação: a palavra é a atividade dele.
-        palavra: agente.status === 'waiting' ? 'Esperando você' : maiuscula(ACTIVITY_WORD[agente.activity] ?? 'trabalhando'),
-        emCurso: agente.status === 'working',
+        palavra: subagente.status === 'waiting' ? 'Esperando você' : maiuscula(ACTIVITY_WORD[subagente.activity] ?? 'trabalhando'),
+        emCurso: subagente.status === 'working',
       });
-      if (agente === doAgente) pedido(sessao, id, `◇ ${agente.type}`);
+      if (subagente === doSubagente) pedido(sessao, id, `◇ ${subagente.type}`);
     });
   };
   daSessao(members[0].session, null);

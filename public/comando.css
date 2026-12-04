@@ -112,7 +112,7 @@
 .comando-ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .comando-ponto[data-aceso] { box-shadow: 0 0 10px var(--c); }
 .comando-ponto[data-apagado] { opacity: 0.55; }
-.comando-estado { flex: none; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); white-space: nowrap; }
+.comando-situacao { flex: none; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); white-space: nowrap; }
 
 .comando-icone { flex: none; width: 20px; text-align: center; color: var(--cb-tinta-suave); }
 .comando-icone[data-tom='permitir'] { color: var(--cb-parada); }
