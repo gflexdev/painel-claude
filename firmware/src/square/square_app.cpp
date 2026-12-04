@@ -132,20 +132,21 @@ void SquareApp::buildTopbar(lv_obj_t* screen) {
 }
 
 void SquareApp::buildLinkScreen(lv_obj_t* screen) {
-  // Tela de estado: o Clawd dormindo quando o Mac some (ou de olhos de X com token recusado).
+  // Tela de estado do sem conexão (quadro Display do canvas): o Clawd cinza de 6 px por célula, o título, o texto
+  // em 340 px e, embaixo, a dica do que fazer.
   linkScreen_ = box(screen);
   lv_obj_set_size(linkScreen_, kSize, kSize);
   paintSky(linkScreen_, 0x121430, 0x0A0B1A);
   lv_obj_add_flag(linkScreen_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_flex_flow(linkScreen_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(linkScreen_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(linkScreen_, 14, 0);
-  lv_obj_set_style_pad_hor(linkScreen_, 36, 0);
+  lv_obj_set_style_pad_row(linkScreen_, 16, 0);
+  lv_obj_set_style_pad_hor(linkScreen_, (kSize - 340) / 2, 0);
   ClawdView::Estilo sono;
   sono.unidade = 6;
   linkClawd_.create(linkScreen_, sono);
   linkTitle_ = label(linkScreen_, &font_disp_24, color::kInk);
-  linkText_ = label(linkScreen_, &font_mono_14, color::kInkDim);
+  linkText_ = label(linkScreen_, &font_disp_15, color::kInkDim);
   linkHint_ = label(linkScreen_, &font_mono_12, color::kInkFaint);
   for (lv_obj_t* l : {linkTitle_, linkText_, linkHint_}) {
     lv_obj_set_width(l, lv_pct(100));
@@ -384,10 +385,9 @@ void SquareApp::renderLinkScreen() {
     show(linkScreen_, false);
     return;
   }
-  // O Clawd cinza (encerrada): dorme quando falta rede ou Mac, olhos em x com a credencial recusada.
-  // As três famílias de sem conexão do canvas ficam para o #63.
+  // O Clawd cinza (encerrada) da família: dorme na rede e no Mac, olhos em X na credencial.
   linkClawd_.setSituacao(Situacao::Encerrada);
-  linkClawd_.setPose(link_ == Link::Unauthorized || link_ == Link::Denied ? Pose::Treme : Pose::Dorme);
+  linkClawd_.setPose(poseDoSemConexao(screen.familia));
   setText(linkTitle_, screen.title);
   setText(linkText_, screen.text);
   setText(linkHint_, screen.hint);

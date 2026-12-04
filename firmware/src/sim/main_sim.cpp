@@ -2,6 +2,7 @@
 // SDL de 480×480, como a Guition. Configuração por variáveis de ambiente:
 //   PAINEL_HOST (127.0.0.1)  PAINEL_PORT (7777)  PAINEL_TOKEN (senão lê ~/.config/painel-claude/config.json)
 //   PAINEL_TZ_OFFSET_MIN (-180)  PAINEL_SIM_CMDS (arquivo de comandos: tap/swipe/shot/wait/quit)
+//   PAINEL_SIM_SEM_WIFI (nome da rede: finge que o Wi-Fi não conecta, como o checkWifi da placa)
 #include <ArduinoJson.h>
 #include <lvgl.h>
 
@@ -62,6 +63,8 @@ int main() {
   options.tzOffsetMin = tz;
   painel::square::SquareApp app(client, options);
   app.build(lv_screen_active());
+  const std::string semWifi = env("PAINEL_SIM_SEM_WIFI", "");
+  if (!semWifi.empty()) app.setNetworkNote("Conectando ao Wi-Fi " + semWifi + "…");
   app.wrapTouch(mouse);
   app.wrapTouch(painel::sim::finger());
 

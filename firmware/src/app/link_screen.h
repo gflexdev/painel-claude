@@ -1,11 +1,12 @@
-// O que a tela de estado diz quando não dá para mostrar as sessões: Wi-Fi, Mac sem resposta ou
-// token recusado. Igual em todas as telas; cada uma desenha do seu jeito.
+// O que a tela de estado diz quando não dá para mostrar as sessões, nas três famílias do sem conexão: a rede do
+// aparelho (sem Wi-Fi), o Mac (sem resposta) e a credencial (token ou Chave do Access recusados).
 #pragma once
 
 #include <cstdint>
 #include <string>
 
 #include "app/client.h"
+#include "app/situacao.h"
 
 namespace painel {
 
@@ -24,12 +25,24 @@ struct LinkState {
 
 struct LinkScreen {
   enum class Tone { None, Warn, Bad };
+  /**
+   * As três famílias do sem conexão (docs/redesign/plano.md; as mesmas de relogio/source/model/Erros.mc): a rede do
+   * aparelho (sem Wi-Fi), o Mac (sem resposta, fora do ar ou respondendo mal) e a credencial (token ou Chave do
+   * Access recusados, que só voltam gravando de novo). Nenhuma = não mostra a tela de estado.
+   */
+  enum class Familia { Nenhuma, Rede, Mac, Credencial };
   Tone tone = Tone::None;  // None = não mostra a tela de estado
+  Familia familia = Familia::Nenhuma;
   std::string title;
   std::string text;
   std::string hint;
 };
 
 LinkScreen describeLink(const LinkState& st);
+/**
+ * A pose do Clawd cinza da tela de estado: dorme (com zzz) na rede e no Mac, que voltam sozinhos; olhos em X na
+ * credencial, que só volta gravando de novo.
+ */
+Pose poseDoSemConexao(LinkScreen::Familia familia);
 
 }  // namespace painel
