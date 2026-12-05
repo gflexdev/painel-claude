@@ -131,3 +131,20 @@
   --cb-rapido: 150ms;
   --cb-normal: 300ms;
 }
+
+/* Mapa (quadro Web-Mapa): céu, poeira, órbitas, pílulas dos projetos, barra de controle e cartão de pedido. */
+:root {
+  --cb-mapa-ceu: radial-gradient(45% 50% at 50% 50%, #1E2250 0%, #0E1024 55%, #080917 100%);
+  --cb-mapa-poeira: #C9C6F5;
+  --cb-mapa-orbita-dentro: rgba(201, 198, 245, 0.07);
+  --cb-mapa-orbita-fora: rgba(201, 198, 245, 0.1);
+  --cb-mapa-pilula-fundo: rgba(14, 16, 36, 0.72);
+  --cb-mapa-pilula-borda: rgba(233, 230, 255, 0.14);
+  --cb-mapa-barra-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.04));
+  --cb-raio-botao-mapa: 12px;
+  --cb-mapa-pedido-fundo: linear-gradient(160deg, rgba(255, 107, 122, 0.2), rgba(20, 18, 44, 0.85));
+  --cb-mapa-pedido-borda: rgba(255, 107, 122, 0.5);
+  --cb-mapa-pedido-texto: #E4E2F8;
+  --cb-mapa-negar-borda: rgba(255, 107, 122, 0.7);
+  --cb-mapa-permitir-tinta: #08251A;
+}

@@ -6,13 +6,13 @@ import { OLHOS, PECAS } from './clawd-estrelas.js';
 
 /** Teto de pontos do núcleo: o canvas precisa ficar leve no celular com muitas sessões. */
 export const MAX_PONTOS = 600;
-/** Lado de uma célula do Clawd (22 × 15 células), em px do mapa. */
-export const CELULA_DO_NUCLEO = 9;
+/** Lado de uma célula do Clawd (22 × 15 células), em px do mapa: 242 × 165 px, como no quadro Web-Mapa. */
+export const CELULA_DO_NUCLEO = 11;
 const CELULA = CELULA_DO_NUCLEO;
 /** Grãos de poeira em cada célula do corpo. */
 const GRAOS_POR_CELULA = 2;
 /** Halo: pontos soltos num anel em volta do Clawd, entre estes raios (px do mapa); achatado na vertical. */
-const HALO = Object.freeze({ pontos: 60, de: 104, ate: 146, achatado: 0.9 });
+const HALO = Object.freeze({ pontos: 60, de: 120, ate: 175, achatado: 0.9 });
 /** Laranja da marca (--cb-marca): um quarto da poeira do Clawd; o resto vem das Sessões. */
 export const COR_MARCA = '#F0844C';
 const PARTE_DA_MARCA = 0.25;
@@ -21,8 +21,8 @@ export const COR_POEIRA = '#C8C6E4';
 /** O meio do Clawd na grade (22 × 15), que fica no centro do mapa. */
 const MEIO = Object.freeze({ x: 11, y: 7.5 });
 
-/** Gerador pseudoaleatório (Park-Miller): o mesmo núcleo a cada desenho, sem pontos pulando de lugar. */
-function sorteio(semente) {
+/** Gerador pseudoaleatório (Park-Miller): o mesmo núcleo (e o mesmo céu) a cada desenho, sem pontos pulando de lugar. */
+export function sorteio(semente) {
   let estado = semente % 2147483647 || 1;
   return () => {
     estado = (estado * 16807) % 2147483647;
@@ -57,8 +57,8 @@ function faixasDeCor(sessoes) {
 const corNaFaixa = (faixas, u) => (faixas.find(([ate]) => u < ate) ?? faixas[faixas.length - 1])[1];
 
 /**
- * Os pontos do núcleo, em px do mapa com o centro em (0, 0). Cada ponto: `x`, `y`, raio `r`, `cor`, e o
- * cintilar (`fase` de 0 a 1 e `periodo` em ms).
+ * Os pontos do núcleo, em px do mapa com o centro em (0, 0). Cada ponto: `x`, `y`, raio `r` (grãos de 2 a 3 px de
+ * diâmetro no Clawd, de 1 a 2 no halo), `cor`, e o cintilar (`fase` de 0 a 1 e `periodo` em ms).
  * @param {object[]} sessoes as Sessões que o Mapa mostra
  * @param {{ semente?: number }} [opcoes]
  */
@@ -84,7 +84,7 @@ export function pontosDoNucleo(sessoes, { semente = 11 } = {}) {
     pontos.push({
       x: Math.cos(angulo) * raio,
       y: Math.sin(angulo) * raio * HALO.achatado,
-      r: sorte() < 0.3 ? 1 : 0.6,
+      r: sorte() < 0.3 ? 1 : 0.5,
       cor: COR_POEIRA,
       fase: sorte(),
       periodo: 3000 + sorte() * 3000,
