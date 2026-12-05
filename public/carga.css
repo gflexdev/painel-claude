@@ -408,7 +408,7 @@
   /* As outras Máquinas: nome e o resumo curto ("Normal: proc. 0,6×, disco 212 GB"). */
   .carga-linha { grid-template-columns: 14px minmax(0, 1fr) 16px; gap: var(--cb-esp-3); padding: 14px; background: var(--cb-fosco-fundo); }
   .carga-linha .carga-linha-stat { display: none; }
-  .carga-linha .carga-linha-nome { grid-column: auto; }
+  .carga-linha:not(:has(.carga-linha-stat)) .carga-linha-nome { grid-column: auto; }
   .carga-linha-sub { font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
   .carga-linha[data-nivel='sem-leitura'] .carga-linha-sub { color: var(--cb-tinta-dim); }
 }
