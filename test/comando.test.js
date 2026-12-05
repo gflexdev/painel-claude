@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  acoesDaSessao, buscarSessoes, ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando,
+  acoesDaSessao, atalhoDoPainel, buscarSessoes, diaNoComando, ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando,
 } from '../public/comando.js';
 
 const sessao = (id, extra = {}) => ({ id, name: id, project: 'loja', status: 'idle', ...extra });
@@ -155,4 +155,52 @@ test('teclado no quadro: setas escolhem e dão a volta, Enter age, ⌘↵ faz a 
   assert.equal(teclaDoComando({ key: 'a' }, { indice: 1, total: 3 }), null);
   // Enter numa busca sem nada para escolher não faz nada.
   assert.equal(teclaDoComando({ key: 'Enter' }, { indice: -1, total: 0 }), null);
+});
+
+// Sábado, 5 de dezembro de 2026, 15:00 na hora local.
+const AGORA = new Date(2026, 11, 5, 15, 0).getTime();
+
+test('dia na linha da Sessão: nada se é de hoje; ontem, o dia da semana até 6 dias, e depois a data', () => {
+  assert.equal(diaNoComando(new Date(2026, 11, 5, 0, 10).getTime(), AGORA), '');
+  assert.equal(diaNoComando(new Date(2026, 11, 4, 23, 50).getTime(), AGORA), 'ontem');
+  assert.equal(diaNoComando(new Date(2026, 11, 2, 9, 0).getTime(), AGORA), 'quarta-feira');
+  assert.equal(diaNoComando(new Date(2026, 10, 29, 9, 0).getTime(), AGORA), 'domingo');
+  assert.equal(diaNoComando(new Date(2026, 10, 20, 9, 0).getTime(), AGORA), '20/11');
+  // Sem hora (Sessão sem evento) ou no futuro (relógio adiantado): nada.
+  assert.equal(diaNoComando(undefined, AGORA), '');
+  assert.equal(diaNoComando(AGORA + 3_600_000, AGORA), '');
+});
+
+test('montagem: a Sessão de outro dia diz o dia depois do nome, como no quadro ("Deploy da API, ontem")', () => {
+  const sessoes = [
+    sessao('site', { name: 'Deploy do site', status: 'working', lastEventAt: AGORA - 60_000 }),
+    sessao('api', { name: 'Deploy da API', archived: true, lastEventAt: new Date(2026, 11, 4, 18, 0).getTime() }),
+  ];
+  const { grupos } = itensDoComando({ sessoes, busca: 'depl', visaoAtual: 'quadros', agora: AGORA });
+  assert.deepEqual(grupos[0].itens.map((i) => [i.rotulo, i.quando]), [['Deploy do site', ''], ['Deploy da API', 'ontem']]);
+});
+
+test('montagem: o "Ir para" mostra a tecla de cada visão (G e a letra) e N na Nova sessão; a filha não tem tecla', () => {
+  const { grupos } = itensDoComando({ sessoes: QUADRO, busca: 'depl', features: { launch: true }, visaoAtual: 'quadros' });
+  assert.deepEqual(grupos[2].itens.map((i) => [i.rotulo, i.tecla]), [
+    ['Agora', 'G A'], ['Mapa', 'G M'], ['Famílias', 'G F'], ['Nova sessão', 'N'],
+  ]);
+  assert.equal(grupos[1].itens.find((i) => i.rotulo === 'Nova sessão filha').tecla, undefined);
+});
+
+test('atalhos fora do comando: G e a letra trocam a visão, N abre a Nova sessão; com ⌘, Ctrl ou Alt não', () => {
+  assert.deepEqual(atalhoDoPainel({ key: 'g' }, { depoisDoG: false }), { tipo: 'g' });
+  assert.deepEqual(atalhoDoPainel({ key: 'm' }, { depoisDoG: true }), { tipo: 'visao', visao: 'mapa' });
+  assert.deepEqual(atalhoDoPainel({ key: 'Q' }, { depoisDoG: true }), { tipo: 'visao', visao: 'quadros' });
+  assert.deepEqual(atalhoDoPainel({ key: 'a' }, { depoisDoG: true }), { tipo: 'visao', visao: 'agora' });
+  assert.deepEqual(atalhoDoPainel({ key: 'f' }, { depoisDoG: true }), { tipo: 'visao', visao: 'familias' });
+  // A letra da visão sozinha não faz nada (ninguém troca de tela digitando "m").
+  assert.equal(atalhoDoPainel({ key: 'm' }, { depoisDoG: false }), null);
+  assert.equal(atalhoDoPainel({ key: 'x' }, { depoisDoG: true }), null);
+  assert.deepEqual(atalhoDoPainel({ key: 'n' }, { depoisDoG: false }), { tipo: 'nova' });
+  assert.deepEqual(atalhoDoPainel({ key: 'N', shiftKey: true }, { depoisDoG: false }), { tipo: 'nova' });
+  assert.equal(atalhoDoPainel({ key: 'n', metaKey: true }, { depoisDoG: false }), null);
+  assert.equal(atalhoDoPainel({ key: 'm', ctrlKey: true }, { depoisDoG: true }), null);
+  assert.equal(atalhoDoPainel({ key: 'g', altKey: true }, { depoisDoG: false }), null);
+  assert.equal(atalhoDoPainel({ key: 'n', repeat: true }, { depoisDoG: false }), null);
 });

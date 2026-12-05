@@ -8,7 +8,7 @@ export const CHAVES = Object.freeze([
   {
     key: 'closeRemove',
     titulo: 'Fechar e apagar sessões',
-    dica: 'Só as de segundo plano (abertas pelo painel ou com claude --bg). Apagar remove a worktree e pede um segundo toque.',
+    dica: 'Só as de segundo plano. Apagar remove a worktree e pede um segundo toque.',
   },
   {
     key: 'machines',
@@ -17,13 +17,15 @@ export const CHAVES = Object.freeze([
   },
 ].map(Object.freeze));
 
+// No Mac a janela é a do quadro "Web · Comando": as chaves e os Avisos deste aparelho numa lista só, sem título
+// de seção (por isso os títulos vazios), o aviso do link logo depois, e então Parear e Sobre.
 const NO_MAC = Object.freeze({
   titulo: 'Ajustes',
-  subtitulo: 'Valem para todas as Telas. Desligado, o botão some delas.',
+  subtitulo: 'Valem para este Mac. Desligado, o botão some das Telas.',
   chavesMudam: true,
-  blocos: Object.freeze(['chaves', 'parear', 'aparelho', 'sobre']),
-  tituloDasChaves: 'Chaves',
-  tituloDoAparelho: 'Este aparelho',
+  blocos: Object.freeze(['chaves', 'aparelho', 'aviso', 'parear', 'sobre']),
+  tituloDasChaves: '',
+  tituloDoAparelho: '',
   notaDasChaves: '',
 });
 
@@ -31,7 +33,7 @@ const FORA_DO_MAC = Object.freeze({
   titulo: 'Este aparelho',
   subtitulo: 'Os Avisos valem só para este aparelho.',
   chavesMudam: false,
-  blocos: Object.freeze(['aparelho', 'chaves', 'sobre']),
+  blocos: Object.freeze(['aparelho', 'chaves', 'aviso', 'sobre']),
   tituloDasChaves: 'Ajustes do Mac',
   tituloDoAparelho: 'Avisos',
   notaDasChaves: 'Só mudam no painel aberto no próprio Mac.',

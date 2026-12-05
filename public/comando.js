@@ -109,17 +109,42 @@ function palavraNoComando(sessao) {
 /** Ícones de texto das visões no "Ir para" (o desenho do menu fica no menu.js). */
 const ICONE_DA_VISAO = Object.freeze({ quadros: '▦', agora: '≡', mapa: '○', familias: '⑂' });
 
+/** Fora do comando, G e esta letra levam à visão (o "Ir para" mostra "G M"); N abre a Nova sessão. */
+const LETRA_DA_VISAO = Object.freeze({ quadros: 'q', agora: 'a', mapa: 'm', familias: 'f' });
+const VISAO_DA_LETRA = Object.freeze(Object.fromEntries(Object.entries(LETRA_DA_VISAO).map(([visao, letra]) => [letra, visao])));
+const TECLA_DA_NOVA = 'n';
+const teclaDaVisao = (visao) => (LETRA_DA_VISAO[visao] ? `G ${LETRA_DA_VISAO[visao].toUpperCase()}` : undefined);
+
 /** As outras visões e, com a chave "abrir sessões", Nova sessão. Busca que acerta o nome de algum filtra o grupo. */
 function irPara(busca, features, visaoAtual) {
   const itens = [
     ...VISOES.filter((v) => v.id !== visaoAtual).map((v) => ({
-      id: `visao:${v.id}`, rotulo: v.nome, icone: ICONE_DA_VISAO[v.id] ?? '○', acao: { tipo: 'visao', visao: v.id },
+      id: `visao:${v.id}`, rotulo: v.nome, icone: ICONE_DA_VISAO[v.id] ?? '○', tecla: teclaDaVisao(v.id), acao: { tipo: 'visao', visao: v.id },
     })),
-    features.launch === true && { id: 'nova', rotulo: 'Nova sessão', icone: '+', acao: { tipo: 'nova' } },
+    features.launch === true && {
+      id: 'nova', rotulo: 'Nova sessão', icone: '+', tecla: TECLA_DA_NOVA.toUpperCase(), acao: { tipo: 'nova' },
+    },
   ].filter(Boolean);
   const procurada = dobrar(String(busca ?? '').trim()).dobrado;
   const achados = procurada ? itens.filter((item) => dobrar(item.rotulo).dobrado.includes(procurada)) : [];
   return achados.length ? achados : itens;
+}
+
+const DIA_DA_SEMANA = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
+const DIA_MES = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
+const DIA_MS = 86_400_000;
+const meiaNoite = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+
+/**
+ * O dia da última notícia da Sessão, para a linha do comando ("Deploy da API, ontem"): '' se é de hoje (ou sem hora),
+ * 'ontem', o dia da semana até 6 dias atrás e, antes disso, a data ("20/11").
+ */
+export function diaNoComando(ms, agora) {
+  if (!Number.isFinite(ms)) return '';
+  const dias = Math.round((meiaNoite(agora) - meiaNoite(ms)) / DIA_MS);
+  if (dias <= 0) return '';
+  if (dias === 1) return 'ontem';
+  return dias < 7 ? DIA_DA_SEMANA.format(new Date(ms)) : DIA_MES.format(new Date(ms));
 }
 
 /** Quantas Sessões o quadro lista de uma vez. */
@@ -127,12 +152,13 @@ export const SESSOES_NO_COMANDO = 6;
 
 /**
  * Tudo o que o comando mostra para a busca: Sessões, ações da Sessão escolhida e "Ir para".
- * @param {{ sessoes: object[], busca: string, features?: object, visaoAtual: string, alvoId?: string | null }} entrada
+ * @param {{ sessoes: object[], busca: string, features?: object, visaoAtual: string, alvoId?: string | null, agora?: number }} entrada
  *   alvoId: a Sessão cujas ações aparecem (a apontada por último); sem ela (ou fora da busca), a primeira achada.
+ *   agora: para dizer o dia das Sessões de outro dia.
  * @returns {{ grupos: { id: string, titulo: string, itens: object[] }[], itens: object[], semSessao: boolean }}
  *   `itens` é a lista plana, na ordem dos grupos, que as setas percorrem.
  */
-export function itensDoComando({ sessoes, busca, features = {}, visaoAtual, alvoId = null }) {
+export function itensDoComando({ sessoes, busca, features = {}, visaoAtual, alvoId = null, agora = Date.now() }) {
   const achadas = buscarSessoes(sessoes, busca, { limite: SESSOES_NO_COMANDO });
   const alvo = achadas.find((r) => r.sessao.id === alvoId)?.sessao ?? achadas[0]?.sessao ?? null;
   const grupos = [
@@ -144,6 +170,7 @@ export function itensDoComando({ sessoes, busca, features = {}, visaoAtual, alvo
         rotulo: sessao.name,
         sessao,
         trechos,
+        quando: diaNoComando(sessao.lastEventAt, agora),
         palavra: palavraNoComando(sessao),
         acao: { tipo: 'abrir', sessaoId: sessao.id },
       })),
@@ -167,6 +194,20 @@ const comMod = (evento, mac) => (mac ? evento.metaKey === true : evento.ctrlKey 
 /** ⌘K (Ctrl+K fora do Mac) abre e fecha o comando. */
 export function ehAtalhoDoComando(evento, mac) {
   return String(evento.key).toLowerCase() === 'k' && comMod(evento, mac) && !evento.shiftKey && !evento.altKey;
+}
+
+/**
+ * Atalho do painel fora do comando (o comando-janela.js ignora quando há campo com foco ou janela modal aberta).
+ * @param {{ key: string, metaKey?: boolean, ctrlKey?: boolean, altKey?: boolean, repeat?: boolean }} evento
+ * @param {{ depoisDoG: boolean }} estado depoisDoG: a tecla anterior foi o G, há pouco
+ * @returns {{ tipo: 'g' } | { tipo: 'visao', visao: string } | { tipo: 'nova' } | null}
+ */
+export function atalhoDoPainel(evento, { depoisDoG }) {
+  if (evento.metaKey || evento.ctrlKey || evento.altKey || evento.repeat) return null;
+  const letra = String(evento.key).toLowerCase();
+  if (depoisDoG && VISAO_DA_LETRA[letra]) return { tipo: 'visao', visao: VISAO_DA_LETRA[letra] };
+  if (letra === 'g') return { tipo: 'g' };
+  return letra === TECLA_DA_NOVA ? { tipo: 'nova' } : null;
 }
 
 /**
