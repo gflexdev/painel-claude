@@ -18,19 +18,12 @@ export const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(
 export function elapsed(since, now) {
   const seconds = Math.max(0, Math.round((now - since) / 1000));
   if (seconds < 10) return 'agora';
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return `${seconds} s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 48) return `${hours} h ${String(minutes % 60).padStart(2, '0')}`;
   return `${Math.floor(hours / 24)} d`;
-}
-
-/** 84213 → "84k"; 1250000 → "1,3M". */
-export function tokens(count) {
-  if (!Number.isFinite(count)) return '';
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace('.', ',')}M`;
-  return `${Math.round(count / 1000)}k`;
 }
 
 /**

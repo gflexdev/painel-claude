@@ -85,7 +85,7 @@ test('vigiada, agendada, arquivada, segundo plano e de onde veio viram marcas ao
 test('a cabeça do pedido diz o que o Claude quer e há quanto tempo espera', () => {
   const pedido = { kind: 'permission', toolName: 'Bash', tool: 'Bash: Publicar o site em produção', createdAt: AGORA - 32_000 };
   assert.deepEqual(cabecaDoPedido(pedido, AGORA), {
-    rotulo: 'Quer rodar um comando, esperando há 32s',
+    rotulo: 'Quer rodar um comando, esperando há 32 s',
     titulo: 'Publicar o site em produção',
   });
   assert.equal(cabecaDoPedido({ ...pedido, createdAt: AGORA - 3_000 }, AGORA).rotulo, 'Quer rodar um comando, pediu agora');

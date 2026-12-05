@@ -131,3 +131,18 @@
   --cb-rapido: 150ms;
   --cb-normal: 300ms;
 }
+
+/* ---------- Casca e Quadros (quadro "Web · Quadros") ---------- */
+:root {
+  /* Rótulo das pílulas do topo e do medidor. */
+  --cb-tinta-clara: #D6D4EE;
+  /* Número escuro sobre a pílula coral da fila Esperando você. */
+  --cb-tinta-sobre-esperando: #1A0E14;
+  /* Ponto de cada projeto nos Quadros (groups.js#corDoProjeto escolhe pelo nome). */
+  --cb-projeto-1: var(--cb-marca);
+  --cb-projeto-2: var(--cb-terminou);
+  --cb-projeto-3: var(--cb-parada);
+  --cb-projeto-4: var(--cb-erro);
+  --cb-projeto-5: var(--cb-rodando);
+  --cb-projeto-6: var(--cb-tinta-suave);
+}

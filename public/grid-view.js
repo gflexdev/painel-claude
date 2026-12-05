@@ -3,7 +3,7 @@
 // valem por aparelho.
 import { groupFamilies } from './families.js';
 import { createFamilyBlock } from './family-view.js';
-import { groupItems, pinnedFirst, spanOf } from './groups.js';
+import { groupItems, pinnedFirst } from './groups.js';
 import { createBoard } from './boards.js';
 import { readList, writePref } from './prefs.js';
 
@@ -21,16 +21,15 @@ function place(parent, nodes) {
 }
 
 /**
- * @param {{ grid: HTMLElement, ruler: HTMLElement, tiles: object, onChange: () => void }} options
+ * @param {{ grid: HTMLElement, tiles: object, onChange: () => void }} options
  * `tiles` vem de createTiles; `onChange` pede um desenho novo (ex.: abriu uma família).
  */
-export function createGridView({ grid, ruler, tiles, onChange }) {
+export function createGridView({ grid, tiles, onChange }) {
   let openFamilies = new Set(readList(OPEN_FAMILIES_KEY));
   let collapsed = new Set(readList(COLLAPSED_KEY));
   let pinned = readList(PINNED_KEY);
   const families = new Map();
   const boards = new Map();
-  let shownColumns = 0;
 
   const saveSet = (key, set) => writePref(key, [...set].slice(-MAX_KEPT));
   const toggleIn = (set, id, on) => {
@@ -64,19 +63,13 @@ export function createGridView({ grid, ruler, tiles, onChange }) {
     },
   };
 
-  /** Colunas que cabem agora: conta as trilhas de uma grade vazia (a régua), que o CSS decide. */
-  function gridColumns() {
-    const tracks = getComputedStyle(ruler).gridTemplateColumns.split(' ').filter((t) => t.endsWith('px'));
-    return Math.max(1, tracks.length);
-  }
-
   /** Cada item da grade vira um nó: quadrado solto, quadrado de família fechada ou bloco da família aberta. */
   function buildItems(sessions, seen) {
     return groupFamilies(sessions).map((item) => {
       if (item.kind === 'single') {
         const tile = tiles.tileFor(item.session, seen);
         tiles.setMode(tile, item.session, 'single');
-        return { node: tile.button, session: item.session, sessions: [item.session], wide: false };
+        return { node: tile.button, session: item.session, sessions: [item.session], familia: false, wide: false };
       }
       const [root, ...children] = item.members;
       const all = item.members.map((m) => m.session);
@@ -84,7 +77,7 @@ export function createGridView({ grid, ruler, tiles, onChange }) {
         const tile = tiles.tileFor(root.session, seen);
         tiles.setMode(tile, root.session, 'closed', item.members);
         children.forEach(({ session }) => tiles.tileFor(session, seen).button.remove());
-        return { node: tile.button, session: root.session, sessions: all, wide: false };
+        return { node: tile.button, session: root.session, sessions: all, familia: true, wide: false };
       }
       const block = families.get(item.id) ?? createFamilyBlock(() => closeFamily(item.id));
       families.set(item.id, block);
@@ -97,25 +90,21 @@ export function createGridView({ grid, ruler, tiles, onChange }) {
         tiles.setMode(tile, session, 'member');
         return tile.button;
       }));
-      return { node: block.section, session: root.session, sessions: all, wide: true, familyId: item.id };
+      return { node: block.section, session: root.session, sessions: all, familia: true, wide: true, familyId: item.id };
     });
   }
 
   function renderBoards(items) {
     const groups = pinnedFirst(groupItems(items), pinned);
-    const columns = gridColumns();
-    shownColumns = columns;
     const keys = new Set(groups.map((group) => group.key));
     [...boards.keys()].filter((key) => !keys.has(key)).forEach((key) => boards.delete(key));
     place(grid, groups.map((group) => {
       const board = boards.get(group.key) ?? createBoard(group.key, handlers);
       boards.set(group.key, board);
       const isCollapsed = collapsed.has(group.key);
-      const isPinned = pinned.includes(group.key);
-      // Fixado ou com família aberta ocupa a linha toda; recolhido, uma coluna; senão, o que os quadrados pedem.
-      const wide = isPinned || (!isCollapsed && group.items.some((item) => item.wide));
-      const span = wide ? columns : isCollapsed ? 1 : spanOf(group.items.length, columns);
-      board.update(group, { collapsed: isCollapsed, pinned: isPinned, span });
+      // Com uma família aberta, o quadro ocupa a linha toda: o bloco dela precisa de largura.
+      const wide = !isCollapsed && group.items.some((item) => item.wide);
+      board.update(group, { collapsed: isCollapsed, pinned: pinned.includes(group.key), wide });
       place(board.body, isCollapsed ? [] : group.items.map((item) => item.node));
       return board.section;
     }));
@@ -137,7 +126,5 @@ export function createGridView({ grid, ruler, tiles, onChange }) {
       renderBoards(items);
       tiles.prune(seen);
     },
-    /** A janela mudou de largura: os quadros precisam de outra largura se o número de colunas mudou. */
-    needsResize: () => gridColumns() !== shownColumns,
   };
 }

@@ -1,115 +1,126 @@
-/* ---------- barra do topo: modos de ver e botões ---------- */
-.top-btn {
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--tile);
-  color: var(--ink-dim);
-  font: 12px/1 var(--font-mono);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.top-btn[hidden] { display: none; }
-.top-btn.square { width: 36px; padding: 0; font-size: 16px; }
-.top-btn.launch { border-color: #343a4a; background: var(--tile-hi); color: var(--ink); font: 700 18px/1 var(--font-display); }
-.top-btn:hover { border-color: var(--ink-faint); color: var(--ink); }
-.top-btn:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
-.top-btn .short { display: none; }
-#scheduled-button[aria-pressed='true'] { color: #d6d3cc; }
-#scheduled-button[aria-pressed='false'] { color: var(--ink-faint); text-decoration: line-through; }
-.scheduled-mark { color: var(--unseen); }
-.watched-mark { color: var(--question); }
+/*
+ * Quadros por projeto (quadro "Web · Quadros"): os quadros em duas colunas (uma quando não cabem 440 px cada),
+ * alinhados pelo alto; dentro, os cartões das Sessões (style.css) em colunas de pelo menos 190 px.
+ * Só tokens de tokens.css; a cor do ponto vem de --cb-projeto-N (data-cor, groups.js#corDoProjeto).
+ */
 
-/* ---------- quadros por projeto ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--cb-esp-5);
+  align-items: start;
+}
 .grid[hidden] { display: none; }
-.grid-ruler { height: 0; visibility: hidden; overflow: hidden; }
-.grid[data-grouped] { grid-auto-flow: row dense; align-items: stretch; }
+
 .group {
-  grid-column: span var(--span, 1);
+  --projeto: var(--cb-projeto-1);
+  position: relative;
   display: flex;
   flex-direction: column;
+  gap: var(--cb-esp-4);
   min-width: 0;
-  padding: 0 0 4px;
-  border: 1px solid var(--line);
-  border-radius: calc(var(--radius-tile) + 4px);
-  background: #12141a;
+  padding: var(--cb-esp-5);
+  border: 1px solid rgba(233, 230, 255, 0.12);
+  border-radius: var(--cb-raio-xg);
+  background: linear-gradient(165deg, rgba(233, 230, 255, 0.07), rgba(233, 230, 255, 0.015));
+  font-family: var(--cb-fonte-texto);
 }
-/* Algo lá dentro espera você: a borda fica avermelhada. */
-.group[data-waiting] { border-color: #4a2630; }
-.group[data-pinned]:not([data-waiting]) { border-color: color-mix(in srgb, var(--working) 35%, var(--line)); }
-.group[data-collapsed] { padding-bottom: 0; }
-.group-bar { display: flex; align-items: center; }
+/* Com uma família aberta, o quadro ocupa a linha toda. */
+.group[data-wide] { grid-column: 1 / -1; }
+/* Algo lá dentro espera você: a borda fica coral. */
+.group[data-waiting] { border-color: color-mix(in srgb, var(--cb-esperando) 30%, transparent); }
+.group[data-cor='2'] { --projeto: var(--cb-projeto-2); }
+.group[data-cor='3'] { --projeto: var(--cb-projeto-3); }
+.group[data-cor='4'] { --projeto: var(--cb-projeto-4); }
+.group[data-cor='5'] { --projeto: var(--cb-projeto-5); }
+.group[data-cor='6'] { --projeto: var(--cb-projeto-6); }
+
+/* Cabeçalho numa linha: ponto, nome, máquina e "2 sessões"; os contadores à direita; o pino no fim. */
+.group-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2) var(--cb-esp-3); min-width: 0; }
+/* Sem espaço, os contadores descem para a linha de baixo (à direita) antes de cortar o nome ou o total. */
+.group-titulo { display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; font: inherit; }
 .group-head {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  flex: 1;
+  align-items: center;
+  gap: var(--cb-esp-3);
   min-width: 0;
-  gap: 5px;
-  padding: 12px 14px;
+  padding: 0;
   border: 0;
+  border-radius: var(--cb-raio-p);
   background: none;
-  color: inherit;
-  font: inherit;
+  color: var(--cb-tinta-forte);
+  font: 600 18px / 1.25 var(--cb-fonte-texto);
   text-align: left;
   cursor: pointer;
 }
-.group-head:focus-visible { outline: 2px solid var(--unseen); outline-offset: -2px; border-radius: inherit; }
+.group-head:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 4px; }
+.group-ponto { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--projeto); }
+.group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A seta de recolher só aparece ao passar o ponteiro, com foco ou com o quadro recolhido. */
 .group-chevron {
   flex: none;
   width: 7px;
   height: 7px;
   margin: 0 2px 3px;
-  border-right: 2px solid var(--ink-dim);
-  border-bottom: 2px solid var(--ink-dim);
+  border-right: 2px solid var(--cb-tinta-apagada);
+  border-bottom: 2px solid var(--cb-tinta-apagada);
+  opacity: 0;
   transform: rotate(45deg);
-  transition: transform 160ms var(--ease-out);
+  transition: transform var(--cb-rapido) var(--cb-ease-saida), opacity var(--cb-rapido) ease;
 }
-.group[data-collapsed] .group-chevron { transform: rotate(-45deg); margin-bottom: 0; }
-.group-line { display: flex; align-items: center; gap: 8px 10px; min-width: 0; height: 20px; white-space: nowrap; overflow: hidden; }
-.group-meta { height: 16px; padding-left: 15px; }
-.group-name { margin: 0; min-width: 0; font: 700 16px/1.2 var(--font-display); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.group-head .machine {
-  padding: 0 5px; border: 1px solid currentColor; border-radius: 4px;
-  font-size: 10px; font-weight: 600; color: var(--ink-dim);
-}
-.group-head .machine[hidden], .group-scheduled[hidden], .group-bars[hidden] { display: none; }
-.group-total, .group-scheduled { font-size: 11px; color: var(--ink-faint); white-space: nowrap; }
-.group-bars { gap: 4px; }
-.group-bars .strip-bar { width: 12px; height: 6px; border-radius: 3px; }
-.group-counts { display: flex; flex: none; gap: 10px; margin-left: auto; font-size: 11px; font-weight: 600; }
-/* Sem espaço, quem encolhe é o "N sessões"; os contadores ficam inteiros. */
-.group-meta .group-total, .group-meta .group-scheduled { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.group-count { color: var(--c, var(--ink-faint)); white-space: nowrap; }
-.group-count[data-status='waiting'] { --c: var(--waiting); }
-.group-count[data-status='error'] { --c: var(--error); }
-.group-count[data-status='unseen'] { --c: var(--unseen); }
-.group-count[data-status='working'] { --c: var(--working); }
-.group-count[data-status='idle'] { --c: var(--ink-faint); font-weight: 400; }
-.group-pin {
+.group[data-collapsed] .group-chevron { margin-bottom: 0; transform: rotate(-45deg); }
+.group-total { flex: none; min-width: 0; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-bar .machine {
   flex: none;
-  width: 30px;
-  height: 30px;
-  margin-right: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--tile);
-  color: var(--ink-faint);
-  font-size: 13px;
-  cursor: pointer;
+  padding: 1px 6px;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: 6px;
+  font-size: var(--cb-letra-p);
+  color: var(--cb-tinta-suave);
 }
-.group-pin:hover { border-color: var(--ink-faint); color: var(--ink-dim); }
-.group-pin[aria-pressed='true'] { color: var(--working); }
-.group-pin:focus-visible { outline: 2px solid var(--unseen); outline-offset: 1px; }
-.group .group-grid {
-  grid-template-columns: repeat(var(--span, 1), minmax(0, 1fr));
-  gap: 14px;
-  padding: 0 14px 10px;
+.group-bar .machine[hidden], .group-bars[hidden] { display: none; }
+/* Recolhido: uma barrinha por Sessão, na cor da Situação. */
+.group-bars { display: flex; gap: var(--cb-esp-1); }
+.group-barra { width: 12px; height: 6px; border-radius: 3px; background: var(--sit); }
+.group-counts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-1) var(--cb-esp-3); margin-left: auto; }
+.group-count { font-size: var(--cb-letra); color: var(--sit-texto); white-space: nowrap; }
+/* O pino não ocupa lugar no cabeçalho: é uma aba sobre a borda do quadro, à direita (à vista quando fixado). */
+.group-pin {
+  position: absolute;
+  top: -13px;
+  right: var(--cb-esp-5);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-p);
+  background: var(--cb-ceu);
+  color: var(--cb-tinta-apagada);
+  font-size: var(--cb-letra);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--cb-rapido) ease;
+}
+.group-pin:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-suave); }
+.group-pin[aria-pressed='true'] { color: var(--cb-rodando); }
+.group-pin:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.group-bar:is(:hover, :focus-within) :is(.group-chevron, .group-pin),
+.group[data-collapsed] .group-chevron,
+.group[data-pinned] .group-pin { opacity: 1; }
+/* Toque (sem ponteiro que passa por cima): seta e pino sempre à vista. */
+@media (hover: none) {
+  .group-chevron, .group-pin { opacity: 1; }
+}
+
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: var(--cb-esp-3);
 }
 .group-grid[hidden] { display: none; }
-/* Quadrados todos da mesma altura, na grade e nos quadros; a família desconta as cartas de trás. */
-:root { --tile-h: 176px; }
-.grid > .tile, .group-grid > .tile { height: var(--tile-h); min-height: 0; }
-.grid > .tile[data-family], .group-grid > .tile[data-family] { height: calc(var(--tile-h) - 12px); }
-.family-open .tile { height: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .group-chevron, .group-pin { transition: none; }
+}

@@ -1,24 +1,21 @@
-// Barra do topo: "⏱ N" para mostrar ou esconder as sessões de tarefas agendadas, "arquivadas N" com a lista para
-// desarquivar e a Nova sessão (só com o ajuste ligado). Agendadas vale por aparelho. A troca de visão saiu para o
-// menu de vidro (menu.js, navegacao.js); os contadores são do app.js (contadores.js).
+// Barra do topo: a Nova sessão (só com o ajuste ligado) e a janela das arquivadas, com a lista para desarquivar.
+// Na tela larga a janela abre pela fila Arquivadas do menu (filas-menu.js); no celular, sem o menu, pelo botão
+// "arq. N" do topo. A troca de visão é do menu (menu.js, navegacao.js); os contadores, do app.js (contadores.js).
+// O antigo "⏱ N" (esconder as agendadas) virou a fila Agendadas.
 import { rotaDaSessao } from './acoes.js';
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { el } from './format.js';
-import { readPref, writePref } from './prefs.js';
 
-const SCHEDULED_KEY = 'painel-claude-mostrar-agendadas';
 const $ = (id) => document.getElementById(id);
 
 /**
- * @param {{ api: object, onChange: () => void, openDetail: (id: string) => void, onLaunch: () => void }} options
+ * @param {{ api: object, openDetail: (id: string) => void, onLaunch: () => void }} options
  */
-export function createTopbar({ api, onChange, openDetail, onLaunch }) {
-  const scheduledButton = $('scheduled-button');
+export function createTopbar({ api, openDetail, onLaunch }) {
   const archivedButton = $('archived-button');
   const launchButton = $('launch-button');
   const archivedDialog = $('archived');
   const archivedList = $('archived-list');
-  let showScheduled = readPref(SCHEDULED_KEY, true) !== false;
   let latest = { sessions: [] };
 
   function renderArchived() {
@@ -49,29 +46,19 @@ export function createTopbar({ api, onChange, openDetail, onLaunch }) {
     if (!archived.length) archivedList.append(el('li', 'muted', 'nenhuma sessão arquivada'));
   }
 
-  scheduledButton.addEventListener('click', () => {
-    showScheduled = !showScheduled;
-    writePref(SCHEDULED_KEY, showScheduled);
-    onChange();
-  });
-  archivedButton.addEventListener('click', () => {
+  function abrirArquivadas() {
     renderArchived();
     if (!archivedDialog.open) archivedDialog.showModal();
-  });
+  }
+  archivedButton.addEventListener('click', abrirArquivadas);
   archivedDialog.addEventListener('click', (event) => { if (event.target === archivedDialog) archivedDialog.close(); });
   launchButton.addEventListener('click', onLaunch);
 
   return {
-    showScheduled: () => showScheduled,
-    /** Novo snapshot: contadores dos botões e o "+" conforme o ajuste. */
+    abrirArquivadas,
+    /** Novo snapshot: o "arq. N" do celular e a Nova sessão conforme o ajuste. */
     update(snapshot) {
       latest = snapshot;
-      const scheduled = snapshot.sessions.filter((s) => s.scheduled).length;
-      scheduledButton.hidden = scheduled === 0;
-      scheduledButton.textContent = `⏱ ${scheduled}`;
-      scheduledButton.setAttribute('aria-pressed', String(showScheduled));
-      scheduledButton.setAttribute('aria-label', `${scheduled} ${scheduled === 1 ? 'sessão' : 'sessões'} de tarefa agendada: ${showScheduled ? 'mostrando (toque para esconder)' : 'escondidas (toque para mostrar)'}`);
-      scheduledButton.title = showScheduled ? 'Esconder as sessões de tarefas agendadas' : 'Mostrar as sessões de tarefas agendadas';
       const archived = snapshot.sessions.filter((s) => s.archived).length;
       archivedButton.hidden = archived === 0;
       // No celular a palavra encurta para "arq." (mobile.css esconde a longa).

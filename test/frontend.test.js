@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { elapsed, maiuscula, placeOf, sessionFromHash, tokens } from '../public/format.js';
+import { elapsed, maiuscula, placeOf, sessionFromHash } from '../public/format.js';
 
 test('elapsed: agora, segundos, minutos, horas e dias', () => {
   const now = 10_000_000;
   assert.equal(elapsed(now - 3_000, now), 'agora');
-  assert.equal(elapsed(now - 42_000, now), '42s');
+  assert.equal(elapsed(now - 42_000, now), '42 s', 'segundos com espaço, como "2 min"');
   assert.equal(elapsed(now - 14 * 60_000, now), '14 min');
   assert.equal(elapsed(now - 125 * 60_000, now), '2 h 05');
   assert.equal(elapsed(now - 3 * 24 * 3600_000, now), '3 d');
@@ -15,12 +15,6 @@ test('maiuscula: só a primeira letra sobe; texto vazio fica vazio', () => {
   assert.equal(maiuscula('esperando você'), 'Esperando você');
   assert.equal(maiuscula('ética'), 'Ética');
   assert.equal(maiuscula(''), '');
-});
-
-test('tokens: k e M', () => {
-  assert.equal(tokens(84_213), '84k');
-  assert.equal(tokens(1_250_000), '1,3M');
-  assert.equal(tokens(undefined), '');
 });
 
 test('sessionFromHash: lê #sessao=<id> do link do widget e recusa o resto', () => {

@@ -8,6 +8,8 @@ import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
 import { createAgora } from './agora-view.js';
 import { visibleSessions } from './groups.js';
+import { contarFilas, naFila, vazioDaFila } from './filas.js';
+import { createFilas } from './filas-menu.js';
 import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
 import { createCarga } from './carga.js';
@@ -18,7 +20,7 @@ import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
 import { createLinhaFamilia } from './linha-familia-view.js';
 import { createFamiliaFolha } from './familia-folha.js';
-import { elapsed, pintarSituacao, sessionFromHash } from './format.js';
+import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
@@ -34,7 +36,6 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   grid: $('grid'),
   agora: $('agora'),
-  ruler: $('grid-ruler'),
   orbit: $('orbit'),
   empty: $('empty'),
   link: $('link'),
@@ -52,6 +53,8 @@ const ui = {
 let token = readToken();
 let snapshot = { sessions: [], features: {} };
 let shown = [];
+/** As Sessões visíveis antes da fila ligada: os contadores do topo e o título contam todas, não só as da fila. */
+let visiveis = [];
 let clockOffset = 0;
 let lastContactAt = null;
 /** Desde quando o SSE não fala com o Mac (null com ele falando) e quando o painel tenta de novo: o palco sem conexão. */
@@ -106,7 +109,7 @@ const tiles = createTiles({
     else openSession(tile.id);
   },
 });
-const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChange: () => render() });
+const gridView = createGridView({ grid: ui.grid, tiles, onChange: () => render() });
 /** Celular (#58): a família abre numa folha de baixo, com a Agora à vista em cima. */
 const familiaFolha = createFamiliaFolha({ onOpen: openSession });
 const agora = createAgora({
@@ -138,15 +141,18 @@ const barra = createBarra({
   aoAparelho: () => abrirAjustes(),
 });
 // A janela estreitou até virar celular: os Quadros não estão na barra, então a Agora entra (sem mudar a guardada).
+// Nos dois sentidos desenha de novo: a fila ligada no menu só filtra fora do celular.
 celular.addEventListener('change', () => {
-  if (!celular.matches) return;
-  const visao = visaoNoCelular(menu.atual());
-  if (visao === menu.atual()) return;
-  menu.marcar(visao);
-  barra.marcar(visao);
+  const visao = celular.matches ? visaoNoCelular(menu.atual()) : menu.atual();
+  if (visao !== menu.atual()) {
+    menu.marcar(visao);
+    barra.marcar(visao);
+  }
   render();
 });
-const topbar = createTopbar({ api, onChange: () => render(), openDetail: openSession, onLaunch: () => launcher.open() });
+const topbar = createTopbar({ api, openDetail: openSession, onLaunch: () => launcher.open() });
+/** Filas do menu: Esperando você, Vigiadas e Agendadas filtram a visão aberta; Arquivadas abre a lista. */
+const filas = createFilas({ lista: $('menu-filas'), aoMudar: () => render(), aoArquivadas: () => topbar.abrirArquivadas() });
 /** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
 const comando = createComando({
   api,
@@ -208,7 +214,10 @@ const TELAS = {
 };
 
 function render() {
-  shown = visibleSessions(snapshot.sessions, { showScheduled: topbar.showScheduled() });
+  // No celular o menu (e as Filas) não aparece: nenhuma fila filtra o que se vê lá.
+  visiveis = visibleSessions(snapshot.sessions);
+  shown = naFila(visiveis, celular.matches ? null : filas.atual());
+  filas.atualizar(contarFilas(snapshot.sessions));
   const visao = menu.atual();
   const tela = TELAS[telaDaVisao(visao)];
   const asking = !ui.tokenForm.hidden;
@@ -239,13 +248,18 @@ function renderPalco() {
   const estado = estadoDoPalco({
     ...contexto, pedindoToken: !ui.tokenForm.hidden, accessLogin, sessoes: shown.length,
   });
-  palco.mostrar(estado, estado ? textoDoPalco(estado, contexto) : undefined);
+  // Fila ligada e vazia: o palco diz o que é a fila ("Ninguém espera você."), não "Nenhuma sessão aberta".
+  const daFila = estado === 'vazio' && !celular.matches ? vazioDaFila(filas.atual()) : null;
+  palco.mostrar(estado, estado ? daFila ?? textoDoPalco(estado, contexto) : undefined);
 }
 
-/** Contadores do topo: um por Situação (contadores.js), contados sobre as mesmas sessões que a visão mostra. */
+/**
+ * Contadores do topo: um por Situação (contadores.js), contados sobre as Sessões visíveis. Uma fila ligada no menu
+ * filtra a visão, não o pulso do topo: com "Vigiadas" ligada, quem espera você continua contado lá em cima.
+ */
 const counterNodes = new Map();
 function renderCounters() {
-  const contadores = contadoresDoTopo(shown);
+  const contadores = contadoresDoTopo(visiveis);
   contadores.forEach(({ situacao, n, rotulo, cor, corTexto, visivel }) => {
     if (!counterNodes.has(situacao)) {
       const item = document.createElement('li');
@@ -301,12 +315,7 @@ function renderFooter() {
 function tick() {
   renderFooter();
   renderUso(ui.uso, snapshot.usage, serverNow());
-  shown.forEach((session) => {
-    const tile = tiles.get(session.id);
-    if (!tile) return;
-    tile.time.textContent = elapsed(session.since, serverNow());
-    if (session.stale) tile.detail.textContent = `sem sinal há ${elapsed(session.lastEventAt, serverNow())}`;
-  });
+  tiles.atualizarTempos();
   agora.atualizarTempos();
   renderOffline();
   renderPalco();
@@ -426,11 +435,6 @@ const medirTopo = () => {
 const observaTopo = new ResizeObserver(medirTopo);
 observaTopo.observe(topbarEl);
 observaTopo.observe(document.documentElement);
-
-/** Cabem mais (ou menos) colunas: os quadros precisam de outra largura. */
-new ResizeObserver(() => {
-  if (telaDaVisao(menu.atual()) === 'quadros' && gridView.needsResize()) render();
-}).observe(ui.ruler);
 
 window.addEventListener('hashchange', openFromHash);
 setInterval(tick, TICK_MS);

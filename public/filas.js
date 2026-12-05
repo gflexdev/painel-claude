@@ -1,0 +1,70 @@
+// Filas do menu (quadro "Web · Quadros"): Esperando você, Vigiadas, Agendadas e Arquivadas, com quantas Sessões
+// cada uma tem. As três primeiras filtram a visão aberta; Arquivadas abre a lista das arquivadas. Puro, sem DOM:
+// filas-menu.js desenha e o app.js aplica o filtro.
+import { situacaoDe } from './aparencia.js';
+
+/**
+ * As filas, na ordem do menu.
+ * - tipo 'filtro': tocar mostra só as Sessões dela na visão aberta (tocar de novo volta a mostrar todas);
+ * - tipo 'lista': tocar abre a janela das arquivadas, sem filtrar.
+ * - acesa: o número vem aceso (coral) quando não é zero.
+ */
+export const FILAS = Object.freeze([
+  Object.freeze({ id: 'esperando', nome: 'Esperando você', tipo: 'filtro', acesa: true }),
+  Object.freeze({ id: 'vigiadas', nome: 'Vigiadas', tipo: 'filtro', acesa: false }),
+  Object.freeze({ id: 'agendadas', nome: 'Agendadas', tipo: 'filtro', acesa: false }),
+  Object.freeze({ id: 'arquivadas', nome: 'Arquivadas', tipo: 'lista', acesa: false }),
+]);
+
+/** Quem está em cada fila. Arquivada só conta em Arquivadas (some das visões), menos quando espera você. */
+const NA_FILA = Object.freeze({
+  esperando: (s) => situacaoDe(s) === 'esperando',
+  vigiadas: (s) => s.watched === true && !s.archived,
+  agendadas: (s) => s.scheduled === true && !s.archived,
+  arquivadas: (s) => s.archived === true,
+});
+
+/**
+ * Quantas Sessões há em cada fila.
+ * @param {object[]} sessoes todas as do snapshot (com as arquivadas)
+ * @returns {Record<string, number>}
+ */
+export function contarFilas(sessoes) {
+  return Object.fromEntries(FILAS.map(({ id }) => [id, sessoes.filter(NA_FILA[id]).length]));
+}
+
+/**
+ * As Sessões que a visão mostra com a fila ligada; sem fila (ou com uma que não filtra), todas.
+ * @param {object[]} sessoes as que a visão mostraria
+ * @param {string | null} fila
+ */
+export function naFila(sessoes, fila) {
+  const filtro = FILAS.find((f) => f.id === fila && f.tipo === 'filtro');
+  return filtro ? sessoes.filter(NA_FILA[filtro.id]) : sessoes;
+}
+
+/**
+ * A fila ligada depois de um toque: tocar numa fila liga ela; tocar na que já está ligada desliga; Arquivadas
+ * (que só abre a lista) não muda nada.
+ * @param {string | null} atual
+ * @param {string} tocada
+ */
+export function filaDepoisDoToque(atual, tocada) {
+  const fila = FILAS.find((f) => f.id === tocada);
+  if (!fila || fila.tipo !== 'filtro') return atual;
+  return atual === tocada ? null : tocada;
+}
+
+/** O palco de uma fila vazia (quadro "Textos", Vazios): o que é o lugar e por que está vazio. */
+const VAZIOS = Object.freeze({
+  esperando: Object.freeze({ titulo: 'Ninguém espera você.', texto: 'Os pedidos aparecem aqui na hora.', acao: null }),
+  vigiadas: Object.freeze({
+    titulo: 'Nenhuma sessão vigiada.', texto: 'Vigie uma para ser avisado quando ela terminar.', acao: null,
+  }),
+  agendadas: Object.freeze({
+    titulo: 'Nenhuma sessão agendada.', texto: 'As tarefas agendadas do app do Claude aparecem aqui quando rodam.', acao: null,
+  }),
+});
+
+/** O texto do palco quando a fila ligada está vazia; null sem fila (vale o vazio de sempre). */
+export const vazioDaFila = (fila) => VAZIOS[fila] ?? null;

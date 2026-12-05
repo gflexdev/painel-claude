@@ -37,7 +37,7 @@
 </head>
 <body>
   <div class="casca">
-    <!-- Menu de vidro (#47): marca, visões com a gota, cartão de uso (#55) e o rodapé com a conexão e a hora. -->
+    <!-- Menu de vidro (#47): marca, busca, visões com a gota, filas, cartão de uso (#55) e o rodapé com a conexão e a hora. -->
     <nav class="menu" aria-label="Principal">
       <svg class="menu-filtros" width="0" height="0" aria-hidden="true" focusable="false">
         <!-- "goo": funde a gota com o rastro dela enquanto escorre. -->
@@ -54,7 +54,7 @@
       <!-- Comando ⌘K (#52): abre a busca de sessões e ações (comando-janela.js). -->
       <button id="comando-botao" class="menu-busca" type="button" aria-haspopup="dialog" aria-controls="comando" title="Buscar sessão ou comando">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <span class="menu-busca-texto">Buscar</span><kbd id="comando-botao-tecla" class="menu-busca-tecla" aria-hidden="true">⌘K</kbd>
+        <span class="menu-busca-texto">Buscar ou agir</span><kbd id="comando-botao-tecla" class="menu-busca-tecla" aria-hidden="true">⌘K</kbd>
       </button>
       <div class="menu-secao">
         <span id="menu-rotulo" class="menu-rotulo">Ver como</span>
@@ -63,6 +63,11 @@
           <div id="menu-liquido" class="menu-liquido" aria-hidden="true"><span class="menu-rastro"></span><span class="menu-gota"></span></div>
           <ul id="menu-visoes" class="menu-lista" aria-labelledby="menu-rotulo"></ul>
         </div>
+      </div>
+      <!-- Filas: Esperando você, Vigiadas e Agendadas filtram a visão aberta; Arquivadas abre a lista (filas-menu.js). -->
+      <div class="menu-secao menu-filas">
+        <span id="filas-rotulo" class="menu-rotulo">Filas</span>
+        <ul id="menu-filas" class="menu-lista filas-lista" aria-labelledby="filas-rotulo"></ul>
       </div>
       <!-- #55: cartão "Uso do plano" (uso-cartao.js); some enquanto o servidor não tem nenhum uso. -->
       <section id="menu-uso" class="menu-uso uso" aria-labelledby="uso-titulo" hidden></section>
@@ -85,8 +90,8 @@
         <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
         <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
         <span class="topo-espaco"></span>
-        <button id="scheduled-button" class="top-btn" type="button" aria-pressed="true" hidden></button>
-        <button id="archived-button" class="top-btn" type="button" title="Sessões arquivadas no painel" hidden></button>
+        <!-- Celular: sem o menu (e as Filas), as arquivadas abrem por aqui; na tela larga ele fica escondido. -->
+        <button id="archived-button" class="top-btn" type="button" title="Sessões arquivadas no painel" aria-haspopup="dialog" hidden></button>
         <div class="topo-carga">
           <button id="carga-button" class="carga-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="carga" hidden>
             <span class="carga-bars" aria-hidden="true"></span><span class="carga-text" hidden></span>
@@ -105,7 +110,6 @@
 
       <main>
         <section id="orbit" class="orbit" aria-label="Mapa das sessões" hidden></section>
-        <div id="grid-ruler" class="grid grid-ruler" aria-hidden="true"></div>
         <section id="grid" class="grid" aria-live="polite" aria-label="Sessões"></section>
         <section id="agora" class="agora" aria-label="Sessões por urgência" hidden></section>
         <section id="familias" class="linha-familia" aria-label="Famílias" hidden></section>

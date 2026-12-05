@@ -1,33 +1,56 @@
 // Quadros por projeto (proposta 4): agrupa os itens da grade (sessões soltas e famílias) por projeto e máquina,
-// conta as situações de cada quadro, calcula a largura e põe os fixados primeiro. Puro, para os testes e para
-// outras telas usarem.
+// conta as Situações de cada quadro, escolhe a cor do projeto e põe os fixados primeiro. Puro, para os testes e
+// para outras telas usarem.
+import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe } from './aparencia.js';
+
 const NO_PROJECT = 'sem projeto';
 
 export const groupKeyOf = (session) => `${session.machine ?? ''}\u0000${session.project || ''}`;
 
-/** Quantas sessões estão em cada situação (as mesmas dos contadores do topo). */
-export function countsOf(sessions) {
-  const count = (predicate) => sessions.filter(predicate).length;
-  return {
-    waiting: count((s) => s.status === 'waiting'),
-    error: count((s) => s.status === 'error'),
-    unseen: count((s) => s.status === 'idle' && s.unseen),
-    working: count((s) => s.status === 'working'),
-    idle: count((s) => s.status === 'idle' && !s.unseen),
-  };
+/** As palavras do contador do quadro por Situação (singular, plural): as dos contadores do topo, mais curtas. */
+const PALAVRAS_DO_QUADRO = Object.freeze({
+  esperando: ['esperando', 'esperando'],
+  erro: ['com erro', 'com erro'],
+  terminou: ['para ver', 'para ver'],
+  rodando: ['rodando', 'rodando'],
+  parada: ['parada', 'paradas'],
+});
+
+/**
+ * Contadores do quadro, na ordem de urgência e só os que não são zero: "1 esperando", "1 para ver", "2 rodando"…
+ * Contam pela Situação (aparencia.js), a mesma conta dos contadores do topo e da cor de cada Clawd.
+ * @returns {{ situacao: string, n: number, texto: string, corTexto: string }[]}
+ */
+export function contagensDoQuadro(sessions) {
+  const por = new Map();
+  sessions.forEach((s) => por.set(situacaoDe(s), (por.get(situacaoDe(s)) ?? 0) + 1));
+  return ORDEM_DE_URGENCIA.filter((situacao) => PALAVRAS_DO_QUADRO[situacao] && por.get(situacao))
+    .map((situacao) => {
+      const n = por.get(situacao);
+      const [um, varios] = PALAVRAS_DO_QUADRO[situacao];
+      return { situacao, n, texto: `${n} ${n === 1 ? um : varios}`, corTexto: SITUACOES[situacao].corTexto };
+    });
 }
 
-/** Rótulos dos contadores do quadro, só os que não são zero: "1 esperando", "2 rodando", "1 para ver"… */
-export function countLabels(counts) {
-  const words = [
-    ['waiting', 'esperando', 'esperando'],
-    ['error', 'com erro', 'com erro'],
-    ['unseen', 'para ver', 'para ver'],
-    ['working', 'rodando', 'rodando'],
-    ['idle', 'parada', 'paradas'],
-  ];
-  return words.filter(([status]) => counts[status] > 0)
-    .map(([status, one, many]) => ({ status, text: `${counts[status]} ${counts[status] === 1 ? one : many}` }));
+const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+/** Ao lado do nome do quadro: "2 sessões"; com família, "1 família, 3 sessões" (a família é um cartão só). */
+export function totalDoQuadro({ familias = 0, sessoes = 0 }) {
+  const total = contar(sessoes, 'sessão', 'sessões');
+  return familias ? `${contar(familias, 'família', 'famílias')}, ${total}` : total;
+}
+
+/** Quantas cores de projeto há em tokens.css (--cb-projeto-1 a 6). */
+export const CORES_DE_PROJETO = 6;
+
+/**
+ * A cor do ponto do quadro (1 a 6): a mesma para o mesmo projeto em toda Tela e em todo aparelho, pelo nome.
+ * @param {string} nome o projeto
+ */
+export function corDoProjeto(nome) {
+  let soma = 0;
+  for (const letra of String(nome ?? '')) soma = (soma * 31 + letra.codePointAt(0)) % 9973;
+  return (soma % CORES_DE_PROJETO) + 1;
 }
 
 /**
@@ -42,17 +65,7 @@ export function groupItems(items) {
       ?? { key, label: item.session.project || NO_PROJECT, machine: item.session.machine ?? '', items: [], sessions: [] };
     groups.set(key, { ...group, items: [...group.items, item], sessions: [...group.sessions, ...item.sessions] });
   });
-  return [...groups.values()].map((group) => ({ ...group, counts: countsOf(group.sessions) }));
-}
-
-/**
- * Quantas colunas da grade o quadro ocupa: o mínimo de linhas que cabe na tela e, com essas linhas, a menor
- * largura. 9 sessões em 7 colunas viram 5 de largura (2 linhas), e sobra lugar ao lado.
- */
-export function spanOf(count, columns) {
-  const cols = Math.max(1, columns);
-  const rows = Math.ceil(Math.max(1, count) / cols);
-  return Math.min(cols, Math.ceil(Math.max(1, count) / rows));
+  return [...groups.values()].map((group) => ({ ...group, contagens: contagensDoQuadro(group.sessions) }));
 }
 
 /** Quadros fixados vão para o começo, na ordem em que foram fixados; os outros seguem na ordem de urgência. */
@@ -66,10 +79,7 @@ export function pinnedFirst(groups, pinned) {
     .map(({ group }) => group);
 }
 
-/**
- * O que aparece nos quadros, na grade e no mapa: arquivadas no painel ficam de fora, e as de tarefa agendada
- * também, se o aparelho escondeu. Quem espera você aparece sempre.
- */
-export function visibleSessions(sessions, { showScheduled = true } = {}) {
-  return sessions.filter((s) => s.status === 'waiting' || (!s.archived && (showScheduled || !s.scheduled)));
+/** O que aparece nas visões: as arquivadas no painel ficam de fora, menos quem espera você. */
+export function visibleSessions(sessions) {
+  return sessions.filter((s) => situacaoDe(s) === 'esperando' || !s.archived);
 }
