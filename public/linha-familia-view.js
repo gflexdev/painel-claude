@@ -1,19 +1,24 @@
-// Visão Famílias (quadro "Web · Família" do canvas): a família aberta em Linha, Árvore ou Lista.
+// Visão Famílias (quadros Web-Familia e Cel-Familia do canvas): a família aberta em Linha, Árvore ou Lista.
 // A lógica (etapas, lugares, fios, textos) é do linha-familia.js; aqui só se desenha. Família aberta e modo valem
-// por aparelho, e trocar de modo não troca de família.
-import { el, elapsed, pintarSituacao } from './format.js';
+// por aparelho, e trocar de modo não troca de família. No celular a família é sempre a Árvore.
+import { el, pintarSituacao } from './format.js';
 import { aparenciaDe, temClawd } from './aparencia.js';
 import { astroDe } from './clawd-estrelas.js';
 import { readPref, writePref } from './prefs.js';
 import {
-  MODOS, caminhoDoFio, colunasDaLinha, etapasDaFamilia, familiaAberta, familiasDoPainel, listaDaFamilia, lugarNaLinha,
-  modoGuardado, resumoDaFamilia,
+  MODOS, caminhoDoFio, colunasDaLinha, etapasDaArvore, etapasDaFamilia, familiaAberta, familiasDoPainel, listaDaFamilia,
+  lugaresDaLinha, modoGuardado, modoNaTela, resumoDaFamilia, tempoDaEtapa,
 } from './linha-familia.js';
 
 const MODO_KEY = 'painel-claude-familia-modo';
 const ABERTA_KEY = 'painel-claude-familia-aberta';
-/** Medidas da Linha em px: cartão, vão entre colunas, altura de cada linha (cartão + folga) e a faixa dos títulos. */
-const LINHA = Object.freeze({ largura: 220, vao: 84, altura: 164, cartao: 140, topo: 36 });
+/** O mesmo corte do celular.css: a barra de baixo no lugar do menu. */
+const CELULAR = '(max-width: 720px)';
+/**
+ * Medidas da Linha em px (quadro Web-Familia): vão entre colunas, altura de cada linha, onde o fio sai e chega
+ * (a 60 px do topo do cartão), a maior altura de um cartão e a faixa dos títulos das colunas.
+ */
+const LINHA = Object.freeze({ vao: 70, altura: 160, meio: 60, cartao: 150, topo: 36 });
 const SVG = 'http://www.w3.org/2000/svg';
 
 const svgEl = (tag, attrs = {}) => {
@@ -22,18 +27,20 @@ const svgEl = (tag, attrs = {}) => {
   return node;
 };
 
-/** A cor de cada etapa: a da Situação nas Sessões; Subagente e pedido usam as deles (CSS por data-tipo). */
+/** A cor de cada etapa: a da Situação nas Sessões; Subagente e pedido pelo tom (CSS por data-tipo e data-tom). */
 function pintar(node, etapa) {
   node.dataset.etapa = etapa.id;
   node.dataset.tipo = etapa.tipo;
+  node.dataset.tom = etapa.tom;
   if (etapa.situacao) {
     node.dataset.situacao = etapa.situacao;
     pintarSituacao(node, aparenciaDe(etapa.sessao));
   }
   node.toggleAttribute('data-em-curso', etapa.emCurso);
+  node.toggleAttribute('data-pedindo', Boolean(etapa.pedindo));
 }
 
-/** Rótulo com a marca do tipo: bolinha para Sessão e Você, losango para Subagente. */
+/** Rótulo com a marca do tipo: bolinha para Sessão e Você, quadradinho para Subagente. */
 const rotulo = (etapa) => {
   const node = el('span', 'lf-rotulo');
   node.append(el('span', 'lf-marca'), document.createTextNode(etapa.rotulo));
@@ -45,10 +52,11 @@ function botaoDaEtapa(etapa, onOpen) {
   const botao = el('button', 'lf-abrir');
   botao.type = 'button';
   botao.addEventListener('click', () => onOpen(etapa.sessaoId));
+  if (etapa.descricao) botao.title = etapa.descricao;
   return botao;
 }
 
-/** As etapas da família com a Sessão de cada etapa de Sessão, para o Clawd e o tempo. */
+/** As etapas da família com a Sessão de cada etapa de Sessão, para o Clawd. */
 export function etapasComSessao(members) {
   const sessaoDe = new Map(members.map((m) => [m.session.id, m.session]));
   const { etapas, fios } = etapasDaFamilia(members);
@@ -56,19 +64,27 @@ export function etapasComSessao(members) {
 }
 
 /**
- * Árvore: as etapas de cima para baixo, com recuo por nível e o fio descendo à esquerda; Sessão com o Clawd.
- * Também é o corpo da folha da família no celular (familia-folha.js).
+ * Árvore (quadro Cel-Familia): as etapas de cima para baixo, com recuo por nível e o fio descendo à esquerda;
+ * Sessão com o Clawd, Subagente com o losango, e o pedido em quem pede. Também é o corpo da folha da família.
  */
 export function arvoreDaFamilia(etapas, onOpen) {
   const lista = el('ol', 'lf-arvore');
-  lista.append(...etapas.map((etapa) => {
+  const daArvore = etapasDaArvore(etapas);
+  lista.append(...daArvore.map((etapa, i) => {
     const item = el('li', 'lf-no');
     item.style.setProperty('--recuo', String(etapa.coluna));
+    if (i < daArvore.length - 1) {
+      const fio = el('span', 'lf-no-fio');
+      fio.setAttribute('aria-hidden', 'true');
+      fio.toggleAttribute('data-vivo', etapa.emCurso);
+      item.append(fio);
+    }
     const botao = botaoDaEtapa(etapa, onOpen);
     pintar(botao, etapa);
     const icone = temClawd(etapa) ? astroDe(aparenciaDe(etapa.sessao)) : el('span', 'lf-icone');
     const textos = el('span', 'lf-no-textos');
-    textos.append(rotulo(etapa), el('strong', 'lf-nome', etapa.nome), el('span', 'lf-agora', etapa.agora));
+    textos.append(el('span', 'lf-rotulo', etapa.rotulo), el('strong', 'lf-nome', etapa.nome));
+    if (etapa.agora) textos.append(el('span', 'lf-agora', etapa.agora));
     botao.append(icone, textos, el('span', 'lf-palavra', etapa.palavra));
     item.append(botao);
     return item;
@@ -76,22 +92,21 @@ export function arvoreDaFamilia(etapas, onOpen) {
   return lista;
 }
 
-/** O tempo da Sessão da etapa ("2 min"); Subagente e pedido não têm. */
-const tempoDa = (etapa, agora) => (etapa.sessao?.since ? elapsed(etapa.sessao.since, agora) : '');
-
-/** Cartão da Linha: rótulo, nome, o que faz agora e a palavra da Situação (ou da atividade) com o tempo. */
+/** Cartão da Linha: rótulo, nome, o que faz agora e a palavra (Situação ou como o Subagente está) com o tempo. */
 function cartao(etapa, { onOpen, serverNow }) {
   const node = botaoDaEtapa(etapa, onOpen);
   node.classList.add('lf-cartao');
   pintar(node, etapa);
   const pe = el('span', 'lf-pe');
-  pe.append(el('span', 'lf-palavra', etapa.palavra), el('span', 'lf-tempo', tempoDa(etapa, serverNow())));
-  node.append(rotulo(etapa), el('strong', 'lf-nome', etapa.nome), el('span', 'lf-agora', etapa.agora), pe);
-  if (etapa.agora) node.title = etapa.agora;
+  pe.append(el('span', 'lf-palavra', etapa.palavra), el('span', 'lf-tempo', tempoDaEtapa(etapa.desde, serverNow())));
+  node.append(rotulo(etapa), el('strong', 'lf-nome', etapa.nome));
+  if (etapa.agora) node.append(el('span', 'lf-agora', etapa.agora));
+  node.append(pe);
+  if (!node.title && etapa.agora) node.title = etapa.agora;
   return node;
 }
 
-/** A legenda embaixo da Linha: as marcas de cada tipo e o traço de quem está rodando. */
+/** A legenda no pé da Linha: as marcas de cada tipo e o traço de quem está trabalhando. */
 function legendaDaLinha() {
   const legenda = el('ul', 'lf-legenda');
   legenda.setAttribute('aria-label', 'Legenda');
@@ -101,30 +116,29 @@ function legendaDaLinha() {
     item.prepend(el('span', 'lf-marca'));
     legenda.append(item);
   });
-  const vivo = el('li', 'lf-legenda-vivo', 'Rodando agora');
+  const vivo = el('li', 'lf-legenda-vivo', 'Trabalhando agora');
   vivo.prepend(el('span', 'lf-traco'));
   legenda.append(vivo);
   return legenda;
 }
 
-/** Linha: as etapas em colunas, ligadas por fios com ponta, com a legenda embaixo. */
+/** Linha: as etapas em colunas, ligadas por fios com ponta, com a legenda no pé. */
 function desenharLinha(etapas, fios, contexto) {
   const palco = el('div', 'lf-linha');
-  const colunas = colunasDaLinha(etapas);
-  const linhas = Math.max(...etapas.map((e) => e.linha)) + 1;
-  const largura = colunas.length * (LINHA.largura + LINHA.vao) - LINHA.vao;
-  const altura = LINHA.topo + (linhas - 1) * LINHA.altura + LINHA.cartao;
+  const lugares = lugaresDaLinha(etapas, LINHA);
+  const caixa = (etapa) => {
+    const { x, y, w } = lugares.get(etapa.id);
+    return { x, y: y + LINHA.topo, w, h: 2 * LINHA.meio };
+  };
+  const largura = Math.max(...etapas.map((e) => caixa(e).x + caixa(e).w));
+  const altura = Math.max(...etapas.map((e) => caixa(e).y)) + LINHA.cartao;
   palco.style.width = `${largura}px`;
   palco.style.height = `${altura}px`;
-  colunas.forEach((nome, coluna) => {
+  colunasDaLinha(etapas).forEach((nome, coluna) => {
     const cab = el('span', 'lf-coluna', nome);
-    cab.style.left = `${lugarNaLinha({ coluna, linha: 0 }, LINHA).x}px`;
+    cab.style.left = `${caixa(etapas.find((e) => e.coluna === coluna)).x}px`;
     palco.append(cab);
   });
-  const caixa = (etapa) => {
-    const { x, y } = lugarNaLinha(etapa, LINHA);
-    return { x, y: y + LINHA.topo, w: LINHA.largura, h: LINHA.cartao };
-  };
   const porId = new Map(etapas.map((e) => [e.id, e]));
   const svg = svgEl('svg', { class: 'lf-fios', width: largura, height: altura, viewBox: `0 0 ${largura} ${altura}`, 'aria-hidden': 'true' });
   const defs = svgEl('defs');
@@ -139,9 +153,10 @@ function desenharLinha(etapas, fios, contexto) {
   })));
   palco.append(svg, ...etapas.map((etapa) => {
     const node = cartao(etapa, contexto);
-    const { x, y } = caixa(etapa);
+    const { x, y, w } = caixa(etapa);
     node.style.left = `${x}px`;
     node.style.top = `${y}px`;
+    node.style.width = `${w}px`;
     return node;
   }));
   const rolagem = el('div', 'lf-rolagem');
@@ -163,7 +178,7 @@ function desenharLista(etapas, { onOpen, serverNow }) {
       el('span', 'lf-de', etapa.de ? `de ${etapa.de}` : ''),
       el('span', 'lf-agora', etapa.agora),
       el('span', 'lf-palavra', etapa.palavra),
-      el('span', 'lf-tempo', tempoDa(etapa, serverNow())),
+      el('span', 'lf-tempo', tempoDaEtapa(etapa.desde, serverNow())),
     );
     item.append(botao);
     return item;
@@ -178,10 +193,12 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
   let modo = modoGuardado(readPref(MODO_KEY, null));
   let guardada = readPref(ABERTA_KEY, null);
   let ultimas = [];
+  const celular = window.matchMedia(CELULAR);
 
   const cabeca = el('header', 'lf-cabeca');
   const escolha = el('nav', 'lf-escolha');
   escolha.setAttribute('aria-label', 'Famílias');
+  const secao = el('span', 'lf-secao');
   const titulo = el('h2', 'lf-titulo');
   const texto = el('p', 'lf-texto');
   const alerta = el('p', 'lf-alerta');
@@ -202,12 +219,14 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
   });
   modos.append(...botoesModo);
   const textos = el('div', 'lf-textos');
-  textos.append(escolha, titulo, texto);
+  textos.append(escolha, secao, titulo, texto);
   cabeca.append(textos, el('span', 'lf-espaco'), modos);
   const corpo = el('div', 'lf-corpo');
   const vazio = el('p', 'lf-vazio');
   vazio.append('Nenhuma família agora.', el('br'), el('small', '', 'Quando uma Sessão abrir outra no app do Claude, a família aparece aqui.'));
   raiz.append(cabeca, alerta, corpo, vazio);
+  // Virou celular (ou deixou de ser): a Árvore entra ou o modo guardado volta.
+  celular.addEventListener('change', () => { if (!raiz.hidden) render(ultimas); });
 
   function desenharEscolha(familias, aberta) {
     escolha.hidden = familias.length < 2;
@@ -231,8 +250,11 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
     const familias = familiasDoPainel(sessoes);
     const aberta = familiaAberta(familias, guardada);
     const familia = familias.find((f) => f.id === aberta);
-    raiz.dataset.modo = modo;
-    botoesModo.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
+    const noCelular = celular.matches;
+    const naTela = modoNaTela(modo, noCelular);
+    raiz.dataset.modo = naTela;
+    botoesModo.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === naTela)));
+    modos.hidden = noCelular;
     cabeca.hidden = !familia;
     // Sem Sessão nenhuma, quem fala é o vazio geral do painel.
     vazio.hidden = Boolean(familia) || sessoes.length === 0;
@@ -243,10 +265,13 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
       return;
     }
     const resumo = resumoDaFamilia(familia.members);
+    // Tela larga: a seção e a frase, e quem espera você está no cartão "Você". Celular: o tamanho e o aviso.
+    secao.textContent = resumo.secao;
+    secao.hidden = noCelular;
     titulo.textContent = resumo.titulo;
-    texto.textContent = resumo.texto;
+    texto.textContent = noCelular ? resumo.texto : resumo.frase;
     alerta.textContent = resumo.alerta;
-    alerta.hidden = !resumo.alerta;
+    alerta.hidden = !resumo.alerta || !noCelular;
     const { etapas: comSessao, fios } = etapasComSessao(familia.members);
     const contexto = { onOpen, serverNow };
     const DESENHOS = {
@@ -254,7 +279,7 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
       arvore: () => [arvoreDaFamilia(comSessao, onOpen)],
       lista: () => desenharLista(comSessao, contexto),
     };
-    corpo.replaceChildren(...DESENHOS[modo]());
+    corpo.replaceChildren(...DESENHOS[naTela]());
     if (focada) corpo.querySelector(`[data-etapa="${CSS.escape(focada)}"]`)?.focus();
   }
 

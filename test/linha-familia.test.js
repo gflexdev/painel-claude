@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groupFamilies } from '../public/families.js';
 import {
-  MODOS, caminhoDoFio, colunasDaLinha, etapasDaFamilia, lugarNaLinha, familiaAberta, familiasDoPainel, listaDaFamilia, modoGuardado, resumoDaFamilia,
+  MODOS, caminhoDoFio, colunasDaLinha, etapasDaArvore, etapasDaFamilia, familiaAberta, familiasDoPainel, listaDaFamilia,
+  lugaresDaLinha, modoGuardado, modoNaTela, oQuePede, resumoDaFamilia, tempoDaEtapa,
 } from '../public/linha-familia.js';
 
 const s = (id, extra = {}) => ({ id, name: id, status: 'idle', detail: '', ...extra });
@@ -48,28 +49,35 @@ test('etapas: pedido em aberto vira uma etapa "Você" logo depois de quem pede (
   ]);
   const pedido = etapas.find((e) => e.id === 'revisao/pedido');
   assert.equal(pedido.sessaoId, 'revisao');
-  assert.equal(pedido.nome, 'Permitir Bash');
-  assert.equal(pedido.agora, 'revisao pede: git push');
+  assert.equal(pedido.nome, 'Aprovar comando');
+  assert.equal(pedido.agora, 'revisao quer rodar: git push');
   assert.equal(pedido.palavra, 'Esperando você');
   const pergunta = etapas.find((e) => e.tipo === 'decisao' && e.sessaoId === 'testes');
   assert.equal(pergunta.nome, 'Responder pergunta');
-  assert.equal(pergunta.agora, '◇ test-runner pergunta');
+  assert.equal(pergunta.agora, '◇ test-runner tem uma pergunta');
 });
 
 test('etapas: o texto de cada uma (rótulo, nome, o que faz agora e a palavra da Situação ou da atividade)', () => {
   const { etapas } = etapasDaFamilia(membros([
-    s('pai', { name: 'Painel de agentes', status: 'working', detail: 'Juntando o que as filhas entregaram' }),
+    s('pai', { name: 'Painel de agentes', status: 'working', detail: 'juntando o que as filhas entregaram', since: 1000 }),
     s('f', {
       name: 'Filha: revisão', parentId: 'pai', status: 'idle', unseen: true, detail: 'pronto',
-      subagents: [agente('Explore', { description: 'Ler public/', detail: 'Read app.js', activity: 'read' }), agente('x', { activity: null })],
+      subagents: [
+        agente('Explore', { description: 'Ler public/', detail: 'Read app.js', activity: 'read' }),
+        agente('x', { description: 'Roda os testes', status: 'waiting' }),
+        agente('y', { status: 'done' }),
+      ],
     }),
   ]));
-  const [pai, filha, sub, semAtividade] = etapas;
-  assert.deepEqual([pai.rotulo, pai.nome, pai.agora, pai.palavra], ['Sessão principal', 'Painel de agentes', 'Juntando o que as filhas entregaram', 'Rodando']);
-  assert.deepEqual([filha.rotulo, filha.nome, filha.palavra, filha.situacao], ['Sessão filha', 'Filha: revisão', 'Terminou', 'terminou']);
-  assert.deepEqual([sub.rotulo, sub.nome, sub.agora, sub.palavra], ['Subagente', 'Explore', 'Ler public/ · Read app.js', 'Lendo']);
-  assert.equal(semAtividade.palavra, 'Trabalhando');
-  assert.equal(etapas.find((e) => e.tipo === 'subagente').rotulo, 'Subagente');
+  const [pai, filha, sub, esperando, parado] = etapas;
+  // O que faz agora vira frase, com maiúscula; o tempo começa no since da Sessão.
+  assert.deepEqual([pai.rotulo, pai.nome, pai.agora, pai.palavra, pai.desde],
+    ['Sessão principal', 'Painel de agentes', 'Juntando o que as filhas entregaram', 'Rodando', 1000]);
+  assert.deepEqual([filha.rotulo, filha.nome, filha.agora, filha.palavra, filha.situacao], ['Filha', 'Filha: revisão', 'Pronto', 'Terminou', 'terminou']);
+  // Subagente: uma frase só (o que faz agora; sem isso, o que pediram), a palavra e a cor de como ele está, sem tempo.
+  assert.deepEqual([sub.rotulo, sub.nome, sub.agora, sub.palavra, sub.tom, sub.desde], ['Subagente', 'Explore', 'Read app.js', 'Rodando', 'rodando', null]);
+  assert.deepEqual([esperando.agora, esperando.palavra, esperando.tom], ['Roda os testes', 'Esperando você', 'esperando']);
+  assert.deepEqual([parado.palavra, parado.tom, parado.emCurso], ['Terminou', 'terminou', false]);
 });
 
 /** A família do quadro "Web · Família" do canvas: a principal, duas filhas, dois Subagentes e um pedido. */
@@ -128,14 +136,31 @@ test('lista: quem precisa de você primeiro (pedidos, Sessões por urgência, Su
 test('resumo da família: o nome da principal, quantas filhas e Subagentes, e quem espera você', () => {
   assert.deepEqual(resumoDaFamilia(familiaDoCanvas()), {
     titulo: 'pai',
+    secao: 'Famílias',
     texto: 'Família com 2 filhas e 2 subagentes',
+    frase: 'A sessão principal abriu duas filhas; as filhas chamaram dois subagentes. Os fios mostram quem trabalha '
+      + 'para quem; os pontos andam nos fios de quem está trabalhando agora.',
     alerta: '1 sessão desta família espera você.',
   });
-  assert.deepEqual(resumoDaFamilia(membros([
-    s('a', { status: 'waiting' }), s('b', { parentId: 'a', status: 'waiting', subagentCount: 1, subagents: [agente('x')] }),
-  ])), { titulo: 'a', texto: 'Família com 1 filha e 1 subagente', alerta: '2 sessões desta família esperam você.' });
-  assert.deepEqual(resumoDaFamilia(membros([s('a'), s('b', { parentId: 'a' })])),
-    { titulo: 'a', texto: 'Família com 1 filha', alerta: '' });
+  const espera = resumoDaFamilia(membros([
+    s('a', { status: 'waiting', project: 'painel' }), s('b', { parentId: 'a', status: 'waiting', subagentCount: 1, subagents: [agente('x')] }),
+  ]));
+  assert.deepEqual([espera.secao, espera.titulo, espera.texto, espera.alerta],
+    ['Famílias, painel', 'a', 'Família com 1 filha e 1 subagente', '2 sessões desta família esperam você.']);
+  assert.match(espera.frase, /^A sessão principal abriu uma filha; a filha chamou um subagente\. /);
+  const sozinha = resumoDaFamilia(membros([s('a'), s('b', { parentId: 'a' })]));
+  assert.deepEqual([sozinha.texto, sozinha.alerta], ['Família com 1 filha', '']);
+  assert.match(sozinha.frase, /^A sessão principal abriu uma filha\. /);
+});
+
+test('frase da família: a principal abre e chama, as filhas abrem netas e chamam mais (números por extenso)', () => {
+  const { frase } = resumoDaFamilia(membros([
+    s('pai', { subagents: [agente('Plan')] }),
+    s('f1', { parentId: 'pai', subagents: [agente('a'), agente('b')] }),
+    s('f2', { parentId: 'pai' }),
+    s('neta', { parentId: 'f1' }),
+  ]));
+  assert.match(frase, /^A sessão principal abriu duas filhas, que abriram mais uma e chamou um subagente; as filhas chamaram mais dois\. /);
 });
 
 test('família aberta: a guardada no aparelho enquanto ela existir; senão a mais urgente; sem família, nenhuma', () => {
@@ -151,6 +176,12 @@ test('família aberta: a guardada no aparelho enquanto ela existir; senão a mai
   assert.equal(familiaAberta([], 'p1'), null);
 });
 
+test('celular: a família é sempre a Árvore; na tela larga vale o modo guardado', () => {
+  assert.equal(modoNaTela('lista', true), 'arvore');
+  assert.equal(modoNaTela('lista', false), 'lista');
+  assert.equal(modoNaTela('grade', false), 'linha');
+});
+
 test('modo de ver a família: Linha, Árvore e Lista; o guardado vale, valor estranho cai na Linha', () => {
   assert.deepEqual(MODOS.map((m) => m.nome), ['Linha', 'Árvore', 'Lista']);
   assert.equal(modoGuardado('arvore'), 'arvore');
@@ -159,10 +190,16 @@ test('modo de ver a família: Linha, Árvore e Lista; o guardado vale, valor est
   assert.equal(modoGuardado(null), 'linha');
 });
 
-test('linha: o lugar em px de cada etapa e o fio em curva do meio da direita de uma ao meio da esquerda da outra', () => {
-  const medidas = { largura: 220, vao: 80, altura: 150 };
-  assert.deepEqual(lugarNaLinha({ coluna: 0, linha: 1.5 }, medidas), { x: 0, y: 225 });
-  assert.deepEqual(lugarNaLinha({ coluna: 2, linha: 0 }, medidas), { x: 600, y: 0 });
+test('linha: cada coluna tem a largura do maior cartão dela (principal 240, filha 220, Subagente e pedido 200)', () => {
+  const { etapas } = etapasDaFamilia(familiaDoCanvas());
+  const lugares = lugaresDaLinha(etapas, { vao: 70, altura: 160 });
+  assert.deepEqual(lugares.get('pai'), { x: 0, y: 200, w: 240 });
+  assert.deepEqual(lugares.get('testes'), { x: 310, y: 80, w: 220 });
+  assert.deepEqual(lugares.get('testes/Explore'), { x: 600, y: 0, w: 200 });
+  assert.deepEqual(lugares.get('revisao/pedido'), { x: 600, y: 320, w: 200 });
+});
+
+test('linha: o fio em curva do meio da direita de uma etapa ao meio da esquerda da outra', () => {
   // Do quadro do canvas: a principal (270, 240, 240 de largura) até a filha de cima (580, 70), cartões de 120 de altura.
   assert.equal(caminhoDoFio({ x: 270, y: 240, w: 240, h: 120 }, { x: 580, y: 70, w: 220, h: 120 }),
     'M510 300 C 545 300, 545 130, 574 130');
@@ -174,5 +211,55 @@ test('etapas: pedido tem o rótulo "Você"', () => {
     s('f', { parentId: 'pai', permission: { id: 'p', kind: 'plan', tool: '', toolName: 'ExitPlanMode', count: 1 } }),
   ]));
   const pedido = etapas.find((e) => e.tipo === 'decisao');
-  assert.deepEqual([pedido.rotulo, pedido.nome, pedido.agora], ['Você', 'Aprovar plano', 'f mostrou um plano']);
+  assert.deepEqual([pedido.rotulo, pedido.nome, pedido.agora], ['Você', 'Aprovar plano', 'f quer seguir um plano']);
+});
+
+test('pedido em palavras: o nome do cartão, a ação e a frase com o alvo sem o nome da ferramenta', () => {
+  assert.deepEqual(oQuePede({ kind: 'permission', toolName: 'Bash', tool: 'Bash: Compila o widget' }),
+    { nome: 'Aprovar comando', acao: 'Aprovar', frase: 'quer rodar: Compila o widget' });
+  assert.deepEqual(oQuePede({ kind: 'permission', toolName: 'Edit', tool: 'Edit' }),
+    { nome: 'Aprovar edição', acao: 'Aprovar', frase: 'quer editar' });
+  assert.equal(oQuePede({ kind: 'permission', toolName: 'mcp__github__merge', tool: '' }).nome, 'Aprovar conector');
+  assert.deepEqual(oQuePede({ kind: 'permission', toolName: 'Grep', tool: 'Grep: TODO' }),
+    { nome: 'Aprovar Grep', acao: 'Aprovar', frase: 'quer usar Grep: TODO' });
+  assert.deepEqual(oQuePede({ kind: 'question', toolName: 'AskUserQuestion' }),
+    { nome: 'Responder pergunta', acao: 'Responder', frase: 'tem uma pergunta' });
+});
+
+test('pedido: o tempo dele começa quando a Sessão passou a esperar você', () => {
+  const { etapas } = etapasDaFamilia(membros([
+    s('pai'),
+    s('f', { parentId: 'pai', status: 'waiting', since: 5000, permission: { id: 'p', kind: 'permission', tool: 'ls', toolName: 'Bash', count: 1 } }),
+  ]));
+  assert.equal(etapas.find((e) => e.tipo === 'decisao').desde, 5000);
+});
+
+test('árvore: o pedido fica em quem pede (Sessão ou Subagente), com a ação na palavra e a frase no que faz', () => {
+  const arvore = etapasDaArvore(etapasDaFamilia(membros([
+    s('pai', { status: 'working' }),
+    s('revisao', { parentId: 'pai', status: 'waiting', permission: { id: 'p1', kind: 'permission', tool: 'git push', toolName: 'Bash', count: 1 } }),
+    s('testes', {
+      parentId: 'pai',
+      status: 'waiting',
+      subagents: [agente('test-runner', { status: 'waiting' })],
+      permission: { id: 'p2', kind: 'question', tool: 'pergunta', toolName: 'AskUserQuestion', count: 1, agentType: 'test-runner' },
+    }),
+  ])).etapas);
+  assert.deepEqual(arvore.map((e) => [e.id, e.palavra, e.agora, Boolean(e.pedindo)]), [
+    ['pai', 'Rodando', '', false],
+    ['revisao', 'Aprovar', 'Quer rodar: git push', true],
+    ['testes', 'Esperando você', '', false],
+    ['testes/test-runner', 'Responder', 'Tem uma pergunta', true],
+  ]);
+});
+
+test('tempo do cartão: segundos e minutos com espaço, horas com os minutos, dias; vazio sem começo', () => {
+  const agora = 10_000_000_000;
+  assert.equal(tempoDaEtapa(agora - 3_000, agora), 'agora');
+  assert.equal(tempoDaEtapa(agora - 40_000, agora), '40 s');
+  assert.equal(tempoDaEtapa(agora - 12 * 60_000, agora), '12 min');
+  assert.equal(tempoDaEtapa(agora - 65 * 60_000, agora), '1 h 05');
+  assert.equal(tempoDaEtapa(agora - 120 * 60_000, agora), '2 h');
+  assert.equal(tempoDaEtapa(agora - 72 * 3_600_000, agora), '3 d');
+  assert.equal(tempoDaEtapa(null, agora), '');
 });

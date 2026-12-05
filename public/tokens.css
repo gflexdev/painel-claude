@@ -171,3 +171,13 @@
   --cb-janela-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.035));
   --cb-janela-sombra: 0 40px 90px rgba(0, 0, 0, 0.45);
 }
+
+/* Famílias (fidelidade, quadros Web-Familia e Cel-Familia). */
+:root {
+  /* Rótulo "Sessão principal"/"Filha" na Árvore: o laranja da marca, mais claro para letra pequena. */
+  --cb-familia-sessao-texto: #F0A070;
+  /* Letra do aviso "1 sessão desta família espera você." sobre o coral. */
+  --cb-familia-alerta-texto: #FFC9CF;
+  /* A grade de 32 px do palco da Linha. */
+  --cb-familia-grade: rgba(201, 198, 245, 0.05);
+}

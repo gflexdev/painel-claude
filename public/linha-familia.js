@@ -1,16 +1,45 @@
 // Linha da família (visão Famílias): a Sessão principal, as Sessões filhas, os Subagentes de cada uma e os pedidos
-// que esperam você, em etapas ligadas por fios. Puro, sem DOM: o familia-view.js desenha.
-// Usa só o que o snapshot já traz (parentId, subagents, permission); nenhuma rota nova.
+// que esperam você, em etapas ligadas por fios. Puro, sem DOM: o linha-familia-view.js desenha.
+// Usa só o que o snapshot já traz (parentId, subagents, permission, since); nenhuma rota nova.
 import { ORDEM_DE_URGENCIA, aparenciaDe, situacaoDe } from './aparencia.js';
 import { groupFamilies } from './families.js';
-import { ACTIVITY_WORD, maiuscula } from './format.js';
+import { maiuscula } from './format.js';
 
-/** O que o pedido em aberto pede de você, pelo tipo do cartão (o mesmo do detalhe). */
-const PEDIDOS = Object.freeze({
-  permission: (p, quem) => ({ nome: `Permitir ${p.toolName || 'ferramenta'}`, agora: p.tool ? `${quem} pede: ${p.tool}` : `${quem} pede permissão` }),
-  question: (p, quem) => ({ nome: 'Responder pergunta', agora: `${quem} pergunta` }),
-  plan: (p, quem) => ({ nome: 'Aprovar plano', agora: `${quem} mostrou um plano` }),
+/** O que o Claude quer, pela ferramenta: o nome do cartão "Você" e o verbo. A que não está aqui aparece pelo nome. */
+const PEDIDO_DA_FERRAMENTA = Object.freeze({
+  Bash: ['Aprovar comando', 'quer rodar'],
+  Edit: ['Aprovar edição', 'quer editar'],
+  MultiEdit: ['Aprovar edição', 'quer editar'],
+  Write: ['Aprovar edição', 'quer editar'],
+  NotebookEdit: ['Aprovar edição', 'quer editar'],
+  Read: ['Aprovar leitura', 'quer ler'],
+  WebFetch: ['Aprovar acesso à web', 'quer usar a web'],
+  WebSearch: ['Aprovar acesso à web', 'quer usar a web'],
+  Task: ['Aprovar subagente', 'quer chamar'],
+  Agent: ['Aprovar subagente', 'quer chamar'],
 });
+
+/**
+ * O pedido em aberto em palavras: o nome do cartão ("Aprovar comando"), a ação que vai na palavra ("Aprovar") e a
+ * frase sem quem pede ("quer rodar: git push"). O alvo é o `tool` do pedido sem o nome da ferramenta na frente.
+ * @param {{ kind: string, toolName?: string, tool?: string }} pedido
+ */
+export function oQuePede({ kind, toolName = '', tool = '' }) {
+  if (kind === 'question') return { nome: 'Responder pergunta', acao: 'Responder', frase: 'tem uma pergunta' };
+  if (kind === 'plan') return { nome: 'Aprovar plano', acao: 'Aprovar plano', frase: 'quer seguir um plano' };
+  const [nome, verbo] = toolName.startsWith('mcp__')
+    ? ['Aprovar conector', 'quer usar um conector']
+    : PEDIDO_DA_FERRAMENTA[toolName] ?? [`Aprovar ${toolName || 'ferramenta'}`, `quer usar ${toolName || 'uma ferramenta'}`];
+  const alvo = tool.startsWith(`${toolName}: `) ? tool.slice(toolName.length + 2) : tool;
+  return { nome, acao: 'Aprovar', frase: alvo && alvo !== toolName ? `${verbo}: ${alvo}` : verbo };
+}
+
+/**
+ * Subagente não tem Situação nem Clawd: só a palavra de como ele está e a cor dela (o `tom`).
+ * O snapshot só traz os vivos; um que já parou aparece como terminado.
+ */
+const TOM_DO_SUBAGENTE = Object.freeze({ waiting: 'esperando', working: 'rodando' });
+const PALAVRA_DO_TOM = Object.freeze({ esperando: 'Esperando você', rodando: 'Rodando', terminou: 'Terminou' });
 
 /** O pai de cada membro: o último antes dele um nível acima (a ordem de groupFamilies é a da árvore). */
 function paisDosMembros(members) {
@@ -25,7 +54,7 @@ function paisDosMembros(members) {
 
 /**
  * Etapas da família, em profundidade: cada Sessão, o pedido dela, as filhas e os Subagentes que ela chamou
- * (com o pedido do Subagente logo depois dele).
+ * (com o pedido do Subagente logo depois dele). `tom` é a cor da palavra; `desde` é o começo do tempo do cartão.
  * @param {Array<{ session: object, level: number }>} members os membros de groupFamilies (a principal primeiro)
  */
 export function etapasDaFamilia(members) {
@@ -34,7 +63,7 @@ export function etapasDaFamilia(members) {
   const etapas = [];
 
   const pedido = (sessao, paiId, quem) => {
-    const p = sessao.permission;
+    const { nome, acao, frase } = oQuePede(sessao.permission);
     etapas.push({
       id: `${paiId}/pedido`,
       tipo: 'decisao',
@@ -42,9 +71,15 @@ export function etapasDaFamilia(members) {
       paiId,
       sessaoId: sessao.id,
       situacao: null,
-      ...(PEDIDOS[p.kind] ?? PEDIDOS.permission)(p, quem),
+      nome,
+      agora: `${quem} ${frase}`,
       palavra: 'Esperando você',
+      tom: 'esperando',
+      acao,
+      pedido: frase,
       emCurso: false,
+      // O pedido chegou quando a Sessão passou a esperar você.
+      desde: sessao.since ?? null,
     });
   };
 
@@ -53,14 +88,16 @@ export function etapasDaFamilia(members) {
     etapas.push({
       id: sessao.id,
       tipo: paiId ? 'filha' : 'principal',
-      rotulo: paiId ? 'Sessão filha' : 'Sessão principal',
+      rotulo: paiId ? 'Filha' : 'Sessão principal',
       paiId,
       sessaoId: sessao.id,
       situacao,
       nome: sessao.name,
-      agora: sessao.detail ?? '',
+      agora: maiuscula(sessao.detail ?? ''),
       palavra: maiuscula(nome),
+      tom: situacao,
       emCurso: situacao === 'rodando',
+      desde: sessao.since ?? null,
     });
     const subagentes = sessao.subagents ?? [];
     const doSubagente = sessao.permission?.agentType
@@ -71,6 +108,7 @@ export function etapasDaFamilia(members) {
     filhasDe(sessao.id).forEach((filha) => daSessao(filha, sessao.id));
     subagentes.forEach((subagente) => {
       const id = `${sessao.id}/${subagente.id}`;
+      const tom = TOM_DO_SUBAGENTE[subagente.status] ?? 'terminou';
       etapas.push({
         id,
         tipo: 'subagente',
@@ -79,10 +117,13 @@ export function etapasDaFamilia(members) {
         sessaoId: sessao.id,
         situacao: null,
         nome: subagente.type,
-        agora: [subagente.description, subagente.detail].filter(Boolean).join(' · '),
-        // Subagente não tem Situação: a palavra é a atividade dele.
-        palavra: subagente.status === 'waiting' ? 'Esperando você' : maiuscula(ACTIVITY_WORD[subagente.activity] ?? 'trabalhando'),
+        // O que ele faz agora; sem isso, o que pediram a ele.
+        agora: maiuscula(subagente.detail || subagente.description || ''),
+        descricao: subagente.description ?? '',
+        palavra: PALAVRA_DO_TOM[tom],
+        tom,
         emCurso: subagente.status === 'working',
+        desde: null,
       });
       if (subagente === doSubagente) pedido(sessao, id, `◇ ${subagente.type}`);
     });
@@ -122,6 +163,18 @@ function arrumar(etapas) {
   return { etapas: arrumadas, fios };
 }
 
+/**
+ * A Árvore (e a folha do celular, quadro Cel-Familia): o pedido não é uma etapa à parte, fica em quem pede.
+ * Quem pede ganha a ação na palavra ("Aprovar"), a frase do pedido no lugar do que faz e `pedindo`.
+ */
+export function etapasDaArvore(etapas) {
+  const pedidos = new Map(etapas.filter((e) => e.tipo === 'decisao').map((e) => [e.paiId, e]));
+  return etapas.filter((e) => e.tipo !== 'decisao').map((e) => {
+    const pedido = pedidos.get(e.id);
+    return pedido ? { ...e, palavra: pedido.acao, agora: maiuscula(pedido.pedido), tom: 'esperando', pedindo: true } : e;
+  });
+}
+
 /** Peso de cada etapa na Lista: pedidos seus, depois as Sessões na ordem de urgência, por fim os Subagentes. */
 const pesoNaLista = (etapa) => {
   if (etapa.tipo === 'decisao') return -1;
@@ -139,18 +192,67 @@ export function listaDaFamilia(etapas) {
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-/** Cabeçalho da família aberta: o nome da principal, o tamanho dela e quem espera você. */
+/** Números pequenos por extenso, como no canvas ("duas filhas", "três subagentes"); de onze em diante, o número. */
+const POR_EXTENSO = Object.freeze({
+  f: ['nenhuma', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'],
+  m: ['nenhum', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'],
+});
+const porExtenso = (n, genero) => POR_EXTENSO[genero][n] ?? String(n);
+const contarPorExtenso = (n, genero, um, varios) => `${porExtenso(n, genero)} ${n === 1 ? um : varios}`;
+
+const subagentesDe = (sessao) => sessao.subagentCount ?? sessao.subagents?.length ?? 0;
+
+/** A frase da cabeça na tela larga: quem a principal abriu e chamou, e como ler os fios. */
+function fraseDaFamilia(members) {
+  const filhas = members.filter((m) => m.level === 1).length;
+  const netas = members.length - 1 - filhas;
+  const daPrincipal = subagentesDe(members[0].session);
+  const dasFilhas = members.slice(1).reduce((soma, m) => soma + subagentesDe(m.session), 0);
+  let frase = `A sessão principal abriu ${contarPorExtenso(filhas, 'f', 'filha', 'filhas')}`;
+  if (netas) frase += `, que ${filhas === 1 ? 'abriu' : 'abriram'} mais ${porExtenso(netas, 'f')}`;
+  if (daPrincipal) frase += ` e chamou ${contarPorExtenso(daPrincipal, 'm', 'subagente', 'subagentes')}`;
+  if (dasFilhas) {
+    const quem = filhas + netas === 1 ? 'a filha chamou' : 'as filhas chamaram';
+    frase += `; ${quem} ${daPrincipal ? `mais ${porExtenso(dasFilhas, 'm')}` : contarPorExtenso(dasFilhas, 'm', 'subagente', 'subagentes')}`;
+  }
+  return `${frase}. Os fios mostram quem trabalha para quem; os pontos andam nos fios de quem está trabalhando agora.`;
+}
+
+/**
+ * Cabeça da família aberta: a seção ("Famílias, painel"), o nome da principal, o tamanho dela (celular), a frase
+ * (tela larga) e quem espera você.
+ */
 export function resumoDaFamilia(members) {
+  const principal = members[0].session;
   const filhas = members.length - 1;
-  const subagentes = members.reduce((soma, m) => soma + (m.session.subagentCount ?? m.session.subagents?.length ?? 0), 0);
+  const subagentes = members.reduce((soma, m) => soma + subagentesDe(m.session), 0);
   const esperando = members.filter((m) => situacaoDe(m.session) === 'esperando').length;
   return {
-    titulo: members[0].session.name,
+    secao: principal.project ? `Famílias, ${principal.project}` : 'Famílias',
+    titulo: principal.name,
     texto: `Família com ${contar(filhas, 'filha', 'filhas')}${subagentes ? ` e ${contar(subagentes, 'subagente', 'subagentes')}` : ''}`,
+    frase: fraseDaFamilia(members),
     alerta: esperando
       ? `${contar(esperando, 'sessão', 'sessões')} desta família ${esperando === 1 ? 'espera' : 'esperam'} você.`
       : '',
   };
+}
+
+/**
+ * Quanto tempo o cartão tem: "agora", "40 s", "12 min", "1 h 05", "3 d". Vazio sem começo.
+ * @param {number | null} desde em ms
+ * @param {number} agora relógio do servidor, em ms
+ */
+export function tempoDaEtapa(desde, agora) {
+  if (!Number.isFinite(desde)) return '';
+  const segundos = Math.max(0, Math.round((agora - desde) / 1000));
+  if (segundos < 10) return 'agora';
+  if (segundos < 60) return `${segundos} s`;
+  const minutos = Math.floor(segundos / 60);
+  if (minutos < 60) return `${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 48) return minutos % 60 ? `${horas} h ${String(minutos % 60).padStart(2, '0')}` : `${horas} h`;
+  return `${Math.floor(horas / 24)} d`;
 }
 
 /** As famílias do painel, na ordem do membro mais urgente de cada uma (Sessões soltas ficam de fora). */
@@ -171,8 +273,25 @@ export const MODOS = Object.freeze([
 /** O modo guardado no aparelho; valor estranho cai na Linha. */
 export const modoGuardado = (valor) => (MODOS.some((m) => m.id === valor) ? valor : MODOS[0].id);
 
-/** Canto de cima à esquerda da etapa na Linha, em px: colunas de `largura` + `vao`, linhas de `altura`. */
-export const lugarNaLinha = ({ coluna, linha }, { largura, vao, altura }) => ({ x: coluna * (largura + vao), y: linha * altura });
+/** No celular a família é sempre a Árvore (quadro Cel-Familia); o modo guardado volta na tela larga. */
+export const modoNaTela = (modo, celular) => (celular ? 'arvore' : modoGuardado(modo));
+
+/** Largura do cartão de cada tipo na Linha, em px (quadro Web-Familia): a principal maior, Subagente e pedido menores. */
+export const LARGURA_DA_ETAPA = Object.freeze({ principal: 240, filha: 220, subagente: 200, decisao: 200 });
+
+/**
+ * Canto de cima à esquerda e largura de cada etapa na Linha, em px. Cada coluna tem a largura do maior cartão dela e
+ * começa `vao` depois da anterior; as linhas têm `altura`.
+ * @returns {Map<string, { x: number, y: number, w: number }>}
+ */
+export function lugaresDaLinha(etapas, { vao, altura, larguras = LARGURA_DA_ETAPA }) {
+  const total = Math.max(0, ...etapas.map((e) => e.coluna)) + 1;
+  const largurasDasColunas = Array.from({ length: total }, (_, coluna) => Math.max(
+    0, ...etapas.filter((e) => e.coluna === coluna).map((e) => larguras[e.tipo]),
+  ));
+  const inicios = largurasDasColunas.reduce((xs, largura, i) => [...xs, i === 0 ? 0 : xs[i - 1] + largurasDasColunas[i - 1] + vao], []);
+  return new Map(etapas.map((e) => [e.id, { x: inicios[e.coluna], y: e.linha * altura, w: larguras[e.tipo] }]));
+}
 
 /** Folga para a ponta da seta não entrar no cartão. */
 const PONTA = 6;
