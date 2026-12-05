@@ -18,43 +18,50 @@ export function midiaDoTopo(sessao, { movimentoReduzido = false } = {}) {
 }
 
 /**
- * A linha da Situação sob o contexto ("terminou há 2 min — pronto"): a mesma Situação que o Clawd pinta, com a
- * atividade de quem está rodando.
+ * Tempo em fala, como nos quadros do canvas: "32 s", "12 min", "1 h 05", "agora".
+ * @param {number} desde quando começou, em ms
+ * @param {number} agora relógio do servidor, em ms
+ */
+export function tempoFalado(desde, agora) {
+  return elapsed(desde, agora).replace(/^(\d+)s$/, '$1 s');
+}
+
+/** "há 32 s", ou "agora" nos primeiros segundos. */
+const haQuanto = (desde, agora) => {
+  const tempo = tempoFalado(desde, agora);
+  return tempo === 'agora' ? 'agora' : `há ${tempo}`;
+};
+
+/**
+ * A linha da Situação no cabeçalho ("Esperando você há 1 min", "Rodando, lendo há 2 min", "Terminou agora"): a
+ * mesma Situação que o Clawd pinta, com a atividade de quem está rodando (quadro Cel-Pergunta).
  * @param {object} sessao a Sessão (do snapshot ou do GET do detalhe)
  * @param {number} agora relógio do servidor, em ms
  */
 export function linhaDaSituacao(sessao, agora) {
   const { situacao, nome } = aparenciaDe(sessao);
-  const fazendo = situacao === 'rodando' && sessao.activity ? ` · ${ACTIVITY_WORD[sessao.activity] ?? ''}` : '';
-  const desde = elapsed(sessao.since, agora);
-  return `${nome}${fazendo} ${desde === 'agora' ? 'agora' : `há ${desde}`} — ${sessao.detail}`;
+  const fazendo = situacao === 'rodando' && ACTIVITY_WORD[sessao.activity] ? `, ${ACTIVITY_WORD[sessao.activity]}` : '';
+  return `${maiuscula(nome)}${fazendo} ${haQuanto(sessao.since, agora)}`;
 }
 
-const ORIGEM = Object.freeze({ app: 'pelo app', cli: 'pelo terminal' });
-
 /**
- * Linha sob o nome da Sessão ("loja-web, opus 5.5, 3 pedidos seus, aberta há 12 min") e as marcas ao lado.
- * O caminho inteiro (cwd) não entra: o detalhe põe no title.
+ * Linha sob o nome da Sessão ("loja-web, opus 5.5, aberta há 12 min", quadro Web-Detalhe), a curta da folha do
+ * celular ("loja-web, aberta há 12 min", Cel-Pedido) e as marcas dos estados raros ao lado.
+ * O caminho inteiro (cwd) não entra: o detalhe põe no title. Vigiada é o botão do cabeçalho, não marca.
  * @param {object} sessao a Sessão (sem o GET do detalhe, ainda sem startedAt)
  * @param {number} agora relógio do servidor, em ms
  */
 export function linhaDaSessao(sessao, agora) {
-  const { machine, model, turns, startedAt } = sessao;
-  const partes = [
-    placeOf(sessao),
-    machine ? `na ${machine}` : '',
-    model ?? '',
-    turns > 0 ? `${turns} ${turns === 1 ? 'pedido seu' : 'pedidos seus'}` : '',
-    Number.isFinite(startedAt) ? `aberta há ${elapsed(startedAt, agora)}` : '',
-  ];
+  const { machine, model, startedAt } = sessao;
+  const onde = [placeOf(sessao), machine ? `na ${machine}` : ''];
+  const aberta = Number.isFinite(startedAt) ? `aberta há ${tempoFalado(startedAt, agora)}` : '';
+  const juntar = (partes) => partes.filter(Boolean).join(', ');
   const marcas = [
-    sessao.watched ? '◉ vigiada' : '',
     sessao.scheduled ? '⏱ tarefa agendada' : '',
     sessao.archived ? 'arquivada no painel' : '',
     sessao.background ? 'segundo plano' : '',
-    ORIGEM[sessao.origin] ?? '',
   ];
-  return { linha: partes.filter(Boolean).join(', '), marcas: marcas.filter(Boolean) };
+  return { linha: juntar([...onde, model ?? '', aberta]), curta: juntar([...onde, aberta]), marcas: marcas.filter(Boolean) };
 }
 
 /** Janela de contexto: a comum e a longa (modelos [1m]); passou da comum, só pode ser a longa (relógio e display contam igual). */
@@ -109,7 +116,7 @@ function fraseDoPedido({ kind, toolName = '' }) {
 
 function esperaDoPedido(createdAt, agora) {
   if (!Number.isFinite(createdAt)) return '';
-  const passou = elapsed(createdAt, agora);
+  const passou = tempoFalado(createdAt, agora);
   return passou === 'agora' ? ', pediu agora' : `, esperando há ${passou}`;
 }
 
@@ -121,7 +128,8 @@ function tituloDoPedido({ kind, tool = '' }) {
 }
 
 /**
- * Cabeça do cartão de pedido: "Quer rodar um comando, esperando há 32s" e o título.
+ * Cabeça do cartão de pedido: "Quer rodar um comando, esperando há 32 s" (o rótulo do painel), "Quer rodar um
+ * comando" (a frase da folha do celular, que já diz a espera no cabeçalho) e o título.
  * Pedido de dentro de um Subagente começa por ele: "◇ test-runner quer rodar um comando…".
  * @param {{ kind: string, toolName?: string, tool?: string, createdAt?: number, agentType?: string | null }} pedido
  * @param {number} agora relógio do servidor, em ms
@@ -129,7 +137,7 @@ function tituloDoPedido({ kind, tool = '' }) {
 export function cabecaDoPedido(pedido, agora) {
   const frase = fraseDoPedido(pedido);
   const quem = pedido.agentType ? `◇ ${pedido.agentType} ${frase}` : maiuscula(frase);
-  return { rotulo: `${quem}${esperaDoPedido(pedido.createdAt, agora)}`, titulo: tituloDoPedido(pedido) };
+  return { rotulo: `${quem}${esperaDoPedido(pedido.createdAt, agora)}`, frase: quem, titulo: tituloDoPedido(pedido) };
 }
 
 /** Celular (#58): a folha em que o detalhe abre, pelo pedido em aberto dele (plano é pedido, com Aprovar). */
@@ -148,4 +156,42 @@ export function rotuloDoResponder(pedido, escolhas = {}) {
   const [pergunta] = perguntas;
   const escolha = pergunta ? escolhas[pergunta.question] : null;
   return pergunta?.kind === 'choice' && typeof escolha === 'string' && escolha ? `Responder com ${escolha}` : 'Responder';
+}
+
+/**
+ * Um passo da conversa (quadro Web-Detalhe: "L Leu package.json", "$ Rodou npm run build"), a partir do rótulo
+ * curto que o servidor manda em `summary.recentTools` (src/tools.js#describeTool).
+ * @param {string} texto ex.: "Read README.md", "Bash: npm test", "Agente: revisa o servidor", "search (MCP)"
+ * @returns {{ icone: string, verbo: string, alvo: string }}
+ */
+export function passoDaFerramenta(texto = '') {
+  const mcp = texto.match(/^(.*) \(MCP\)$/);
+  if (mcp) return { icone: '⧉', verbo: 'Usou', alvo: mcp[1] };
+  const [, nome = texto, resto = ''] = texto.match(/^(\w+):? ?(.*)$/s) ?? [];
+  const passo = PASSOS[nome];
+  return passo ? { ...passo, alvo: resto } : { icone: '·', verbo: nome, alvo: resto };
+}
+
+const PASSOS = Object.freeze({
+  Read: { icone: 'L', verbo: 'Leu' },
+  Edit: { icone: 'E', verbo: 'Editou' },
+  Write: { icone: 'E', verbo: 'Escreveu' },
+  NotebookEdit: { icone: 'E', verbo: 'Editou' },
+  Bash: { icone: '$', verbo: 'Rodou' },
+  Agente: { icone: '◇', verbo: 'Delegou' },
+  Grep: { icone: '/', verbo: 'Procurou' },
+  Glob: { icone: '/', verbo: 'Procurou' },
+  WebFetch: { icone: 'W', verbo: 'Abriu' },
+  WebSearch: { icone: 'W', verbo: 'Buscou' },
+});
+
+/**
+ * A pílula de um Subagente no detalhe ("◇ test-runner terminou", "◇ Explore lendo"), quadro Web-Detalhe.
+ * @param {{ type: string, status: string, activity?: string | null }} agente
+ */
+export function pilulaDoSubagente(agente) {
+  const fazendo = agente.status === 'done'
+    ? 'terminou'
+    : agente.status === 'waiting' ? 'esperando você' : ACTIVITY_WORD[agente.activity] ?? 'rodando';
+  return `◇ ${agente.type} ${fazendo}`;
 }

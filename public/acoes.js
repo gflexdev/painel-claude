@@ -25,7 +25,8 @@ export const NEGADO = '✕ Recusado. O Claude foi avisado.';
  * - verbo: a palavra curta dos Quadros e do Mapa; naAgora: a da direita na linha da Agora;
  * - emAberto: o texto à direita da Sessão no ⌘K; noComando: a ação do ⌘K;
  * - permitir, negar: os botões do cartão do detalhe; feito: a resposta depois de permitir;
- * - mac: o aviso de que o mesmo pedido também está aberto no Mac.
+ * - mac: o aviso de que o mesmo pedido também está aberto no Mac; macNaFolha: o mesmo, curto, na folha do celular
+ *   (quadros Cel-Pedido e Cel-Pergunta).
  */
 export const PEDIDOS = Object.freeze({
   permission: Object.freeze({
@@ -37,6 +38,7 @@ export const PEDIDOS = Object.freeze({
     negar: 'Negar',
     feito: '✓ Permitido. O Claude segue.',
     mac: 'O pedido também está aberto no Mac. Vale a primeira resposta.',
+    macNaFolha: 'Também aberto no Mac. Vale a primeira resposta.',
   }),
   plan: Object.freeze({
     verbo: 'aprovar plano',
@@ -47,6 +49,7 @@ export const PEDIDOS = Object.freeze({
     negar: 'Recusar',
     feito: '✓ Plano aprovado.',
     mac: 'O plano também está aberto no Mac. Vale a primeira resposta.',
+    macNaFolha: 'Também aberto no Mac. Vale a primeira resposta.',
   }),
   question: Object.freeze({
     verbo: 'responder',
@@ -59,6 +62,7 @@ export const PEDIDOS = Object.freeze({
     negar: 'Dispensar',
     feito: '✓ Resposta enviada.',
     mac: 'A pergunta também está aberta no Mac. Vale a primeira resposta.',
+    macNaFolha: 'A pergunta também está aberta no Mac.',
   }),
 });
 

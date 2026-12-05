@@ -1,26 +1,21 @@
-// Detalhe da sessão: subagentes (ativos e os que já terminaram) e sessões ligadas (mãe e filhas).
+// Detalhe da sessão: Subagentes (ativos e os que já terminaram, em pílulas) e sessões ligadas (mãe e filhas).
 import { SITUACOES, situacaoDe } from './aparencia.js';
-import { ACTIVITY_WORD, el } from './format.js';
+import { el } from './format.js';
+import { pilulaDoSubagente } from './detalhe-topo.js';
 
-function agentRow(agent) {
-  const row = el('li', 'agent-row');
-  row.dataset.status = agent.status;
-  const doing = agent.status === 'done'
-    ? 'terminou'
-    : agent.status === 'waiting' ? 'esperando você' : ACTIVITY_WORD[agent.activity] ?? 'rodando';
-  const text = el('div', 'agent-text');
-  text.append(el('strong', '', `◇ ${agent.type}`), el('small', '', [agent.description, agent.status === 'done' ? '' : agent.detail].filter(Boolean).join(' · ')));
-  row.append(el('span', 'agent-dot'), text, el('span', 'agent-doing', doing));
-  return row;
+/** Uma pílula por Subagente, os ativos primeiro (quadro Web-Detalhe); a descrição fica no title. */
+function agentPill(agent) {
+  const pill = el('li', 'detalhe-pilula', pilulaDoSubagente(agent));
+  pill.dataset.status = agent.status;
+  pill.title = [agent.description, agent.status === 'done' ? '' : agent.detail].filter(Boolean).join(' · ');
+  return pill;
 }
 
-/** Preenche a seção de subagentes; some quando a sessão não usou nenhum. */
+/** Preenche a linha de Subagentes; some quando a sessão não usou nenhum. */
 export function fillAgents(section, list, agents = []) {
   section.hidden = agents.length === 0;
-  const active = agents.filter((a) => a.status !== 'done').length;
-  section.querySelector('h3').textContent = `Subagentes · ${active} agora · ${agents.length} recentes`;
   const ordered = [...agents.filter((a) => a.status !== 'done'), ...agents.filter((a) => a.status === 'done')];
-  list.replaceChildren(...ordered.map(agentRow));
+  list.replaceChildren(...ordered.map(agentPill));
 }
 
 const wrap = (node) => {
