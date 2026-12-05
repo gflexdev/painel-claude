@@ -131,3 +131,27 @@
   --cb-rapido: 150ms;
   --cb-normal: 300ms;
 }
+
+/* ---------- área celular: Agora, celular e vazio (fidelidade aos quadros Cel-Lista, Web-Quadros e Estados) ---------- */
+:root {
+  /* Linha da Agora: borda no hover, brilho de esperando você e o vidro quieto de parada e encerrada. */
+  --cb-agora-borda-hover: rgba(233, 230, 255, 0.28);
+  --cb-agora-brilho: 0 0 28px rgba(255, 107, 122, 0.22);
+  --cb-agora-brilho-celular: 0 0 24px rgba(255, 107, 122, 0.18);
+  --cb-agora-borda-quieta: rgba(233, 230, 255, 0.08);
+  --cb-agora-fundo-quieto: rgba(233, 230, 255, 0.04);
+
+  /* Celular: margem dos lados, canto dos chips do pulso e do cartão de uso, rótulo dos chips. */
+  --cb-celular-margem: 18px;
+  --cb-celular-raio: 16px;
+  --cb-tinta-pulso: #D6D4EE;
+
+  /* Palco vazio: o cartão do quadro Estados, com o halo de cada Situação. */
+  --cb-vazio-largura: 416px;
+  --cb-vazio-arte: 300px;
+  --cb-vazio-borda: 1px solid rgba(233, 230, 255, 0.12);
+  --cb-vazio-vidro: linear-gradient(170deg, rgba(233, 230, 255, 0.06), rgba(233, 230, 255, 0.015));
+  --cb-vazio-halo-parada: rgba(91, 214, 160, 0.1);
+  --cb-vazio-halo-rodando: rgba(255, 194, 77, 0.16);
+  --cb-vazio-halo-encerrada: rgba(120, 126, 170, 0.08);
+}

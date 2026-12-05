@@ -19,8 +19,8 @@
     /* Lista curta: as linhas ficam no alto, sem esticar o espaço entre o cabeçalho, o uso e a visão. */
     align-content: start;
     gap: var(--cb-esp-4);
-    padding: max(var(--cb-esp-4), env(safe-area-inset-top)) max(var(--cb-esp-4), env(safe-area-inset-right))
-      calc(var(--barra-altura) + var(--barra-margem) + var(--cb-esp-6)) max(var(--cb-esp-4), env(safe-area-inset-left));
+    padding: max(var(--cb-esp-4), env(safe-area-inset-top)) max(var(--cb-celular-margem), env(safe-area-inset-right))
+      calc(var(--barra-altura) + var(--barra-margem) + var(--cb-esp-6)) max(var(--cb-celular-margem), env(safe-area-inset-left));
   }
 
   /* O palco se desfaz para o cartão de uso caber entre o cabeçalho e a lista. */
@@ -45,7 +45,21 @@
   }
   .casca > .menu:not(:has(.uso:not([hidden]))) { display: none; }
   .menu > :not(.menu-uso) { display: none; }
-  .menu .uso { margin: 0; padding: var(--cb-esp-3) 14px; border: var(--cb-fosco-borda); border-radius: var(--cb-raio-g); background: var(--cb-fosco-fundo); }
+  /* O cartão do quadro: as duas janelas lado a lado, letra de 12 px, barra de 5 px sem brilho. */
+  .menu .uso {
+    gap: var(--cb-esp-2);
+    margin: 0;
+    padding: var(--cb-esp-3) 14px;
+    border: var(--cb-fosco-borda);
+    border-radius: var(--cb-celular-raio);
+    background: var(--cb-fosco-fundo);
+    font-size: var(--cb-letra-p);
+  }
+  .menu .uso-janelas { gap: var(--cb-esp-3); }
+  .menu .uso-nome { color: var(--cb-tinta-dim); }
+  .menu .uso-barra { height: 5px; }
+  .menu .uso-cheio { box-shadow: none; }
+  .menu .uso-ritmo { height: 11px; }
 
   /* ---------- cabeçalho: marca, nome da visão, botões; contadores embaixo ---------- */
   .topbar {
@@ -59,8 +73,9 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .topbar .topo-marca { display: block; width: 30px; height: 27px; }
-  .topo-titulo { flex: 1 0 auto; margin: 0; font-size: var(--cb-letra-titulo); }
+  /* A marca sobe um pouco da linha do nome, como no quadro (margem de 14 px embaixo). */
+  .topbar .topo-marca { display: block; width: 30px; height: 27px; margin-bottom: 14px; }
+  .topo-titulo { flex: 1 0 auto; margin: 0; font-size: var(--cb-letra-titulo); font-weight: 600; }
   .topo-espaco { display: none; }
   /* Nova sessão mora na barra. */
   .topbar .topo-nova { display: none; }
@@ -99,20 +114,21 @@
     align-items: center;
     gap: 2px;
     padding: 10px var(--cb-esp-2);
-    border-radius: var(--cb-raio-g);
+    border-radius: var(--cb-celular-raio);
     font-size: var(--cb-letra-p);
     line-height: 1.2;
+    color: var(--cb-tinta-pulso);
     text-align: center;
     white-space: normal;
   }
-  .counter b { font-size: var(--cb-letra-titulo); }
+  .counter b { font-size: var(--cb-letra-titulo); line-height: 1.2; }
 
   /* ---------- barra de baixo ---------- */
   .barra {
     position: fixed;
     z-index: 5;
-    left: max(var(--cb-esp-3), env(safe-area-inset-left));
-    right: max(var(--cb-esp-3), env(safe-area-inset-right));
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
     bottom: var(--barra-margem, var(--cb-esp-6));
     display: block;
     /* No tablet em pé ela não se estica de ponta a ponta: fica do tamanho da do celular, no meio. */
