@@ -155,3 +155,19 @@
   --cb-vazio-halo-rodando: rgba(255, 194, 77, 0.16);
   --cb-vazio-halo-encerrada: rgba(120, 126, 170, 0.08);
 }
+
+/* Área comando (⌘K, Nova sessão e Ajustes; quadro "Web · Comando"). */
+:root {
+  /* Texto das linhas do ⌘K e da chave Vigiar: um passo abaixo da tinta. */
+  --cb-tinta-item: #E4E2F8;
+  /* Texto do aviso do link nos Ajustes (sobre o fundo coral). */
+  --cb-esperando-claro: #FFC9CF;
+  --cb-raio-tecla: 6px;
+  --cb-raio-item: 12px;
+  --cb-raio-ajuste: 16px;
+  /* Chave liga/desliga desligada. */
+  --cb-chave-desligada: rgba(233, 230, 255, 0.18);
+  /* Janelas de Nova sessão e Ajustes. */
+  --cb-janela-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.035));
+  --cb-janela-sombra: 0 40px 90px rgba(0, 0, 0, 0.45);
+}

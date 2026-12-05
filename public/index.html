@@ -261,23 +261,25 @@
       <header class="picker-head">
         <div>
           <h2 id="settings-title">Ajustes</h2>
-          <p id="settings-sub" class="picker-sub">Valem para todas as Telas. Desligado, o botão some delas.</p>
+          <p id="settings-sub" class="picker-sub">Valem para este Mac. Desligado, o botão some das Telas.</p>
         </div>
         <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
       </header>
       <div id="settings-blocos" class="ajustes-blocos">
         <section class="ajustes-bloco" data-bloco="chaves" aria-labelledby="settings-chaves-titulo">
-          <h3 id="settings-chaves-titulo" class="settings-section">Chaves</h3>
+          <h3 id="settings-chaves-titulo" class="settings-section" hidden></h3>
           <div id="settings-list" class="settings-list"></div>
           <p id="settings-readonly" class="settings-readonly" hidden></p>
-          <p class="settings-warning">Com isto ligado, quem tiver o link do painel também pode agir nas suas sessões e máquinas, não só aprovar. Não compartilhe o link.</p>
           <p id="settings-feedback" class="act-note" role="status"></p>
         </section>
+        <div class="ajustes-bloco" data-bloco="aviso">
+          <p class="settings-warning">Com as chaves ligadas, quem tiver o link do painel também pode mandar pedidos às suas sessões e agir nas máquinas. Não compartilhe o link.</p>
+        </div>
         <section class="ajustes-bloco" data-bloco="parear" aria-label="Parear um aparelho">
           <div id="settings-pair" class="settings-push" hidden></div>
         </section>
         <section class="ajustes-bloco" data-bloco="aparelho" aria-labelledby="settings-aparelho-titulo">
-          <h3 id="settings-aparelho-titulo" class="settings-section">Este aparelho</h3>
+          <h3 id="settings-aparelho-titulo" class="settings-section" hidden></h3>
           <div id="settings-push" class="settings-push"></div>
         </section>
         <div class="ajustes-bloco" data-bloco="sobre">

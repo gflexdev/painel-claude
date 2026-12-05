@@ -1,15 +1,18 @@
-// Linha "Avisos neste aparelho" dos Ajustes: pede a licença de notificação com um toque, inscreve o aparelho no
-// Web Push do painel e manda um Aviso de teste. Vale por aparelho (o resto dos Ajustes vale para o Mac), por isso
+// Linha "Avisos neste aparelho" dos Ajustes: uma chave liga/desliga como as do Mac (quadro "Web · Comando"). Ligar
+// pede a licença de notificação no mesmo toque e inscreve o aparelho no Web Push do painel; ligada, manda um Aviso
+// de teste. Vale por aparelho (o resto dos Ajustes vale para o Mac), por isso
 // funciona também no celular. Fica fina: a criptografia e o envio são do servidor (src/push.js).
 import { el } from './format.js';
 
-const STATES = Object.freeze({
-  unsupported: { label: 'sem suporte', hint: 'Este navegador não recebe Avisos. No Android, instale o painel como app pelo Chrome, pelo link https.' },
-  blocked: { label: 'bloqueado', hint: 'As notificações do painel foram bloqueadas. Libere nas informações do site (cadeado) ou nos ajustes do app, e volte aqui.' },
-  off: { label: 'desligado', hint: 'Toque em Ligar e permita as notificações. O Aviso chega mesmo com o app fechado, e o relógio repete.' },
-  on: { label: 'recebendo', hint: 'Este aparelho recebe os Avisos das sessões vigiadas.' },
-  busy: { label: 'um momento…', hint: '' },
+/** A dica sob o título em cada estado; a chave só mexe em off e on. */
+const HINTS = Object.freeze({
+  unsupported: 'Este navegador não recebe Avisos. No Android, instale o painel como app pelo Chrome, pelo link https.',
+  blocked: 'As notificações do painel foram bloqueadas. Libere nas informações do site (cadeado) ou nos ajustes do app, e volte aqui.',
+  off: 'As sessões vigiadas avisam aqui e no relógio. Ligue e permita as notificações.',
+  on: 'As sessões vigiadas avisam aqui e no relógio.',
+  busy: 'Um momento…',
 });
+const TITLE = 'Avisos neste aparelho';
 
 /** Sem service worker ativo (navegador que não deixa, ou o registro falhou), não há onde o Aviso chegar. */
 const SW_WAIT_MS = 5000;
@@ -62,17 +65,24 @@ export function createPushSettings({ api, root }) {
   }
 
   function render() {
-    const { label, hint } = STATES[state];
-    const row = el('div', 'setting push-setting');
+    const row = el('label', 'setting push-setting');
+    row.dataset.estado = state;
     const text = el('span', 'setting-text');
-    const title = el('strong', '', 'Avisos neste aparelho ');
-    title.append(el('span', `push-state push-${state}`, label));
-    text.append(title, el('small', '', hint));
-    row.append(text);
-    const actions = el('span', 'push-actions');
-    if (state === 'off') actions.append(button('Ligar', turnOn));
-    if (state === 'on') actions.append(button('Mandar Aviso de teste', sendTest), button('Desligar', turnOff, 'push-quiet'));
-    row.append(actions);
+    text.append(el('strong', '', TITLE), el('small', '', HINTS[state]));
+    const toggle = el('input', 'setting-switch');
+    toggle.type = 'checkbox';
+    toggle.setAttribute('role', 'switch');
+    // O nome é só o título: o rótulo também leva o botão de teste.
+    toggle.setAttribute('aria-label', TITLE);
+    toggle.checked = state === 'on';
+    toggle.disabled = state !== 'on' && state !== 'off';
+    toggle.addEventListener('change', () => run(toggle.checked ? turnOn : turnOff));
+    row.append(text, toggle);
+    if (state === 'on') {
+      const actions = el('span', 'push-actions');
+      actions.append(button('Mandar Aviso de teste', sendTest, 'push-quiet'));
+      row.append(actions);
+    }
     const feedback = el('p', 'act-note', note);
     feedback.setAttribute('role', 'status');
     root.replaceChildren(row, feedback);
