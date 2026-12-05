@@ -50,6 +50,22 @@ export function itensDaBarra(features) {
 /** Tela de celular: a barra de baixo no lugar do menu. O mesmo corte do celular.css. */
 export const MIDIA_DO_CELULAR = '(max-width: 720px)';
 
+/** Janela estreita (tablet de pé): o menu vira o trilho só com os ícones. */
+export const MIDIA_DO_TRILHO = '(max-width: 900px)';
+
+/** Visões que querem a tela toda: o Mapa corre de ponta a ponta atrás do trilho (quadro Web-Mapa). */
+const VISOES_NO_TRILHO = new Set(['mapa']);
+
+/**
+ * O menu fica no trilho (só ícones, body[data-trilho])? Na janela estreita, no Mapa e com o detalhe aberto ao lado
+ * (quadro Web-Detalhe: o detalhe ganha a largura do menu). No celular não: lá o menu é outro (celular.css).
+ * @param {{ celular: boolean, estreita: boolean, visao: string, detalheAberto: boolean }} estado
+ */
+export function menuNoTrilho({ celular, estreita, visao, detalheAberto }) {
+  if (celular) return false;
+  return estreita || VISOES_NO_TRILHO.has(visao) || detalheAberto;
+}
+
 /** O começo do celular: a Agora, a lista de quem precisa de você. */
 const INICIO_DO_CELULAR = 'agora';
 

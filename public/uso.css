@@ -80,18 +80,18 @@
 }
 
 /* ---------- trilho: só os números, cada janela pelo nome curto ---------- */
-@media (max-width: 900px) and (min-width: 721px) {
-  .menu .uso { gap: 10px; margin-right: 10px; padding: 10px 6px; border-radius: var(--cb-raio-m); font-size: var(--cb-letra-p); }
-  .uso-titulo, .uso-subtitulo, .uso-nome-longo, .uso .uso-nota, .uso-atualizado, .uso-aviso {
+@media (min-width: 721px) {
+  body[data-trilho] .menu .uso { gap: 10px; margin-right: 10px; padding: 10px 6px; border-radius: var(--cb-raio-m); font-size: var(--cb-letra-p); }
+  body[data-trilho] .uso-titulo, body[data-trilho] .uso-subtitulo, body[data-trilho] .uso-nome-longo, body[data-trilho] .uso .uso-nota, body[data-trilho] .uso-atualizado, body[data-trilho] .uso-aviso {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
-  .uso-nome-curto { display: inline; }
-  .uso-linha { flex-direction: column; align-items: center; gap: 2px; }
-  .uso-modelos { padding-top: 10px; }
-  .uso-modelo { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; }
+  body[data-trilho] .uso-nome-curto { display: inline; }
+  body[data-trilho] .uso-linha { flex-direction: column; align-items: center; gap: 2px; }
+  body[data-trilho] .uso-modelos { padding-top: 10px; }
+  body[data-trilho] .uso-modelo { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; }
   /* O aviso vira um ponto âmbar no alto do cartão; o texto segue para o leitor de tela. */
-  .menu .uso:has(.uso-aviso) { position: relative; border-color: color-mix(in srgb, var(--uso-aviso) 45%, transparent); }
-  .menu .uso:has(.uso-aviso)::after {
+  body[data-trilho] .menu .uso:has(.uso-aviso) { position: relative; border-color: color-mix(in srgb, var(--uso-aviso) 45%, transparent); }
+  body[data-trilho] .menu .uso:has(.uso-aviso)::after {
     content: '';
     position: absolute;
     top: 6px;

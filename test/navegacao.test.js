@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VISOES, ondeFicaAGota, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla } from '../public/navegacao.js';
+import { VISOES, menuNoTrilho, ondeFicaAGota, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla } from '../public/navegacao.js';
 
 test('o menu lista Quadros, Agora, Mapa e Famílias, nessa ordem', () => {
   assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias']);
@@ -63,4 +63,13 @@ test('rodapé do menu: a conexão com o Mac e a hora', () => {
 
 test('com movimento reduzido a gota não escorre: fica parada na visão aberta', () => {
   assert.equal(ondeFicaAGota({ atual: 'mapa', apontada: 'agora', focada: 'familias', movimentoReduzido: true }), 'mapa');
+});
+
+test('menuNoTrilho: janela estreita, Mapa ou detalhe aberto põem o menu no trilho; no celular nunca', () => {
+  const base = { celular: false, estreita: false, visao: 'quadros', detalheAberto: false };
+  assert.equal(menuNoTrilho(base), false);
+  assert.equal(menuNoTrilho({ ...base, estreita: true }), true);
+  assert.equal(menuNoTrilho({ ...base, visao: 'mapa' }), true);
+  assert.equal(menuNoTrilho({ ...base, detalheAberto: true }), true);
+  assert.equal(menuNoTrilho({ ...base, celular: true, estreita: true, visao: 'mapa', detalheAberto: true }), false);
 });

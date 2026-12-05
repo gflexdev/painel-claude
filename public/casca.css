@@ -1,8 +1,9 @@
 /*
  * Casca do painel web (#47, quadro "Web · Quadros"): céu, menu de vidro com a gota, topo de vidro com os contadores
  * e o rodapé do menu com a conexão e a hora. Só tokens de tokens.css. As visões de dentro ainda são as de hoje.
- * Formas: menu inteiro (de 901 px para cima, como o quadro a 1440, 1100 e 1024) e trilho só com ícones (até 900 px). No
- * celular (até 720 px) a barra de baixo toma o lugar do menu: celular.css.
+ * Formas: menu inteiro (de 901 px para cima, como o quadro a 1440, 1100 e 1024) e trilho só com ícones
+ * (body[data-trilho]: até 900 px, no Mapa e com o detalhe aberto; navegacao.js#menuNoTrilho). No celular (até 720 px)
+ * a barra de baixo toma o lugar do menu: celular.css.
  */
 
 html, body {
@@ -309,23 +310,54 @@ html, body {
 .topo-nova:active { transform: translateY(0); }
 .topo-nova:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-/* ---------- trilho: só os ícones (tablet de pé e janelas estreitas) ---------- */
-@media (max-width: 900px) {
-  .casca { --menu-largura: 76px; }
-  .menu { padding: var(--cb-esp-4) 0 var(--cb-esp-4) 10px; gap: var(--cb-esp-5); align-items: stretch; }
-  .menu-marca { justify-content: center; padding: 0 10px 0 0; }
-  .menu-nome, .menu-rotulo, .menu-item-nome, .menu-conexao, .menu-virgula, .menu .menu-busca-texto, .menu .menu-busca-tecla {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+/* ---------- trilho: só os ícones (janela estreita, Mapa, detalhe aberto: body[data-trilho]) ---------- */
+body[data-trilho] .casca { --menu-largura: 76px; }
+body[data-trilho] .menu { padding: var(--cb-esp-4) 0 var(--cb-esp-4) 10px; gap: var(--cb-esp-5); align-items: stretch; }
+body[data-trilho] .menu-marca { justify-content: center; padding: 0 10px 0 0; }
+body[data-trilho] .menu-nome, body[data-trilho] .menu-rotulo, body[data-trilho] .menu-item-nome, body[data-trilho] .menu-conexao, body[data-trilho] .menu-virgula, body[data-trilho] .menu .menu-busca-texto, body[data-trilho] .menu .menu-busca-tecla {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+body[data-trilho] .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; transform: translateX(-5px); }
+body[data-trilho] .menu-item { justify-content: center; padding: 0 0 0 4px; }
+/* Fila no trilho: o ponto e o número, um sobre o outro. */
+body[data-trilho] .menu-filas { margin-right: 10px; }
+body[data-trilho] .menu .fila { flex-direction: column; justify-content: center; gap: 3px; height: 48px; padding: 0; }
+body[data-trilho] .fila-n { min-width: 20px; height: 18px; padding: 0 5px; font-size: var(--cb-letra-mini); }
+body[data-trilho] .menu-rodape { flex-direction: column; gap: 10px; margin-right: 10px; padding: 0; font-size: var(--cb-letra-p); }
+body[data-trilho] .menu-conexao-linha { flex-direction: column; gap: 6px; }
+body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
+
+/*
+ * ---------- Mapa (quadro Web-Mapa): o mapa de ponta a ponta, atrás do trilho e das pílulas ----------
+ * Sem o cartão do topo nem o título: só a Máquina, "esperando você" e "rodando", soltos no alto à direita.
+ * O trilho vem de body[data-trilho] (navegacao.js#menuNoTrilho). No celular o Mapa segue o celular.css.
+ */
+@media (min-width: 721px) {
+  /* orbit-view.js#fitHeight põe a altura inline (o que sobra abaixo do topo); aqui o palco é a janela toda. */
+  body[data-visao='mapa'] .orbit { position: fixed; inset: 0; z-index: 0; height: auto !important; border-radius: 0; }
+  body[data-visao='mapa'] .menu { z-index: 2; }
+  body[data-visao='mapa'] .topbar {
+    position: fixed;
+    top: var(--casca-margem);
+    right: var(--casca-margem);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
   }
-  .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; transform: translateX(-5px); }
-  .menu-item { justify-content: center; padding: 0 0 0 4px; }
-  /* Fila no trilho: o ponto e o número, um sobre o outro. */
-  .menu-filas { margin-right: 10px; }
-  .menu .fila { flex-direction: column; justify-content: center; gap: 3px; height: 48px; padding: 0; }
-  .fila-n { min-width: 20px; height: 18px; padding: 0 5px; font-size: var(--cb-letra-mini); }
-  .menu-rodape { flex-direction: column; gap: 10px; margin-right: 10px; padding: 0; font-size: var(--cb-letra-p); }
-  .menu-conexao-linha { flex-direction: column; gap: 6px; }
-  .menu-conexao-linha .link { margin-right: 0; }
+  body[data-visao='mapa'] .topbar > * { pointer-events: auto; }
+  body[data-visao='mapa'] :is(.topo-titulo, .topo-espaco, .topo-nova),
+  body[data-visao='mapa'] .counter:is([data-situacao='terminou'], [data-situacao='parada']) { display: none; }
+  body[data-visao='mapa'] .topo-carga { order: -1; }
+  /* Sobre o mapa, cada pílula leva o vidro escuro dela para o texto não brigar com as estrelas. */
+  body[data-visao='mapa'] :is(.counter, .carga-btn) {
+    background-color: var(--cb-mapa-pilula-fundo);
+    backdrop-filter: var(--cb-vidro-desfoque);
+    -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  }
 }
 
 /* ---------- celular (até 720 px): a barra de baixo no lugar do menu, em celular.css (#57) ---------- */

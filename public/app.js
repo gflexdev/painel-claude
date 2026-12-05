@@ -22,7 +22,7 @@ import { createLinhaFamilia } from './linha-familia-view.js';
 import { createFamiliaFolha } from './familia-folha.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
-import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
+import { MIDIA_DO_CELULAR, MIDIA_DO_TRILHO, VISOES, VISAO_INICIAL, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
 import { createBarra } from './barra.js';
 import { createComando } from './comando-janela.js';
@@ -95,6 +95,7 @@ const detail = createDetail({
   launcher,
   // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
+    marcarTrilho();
     tiles.select(id);
     agora.marcar(id);
     orbit?.select(id);
@@ -119,6 +120,17 @@ const agora = createAgora({
 const VISAO_KEY = 'painel-claude-modo';
 /** Celular: a barra de baixo no lugar do menu, e o painel abre na Agora. */
 const celular = window.matchMedia(MIDIA_DO_CELULAR);
+/** Janela estreita: o menu vira o trilho (também no Mapa e com o detalhe aberto: navegacao.js#menuNoTrilho). */
+const estreita = window.matchMedia(MIDIA_DO_TRILHO);
+function marcarTrilho() {
+  document.body.toggleAttribute('data-trilho', menuNoTrilho({
+    celular: celular.matches,
+    estreita: estreita.matches,
+    visao: menu.atual(),
+    detalheAberto: detail.openId() != null,
+  }));
+}
+estreita.addEventListener('change', marcarTrilho);
 /** Uma visão escolhida no menu ou na barra: os dois marcam a mesma, e ela fica guardada no aparelho. */
 function escolherVisao(visao) {
   writePref(VISAO_KEY, visao);
@@ -222,6 +234,7 @@ function render() {
   const tela = TELAS[telaDaVisao(visao)];
   const asking = !ui.tokenForm.hidden;
   document.body.dataset.visao = visao;
+  marcarTrilho();
   ui.titulo.textContent = VISOES.find((v) => v.id === visao).nome;
   new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== tela.raiz; });
   topbar.update(snapshot);
