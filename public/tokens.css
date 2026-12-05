@@ -142,7 +142,8 @@
   --cb-projeto-3: var(--cb-parada);
   --cb-projeto-4: var(--cb-erro);
   --cb-projeto-5: var(--cb-rodando);
-  --cb-projeto-6: var(--cb-tinta-suave);
+  /* Turquesa: um cinza aqui sumia no fundo e parecia um projeto apagado. */
+  --cb-projeto-6: #62D2E6;
 }
 
 /* ---------- área celular: Agora, celular e vazio (fidelidade aos quadros Cel-Lista, Web-Quadros e Estados) ---------- */

@@ -40,6 +40,7 @@
 /* Sem espaço, os contadores descem para a linha de baixo (à direita) antes de cortar o nome ou o total. */
 .group-titulo { display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; font: inherit; }
 .group-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--cb-esp-3);
@@ -57,18 +58,20 @@
 .group-ponto { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--projeto); }
 .group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A seta de recolher só aparece ao passar o ponteiro, com foco ou com o quadro recolhido. */
+/* Fora do fluxo, à esquerda do ponto: escondida, não abre espaço entre o nome e "2 sessões". */
 .group-chevron {
-  flex: none;
+  position: absolute;
+  left: -16px;
+  top: calc(50% - 6px);
   width: 7px;
   height: 7px;
-  margin: 0 2px 3px;
   border-right: 2px solid var(--cb-tinta-apagada);
   border-bottom: 2px solid var(--cb-tinta-apagada);
   opacity: 0;
   transform: rotate(45deg);
   transition: transform var(--cb-rapido) var(--cb-ease-saida), opacity var(--cb-rapido) ease;
 }
-.group[data-collapsed] .group-chevron { margin-bottom: 0; transform: rotate(-45deg); }
+.group[data-collapsed] .group-chevron { transform: rotate(-45deg); }
 .group-total { flex: none; min-width: 0; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-bar .machine {
   flex: none;
