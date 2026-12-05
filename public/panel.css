@@ -1,14 +1,23 @@
-/* ---------- detalhe: painel lateral (tela larga) e folha de baixo (celular) ---------- */
-.detail[data-status='working'] { --c: var(--working); }
-.detail[data-status='waiting'] { --c: var(--waiting); }
-.detail[data-status='idle'] { --c: var(--idle); }
-.detail[data-status='error'] { --c: var(--error); }
+/* A alça das folhas de baixo só aparece no celular (folhas.css e carga.css). */
 .sheet-grip { display: none; }
 
-/* Tela larga: a página abre espaço para o painel em vez de ficar coberta por ele. */
-@media (min-width: 900px) {
-  body[data-sheet] :is(main, .usage, .offline) { margin-right: var(--sheet); }
+/* Janelas de Nova sessão, Ajustes e Arquivadas: a mesma moldura (.picker). */
+.picker {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--tile);
+  color: var(--ink);
 }
+.picker::backdrop { background: rgba(5, 6, 8, 0.72); }
+.picker-card { padding: 20px 20px 22px; }
+.picker-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.picker-head h2 { margin: 0; font: 700 22px/1.15 var(--font-display); }
+.picker-sub { margin: 4px 0 0; font-size: 12px; color: var(--ink-faint); }
+.picker-head form { margin: 0; }
+
 /* Quadrado da sessão aberta no painel: anel claro. */
 .tile[data-selected] { outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -44,113 +53,11 @@
 body[data-resizing] { user-select: none; cursor: col-resize; }
 body[data-resizing] .tile { animation: none; }
 
-/* Mensagem para a sessão: presa no pé do painel, como num chat. */
-.detail .chat {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  margin: auto -20px 0;
-  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-  background: #15171c;
-  box-shadow: 0 -12px 24px rgba(0, 0, 0, 0.25);
-}
-.detail .chat[hidden] { display: none; }
-.detail article > :last-child:not(.chat) { margin-bottom: 26px; }
-.chat-form { display: flex; flex-direction: column; gap: 6px; }
-.chat-label {
-  margin: 0;
-  font: 600 10px/1 var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
-.chat-row { display: flex; gap: 8px; align-items: stretch; }
-.chat-text {
-  flex: 1;
-  min-width: 0;
-  min-height: 46px;
-  padding: 9px 11px;
-  border: 1px solid #343a4a;
-  border-radius: 11px;
-  background: var(--bg);
-  color: var(--ink);
-  font: 400 13px/1.45 var(--font-mono);
-  resize: none;
-}
-.chat-text::placeholder { color: var(--ink-faint); }
-.chat-text:focus-visible { outline: 2px solid var(--unseen); outline-offset: 1px; }
-.chat-text:disabled { opacity: 0.5; }
-.chat-send {
-  flex: none;
-  min-width: 76px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--working);
-  color: #1a1205;
-  font: 700 13px/1 var(--font-display);
-  cursor: pointer;
-  transition: transform 120ms var(--ease-out), opacity 160ms;
-}
-.chat-send:active { transform: scale(0.96); }
-.chat-send:disabled { opacity: 0.35; cursor: default; }
-.chat-send:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.chat-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--ink-dim); }
-.chat-note:empty { display: none; }
-.chat-hint { font-size: 10px; line-height: 1.4; color: var(--ink-faint); }
-
-/* Conversa pelo painel: as mensagens mandadas daqui, à direita, com a situação embaixo. */
-.chat-history .chat-list { margin-top: 8px; }
-.chat-history[hidden] { display: none; }
-.chat-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.chat-item { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-.chat-bubble {
-  max-width: 85%;
-  margin: 0;
-  padding: 8px 11px;
-  border: 1px solid #4a3a20;
-  border-radius: 12px 12px 4px 12px;
-  background: #2a2418;
-  font-size: 12px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.chat-meta { font-size: 10px; color: var(--ink-faint); }
-.chat-item[data-state='pending'] .chat-meta { color: var(--working); }
-.chat-item[data-state='dropped'] .chat-bubble { opacity: 0.55; border-style: dashed; }
-.chat-item[data-state='dropped'] .chat-meta { color: var(--waiting); }
-
-/* Ações da sessão: filha, arquivar, fechar, apagar */
-.detail-block.actions { margin-top: 4px; }
-.act-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.act-btn {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--tile-hi);
-  color: var(--ink);
-  font: 400 12px/1 var(--font-mono);
-  cursor: pointer;
-  transition: border-color 150ms, background 150ms;
-}
-.act-btn[hidden] { display: none; }
-.act-btn:hover { border-color: var(--ink-faint); }
-.act-btn.watch[aria-pressed='true'] { border-color: var(--question); color: var(--question); }
-.act-btn.danger { border-color: #4a2630; background: transparent; color: #ff8a9c; }
-.act-btn[data-armed] { border-color: var(--waiting); background: #241820; color: #ff8a9c; font-weight: 600; }
-.act-btn:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
+/* ---------- janelas: nova sessão, ajustes, arquivadas ---------- */
+/* A linha de retorno das janelas (Nova sessão, Ajustes). */
 .act-note { margin: 8px 0 0; min-height: 1.2em; font-size: 12px; line-height: 1.45; color: var(--ink-dim); overflow-wrap: anywhere; }
 .act-note:empty { min-height: 0; margin: 0; }
-/* "vigiar" junto com a mensagem e com a sessão nova: liga a vigia no mesmo toque. */
-.watch-check { display: flex; gap: 8px; align-items: center; font-size: 11px; line-height: 1.4; color: var(--ink-dim); cursor: pointer; }
-.watch-check[hidden] { display: none; }
-.watch-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--question); flex: none; }
-.watch-check:has(input:checked) { color: var(--question); }
-.watch-check input:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
 
-/* ---------- janelas: nova sessão, ajustes, arquivadas ---------- */
 .launch-form { display: grid; gap: 12px; }
 .launch-field { display: grid; gap: 6px; font-size: 11px; color: var(--ink-dim); }
 .launch-field[hidden] { display: none; }
@@ -234,29 +141,15 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
   color: #ffc2cd;
 }
 
-/* Avisos neste aparelho: vale por aparelho, separado das chaves que valem para o Mac. */
-.settings-section {
-  margin: 18px 0 8px;
-  font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
 .push-setting { cursor: default; }
-.push-state {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font: 600 10px/1.4 var(--font-mono);
-  vertical-align: 1px;
-  color: var(--bg);
-  background: var(--ink-faint);
-}
-.push-on { background: var(--idle); }
-.push-blocked { background: var(--waiting); }
-.push-unsupported { background: var(--ended); color: var(--ink); }
-.push-busy { background: var(--line); color: var(--ink-dim); }
+
+/* Sobre: o CB parado, o nome e o aviso de projeto independente. */
+.sobre { display: flex; gap: 14px; align-items: center; }
+.sobre-marca { flex: none; width: 52px; height: 48px; filter: drop-shadow(0 0 3px rgba(240, 132, 76, 0.4)); }
+.sobre-marca svg { display: block; width: 100%; height: 100%; }
+.sobre-texto p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
+.sobre-texto .sobre-nome { margin-bottom: 2px; font: 500 16px/1.2 var(--font-display); color: var(--ink); }
+.sobre-texto .sobre-aviso { margin-top: 4px; color: var(--ink-faint); }
 .push-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .push-actions:empty { display: none; }
 .push-btn {
@@ -288,29 +181,12 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
 }
 .archived-open:focus-visible, .archived-back:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
 
-/* ---------- celular e tela estreita: o detalhe vira folha de baixo ---------- */
+/* ---------- celular e tela estreita ---------- */
 @media (max-width: 899px) {
-  .detail {
-    inset: auto 0 0 0;
-    width: 100vw;
-    max-height: 92vh;
-    max-height: 92dvh;
-    border: 1px solid #343a4a;
-    border-bottom: 0;
-    border-radius: 22px 22px 0 0;
-    box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.45);
-  }
-  .detail[open] { animation: rise 260ms var(--ease-out); }
-  .detail article { padding: 10px 16px 0; min-height: 0; }
-  .detail .detail-head { margin: -10px -16px 0; padding: 20px 16px 10px; gap: 12px; border-radius: 22px 22px 0 0; }
-  .detail .detail-bot { width: 34px; }
-  .detail .detail-title h2 { font-size: 17px; }
-  .detail .chat { margin: 16px -16px 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); }
-  /* No celular o rótulo vira só leitura de tela: o campo já diz o que é. */
-  .detail .chat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* A alça da Carga e da família (a do detalhe é do folhas.css). */
   .sheet-grip { display: block; position: absolute; top: 7px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: #343a4a; }
   .sheet-resize { display: none; }
-  .chat-text, .launch-input { font-size: 16px; }
+  .launch-input { font-size: 16px; }
 }
 
 /* Parear um aparelho: o QR fica em fundo branco, com a margem que os leitores pedem. */

@@ -1,0 +1,27 @@
+<!-- Gerado por relogio/tools/gerar-sprites.py: não edite à mão. -->
+<drawables>
+    <bitmap id="EsperandoQ0" filename="esperando-0.png" dithering="none"><palette><color>80363D</color><color>4C2025</color><color>F2EBEC</color><color>CCAFB1</color></palette></bitmap>
+    <bitmap id="EsperandoQ1" filename="esperando-1.png" dithering="none"><palette><color>80363D</color><color>4C2025</color><color>F2EBEC</color><color>CCAFB1</color></palette></bitmap>
+    <bitmap id="EsperandoQ2" filename="esperando-2.png" dithering="none"><palette><color>80363D</color><color>4C2025</color><color>F2EBEC</color><color>CCAFB1</color></palette></bitmap>
+    <bitmap id="EsperandoQ3" filename="esperando-3.png" dithering="none"><palette><color>80363D</color><color>4C2025</color><color>F2EBEC</color><color>CCAFB1</color></palette></bitmap>
+    <bitmap id="ErroQ0" filename="erro-0.png" dithering="none"><palette><color>703880</color><color>43224C</color><color>F1EBF2</color><color>C6AFCC</color></palette></bitmap>
+    <bitmap id="ErroQ1" filename="erro-1.png" dithering="none"><palette><color>703880</color><color>43224C</color><color>F1EBF2</color><color>C6AFCC</color></palette></bitmap>
+    <bitmap id="ErroQ2" filename="erro-2.png" dithering="none"><palette><color>703880</color><color>43224C</color><color>F1EBF2</color><color>C6AFCC</color></palette></bitmap>
+    <bitmap id="ErroQ3" filename="erro-3.png" dithering="none"><palette><color>703880</color><color>43224C</color><color>F1EBF2</color><color>C6AFCC</color></palette></bitmap>
+    <bitmap id="TerminouQ0" filename="terminou-0.png" dithering="none"><palette><color>405980</color><color>26354C</color><color>ECEEF2</color><color>B3BDCC</color></palette></bitmap>
+    <bitmap id="TerminouQ1" filename="terminou-1.png" dithering="none"><palette><color>405980</color><color>26354C</color><color>ECEEF2</color><color>B3BDCC</color></palette></bitmap>
+    <bitmap id="TerminouQ2" filename="terminou-2.png" dithering="none"><palette><color>405980</color><color>26354C</color><color>ECEEF2</color><color>B3BDCC</color></palette></bitmap>
+    <bitmap id="TerminouQ3" filename="terminou-3.png" dithering="none"><palette><color>405980</color><color>26354C</color><color>ECEEF2</color><color>B3BDCC</color></palette></bitmap>
+    <bitmap id="RodandoQ0" filename="rodando-0.png" dithering="none"><palette><color>806126</color><color>4C3A17</color><color>F2EFE9</color><color>CCC0A8</color></palette></bitmap>
+    <bitmap id="RodandoQ1" filename="rodando-1.png" dithering="none"><palette><color>806126</color><color>4C3A17</color><color>F2EFE9</color><color>CCC0A8</color></palette></bitmap>
+    <bitmap id="RodandoQ2" filename="rodando-2.png" dithering="none"><palette><color>806126</color><color>4C3A17</color><color>F2EFE9</color><color>CCC0A8</color></palette></bitmap>
+    <bitmap id="RodandoQ3" filename="rodando-3.png" dithering="none"><palette><color>806126</color><color>4C3A17</color><color>F2EFE9</color><color>CCC0A8</color></palette></bitmap>
+    <bitmap id="ParadaQ0" filename="parada-0.png" dithering="none"><palette><color>2E6B50</color><color>1B4030</color><color>EAF0EE</color><color>ABC4B9</color></palette></bitmap>
+    <bitmap id="ParadaQ1" filename="parada-1.png" dithering="none"><palette><color>2E6B50</color><color>1B4030</color><color>EAF0EE</color><color>ABC4B9</color></palette></bitmap>
+    <bitmap id="ParadaQ2" filename="parada-2.png" dithering="none"><palette><color>2E6B50</color><color>1B4030</color><color>EAF0EE</color><color>ABC4B9</color></palette></bitmap>
+    <bitmap id="ParadaQ3" filename="parada-3.png" dithering="none"><palette><color>2E6B50</color><color>1B4030</color><color>EAF0EE</color><color>ABC4B9</color></palette></bitmap>
+    <bitmap id="EncerradaQ0" filename="encerrada-0.png" dithering="none"><palette><color>2E303C</color><color>25262F</color><color>96989E</color><color>6D6E76</color></palette></bitmap>
+    <bitmap id="EncerradaQ1" filename="encerrada-1.png" dithering="none"><palette><color>2E303C</color><color>25262F</color><color>96989E</color><color>6D6E76</color></palette></bitmap>
+    <bitmap id="EncerradaQ2" filename="encerrada-2.png" dithering="none"><palette><color>2E303C</color><color>25262F</color><color>96989E</color><color>6D6E76</color></palette></bitmap>
+    <bitmap id="EncerradaQ3" filename="encerrada-3.png" dithering="none"><palette><color>2E303C</color><color>25262F</color><color>96989E</color><color>6D6E76</color></palette></bitmap>
+</drawables>

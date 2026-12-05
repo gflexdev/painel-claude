@@ -1,4 +1,4 @@
-// Detalhe de uma sessão na tela quadrada, por cima do carrossel: o Clawd dela, os números, o último pedido e o
+// Detalhe de uma sessão na tela quadrada, por cima do carrossel: o astro dela com o anel de contexto, os números, o último pedido e o
 // que está fazendo agora. Se ela espera você, mostra o pedido e Permitir / Negar (ou Aprovar / Recusar o plano);
 // pergunta com opções fica para o Mac ou o celular. Embaixo, Vigiar e Arquivar (com um segundo toque para
 // confirmar), longe de Permitir / Negar.
@@ -97,7 +97,6 @@ class SessionView {
   lv_obj_t* name_ = nullptr;
   lv_obj_t* sub_ = nullptr;
   lv_obj_t* statValue_[3] = {};
-  lv_obj_t* ctxBar_ = nullptr;
 
   lv_obj_t* calm_ = nullptr;
   lv_obj_t* prompt_ = nullptr;

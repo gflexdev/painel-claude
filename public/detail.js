@@ -1,39 +1,50 @@
 // Detalhe de uma sessão: resumo, números, o cartão de pedido (permissão, plano ou pergunta), as ações e a
 // mensagem para a sessão. Em tela larga (≥ 900 px) abre como painel lateral, com a grade visível ao lado;
 // no celular, como folha de baixo.
-import { agentSvg } from './agents.js';
-import { ACTIVITY_WORD, STATUS_WORD, accessoryOf, el, elapsed, placeOf, tokens } from './format.js';
+import { NEGADO, pedidoDe, rotaDaSessao, rotaDoPedido } from './acoes.js';
+import { aparenciaDe } from './aparencia.js';
+import { astroDe, pintarAstro } from './clawd-estrelas.js';
+import { el, pintarSituacao } from './format.js';
+import {
+  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, rotuloDoResponder, tipoDaFolha,
+} from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
-import { setupSheetResize } from './sheet-resize.js';
+import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
 const REFRESH_AFTER_DECISION_MS = 1500;
-const REQUEST_COPY = Object.freeze({
-  permission: { title: 'Pedido de permissão', allow: 'Permitir', deny: 'Negar', done: '✓ Permitido. O Claude segue.' },
-  plan: { title: 'Plano para aprovar', allow: 'Aprovar plano', deny: 'Recusar', done: '✓ Plano aprovado.' },
-  question: { title: 'Pergunta do Claude', allow: 'Enviar resposta', deny: 'Dispensar', done: '✓ Resposta enviada.' },
-});
 
 const $ = (id) => document.getElementById(id);
 const WIDE = '(min-width: 900px)';
+/** Abaixo da tela larga o detalhe é folha de baixo, que se arrasta (#58). */
+const FOLHA = '(max-width: 899px)';
 
 /**
- * @param {object} options api, serverNow, agentStyle, sessions (lista do snapshot), features (Ajustes do snapshot),
+ * @param {object} options api, serverNow, sessions (lista do snapshot), features (Ajustes do snapshot),
  *   launcher (janela "Nova sessão") e onOpenChange(id | null), avisado quando abre ou fecha.
  */
 export function createDetail({
-  api, serverNow, agentStyle = () => 'robo', sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},
+  api, serverNow, sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},
 }) {
   const dialog = $('detail');
   setupSheetResize($('detail-resize'));
+  const folha = setupSheetDrag({ folha: dialog, alcas: [dialog.querySelector('.sheet-grip'), dialog.querySelector('.detail-head')], midia: FOLHA });
+  const comoFolha = window.matchMedia(FOLHA);
   let openId = null;
   let shown = null;
   let deciding = false;
   let picks = {};
   /** Situação mostrada por último: quando muda (ex.: terminou o turno), o detalhe relê a resposta. */
   let shownStatus = null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Sessão do último loop pintado: ligar ou desligar o movimento reduzido repinta o topo dela. */
+  let lastLoopSession = null;
+  /** Relógio da cabeça do pedido ("esperando há 32s"), ligado só enquanto há pedido na tela. */
+  let requestClock = null;
+  /** A Sessão pintada por último no cabeçalho: virar folha (ou painel) repinta a linha curta (ou a longa). */
+  let lastHeader = null;
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
     api,
@@ -46,42 +57,99 @@ export function createDetail({
   const fillControls = (data) => {
     chatBox.fill(data, features()?.chat === true);
     actions.fill(data);
+    syncMensagem();
   };
 
-  const statusLine = (data) => {
-    const word = STATUS_WORD[data.status] ?? data.status;
-    const doing = data.status === 'working' && data.activity ? ` · ${ACTIVITY_WORD[data.activity] ?? ''}` : '';
-    const since = elapsed(data.since, serverNow());
-    return `${word}${doing} ${since === 'agora' ? 'agora' : `há ${since}`} — ${data.detail}`;
-  };
+  /** O Clawd de estrelas no topo: desenhado uma vez, depois só muda de Situação. */
+  function paintClawd(aparencia) {
+    const slot = $('detail-bot');
+    const astro = slot.querySelector('.astro');
+    if (astro) pintarAstro(astro, aparencia);
+    else slot.replaceChildren(astroDe(aparencia));
+    pintarSituacao(dialog, aparencia);
+    dialog.dataset.situacao = aparencia.situacao;
+  }
 
-  function fillHeader(data) {
-    dialog.dataset.status = data.status;
-    $('detail-bot').replaceChildren(agentSvg(agentStyle(), { id: data.id, name: data.name, project: data.project, accessory: accessoryOf(data) }));
-    $('detail-name').textContent = data.name;
+  /**
+   * O loop da Situação no topo. Só troca de arquivo quando a Situação muda (o src muda): outro snapshot da mesma
+   * Situação não recomeça o vídeo. Movimento reduzido mostra a arte parada.
+   */
+  function paintLoop(sessao) {
+    lastLoopSession = sessao;
+    const midia = midiaDoTopo(sessao, { movimentoReduzido: reducedMotion.matches });
+    const slot = $('detail-loop');
+    if (slot.dataset.src === midia.src) return;
+    slot.dataset.src = midia.src;
+    if (midia.tipo === 'imagem') {
+      const img = el('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.src = midia.src;
+      slot.replaceChildren(img);
+      return;
+    }
+    const video = el('video');
+    // Mudo e inline: assim o navegador deixa tocar sozinho, também no iPhone.
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.disablePictureInPicture = true;
+    video.preload = 'auto';
+    video.poster = midia.poster;
+    video.src = midia.src;
+    slot.replaceChildren(video);
+    if (dialog.open) video.play().catch(() => {});
+  }
+
+  /** O loop só toca com o detalhe aberto e sem pedido em aberto (com pedido o cabeçalho é o do quadro, sem loop). */
+  function syncLoopPlay() {
+    const video = $('detail-loop').querySelector('video');
+    if (!video) return;
+    if (dialog.open && !shown) video.play().catch(() => {});
+    else video.pause();
+  }
+
+  /**
+   * O contexto: o texto na cor do nível e, no painel largo, o anel do Clawd vira o medidor (quadro Web-Detalhe:
+   * arco até a porcentagem). Sem leitura, o anel volta a ser o da Situação.
+   */
+  function fillContext(data) {
+    const contexto = contextoDe(data);
+    const box = $('detail-contexto');
+    box.hidden = !contexto;
+    if (!contexto) {
+      delete dialog.dataset.contexto;
+      return;
+    }
+    dialog.dataset.contexto = contexto.nivel;
+    dialog.style.setProperty('--ctx-pct', `${contexto.pct}%`);
+    box.textContent = contexto.texto;
+  }
+
+  /** Linha da Sessão: a do quadro Web-Detalhe no painel, a curta (sem o modelo) na folha do celular. */
+  function fillMeta(data) {
+    const { linha, curta, marcas } = linhaDaSessao(data, serverNow());
     const meta = $('detail-meta');
-    meta.textContent = [data.machine, data.watched ? '◉ vigiada' : '', data.scheduled ? '⏱ tarefa agendada' : '',
-      data.archived ? 'arquivada no painel' : '',
-      data.background ? 'segundo plano' : '', data.origin, placeOf(data)].filter(Boolean).join(' · ');
+    meta.textContent = comoFolha.matches ? curta : linha;
     // O caminho inteiro fica no title: na tela, só o projeto e a pasta onde a sessão roda.
     if (data.cwd) meta.title = data.cwd;
     else meta.removeAttribute('title');
-    $('detail-status').textContent = statusLine(data);
+    $('detail-marcas').replaceChildren(...marcas.map((marca) => el('span', 'detalhe-marca', marca)));
   }
 
-  function fillStats(data) {
-    const rows = [
-      ['modelo', data.model],
-      ['contexto', data.contextTokens ? `${tokens(data.contextTokens)} tokens` : null],
-      ['pedidos seus', data.turns],
-      ['aberta há', data.startedAt ? elapsed(data.startedAt, serverNow()) : null],
-    ].filter(([, value]) => value !== null && value !== undefined);
-    // Cada par num div: assim os números quebram linha em vez de rolar de lado.
-    $('detail-stats').replaceChildren(...rows.map(([label, value]) => {
-      const pair = el('div', 'stat');
-      pair.append(el('dt', '', label), el('dd', '', String(value)));
-      return pair;
-    }));
+  function fillHeader(data) {
+    dialog.dataset.status = data.status;
+    paintClawd(aparenciaDe(data));
+    paintLoop(data);
+    $('detail-name').textContent = data.name;
+    $('chat-label').textContent = `Mensagem para ${data.name}`;
+    lastHeader = data;
+    fillMeta(data);
+    $('detail-status').textContent = linhaDaSituacao(data, serverNow());
+    fillContext(data);
   }
 
   function fillSummary(data, { loading = false } = {}) {
@@ -90,7 +158,7 @@ export function createDetail({
     const typedAt = Math.max(summary.lastPromptAt ?? 0, data.lastPromptAt ?? 0);
     const fromPanel = data.lastChat && data.lastChat.at > typedAt ? data.lastChat : null;
     const promptText = fromPanel ? fromPanel.text : summary.lastPrompt || data.lastPrompt;
-    $('detail-prompt-title').textContent = fromPanel ? 'Último pedido · pelo painel' : 'Último pedido';
+    $('detail-prompt-title').textContent = fromPanel ? 'Último pedido seu, pelo painel' : 'Último pedido seu';
     const prompt = $('detail-prompt');
     if (prompt.textContent !== (promptText || 'sem pedido registrado')) collapsePrompt();
     prompt.textContent = promptText || 'sem pedido registrado';
@@ -101,11 +169,16 @@ export function createDetail({
     else answer.textContent = loading ? 'carregando…' : 'ainda sem resposta em texto';
     answer.classList.toggle('muted', !summary.answer);
     answer.classList.toggle('md', Boolean(summary.answer));
-    const tools = $('detail-tools');
+    // Passos como no quadro: ícone, verbo e o alvo em letra de código. Sem passo, o bloco some.
     const recent = summary.recentTools ?? [];
-    tools.replaceChildren(...recent.map((t) => el('li', '', t)));
-    if (!tools.children.length) tools.append(el('li', 'muted', 'nenhuma'));
-    $('detail-tools-title').textContent = recent.length ? `Ferramentas recentes · ${recent.length}` : 'Ferramentas recentes';
+    $('detail-tools').replaceChildren(...recent.map((texto) => {
+      const { icone, verbo, alvo } = passoDaFerramenta(texto);
+      const item = el('li', 'passo');
+      item.title = texto;
+      item.append(el('span', 'passo-icone', icone), el('span', 'passo-verbo', verbo), el('span', 'passo-alvo', alvo));
+      return item;
+    }));
+    $('detail-tools').closest('.detalhe-passos').hidden = recent.length === 0;
   }
 
   /** Pedido longo fica em poucas linhas; "ver tudo" só aparece quando há o que mostrar. */
@@ -138,7 +211,45 @@ export function createDetail({
 
   const syncAllowButton = () => {
     $('req-allow').disabled = deciding || (shown?.kind === 'question' && !allAnswered());
+    if (shown?.kind === 'question') $('req-allow').textContent = rotuloDoResponder(shown, picks);
   };
+
+  /**
+   * Na folha de baixo os botões do pedido (e o aviso de "também aberto no Mac") ficam presos no pé da folha, como nos
+   * quadros Cel-Pedido e Cel-Pergunta; no painel lateral, dentro do cartão.
+   */
+  function colocarBotoes() {
+    const pe = $('detail-pe');
+    const cartao = $('detail-request');
+    const naFolha = comoFolha.matches;
+    if (!(naFolha ? pe : cartao).contains($('req-actions'))) (naFolha ? pe : cartao).append($('req-actions'));
+    // O aviso do Mac: no Cel-Pergunta fica embaixo do botão; no Cel-Pedido e no painel, dentro do cartão.
+    const avisoNoPe = naFolha && shown?.kind === 'question';
+    if (!(avisoNoPe ? pe : cartao).contains($('req-feedback'))) (avisoNoPe ? pe : cartao).append($('req-feedback'));
+    pe.hidden = !naFolha || cartao.hidden;
+    // Vigiar: botão do cabeçalho no painel (quadro Web-Detalhe), primeiro da linha de ações na folha (Cel-Pedido).
+    const vigiar = $('act-watch');
+    if (naFolha && vigiar.parentElement !== $('act-row')) $('act-row').prepend(vigiar);
+    if (!naFolha && vigiar.parentElement !== $('detail-botoes')) $('detail-botoes').append(vigiar);
+    syncMensagem();
+  }
+
+  /** Folha do pedido (Cel-Pedido): a caixa de mensagem fica guardada atrás do botão "Mensagem". */
+  function syncMensagem() {
+    const guardada = comoFolha.matches && Boolean(shown) && !('escrevendo' in dialog.dataset);
+    $('act-message').hidden = !(guardada && chatBox.disponivel());
+    dialog.toggleAttribute('data-mensagem-guardada', guardada);
+  }
+
+  /** O que muda de texto entre o painel e a folha: a linha da Sessão, a cabeça do pedido e o aviso do Mac. */
+  function repintarPorTela() {
+    colocarBotoes();
+    if (lastHeader) fillMeta(lastHeader);
+    paintRequestHead();
+    if (shown && !deciding) $('req-feedback').textContent = avisoDoMac(shown);
+  }
+
+  const avisoDoMac = (pedido) => (comoFolha.matches ? pedidoDe(pedido.kind).macNaFolha : pedidoDe(pedido.kind).mac);
 
   function renderQuestion(q) {
     const box = el('fieldset', 'question');
@@ -159,8 +270,11 @@ export function createDetail({
       const button = el('button', 'q-option');
       button.type = 'button';
       button.setAttribute('aria-pressed', 'false');
-      button.append(el('span', 'q-label', option.label));
-      if (option.description) button.append(el('span', 'q-desc', option.description));
+      // A marca à esquerda, como no Cel-Pergunta: bolinha de rádio (uma escolha) ou quadradinho (várias).
+      const textos = el('span', 'q-textos');
+      textos.append(el('span', 'q-label', option.label));
+      if (option.description) textos.append(el('span', 'q-desc', option.description));
+      button.append(el('span', q.multiSelect ? 'q-marca q-marca-varias' : 'q-marca'), textos);
       button.addEventListener('click', () => {
         const current = picks[q.question];
         const next = q.multiSelect
@@ -180,57 +294,92 @@ export function createDetail({
     return box;
   }
 
+  /**
+   * "Quer rodar um comando, esperando há 32 s": o tempo anda a cada segundo enquanto o pedido está na tela. Na
+   * folha do celular só a frase (Cel-Pedido): a espera já está no cabeçalho.
+   */
+  function paintRequestHead() {
+    if (!shown) return;
+    const { rotulo, frase } = cabecaDoPedido(shown, serverNow());
+    $('req-title').textContent = comoFolha.matches ? frase : rotulo;
+  }
+
+  function syncRequestClock() {
+    const running = Boolean(shown) && dialog.open;
+    if (running && !requestClock) requestClock = setInterval(paintRequestHead, 1000);
+    if (!running && requestClock) {
+      clearInterval(requestClock);
+      requestClock = null;
+    }
+  }
+
   function fillRequest(request) {
     const section = $('detail-request');
     const sameRequest = shown?.id === request?.id;
     shown = request ?? null;
     section.hidden = !request;
+    const tipo = tipoDaFolha(shown);
+    dialog.dataset.folha = tipo;
+    folha.trocarTipo(tipo);
+    // Com pedido, a resposta de antes vira "Antes de pedir" (Cel-Pedido).
+    $('detail-answer-title').textContent = request ? 'Antes de pedir' : 'Última resposta';
+    colocarBotoes();
+    syncRequestClock();
+    syncLoopPlay();
     if (!request || sameRequest) return;
     picks = {};
-    const copy = REQUEST_COPY[request.kind] ?? REQUEST_COPY.permission;
+    const copy = pedidoDe(request.kind);
     section.dataset.kind = request.kind;
-    $('req-title').textContent = request.agentType ? `${copy.title} · do subagente ◇ ${request.agentType}` : copy.title;
-    $('req-tool').textContent = request.kind === 'question' ? '' : request.tool;
+    const { titulo } = cabecaDoPedido(request, serverNow());
+    $('req-tool').textContent = titulo;
+    paintRequestHead();
     const preview = $('req-preview');
     preview.hidden = !request.preview;
     preview.textContent = request.preview;
     $('req-questions').replaceChildren(...(request.questions ?? []).map(renderQuestion));
-    $('req-allow').textContent = copy.allow;
-    $('req-deny').textContent = copy.deny;
-    $('req-feedback').textContent = 'O diálogo também está aberto no Mac; vale quem responder primeiro.';
+    $('req-allow').textContent = copy.permitir;
+    $('req-deny').textContent = copy.negar;
+    $('req-feedback').textContent = avisoDoMac(request);
     $('req-deny').disabled = false;
     syncAllowButton();
   }
 
   /** Tela larga: painel lateral sem bloquear a grade. Celular: folha de baixo, por cima de tudo. */
-  function show() {
-    if (dialog.open) return;
+  function show(tipo) {
+    if (dialog.open) {
+      folha.trocarTipo(tipo);
+      return;
+    }
+    dialog.dataset.folha = tipo;
+    folha.abrir(tipo);
     if (window.matchMedia(WIDE).matches) dialog.show();
     else dialog.showModal();
     document.body.setAttribute('data-sheet', '');
+    syncLoopPlay();
+    syncRequestClock();
   }
 
   async function open(id, session) {
     if (openId !== id) {
       chatBox.reset();
       actions.reset();
+      delete dialog.dataset.escrevendo;
     }
     openId = id;
     if (session) {
       shownStatus = session.status;
       fillControls(session);
       fillHeader(session);
-      fillStats(session);
       fillSummary({ ...session, summary: null }, { loading: true });
     }
-    show();
+    // O pedido do snapshot já diz a folha (pedido e pergunta abrem inteiros); o GET logo abaixo confirma.
+    show(tipoDaFolha(session?.permission ?? shown));
     onOpenChange(id);
-    if (session?.unseen) api.post(`/api/sessions/${encodeURIComponent(id)}/seen`).catch(() => {});
+    if (session?.unseen) api.post(rotaDaSessao(id, 'seen')).catch(() => {});
     try {
       const data = await api.get(`/api/sessions/${encodeURIComponent(id)}`);
       if (openId !== id) return;
       fillHeader(data);
-      fillStats(data);
       fillSummary(data);
       fillRequest(data.permissions?.[0] ?? null);
       fillAgents($('detail-agents'), $('detail-agents-list'), data.subagentsRecent);
@@ -253,10 +402,8 @@ export function createDetail({
     feedback.textContent = 'enviando…';
     try {
       const answers = behavior === 'allow' && request.kind === 'question' ? picks : undefined;
-      await api.post(`/api/permissions/${encodeURIComponent(request.id)}`, { decision: behavior, answers });
-      feedback.textContent = behavior === 'allow'
-        ? (REQUEST_COPY[request.kind] ?? REQUEST_COPY.permission).done
-        : '✕ Recusado. O Claude foi avisado.';
+      await api.post(rotaDoPedido(request.id), { decision: behavior, answers });
+      feedback.textContent = behavior === 'allow' ? pedidoDe(request.kind).feito : NEGADO;
       setTimeout(() => {
         deciding = false;
         if (openId) open(openId);
@@ -284,7 +431,11 @@ export function createDetail({
       fillHeader(session);
       open(openId);
     } else {
-      $('detail-status').textContent = statusLine(session);
+      // Mesmo status, mas a Situação pode mudar (terminou → parada quando alguém vê): o Clawd e o loop acompanham.
+      paintClawd(aparenciaDe(session));
+      paintLoop(session);
+      fillContext(session);
+      $('detail-status').textContent = linhaDaSituacao(session, serverNow());
       fillControls(session);
     }
   }
@@ -294,6 +445,15 @@ export function createDetail({
   }
 
   $('detail-close').addEventListener('click', close);
+  comoFolha.addEventListener('change', repintarPorTela);
+  $('act-message').addEventListener('click', () => {
+    dialog.dataset.escrevendo = '';
+    syncMensagem();
+    chatBox.focar();
+  });
+  colocarBotoes();
+  // Ligou ou desligou o movimento reduzido com o detalhe aberto: troca vídeo por arte (ou o contrário).
+  reducedMotion.addEventListener('change', () => { if (lastLoopSession) paintLoop(lastLoopSession); });
   $('detail-prompt-more').addEventListener('click', togglePrompt);
   $('req-allow').addEventListener('click', () => decide('allow'));
   $('req-deny').addEventListener('click', () => decide('deny'));
@@ -301,6 +461,10 @@ export function createDetail({
   dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
   dialog.addEventListener('close', () => {
     openId = null;
+    delete dialog.dataset.escrevendo;
+    // Fechado, o loop para e o relógio do pedido também.
+    syncLoopPlay();
+    syncRequestClock();
     document.body.removeAttribute('data-sheet');
     onOpenChange(null);
   });

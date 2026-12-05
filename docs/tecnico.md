@@ -208,7 +208,8 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
   ajuste de mensagens ligado e a sessão ouvindo o painel). Sessão aberta pelo "+ sessão filha" ganha `parentId`.
   `watched: true` marca a **Sessão vigiada** (também nas de outras máquinas); o widget e o display a ignoram.
 - O snapshot leva `features: { chat, launch, closeRemove, machines }`, os Ajustes. A Carga **não** vai no
-  snapshot (o widget e o ESP32 seguem iguais): o painel web lê `/api/carga` a cada 10 s.
+  snapshot (o widget segue igual): o painel web lê `/api/carga` a cada 10 s e o display a cada 60 s (15 s com a
+  página Carga aberta), pelo token dele, que só lê o resumo (abrir uma Máquina e agir continuam só das Telas).
 - O detalhe traz também `lastPromptAt`, `lastChat` (`{ text, at }`, a última mensagem do painel) e `chatHistory`
   (até 10: `{ id, text, at, status: pending | delivered | dropped }`).
 - `usage` é `{ fiveHour?, sevenDay?: { usedPercentage, resetsAt }, updatedAt, source }`, com os horários em ms;
@@ -422,9 +423,14 @@ o Garmin Connect o repete no relógio (ADR 0001). Tudo com `node:crypto`, sem de
   detalhe do tile nem trecho de resposta, porque aparece na tela bloqueada e no relógio. O teste
   `test/avisos.test.js` passa eventos de hook pelo store, pela Vigia e pelo envio até dois aparelhos falsos, que
   abrem o que chegou com a própria chave, e confere esse conteúdo.
-- **Service worker** (`public/sw.js`): no `push`, mostra a notificação ("Terminou · nome", com o projeto e a
-  máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o anterior e vibrar
-  de novo. O toque abre o painel (ou foca o que já está aberto) no detalhe da sessão, pelo `#sessao=<id>`.
+- **Service worker** (`public/sw.js`, registrado como módulo): no `push`, mostra a notificação ("Terminou · nome",
+  com o projeto e a máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o
+  anterior e vibrar de novo. `public/aviso.js` (puro) monta o Aviso e, pela Situação do `status` do payload
+  (`aparenciaDoAviso` em `public/aparencia.js`; segundo plano conta como rodando), escolhe o ícone (o Clawd da
+  Situação, 192 px), o badge (o CB em branco da barra do Android) e a imagem ao expandir (a arte da Situação). O
+  Aviso de teste leva o ícone do app, sem arte. Ícones e badge ficam em `public/pesados/avisos/`, guardados pelo
+  service worker com os outros pesados. O toque abre o painel (ou foca o que já está aberto) no detalhe da sessão,
+  pelo `#sessao=<id>`.
 - **Ajustes → Neste aparelho** (`public/push-settings.js`): a linha "Avisos neste aparelho" mostra o estado
   (recebendo, desligado, bloqueado, sem suporte), pede a licença com um toque, inscreve o aparelho e manda o Aviso
   de teste. Vale por aparelho, por isso funciona também no celular (as chaves de cima continuam só do Mac). Ao abrir
@@ -438,22 +444,20 @@ guarda estado: mostra a tela "Sem conexão com o Mac" quando o Mac não responde
 instalam como app uma página em HTTPS, por isso o Endereço do painel pelo Túnel. No próprio Mac, `http://127.0.0.1` já conta
 como seguro.
 
-Os ícones saem de `scripts/gerar-icones.js`, pixel art desenhada no próprio script:
+Os ícones saem de `scripts/gerar-icones.js`: os do app a partir do CB (`public/marca.js`) e os dos Avisos a partir
+do Clawd de estrelas (`scripts/icones-aviso.js`, com o desenho de `public/clawd-estrelas.js` e a cor e a pose de
+`public/aparencia.js`). Rode depois de mudar o CB, o Clawd ou as cores, e faça commit dos PNGs:
 
 ```bash
 node scripts/gerar-icones.js
 ```
 
-## Estilos de personagem
+## O Clawd
 
-`public/bot.js` desenha o robô e `public/agents.js` os outros estilos: Bichinho, Fantasminha, Astronauta e Selo.
-Regras comuns:
-
-- o corpo (forma ou cor) vem do id da sessão;
-- um detalhe tem a cor do projeto (a mesma do chapéu do robô);
-- a situação usa `currentColor`, que o CSS define pela situação do tile.
-
-O estilo escolhido fica no `localStorage` do aparelho (`painel-claude-agente`).
+Toda Sessão aparece com um personagem só, o Clawd de estrelas (ADR 0005), em Quadros, detalhe e Mapa.
+`public/aparencia.js` dá a Situação, a cor e a pose de cada Sessão; `public/clawd-estrelas.js` desenha o Clawd com
+essa aparência. Não há escolha de estilo: os cinco estilos de antes e o seletor saíram no 0.5.0, e o painel apaga do
+aparelho a preferência antiga (`painel-claude-agente`) ao abrir.
 
 ## Quadros, grade e mapa
 

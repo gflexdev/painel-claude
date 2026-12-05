@@ -25,8 +25,7 @@ int64_t SquareApp::serverNow() const {
 
 void SquareApp::build(lv_obj_t* screen) {
   startedMono_ = platform::monoMs();
-  lv_obj_set_style_bg_color(screen, hex(color::kBg), 0);
-  lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+  paintSky(screen);
   lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
 
   buildTopbar(screen);
@@ -63,6 +62,7 @@ void SquareApp::build(lv_obj_t* screen) {
   session_ = std::make_unique<SessionView>(client_, watch_, [this] { return serverNow(); });
   session_->create(screen);
   session_->onDecided([this](const std::string& decided) { openNextWaiting(decided); });
+  cargaPage_.create(screen);
 
   buildLinkScreen(screen);
 
@@ -73,60 +73,82 @@ void SquareApp::build(lv_obj_t* screen) {
   wake_.update(false);
 }
 
+namespace {
+/** Os contadores do topo: a Situação e a palavra curta (quadro Textos: "1 espera", "4 rodam"). */
+struct Contador {
+  Situacao situacao;
+  const char* um;
+  const char* varios;
+};
+constexpr Contador kContadores[4] = {
+    {Situacao::Esperando, "espera", "esperam"},
+    {Situacao::Erro, "erro", "erros"},
+    {Situacao::Terminou, "ver", "ver"},
+    {Situacao::Rodando, "roda", "rodam"},
+};
+}  // namespace
+
 void SquareApp::buildTopbar(lv_obj_t* screen) {
+  // Uma linha só: contadores | (espaço) | chip da Carga | uso | ponto de conexão | hora.
   lv_obj_t* bar = passive(screen);
   lv_obj_set_size(bar, kSize, kTopbarH);
   lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
   lv_obj_set_style_border_width(bar, 1, 0);
   lv_obj_set_style_border_color(bar, hex(color::kLine), 0);
+  lv_obj_set_style_pad_hor(bar, 16, 0);
+  lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(bar, 12, 0);
 
   counters_ = passive(bar);
-  lv_obj_set_size(counters_, 300, kTopbarH);
-  lv_obj_set_pos(counters_, 12, 0);
+  lv_obj_set_size(counters_, LV_SIZE_CONTENT, kTopbarH);
+  lv_obj_set_flex_grow(counters_, 1);
   lv_obj_set_flex_flow(counters_, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(counters_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_column(counters_, 12, 0);
-  const uint32_t colors[4] = {color::kWaiting, color::kWorking, color::kUnseen, color::kError};
-  const char* words[4] = {"esperando", "rodando", "ver", "erro"};
+  lv_obj_set_style_pad_column(counters_, 14, 0);
   for (int i = 0; i < 4; ++i) {
     countItem_[i] = passive(counters_);
     lv_obj_set_size(countItem_[i], LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(countItem_[i], LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(countItem_[i], LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-    lv_obj_set_style_pad_column(countItem_[i], 4, 0);
-    countN_[i] = label(countItem_[i], &font_disp_24, colors[i], "0");
-    lv_obj_t* w = label(countItem_[i], &font_mono_12, color::kInkDim, words[i]);
-    lv_obj_set_style_pad_bottom(w, 3, 0);
+    lv_obj_set_style_pad_column(countItem_[i], 5, 0);
+    countN_[i] = label(countItem_[i], &font_disp_24, aparencia(kContadores[i].situacao).corTexto, "0");
+    countWord_[i] = label(countItem_[i], &font_mono_12, color::kInkDim, kContadores[i].um);
+    lv_obj_set_style_pad_bottom(countWord_[i], 4, 0);
     show(countItem_[i], false);
   }
   calm_ = label(counters_, &font_mono_14, color::kInkDim, "tudo parado");
 
-  offline_ = lineLabel(bar, &font_mono_12, color::kWaiting, 300);
-  lv_obj_align(offline_, LV_ALIGN_LEFT_MID, 12, 0);
+  offline_ = lineLabel(bar, &font_mono_12, color::kWaiting, 260);
+  lv_obj_set_flex_grow(offline_, 1);
   show(offline_, false);
 
-  clock_ = label(bar, &font_mono_16, color::kInk, "--:--");
-  lv_obj_align(clock_, LV_ALIGN_RIGHT_MID, -12, 0);
-  linkDot_ = dot(bar, 10, color::kInkFaint);
-  lv_obj_align(linkDot_, LV_ALIGN_RIGHT_MID, -72, 0);
-  usageChip_ = label(bar, &font_mono_12, color::kInkDim);
-  lv_obj_align(usageChip_, LV_ALIGN_RIGHT_MID, -92, 0);
+  cargaSlot_ = passive(bar);
+  lv_obj_set_size(cargaSlot_, LV_SIZE_CONTENT, 24);
+  show(cargaSlot_, false);
+  cargaChip_.create(cargaSlot_, [this] { openCarga(); });
+
+  usageChip_ = label(bar, &font_mono_12, color::kUnseen);
+  linkDot_ = dot(bar, 8, color::kInkFaint);
+  clock_ = label(bar, &font_disp_18, color::kInk, "--:--");
 }
 
 void SquareApp::buildLinkScreen(lv_obj_t* screen) {
-  // Tela de estado: o Clawd dormindo quando o Mac some (ou de olhos de X com token recusado).
+  // Tela de estado do sem conexão (quadro Display do canvas): o Clawd cinza de 6 px por célula, o título, o texto
+  // em 340 px e, embaixo, a dica do que fazer.
   linkScreen_ = box(screen);
   lv_obj_set_size(linkScreen_, kSize, kSize);
-  lv_obj_set_style_bg_opa(linkScreen_, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(linkScreen_, hex(color::kBg), 0);
+  paintSky(linkScreen_, color::kBgTopSemConexao, color::kBgSemConexao);
   lv_obj_add_flag(linkScreen_, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_flex_flow(linkScreen_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(linkScreen_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(linkScreen_, 14, 0);
-  lv_obj_set_style_pad_hor(linkScreen_, 36, 0);
-  linkClawd_.create(linkScreen_, 6);
+  lv_obj_set_style_pad_row(linkScreen_, 16, 0);
+  lv_obj_set_style_pad_hor(linkScreen_, (kSize - 340) / 2, 0);
+  ClawdView::Estilo sono;
+  sono.unidade = 6;
+  linkClawd_.create(linkScreen_, sono);
   linkTitle_ = label(linkScreen_, &font_disp_24, color::kInk);
-  linkText_ = label(linkScreen_, &font_mono_14, color::kInkDim);
+  linkText_ = label(linkScreen_, &font_disp_15, color::kInkDim);
   linkHint_ = label(linkScreen_, &font_mono_12, color::kInkFaint);
   for (lv_obj_t* l : {linkTitle_, linkText_, linkHint_}) {
     lv_obj_set_width(l, lv_pct(100));
@@ -153,6 +175,8 @@ void SquareApp::loop() {
     session_->tick();
     renderTopbar();
     renderLinkScreen();
+    renderCarga();
+    pollCarga(now);
   }
   goHomeWhenIdle(now);
   wake_.update(busy());
@@ -200,6 +224,9 @@ void SquareApp::handle(ClientEvent& ev) {
       break;
     case ClientEvent::Type::Archive:
       session_->onArchive(ev);
+      break;
+    case ClientEvent::Type::Carga:
+      onCarga(ev);
       break;
   }
 }
@@ -266,24 +293,23 @@ void SquareApp::renderTopbar() {
   show(counters_, online);
   show(offline_, !online);
   if (snapshot_) {
-    int counts[4] = {0, 0, 0, 0};
-    for (const Session* s : inMotionOf(*snapshot_)) {
-      if (s->status == "waiting") ++counts[0];
-      else if (s->status == "working") ++counts[1];
-      else if (s->status == "idle") ++counts[2];
-      else if (s->status == "error") ++counts[3];
-    }
+    int counts[kSituacoes];
+    countBySituation(inMotionOf(*snapshot_), counts);
     bool any = false;
     for (int i = 0; i < 4; ++i) {
-      show(countItem_[i], counts[i] > 0);
-      setText(countN_[i], std::to_string(counts[i]));
-      any = any || counts[i] > 0;
+      const Contador& c = kContadores[i];
+      const int n = counts[urgencia(c.situacao)];
+      show(countItem_[i], n > 0);
+      setText(countN_[i], std::to_string(n));
+      setText(countWord_[i], n == 1 ? c.um : c.varios);
+      any = any || n > 0;
     }
     show(calm_, !any);
 
     const UsageWindow& five = snapshot_->usage.fiveHour;
-    setText(usageChip_, five.known ? "5h " + std::to_string(five.percent) + "%" : "");
-    lv_obj_set_style_text_color(usageChip_, hex(five.known && five.percent >= kNearLimit ? color::kWaiting : color::kInkDim), 0);
+    setText(usageChip_, five.known ? "5 h " + std::to_string(five.percent) + "%" : "");
+    show(usageChip_, five.known);
+    lv_obj_set_style_text_color(usageChip_, hex(five.known && five.percent >= kNearLimit ? color::kWaiting : color::kUnseen), 0);
   }
   if (!online) {
     std::string text;
@@ -316,8 +342,46 @@ void SquareApp::renderTopbar() {
   setText(clock_, clockText(serverNow(), opt_.tzOffsetMin));
 }
 
+void SquareApp::onCarga(const ClientEvent& ev) {
+  if (ev.carga) {
+    carga_ = ev.carga;
+  } else {
+    platform::log("[api] carga falhou: %d %s", ev.status, ev.message.c_str());
+    // O Mac recusou (painel antigo sem a rota no token do display, ou sem a Carga): o chip some. Rede caída fica
+    // com a última leitura, que a página mostra com "lido há".
+    if (ev.status >= 400) carga_.reset();
+  }
+  renderCarga();
+}
+
+void SquareApp::pollCarga(int64_t now) {
+  if (link_ != Link::Online) return;
+  const int64_t every = cargaPage_.isOpen() ? opt_.cargaOpenEveryMs : opt_.cargaEveryMs;
+  if (cargaAskedAt_ != 0 && now - cargaAskedAt_ < every) return;
+  cargaAskedAt_ = now;
+  client_.requestCarga();
+}
+
+void SquareApp::openCarga() {
+  cargaPage_.open();
+  renderCarga();
+  // Abriu: lê agora, se a última leitura já tem um tempo.
+  const int64_t now = platform::monoMs();
+  if (link_ == Link::Online && now - cargaAskedAt_ >= opt_.cargaOpenEveryMs / 3) {
+    cargaAskedAt_ = now;
+    client_.requestCarga();
+  }
+}
+
+void SquareApp::renderCarga() {
+  const bool online = link_ == Link::Online;
+  cargaChip_.update(cargaSlot_, online ? carga_.get() : nullptr);
+  if (cargaPage_.isOpen()) cargaPage_.update(carga_.get(), serverNow());
+}
+
 void SquareApp::openSession(const std::string& id) {
   if (!snapshot_) return;
+  cargaPage_.close();  // um pedido novo não pode ficar escondido atrás da Carga
   auto it = std::find_if(snapshot_->sessions.begin(), snapshot_->sessions.end(),
                          [&](const Session& s) { return s.id == id; });
   if (it != snapshot_->sessions.end()) session_->open(*it);
@@ -328,6 +392,7 @@ void SquareApp::openNextWaiting(const std::string& except) {
     for (const Session& s : snapshot_->sessions) {
       if (s.hasPermission && !s.archived && s.id != except && s.permission.kind != "question") {
         answeredAt_ = 0;
+        cargaPage_.close();
         session_->open(s);
         return;
       }
@@ -366,10 +431,9 @@ void SquareApp::renderLinkScreen() {
     show(linkScreen_, false);
     return;
   }
-  clawd::Look look;
-  look.mood = link_ == Link::Unauthorized || link_ == Link::Denied ? clawd::Mood::Error : clawd::Mood::Idle;
-  look.ground = screen.tone == LinkScreen::Tone::Warn ? color::kWorking : color::kInkFaint;
-  linkClawd_.setLook(look);
+  // O Clawd cinza (encerrada) da família: dorme na rede e no Mac, olhos em X na credencial.
+  linkClawd_.setSituacao(Situacao::Encerrada);
+  linkClawd_.setPose(poseDoSemConexao(screen.familia));
   setText(linkTitle_, screen.title);
   setText(linkText_, screen.text);
   setText(linkHint_, screen.hint);

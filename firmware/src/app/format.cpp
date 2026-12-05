@@ -68,12 +68,6 @@ std::string tokens(int64_t count) {
   return buf;
 }
 
-std::string accessoryOf(const Session& s) {
-  if (s.status == "idle" && s.unseen) return "done";
-  if (s.status == "working" || s.status == "waiting") return s.activity.empty() ? "think" : s.activity;
-  return "";
-}
-
 std::string clockText(int64_t epochMs, int tzOffsetMin) {
   if (epochMs <= 0) return "--:--";
   int64_t minutes = epochMs / 60000 + tzOffsetMin;

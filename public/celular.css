@@ -1,0 +1,216 @@
+/*
+ * Celular (#57, quadro "Celular, lista"): até 720 px o menu de vidro sai e a barra de baixo entra, com Agora, Mapa,
+ * Nova sessão, Famílias e Este aparelho. O topo vira o cabeçalho da lista (marca, nome da visão, Carga) com os
+ * contadores em quatro colunas embaixo, e o cartão Uso do plano (#55) desce do menu para logo depois dele.
+ * O corte de 720 px é o de navegacao.js#MIDIA_DO_CELULAR. Só tokens de tokens.css; alvos de toque de 44 px ou mais.
+ */
+
+/* Fora do celular a barra, a marca e a lupa do topo não aparecem. */
+.barra { display: none; }
+.topbar :is(.topo-marca, .topo-busca) { display: none; }
+
+@media (max-width: 720px) {
+  /* Altura da barra e quanto ela fica acima da borda; a lista ganha esse espaço embaixo para a última linha aparecer. */
+  .casca {
+    --barra-altura: 68px;
+    --barra-margem: max(var(--cb-esp-6), env(safe-area-inset-bottom));
+    --casca-margem: var(--cb-esp-4);
+    grid-template-columns: minmax(0, 1fr);
+    /* Lista curta: as linhas ficam no alto, sem esticar o espaço entre o cabeçalho, o uso e a visão. */
+    align-content: start;
+    gap: var(--cb-esp-4);
+    padding: max(var(--cb-esp-4), env(safe-area-inset-top)) max(var(--cb-celular-margem), env(safe-area-inset-right))
+      calc(var(--barra-altura) + var(--barra-margem) + var(--cb-esp-6)) max(var(--cb-celular-margem), env(safe-area-inset-left));
+  }
+
+  /* O palco se desfaz para o cartão de uso caber entre o cabeçalho e a lista. */
+  .palco { display: contents; }
+  .palco > * { order: 3; }
+  .palco > .topbar { order: 1; }
+  .casca > .menu { order: 2; }
+
+  /* Do menu de vidro só fica o cartão Uso do plano, sem o vidro em volta; vazio, o menu nem ocupa lugar. */
+  .casca > .menu {
+    position: static;
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
+  }
+  .casca > .menu:not(:has(.uso:not([hidden]))) { display: none; }
+  .menu > :not(.menu-uso) { display: none; }
+  /* O cartão do quadro: as duas janelas lado a lado, letra de 12 px, barra de 5 px sem brilho. */
+  .menu .uso {
+    gap: var(--cb-esp-2);
+    margin: 0;
+    padding: var(--cb-esp-3) 14px;
+    border: var(--cb-fosco-borda);
+    border-radius: var(--cb-celular-raio);
+    background: var(--cb-fosco-fundo);
+    font-size: var(--cb-letra-p);
+  }
+  .menu .uso-janelas { gap: var(--cb-esp-3); }
+  .menu .uso-nome { color: var(--cb-tinta-dim); }
+  .menu .uso-barra { height: 5px; }
+  .menu .uso-cheio { box-shadow: none; }
+  .menu .uso-ritmo { height: 11px; }
+
+  /* ---------- cabeçalho: marca, nome da visão, botões; contadores embaixo ---------- */
+  .topbar {
+    position: static;
+    gap: var(--cb-esp-4) 10px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  /* A marca sobe um pouco da linha do nome, como no quadro (margem de 14 px embaixo). */
+  .topbar .topo-marca { display: block; width: 30px; height: 27px; margin-bottom: 14px; }
+  .topo-titulo { flex: 1 0 auto; margin: 0; font-size: var(--cb-letra-titulo); font-weight: 600; }
+  .topo-espaco { display: none; }
+  /* Nova sessão mora na barra. */
+  .topbar .topo-nova { display: none; }
+  .topbar .top-btn, .topbar #carga-button { height: 44px; min-height: 44px; min-width: 44px; }
+  .topbar .top-btn { padding: 0 var(--cb-esp-3); }
+  /* A lupa abre o ⌘K (#52), que no celular não tem o campo do menu. Vem depois da Carga (order 1 em carga.css). */
+  .topbar .topo-busca {
+    order: 1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--cb-linha-forte);
+    border-radius: var(--cb-raio-m);
+    background: var(--cb-fosco-fundo);
+    color: var(--cb-tinta-suave);
+    cursor: pointer;
+  }
+  .topbar .topo-busca:hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); }
+  .topbar .topo-busca:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+  .top-btn .long { display: none; }
+  .top-btn .short { display: inline; }
+
+  /* Contadores: uma coluna por Situação, o número grande em cima (o "pulso" do quadro). */
+  .counters {
+    order: 2;
+    flex-basis: 100%;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--cb-esp-2);
+  }
+  .counter {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px var(--cb-esp-2);
+    border-radius: var(--cb-celular-raio);
+    font-size: var(--cb-letra-p);
+    line-height: 1.2;
+    color: var(--cb-tinta-pulso);
+    text-align: center;
+    white-space: normal;
+  }
+  .counter b { font-size: var(--cb-letra-titulo); line-height: 1.2; }
+
+  /* ---------- barra de baixo ---------- */
+  .barra {
+    position: fixed;
+    z-index: 5;
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: var(--barra-margem, var(--cb-esp-6));
+    display: block;
+    /* No tablet em pé ela não se estica de ponta a ponta: fica do tamanho da do celular, no meio. */
+    max-width: 30rem;
+    margin-inline: auto;
+    height: 68px;
+    border: 1px solid rgba(233, 230, 255, 0.2);
+    border-radius: var(--cb-raio-xg);
+    background: linear-gradient(170deg, rgba(233, 230, 255, 0.16), rgba(233, 230, 255, 0.05)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
+    box-shadow: var(--cb-vidro-brilho), 0 20px 40px rgba(0, 0, 0, 0.5);
+    backdrop-filter: var(--cb-vidro-desfoque);
+    -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+    font-family: var(--cb-fonte-texto);
+  }
+  .barra-lista {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    height: 100%;
+    margin: 0;
+    padding: 0 6px;
+    list-style: none;
+  }
+  /* Os itens têm a largura do nome; em tela muito estreita encolhem e o nome quebra em duas linhas. */
+  .barra-lista > li { flex: 0 1 auto; min-width: 0; }
+  .barra-lista > li[hidden] { display: none; }
+
+  .barra-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    min-width: 44px;
+    min-height: 60px;
+    padding: 0 var(--cb-esp-1);
+    border: 0;
+    border-radius: var(--cb-raio-m);
+    background: transparent;
+    color: var(--cb-tinta-dim);
+    font: 400 var(--cb-letra-p) / 1.1 var(--cb-fonte-texto);
+    text-align: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--cb-rapido) ease;
+  }
+  .barra-item:not(.barra-nova) { min-width: 60px; }
+  .barra-pilula {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 28px;
+    border-radius: var(--cb-raio-m);
+    transition: background-color var(--cb-rapido) ease, transform var(--cb-rapido) var(--cb-ease-saida);
+  }
+  .barra-nome { overflow-wrap: anywhere; }
+  .barra-item[aria-current='page'] { color: var(--cb-tinta-forte); font-weight: 600; }
+  .barra-item[aria-current='page'] .barra-pilula { background: color-mix(in srgb, var(--cb-tinta) 90%, transparent); color: var(--cb-ceu); }
+  .barra-item:hover { color: var(--cb-tinta-forte); }
+  .barra-item:active .barra-pilula { transform: scale(0.92); }
+  .barra-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+  /* Nova sessão: o botão claro no meio, só com o +. */
+  .barra-nova {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    min-height: 0;
+    height: 52px;
+    padding: 0;
+    border-radius: var(--cb-raio-g);
+    background: var(--cb-tinta);
+    color: var(--cb-ceu);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--cb-tinta) 25%, transparent);
+    transition: transform var(--cb-rapido) var(--cb-ease-saida), background-color var(--cb-rapido) ease;
+  }
+  .barra-nova:hover { background: var(--cb-tinta-forte); color: var(--cb-ceu); }
+  .barra-nova:active { transform: scale(0.94); }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .barra-item, .barra-pilula, .barra-nova { transition: none; }
+  .barra-item:active .barra-pilula, .barra-nova:active { transform: none; }
+}

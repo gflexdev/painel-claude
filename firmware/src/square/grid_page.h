@@ -1,6 +1,7 @@
 // Página inicial da tela quadrada: a grade de sessões, que cresce ou encolhe pelo tanto de sessões abertas.
-// 2×2 com até 4, 3×3 com até 9 e 4×4 acima (rolando para cima e para baixo depois da 16ª). Cada quadrado tem o
-// Clawd da sessão, o nome, a palavra do tile e o tempo; quem espera você pulsa em vermelho. Tocar abre o detalhe.
+// 2×2 com até 4, 3×3 com até 9 e 4×4 acima (rolando para cima e para baixo depois da 16ª). Cada quadrado é um
+// vidro na cor da Situação com o astro da sessão (o Clawd de pixels com o anel), o nome e a palavra do quadro;
+// quem espera você pulsa em coral. Tocar abre o detalhe. Sem sessão: o Clawd dormindo e "Tudo parado".
 #pragma once
 
 #include <lvgl.h>
@@ -31,13 +32,11 @@ struct GridSpec {
   int capacity;  // quadrados criados (a 4×4 rola depois de 16)
   int tileW;
   int tileH;
+  int astro;  // diâmetro do astro (bolha e anel)
   int clawdUnit;
-  int clawdY;
   const lv_font_t* nameFont;
-  int nameY;
   const lv_font_t* wordFont;
-  int wordY;
-  int metaY;  // tempo e contexto; < 0 = não cabe
+  bool meta;  // tempo e contexto (só nos grandes)
   int markR;
 };
 
@@ -51,13 +50,12 @@ class GridPage {
     lv_obj_t* obj = nullptr;
     lv_obj_t* name = nullptr;
     lv_obj_t* word = nullptr;
-    lv_obj_t* time = nullptr;
-    lv_obj_t* ctx = nullptr;
-    lv_obj_t* badge = nullptr;  // "!" de quem espera você
-    lv_obj_t* mark = nullptr;   // ◉ vigiada
+    lv_obj_t* meta = nullptr;  // "3 min · 84k"
+    lv_obj_t* mark = nullptr;  // ◉ vigiada
     ui::ClawdView clawd;
     std::string id;
     bool pulsing = false;
+    int pintada = -1;  // a Situação pintada no vidro (situacaoPintada), para só repintar quando ela muda
   };
   struct Layout {
     const GridSpec* spec = nullptr;

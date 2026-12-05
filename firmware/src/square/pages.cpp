@@ -10,13 +10,13 @@
 namespace painel::square {
 namespace {
 
-constexpr int kCoreUnit = 7;
-constexpr int kStatGap = 8;
-constexpr int kStatW = (kSize - 2 * kMargin - 3 * kStatGap) / 4;
-constexpr int kStatH = 78;
-constexpr int kStatY = 196;
-constexpr int kUrgentY = 300;
-constexpr int kUrgentH = 72;
+/** O Clawd grande: células de 9 px com pixels de 5 (Display.dc.html), 198 × 135 px. */
+constexpr int kCoreUnit = 9;
+constexpr int kCoreGap = 4;
+constexpr int kCoreY = 72;
+constexpr int kCountY = 214;
+constexpr int kUrgentH = 64;
+constexpr int kUrgentY = kPageH - kUrgentH - 14;
 constexpr int kBarW = kSize - 2 * 24;
 
 uint32_t usageColor(int percent, uint32_t base) { return percent >= kNearLimit ? color::kWaiting : base; }
@@ -29,6 +29,14 @@ lv_obj_t* centered(lv_obj_t* parent, const lv_font_t* font, uint32_t c, int y, c
   return l;
 }
 
+/** "Aprovar, há 45s": a palavra do quadro e há quanto tempo, numa linha. */
+std::string urgentLine(const Session& s, int64_t now) {
+  std::string word = tileWordShort(s);
+  if (!word.empty() && word.back() == '?') word.pop_back();
+  const std::string ago = elapsed(s.since, now);
+  return word + (ago == "agora" ? ", agora" : ", há " + ago);
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- Visão geral
@@ -36,62 +44,40 @@ lv_obj_t* centered(lv_obj_t* parent, const lv_font_t* font, uint32_t c, int y, c
 void OverviewPage::create(lv_obj_t* page, OpenSession open) {
   open_ = std::move(open);
 
-  core_ = box(page);
-  lv_obj_set_size(core_, 21 * kCoreUnit, 15 * kCoreUnit);
-  lv_obj_align(core_, LV_ALIGN_TOP_MID, 0, 12);
-  lv_obj_add_flag(core_, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+  ClawdView::Estilo grande;
+  grande.unidade = kCoreUnit;
+  grande.vao = kCoreGap;
+  // O Clawd fica direto na página (sem caixa em volta): o pulo, o coração e o zzz saem da área dele e uma caixa
+  // os cortaria. Ele mesmo recebe o toque.
+  core_ = coreClawd_.create(page, grande);
+  lv_obj_align(core_, LV_ALIGN_TOP_MID, 0, kCoreY);
+  lv_obj_add_flag(core_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_remove_flag(core_, LV_OBJ_FLAG_EVENT_BUBBLE);
+  lv_obj_set_ext_click_area(core_, 16);
   lv_obj_add_event_cb(core_, onCore, LV_EVENT_CLICKED, this);
-  lv_obj_t* big = coreClawd_.create(core_, kCoreUnit);
-  lv_obj_set_pos(big, 0, 0);
 
-  count_ = centered(page, &font_disp_32, color::kInk, 124, "—");
-  caption_ = centered(page, &font_mono_12, color::kInkDim, 166, "em movimento");
-
-  const char* words[4] = {"esperando", "rodando", "para ver", "erro"};
-  for (int i = 0; i < 4; ++i) {
-    lv_obj_t* b = passive(page);
-    statBox_[i] = b;
-    lv_obj_set_size(b, kStatW, kStatH);
-    lv_obj_set_pos(b, kMargin + i * (kStatW + kStatGap), kStatY);
-    lv_obj_set_style_radius(b, 10, 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(b, hex(tone::kBox), 0);
-    lv_obj_set_style_border_width(b, 1, 0);
-    lv_obj_set_style_border_color(b, hex(tone::kBoxLine), 0);
-    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(b, 2, 0);
-    statN_[i] = label(b, &font_disp_32, color::kInkFaint, "0");
-    statWord_[i] = label(b, &font_mono_12, color::kInkDim, words[i]);
-  }
-
-  urgentTitle_ = label(page, &font_mono_12, color::kInkDim, "MAIS URGENTE");
-  lv_obj_set_style_text_letter_space(urgentTitle_, 2, 0);
-  lv_obj_set_pos(urgentTitle_, kMargin + 4, kUrgentY - 22);
+  count_ = centered(page, &font_disp_32, color::kInk, kCountY, "—");
+  caption_ = centered(page, &font_mono_14, color::kInkDim, kCountY + 44, "");
 
   urgent_ = box(page);
-  lv_obj_set_size(urgent_, kSize - 2 * kMargin, kUrgentH);
-  lv_obj_set_pos(urgent_, kMargin, kUrgentY);
-  lv_obj_set_style_radius(urgent_, 12, 0);
-  lv_obj_set_style_bg_opa(urgent_, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(urgent_, hex(color::kTile), 0);
+  lv_obj_set_size(urgent_, kSize - 2 * 16, kUrgentH);
+  lv_obj_set_pos(urgent_, 16, kUrgentY);
+  lv_obj_set_style_radius(urgent_, 16, 0);
+  pintarVidro(urgent_, vidroDe(Situacao::Parada));
   lv_obj_set_style_bg_color(urgent_, hex(color::kTileHi), LV_STATE_PRESSED);
-  lv_obj_set_style_border_side(urgent_, LV_BORDER_SIDE_LEFT, 0);
-  lv_obj_set_style_border_width(urgent_, 4, 0);
   lv_obj_set_style_outline_width(urgent_, 2, 0);
-  lv_obj_set_style_outline_pad(urgent_, -2, 0);
+  lv_obj_set_style_outline_pad(urgent_, 1, 0);
   lv_obj_set_style_outline_opa(urgent_, LV_OPA_TRANSP, 0);
   lv_obj_add_event_cb(urgent_, onUrgent, LV_EVENT_CLICKED, this);
-  lv_obj_t* uc = urgentClawd_.create(urgent_, 3);
-  lv_obj_align(uc, LV_ALIGN_LEFT_MID, 8, 0);
-  urgentName_ = lineLabel(urgent_, &font_disp_18, color::kInk, 260);
-  lv_obj_set_pos(urgentName_, 84, 12);
-  urgentWord_ = lineLabel(urgent_, &font_mono_12, color::kInkDim, 260);
-  lv_obj_set_style_text_letter_space(urgentWord_, 1, 0);
-  lv_obj_set_pos(urgentWord_, 84, 40);
-  urgentTime_ = label(urgent_, &font_mono_12, color::kInkDim);
-  lv_obj_align(urgentTime_, LV_ALIGN_RIGHT_MID, -14, 0);
-  urgentMark_ = watchMark(urgent_, 7, color::kTile);
+  urgentDot_ = dot(urgent_, 10, color::kIdle);
+  lv_obj_align(urgentDot_, LV_ALIGN_LEFT_MID, 16, 0);
+  urgentName_ = lineLabel(urgent_, &font_disp_15, color::kInk, 300);
+  lv_obj_set_pos(urgentName_, 40, 12);
+  urgentWord_ = lineLabel(urgent_, &font_mono_12, color::kInkDim, 300);
+  lv_obj_set_pos(urgentWord_, 40, 36);
+  lv_obj_t* abrir = label(urgent_, &font_mono_14, color::kInkDim, "Abrir");
+  lv_obj_align(abrir, LV_ALIGN_RIGHT_MID, -16, 0);
+  urgentMark_ = watchMark(urgent_, 6, color::kTile);
   lv_obj_align(urgentMark_, LV_ALIGN_TOP_RIGHT, -8, 8);
   show(urgentMark_, false);
 }
@@ -106,48 +92,40 @@ void OverviewPage::onUrgent(lv_event_t* e) {
 void OverviewPage::update(const Frame& f) {
   if (!f.snap) return;
   const auto moving = inMotionOf(*f.snap);
-  coreClawd_.setLook(clawdLookOfAll(moving));
-  setText(count_, std::to_string(moving.size()));
-  setText(caption_, moving.empty() ? "tudo parado" : moving.size() == 1 ? "sessão em movimento" : "sessões em movimento");
-
-  int counts[4] = {0, 0, 0, 0};
-  for (const Session* s : moving) {
-    if (s->status == "waiting") ++counts[0];
-    else if (s->status == "working") ++counts[1];
-    else if (s->status == "idle") ++counts[2];
-    else if (s->status == "error") ++counts[3];
-  }
-  const uint32_t colors[4] = {color::kWaiting, color::kWorking, color::kUnseen, color::kError};
-  for (int i = 0; i < 4; ++i) {
-    const bool any = counts[i] > 0;
-    setText(statN_[i], std::to_string(counts[i]));
-    lv_obj_set_style_text_color(statN_[i], hex(any ? colors[i] : color::kInkFaint), 0);
-    lv_obj_set_style_bg_color(statBox_[i], hex(any ? tintColor(colors[i]) : tone::kBox), 0);
-    lv_obj_set_style_border_color(statBox_[i], hex(any ? colors[i] : tone::kBoxLine), 0);
+  int counts[kSituacoes];
+  countBySituation(moving, counts);
+  coreClawd_.setConjunto(counts);
+  if (moving.empty()) {
+    setText(count_, "Tudo parado");
+    setText(caption_, "");
+  } else {
+    setText(count_, std::to_string(moving.size()));
+    setText(caption_, moving.size() == 1 ? "sessão em movimento" : "sessões em movimento");
   }
 
-  show(urgentTitle_, !moving.empty());
   show(urgent_, !moving.empty());
   if (moving.empty()) {
     urgentId_.clear();
-    if (urgentPulsing_) pulseOutline(urgent_, color::kWaiting, false);
-    urgentPulsing_ = false;
+    if (urgentSituacao_ == urgencia(Situacao::Esperando)) pulseOutline(urgent_, color::kWaiting, false);
+    urgentSituacao_ = -1;
     return;
   }
   const Session& s = *moving.front();
-  const uint32_t c = statusColor(s);
-  const bool waiting = s.status == "waiting";
+  const Situacao sit = situacaoDe(s);
+  const Aparencia& ap = aparencia(sit);
   urgentId_ = s.id;
-  lv_obj_set_style_border_color(urgent_, hex(c), 0);
-  lv_obj_set_style_bg_color(urgent_, hex(waiting ? tintColor(c) : color::kTile), 0);
-  if (waiting != urgentPulsing_) pulseOutline(urgent_, color::kWaiting, waiting);
-  urgentPulsing_ = waiting;
-  urgentClawd_.setLook(clawdLookOf(s, true));
+  if (urgentSituacao_ != urgencia(sit)) {
+    Vidro vidro = vidroDe(sit);
+    vidro.borda = ap.cor;  // a mais urgente leva a borda na cor dela, como no canvas
+    pintarVidro(urgent_, vidro);
+    pulseOutline(urgent_, color::kWaiting, sit == Situacao::Esperando);
+    lv_obj_set_style_bg_color(urgentDot_, hex(ap.cor), 0);
+    lv_obj_set_style_text_color(urgentWord_, hex(ap.corTexto), 0);
+    setWatchMarkBg(urgentMark_, vidro.topo);
+    urgentSituacao_ = urgencia(sit);
+  }
   setText(urgentName_, s.name.empty() ? s.id.substr(0, 8) : oneLine(s.name));
-  setText(urgentWord_, tileWordUpper(s));
-  lv_obj_set_style_text_color(urgentWord_, hex(softColor(c)), 0);
-  setText(urgentTime_, elapsed(s.since, f.now));
-  setWatchMarkBg(urgentMark_, waiting ? tintColor(c) : color::kTile);
+  setText(urgentWord_, urgentLine(s, f.now));
   show(urgentMark_, s.watched);
 }
 

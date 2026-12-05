@@ -1,52 +1,68 @@
-// Janela de Ajustes (botão ⚙): quatro chaves, todas desligadas por padrão. Só o próprio Mac muda; nos outros
-// aparelhos a janela mostra como está, sem deixar mexer ("Para mudar, abra o painel no Mac.").
+// Janela do botão ⚙ (#53). No painel aberto no próprio Mac: os Ajustes completos (as quatro chaves, Parear um
+// aparelho e os Avisos deste aparelho). Fora dele: a aba Este aparelho, com os Avisos primeiro e as chaves só para
+// ler. Quem decide é o servidor (`canChange`); o que cada forma mostra está em ajustes.js.
 import { el } from './format.js';
+import { CHAVES, janelaDosAjustes } from './ajustes.js';
 
 const $ = (id) => document.getElementById(id);
-
-export const SETTINGS = Object.freeze([
-  { key: 'chat', title: 'Mandar mensagens às sessões', hint: 'Campo de mensagem no detalhe. Chega marcado como vindo do painel.' },
-  { key: 'launch', title: 'Abrir sessões pelo painel', hint: 'Botão + no topo e "+ sessão filha" no detalhe.' },
-  {
-    key: 'closeRemove',
-    title: 'Fechar e apagar sessões',
-    hint: 'Só sessões em segundo plano (abertas pelo painel ou com claude --bg). Apagar remove também o worktree e pede um segundo toque.',
-  },
-  {
-    key: 'machines',
-    title: 'Agir nas máquinas',
-    hint: 'Limpar disco, encerrar processo no Mac e reiniciar container nas VPSs. Ver a Carga continua livre.',
-  },
-]);
 
 /** @param {{ api: object }} options */
 export function createSettingsDialog({ api }) {
   const dialog = $('settings');
+  const button = $('settings-button');
+  const blocos = $('settings-blocos');
   const list = $('settings-list');
   const readonly = $('settings-readonly');
   const feedback = $('settings-feedback');
   let features = {};
-  let canChange = false;
+  let noMac;
   let busy = false;
 
+  /** O botão do menu diz o nome da janela que ele abre: Ajustes no Mac, Este aparelho fora dele. */
+  function nomearBotao(janela) {
+    button.setAttribute('aria-label', janela.titulo);
+    button.title = janela.titulo;
+  }
+
+  function arrumar(janela) {
+    $('settings-title').textContent = janela.titulo;
+    $('settings-sub').textContent = janela.subtitulo;
+    // Título vazio: no Mac as chaves e os Avisos são uma lista só, sem título de seção.
+    [['settings-chaves-titulo', janela.tituloDasChaves], ['settings-aparelho-titulo', janela.tituloDoAparelho]].forEach(([id, texto]) => {
+      $(id).textContent = texto;
+      $(id).hidden = !texto;
+    });
+    dialog.dataset.forma = janela.chavesMudam ? 'mac' : 'aparelho';
+    const secoes = new Map([...blocos.children].map((node) => [node.dataset.bloco, node]));
+    secoes.forEach((node, nome) => { node.hidden = !janela.blocos.includes(nome); });
+    blocos.append(...janela.blocos.map((nome) => secoes.get(nome)).filter(Boolean));
+    nomearBotao(janela);
+  }
+
   function render() {
-    list.replaceChildren(...SETTINGS.map(({ key, title, hint }) => {
+    const janela = janelaDosAjustes({ noMac });
+    arrumar(janela);
+    list.replaceChildren(...CHAVES.map(({ key, titulo, dica }) => {
       const row = el('label', 'setting');
+      if (!janela.chavesMudam) row.dataset.soLer = '';
       const text = el('span', 'setting-text');
-      text.append(el('strong', '', title), el('small', '', hint));
+      text.append(el('strong', '', titulo), el('small', '', dica));
       const input = el('input', 'setting-switch');
       input.type = 'checkbox';
       input.setAttribute('role', 'switch');
       input.checked = features[key] === true;
-      input.disabled = !canChange || busy;
+      input.disabled = !janela.chavesMudam || busy;
       input.addEventListener('change', () => change(key, input.checked));
       row.append(text, input);
       return row;
     }));
-    readonly.hidden = canChange;
+    readonly.textContent = janela.notaDasChaves;
+    readonly.hidden = !janela.notaDasChaves;
   }
 
   async function change(key, value) {
+    // Fora do Mac a chave nem fica clicável; e o servidor recusa de qualquer jeito.
+    if (!janelaDosAjustes({ noMac }).chavesMudam) return render();
     busy = true;
     feedback.textContent = 'salvando…';
     render();
@@ -57,23 +73,31 @@ export function createSettingsDialog({ api }) {
       feedback.textContent = `Não salvou: ${error.message}`;
     }
     busy = false;
-    render();
+    return render();
+  }
+
+  async function ler() {
+    const resposta = await api.get('/api/settings');
+    features = resposta.features;
+    noMac = resposta.canChange === true;
   }
 
   async function open(snapshotFeatures = {}) {
     features = snapshotFeatures;
-    canChange = false;
     feedback.textContent = '';
     render();
     if (!dialog.open) dialog.showModal();
     try {
-      ({ features, canChange } = await api.get('/api/settings'));
+      await ler();
     } catch (error) {
+      noMac = undefined;
       feedback.textContent = `Não consegui ler os Ajustes (${error.message}).`;
     }
     render();
   }
 
+  // Ao abrir o painel: o botão já diz se abre os Ajustes ou Este aparelho.
+  ler().then(() => nomearBotao(janelaDosAjustes({ noMac })), () => {});
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   return { open };
 }

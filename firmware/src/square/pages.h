@@ -1,5 +1,5 @@
-// As outras duas páginas do carrossel da tela quadrada: Visão geral (o Clawd do conjunto, um quadradinho por
-// situação e a sessão mais urgente) e Uso do plano (5 h, semana e limites por modelo, em barras). Nenhuma fala
+// As outras duas páginas do carrossel da tela quadrada: Visão geral (o Clawd grande de pixels coloridos, um por
+// sessão em movimento na proporção delas, e a mais urgente embaixo) e Uso do plano (5 h, semana e limites por modelo, em barras). Nenhuma fala
 // com o servidor.
 #pragma once
 
@@ -27,18 +27,13 @@ class OverviewPage {
   ui::ClawdView coreClawd_;
   lv_obj_t* count_ = nullptr;
   lv_obj_t* caption_ = nullptr;
-  std::array<lv_obj_t*, 4> statBox_{};
-  std::array<lv_obj_t*, 4> statN_{};
-  std::array<lv_obj_t*, 4> statWord_{};
-  lv_obj_t* urgentTitle_ = nullptr;
   lv_obj_t* urgent_ = nullptr;
-  ui::ClawdView urgentClawd_;
+  lv_obj_t* urgentDot_ = nullptr;
   lv_obj_t* urgentName_ = nullptr;
   lv_obj_t* urgentWord_ = nullptr;
-  lv_obj_t* urgentTime_ = nullptr;
   lv_obj_t* urgentMark_ = nullptr;
   std::string urgentId_;
-  bool urgentPulsing_ = false;
+  int urgentSituacao_ = -1;
 };
 
 class UsagePage {

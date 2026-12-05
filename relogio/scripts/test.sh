@@ -10,7 +10,8 @@ if [[ ! -f "$SEGREDOS" ]]; then
     printf '%s\n' '// Constantes de mentira, só para os testes. A build de verdade regrava (scripts/build.sh).' \
         'import Toybox.Lang;' 'module Segredos {' \
         '    const URL as String = "https://painel.invalid";' \
-        '    const TOKEN as String = "sem-token";' '}' > "$SEGREDOS"
+        '    const TOKEN as String = "sem-token";' \
+        '    const CF_ID as String = "";' '    const CF_SECRET as String = "";' '}' > "$SEGREDOS"
 fi
 
 TEST_PRG="$APP_DIR/bin/PainelClaude-$DEVICE-test.prg"

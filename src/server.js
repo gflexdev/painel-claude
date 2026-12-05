@@ -17,7 +17,8 @@ import { readSummary } from './transcript.js';
 import { toView } from './state.js';
 import { recentSubagents, subagentView } from './subagents.js';
 import { createPermissions } from './permissions.js';
-import { assetVersion, VERSION_PLACEHOLDER } from './assets.js';
+import { assetVersion, textoServido } from './assets.js';
+import { createPesadosRoutes, lerPesados } from './pesados.js';
 import { isLocalHook } from './network.js';
 import { holdPermission, readBody, readHookEvent, sendJson } from './http.js';
 import { createRemoteGate, createRemoteRoutes } from './remote.js';
@@ -45,6 +46,11 @@ const MIME = Object.freeze({
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
 });
 /** O service worker não pode ficar em cache velho: senão a página não pega as atualizações. */
 const NO_STORE = new Set(['sw.js']);
@@ -105,7 +111,10 @@ const vigia = createVigia({
   onChange: () => store.notify(),
   onError: logError,
 });
-const ASSET_VERSION = assetVersion(PUBLIC_DIR);
+/** Fontes, loops e artes: nome versionado pelo conteúdo, guardados no aparelho pelo service worker. */
+const PESADOS = lerPesados(join(PUBLIC_DIR, 'pesados'));
+const ASSET_VERSION = assetVersion(PUBLIC_DIR, PESADOS);
+const pesadosRoutes = createPesadosRoutes({ pesados: PESADOS });
 const store = createStore({
   stateFile: STATE_FILE,
   eventsLog: EVENTS_LOG,
@@ -199,7 +208,7 @@ const pairingRoutes = createPairingRoutes({
 /** Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Agir pede o ajuste "machines". */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
 const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
-const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken, log });
+const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
 
 const actions = createActionRoutes({
   store,
@@ -337,7 +346,7 @@ async function serveStatic(res, pathname) {
   if (!file.startsWith(PUBLIC_DIR)) return sendJson(res, 403, { success: false, error: 'caminho inválido' });
   try {
     const raw = await readFile(file);
-    const content = extname(file) === '.html' ? raw.toString('utf8').replaceAll(VERSION_PLACEHOLDER, ASSET_VERSION) : raw;
+    const content = textoServido(relative.replace(/^\//, ''), raw, { versao: ASSET_VERSION, pesados: PESADOS });
     res.writeHead(200, {
       'Content-Type': MIME[extname(file)] ?? 'application/octet-stream',
       'Cache-Control': NO_STORE.has(relative.replace(/^\//, '')) ? 'no-store' : 'no-cache',
@@ -379,6 +388,7 @@ async function route(req, res) {
     if (match) return handleDetail(res, match[1]);
     return sendJson(res, 404, { success: false, error: 'rota não existe' });
   }
+  if (await pesadosRoutes.handle(req, res, url)) return undefined;
   return serveStatic(res, pathname);
 }
 

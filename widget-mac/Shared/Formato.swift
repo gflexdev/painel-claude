@@ -1,39 +1,28 @@
-// Palavras e cores do painel web (public/format.js e os tokens de public/style.css).
+// Palavras e cores do painel web (public/format.js e os tokens de public/tokens.css). As cores das Situações vêm de
+// Aparencia.swift, as mesmas de public/aparencia.js.
 import SwiftUI
 
 enum Tema {
-    static let fundo = Color(hex: 0x0E0F12)
-    static let tile = Color(hex: 0x181A20)
-    static let tileHi = Color(hex: 0x20232B)
-    static let linha = Color(hex: 0x2A2E38)
-    static let tinta = Color(hex: 0xECEAE4)
-    static let tintaFraca = Color(hex: 0x8D919C)
-    static let tintaApagada = Color(hex: 0x5B606C)
+    /// Fundo do código (`--cb-codigo-fundo` em 60%).
+    static let codigoFundo = Color(hex: 0x080917).opacity(0.6)
+    /// Vidro do widget (quadro "Widget do Mac"): o céu em 72% a 86%, com a borda clara.
+    static let vidroTopo = Color(red: 20 / 255, green: 19 / 255, blue: 43 / 255).opacity(0.72)
+    static let vidroBase = Color(red: 14 / 255, green: 16 / 255, blue: 36 / 255).opacity(0.86)
+    static let vidroBorda = Color(red: 233 / 255, green: 230 / 255, blue: 1).opacity(0.2)
+    static let linhaFundo = Color(red: 233 / 255, green: 230 / 255, blue: 1).opacity(0.05)
 
-    static let rodando = Color(hex: 0xFFB238)
-    static let esperando = Color(hex: 0xFF4F6A)
-    static let parada = Color(hex: 0x4FD18B)
-    static let erro = Color(hex: 0xD36CFF)
-    static let encerrada = Color(hex: 0x5B606C)
-    static let naoViu = Color(hex: 0x7AA2FF)
-    static let pergunta = Color(hex: 0x5FE0D0)
+    static let tintaForte = Color(hex: 0xF4F2FF)
+    static let tinta = Color(hex: 0xE4E2F8)
+    static let tintaDim = Color(hex: 0xB9B7D6)
+    static let tintaApagada = Color(hex: 0x9C9BBC)
+    /// Letra sobre o botão verde de Permitir.
+    static let tintaNoVerde = Color(hex: 0x08251A)
 
-    /// A cor da faixa do tile (`--c` no CSS).
-    static func cor(de sessao: Sessao) -> Color {
-        if sessao.semSinal { return tintaFraca }
-        if sessao.naoViu { return naoViu }
-        switch sessao.status {
-        case "working": return rodando
-        case "waiting": return esperando
-        case "idle": return parada
-        case "error": return erro
-        default: return encerrada
-        }
-    }
+    static func cor(_ situacao: Situacao) -> Color { Color(hex: situacao.cores.cor) }
+    static func texto(_ situacao: Situacao) -> Color { Color(hex: situacao.cores.texto) }
 
-    static func cor(de tipo: TipoPedido) -> Color {
-        tipo == .pergunta ? pergunta : esperando
-    }
+    static let esperando = cor(.esperando)
+    static let parada = cor(.parada)
 }
 
 extension Color {
@@ -99,20 +88,6 @@ enum Formato {
         let horas = minutos / 60
         if horas < 48 { return "\(horas) h \(String(format: "%02d", minutos % 60))" }
         return "\(horas / 24) d"
-    }
-
-    static func detalhe(_ sessao: Sessao, agora: Double) -> String {
-        if sessao.semSinal, let ultimo = sessao.lastEventAt {
-            return "sem sinal há \(decorrido(desde: ultimo, agora: agora))"
-        }
-        return sessao.detail ?? ""
-    }
-
-    /// Ícone do robozinho: atividade enquanto trabalha ou espera; bandeira quando terminou e você não viu.
-    static func acessorio(_ sessao: Sessao) -> String? {
-        if sessao.naoViu { return "done" }
-        if sessao.status == "working" || sessao.status == "waiting" { return sessao.activity ?? "think" }
-        return nil
     }
 
     static func tituloPedido(_ tipo: TipoPedido) -> String {
