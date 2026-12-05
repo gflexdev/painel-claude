@@ -125,6 +125,8 @@
 }
 
 .carga-dim { color: var(--cb-tinta-apagada); }
+/* Onde o celular diz outra coisa (quadro Cel-Maquinas), as duas versões estão no DOM; aqui aparece a do largo. */
+.carga .carga-so-celular { display: none; }
 .carga-faint { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); text-align: right; }
 .carga-num { font: 400 var(--cb-letra) / 1 var(--cb-fonte-codigo); text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -159,7 +161,6 @@
   border-color: color-mix(in srgb, var(--nv) 40%, transparent);
   background: linear-gradient(160deg, color-mix(in srgb, var(--nv) 12%, transparent), color-mix(in srgb, var(--nv) 3%, transparent));
 }
-.carga-aberta[data-nivel='sem-leitura'] { border-style: dashed; }
 .carga-aberta > :not(.carga-secao) { grid-column: 1 / -1; }
 .carga-aberta-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-3); }
 .carga-aberta-head h3 { margin: 0; font-size: 20px; font-weight: 600; color: var(--cb-tinta-forte); }
@@ -189,7 +190,7 @@
 .carga-medida:is([data-nivel='alta'], [data-nivel='critica']) { border-color: color-mix(in srgb, var(--nv) 45%, transparent); }
 .carga-medida-top { display: flex; justify-content: space-between; gap: var(--cb-esp-2); font-size: var(--cb-letra); color: var(--cb-tinta-suave); }
 .carga-medida-nivel { font-weight: 600; color: var(--nv-texto); }
-.carga-medida-valor { font: 600 30px / 1.1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); font-variant-numeric: tabular-nums; }
+.carga-medida-valor { font: 600 30px / 1.24 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .carga-medida:is([data-nivel='alta'], [data-nivel='critica']) .carga-medida-valor { color: var(--nv-texto); }
 .carga-medida-unidade { font: 400 var(--cb-letra-m) / 1 var(--cb-fonte-texto); color: var(--cb-tinta-apagada); }
 .carga-medida-nota { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
@@ -202,10 +203,21 @@
 /* Seções (o que pesa, containers, processos, limpar disco): duas a duas. */
 .carga-secao { display: flex; flex-direction: column; gap: var(--cb-esp-2); min-width: 0; }
 .carga-sec { margin: 0 0 var(--cb-esp-1); font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-suave); }
-.carga-pesa { display: flex; flex-direction: column; gap: var(--cb-esp-2); margin: 0; padding: 0; list-style: none; font-size: var(--cb-letra-m); }
-.carga-pesa-item { display: grid; grid-template-columns: minmax(0, 1fr) 52px 64px 92px; align-items: center; gap: 10px; min-height: 34px; }
+.carga-pesa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px 64px auto;
+  gap: var(--cb-esp-2) 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--cb-letra-m);
+}
+/* Cada linha usa as colunas da lista: a do botão é do tamanho dele e fica igual em todas as linhas. */
+.carga-pesa-item { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 34px; }
+.carga-pesa-vazio { grid-column: 1 / -1; text-align: left; }
 .carga-pesa-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cb-tinta-forte); }
-.carga-pesa-item > .carga-num:not(.carga-dim) { color: var(--cb-tinta); }
+.carga-pesa-cpu { color: var(--cb-maquinas-numero); }
+.carga-pesa-mem { color: var(--cb-tinta-apagada); }
 .carga-act, .carga-link {
   justify-self: end;
   height: 34px;
@@ -213,7 +225,7 @@
   border: 1px solid rgba(233, 230, 255, 0.2);
   border-radius: 10px;
   background: transparent;
-  color: var(--cb-tinta);
+  color: var(--cb-maquinas-numero);
   font: 500 var(--cb-letra) / 1 var(--cb-fonte-texto);
   white-space: nowrap;
   cursor: pointer;
@@ -228,7 +240,7 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--cb-esp-3);
-  min-height: 46px;
+  height: 46px;
   padding: 0 var(--cb-esp-4);
   border: 1px solid rgba(233, 230, 255, 0.18);
   border-radius: var(--cb-raio-m);
@@ -240,6 +252,7 @@
   transition: background-color var(--cb-rapido) ease, border-color var(--cb-rapido) ease;
 }
 .carga-limpar-btn:hover { border-color: rgba(233, 230, 255, 0.3); background: rgba(233, 230, 255, 0.09); }
+.carga-limpar-btn > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .carga-libera { flex: none; color: var(--cb-parada-texto); }
 .carga-nota { margin: var(--cb-esp-1) 0 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-apagada); }
 .carga-off {
@@ -265,7 +278,7 @@
   gap: 14px;
   padding: 14px 18px;
   border: var(--cb-fosco-borda);
-  border-radius: var(--cb-raio-m);
+  border-radius: 16px;
   background: rgba(233, 230, 255, 0.04);
   color: var(--cb-tinta-suave);
   font: 400 var(--cb-letra-m) / 1.3 var(--cb-fonte-texto);
@@ -274,13 +287,14 @@
   transition: background-color var(--cb-rapido) ease;
 }
 .carga-linha:not([data-nivel='normal']) { border-color: color-mix(in srgb, var(--nv) 35%, transparent); }
-.carga-linha[data-nivel='sem-leitura'] { border-style: dashed; }
+/* Sem leitura não tem números: o motivo usa a largura deles. */
+.carga-linha:not(:has(.carga-linha-stat)) .carga-linha-nome { grid-column: span 4; }
 .carga-linha:hover { background: rgba(233, 230, 255, 0.07); }
 .carga-linha-nome { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .carga-linha-nome b { font-size: var(--cb-letra-nome); font-weight: 600; color: var(--cb-tinta-forte); }
-.carga-linha-nome .carga-dim { font-size: var(--cb-letra); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.carga-linha[data-nivel='sem-leitura'] .carga-linha-nome .carga-dim { color: var(--cb-tinta-suave); }
-.carga-linha-stat .carga-dim { color: inherit; }
+.carga-linha-sub { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carga-linha[data-nivel='sem-leitura'] .carga-linha-sub { color: var(--cb-tinta-suave); }
+.carga-linha-stat { color: var(--cb-maquinas-numero-claro); }
 .carga-linha-stat[data-nivel] { color: var(--nv-texto); }
 .carga-chevron { color: var(--cb-tinta-apagada); }
 
@@ -296,12 +310,10 @@
   box-shadow: var(--cb-vidro-brilho), 0 30px 70px rgba(0, 0, 0, 0.55);
 }
 .carga-confirm::backdrop { background: rgba(8, 9, 23, 0.7); }
-.carga-eyebrow { margin: 0 0 var(--cb-esp-2); font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); letter-spacing: 0.08em; text-transform: uppercase; }
 .carga-confirm h2 { margin: 0 0 14px; font: 500 20px / 1.25 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+/* O nome da Máquina não quebra no hífen ("vps-dev"). */
+.carga-confirm-nome { white-space: nowrap; }
 .carga-confirm-texto { margin: 0 0 var(--cb-esp-4); font-size: var(--cb-letra-m); line-height: 1.55; color: var(--cb-tinta-suave); }
-.carga-confirm-lista { display: grid; grid-template-columns: auto 1fr; gap: var(--cb-esp-2) 14px; margin: 0 0 var(--cb-esp-4); font-size: var(--cb-letra-m); }
-.carga-confirm-lista dt { color: var(--cb-tinta-apagada); }
-.carga-confirm-lista dd { margin: 0; }
 .carga-confirm-code {
   display: block;
   margin: 0 0 var(--cb-esp-4);
@@ -354,39 +366,57 @@
   .carga[open] { animation-name: carga-folha; }
   @keyframes carga-folha { from { transform: translateY(24px); opacity: 0; } }
   .carga::backdrop { background: rgba(8, 9, 23, 0.55); }
-  .carga-head { position: relative; gap: 10px; padding: 40px 18px 12px; border-bottom: 0; touch-action: none; }
+  .carga .carga-so-largo { display: none; }
+  .carga .carga-so-celular { display: revert; }
+
+  /* Cabeçalho: a alça (10 px de margem + 5 px) e, 14 px abaixo, o título com "há 4 s" na mesma linha. Sem o botão
+     fechar à vista: a folha fecha arrastando, tocando fora ou com Esc; o botão só aparece no foco do teclado. */
+  .carga-head { position: relative; flex-wrap: nowrap; gap: 10px; padding: 29px 18px 14px; border-bottom: 0; touch-action: none; }
   .carga-head .sheet-grip { display: block; position: absolute; top: 0; left: 50%; margin-left: -60px; }
   .carga-head .carga-bars { display: none; }
-  .carga-head h2 { flex: 1; font-size: 19px; }
-  .carga-when { order: 3; flex-basis: 100%; font-size: var(--cb-letra); }
-  .carga-fechar { width: 44px; height: 44px; margin-left: 0; }
-  .carga-act { height: 44px; }
-  .carga-head, .carga-body { padding-inline: 18px; }
-  .carga-aberta { padding: var(--cb-esp-4); }
+  .carga-head h2 { flex: 1; min-width: 0; font-size: 19px; }
+  .carga-when { flex: none; min-width: 0; font-size: var(--cb-letra); }
+  .carga-fechar:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .carga-fechar:focus-visible { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; }
+
+  .carga-body { gap: 14px; padding: 0 18px 30px; }
+  .carga-feedback:not(:empty) { padding-inline: 18px; }
+
+  /* A Máquina aberta, resumida: três medidas pequenas, o que mais pesa (três linhas) e os botões de limpar. */
+  .carga-aberta { gap: var(--cb-esp-3); padding: var(--cb-esp-4); border-radius: var(--cb-esp-5); }
+  .carga-aberta-head { flex-wrap: nowrap; gap: 10px; }
+  .carga-aberta-head h3 { flex: 1; min-width: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .carga-badge { flex: none; padding: var(--cb-esp-1) 10px; font-size: var(--cb-letra-p); }
   .carga-medidas { gap: var(--cb-esp-2); }
-  .carga-medida { padding: 10px; border-radius: var(--cb-raio-m); }
-  .carga-medida-valor { font-size: 22px; }
-  .carga-linha { grid-template-columns: 20px minmax(0, 1fr) 16px; padding: 14px; }
+  .carga-medida { gap: var(--cb-esp-1); padding: 10px; border-radius: var(--cb-raio-m); }
+  .carga-medida-top { font-size: var(--cb-letra-p); }
+  .carga-medida-valor { font-size: 19px; }
+  /* "212 GB" não cabe em 19 px no terço da folha de 390 px. */
+  .carga-medida-valor[data-longo] { font-size: var(--cb-letra-g); }
+  .carga-medida-nota { font-size: var(--cb-letra-mini); }
+  .carga-secao { gap: var(--cb-esp-3); }
+  .carga-sec { margin: var(--cb-esp-1) 0 0; font-size: var(--cb-letra); }
+  .carga-pesa { grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--cb-esp-3) 10px; }
+  .carga-pesa-cpu, .carga-pesa-item:nth-child(n + 4) { display: none; }
+  .carga-pesa-item { min-height: 0; }
+  .carga-pesa-mem { font-size: var(--cb-letra-p); }
+  /* As ações continuam no celular, com alvo de 44 px (só aparecem com "Agir nas máquinas" ligado). */
+  .carga-act { height: 44px; }
+  .carga-limpar-btn { padding: 0 14px; }
+  .carga-nota { margin: 0; font-size: var(--cb-letra-p); }
+
+  /* As outras Máquinas: nome e o resumo curto ("Normal: proc. 0,6×, disco 212 GB"). */
+  .carga-linha { grid-template-columns: 14px minmax(0, 1fr) 16px; gap: var(--cb-esp-3); padding: 14px; background: var(--cb-fosco-fundo); }
   .carga-linha .carga-linha-stat { display: none; }
+  .carga-linha:not(:has(.carga-linha-stat)) .carga-linha-nome { grid-column: auto; }
+  .carga-linha-sub { font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
+  .carga-linha[data-nivel='sem-leitura'] .carga-linha-sub { color: var(--cb-tinta-dim); }
 }
 
-/* ---------- celular: folha de baixo (quadro Cel-Maquinas) ---------- */
+/* ---------- celular: o medidor no topo ---------- */
 @media (max-width: 520px) {
   #carga-button { order: 1; padding: 0 10px; gap: var(--cb-esp-2); }
   .carga-text-nome { display: none; }
-  .carga-body { gap: 14px; padding: 0 18px 30px; }
-  .carga-aberta { gap: var(--cb-esp-3); border-radius: var(--cb-esp-5); }
-  .carga-aberta-head h3 { flex: 1; font-size: 18px; }
-  .carga-aberta-head > .carga-dim { display: none; }
-  .carga-badge { padding: var(--cb-esp-1) 10px; font-size: var(--cb-letra-p); }
-  .carga-medida-valor { font-size: 19px; }
-  .carga-medida-nivel, .carga-spark, .carga-disco { display: none; }
-  .carga-medida-nota { font-size: var(--cb-letra-mini); }
-  .carga-sec { font-size: var(--cb-letra); }
-  .carga-pesa-item { grid-template-columns: minmax(0, 1fr) 44px 92px; min-height: 44px; }
-  .carga-pesa-item > .carga-num.carga-dim { display: none; }
-  .carga-nota { font-size: var(--cb-letra-p); }
-  .carga-linha { background: var(--cb-fosco-fundo); }
 }
 
 /* celular estreito: o número não cabe na primeira linha do topo; ficam as barras e a cor da borda */
