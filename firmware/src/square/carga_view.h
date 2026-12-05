@@ -91,7 +91,10 @@ class CargaPage {
   /** As cores da linha pelo nível (só quando ele muda). */
   void pintar(Linha& l, NivelCarga nivel);
   static void onBack(lv_event_t* e);
+  /** No topo a lista só rola para cima, para arrastar para baixo fechar a página. */
+  void ajustarRolagem();
   static void onGesture(lv_event_t* e);
+  static void onScrollDaLista(lv_event_t* e);
   static void onDrawAnel(lv_event_t* e);
 
   bool open_ = false;

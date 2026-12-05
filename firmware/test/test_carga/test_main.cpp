@@ -67,6 +67,34 @@ void test_a_pior_depois_da_oitava_maquina_ainda_acende_o_chip() {
   TEST_ASSERT_FALSE(cargaQuieta(c));
 }
 
+void test_a_pagina_mostra_a_pior_mesmo_depois_da_oitava() {
+  // A página lista as 8 Máquinas guardadas; quando a pior do servidor vem depois delas, ficam as 7 primeiras e a pior
+  // no fim, para o chip nunca nomear uma Máquina que a página não mostra.
+  std::string lista;
+  for (int i = 1; i <= 9; ++i) lista += (i > 1 ? "," : "") + maquina(("vps-" + std::to_string(i)).c_str(), "linux", "normal");
+  lista += "," + maquina("vps-10", "linux", "critica");
+  const Carga c = ler(resumo(lista, "{\"id\":\"vps-10\",\"nivel\":\"critica\"}"));
+  TEST_ASSERT_EQUAL(kMaxMaquinas, c.maquinas.size());
+  for (size_t i = 0; i + 1 < kMaxMaquinas; ++i) {
+    TEST_ASSERT_EQUAL_STRING(("vps-" + std::to_string(i + 1)).c_str(), c.maquinas[i].id.c_str());
+  }
+  TEST_ASSERT_EQUAL_STRING("vps-10", c.maquinas[kMaxMaquinas - 1].id.c_str());
+  TEST_ASSERT_TRUE(c.maquinas[kMaxMaquinas - 1].nivel == NivelCarga::Critica);
+}
+
+void test_a_pior_entre_as_oito_primeiras_nao_muda_a_lista() {
+  std::string lista;
+  for (int i = 1; i <= 10; ++i) {
+    lista += (i > 1 ? "," : "") + maquina(("vps-" + std::to_string(i)).c_str(), "linux", i == 3 ? "alta" : "normal");
+  }
+  const Carga c = ler(resumo(lista, "{\"id\":\"vps-3\",\"nivel\":\"alta\"}"));
+  TEST_ASSERT_EQUAL(kMaxMaquinas, c.maquinas.size());
+  for (size_t i = 0; i < kMaxMaquinas; ++i) {
+    TEST_ASSERT_EQUAL_STRING(("vps-" + std::to_string(i + 1)).c_str(), c.maquinas[i].id.c_str());
+  }
+  TEST_ASSERT_EQUAL_STRING("vps-3", piorDe(c)->id.c_str());
+}
+
 void test_pior_normal_fica_quieto_e_sem_pior_nao_ha_chip() {
   const Carga c = ler(resumo(maquina("mac", "mac", "normal") + "," + maquina("vps-dev", "linux", "normal"),
                              "{\"id\":\"mac\",\"nivel\":\"normal\"}"));
@@ -166,6 +194,8 @@ int main(int, char**) {
   RUN_TEST(test_le_as_maquinas_na_ordem_do_servidor);
   RUN_TEST(test_a_pior_e_a_que_o_servidor_manda);
   RUN_TEST(test_a_pior_depois_da_oitava_maquina_ainda_acende_o_chip);
+  RUN_TEST(test_a_pagina_mostra_a_pior_mesmo_depois_da_oitava);
+  RUN_TEST(test_a_pior_entre_as_oito_primeiras_nao_muda_a_lista);
   RUN_TEST(test_pior_normal_fica_quieto_e_sem_pior_nao_ha_chip);
   RUN_TEST(test_nivel_desconhecido_vale_sem_leitura_nunca_normal);
   RUN_TEST(test_resposta_sem_sucesso_ou_quebrada_falha);

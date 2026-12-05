@@ -140,14 +140,21 @@ bool parseCarga(const char* json, size_t len, Carga& out, std::string& error) {
   Carga c;
   JsonObjectConst pior = doc["data"]["pior"];
   const std::string piorId = pior.isNull() ? "" : str(pior["id"], 40);
+  bool piorNaLista = false;
   for (JsonObjectConst o : doc["data"]["maquinas"].as<JsonArrayConst>()) {
     const bool guarda = c.maquinas.size() < kMaxMaquinas;
     const bool ehPior = !pior.isNull() && !c.pior && str(o["id"], 40) == piorId;
     if (!guarda && !ehPior) continue;  // a pior passa da oitava: ainda vale para o chip
     Maquina m = lerMaquina(o);
     if (ehPior) c.pior = m;
-    if (guarda) c.maquinas.push_back(std::move(m));
+    if (guarda) {
+      piorNaLista = piorNaLista || ehPior;
+      c.maquinas.push_back(std::move(m));
+    }
   }
+  // A pior depois da oitava toma o lugar da oitava: a página mostra as 7 primeiras e ela, o chip nunca nomeia uma
+  // Máquina que a página não lista.
+  if (c.pior && !piorNaLista) c.maquinas.back() = *c.pior;
   out = std::move(c);
   return true;
 }

@@ -35,7 +35,8 @@ struct Maquina {
 constexpr size_t kMaxMaquinas = 8;
 
 struct Carga {
-  std::vector<Maquina> maquinas;  // as primeiras kMaxMaquinas, na ordem do servidor
+  std::vector<Maquina> maquinas;  // as primeiras kMaxMaquinas, na ordem do servidor; a pior depois delas fica no
+                                  // lugar da última (as 7 primeiras e a pior), para a página sempre mostrar a pior
   std::optional<Maquina> pior;    // data.pior do servidor (pode estar depois da oitava); vazio sem Máquina
 };
 

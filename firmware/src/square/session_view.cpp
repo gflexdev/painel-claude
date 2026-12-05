@@ -43,6 +43,8 @@ void SessionView::create(lv_obj_t* screen) {
   lv_obj_set_size(root_, kSize, kSize);
   paintSky(root_);
   lv_obj_add_flag(root_, LV_OBJ_FLAG_CLICKABLE);  // o toque não passa para o carrossel embaixo
+  // Sem isto o LVGL entrega o gesto à tela (todo filho nasce com GESTURE_BUBBLE) e arrastar para baixo não fecha.
+  lv_obj_remove_flag(root_, LV_OBJ_FLAG_GESTURE_BUBBLE);
   lv_obj_add_event_cb(root_, onGesture, LV_EVENT_GESTURE, this);
 
   // Topo: voltar e o chip da situação.

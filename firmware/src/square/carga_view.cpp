@@ -176,6 +176,8 @@ void CargaPage::create(lv_obj_t* screen) {
   lv_obj_set_size(root_, kSize, kSize);
   paintSky(root_);
   lv_obj_add_flag(root_, LV_OBJ_FLAG_CLICKABLE);  // o toque não passa para o carrossel embaixo
+  // Sem isto o LVGL entrega o gesto à tela (todo filho nasce com GESTURE_BUBBLE) e arrastar para baixo não fecha.
+  lv_obj_remove_flag(root_, LV_OBJ_FLAG_GESTURE_BUBBLE);
   lv_obj_add_event_cb(root_, onGesture, LV_EVENT_GESTURE, this);
   lv_obj_set_style_pad_all(root_, kPad, 0);
   lv_obj_set_style_pad_top(root_, 4, 0);
@@ -211,6 +213,7 @@ void CargaPage::create(lv_obj_t* screen) {
   lv_obj_set_scroll_dir(lista_, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(lista_, LV_SCROLLBAR_MODE_OFF);
   lv_obj_add_flag(lista_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(lista_, onScrollDaLista, LV_EVENT_SCROLL, this);
   vazio_ = label(lista_, &font_mono_14, color::kInkDim, "Lendo a Carga das Máquinas…");
   linhas_.reserve(kMaxMaquinas);  // o anel guarda o endereço da linha: o vetor não pode mudar de lugar
 
@@ -287,7 +290,16 @@ void CargaPage::open() {
   show(root_, true);
   lv_obj_move_foreground(root_);
   lv_obj_scroll_to_y(lista_, 0, LV_ANIM_OFF);
+  ajustarRolagem();
 }
+
+void CargaPage::ajustarRolagem() {
+  // Com 5+ Máquinas a lista rola e pegaria o arrastar para baixo (o LVGL dá a rolagem, mesmo só elástica, antes do
+  // gesto). No topo ela só rola para cima: arrastar para baixo passa adiante e vira o gesto que fecha a página.
+  lv_obj_set_scroll_dir(lista_, lv_obj_get_scroll_y(lista_) <= 0 ? LV_DIR_BOTTOM : LV_DIR_VER);
+}
+
+void CargaPage::onScrollDaLista(lv_event_t* e) { static_cast<CargaPage*>(lv_event_get_user_data(e))->ajustarRolagem(); }
 
 void CargaPage::close() {
   open_ = false;
