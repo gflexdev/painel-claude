@@ -5,7 +5,9 @@ import { NEGADO, pedidoDe, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el, pintarSituacao } from './format.js';
-import { cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tipoDaFolha } from './detalhe-topo.js';
+import {
+  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, rotuloDoResponder, tipoDaFolha,
+} from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
@@ -41,6 +43,8 @@ export function createDetail({
   let lastLoopSession = null;
   /** Relógio da cabeça do pedido ("esperando há 32s"), ligado só enquanto há pedido na tela. */
   let requestClock = null;
+  /** A Sessão pintada por último no cabeçalho: virar folha (ou painel) repinta a linha curta (ou a longa). */
+  let lastHeader = null;
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
     api,
@@ -53,6 +57,7 @@ export function createDetail({
   const fillControls = (data) => {
     chatBox.fill(data, features()?.chat === true);
     actions.fill(data);
+    syncMensagem();
   };
 
   /** O Clawd de estrelas no topo: desenhado uma vez, depois só muda de Situação. */
@@ -99,14 +104,40 @@ export function createDetail({
     if (dialog.open) video.play().catch(() => {});
   }
 
+  /** O loop só toca com o detalhe aberto e sem pedido em aberto (com pedido o cabeçalho é o do quadro, sem loop). */
+  function syncLoopPlay() {
+    const video = $('detail-loop').querySelector('video');
+    if (!video) return;
+    if (dialog.open && !shown) video.play().catch(() => {});
+    else video.pause();
+  }
+
+  /**
+   * O contexto: o texto na cor do nível e, no painel largo, o anel do Clawd vira o medidor (quadro Web-Detalhe:
+   * arco até a porcentagem). Sem leitura, o anel volta a ser o da Situação.
+   */
   function fillContext(data) {
     const contexto = contextoDe(data);
     const box = $('detail-contexto');
     box.hidden = !contexto;
-    if (!contexto) return;
-    box.dataset.nivel = contexto.nivel;
-    box.style.setProperty('--pct', `${contexto.pct}%`);
-    $('detail-contexto-texto').textContent = contexto.texto;
+    if (!contexto) {
+      delete dialog.dataset.contexto;
+      return;
+    }
+    dialog.dataset.contexto = contexto.nivel;
+    dialog.style.setProperty('--ctx-pct', `${contexto.pct}%`);
+    box.textContent = contexto.texto;
+  }
+
+  /** Linha da Sessão: a do quadro Web-Detalhe no painel, a curta (sem o modelo) na folha do celular. */
+  function fillMeta(data) {
+    const { linha, curta, marcas } = linhaDaSessao(data, serverNow());
+    const meta = $('detail-meta');
+    meta.textContent = comoFolha.matches ? curta : linha;
+    // O caminho inteiro fica no title: na tela, só o projeto e a pasta onde a sessão roda.
+    if (data.cwd) meta.title = data.cwd;
+    else meta.removeAttribute('title');
+    $('detail-marcas').replaceChildren(...marcas.map((marca) => el('span', 'detalhe-marca', marca)));
   }
 
   function fillHeader(data) {
@@ -115,13 +146,8 @@ export function createDetail({
     paintLoop(data);
     $('detail-name').textContent = data.name;
     $('chat-label').textContent = `Mensagem para ${data.name}`;
-    const { linha, marcas } = linhaDaSessao(data, serverNow());
-    const meta = $('detail-meta');
-    meta.textContent = linha;
-    // O caminho inteiro fica no title: na tela, só o projeto e a pasta onde a sessão roda.
-    if (data.cwd) meta.title = data.cwd;
-    else meta.removeAttribute('title');
-    $('detail-marcas').replaceChildren(...marcas.map((marca) => el('span', 'detalhe-marca', marca)));
+    lastHeader = data;
+    fillMeta(data);
     $('detail-status').textContent = linhaDaSituacao(data, serverNow());
     fillContext(data);
   }
@@ -132,7 +158,7 @@ export function createDetail({
     const typedAt = Math.max(summary.lastPromptAt ?? 0, data.lastPromptAt ?? 0);
     const fromPanel = data.lastChat && data.lastChat.at > typedAt ? data.lastChat : null;
     const promptText = fromPanel ? fromPanel.text : summary.lastPrompt || data.lastPrompt;
-    $('detail-prompt-title').textContent = fromPanel ? 'Último pedido · pelo painel' : 'Último pedido';
+    $('detail-prompt-title').textContent = fromPanel ? 'Último pedido seu, pelo painel' : 'Último pedido seu';
     const prompt = $('detail-prompt');
     if (prompt.textContent !== (promptText || 'sem pedido registrado')) collapsePrompt();
     prompt.textContent = promptText || 'sem pedido registrado';
@@ -143,11 +169,16 @@ export function createDetail({
     else answer.textContent = loading ? 'carregando…' : 'ainda sem resposta em texto';
     answer.classList.toggle('muted', !summary.answer);
     answer.classList.toggle('md', Boolean(summary.answer));
-    const tools = $('detail-tools');
+    // Passos como no quadro: ícone, verbo e o alvo em letra de código. Sem passo, o bloco some.
     const recent = summary.recentTools ?? [];
-    tools.replaceChildren(...recent.map((t) => el('li', '', t)));
-    if (!tools.children.length) tools.append(el('li', 'muted', 'nenhuma'));
-    $('detail-tools-title').textContent = recent.length ? `Ferramentas recentes · ${recent.length}` : 'Ferramentas recentes';
+    $('detail-tools').replaceChildren(...recent.map((texto) => {
+      const { icone, verbo, alvo } = passoDaFerramenta(texto);
+      const item = el('li', 'passo');
+      item.title = texto;
+      item.append(el('span', 'passo-icone', icone), el('span', 'passo-verbo', verbo), el('span', 'passo-alvo', alvo));
+      return item;
+    }));
+    $('detail-tools').closest('.detalhe-passos').hidden = recent.length === 0;
   }
 
   /** Pedido longo fica em poucas linhas; "ver tudo" só aparece quando há o que mostrar. */
@@ -189,10 +220,36 @@ export function createDetail({
    */
   function colocarBotoes() {
     const pe = $('detail-pe');
-    const destino = comoFolha.matches ? pe : $('detail-request');
-    if (!destino.contains($('req-actions'))) destino.append($('req-actions'), $('req-feedback'));
-    pe.hidden = !comoFolha.matches || $('detail-request').hidden;
+    const cartao = $('detail-request');
+    const naFolha = comoFolha.matches;
+    if (!(naFolha ? pe : cartao).contains($('req-actions'))) (naFolha ? pe : cartao).append($('req-actions'));
+    // O aviso do Mac: no Cel-Pergunta fica embaixo do botão; no Cel-Pedido e no painel, dentro do cartão.
+    const avisoNoPe = naFolha && shown?.kind === 'question';
+    if (!(avisoNoPe ? pe : cartao).contains($('req-feedback'))) (avisoNoPe ? pe : cartao).append($('req-feedback'));
+    pe.hidden = !naFolha || cartao.hidden;
+    // Vigiar: botão do cabeçalho no painel (quadro Web-Detalhe), primeiro da linha de ações na folha (Cel-Pedido).
+    const vigiar = $('act-watch');
+    if (naFolha && vigiar.parentElement !== $('act-row')) $('act-row').prepend(vigiar);
+    if (!naFolha && vigiar.parentElement !== $('detail-botoes')) $('detail-botoes').append(vigiar);
+    syncMensagem();
   }
+
+  /** Folha do pedido (Cel-Pedido): a caixa de mensagem fica guardada atrás do botão "Mensagem". */
+  function syncMensagem() {
+    const guardada = comoFolha.matches && Boolean(shown) && !('escrevendo' in dialog.dataset);
+    $('act-message').hidden = !(guardada && chatBox.disponivel());
+    dialog.toggleAttribute('data-mensagem-guardada', guardada);
+  }
+
+  /** O que muda de texto entre o painel e a folha: a linha da Sessão, a cabeça do pedido e o aviso do Mac. */
+  function repintarPorTela() {
+    colocarBotoes();
+    if (lastHeader) fillMeta(lastHeader);
+    paintRequestHead();
+    if (shown && !deciding) $('req-feedback').textContent = avisoDoMac(shown);
+  }
+
+  const avisoDoMac = (pedido) => (comoFolha.matches ? pedidoDe(pedido.kind).macNaFolha : pedidoDe(pedido.kind).mac);
 
   function renderQuestion(q) {
     const box = el('fieldset', 'question');
@@ -213,8 +270,11 @@ export function createDetail({
       const button = el('button', 'q-option');
       button.type = 'button';
       button.setAttribute('aria-pressed', 'false');
-      button.append(el('span', 'q-label', option.label));
-      if (option.description) button.append(el('span', 'q-desc', option.description));
+      // A marca à esquerda, como no Cel-Pergunta: bolinha de rádio (uma escolha) ou quadradinho (várias).
+      const textos = el('span', 'q-textos');
+      textos.append(el('span', 'q-label', option.label));
+      if (option.description) textos.append(el('span', 'q-desc', option.description));
+      button.append(el('span', q.multiSelect ? 'q-marca q-marca-varias' : 'q-marca'), textos);
       button.addEventListener('click', () => {
         const current = picks[q.question];
         const next = q.multiSelect
@@ -234,9 +294,14 @@ export function createDetail({
     return box;
   }
 
-  /** "Quer rodar um comando, esperando há 32s": o tempo anda a cada segundo enquanto o pedido está na tela. */
+  /**
+   * "Quer rodar um comando, esperando há 32 s": o tempo anda a cada segundo enquanto o pedido está na tela. Na
+   * folha do celular só a frase (Cel-Pedido): a espera já está no cabeçalho.
+   */
   function paintRequestHead() {
-    if (shown) $('req-title').textContent = cabecaDoPedido(shown, serverNow()).rotulo;
+    if (!shown) return;
+    const { rotulo, frase } = cabecaDoPedido(shown, serverNow());
+    $('req-title').textContent = comoFolha.matches ? frase : rotulo;
   }
 
   function syncRequestClock() {
@@ -256,8 +321,11 @@ export function createDetail({
     const tipo = tipoDaFolha(shown);
     dialog.dataset.folha = tipo;
     folha.trocarTipo(tipo);
+    // Com pedido, a resposta de antes vira "Antes de pedir" (Cel-Pedido).
+    $('detail-answer-title').textContent = request ? 'Antes de pedir' : 'Última resposta';
     colocarBotoes();
     syncRequestClock();
+    syncLoopPlay();
     if (!request || sameRequest) return;
     picks = {};
     const copy = pedidoDe(request.kind);
@@ -271,7 +339,7 @@ export function createDetail({
     $('req-questions').replaceChildren(...(request.questions ?? []).map(renderQuestion));
     $('req-allow').textContent = copy.permitir;
     $('req-deny').textContent = copy.negar;
-    $('req-feedback').textContent = copy.mac;
+    $('req-feedback').textContent = avisoDoMac(request);
     $('req-deny').disabled = false;
     syncAllowButton();
   }
@@ -287,7 +355,7 @@ export function createDetail({
     if (window.matchMedia(WIDE).matches) dialog.show();
     else dialog.showModal();
     document.body.setAttribute('data-sheet', '');
-    $('detail-loop').querySelector('video')?.play().catch(() => {});
+    syncLoopPlay();
     syncRequestClock();
   }
 
@@ -295,6 +363,7 @@ export function createDetail({
     if (openId !== id) {
       chatBox.reset();
       actions.reset();
+      delete dialog.dataset.escrevendo;
     }
     openId = id;
     if (session) {
@@ -366,7 +435,7 @@ export function createDetail({
       paintClawd(aparenciaDe(session));
       paintLoop(session);
       fillContext(session);
-      $('detail-status').textContent = statusLine(session);
+      $('detail-status').textContent = linhaDaSituacao(session, serverNow());
       fillControls(session);
     }
   }
@@ -376,7 +445,12 @@ export function createDetail({
   }
 
   $('detail-close').addEventListener('click', close);
-  comoFolha.addEventListener('change', colocarBotoes);
+  comoFolha.addEventListener('change', repintarPorTela);
+  $('act-message').addEventListener('click', () => {
+    dialog.dataset.escrevendo = '';
+    syncMensagem();
+    chatBox.focar();
+  });
   colocarBotoes();
   // Ligou ou desligou o movimento reduzido com o detalhe aberto: troca vídeo por arte (ou o contrário).
   reducedMotion.addEventListener('change', () => { if (lastLoopSession) paintLoop(lastLoopSession); });
@@ -387,8 +461,9 @@ export function createDetail({
   dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
   dialog.addEventListener('close', () => {
     openId = null;
+    delete dialog.dataset.escrevendo;
     // Fechado, o loop para e o relógio do pedido também.
-    $('detail-loop').querySelector('video')?.pause();
+    syncLoopPlay();
     syncRequestClock();
     document.body.removeAttribute('data-sheet');
     onOpenChange(null);

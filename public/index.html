@@ -136,26 +136,23 @@
     <!-- Folha de baixo (#58): a alça arrasta a folha; tocar nela troca de metade para inteira. -->
     <button class="sheet-grip" type="button" aria-label="Aumentar a folha" aria-expanded="false"></button>
     <article>
-      <!-- Preso no canto: o fechar fica à mão enquanto o resto rola. -->
-      <button id="detail-close" class="detalhe-fechar" type="button" aria-label="Fechar detalhe">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-      <!-- #51: o loop da Situação no topo (a arte parada com movimento reduzido), o Clawd, a linha e o contexto numa barra. -->
+      <!-- Quadro Web-Detalhe: o Clawd (anel = contexto no painel largo), o nome, a linha da Sessão, Vigiada e fechar
+           numa linha só. O loop da Situação fica atrás do cabeçalho quando não há pedido em aberto. -->
       <header class="detail-head">
         <figure id="detail-loop" class="detalhe-loop" aria-hidden="true"></figure>
-        <div class="detalhe-cabeca">
-          <div id="detail-bot" class="detail-bot" aria-hidden="true"></div>
-          <div class="detail-title">
-            <h2 id="detail-name"></h2>
-            <p id="detail-meta" class="detail-meta"></p>
-            <p id="detail-marcas" class="detalhe-marcas"></p>
-          </div>
+        <div id="detail-bot" class="detail-bot" aria-hidden="true"></div>
+        <div class="detail-title">
+          <h2 id="detail-name" tabindex="-1" autofocus></h2>
+          <p id="detail-meta" class="detail-meta"></p>
+          <p id="detail-status" class="detail-status"></p>
+          <p id="detail-contexto" class="detalhe-contexto" hidden></p>
+          <p id="detail-marcas" class="detalhe-marcas"></p>
         </div>
-        <p id="detail-status" class="detail-status"></p>
-        <div id="detail-contexto" class="detalhe-contexto" hidden>
-          <span class="detalhe-contexto-barra" aria-hidden="true"><span id="detail-contexto-cheio"></span></span>
-          <span id="detail-contexto-texto"></span>
-        </div>
+        <!-- No painel largo o Vigiar (#act-watch) mora aqui; na folha do celular, na linha de ações (detail.js). -->
+        <div id="detail-botoes" class="detalhe-botoes"></div>
+        <button id="detail-close" class="detalhe-fechar" type="button" aria-label="Fechar detalhe">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
       </header>
 
       <section id="detail-request" class="request" hidden aria-labelledby="req-title">
@@ -170,19 +167,20 @@
         <p id="req-feedback" class="req-feedback" role="status"></p>
       </section>
 
-      <!-- A conversa: o seu último pedido (à direita), as ferramentas que ela usou e a última resposta (à esquerda). -->
+      <!-- A conversa: o seu último pedido (à direita), os passos que ela deu e a última resposta (à esquerda).
+           No painel os rótulos são só para leitor de tela; na folha do pedido aparecem (Cel-Pedido). -->
       <section class="detalhe-conversa" aria-label="Conversa">
         <div class="detail-block detalhe-pedido">
-          <h3 id="detail-prompt-title">Último pedido</h3>
+          <h3 id="detail-prompt-title" class="detalhe-rotulo">Último pedido seu</h3>
           <p id="detail-prompt" class="prompt"></p>
           <button id="detail-prompt-more" class="more-btn" type="button" aria-controls="detail-prompt" aria-expanded="false" hidden>ver tudo</button>
         </div>
         <div class="detail-block detalhe-passos">
-          <h3 id="detail-tools-title">Ferramentas recentes</h3>
+          <h3 id="detail-tools-title" class="detalhe-rotulo">Passos recentes</h3>
           <ul id="detail-tools" class="tools"></ul>
         </div>
         <div class="detail-block detalhe-resposta">
-          <h3>Última resposta</h3>
+          <h3 id="detail-answer-title" class="detalhe-rotulo">Última resposta</h3>
           <div id="detail-answer" class="answer"></div>
         </div>
       </section>
@@ -190,9 +188,9 @@
         <h3>Conversa pelo painel</h3>
         <ol id="chat-list" class="chat-list"></ol>
       </section>
-      <section id="detail-agents" class="detail-block" hidden>
-        <h3>Subagentes</h3>
-        <ul id="detail-agents-list" class="agent-list"></ul>
+      <section id="detail-agents" class="detail-block detalhe-subagentes" hidden aria-labelledby="detail-agents-title">
+        <h3 id="detail-agents-title">Subagentes</h3>
+        <ul id="detail-agents-list" class="detalhe-pilulas"></ul>
       </section>
       <section id="detail-links" class="detail-block" hidden>
         <h3>Sessões ligadas</h3>
@@ -200,13 +198,15 @@
       </section>
 
       <section id="detail-actions" class="detail-block actions" aria-labelledby="act-title">
-        <h3 id="act-title">Ações</h3>
-        <div class="act-row">
-          <button id="act-watch" class="act-btn watch" type="button" aria-pressed="false">vigiar</button>
-          <button id="act-child" class="act-btn" type="button" hidden>+ sessão filha</button>
-          <button id="act-archive" class="act-btn" type="button">arquivar no painel</button>
-          <button id="act-close" class="act-btn danger" type="button" hidden>fechar sessão</button>
-          <button id="act-remove" class="act-btn danger" type="button" hidden>apagar sessão</button>
+        <h3 id="act-title" class="detalhe-rotulo">Ações</h3>
+        <div id="act-row" class="act-row">
+          <button id="act-watch" class="act-btn watch" type="button" aria-pressed="false">Vigiar</button>
+          <button id="act-child" class="act-btn" type="button" hidden>+ Sessão filha</button>
+          <button id="act-archive" class="act-btn" type="button">Arquivar</button>
+          <!-- Folha do pedido (Cel-Pedido): a mensagem fica guardada até tocar aqui. -->
+          <button id="act-message" class="act-btn" type="button" aria-controls="detail-chat" hidden>Mensagem</button>
+          <button id="act-close" class="act-btn danger" type="button" hidden>Fechar sessão</button>
+          <button id="act-remove" class="act-btn danger" type="button" hidden>Apagar sessão</button>
         </div>
         <p id="act-note" class="act-note" role="status"></p>
       </section>
@@ -214,10 +214,10 @@
         <form id="chat-form" class="chat-form">
           <label id="chat-label" for="chat-text" class="chat-label">Mensagem para esta sessão</label>
           <div class="chat-row">
-            <textarea id="chat-text" class="chat-text" rows="2" maxlength="4000" placeholder="Escreva para esta sessão…"></textarea>
+            <textarea id="chat-text" class="chat-text" rows="2" maxlength="4000" placeholder="Escreva uma mensagem."></textarea>
             <button id="chat-send" class="chat-send" type="submit" disabled>Enviar</button>
           </div>
-          <label id="chat-watch-row" class="watch-check"><input id="chat-watch" type="checkbox"> vigiar: Aviso quando ela terminar, der erro ou esperar você</label>
+          <label id="chat-watch-row" class="watch-check"><input id="chat-watch" type="checkbox"> Vigiar também: Aviso quando ela terminar, der erro ou esperar você</label>
           <p id="chat-note" class="chat-note" role="status"></p>
         </form>
       </section>

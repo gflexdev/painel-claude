@@ -206,3 +206,18 @@
   /* Os três números das Máquinas fechadas (proc., mem., disco). */
   --cb-maquinas-numero-claro: #D6D4EE;
 }
+
+/* ---------- Detalhe da sessão (fidelidade: quadros Web-Detalhe, Cel-Pedido e Cel-Pergunta) ---------- */
+:root {
+  /* Botões quadrados do cabeçalho (Vigiada, fechar). */
+  --cb-detalhe-botao-borda: rgba(233, 230, 255, 0.14);
+  --cb-detalhe-botao-fundo: rgba(233, 230, 255, 0.04);
+  /* Texto da última resposta e dos parágrafos da folha do pedido. */
+  --cb-detalhe-resposta: #E4E2F8;
+  /* Pílulas de Subagente ("◇ test-runner terminou"). */
+  --cb-subagente-texto: #E9C2FF;
+  /* A folha de baixo do celular. */
+  --cb-folha-fundo: linear-gradient(175deg, rgba(40, 44, 96, 0.96), rgba(16, 19, 43, 0.98));
+  --cb-folha-borda: 1px solid rgba(233, 230, 255, 0.24);
+  --cb-folha-sombra: 0 -20px 50px rgba(0, 0, 0, 0.5);
+}
