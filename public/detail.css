@@ -32,8 +32,14 @@
 
 @media (min-width: 900px) {
   /* A visão encolhe para o detalhe caber ao lado, com o mesmo respiro da casca entre os dois. */
-  body[data-sheet] :is(main, .offline) { margin-right: calc(var(--sheet) + var(--cb-esp-5)); }
-  .sheet-resize { top: calc(var(--topbar-h, 0px) + 22px); bottom: var(--cb-esp-5); right: calc(var(--sheet) + var(--cb-esp-5) - 5px); }
+  /* O detalhe vai do alto ao pé, como no quadro Web-Detalhe: o topo encolhe junto com a visão. */
+  body[data-sheet] :is(main, .offline, .topbar) { margin-right: calc(var(--sheet) + var(--cb-esp-5)); }
+  .detail { inset: var(--cb-esp-5) var(--cb-esp-5) var(--cb-esp-5) auto; }
+  /* Com o detalhe aberto o topo fica numa linha só (a Máquina e Nova sessão voltam ao fechar; Nova sessão segue no ⌘K e
+     na tecla N) e o trilho mostra só as visões, como no quadro. */
+  body[data-sheet] :is(.topo-carga, .topo-nova) { display: none; }
+  body[data-sheet] .menu :is(.menu-filas, .uso) { display: none; }
+  .sheet-resize { top: var(--cb-esp-5); bottom: var(--cb-esp-5); right: calc(var(--sheet) + var(--cb-esp-5) - 5px); }
   .sheet-resize::after { background: var(--cb-linha-forte); }
   .sheet-resize:hover::after, .sheet-resize:focus-visible::after, body[data-resizing] .sheet-resize::after { background: var(--cb-link); }
 }
