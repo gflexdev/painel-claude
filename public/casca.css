@@ -343,6 +343,10 @@ body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
 @media (min-width: 721px) {
   /* orbit-view.js#fitHeight põe a altura inline (o que sobra abaixo do topo); aqui o palco é a janela toda. */
   body[data-visao='mapa'] .orbit { position: fixed; inset: 0; z-index: 0; height: auto !important; border-radius: 0; }
+  /* "Caber na tela" enquadra o mapa fora do trilho e das pílulas do alto (orbit-view.js#fit lê estas folgas). */
+  body[data-visao='mapa'] .orbit { --mapa-folga-esquerda: 108px; --mapa-folga-cima: 72px; }
+  /* No Mapa o trilho fica só com a marca e as visões, como no quadro: as Filas e o uso saem. */
+  body[data-visao='mapa'] .menu :is(.menu-filas, .uso) { display: none; }
   body[data-visao='mapa'] .menu { z-index: 2; }
   body[data-visao='mapa'] .topbar {
     position: fixed;

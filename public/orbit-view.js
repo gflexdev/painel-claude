@@ -169,14 +169,20 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [], api = cre
     world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
     placePedido();
   };
+  /** Folgas que a casca reserva no palco (o trilho à esquerda, as pílulas no alto), em px; sem elas, 0. */
+  const folga = (nome) => parseFloat(getComputedStyle(stage).getPropertyValue(nome)) || 0;
   function fit() {
-    const { width, height } = stage.getBoundingClientRect();
-    if (!width || !height) return;
+    const box = stage.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const esquerda = folga('--mapa-folga-esquerda');
+    const cima = folga('--mapa-folga-cima');
+    const width = box.width - esquerda;
+    const height = box.height - cima - TOOLS_SPACE;
     const boxWidth = bounds.maxX - bounds.minX + 2 * FIT_MARGIN.lado;
     const boxHeight = bounds.maxY - bounds.minY + FIT_MARGIN.cima + FIT_MARGIN.baixo;
-    view.k = clamp(Math.min(width / boxWidth, (height - TOOLS_SPACE) / boxHeight), MIN_ZOOM, FIT_MAX_ZOOM);
-    view.x = width / 2 - ((bounds.minX + bounds.maxX) / 2) * view.k;
-    view.y = (height - TOOLS_SPACE) / 2 - ((bounds.minY + bounds.maxY) / 2 + (FIT_MARGIN.baixo - FIT_MARGIN.cima) / 2) * view.k;
+    view.k = clamp(Math.min(width / boxWidth, height / boxHeight), MIN_ZOOM, FIT_MAX_ZOOM);
+    view.x = esquerda + width / 2 - ((bounds.minX + bounds.maxX) / 2) * view.k;
+    view.y = cima + height / 2 - ((bounds.minY + bounds.maxY) / 2 + (FIT_MARGIN.baixo - FIT_MARGIN.cima) / 2) * view.k;
     auto = true;
     applyView();
   }

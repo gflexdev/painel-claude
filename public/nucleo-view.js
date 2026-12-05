@@ -20,8 +20,10 @@ const DENSIDADE_MAX = 2;
  * borda do grão e no meio do caminho. Cai depressa, como uma sombra desfocada, para o grão ficar nítido.
  */
 const BRILHO_PX = 5;
-const BRILHO_NA_BORDA = '73';
-const BRILHO_NO_MEIO = '14';
+const BRILHO_NA_BORDA = '40';
+const BRILHO_NO_MEIO = '0A';
+/** O núcleo fica discreto, como no quadro Web-Mapa: a poeira toda um pouco apagada, para as Sessões chamarem mais. */
+const ATENUACAO = 0.7;
 /** As folhinhas são desenhadas nesta escala, para ficarem nítidas na densidade 2. */
 const ESCALA_DA_FOLHA = 2;
 
@@ -89,7 +91,7 @@ export function createNucleo({ raiz, doc = document, win = window }) {
     ctx.restore();
     for (const ponto of pontos) {
       const tamanho = 2 * (ponto.r + BRILHO_PX);
-      ctx.globalAlpha = brilhoDoPonto(ponto, t);
+      ctx.globalAlpha = brilhoDoPonto(ponto, t) * ATENUACAO;
       ctx.drawImage(folha(ponto.cor, ponto.r), ponto.x - tamanho / 2, ponto.y - tamanho / 2, tamanho, tamanho);
     }
     ctx.globalAlpha = 1;
