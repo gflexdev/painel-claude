@@ -1,13 +1,20 @@
 // "Mensagem para esta sessão" no pé do detalhe (Ajustes → "Mandar mensagens às sessões") e a conversa pelo
 // painel: as últimas mensagens mandadas daqui, com a situação de cada uma (entregue, na fila, descartada). A caixa
-// "vigiar" liga a vigia junto com a mensagem; some quando a sessão já é vigiada.
+// "Vigiar também" liga a vigia junto com a mensagem; some quando a sessão já é vigiada ou não dá para mandar.
 import { rotaDaSessao } from './acoes.js';
 import { el } from './format.js';
 
 const $ = (id) => document.getElementById(id);
+/** O placeholder diz quando ela lê (quadro Web-Detalhe); a nota embaixo só aparece quando não dá para mandar. */
+const PLACEHOLDER = Object.freeze({
+  ready: 'Escreva. Ela lê na hora, mesmo parada.',
+  busy: 'Escreva. Ela lê quando terminar o turno.',
+  none: 'Escreva uma mensagem.',
+  remote: 'Escreva uma mensagem.',
+});
 const NOTES = Object.freeze({
-  ready: 'Chega na hora, mesmo com ela parada, como mensagem vinda do painel.',
-  busy: 'A sessão está no meio de um turno: a mensagem entra na fila e é entregue quando o turno acabar.',
+  ready: '',
+  busy: '',
   none: 'Esta sessão ainda não está ouvindo o painel. Ela passa a ouvir no fim do próximo turno (ou ao ser aberta de novo).',
   remote: 'Sessões de outra máquina não recebem mensagens do painel.',
 });
@@ -19,7 +26,7 @@ const STATE_WORD = Object.freeze({ delivered: 'entregue', pending: 'na fila', dr
 
 const timeOf = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** @returns {{ fill: (data: object, enabled: boolean) => void, reset: () => void }} */
+/** @returns {{ fill: (data: object, enabled: boolean) => void, reset: () => void, focar: () => void, disponivel: () => boolean }} */
 export function createChatBox({ api, sessionId, onSent = () => {} }) {
   const section = $('detail-chat');
   const form = $('chat-form');
@@ -33,13 +40,17 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
   let sending = false;
   let state = 'none';
   let feedback = '';
+  let vigiada = false;
 
   const sync = () => {
     const usable = state === 'ready' || state === 'busy';
     input.disabled = !usable || sending;
+    // "Vigiar também" só faz sentido quando dá para mandar e ela ainda não é vigiada.
+    watchRow.hidden = vigiada || !usable;
     watch.disabled = !usable || sending;
     button.disabled = !usable || sending || !input.value.trim();
     note.textContent = feedback || NOTES[state];
+    input.placeholder = PLACEHOLDER[state];
   };
 
   function fillHistory(history) {
@@ -55,6 +66,12 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     }));
   }
 
+  /** Leva à caixa e põe o cursor nela (botão "Mensagem" da folha do pedido). */
+  function focar() {
+    section.scrollIntoView({ block: 'nearest' });
+    if (!input.disabled) input.focus();
+  }
+
   /** `data`: item do snapshot (sem histórico) ou detalhe (com `chatHistory`). */
   function fill(data, enabled) {
     section.hidden = !enabled;
@@ -64,7 +81,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     }
     state = data.machine ? 'remote' : data.chat ?? 'none';
     // `watched` só vem quando verdadeiro.
-    watchRow.hidden = data.watched === true;
+    vigiada = data.watched === true;
     if (Array.isArray(data.chatHistory)) fillHistory(data.chatHistory);
     sync();
   }
@@ -74,6 +91,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     watch.checked = false;
     feedback = '';
     state = 'none';
+    vigiada = false;
     fillHistory([]);
     sync();
   }
@@ -111,5 +129,5 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     }
   });
 
-  return { fill, reset };
+  return { fill, reset, focar, disponivel: () => !section.hidden };
 }

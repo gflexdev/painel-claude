@@ -134,8 +134,6 @@
 
 /* ---------- Casca e Quadros (quadro "Web · Quadros") ---------- */
 :root {
-  /* Rótulo das pílulas do topo e do medidor. */
-  --cb-tinta-clara: #D6D4EE;
   /* Número escuro sobre a pílula coral da fila Esperando você. */
   --cb-tinta-sobre-esperando: #1A0E14;
   /* Ponto de cada projeto nos Quadros (groups.js#corDoProjeto escolhe pelo nome). */
@@ -145,4 +143,94 @@
   --cb-projeto-4: var(--cb-erro);
   --cb-projeto-5: var(--cb-rodando);
   --cb-projeto-6: var(--cb-tinta-suave);
+}
+
+/* ---------- área celular: Agora, celular e vazio (fidelidade aos quadros Cel-Lista, Web-Quadros e Estados) ---------- */
+:root {
+  /* Linha da Agora: borda no hover, brilho de esperando você e o vidro quieto de parada e encerrada. */
+  --cb-agora-borda-hover: rgba(233, 230, 255, 0.28);
+  --cb-agora-brilho: 0 0 28px rgba(255, 107, 122, 0.22);
+  --cb-agora-brilho-celular: 0 0 24px rgba(255, 107, 122, 0.18);
+  --cb-agora-borda-quieta: rgba(233, 230, 255, 0.08);
+  --cb-agora-fundo-quieto: rgba(233, 230, 255, 0.04);
+
+  /* Celular: margem dos lados, canto dos chips do pulso e do cartão de uso, rótulo dos chips. */
+  --cb-celular-margem: 18px;
+  --cb-celular-raio: 16px;
+  --cb-tinta-pulso: #D6D4EE;
+
+  /* Palco vazio: o cartão do quadro Estados, com o halo de cada Situação. */
+  --cb-vazio-largura: 416px;
+  --cb-vazio-arte: 300px;
+  --cb-vazio-borda: 1px solid rgba(233, 230, 255, 0.12);
+  --cb-vazio-vidro: linear-gradient(170deg, rgba(233, 230, 255, 0.06), rgba(233, 230, 255, 0.015));
+  --cb-vazio-halo-parada: rgba(91, 214, 160, 0.1);
+  --cb-vazio-halo-rodando: rgba(255, 194, 77, 0.16);
+  --cb-vazio-halo-encerrada: rgba(120, 126, 170, 0.08);
+}
+
+/* Área comando (⌘K, Nova sessão e Ajustes; quadro "Web · Comando"). */
+:root {
+  /* Texto das linhas do ⌘K e da chave Vigiar: um passo abaixo da tinta. */
+  --cb-tinta-item: #E4E2F8;
+  /* Texto do aviso do link nos Ajustes (sobre o fundo coral). */
+  --cb-esperando-claro: #FFC9CF;
+  --cb-raio-tecla: 6px;
+  --cb-raio-item: 12px;
+  --cb-raio-ajuste: 16px;
+  /* Chave liga/desliga desligada. */
+  --cb-chave-desligada: rgba(233, 230, 255, 0.18);
+  /* Janelas de Nova sessão e Ajustes. */
+  --cb-janela-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.035));
+  --cb-janela-sombra: 0 40px 90px rgba(0, 0, 0, 0.45);
+}
+
+/* Famílias (fidelidade, quadros Web-Familia e Cel-Familia). */
+:root {
+  /* Rótulo "Sessão principal"/"Filha" na Árvore: o laranja da marca, mais claro para letra pequena. */
+  --cb-familia-sessao-texto: #F0A070;
+  /* Letra do aviso "1 sessão desta família espera você." sobre o coral. */
+  --cb-familia-alerta-texto: #FFC9CF;
+  /* A grade de 32 px do palco da Linha. */
+  --cb-familia-grade: rgba(201, 198, 245, 0.05);
+}
+
+/* Mapa (quadro Web-Mapa): céu, poeira, órbitas, pílulas dos projetos, barra de controle e cartão de pedido. */
+:root {
+  --cb-mapa-ceu: radial-gradient(45% 50% at 50% 50%, #1E2250 0%, #0E1024 55%, #080917 100%);
+  --cb-mapa-poeira: #C9C6F5;
+  --cb-mapa-orbita-dentro: rgba(201, 198, 245, 0.07);
+  --cb-mapa-orbita-fora: rgba(201, 198, 245, 0.1);
+  --cb-mapa-pilula-fundo: rgba(14, 16, 36, 0.72);
+  --cb-mapa-pilula-borda: rgba(233, 230, 255, 0.14);
+  --cb-mapa-barra-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.04));
+  --cb-raio-botao-mapa: 12px;
+  --cb-mapa-pedido-fundo: linear-gradient(160deg, rgba(255, 107, 122, 0.2), rgba(20, 18, 44, 0.85));
+  --cb-mapa-pedido-borda: rgba(255, 107, 122, 0.5);
+  --cb-mapa-pedido-texto: #E4E2F8;
+  --cb-mapa-negar-borda: rgba(255, 107, 122, 0.7);
+  --cb-mapa-permitir-tinta: #08251A;
+}
+
+/* Máquinas (quadro Web-Maquinas): os números das listas da Carga. */
+:root {
+  /* % dos containers e o texto dos botões pequenos (Reiniciar, Encerrar). */
+  --cb-maquinas-numero: #E4E2F8;
+  /* Os três números das Máquinas fechadas (proc., mem., disco). */
+  --cb-maquinas-numero-claro: #D6D4EE;
+}
+
+/* ---------- Detalhe da sessão (fidelidade: quadros Web-Detalhe, Cel-Pedido e Cel-Pergunta) ---------- */
+:root {
+  /* Botões quadrados do cabeçalho (Vigiada, fechar). */
+  --cb-detalhe-botao-borda: rgba(233, 230, 255, 0.14);
+  --cb-detalhe-botao-fundo: rgba(233, 230, 255, 0.04);
+  /* Texto da última resposta e dos parágrafos da folha do pedido. */
+  --cb-detalhe-resposta: #E4E2F8;
+  /* Pílulas de Subagente ("◇ test-runner terminou"). */
+  --cb-subagente-texto: #E9C2FF;
+  /* A folha de baixo do celular. */
+  --cb-folha-fundo: linear-gradient(175deg, rgba(40, 44, 96, 0.96), rgba(16, 19, 43, 0.98));
+  --cb-folha-borda: 1px solid rgba(233, 230, 255, 0.24);
+  --cb-folha-sombra: 0 -20px 50px rgba(0, 0, 0, 0.5);
 }

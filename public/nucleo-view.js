@@ -1,6 +1,7 @@
-// O núcleo do Mapa desenhado num canvas 2D: os pontos de nucleo.js, cada um um grão com brilho, cintilando.
-// Para de animar quando o Mapa sai da tela, quando a aba fica escondida e com movimento reduzido (aí fica num
-// quadro parado). O brilho de cada cor é desenhado uma vez numa folhinha e carimbado, para o celular aguentar.
+// O núcleo do Mapa desenhado num canvas 2D: os pontos de nucleo.js, cada um um grão pequeno com um brilho curto
+// em volta, cintilando, como no quadro Web-Mapa (uma nuvem discreta, não uma mancha acesa). Para de animar quando o
+// Mapa sai da tela, quando a aba fica escondida e com movimento reduzido (aí fica num quadro parado). Cada grão
+// (cor e tamanho) é desenhado uma vez numa folhinha e carimbado, para o celular aguentar.
 import { CORE_RADIUS } from './orbit.js';
 import { brilhoDoPonto, deveAnimar, pontosDoNucleo, resumoDoNucleo } from './nucleo.js';
 import { el } from './format.js';
@@ -14,25 +15,32 @@ const INTERVALO_MS = 1000 / 30;
 const FOLGA_MS = 4;
 /** Densidade máxima do canvas: acima disso o celular paga sem ganho visível. */
 const DENSIDADE_MAX = 2;
-/** Folhinha de cada cor: o grão sólido no meio e o brilho em volta, `RAIO_DA_FOLHA` vezes o raio do grão. */
-const RAIO_DA_FOLHA = 4;
-const GRAO_NA_FOLHA = 8;
+/**
+ * O brilho em volta de cada grão (o `box-shadow: 0 0 5px` do quadro): alcance em px do mapa e quanto da cor sobra na
+ * borda do grão e no meio do caminho. Cai depressa, como uma sombra desfocada, para o grão ficar nítido.
+ */
+const BRILHO_PX = 5;
+const BRILHO_NA_BORDA = '73';
+const BRILHO_NO_MEIO = '14';
+/** As folhinhas são desenhadas nesta escala, para ficarem nítidas na densidade 2. */
+const ESCALA_DA_FOLHA = 2;
 
-/** Desenha (uma vez por cor) o grão com o brilho em volta, para carimbar com drawImage. */
-function folhaDaCor(cor, doc) {
-  const lado = 2 * GRAO_NA_FOLHA * RAIO_DA_FOLHA;
+/** Desenha (uma vez por cor e tamanho) o grão sólido com o brilho curto em volta, para carimbar com drawImage. */
+function folhaDoGrao(cor, raio, doc) {
+  const meio = (raio + BRILHO_PX) * ESCALA_DA_FOLHA;
   const folha = doc.createElement('canvas');
-  folha.width = lado;
-  folha.height = lado;
+  folha.width = Math.ceil(2 * meio);
+  folha.height = folha.width;
   const ctx = folha.getContext('2d');
-  const meio = lado / 2;
+  const borda = raio / (raio + BRILHO_PX);
   const brilho = ctx.createRadialGradient(meio, meio, 0, meio, meio, meio);
   brilho.addColorStop(0, cor);
-  brilho.addColorStop(1 / RAIO_DA_FOLHA, cor);
-  brilho.addColorStop(1.6 / RAIO_DA_FOLHA, `${cor}55`);
+  brilho.addColorStop(borda, cor);
+  brilho.addColorStop(Math.min(1, borda + 0.02), `${cor}${BRILHO_NA_BORDA}`);
+  brilho.addColorStop(borda + (1 - borda) * 0.45, `${cor}${BRILHO_NO_MEIO}`);
   brilho.addColorStop(1, `${cor}00`);
   ctx.fillStyle = brilho;
-  ctx.fillRect(0, 0, lado, lado);
+  ctx.fillRect(0, 0, folha.width, folha.height);
   return folha;
 }
 
@@ -57,9 +65,10 @@ export function createNucleo({ raiz, doc = document, win = window }) {
   let pedido = 0;
   let ultimo = -Infinity;
 
-  const folha = (cor) => {
-    if (!folhas.has(cor)) folhas.set(cor, folhaDaCor(cor, doc));
-    return folhas.get(cor);
+  const folha = (cor, raio) => {
+    const chave = `${cor} ${raio}`;
+    if (!folhas.has(chave)) folhas.set(chave, folhaDoGrao(cor, raio, doc));
+    return folhas.get(chave);
   };
 
   function ajustarDensidade() {
@@ -78,14 +87,12 @@ export function createNucleo({ raiz, doc = document, win = window }) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
-    ctx.globalCompositeOperation = 'lighter';
     for (const ponto of pontos) {
-      const tamanho = 2 * ponto.r * RAIO_DA_FOLHA * 1.6;
+      const tamanho = 2 * (ponto.r + BRILHO_PX);
       ctx.globalAlpha = brilhoDoPonto(ponto, t);
-      ctx.drawImage(folha(ponto.cor), ponto.x - tamanho / 2, ponto.y - tamanho / 2, tamanho, tamanho);
+      ctx.drawImage(folha(ponto.cor, ponto.r), ponto.x - tamanho / 2, ponto.y - tamanho / 2, tamanho, tamanho);
     }
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   function quadro(agora) {

@@ -1,12 +1,14 @@
 // Janela do comando ⌘K: camada fina de DOM sobre comando.js, que decide a busca, as ações e o teclado.
 // Combobox com listbox (aria-activedescendant): o foco fica sempre no campo; as setas escolhem, Enter age, Esc fecha.
-import { SITUACOES } from './aparencia.js';
-import { ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
+import { SITUACOES, situacaoDe } from './aparencia.js';
+import { atalhoDoPainel, ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
 import { el, pintarSituacao } from './format.js';
 
 const $ = (id) => document.getElementById(id);
 /** Depois de uma ação que deu certo, o quadro mostra a resposta por este tempo e fecha. */
 const FECHA_DEPOIS_MS = 1200;
+/** Quanto tempo o G espera a letra da visão. */
+const ESPERA_DO_G_MS = 1500;
 
 /** O texto com o trecho achado em negrito (só nós de texto, nada de innerHTML). */
 function comTrecho(texto, trecho) {
@@ -20,17 +22,27 @@ function comTrecho(texto, trecho) {
   return caixa;
 }
 
+/** A tecla à direita da linha (⌘↵, G M, N): só para quem vê; o leitor de tela já tem o aria-keyshortcuts do botão. */
+function tecla(texto) {
+  const caixa = el('kbd', 'comando-tecla', texto);
+  caixa.setAttribute('aria-hidden', 'true');
+  return caixa;
+}
+
+/** Ponto da Situação, nome (o trecho achado em negrito), o dia se for de outro dia, e a palavra à direita. */
 function linhaDaSessao(item) {
-  const { sessao, trechos, palavra } = item;
-  const cor = palavra.situacao ? SITUACOES[palavra.situacao] : null;
+  const { sessao, trechos, palavra, quando } = item;
+  // O ponto tem sempre a cor da Situação (a arquivada também); a palavra só se pinta quando não é "Arquivada".
+  const cor = SITUACOES[situacaoDe(sessao)];
   const ponto = el('span', 'comando-ponto');
-  pintarSituacao(ponto, cor ?? SITUACOES.parada);
+  pintarSituacao(ponto, cor);
   if (palavra.situacao === 'esperando') ponto.dataset.aceso = '';
-  if (!cor) ponto.dataset.apagado = '';
   const nome = comTrecho(sessao.name, trechos.nome);
-  if (sessao.project) nome.append(el('span', 'comando-projeto', ' · '), comTrecho(sessao.project, trechos.projeto));
+  if (quando) nome.append(`, ${quando}`);
+  // Achada só pelo projeto: o projeto aparece, para a linha mostrar por que veio.
+  if (!trechos.nome && trechos.projeto) nome.append(el('span', 'comando-projeto', ' · '), comTrecho(sessao.project, trechos.projeto));
   const situacao = el('span', 'comando-situacao', palavra.texto);
-  if (cor) situacao.style.color = cor.corTexto;
+  if (palavra.situacao) situacao.style.color = cor.corTexto;
   return [ponto, nome, situacao];
 }
 
@@ -39,11 +51,8 @@ function linhaDeAcao(item, teclaPrincipal) {
   icone.setAttribute('aria-hidden', 'true');
   if (item.tom) icone.dataset.tom = item.tom;
   const partes = [icone, el('span', 'comando-texto', item.rotulo)];
-  if (item.principal) {
-    const tecla = el('kbd', 'comando-tecla', teclaPrincipal);
-    tecla.setAttribute('aria-hidden', 'true');
-    partes.push(tecla);
-  }
+  const atalho = item.principal ? teclaPrincipal : item.tecla;
+  if (atalho) partes.push(tecla(atalho));
   return partes;
 }
 
@@ -91,7 +100,9 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
 
   function desenhar({ rolar = true } = {}) {
     const busca = campo.value;
-    const montagem = itensDoComando({ sessoes: sessoes(), busca, features: features() ?? {}, visaoAtual: visao(), alvoId });
+    const montagem = itensDoComando({
+      sessoes: sessoes(), busca, features: features() ?? {}, visaoAtual: visao(), alvoId, agora: Date.now(),
+    });
     itens = montagem.itens;
     if (indiceAtivo() < 0) ativoId = itens[0]?.id ?? null;
     vazio.hidden = !(montagem.semSessao && busca.trim());
@@ -190,6 +201,24 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
     event.preventDefault();
     if (dialog.open) fechar();
     else abrir();
+  });
+
+  // G e a letra da visão, N para a Nova sessão: as teclas que o "Ir para" mostra. Nunca com o foco num campo
+  // (mensagem do detalhe, Nova sessão) nem com janela modal aberta.
+  let gAte = 0;
+  document.addEventListener('keydown', (event) => {
+    const alvo = event.target;
+    const escrevendo = alvo instanceof Element && (alvo.isContentEditable || alvo.closest('input, textarea, select'));
+    if (event.defaultPrevented || event.isComposing || escrevendo || document.querySelector('dialog:modal')) return;
+    const atalho = atalhoDoPainel(event, { depoisDoG: Date.now() < gAte });
+    gAte = atalho?.tipo === 'g' ? Date.now() + ESPERA_DO_G_MS : 0;
+    if (atalho?.tipo === 'visao' && atalho.visao !== visao()) {
+      event.preventDefault();
+      aoIrPara(atalho.visao);
+    } else if (atalho?.tipo === 'nova' && features()?.launch === true) {
+      event.preventDefault();
+      aoNovaSessao();
+    }
   });
   botao.addEventListener('click', abrir);
   $('comando-botao-tecla').textContent = mac ? '⌘K' : 'Ctrl K';

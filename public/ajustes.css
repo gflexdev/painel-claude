@@ -1,16 +1,16 @@
 /*
- * Nova sessão, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro sobre o céu, chaves de
- * 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale só para #launch e #settings; a janela de
+ * Nova sessão, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro de 420 sobre o céu, chaves
+ * de 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale só para #launch e #settings; a janela de
  * Arquivadas segue com a moldura de panel.css até o ticket dela.
  */
 
 :is(#launch, #settings).picker {
-  width: min(440px, calc(100vw - 32px));
+  width: min(420px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
   border: var(--cb-vidro-borda);
   border-radius: var(--cb-raio-xg);
-  background: var(--cb-vidro-fundo), var(--cb-ceu);
-  box-shadow: var(--cb-vidro-brilho), 0 40px 90px rgba(0, 0, 0, 0.5);
+  background: var(--cb-janela-fundo), var(--cb-ceu);
+  box-shadow: var(--cb-vidro-brilho), var(--cb-janela-sombra);
   color: var(--cb-tinta);
   font-family: var(--cb-fonte-texto);
   overscroll-behavior: contain;
@@ -23,16 +23,25 @@
   -webkit-backdrop-filter: blur(6px);
 }
 :is(#launch, #settings) .picker-card { padding: 26px; }
-:is(#launch, #settings) .picker-head { margin-bottom: 18px; }
+/* O quadro empilha tudo com um passo só: 18 na Nova sessão, 14 nos Ajustes (título, subtítulo e cada linha). */
+#launch { --passo: 18px; }
+#settings { --passo: 14px; }
+:is(#launch, #settings) .picker-head { margin-bottom: var(--passo); }
 :is(#launch, #settings) .picker-head h2 {
   font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo);
   color: var(--cb-tinta-forte);
 }
-:is(#launch, #settings) .picker-sub { margin-top: var(--cb-esp-2); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
+:is(#launch, #settings) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
+/* O quadro não tem ✕: aqui ele fica (no toque é o jeito de fechar), pequeno ao lado do título, e o subtítulo
+   corre a largura toda embaixo dos dois. */
+#settings .picker-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--cb-esp-3); }
+#settings .picker-head > div { display: contents; }
+#settings .picker-head .picker-sub { grid-column: 1 / -1; }
+#settings .picker-head form { grid-row: 1; grid-column: 2; margin: -6px -6px -6px 0; }
 :is(#launch, #settings) .close {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border: var(--cb-fosco-borda);
   border-radius: var(--cb-raio-m);
   background: var(--cb-fosco-fundo);
@@ -50,7 +59,7 @@
   height: 28px;
   border: 0;
   border-radius: 14px;
-  background: var(--cb-linha-forte);
+  background: var(--cb-chave-desligada);
   transition: background var(--cb-rapido);
 }
 :is(#launch, #settings) .setting-switch::after {
@@ -67,7 +76,7 @@
 :is(#launch, #settings) .setting-switch:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- Nova sessão ---------- */
-#launch .launch-form { gap: 18px; }
+#launch .launch-form { gap: var(--passo); }
 #launch .launch-field { gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
 #launch .launch-input {
   min-height: 46px;
@@ -81,12 +90,13 @@
 }
 #launch .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
 #launch .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
-#launch textarea.launch-input { resize: none; min-height: 104px; }
+/* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
+#launch textarea.launch-input { resize: none; min-height: 113px; padding: 12px; }
 #launch select.launch-input { height: 46px; padding-block: 0; }
 
 /* Vigiar: azul de terminou, porque o Aviso chega quando ela termina. */
 .launch-vigiar { display: flex; align-items: center; gap: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-dim); cursor: pointer; }
-.launch-vigiar:has(:checked) { color: var(--cb-tinta); }
+.launch-vigiar:has(:checked) { color: var(--cb-tinta-item); }
 #launch .launch-vigiar .setting-switch:checked { background: var(--cb-terminou); }
 
 .launch-botoes { display: flex; gap: 10px; margin-top: 6px; }
@@ -98,42 +108,45 @@
   cursor: pointer;
   transition: background var(--cb-rapido), transform var(--cb-rapido), opacity var(--cb-rapido);
 }
-.launch-cancelar { flex: 1; border: 1px solid var(--cb-linha-forte); background: transparent; color: var(--cb-tinta-suave); }
+.launch-cancelar { flex: 1; border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent); background: transparent; color: var(--cb-tinta-suave); }
 .launch-cancelar:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
 #launch .launch-submit {
   flex: 2;
   min-height: 0;
   border: 0;
   background: var(--cb-tinta);
-  color: var(--cb-ceu);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--cb-tinta) 18%, transparent);
+  color: var(--cb-tinta-sobre-claro);
 }
 #launch .launch-submit:not(:disabled):hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
-#launch .launch-submit:disabled { opacity: 0.4; box-shadow: none; }
+#launch .launch-submit:disabled { opacity: 0.4; }
 .launch-cancelar:active, #launch .launch-submit:not(:disabled):active { transform: translateY(0) scale(0.98); }
 .launch-cancelar:focus-visible, #launch .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- Ajustes / Este aparelho ---------- */
-.ajustes-blocos { display: flex; flex-direction: column; gap: 22px; }
+/* No Mac, chaves e Avisos são uma lista só (sem título entre elas): blocos e linhas no mesmo passo. */
+.ajustes-blocos { display: flex; flex-direction: column; gap: var(--passo); }
+#settings[data-forma='aparelho'] .ajustes-blocos { gap: 22px; }
 .ajustes-bloco[hidden] { display: none; }
+/* Títulos de seção como o "Personagem das sessões" do quadro: caixa de frase, 14 px. */
 #settings .settings-section {
-  margin: 0 0 10px;
-  font: 600 var(--cb-letra-mini) / 1 var(--cb-fonte-texto);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--cb-tinta-apagada);
+  margin: 6px 0 10px;
+  font: 400 var(--cb-letra-m) / 1.3 var(--cb-fonte-texto);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--cb-tinta-suave);
 }
-#settings .settings-list { gap: 10px; }
+#settings .settings-section[hidden] { display: none; }
+#settings .settings-list { gap: var(--passo); }
 #settings .setting {
   gap: var(--cb-esp-1) 14px;
   align-items: start;
   padding: 14px;
   border: var(--cb-fosco-borda);
-  border-radius: var(--cb-raio-g);
+  border-radius: var(--cb-raio-ajuste);
   background: var(--cb-fosco-fundo);
   transition: background var(--cb-rapido), border-color var(--cb-rapido);
 }
-#settings label.setting:not([data-so-ler]):hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); border-color: var(--cb-linha-forte); }
+#settings label.setting:not([data-so-ler]):has(.setting-switch:not(:disabled)):hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); border-color: var(--cb-linha-forte); }
 #settings .setting-text strong { font-size: var(--cb-letra-nome); font-weight: 600; color: var(--cb-tinta-forte); }
 #settings .setting-text small { font-size: var(--cb-letra); line-height: 1.4; color: var(--cb-tinta-dim); }
 /* Só para ler (fora do Mac): a chave mostra como está, sem parecer quebrada. */
@@ -150,14 +163,14 @@
 #settings .settings-readonly::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--cb-tinta-apagada); }
 #settings .settings-readonly[hidden] { display: none; }
 #settings .settings-warning {
-  margin: 10px 0 0;
+  margin: var(--cb-esp-1) 0 0;
   padding: var(--cb-esp-3) 14px;
   border: 1px solid color-mix(in srgb, var(--cb-esperando) 35%, transparent);
   border-radius: var(--cb-raio-m);
   background: color-mix(in srgb, var(--cb-esperando) 10%, transparent);
   font-size: var(--cb-letra);
   line-height: 1.45;
-  color: color-mix(in srgb, var(--cb-esperando-texto) 45%, var(--cb-tinta-forte));
+  color: var(--cb-esperando-claro);
 }
 /* Fora do Mac o aviso do link é só lembrete: sem o vermelho. */
 #settings[data-forma='aparelho'] .settings-warning {
@@ -166,20 +179,13 @@
   color: var(--cb-tinta-dim);
 }
 #settings .act-note { font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
+#settings .act-note:empty { display: none; }
 
-/* Avisos neste aparelho e Parear um aparelho: a mesma linha de vidro, com os botões embaixo. */
+/* Avisos neste aparelho: a mesma linha das chaves (label com a chave à direita); ligada, o teste vai embaixo.
+   Parear um aparelho: a mesma linha, com o botão embaixo e sem chave. */
 #settings .push-setting { cursor: default; }
-#settings .push-state {
-  margin-left: 6px;
-  padding: 2px var(--cb-esp-2);
-  border-radius: var(--cb-raio-pilula);
-  background: var(--cb-linha);
-  font: 500 var(--cb-letra-mini) / 1.4 var(--cb-fonte-texto);
-  color: var(--cb-tinta-suave);
-  vertical-align: 1px;
-}
-#settings .push-state.push-on { background: color-mix(in srgb, var(--cb-parada) 18%, transparent); color: var(--cb-parada-texto); }
-#settings .push-state.push-blocked { background: color-mix(in srgb, var(--cb-esperando) 16%, transparent); color: var(--cb-esperando-texto); }
+#settings label.push-setting { cursor: pointer; }
+#settings .push-setting[data-estado='busy'] .setting-switch { opacity: 0.5; }
 #settings .push-actions { gap: var(--cb-esp-2); margin-top: 10px; }
 #settings .push-btn {
   height: 38px;
@@ -219,4 +225,5 @@
   :is(#launch, #settings) .picker-card { padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); }
   #launch .launch-input { font-size: 16px; }
   :is(#launch, #settings) .close { width: 44px; height: 44px; }
+  #settings .picker-head form { margin-block: -10px; }
 }

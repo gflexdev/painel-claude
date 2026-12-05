@@ -1,9 +1,11 @@
-// Visão Agora (DOM): a lista por urgência, um grupo por Situação, uma linha por Sessão (quadro "Celular, lista").
-// A ordem e os grupos vêm de agora.js; a cor, o anel e a pose, do módulo de aparência.
+// Visão Agora (DOM): a lista por urgência, um grupo por Situação, uma linha por Sessão (quadro "Celular, lista";
+// no largo, no jeito dos cartões de "Web · Quadros"). A ordem e os grupos vêm de agora.js; o texto da linha, de
+// linha-sessao.js; a cor, o anel e a pose, do módulo de aparência.
 import { aparenciaDe, SITUACOES } from './aparencia.js';
 import { gruposDaAgora, ordemDaAgora, palavraDaLinha } from './agora.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { el, elapsed, pintarSituacao } from './format.js';
+import { el, pintarSituacao } from './format.js';
+import { fraseDaLinha, metaDaLinha, tempoCurto } from './linha-sessao.js';
 import { resumoDaFamilia } from './linha-familia.js';
 
 /** Deixa `pai` com exatamente estes filhos, nesta ordem, mexendo só no que está fora do lugar (o foco não se perde). */
@@ -14,27 +16,24 @@ function colocar(pai, nos) {
   while (pai.children.length > nos.length) pai.lastElementChild.remove();
 }
 
-/** A linha de uma Sessão, ainda vazia: o astro, nome e onde, o que faz, e a palavra com o tempo. */
+/** A linha de uma Sessão, ainda vazia: o astro, o nome e a meta (onde, modelo, contexto), o que faz, e a palavra com o tempo. */
 function criarLinha(id, aoAbrir) {
   const botao = el('button', 'agora-linha');
   botao.type = 'button';
   const astro = el('span', 'agora-astro');
   const texto = el('span', 'agora-texto');
   const nome = el('strong', 'agora-nome');
-  const onde = el('span', 'agora-onde');
+  const meta = el('span', 'agora-meta');
   const fazendo = el('span', 'agora-fazendo');
-  texto.append(nome, onde);
+  texto.append(nome, meta);
   const lado = el('span', 'agora-lado');
   const palavra = el('span', 'agora-palavra');
   const tempo = el('span', 'agora-tempo');
   lado.append(palavra, tempo);
   botao.append(astro, texto, fazendo, lado);
   botao.addEventListener('click', () => aoAbrir(id));
-  return { botao, astro, nome, onde, fazendo, palavra, tempo, sessao: null, desenho: null };
+  return { botao, astro, nome, meta, fazendo, palavra, tempo, sessao: null, desenho: null };
 }
-
-/** O que a Sessão faz agora; sem sinal, há quanto tempo. */
-const textoDoFazendo = (sessao, agora) => (sessao.stale ? `sem sinal há ${elapsed(sessao.lastEventAt, agora)}` : sessao.detail ?? '');
 
 /** O grupo de uma Situação: o título na cor dela e a lista. */
 function novoGrupo(situacao, titulo) {
@@ -78,11 +77,11 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
     botao.style.setProperty('--nivel', String(Math.min(nivel, 3)));
     botao.toggleAttribute('data-selected', sessao.id === aberta);
     linha.nome.textContent = sessao.name;
-    linha.onde.textContent = [sessao.machine, sessao.project, nivel > 0 ? 'sessão filha' : ''].filter(Boolean).join(' · ');
-    linha.fazendo.textContent = textoDoFazendo(sessao, serverNow());
+    linha.meta.textContent = metaDaLinha(sessao);
+    linha.fazendo.textContent = fraseDaLinha(sessao, serverNow());
     linha.palavra.textContent = palavraDaLinha(sessao);
-    linha.tempo.textContent = elapsed(sessao.since, serverNow());
-    const marcas = `${sessao.watched ? ', vigiada' : ''}${sessao.scheduled ? ', tarefa agendada' : ''}`;
+    linha.tempo.textContent = tempoCurto(sessao.since, serverNow());
+    const marcas = `${nivel > 0 ? ', sessão filha' : ''}${sessao.watched ? ', vigiada' : ''}${sessao.scheduled ? ', tarefa agendada' : ''}`;
     botao.setAttribute('aria-label', `${sessao.name}: ${aparencia.nome}, ${linha.palavra.textContent}. ${linha.fazendo.textContent}${marcas}`);
   }
 
@@ -154,8 +153,8 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
     atualizarTempos() {
       linhas.forEach((linha) => {
         if (!linha.sessao) return;
-        linha.tempo.textContent = elapsed(linha.sessao.since, serverNow());
-        if (linha.sessao.stale) linha.fazendo.textContent = textoDoFazendo(linha.sessao, serverNow());
+        linha.tempo.textContent = tempoCurto(linha.sessao.since, serverNow());
+        if (linha.sessao.stale) linha.fazendo.textContent = fraseDaLinha(linha.sessao, serverNow());
       });
     },
   };

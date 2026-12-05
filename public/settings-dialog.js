@@ -27,8 +27,11 @@ export function createSettingsDialog({ api }) {
   function arrumar(janela) {
     $('settings-title').textContent = janela.titulo;
     $('settings-sub').textContent = janela.subtitulo;
-    $('settings-chaves-titulo').textContent = janela.tituloDasChaves;
-    $('settings-aparelho-titulo').textContent = janela.tituloDoAparelho;
+    // Título vazio: no Mac as chaves e os Avisos são uma lista só, sem título de seção.
+    [['settings-chaves-titulo', janela.tituloDasChaves], ['settings-aparelho-titulo', janela.tituloDoAparelho]].forEach(([id, texto]) => {
+      $(id).textContent = texto;
+      $(id).hidden = !texto;
+    });
     dialog.dataset.forma = janela.chavesMudam ? 'mac' : 'aparelho';
     const secoes = new Map([...blocos.children].map((node) => [node.dataset.bloco, node]));
     secoes.forEach((node, nome) => { node.hidden = !janela.blocos.includes(nome); });

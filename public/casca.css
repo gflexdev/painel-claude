@@ -247,7 +247,7 @@ html, body {
   border-radius: var(--cb-raio-pilula);
   background: color-mix(in srgb, var(--sit) 8%, transparent);
   font-size: var(--cb-letra-m);
-  color: var(--cb-tinta-clara);
+  color: var(--cb-tinta-pulso);
   white-space: nowrap;
 }
 .counter[hidden] { display: none; }

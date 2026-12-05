@@ -148,8 +148,8 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
     if (!current) return;
     run(current.archived ? 'unarchive' : 'archive');
   });
-  const disarmClose = confirmable(close, 'fechar sessão', 'toque de novo para fechar', () => run('close'));
-  const disarmRemove = confirmable(remove, 'apagar sessão', 'toque de novo para apagar (e o worktree)', () => run('remove'));
+  const disarmClose = confirmable(close, 'Fechar sessão', 'Toque de novo para fechar', () => run('close'));
+  const disarmRemove = confirmable(remove, 'Apagar sessão', 'Toque de novo para apagar (e o worktree)', () => run('remove'));
 
   return {
     /** `data` é o item do snapshot ou o detalhe da sessão. */
@@ -165,8 +165,10 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       const local = !current.machine;
       const alive = current.status !== 'ended';
       watch.hidden = !alive;
-      watch.textContent = current.watched ? 'parar de vigiar' : 'vigiar';
+      // Quadro Web-Detalhe: "◉ Vigiada" apertado; tocar de novo para de vigiar.
+      watch.textContent = current.watched ? '◉ Vigiada' : 'Vigiar';
       watch.setAttribute('aria-pressed', String(current.watched));
+      watch.setAttribute('aria-label', current.watched ? 'Sessão vigiada. Parar de vigiar' : 'Vigiar esta sessão');
       watch.title = current.watched
         ? 'Para de mandar Aviso desta sessão'
         : 'Manda um Aviso quando a sessão terminar, der erro ou esperar você';
@@ -174,7 +176,8 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       close.hidden = !(flags.closeRemove && current.background && alive);
       remove.hidden = !(flags.closeRemove && current.background);
       remove.title = 'Apaga a sessão e o worktree dela (claude rm)';
-      archive.textContent = current.archived ? 'desarquivar' : 'arquivar no painel';
+      archive.textContent = current.archived ? 'Desarquivar' : 'Arquivar';
+      archive.title = current.archived ? 'Volta aos quadros e ao mapa' : 'Tira dos quadros e do mapa (o app do Claude não muda)';
     },
     reset() {
       current = null;
