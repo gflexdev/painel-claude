@@ -4,6 +4,8 @@ import { elapsed, maiuscula } from './format.js';
 import { WINDOWS, paceOf } from './pace.js';
 
 const NOME = Object.freeze({ fiveHour: 'Janela de 5 h', sevenDay: 'Semana' });
+/** No celular (quadro Cel-Lista) o cartão é estreito: "5 h" e "Semana". No trilho, mais ainda: "5 h" e "Sem.". */
+const NO_CELULAR = Object.freeze({ fiveHour: '5 h', sevenDay: 'Semana' });
 const CURTO = Object.freeze({ fiveHour: '5 h', sevenDay: 'Sem.' });
 /** O tom de cada ritmo; o CSS dá a cor (folga azul, no ritmo verde, apertado coral, quieto apagado). */
 const TOM = Object.freeze({ under: 'folga', on: 'no-ritmo', over: 'apertado', limit: 'apertado' });
@@ -80,6 +82,7 @@ function janela(spec, valor, agora) {
     id: spec.key,
     nome: NOME[spec.key],
     curto: CURTO[spec.key],
+    noCelular: NO_CELULAR[spec.key],
     pct: pct(ritmo.used),
     usado: ritmo.used,
     ideal: ritmo.ideal === null ? null : Math.min(100, ritmo.ideal),

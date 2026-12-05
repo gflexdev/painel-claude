@@ -38,3 +38,8 @@ test('na ordem de urgência, com a cor e a palavra da Situação no singular qua
   assert.equal(topo.find((c) => c.situacao === 'esperando').cor, '#FF6B7A');
   assert.equal(topo.find((c) => c.situacao === 'terminou').corTexto, '#9FC2FF');
 });
+
+test('no celular "esperando você" fica só "esperando"; os outros não mudam', () => {
+  const curtos = contadoresDoTopo(SESSOES).filter((c) => c.visivel).map((c) => c.rotuloCurto);
+  assert.deepEqual(curtos, ['esperando', 'para ver', 'rodando', 'paradas']);
+});

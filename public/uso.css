@@ -29,7 +29,7 @@
 
 .uso-linha { display: flex; align-items: baseline; justify-content: space-between; gap: var(--cb-esp-2); }
 .uso-nome { color: var(--cb-tinta-suave); }
-.uso-nome-curto { display: none; }
+.uso-nome-curto, .uso-nome-celular { display: none; }
 .uso-pct { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c-texto, var(--cb-tinta)); }
 
 .uso-barra { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--cb-linha); }
@@ -108,7 +108,8 @@
 @media (max-width: 720px) {
   .menu:has(.uso:not([hidden])) { flex-wrap: wrap; }
   .menu .uso { order: 9; flex: 1 0 100%; margin: 0 0 4px; padding: 10px var(--cb-esp-3); border-radius: var(--cb-raio-m); }
-  .uso-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .uso-titulo, .uso-nome-longo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .uso-nome-celular { display: inline; }
   .uso-janelas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px var(--cb-esp-4); }
   /* Só a nota que pede ação fica à vista: a de quem vai acabar antes do reset. */
   .uso-janela:not([data-tom='apertado']) .uso-nota, .uso-modelos > .uso-nota, .uso-atualizado { display: none; }

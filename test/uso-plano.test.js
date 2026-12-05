@@ -23,6 +23,8 @@ test('cartaoDoUso: com dado novo mostra as duas janelas e o limite por modelo, s
 
   assert.equal(cartao.visivel, true);
   assert.deepEqual(cartao.janelas.map((j) => [j.nome, j.pct]), [['Janela de 5 h', '38%'], ['Semana', '72%']]);
+  // Os nomes do trilho e do celular (quadro Cel-Lista).
+  assert.deepEqual(cartao.janelas.map((j) => [j.curto, j.noCelular]), [['5 h', '5 h'], ['Sem.', 'Semana']]);
   const [cinco, semana] = cartao.janelas;
   assert.equal(cinco.nota, 'Dá para usar mais. Nesse ritmo fecha em 49%. Zera às 15:38.');
   assert.equal(semana.nota, 'No ritmo. Zera domingo às 14:26.');

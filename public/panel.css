@@ -141,14 +141,6 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
   color: #ffc2cd;
 }
 
-/* Avisos neste aparelho: vale por aparelho, separado das chaves que valem para o Mac. */
-.settings-section {
-  margin: 18px 0 8px;
-  font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
 .push-setting { cursor: default; }
 
 /* Sobre: o CB parado, o nome e o aviso de projeto independente. */
@@ -158,20 +150,6 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
 .sobre-texto p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-dim); }
 .sobre-texto .sobre-nome { margin-bottom: 2px; font: 500 16px/1.2 var(--font-display); color: var(--ink); }
 .sobre-texto .sobre-aviso { margin-top: 4px; color: var(--ink-faint); }
-.push-state {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font: 600 10px/1.4 var(--font-mono);
-  vertical-align: 1px;
-  color: var(--bg);
-  background: var(--ink-faint);
-}
-.push-on { background: var(--idle); }
-.push-blocked { background: var(--waiting); }
-.push-unsupported { background: var(--ended); color: var(--ink); }
-.push-busy { background: var(--line); color: var(--ink-dim); }
 .push-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .push-actions:empty { display: none; }
 .push-btn {

@@ -163,13 +163,6 @@ main { padding: clamp(14px, 2vw, 24px); }
   font-size: 18px;
   cursor: pointer;
 }
-.detail-block h3 {
-  margin: 20px 0 6px;
-  font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
 .prompt, .answer { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .prompt { color: var(--ink-dim); }
 .answer { padding-right: 6px; }

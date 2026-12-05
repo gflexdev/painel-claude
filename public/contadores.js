@@ -8,7 +8,8 @@ import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe } from './aparencia.js';
  * `sempre`: aparece mesmo zerado (o zero também informa); erro só aparece quando tem.
  */
 const CONTADORES = Object.freeze({
-  esperando: Object.freeze({ rotulo: ['esperando você', 'esperando você'], sempre: true }),
+  // No celular os quatro dividem a largura: "esperando você" quebraria em duas linhas (quadro Cel-Lista).
+  esperando: Object.freeze({ rotulo: ['esperando você', 'esperando você'], curto: ['esperando', 'esperando'], sempre: true }),
   erro: Object.freeze({ rotulo: ['com erro', 'com erro'], sempre: false }),
   terminou: Object.freeze({ rotulo: ['para ver', 'para ver'], sempre: true }),
   rodando: Object.freeze({ rotulo: ['rodando', 'rodando'], sempre: true }),
@@ -18,7 +19,7 @@ const CONTADORES = Object.freeze({
 /**
  * Os contadores do topo, na ordem de urgência.
  * @param {object[]} sessoes as sessões que a visão mostra (as mesmas da lista)
- * @returns {{ situacao: string, n: number, rotulo: string, cor: string, corTexto: string, visivel: boolean }[]}
+ * @returns {{ situacao: string, n: number, rotulo: string, rotuloCurto: string, cor: string, corTexto: string, visivel: boolean }[]}
  */
 export function contadoresDoTopo(sessoes) {
   const por = new Map();
@@ -28,8 +29,9 @@ export function contadoresDoTopo(sessoes) {
   });
   return ORDEM_DE_URGENCIA.filter((situacao) => CONTADORES[situacao]).map((situacao) => {
     const n = por.get(situacao) ?? 0;
-    const { rotulo, sempre } = CONTADORES[situacao];
+    const { rotulo, curto = rotulo, sempre } = CONTADORES[situacao];
     const { cor, corTexto } = SITUACOES[situacao];
-    return { situacao, n, rotulo: rotulo[n === 1 ? 0 : 1], cor, corTexto, visivel: sempre || n > 0 };
+    const forma = n === 1 ? 0 : 1;
+    return { situacao, n, rotulo: rotulo[forma], rotuloCurto: curto[forma], cor, corTexto, visivel: sempre || n > 0 };
   });
 }

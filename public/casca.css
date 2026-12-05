@@ -269,6 +269,14 @@ html, body {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
   100% { box-shadow: 0 0 0 14px transparent; }
 }
+/* No celular o halo abre menos (12 px, quadro Cel-Lista): os chips ficam lado a lado, com pouco respiro. */
+@keyframes topo-halo-celular {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
+  100% { box-shadow: 0 0 0 12px transparent; }
+}
+@media (max-width: 720px) {
+  .counter[data-situacao='esperando']:not([data-zero]) { animation-name: topo-halo-celular; }
+}
 
 /* Arquivadas no celular (na tela larga elas abrem pela fila do menu): botão de vidro fosco. */
 .top-btn[hidden] { display: none; }

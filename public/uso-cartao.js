@@ -20,9 +20,12 @@ function barra(usado, ideal) {
 function nomeDaJanela(janela) {
   const nome = el('span', 'uso-nome');
   const longo = el('span', 'uso-nome-longo', janela.nome);
+  // As formas curtas (trilho, celular) são só para os olhos: o leitor de tela lê a longa, escondida só da vista.
   const curto = el('span', 'uso-nome-curto', janela.curto);
+  const celular = el('span', 'uso-nome-celular', janela.noCelular);
   curto.setAttribute('aria-hidden', 'true');
-  nome.append(longo, curto);
+  celular.setAttribute('aria-hidden', 'true');
+  nome.append(longo, curto, celular);
   return nome;
 }
 

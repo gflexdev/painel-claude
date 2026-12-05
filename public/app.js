@@ -273,7 +273,7 @@ function renderPalco() {
 const counterNodes = new Map();
 function renderCounters() {
   const contadores = contadoresDoTopo(visiveis);
-  contadores.forEach(({ situacao, n, rotulo, cor, corTexto, visivel }) => {
+  contadores.forEach(({ situacao, n, rotulo, rotuloCurto, cor, corTexto, visivel }) => {
     if (!counterNodes.has(situacao)) {
       const item = document.createElement('li');
       item.className = 'counter';
@@ -287,7 +287,7 @@ function renderCounters() {
     item.hidden = !visivel;
     item.toggleAttribute('data-zero', n === 0);
     item.firstChild.textContent = String(n);
-    item.lastChild.textContent = rotulo;
+    item.lastChild.textContent = celular.matches ? rotuloCurto : rotulo;
   });
   document.title = tituloDaPagina(contadores.find((c) => c.situacao === 'esperando').n);
 }
