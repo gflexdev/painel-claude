@@ -1,36 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  acaoDoCartao, fazendoAgora, fraseDaFamilia, metaDoCartao, modeloCurto, tokensEmPalavras, vozDaFamilia,
+  acaoDoCartao, fazendoAgora, fraseDaFamilia, metaDoCartao, vozDaFamilia,
 } from '../public/cartao.js';
+import { fraseDaLinha } from '../public/linha-sessao.js';
 
 const AGORA = 10_000_000;
 const sessao = (extra = {}) => ({ id: 'a', name: 'Deploy do site', status: 'working', detail: 'pensando', activity: 'think', ...extra });
 
-test('modeloCurto: família e versão em minúscula, sem "claude-" nem data', () => {
-  assert.equal(modeloCurto('claude-opus-5-5'), 'opus 5.5');
-  assert.equal(modeloCurto('claude-sonnet-4-5-20250929'), 'sonnet 4.5');
-  assert.equal(modeloCurto('claude-3-5-haiku-20241022'), 'haiku 3.5');
-  assert.equal(modeloCurto('claude-opus-4-6[1m]'), 'opus 4.6');
-  assert.equal(modeloCurto('claude-fable-5'), 'fable 5');
-  assert.equal(modeloCurto('outro-modelo-x'), 'outro-modelo-x');
-  assert.equal(modeloCurto(null), '');
-});
-
-test('tokensEmPalavras: "182 mil tokens", milhão no singular e no plural', () => {
-  assert.equal(tokensEmPalavras(182_400), '182 mil tokens');
-  assert.equal(tokensEmPalavras(54_100), '54 mil tokens');
-  assert.equal(tokensEmPalavras(800), '800 tokens');
-  assert.equal(tokensEmPalavras(1_250_000), '1,3 milhão de tokens');
-  assert.equal(tokensEmPalavras(999_800), '1 milhão de tokens', 'não escreve "1000 mil"');
-  assert.equal(tokensEmPalavras(2_500_000), '2,5 milhões de tokens');
-  assert.equal(tokensEmPalavras(null), '');
-  assert.equal(tokensEmPalavras(0), '');
-});
-
-test('metaDoCartao: "opus 5.5, 182 mil tokens"; o que falta sai', () => {
-  assert.equal(metaDoCartao({ model: 'claude-opus-5-5', contextTokens: 182_400 }), 'opus 5.5, 182 mil tokens');
-  assert.equal(metaDoCartao({ model: 'claude-sonnet-5-5' }), 'sonnet 5.5');
+test('metaDoCartao: "opus 5.5, 182 mil tokens" (o servidor já manda o modelo curto); o que falta sai', () => {
+  assert.equal(metaDoCartao({ model: 'opus 5.5', contextTokens: 182_400 }), 'opus 5.5, 182 mil tokens');
+  assert.equal(metaDoCartao({ model: 'sonnet 5.5' }), 'sonnet 5.5');
   assert.equal(metaDoCartao({ contextTokens: 23_400 }), '23 mil tokens');
   assert.equal(metaDoCartao({}), '');
 });
@@ -53,18 +33,7 @@ test('acaoDoCartao: o verbo do pedido e as palavras do quadro Textos, em caixa d
   assert.equal(acaoDoCartao(sessao({ status: 'waiting', detail: 'esperando você' })), 'Esperando você');
 });
 
-test('fazendoAgora: o pedido em aberto vira frase', () => {
-  const pedido = (p) => fazendoAgora(sessao({ status: 'waiting', permission: { id: 'p', count: 1, ...p } }), AGORA);
-  assert.equal(pedido({ kind: 'permission', toolName: 'Bash', tool: 'Bash: npm run deploy -- --prod' }), 'Quer rodar: npm run deploy -- --prod');
-  assert.equal(pedido({ kind: 'permission', toolName: 'Edit', tool: 'Edit Login.tsx' }), 'Quer editar Login.tsx');
-  assert.equal(pedido({ kind: 'permission', toolName: 'WebFetch', tool: 'WebFetch www.postgresql.org' }), 'Quer abrir www.postgresql.org');
-  assert.equal(pedido({ kind: 'permission', toolName: 'Estranha', tool: 'Estranha' }), 'Quer usar Estranha');
-  assert.equal(pedido({ kind: 'question', toolName: 'AskUserQuestion' }), 'Tem uma pergunta para você');
-  assert.equal(pedido({ kind: 'plan', toolName: 'ExitPlanMode' }), 'Tem um plano para você aprovar');
-  assert.equal(pedido({ kind: 'permission', toolName: 'Bash', tool: 'Bash: npm test', agentType: 'test-runner' }), 'test-runner quer rodar: npm test');
-});
-
-test('fazendoAgora: rodando, pelo Subagente ou pela ferramenta', () => {
+test('fazendoAgora: quem delegou diz o que o Subagente faz', () => {
   const delegando = sessao({
     activity: 'delegate', subagentCount: 1, subagents: [{ id: 's', type: 'test-runner', status: 'working', activity: 'bash' }],
   });
@@ -73,26 +42,20 @@ test('fazendoAgora: rodando, pelo Subagente ou pela ferramenta', () => {
   assert.equal(fazendoAgora(esperando, AGORA), 'Delegou para test-runner, que espera você');
   const dois = { ...delegando, subagentCount: 2, subagents: [...delegando.subagents, { id: 't', type: 'Explore', status: 'working', activity: 'read' }] };
   assert.equal(fazendoAgora(dois, AGORA), 'Delegou para test-runner e mais 1');
-  assert.equal(fazendoAgora(sessao({ activity: 'web', detail: 'WebFetch www.postgresql.org' }), AGORA), 'Lendo www.postgresql.org');
-  assert.equal(fazendoAgora(sessao({ activity: 'write', detail: 'Edit Login.tsx' }), AGORA), 'Editando Login.tsx');
-  assert.equal(fazendoAgora(sessao({ activity: 'bash', detail: 'Bash: Roda os testes' }), AGORA), 'Rodando: Roda os testes');
-  assert.equal(fazendoAgora(sessao({ activity: 'delegate', detail: 'Agente: Revisa o servidor' }), AGORA), 'Delegando: Revisa o servidor');
-  assert.equal(fazendoAgora(sessao({ activity: 'mcp', detail: 'navigate (MCP)' }), AGORA), 'Usando navigate (MCP)');
-  assert.equal(fazendoAgora(sessao(), AGORA), 'Pensando');
-  assert.equal(fazendoAgora(sessao({ detail: 'compactando a conversa' }), AGORA), 'Compactando a conversa');
 });
 
-test('fazendoAgora: terminou, parada, erro, encerrada e sem sinal', () => {
-  assert.equal(fazendoAgora(sessao({ status: 'idle', unseen: true, detail: 'terminou' }), AGORA), 'A resposta está pronta');
-  assert.equal(fazendoAgora(sessao({ status: 'idle', detail: 'terminou' }), AGORA), 'Terminou e você já viu');
-  assert.equal(fazendoAgora(sessao({ status: 'idle', detail: 'esperando novo pedido' }), AGORA), 'Esperando um pedido novo');
-  assert.equal(fazendoAgora(sessao({ status: 'idle', detail: 'sessão aberta' }), AGORA), 'Aberta, sem pedido ainda');
-  assert.equal(fazendoAgora(sessao({ status: 'error', detail: 'rate limit' }), AGORA), 'Parou com erro: rate limit');
-  assert.equal(fazendoAgora(sessao({ status: 'error', detail: 'parou com erro' }), AGORA), 'Parou com erro');
-  assert.equal(fazendoAgora(sessao({ status: 'ended', detail: 'encerrada' }), AGORA), 'A sessão fechou');
-  assert.equal(fazendoAgora(sessao({ stale: true, lastEventAt: AGORA - 20 * 60_000 }), AGORA), 'Sem sinal há 20 min');
-  assert.equal(fazendoAgora(sessao({ status: 'waiting', detail: 'permissão: Bash' }), AGORA), 'Quer usar Bash');
-  assert.equal(fazendoAgora(sessao({ status: 'waiting', detail: 'pergunta para você' }), AGORA), 'Tem uma pergunta para você');
+test('fazendoAgora: fora a delegação, a mesma frase da linha da Agora', () => {
+  const casos = [
+    sessao({ status: 'waiting', permission: { id: 'p', kind: 'permission', toolName: 'Bash', tool: 'Bash: npm run deploy' } }),
+    sessao({ activity: 'web', detail: 'WebFetch www.postgresql.org' }),
+    sessao({ status: 'idle', unseen: true, detail: 'terminou' }),
+    sessao({ status: 'idle', detail: 'terminou' }),
+    sessao({ stale: true, lastEventAt: AGORA - 20 * 60_000 }),
+    sessao({ activity: 'delegate', detail: 'Agente: Revisa o servidor' }),
+  ];
+  casos.forEach((caso) => assert.equal(fazendoAgora(caso, AGORA), fraseDaLinha(caso, AGORA)));
+  assert.equal(fazendoAgora(casos[0], AGORA), 'Quer rodar: npm run deploy');
+  assert.equal(fazendoAgora(casos[1], AGORA), 'Lendo www.postgresql.org');
 });
 
 test('fraseDaFamilia: filhas, subagentes (com o tipo quando é um só) e quem espera você', () => {

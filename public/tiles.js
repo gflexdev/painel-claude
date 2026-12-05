@@ -5,7 +5,8 @@
 import { aparenciaDe } from './aparencia.js';
 import { acaoDoCartao, fazendoAgora, fraseDaFamilia, metaDoCartao, vozDaFamilia } from './cartao.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { el, elapsed, pintarSituacao } from './format.js';
+import { el, pintarSituacao } from './format.js';
+import { tempoCurto } from './linha-sessao.js';
 
 /** Uma marca do canto de cima (vigiada, agendada): o texto vai no aria-label do cartão, a dica no title. */
 function marca(classe, simbolo, dica) {
@@ -66,7 +67,7 @@ export function createTiles({ serverNow, onClick }) {
   function atualizarTempo(tile) {
     const agora = serverNow();
     tile.detail.textContent = tile.frase ?? fazendoAgora(tile.session, agora);
-    tile.time.textContent = elapsed(tile.voz.since, agora);
+    tile.time.textContent = tempoCurto(tile.voz.since, agora);
   }
 
   function rotular(tile) {
