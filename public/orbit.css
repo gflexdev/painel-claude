@@ -289,6 +289,7 @@
   .orbit-tools { bottom: var(--cb-esp-2); max-width: calc(100% - 16px); padding: var(--cb-esp-1); }
   .orbit-tools-label, .orbit-tools-sep { display: none; }
   .orbit-btn { min-width: 36px; height: 36px; padding: 0 10px; font-size: var(--cb-letra); }
+  .orbit-btn-mais { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .mapa-pedido { width: 220px; }
 }
 /* Movimento reduzido: o núcleo fica num quadro parado (nucleo-view.js), sem respirar; os fios não correm e as

@@ -86,7 +86,7 @@ export function buildTree(sessions) {
 }
 
 /** Raio (em px do mapa) de cada nível: projetos, sessões, filhas, netas; daí em diante, mais um passo fixo. */
-const RADII = Object.freeze([0, 240, 410, 530, 650]);
+const RADII = Object.freeze([0, 260, 420, 540, 660]);
 const RADIUS_STEP = 115;
 /** Espaço que cada folha pede no anel das sessões; com mais folhas que isso, o mapa todo cresce. */
 const LEAF_ARC = 100;

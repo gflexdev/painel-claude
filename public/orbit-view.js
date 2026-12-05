@@ -120,8 +120,10 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [], api = cre
   const levelBox = el('div', 'orbit-levels');
   levelBox.setAttribute('role', 'group');
   levelBox.setAttribute('aria-label', 'Até que nível mostrar');
-  const levelButtons = [['Projetos', LEVELS.projetos], ['Sessões', LEVELS.sessoes], ['Filhas e subagentes', LEVELS.filhas]].map(([label, level]) => {
+  // No celular o último nível fica só "Filhas" (o resto do nome continua para o leitor de tela).
+  const levelButtons = [['Projetos', LEVELS.projetos], ['Sessões', LEVELS.sessoes], ['Filhas', LEVELS.filhas, ' e subagentes']].map(([label, level, mais]) => {
     const button = el('button', 'orbit-btn', label);
+    if (mais) button.append(el('span', 'orbit-btn-mais', mais));
     button.type = 'button';
     button.dataset.level = String(level);
     button.addEventListener('click', () => setLevels(level));
