@@ -2,22 +2,12 @@
 // pior) e o modal com o detalhe. O medidor relê a cada 10 s; com o modal aberto, a Máquina aberta também.
 // Agir (limpar, encerrar, reiniciar) passa por uma confirmação e só aparece com "Agir nas máquinas" ligado.
 import { el } from './format.js';
-import { bytes, ha, medidorDe, ordemFixa, pct } from './carga-format.js';
+import { bytes, confirmarEncerrar, confirmarLimpar, confirmarReiniciar, ha, medidorDe, ordemFixa } from './carga-format.js';
 import { maquinaAberta, maquinaFechada } from './carga-view.js';
 import { setupSheetDrag } from './sheet-resize.js';
 
 const RELER_MS = 10_000;
 const $ = (id) => document.getElementById(id);
-
-/** "no Mac", "na vps-dev". */
-const naMaquina = (m) => (m.tipo === 'mac' ? 'no Mac' : `na ${m.nome}`);
-
-const PERGUNTA_LIMPAR = Object.freeze({
-  npm: 'Limpar o cache do npm',
-  docker: 'Limpar o Docker',
-  journal: 'Apagar os logs antigos',
-  apt: 'Limpar o cache do apt',
-});
 
 /** @param {{ api: object, onVerSessoes?: () => void }} options */
 export function createCarga({ api, onVerSessoes = () => {} }) {
@@ -98,10 +88,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
       onVerSessoes();
     },
     encerrar: (grupo) => confirmar({
-      eyebrow: `${detalhe.nome} · encerrar processo`,
-      titulo: `Encerrar ${grupo.n > 1 ? `o ${grupo.nome} (${grupo.n} processos)` : `o ${grupo.nome}`}?`,
-      texto: `${pct(grupo.cpu)} de um núcleo agora. Pede para fechar (o mesmo que fechar o app); se não fechar em 5 s, o painel avisa e não força.`,
-      botao: 'Encerrar',
+      ...confirmarEncerrar(grupo),
       perigo: true,
       pedido: { acao: 'encerrar', alvo: grupo.id },
       pronto: (r) => (r.abertos
@@ -109,38 +96,30 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
         : `✓ O ${r.nome} fechou.`),
     }),
     reiniciar: (container) => confirmar({
-      eyebrow: `${detalhe.nome} · reiniciar container`,
-      titulo: `Reiniciar ${container.name} ${naMaquina(detalhe)}?`,
-      texto: 'O docker pede para ele parar, força depois de 10 s e sobe de novo.',
+      ...confirmarReiniciar(container, detalhe),
       comandos: [`docker restart ${container.name}`],
-      botao: 'Reiniciar',
       perigo: true,
       pedido: { acao: 'reiniciar', alvo: container.name },
       pronto: () => `✓ ${container.name} reiniciou.`,
     }),
     limpar: (item) => confirmar({
-      eyebrow: `${detalhe.nome} · limpar disco`,
-      titulo: `${PERGUNTA_LIMPAR[item.id] ?? item.titulo} ${naMaquina(detalhe)}?`,
-      lista: [['sai', `${item.titulo.split(': ').pop()} · cerca de ${bytes(item.bytes)}`], ['fica', item.nota]],
+      ...confirmarLimpar(item, detalhe),
       comandos: item.comandos,
-      botao: `Limpar ${bytes(item.bytes)}`,
       pedido: { acao: 'limpar', alvo: item.id },
       pronto: (r) => (r.liberouBytes ? `✓ Pronto: o disco ganhou ${bytes(r.liberouBytes)}.` : '✓ Pronto.'),
     }),
   };
 
-  function confirmar({ eyebrow, titulo, texto, lista, comandos, botao, perigo, pedido, pronto }) {
+  /** Confirmação (quadro Textos): a pergunta repete o verbo do botão; Manter fecha sem fazer nada. */
+  function confirmar({ titulo, texto, comandos, manter, botao, perigo, pedido, pronto }) {
     const card = el('div', 'carga-confirm-card');
-    const head = el('p', 'carga-eyebrow', eyebrow);
-    const h = el('h2', '', titulo);
+    const h = el('h2');
     h.id = 'carga-confirm-title';
-    card.append(head, h);
-    if (texto) card.append(el('p', 'carga-confirm-texto', texto));
-    if (lista) {
-      const dl = el('dl', 'carga-confirm-lista');
-      lista.forEach(([k, v]) => dl.append(el('dt', '', k), el('dd', '', v)));
-      card.append(dl);
-    }
+    // O nome da Máquina fica inteiro numa linha ("vps-dev" não quebra no hífen).
+    const [antes, ...depois] = titulo.split(detalhe.nome);
+    if (depois.length) h.append(antes, el('span', 'carga-confirm-nome', detalhe.nome), depois.join(detalhe.nome));
+    else h.textContent = titulo;
+    card.append(h, el('p', 'carga-confirm-texto', texto));
     if (comandos?.length) {
       const code = el('code', 'carga-confirm-code');
       comandos.forEach((c, i) => code.append(...(i ? [el('br'), c] : [c])));
@@ -149,7 +128,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     const status = el('p', 'carga-confirm-status');
     status.setAttribute('role', 'status');
     const row = el('div', 'carga-confirm-botoes');
-    const cancel = el('button', 'carga-ghost', 'Cancelar');
+    const cancel = el('button', 'carga-ghost', manter);
     cancel.type = 'button';
     cancel.addEventListener('click', () => confirmDialog.close());
     const go = el('button', `carga-go${perigo ? ' perigo' : ''}`, botao);
@@ -183,7 +162,8 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   function renderModal() {
     if (!resumo) return;
     const now = Date.now();
-    when.textContent = `lido ${ha(Math.max(...resumo.maquinas.map((m) => m.lidoEm ?? 0)), now)} · Mac a cada 10 s, VPSs a cada 30 s`;
+    // "lido há 4 s" no largo, "há 4 s" no celular (quadros Web-Maquinas e Cel-Maquinas).
+    when.replaceChildren(el('span', 'carga-so-largo', 'lido '), ha(Math.max(...resumo.maquinas.map((m) => m.lidoEm ?? 0)), now));
     const ordem = resumo.maquinas;
     const atual = ordem.find((m) => m.id === aberta) ?? ordem[0];
     // O detalhe traz o que pesa; o resumo, os números mais novos. Junta os dois.
@@ -191,7 +171,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     const lista = el('ul', 'carga-fechadas');
     lista.append(...ordem.filter((m) => m.id !== atual.id).map((m) => {
       const li = el('li');
-      li.append(maquinaFechada(m, abrir));
+      li.append(maquinaFechada(m, abrir, now));
       return li;
     }));
     const focado = document.activeElement?.closest?.('#carga-body') ? document.activeElement.textContent : null;

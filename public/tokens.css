@@ -131,3 +131,11 @@
   --cb-rapido: 150ms;
   --cb-normal: 300ms;
 }
+
+/* Máquinas (quadro Web-Maquinas): os números das listas da Carga. */
+:root {
+  /* % dos containers e o texto dos botões pequenos (Reiniciar, Encerrar). */
+  --cb-maquinas-numero: #E4E2F8;
+  /* Os três números das Máquinas fechadas (proc., mem., disco). */
+  --cb-maquinas-numero-claro: #D6D4EE;
+}
