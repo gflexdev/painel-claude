@@ -357,18 +357,27 @@ html, body {
 
 /* ---------- trilho: só os ícones (janela estreita, Mapa, detalhe aberto: body[data-trilho]) ---------- */
 body[data-trilho] .casca { --menu-largura: var(--cb-trilho-largura); }
-body[data-trilho] .menu { padding: var(--cb-esp-4) 0 var(--cb-esp-4) 10px; gap: var(--cb-esp-5); align-items: stretch; }
-body[data-trilho] .menu-marca { justify-content: center; padding: 0 10px 0 0; }
+body[data-trilho] .menu { padding: var(--cb-esp-4) 0; gap: var(--cb-esp-5); align-items: stretch; }
+body[data-trilho] .menu-marca { justify-content: center; padding: 0; }
 body[data-trilho] .menu-nome, body[data-trilho] .menu-rotulo, body[data-trilho] .menu-item-nome, body[data-trilho] .menu-conexao, body[data-trilho] .menu-virgula, body[data-trilho] .menu .menu-busca-texto, body[data-trilho] .menu .menu-busca-tecla {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-body[data-trilho] .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; transform: translateX(-5px); }
-body[data-trilho] .menu-item { justify-content: center; padding: 0 0 0 4px; }
+body[data-trilho] .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; }
+/* Como no quadro Web-Mapa: cada visão é um quadrado de 48 × 44 no meio do trilho, e a gota vira o quadrado claro
+   da visão aberta. A espinha e o rastro (que escorrem até a borda no menu inteiro) saem: no trilho pareciam uma barra
+   de rolagem. */
+body[data-trilho] .menu-item { justify-content: center; width: 48px; height: 44px; margin: 0 auto; padding: 0; border-radius: 14px; }
+body[data-trilho] .menu-gota { border-radius: 14px; background: var(--cb-tinta); }
+body[data-trilho] :is(.menu-espinha, .menu-rastro) { display: none; }
+/* Sem o rastro não há o que fundir: sem o filtro goo, a gota fica com a borda nítida do quadro. */
+body[data-trilho] .menu-liquido { filter: none; }
+/* O cartão de uso (janela estreita) no meio do trilho, não encostado na esquerda. */
+body[data-trilho] .menu-uso { margin: auto 8px 0; }
 /* Fila no trilho: o ponto e o número, um sobre o outro. */
-body[data-trilho] .menu-filas { margin-right: 10px; }
+body[data-trilho] .menu-filas { margin: 0 14px; }
 body[data-trilho] .menu .fila { flex-direction: column; justify-content: center; gap: 3px; height: 48px; padding: 0; }
 body[data-trilho] .fila-n { min-width: 20px; height: 18px; padding: 0 5px; font-size: var(--cb-letra-mini); }
-body[data-trilho] .menu-rodape { flex-direction: column; gap: 10px; margin-right: 10px; padding: 0; font-size: var(--cb-letra-p); }
+body[data-trilho] .menu-rodape { flex-direction: column; gap: 10px; margin: 0; padding: 0; font-size: var(--cb-letra-p); }
 body[data-trilho] .menu-conexao-linha { flex-direction: column; gap: 6px; }
 body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
 
