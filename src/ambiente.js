@@ -5,6 +5,8 @@
 // (accountInfo) antes do primeiro pedido e o `apiKeySource` do init.
 // Limite conhecido: ANTHROPIC_BASE_URL recolocado pelo `env` do settings.json não aparece no accountInfo (a sessão
 // ainda usa o plano, mas o token iria a outro host); a limpeza tira a variável do ambiente, a conferência não pega o settings.json.
+// O mesmo vale para ANTHROPIC_AUTH_TOKEN recolocado pelo `env` do settings.json: não aparece no accountInfo (conferido
+// com o claude real); a defesa contra ele é a limpeza do ambiente. O login do plano vem sem tokenSource.
 export const VARIAVEIS_PROIBIDAS = Object.freeze([
   'ANTHROPIC_API_KEY',
   'ANTHROPIC_AUTH_TOKEN',
@@ -52,5 +54,5 @@ export function motivoDaChave(apiKeySource) {
 export function motivoForaDoPlano({ apiKeySource, apiProvider, tokenSource }) {
   return motivoDaChave(apiKeySource)
     ?? (apiProvider === 'firstParty' ? null : `a sessão abriu pelo provedor ${apiProvider ?? 'desconhecido'}; o painel só usa o plano`)
-    ?? (tokenSource === 'claude.ai' ? null : `a sessão abriu com outro login (${tokenSource ?? 'desconhecido'}); o painel só usa o plano`);
+    ?? ((tokenSource === undefined || tokenSource === 'claude.ai') ? null : `a sessão abriu com outro login (${tokenSource}); o painel só usa o plano`);
 }

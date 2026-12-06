@@ -31,10 +31,11 @@ test('só o plano passa: chave de API ou outro provedor dão o motivo', () => {
   const plano = { apiKeySource: 'none', apiProvider: 'firstParty', tokenSource: 'claude.ai' };
   assert.equal(motivoForaDoPlano(plano), null);
   assert.equal(motivoForaDoPlano({ apiProvider: 'firstParty', tokenSource: 'claude.ai' }), null);
+  assert.equal(motivoForaDoPlano({ apiProvider: 'firstParty', subscriptionType: 'x' }), null);
+  assert.match(motivoForaDoPlano({ apiProvider: 'firstParty', tokenSource: 'CLAUDE_CODE_OAUTH_TOKEN' }), /outro login \(CLAUDE_CODE_OAUTH_TOKEN\)/);
   assert.match(motivoForaDoPlano({ ...plano, apiKeySource: 'ANTHROPIC_API_KEY' }), /chave de API/);
   assert.match(motivoForaDoPlano({ ...plano, apiProvider: 'bedrock' }), /bedrock/);
   assert.match(motivoForaDoPlano({ ...plano, apiProvider: undefined }), /desconhecido/);
-  assert.match(motivoForaDoPlano({ apiProvider: 'firstParty' }), /outro login \(desconhecido\)/);
   ['ANTHROPIC_AUTH_TOKEN', 'profile', 'apiKeyHelper', 'none']
     .forEach((tokenSource) => assert.match(motivoForaDoPlano({ ...plano, tokenSource }), new RegExp(`outro login \\(${tokenSource}\\)`)));
   assert.equal(motivoDaChave('none'), null);
