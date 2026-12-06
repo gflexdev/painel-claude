@@ -2,7 +2,7 @@
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
 import { FEITO, rotaDaSessao } from './acoes.js';
 import { el } from './format.js';
-import { VIGIAR_DE_PARTIDA, pedidoDaNovaSessao } from './nova-sessao.js';
+import { VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaSessao } from './nova-sessao.js';
 
 const $ = (id) => document.getElementById(id);
 const CONFIRM_MS = 4000;
@@ -34,7 +34,7 @@ function confirmable(button, label, confirmLabel, action) {
 }
 
 /**
- * Janela "Nova sessão": pasta, nome, pedido e Vigiar (ligado de partida, #53). Com `parent`, abre como filha na
+ * Janela "Nova sessão": pasta, pedido, nome e Vigiar (ligado de partida, #53). Com `parent`, abre como filha na
  * pasta da mãe. A vigia liga quando o painel acha o id da sessão nova (alguns segundos depois).
  */
 export function createLauncher({ api }) {
@@ -42,6 +42,7 @@ export function createLauncher({ api }) {
   const form = $('launch-form');
   const project = $('launch-project');
   const projectRow = $('launch-project-row');
+  const projectHint = $('launch-project-ajuda');
   const name = $('launch-name');
   const prompt = $('launch-prompt');
   const watch = $('launch-watch');
@@ -51,6 +52,8 @@ export function createLauncher({ api }) {
   let busy = false;
 
   const sync = () => { submit.disabled = busy || !prompt.value.trim() || (!parent && !project.value); };
+  // A ajuda debaixo da pasta segue a opção escolhida (o leitor de tela a lê por aria-describedby).
+  const showPath = () => { projectHint.textContent = project.selectedOptions[0]?.dataset.ajuda ?? ''; };
 
   async function open(options = {}) {
     parent = options.parent ?? null;
@@ -70,11 +73,14 @@ export function createLauncher({ api }) {
     try {
       const { projects, canLaunch } = await api.get('/api/projects');
       project.replaceChildren(...projects.map((p) => {
-        const option = el('option', '', p.name);
-        option.value = p.path;
-        option.title = p.path;
+        const { texto, valor, ajuda } = opcaoDaPasta(p);
+        const option = el('option', '', texto);
+        option.value = valor;
+        option.title = ajuda;
+        option.dataset.ajuda = ajuda;
         return option;
       }));
+      showPath();
       if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
       else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão no Mac primeiro.';
     } catch (error) {
@@ -110,6 +116,7 @@ export function createLauncher({ api }) {
     sync();
   });
   [prompt, project].forEach((node) => node.addEventListener('input', sync));
+  project.addEventListener('change', showPath);
   $('launch-cancel').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
 
