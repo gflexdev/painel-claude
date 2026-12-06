@@ -1,6 +1,6 @@
 // Aparência de uma Sessão no painel web: dada a Sessão, a Situação e tudo o que se vê dela.
 // Puro (sem DOM): Quadros, detalhe e as próximas visões leem daqui, sem decidir cor ou pose por conta própria.
-import { pedidoDe } from './acoes.js';
+import { textosDoPedido } from './acoes.js';
 import { ACTIVITY_WORD } from './format.js';
 
 /**
@@ -115,8 +115,8 @@ export function aparenciaDe(sessao) {
 export function palavraCurta(sessao) {
   const pedido = sessao.permission;
   if (pedido) {
-    if (pedido.agentType) return `${pedidoDe('permission').verbo} · ◇ ${pedido.agentType}`;
-    const { verbo } = pedidoDe(pedido.kind);
+    const { verbo } = textosDoPedido(pedido);
+    if (pedido.agentType) return `${verbo} · ◇ ${pedido.agentType}`;
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
   const situacao = situacaoDe(sessao);

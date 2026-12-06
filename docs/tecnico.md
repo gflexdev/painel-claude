@@ -22,6 +22,7 @@ Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) �
 | `src/discover.js` | Sessões já abertas, pelo `claude agents --json`. |
 | `src/panel-data.js` | O que é só do painel: arquivadas e sessões abertas por ele (`painel.json`). |
 | `src/vigia.js` | Sessões vigiadas (`vigia.json`), as regras que fazem nascer um Aviso e as rotas de vigiar. |
+| `src/cores-projeto.js` | A cor de cada projeto (1 a 6), dada pelo servidor e guardada em `cores-dos-projetos.json`. |
 | `src/actions.js` | Rotas de ação: arquivar, Ajustes, mensagem, abrir, fechar e apagar. |
 | `src/chat.js`, `src/control.js` | Fila das mensagens para as sessões; `claude --bg`, `stop` e `rm`. |
 | `src/carga*.js` | Carga das Máquinas ([ADR 0003](adr/0003-carga-lida-pelo-mac-por-ssh.md)): scripts de leitura e seus leitores (`carga-ler`), níveis (`carga-nivel`), leitura periódica e histórico (`carga`), o que pesa e as ações fechadas (`carga-acoes`), rotas e o ssh (`carga-rotas`). |
@@ -193,18 +194,27 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
 { "id": "…", "name": "Deploy do site", "project": "site", "origin": "app", "machine": "",
   "status": "working|waiting|idle|error|ended", "detail": "Bash: Roda os testes", "activity": "bash",
   "unseen": false, "model": "opus 5.5", "contextTokens": 84213, "turns": 7,
-  "since": 1794930914178, "lastEventAt": 1794930914178, "stale": false }
+  "since": 1794930914178, "lastEventAt": 1794930914178, "stale": false,
+  "corDoProjeto": 3, "startedAt": 1794930000000, "firstPrompt": "Publica o site em produção" }
 ```
 
 - `machine` vem vazio nas sessões do Mac e com o nome da máquina nas outras.
 - `stale: true` quer dizer que a sessão está marcada como rodando, mas sem nenhum evento há 15 min.
   Provavelmente foi fechada sem `SessionEnd`.
 - Com pedido pendente, o item ganha `permission: { id, kind, tool, count }`.
-- `subagentCount` (subagentes ativos) e `subagents` (até 4: `{ id, type, description, status, detail, activity }`).
+- `corDoProjeto` (1 a 6, as `--cb-projeto-N` de `public/tokens.css`): o servidor dá a cor na primeira vez que vê o
+  projeto, a menos usada entre os projetos ativos (de uma Sessão no painel, nem encerrada nem arquivada), e a guarda
+  em `cores-dos-projetos.json`. Depois ela não muda; só repete com mais de 6 projetos ativos.
+- `startedAt` (início da sessão, ms) e `firstPrompt` (o primeiro pedido, numa linha e cortado em 160 caracteres):
+  o cartão "Você" da Linha da família. `null` quando não se sabe.
+- `subagentCount` (subagentes ativos) e `subagents` (até 4: `{ id, type, description, status, detail, activity,
+  startedAt, endedAt }`; `endedAt` é `null` enquanto roda).
   O detalhe (`GET /api/sessions/:id`) traz `subagentsRecent` com os ativos e os que terminaram.
 - Sessão aberta por outra no app do Claude ganha `parentId` (id da mãe) e `depth`. A família se monta na tela
   (`public/families.js`).
 - `permission.agentType` vem preenchido quando o pedido é de um subagente.
+- O display (`firmware/`) lê o snapshot com um filtro só dos campos que usa (`model.cpp#snapshotFilter`): o que é das
+  outras Telas, como `firstPrompt`, `subagents` e `corDoProjeto`, não ocupa a memória dele.
 - Campos opcionais, só quando valem: `scheduled: true` (tarefa agendada do app), `archived: true` (arquivada no
   painel), `background: true` (sessão em segundo plano: dá para fechar e apagar) e `chat: 'ready' | 'busy'` (com o
   ajuste de mensagens ligado e a sessão ouvindo o painel). Sessão aberta pelo "+ sessão filha" ganha `parentId`.
@@ -468,8 +478,15 @@ aparelho a preferência antiga (`painel-claude-agente`) ao abrir.
 
 ## Quadros, grade e mapa
 
-Por aparelho (`localStorage`): o modo (`painel-claude-modo`), as agendadas à vista, os quadros recolhidos e
-fixados, as famílias abertas, o nível do mapa e a largura do painel lateral.
+Por aparelho (`localStorage`): o modo (`painel-claude-modo`), o menu aberto ou fechado (`painel-claude-menu`), as
+agendadas à vista, os quadros recolhidos e fixados, as famílias abertas, o nível do mapa e a largura do painel lateral.
+
+- **Menu:** só o dono abre e fecha, pelo botão no alto do menu (`#menu-alternar`); fechado, ele vira o trilho de
+  ícones (`body[data-trilho]`). O Mapa, o detalhe aberto e a janela estreita não mexem nele. No celular (até 720 px) o
+  menu vira a barra de baixo. Com o menu aberto, a lista compacta ao lado do detalhe pede 1280 px (1100 com o
+  trilho); abaixo disso o detalhe ocupa a área toda (`public/lista-compacta.js#ladoDoDetalhe`).
+- **Fila:** a Fila ligada vai para o endereço (`?fila=esperando|vigiadas|agendadas`, `public/filas.js`): recarregar
+  mantém o filtro, e o chip no topo ("Só vigiadas ✕") o tira. Valor desconhecido é sem filtro.
 
 - `public/groups.js` (puro): quadros por projeto e máquina, contadores, largura (`spanOf`: o mínimo de linhas e,
   com elas, a menor largura) e fixados primeiro (`pinnedFirst`). `visibleSessions` tira as arquivadas e, se

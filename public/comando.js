@@ -1,7 +1,7 @@
 // Comando ⌘K (quadro "Web · Comando"): achar uma Sessão pelo nome ou projeto e agir nela, ir para uma visão ou abrir
 // Nova sessão. Puro, sem DOM: a busca, as ações (com as mesmas rotas dos botões do detalhe) e o teclado.
 // O comando-janela.js desenha e executa.
-import { FEITO, pedidoDe, rotaDaSessao, rotaDoPedido } from './acoes.js';
+import { FEITO, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
 import { maiuscula } from './format.js';
 import { VISOES } from './navegacao.js';
@@ -47,7 +47,7 @@ export function buscarSessoes(sessoes, busca, { limite = Infinity } = {}) {
 function acaoDoPedido(sessao) {
   const pedido = sessao.permission;
   if (!pedido) return null;
-  const textos = pedidoDe(pedido.kind);
+  const textos = textosDoPedido(pedido);
   // A pergunta precisa das escolhas do dono: o comando abre o detalhe, onde ficam as opções.
   if (textos.precisaDeEscolha) {
     return { id: 'responder', rotulo: textos.noComando(pedido), icone: '?', tom: 'esperando', acao: { tipo: 'abrir', sessaoId: sessao.id } };
@@ -101,7 +101,7 @@ export function acoesDaSessao(sessao, features = {}) {
 function palavraNoComando(sessao) {
   if (sessao.archived) return { texto: 'Arquivada', situacao: null };
   const situacao = situacaoDe(sessao);
-  const pedido = sessao.permission && pedidoDe(sessao.permission.kind).emAberto;
+  const pedido = sessao.permission && textosDoPedido(sessao.permission).emAberto;
   const nome = SITUACOES[situacao].nome;
   return { texto: pedido || maiuscula(nome), situacao };
 }

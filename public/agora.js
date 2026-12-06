@@ -1,6 +1,6 @@
 // Agora: as Sessões numa lista por urgência, esperando você no topo (no lugar da antiga Grade).
 // Puro, sem DOM: decide a ordem e os grupos; o agora-view.js desenha.
-import { pedidoDe } from './acoes.js';
+import { textosDoPedido } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
 import { ACTIVITY_WORD, maiuscula } from './format.js';
 import { groupFamilies } from './families.js';
@@ -63,8 +63,7 @@ export function gruposDaAgora(sessoes, ordem) {
 export function palavraDaLinha(sessao) {
   const pedido = sessao.permission;
   if (pedido) {
-    // O pedido de um Subagente também é aprovar.
-    const verbo = pedidoDe(pedido.agentType ? 'permission' : pedido.kind).naAgora;
+    const verbo = textosDoPedido(pedido).naAgora;
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
   const situacao = situacaoDe(sessao);

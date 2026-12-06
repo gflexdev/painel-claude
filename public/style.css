@@ -19,7 +19,6 @@
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 * { box-sizing: border-box; }
@@ -62,7 +61,7 @@ main { padding: clamp(14px, 2vw, 24px); }
   text-align: left;
   cursor: pointer;
   transition: transform var(--cb-rapido) ease, border-color var(--cb-rapido) ease;
-  animation: arrive 420ms var(--ease-out) both;
+  animation: arrive 420ms var(--cb-ease-saida) both;
 }
 .tile[data-situacao='esperando'] {
   border: 1px solid color-mix(in srgb, var(--sit) 55%, transparent);
@@ -73,9 +72,9 @@ main { padding: clamp(14px, 2vw, 24px); }
   border-color: color-mix(in srgb, var(--sit) 30%, transparent);
   background: color-mix(in srgb, var(--sit) 7%, transparent);
 }
-.tile:is([data-situacao='parada'], [data-situacao='encerrada']) { border-color: rgba(233, 230, 255, 0.08); background: rgba(233, 230, 255, 0.04); }
+.tile:is([data-situacao='parada'], [data-situacao='encerrada']) { border-color: var(--cb-agora-borda-quieta); background: var(--cb-agora-fundo-quieto); }
 .tile[data-situacao='encerrada'] { opacity: 0.6; }
-.tile:hover { border-color: rgba(233, 230, 255, 0.28); transform: translateY(-1px); }
+.tile:hover { border-color: var(--cb-agora-borda-hover); transform: translateY(-1px); }
 .tile:active { transform: translateY(0); }
 .tile:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
@@ -150,7 +149,7 @@ main { padding: clamp(14px, 2vw, 24px); }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.detail[open] { animation: sheet-in 240ms var(--ease-out); }
+.detail[open] { animation: sheet-in 240ms var(--cb-ease-saida); }
 .detail article { display: flex; flex-direction: column; min-height: 100%; }
 .detail-title { flex: 1; min-width: 0; }
 /* O ✕ das Arquivadas (Nova sessão e Ajustes têm o deles em ajustes.css). */

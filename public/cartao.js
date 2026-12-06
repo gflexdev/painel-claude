@@ -2,7 +2,7 @@
 // agora e a ação na cor da Situação. Puro, sem DOM. O que é igual na linha da Agora vem de lá (linha-sessao.js e
 // agora.js); aqui fica só o que o cartão diz diferente.
 import { palavraDaLinha } from './agora.js';
-import { pedidoDe } from './acoes.js';
+import { textosDoPedido, tipoDoPedido } from './acoes.js';
 import { maisUrgente, situacaoDe } from './aparencia.js';
 import { fraseDaLinha, modeloETokens } from './linha-sessao.js';
 
@@ -17,10 +17,10 @@ export const metaDoCartao = (sessao) => modeloETokens(sessao);
  */
 export function acaoDoCartao(sessao) {
   const pedido = sessao.permission;
-  const kind = pedido?.agentType ? 'permission' : pedido?.kind;
+  const kind = tipoDoPedido(pedido);
   const comando = kind === 'permission' && (!pedido.toolName || pedido.toolName === 'Bash');
   if (comando || kind === 'plan') {
-    const verbo = pedidoDe(kind).emAberto;
+    const verbo = textosDoPedido(pedido).emAberto;
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
   if (pedido) return palavraDaLinha(sessao);

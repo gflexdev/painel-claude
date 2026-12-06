@@ -52,6 +52,78 @@ function paisDosMembros(members) {
   });
 }
 
+/** A etapa "Você" de um pedido em aberto da Sessão; `quem` é quem pede (a Sessão ou o ◇ Subagente). */
+function etapaDoPedido(sessao, paiId, quem) {
+  const { nome, acao, frase } = oQuePede(sessao.permission);
+  return {
+    id: `${paiId}/pedido`,
+    tipo: 'decisao',
+    rotulo: 'Você',
+    paiId,
+    sessaoId: sessao.id,
+    situacao: null,
+    nome,
+    agora: `${quem} ${frase}`,
+    palavra: 'Esperando você',
+    tom: 'esperando',
+    acao,
+    pedido: frase,
+    emCurso: false,
+    // O pedido chegou quando a Sessão passou a esperar você.
+    desde: sessao.since ?? null,
+  };
+}
+
+/** A etapa da própria Sessão: a principal (sem pai) ou uma filha. */
+function etapaDaSessao(sessao, paiId) {
+  const { situacao, nome } = aparenciaDe(sessao);
+  return {
+    id: sessao.id,
+    tipo: paiId ? 'filha' : 'principal',
+    rotulo: paiId ? 'Filha' : 'Sessão principal',
+    paiId,
+    sessaoId: sessao.id,
+    situacao,
+    nome: sessao.name,
+    agora: maiuscula(sessao.detail ?? ''),
+    palavra: maiuscula(nome),
+    tom: situacao,
+    emCurso: situacao === 'rodando',
+    desde: sessao.since ?? null,
+  };
+}
+
+/** A etapa de um Subagente que a Sessão chamou. */
+function etapaDoSubagente(sessao, subagente) {
+  const tom = TOM_DO_SUBAGENTE[subagente.status] ?? 'terminou';
+  return {
+    id: `${sessao.id}/${subagente.id}`,
+    tipo: 'subagente',
+    rotulo: 'Subagente',
+    paiId: sessao.id,
+    sessaoId: sessao.id,
+    situacao: null,
+    nome: subagente.type,
+    // O que ele faz agora; sem isso, o que pediram a ele.
+    agora: maiuscula(subagente.detail || subagente.description || ''),
+    descricao: subagente.description ?? '',
+    palavra: PALAVRA_DO_TOM[tom],
+    tom,
+    emCurso: subagente.status === 'working',
+    // Rodando: o tempo desde que começou; terminado: quanto durou.
+    desde: subagente.startedAt ?? null,
+    ate: subagente.endedAt ?? null,
+  };
+}
+
+/** O Subagente dono do pedido em aberto da Sessão (o do tipo que espera, senão o primeiro do tipo), ou null. */
+function subagenteDoPedido(sessao) {
+  const tipo = sessao.permission?.agentType;
+  if (!tipo) return null;
+  const subagentes = sessao.subagents ?? [];
+  return subagentes.find((a) => a.type === tipo && a.status === 'waiting') ?? subagentes.find((a) => a.type === tipo) ?? null;
+}
+
 /**
  * Etapas da família, em profundidade: cada Sessão, o pedido dela, as filhas e os Subagentes que ela chamou
  * (com o pedido do Subagente logo depois dele). `tom` é a cor da palavra; `desde` é o começo do tempo do cartão.
@@ -60,78 +132,22 @@ function paisDosMembros(members) {
 export function etapasDaFamilia(members) {
   const pais = paisDosMembros(members);
   const filhasDe = (id) => members.filter((_, i) => pais[i] === id).map((m) => m.session);
-  const etapas = [];
-
-  const pedido = (sessao, paiId, quem) => {
-    const { nome, acao, frase } = oQuePede(sessao.permission);
-    etapas.push({
-      id: `${paiId}/pedido`,
-      tipo: 'decisao',
-      rotulo: 'Você',
-      paiId,
-      sessaoId: sessao.id,
-      situacao: null,
-      nome,
-      agora: `${quem} ${frase}`,
-      palavra: 'Esperando você',
-      tom: 'esperando',
-      acao,
-      pedido: frase,
-      emCurso: false,
-      // O pedido chegou quando a Sessão passou a esperar você.
-      desde: sessao.since ?? null,
-    });
-  };
 
   const daSessao = (sessao, paiId) => {
-    const { situacao, nome } = aparenciaDe(sessao);
-    etapas.push({
-      id: sessao.id,
-      tipo: paiId ? 'filha' : 'principal',
-      rotulo: paiId ? 'Filha' : 'Sessão principal',
-      paiId,
-      sessaoId: sessao.id,
-      situacao,
-      nome: sessao.name,
-      agora: maiuscula(sessao.detail ?? ''),
-      palavra: maiuscula(nome),
-      tom: situacao,
-      emCurso: situacao === 'rodando',
-      desde: sessao.since ?? null,
+    const doSubagente = subagenteDoPedido(sessao);
+    const pedidoDela = sessao.permission && !doSubagente ? [etapaDoPedido(sessao, sessao.id, sessao.name)] : [];
+    const subagentes = (sessao.subagents ?? []).flatMap((subagente) => {
+      const etapa = etapaDoSubagente(sessao, subagente);
+      return subagente === doSubagente ? [etapa, etapaDoPedido(sessao, etapa.id, `◇ ${subagente.type}`)] : [etapa];
     });
-    const subagentes = sessao.subagents ?? [];
-    const doSubagente = sessao.permission?.agentType
-      ? subagentes.find((a) => a.type === sessao.permission.agentType && a.status === 'waiting')
-        ?? subagentes.find((a) => a.type === sessao.permission.agentType)
-      : null;
-    if (sessao.permission && !doSubagente) pedido(sessao, sessao.id, sessao.name);
-    filhasDe(sessao.id).forEach((filha) => daSessao(filha, sessao.id));
-    subagentes.forEach((subagente) => {
-      const id = `${sessao.id}/${subagente.id}`;
-      const tom = TOM_DO_SUBAGENTE[subagente.status] ?? 'terminou';
-      etapas.push({
-        id,
-        tipo: 'subagente',
-        rotulo: 'Subagente',
-        paiId: sessao.id,
-        sessaoId: sessao.id,
-        situacao: null,
-        nome: subagente.type,
-        // O que ele faz agora; sem isso, o que pediram a ele.
-        agora: maiuscula(subagente.detail || subagente.description || ''),
-        descricao: subagente.description ?? '',
-        palavra: PALAVRA_DO_TOM[tom],
-        tom,
-        emCurso: subagente.status === 'working',
-        // Rodando: o tempo desde que começou; terminado: quanto durou.
-        desde: subagente.startedAt ?? null,
-        ate: subagente.endedAt ?? null,
-      });
-      if (subagente === doSubagente) pedido(sessao, id, `◇ ${subagente.type}`);
-    });
+    return [
+      etapaDaSessao(sessao, paiId),
+      ...pedidoDela,
+      ...filhasDe(sessao.id).flatMap((filha) => daSessao(filha, sessao.id)),
+      ...subagentes,
+    ];
   };
-  daSessao(members[0].session, null);
-  return arrumar(etapas);
+  return arrumar(daSessao(members[0].session, null));
 }
 
 /** Tipo do fio pela etapa onde ele chega: anda quando ela está rodando; coral quando é um pedido seu. */

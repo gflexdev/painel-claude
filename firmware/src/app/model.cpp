@@ -101,11 +101,34 @@ Request readRequest(JsonObjectConst o) {
   return r;
 }
 
+/**
+ * Só os campos do snapshot que o display lê. O resto (primeiro pedido, Subagentes, cor do projeto…) é para as
+ * outras Telas e, sem o filtro, ficaria na memória do ESP32 a cada leitura.
+ */
+const JsonDocument& snapshotFilter() {
+  static const JsonDocument filter = [] {
+    JsonDocument f;
+    f["now"] = true;
+    f["version"] = true;
+    f["usage"] = true;
+    JsonObject s = f["sessions"].add<JsonObject>();
+    for (const char* key : {"id", "name", "project", "origin", "status", "detail", "activity", "model", "unseen",
+                            "stale", "archived", "watched", "since", "lastEventAt", "contextTokens", "turns"}) {
+      s[key] = true;
+    }
+    JsonObject p = s["permission"].to<JsonObject>();
+    for (const char* key : {"id", "kind", "tool", "count"}) p[key] = true;
+    return f;
+  }();
+  return filter;
+}
+
 }  // namespace
 
 bool parseSnapshot(const char* json, size_t len, Snapshot& out, std::string& error) {
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, json, len);
+  DeserializationError err =
+      deserializeJson(doc, json, len, DeserializationOption::Filter(snapshotFilter()));
   if (err) {
     error = std::string("JSON do snapshot: ") + err.c_str();
     return false;

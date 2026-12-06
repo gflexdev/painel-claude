@@ -68,3 +68,17 @@ export const PEDIDOS = Object.freeze({
 
 /** Os textos do pedido pelo tipo; tipo desconhecido é tratado como permissão. */
 export const pedidoDe = (kind) => (Object.hasOwn(PEDIDOS, String(kind)) ? PEDIDOS[kind] : PEDIDOS.permission);
+
+/** O tipo de um pedido em aberto: o de um Subagente é sempre aprovar (permissão), seja qual for o kind. */
+export const tipoDoPedido = (pedido) => (pedido?.agentType ? 'permission' : pedido?.kind);
+
+/** Os textos de um pedido em aberto (o objeto `permission` da Sessão), pelo tipo de tipoDoPedido. */
+export const textosDoPedido = (pedido) => pedidoDe(tipoDoPedido(pedido));
+
+/** O servidor responde 410 (Gone) quando o pedido já foi respondido no Mac (ou em outra Tela). */
+const PEDIDO_JA_RESPONDIDO = 410;
+export const JA_RESPONDIDO = 'Esse pedido já foi respondido no Mac.';
+/** O erro diz que o pedido já foi respondido em outro lugar: os botões dele não servem mais. */
+export const jaRespondido = (error) => error?.status === PEDIDO_JA_RESPONDIDO;
+/** O texto para o dono quando responder um pedido falhou. */
+export const erroAoResponder = (error) => (jaRespondido(error) ? JA_RESPONDIDO : `Não consegui enviar (${error.message}). Tente de novo.`);

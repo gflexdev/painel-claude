@@ -1,5 +1,6 @@
 // Janela do comando ⌘K: camada fina de DOM sobre comando.js, que decide a busca, as ações e o teclado.
 // Combobox com listbox (aria-activedescendant): o foco fica sempre no campo; as setas escolhem, Enter age, Esc fecha.
+import { JA_RESPONDIDO, jaRespondido } from './acoes.js';
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { atalhoDoPainel, ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
 import { el, pintarSituacao } from './format.js';
@@ -151,7 +152,7 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
       nota.textContent = acao.feito;
       fechaTimer = setTimeout(fechar, FECHA_DEPOIS_MS);
     } catch (error) {
-      nota.textContent = error.status === 410 ? 'Esse pedido já foi respondido no Mac.' : `Não deu: ${error.message}`;
+      nota.textContent = jaRespondido(error) ? JA_RESPONDIDO : `Não deu: ${error.message}`;
     }
     ocupado = false;
   }

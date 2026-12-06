@@ -1,7 +1,7 @@
 // Modo Mapa: a mesma hierarquia dos quadros (projeto → sessão → sessões que ela abriu) em ilhas em volta de um
 // núcleo. Aqui fica só a conta, pura: a árvore e os textos; as posições das ilhas ficam em ilhas.js.
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe } from './aparencia.js';
-import { pedidoDe } from './acoes.js';
+import { textosDoPedido, tipoDoPedido } from './acoes.js';
 import { cabecaDoPedido } from './detalhe-topo.js';
 import { ACTIVITY_WORD, maiuscula } from './format.js';
 import { sorteio } from './nucleo.js';
@@ -101,8 +101,8 @@ export const CORE_RADIUS = 180;
 export function linhaDaSessao(sessao) {
   const pedido = sessao.permission;
   if (pedido) {
-    const textos = pedidoDe(pedido.kind);
-    const verbo = pedido.kind === 'question' ? textos.naAgora : textos.emAberto;
+    const textos = textosDoPedido(pedido);
+    const verbo = tipoDoPedido(pedido) === 'question' ? textos.naAgora : textos.emAberto;
     return pedido.agentType ? `${verbo} do ◇ ${pedido.agentType}` : verbo;
   }
   const situacao = situacaoDe(sessao);
@@ -125,13 +125,13 @@ export function linhaDoSubagente(subagente) {
  * @returns {{ sessao: object, pedido: object, titulo: string, texto: string, permitir: string, negar: string } | null}
  */
 export function pedidoNoMapa(sessoes) {
-  const sessao = sessoes.find((s) => s.permission?.id && !pedidoDe(s.permission.kind).precisaDeEscolha);
+  const sessao = sessoes.find((s) => s.permission?.id && !textosDoPedido(s.permission).precisaDeEscolha);
   if (!sessao) return null;
   const pedido = sessao.permission;
   const { rotulo, titulo } = cabecaDoPedido(pedido);
-  const textos = pedidoDe(pedido.kind);
+  const textos = textosDoPedido(pedido);
   // O plano não tem o que mostrar numa linha (o título dele seria "Plano para aprovar", repetindo o botão).
-  const texto = titulo && pedido.kind !== 'plan' ? `${rotulo}: ${titulo}` : rotulo;
+  const texto = titulo && tipoDoPedido(pedido) !== 'plan' ? `${rotulo}: ${titulo}` : rotulo;
   return { sessao, pedido, titulo: sessao.name, texto, permitir: textos.permitir, negar: textos.negar };
 }
 

@@ -10,7 +10,7 @@
   --lf-subagente: var(--cb-erro);
   --lf-voce: var(--cb-tinta);
   --lf-fio: rgba(201, 198, 245, 0.4);
-  --lf-borda: rgba(233, 230, 255, 0.14);
+  --lf-borda: color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent);
 }
 
 .linha-familia {
@@ -100,8 +100,8 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--cb-raio-m);
-  background: rgba(255, 107, 122, 0.12);
-  border: 1px solid rgba(255, 107, 122, 0.4);
+  background: color-mix(in srgb, var(--cb-esperando) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cb-esperando) 40%, transparent);
   font-size: var(--cb-letra-m);
   color: var(--cb-familia-alerta-texto);
 }
@@ -117,15 +117,15 @@
   text-align: left;
   cursor: pointer;
   border: 1px solid var(--lf-borda);
-  background: linear-gradient(160deg, rgba(233, 230, 255, 0.09), rgba(233, 230, 255, 0.02));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cb-vidro-tinta) 9%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 2%, transparent));
   transition: border-color var(--cb-rapido) var(--cb-ease-saida), transform var(--cb-rapido) var(--cb-ease-saida);
 }
-.lf-abrir:hover { border-color: rgba(233, 230, 255, 0.26); transform: translateY(-1px); }
+.lf-abrir:hover { border-color: color-mix(in srgb, var(--cb-vidro-tinta) 26%, transparent); transform: translateY(-1px); }
 .lf-abrir:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 3px; }
-.lf-abrir[data-em-curso] { border-color: rgba(255, 194, 77, 0.5); }
+.lf-abrir[data-em-curso] { border-color: color-mix(in srgb, var(--cb-rodando) 50%, transparent); }
 .lf-abrir:is([data-situacao='esperando'], [data-tipo='decisao'], [data-pedindo]) {
-  background: linear-gradient(160deg, rgba(255, 107, 122, 0.2), rgba(255, 107, 122, 0.05));
-  border-color: rgba(255, 107, 122, 0.6);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cb-esperando) 20%, transparent), color-mix(in srgb, var(--cb-esperando) 5%, transparent));
+  border-color: color-mix(in srgb, var(--cb-esperando) 60%, transparent);
 }
 
 .lf-rotulo { display: flex; align-items: center; gap: var(--cb-esp-2); font-size: var(--cb-letra-p); line-height: 1.3; color: var(--lf-cor-tipo); }
@@ -156,8 +156,8 @@
 .lf-fios { position: absolute; inset: 0; overflow: visible; }
 .lf-ponta { fill: rgba(201, 198, 245, 0.6); }
 .lf-fio { fill: none; stroke: var(--lf-fio); stroke-width: 1.6; stroke-dasharray: 3 6; }
-.lf-fio[data-fio='vivo'] { stroke: rgba(255, 194, 77, 0.85); stroke-dasharray: 4 10; animation: lf-anda 1.4s linear infinite; }
-.lf-fio[data-fio='pedido'] { stroke: rgba(255, 107, 122, 0.8); }
+.lf-fio[data-fio='vivo'] { stroke: color-mix(in srgb, var(--cb-rodando) 85%, transparent); stroke-dasharray: 4 10; animation: lf-anda 1.4s linear infinite; }
+.lf-fio[data-fio='pedido'] { stroke: color-mix(in srgb, var(--cb-esperando) 80%, transparent); }
 
 .lf-cartao {
   position: absolute;
@@ -222,11 +222,11 @@
   padding: var(--cb-esp-3);
   border-radius: var(--cb-raio-g);
   background: var(--cb-fosco-fundo);
-  border-color: rgba(233, 230, 255, 0.1);
+  border-color: var(--cb-linha);
 }
-.lf-no .lf-abrir[data-em-curso] { border-color: rgba(233, 230, 255, 0.1); }
+.lf-no .lf-abrir[data-em-curso] { border-color: var(--cb-linha); }
 .lf-no .lf-abrir:is([data-situacao='esperando'], [data-pedindo]) { background: var(--cb-aceso-fundo); border: var(--cb-aceso-borda); }
-.lf-no .lf-abrir:hover { border-color: rgba(233, 230, 255, 0.24); }
+.lf-no .lf-abrir:hover { border-color: color-mix(in srgb, var(--cb-vidro-tinta) 24%, transparent); }
 .lf-no .astro { --astro: 44px; flex: none; }
 .lf-icone {
   flex: none;
@@ -265,12 +265,12 @@
 @keyframes lf-anda { to { stroke-dashoffset: -28; } }
 @keyframes lf-pinga { to { transform: translateY(14px); } }
 @keyframes lf-halo {
-  0% { box-shadow: 0 0 0 0 rgba(255, 107, 122, 0.55); }
-  100% { box-shadow: 0 0 0 14px rgba(255, 107, 122, 0); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cb-esperando) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--cb-esperando) 0%, transparent); }
 }
 @keyframes lf-brilho {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 194, 77, 0.5), 0 0 24px rgba(255, 194, 77, 0.18); }
-  50% { box-shadow: 0 0 0 1px rgba(255, 194, 77, 0.8), 0 0 36px rgba(255, 194, 77, 0.32); }
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cb-rodando) 50%, transparent), 0 0 24px color-mix(in srgb, var(--cb-rodando) 18%, transparent); }
+  50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cb-rodando) 80%, transparent), 0 0 36px color-mix(in srgb, var(--cb-rodando) 32%, transparent); }
 }
 
 /* Celular (Cel-Familia): só a Árvore, título menor, o tamanho da família e o aviso na largura toda. */

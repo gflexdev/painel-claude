@@ -1,9 +1,9 @@
 /*
  * Casca do painel web (#47, quadro "Web · Quadros"): céu, menu de vidro com a gota, topo de vidro com os contadores
  * e o rodapé do menu com a conexão e a hora. Só tokens de tokens.css. As visões de dentro ainda são as de hoje.
- * Formas: menu inteiro (de 901 px para cima, como o quadro a 1440, 1100 e 1024) e trilho só com ícones
- * (body[data-trilho]: até 900 px, no Mapa e com o detalhe aberto; navegacao.js#menuNoTrilho). No celular (até 720 px)
- * a barra de baixo toma o lugar do menu: celular.css.
+ * Formas: menu inteiro e trilho só com ícones (body[data-trilho]). Quem escolhe é o dono, pelo botão no alto do
+ * menu (navegacao.js#menuNoTrilho, guardado por aparelho); o Mapa, o detalhe e a largura da janela não mexem nele.
+ * No celular (até 720 px) a barra de baixo toma o lugar do menu: celular.css.
  */
 
 html, body {
@@ -42,7 +42,7 @@ body { --menu-largura: 256px; }
   padding: var(--cb-esp-5) 0 var(--cb-esp-5) var(--cb-esp-3);
   border: 1px solid var(--cb-linha-forte);
   border-radius: 28px;
-  background: linear-gradient(170deg, rgba(233, 230, 255, 0.11), rgba(233, 230, 255, 0.03));
+  background: linear-gradient(170deg, color-mix(in srgb, var(--cb-vidro-tinta) 11%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 3%, transparent));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 30px 60px rgba(0, 0, 0, 0.35);
   backdrop-filter: var(--cb-vidro-desfoque);
   -webkit-backdrop-filter: var(--cb-vidro-desfoque);
@@ -73,9 +73,9 @@ body { --menu-largura: 256px; }
   background: transparent;
   color: var(--cb-tinta-apagada);
   cursor: pointer;
-  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+  transition: color var(--cb-rapido), background-color var(--cb-rapido), border-color var(--cb-rapido);
 }
-.menu-alternar:hover { color: var(--cb-tinta-forte); background: rgba(233, 230, 255, 0.06); border-color: var(--cb-linha-forte); }
+.menu-alternar:hover { color: var(--cb-tinta-forte); background: color-mix(in srgb, var(--cb-vidro-tinta) 6%, transparent); border-color: var(--cb-linha-forte); }
 .menu-alternar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .menu-alternar:active { transform: scale(0.94); }
 .menu-alternar-seta { transform-origin: 14px 12px; transition: transform 0.2s var(--cb-ease-saida); }
@@ -148,7 +148,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   height: 42px;
   margin: 0 14px 0 0;
   padding: 0 var(--cb-esp-3);
-  border: 1px solid rgba(233, 230, 255, 0.12);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 12%, transparent);
   background: color-mix(in srgb, var(--cb-ceu-fundo) 45%, transparent);
   transform: none;
 }
@@ -181,7 +181,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .fila[data-acesa] .fila-n { background: var(--cb-esperando); color: var(--cb-tinta-sobre-esperando); }
 /* Fila ligada (a visão mostra só ela): o vidro claro de item escolhido e o ponto aceso; tocar de novo desliga. */
 .menu .fila[aria-pressed='true'] {
-  background: rgba(233, 230, 255, 0.1);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 10%, transparent);
   box-shadow: inset 0 0 0 1px var(--cb-linha-forte);
   color: var(--cb-tinta-forte);
   font-weight: 600;
@@ -215,7 +215,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   flex: none;
   width: 36px;
   height: 36px;
-  border: 1px solid rgba(233, 230, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent);
   border-radius: var(--cb-esp-3);
   background: transparent;
   color: var(--cb-tinta-suave);
@@ -239,9 +239,9 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   justify-content: flex-start;
   gap: var(--cb-esp-3) 14px;
   padding: 18px 22px;
-  border: 1px solid rgba(233, 230, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent);
   border-radius: var(--cb-esp-6);
-  background: linear-gradient(170deg, rgba(233, 230, 255, 0.09), rgba(233, 230, 255, 0.025)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--cb-vidro-tinta) 9%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 2.5%, transparent)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   backdrop-filter: var(--cb-vidro-desfoque);
   -webkit-backdrop-filter: var(--cb-vidro-desfoque);
@@ -277,7 +277,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   border-color: color-mix(in srgb, var(--sit) 22%, transparent);
   background: color-mix(in srgb, var(--sit) 7%, transparent);
 }
-.counter[data-situacao='parada'], .counter[data-zero] { border-color: var(--cb-linha); background: rgba(233, 230, 255, 0.04); }
+.counter[data-situacao='parada'], .counter[data-zero] { border-color: var(--cb-linha); background: color-mix(in srgb, var(--cb-vidro-tinta) 4%, transparent); }
 .counter[data-zero] b { color: var(--cb-tinta-apagada); }
 @keyframes topo-halo {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
@@ -325,11 +325,11 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   font: 500 var(--cb-letra) / 1 var(--cb-fonte-texto);
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out);
+  transition: border-color var(--cb-rapido) var(--cb-ease-saida), background-color var(--cb-rapido) var(--cb-ease-saida);
 }
 .topo-fila[hidden] { display: none; }
 .topo-fila .fila-ponto { box-shadow: 0 0 8px var(--fila); }
-.topo-fila-x { color: var(--cb-tinta-suave); font-size: 0.85em; transition: color 0.15s; }
+.topo-fila-x { color: var(--cb-tinta-suave); font-size: 0.85em; transition: color var(--cb-rapido); }
 .topo-fila:hover { border-color: var(--fila); background: color-mix(in srgb, var(--fila) 20%, transparent); }
 .topo-fila:hover .topo-fila-x { color: var(--cb-tinta-forte); }
 .topo-fila:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
@@ -369,7 +369,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .topo-nova:active { transform: translateY(0); }
 .topo-nova:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-/* ---------- trilho: só os ícones (janela estreita, Mapa, detalhe aberto: body[data-trilho]) ---------- */
+/* ---------- trilho: só os ícones (o menu fechado pelo dono: body[data-trilho]) ---------- */
 /* A largura do menu mora no body: o Mapa e o detalhe também a leem (fecham do lado dele). */
 body[data-trilho] { --menu-largura: var(--cb-trilho-largura); }
 body[data-trilho] .menu { padding: var(--cb-esp-4) 0; gap: var(--cb-esp-5); align-items: stretch; }
@@ -437,7 +437,7 @@ body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
 /* ---------- celular (até 720 px): a barra de baixo no lugar do menu, em celular.css (#57) ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  /* A gota fica parada na visão aberta (navegacao.js#ondeFicaAGota); sem escorrer, o rastro nem aparece. */
+  /* A gota pula para a visão nova sem escorrer (menu.js); sem o escorrer, o rastro nem aparece. */
   .menu-rastro { display: none; }
   .counter[data-situacao='esperando']:not([data-zero]) { animation: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--sit) 35%, transparent); }
 }
