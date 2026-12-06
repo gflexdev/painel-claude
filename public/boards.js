@@ -4,7 +4,7 @@
 // ponteiro ou com foco, e sempre quando estão ligados.
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { el, pintarSituacao } from './format.js';
-import { corDoProjeto, totalDoQuadro } from './groups.js';
+import { totalDoQuadro } from './groups.js';
 
 const MAX_BARS = 10;
 
@@ -43,7 +43,7 @@ export function createBoard(key, { onToggle, onPin }) {
     section,
     body,
     /**
-     * @param {{ label, machine, items, sessions, contagens }} group de groupItems
+     * @param {{ label, machine, cor, items, sessions, contagens }} group de groupItems (cor: a do projeto, do servidor)
      * @param {{ collapsed: boolean, pinned: boolean, wide: boolean }} state
      */
     update(group, { collapsed, pinned, wide }) {
@@ -51,7 +51,7 @@ export function createBoard(key, { onToggle, onPin }) {
       section.toggleAttribute('data-wide', wide);
       section.toggleAttribute('data-waiting', group.sessions.some((s) => situacaoDe(s) === 'esperando'));
       section.toggleAttribute('data-pinned', pinned);
-      section.dataset.cor = String(corDoProjeto(group.label));
+      section.dataset.cor = String(group.cor ?? 1);
       section.setAttribute('aria-label', `Quadro ${group.label}${collapsed ? ', recolhido' : ''}`);
       head.setAttribute('aria-expanded', String(!collapsed));
       head.title = collapsed ? 'Mostrar as sessões' : 'Recolher o quadro';
