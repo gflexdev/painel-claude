@@ -151,7 +151,7 @@ export function tituloDaLista(maquina) {
 
 /** Verbo de cada limpeza (o botão e a confirmação dizem o mesmo). */
 const LIMPEZA = Object.freeze({
-  docker: { rotulo: 'Limpar o Docker', sai: 'de imagens e cache sem uso', fica: 'Os volumes ficam.' },
+  docker: { rotulo: 'Limpar o Docker', sai: 'de imagens e cache sem uso', fica: 'Os volumes, os containers e as imagens deles ficam.' },
   journal: { rotulo: 'Apagar os logs antigos', sai: 'de logs do sistema', fica: 'A última semana fica.' },
   npm: { rotulo: 'Limpar o cache do npm', sai: 'do cache do npm', fica: 'O que já está instalado fica; o npm baixa de novo o que precisar.' },
   apt: { rotulo: 'Limpar o cache do apt', sai: 'do cache do apt', fica: 'Os pacotes instalados ficam.' },

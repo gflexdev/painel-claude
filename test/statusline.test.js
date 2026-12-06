@@ -59,3 +59,11 @@ test('hooks/statusline.sh sem original mostra só o modelo', () => {
   });
   assert.equal(output.trim(), 'Sonnet 5.5');
 });
+
+test('a status line do painel de outra pasta (um worktree) não vira a "original" do dono', () => {
+  const deOutraPasta = { type: 'command', command: "'/outra/pasta/painel-claude/hooks/statusline.sh'", padding: 0 };
+  const { settings, original } = withPainelStatusLine({ statusLine: deOutraPasta }, SCRIPT);
+  assert.equal(original, undefined);
+  assert.equal(settings.statusLine.command, `'${SCRIPT}'`);
+  assert.equal(isPainelStatusLine('bash ~/.claude/scripts/statusline.sh'), false);
+});

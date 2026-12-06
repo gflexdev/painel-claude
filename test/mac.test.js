@@ -47,3 +47,12 @@ test('o hook do chat vai em SessionStart e Stop, com asyncRewake e timeout longo
   assert.ok(!after.hooks.PreToolUse.some((g) => g.hooks[0].command === CHAT_SCRIPT));
   assert.ok(!JSON.stringify(withoutPainelHooks(after)).includes(CHAT_SCRIPT));
 });
+
+test('hooks do painel instalados de outra pasta (um worktree) são trocados, não duplicados', () => {
+  const outraPasta = (script) => script.replace(/^.*\/hooks\//, '/outra/pasta/painel-claude/hooks/');
+  const antigo = withPainelHooks({ hooks: { Stop: [other] } });
+  const deOutraPasta = JSON.parse(JSON.stringify(antigo), (key, value) => (key === 'command' ? outraPasta(value) : value));
+  const reinstalado = withPainelHooks(deOutraPasta);
+  assert.deepEqual(reinstalado, antigo);
+  assert.deepEqual(withoutPainelHooks(deOutraPasta).hooks, { Stop: [other] });
+});

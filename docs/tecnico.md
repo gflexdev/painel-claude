@@ -49,7 +49,9 @@ O instalador acrescenta em `~/.claude/settings.json`:
   `~/.config/painel-claude/statusline-original.cmd`, e o `desinstalar.sh` devolve a configuração de antes.
 
 `/hook`, `/permission`, `/usage` e `/chat/wait` só aceitam pedidos do próprio Mac (127.0.0.1, sem cabeçalhos de
-proxy). O que chega pelo Túnel da Cloudflare é recusado, também na porta dele (`src/tunnel.js`).
+proxy) e que não venham de um navegador (sem `Origin` nem `Sec-Fetch-Site`, que o curl dos hooks nunca manda): uma
+página aberta no Mac também sai do 127.0.0.1 e não pode criar pedidos falsos nem ler as respostas. O que chega pelo
+Túnel da Cloudflare é recusado, também na porta dele (`src/tunnel.js`).
 
 ## Aprovar permissão, pergunta e plano
 

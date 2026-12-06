@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
-  countHumanTurns, extractMeta, extractSummary, isAllowedTranscript, modelLabel, parseLines,
+  countHumanTurns, extractMeta, extractSummary, humanTurnsOf, isAllowedTranscript, modelLabel, parseLines,
 } from '../src/transcript.js';
 import { describeTool } from '../src/tools.js';
 
@@ -48,6 +51,26 @@ test('modelLabel encurta ids de modelo', () => {
 test('countHumanTurns conta só os pedidos humanos', () => {
   const buf = Buffer.from('{"turnOrigin":"human"}\n{"turnOrigin":"tool"}\n{"type":"user","turnOrigin":"human"}\n');
   assert.equal(countHumanTurns(buf), 2);
+});
+
+test('humanTurnsOf lê só o que o transcript ganhou, sem contar em dobro nem perder linha pela metade', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'painel-turnos-')), 's.jsonl');
+  const humano = '{"turnOrigin":"human"}\n';
+  writeFileSync(file, `${humano}{"turnOrigin":"tool"}\n${humano}`);
+  assert.equal(await humanTurnsOf(file), 2);
+  // Prova de que o começo não é relido: estraga uma marca antiga (mesmo tamanho) e acrescenta um pedido.
+  writeFileSync(file, readFileSync(file, 'utf8').replace('human', 'humam'));
+  appendFileSync(file, humano);
+  assert.equal(await humanTurnsOf(file), 3);
+  // Linha ainda sendo escrita, cortada no meio da marca: só conta quando ficar inteira.
+  appendFileSync(file, '{"turnOri');
+  assert.equal(await humanTurnsOf(file), 3);
+  appendFileSync(file, 'gin":"human"}\n');
+  // Duas contas ao mesmo tempo não somam o mesmo trecho duas vezes.
+  assert.deepEqual(await Promise.all([humanTurnsOf(file), humanTurnsOf(file)]), [4, 4]);
+  // Arquivo que encolheu (trocado por outro): conta de novo do zero.
+  writeFileSync(file, humano);
+  assert.equal(await humanTurnsOf(file), 1);
 });
 
 test('extractSummary traz último pedido, última resposta e ferramentas', () => {
