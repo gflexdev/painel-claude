@@ -1,15 +1,18 @@
 // As Filas no menu de vidro (quadro "Web · Quadros"): um ponto na cor da fila, o nome e quantas Sessões há nela.
 // Camada fina de DOM sobre filas.js: tocar numa fila de filtro liga ou desliga (aria-pressed); Arquivadas abre a lista.
-import { FILAS, filaDepoisDoToque } from './filas.js';
+// Com uma Fila ligada, o chip do topo ("Só vigiadas ✕") diz o que a visão mostra e tocar nele tira a Fila.
+import { FILAS, chipDaFila, filaDepoisDoToque } from './filas.js';
 import { el } from './format.js';
 
 /**
- * @param {{ lista: HTMLElement, aoMudar: (fila: string | null) => void, aoArquivadas: () => void }} opcoes
- *   lista: o <ul> das filas; aoMudar: a fila ligada mudou; aoArquivadas: abrir a janela das arquivadas.
+ * @param {{ lista: HTMLElement, chip: HTMLButtonElement, inicial?: string | null,
+ *   aoMudar: (fila: string | null) => void, aoArquivadas: () => void }} opcoes
+ *   lista: o <ul> das filas; chip: o botão do topo; inicial: a Fila do endereço (?fila=); aoMudar: a fila ligada
+ *   mudou (por toque no menu ou no chip); aoArquivadas: abrir a janela das arquivadas.
  * @returns {{ atual(): string | null, atualizar(contagens: Record<string, number>): void }}
  */
-export function createFilas({ lista, aoMudar, aoArquivadas }) {
-  let atual = null;
+export function createFilas({ lista, chip, inicial = null, aoMudar, aoArquivadas }) {
+  let atual = inicial;
 
   const itens = new Map(FILAS.map((fila) => {
     const botao = el('button', 'menu-item fila');
@@ -24,9 +27,7 @@ export function createFilas({ lista, aoMudar, aoArquivadas }) {
     botao.append(ponto, nome, numero);
     botao.addEventListener('click', () => {
       if (fila.tipo !== 'filtro') return aoArquivadas();
-      atual = filaDepoisDoToque(atual, fila.id);
-      marcar();
-      return aoMudar(atual);
+      return ligar(filaDepoisDoToque(atual, fila.id));
     });
     const item = document.createElement('li');
     item.append(botao);
@@ -34,11 +35,34 @@ export function createFilas({ lista, aoMudar, aoArquivadas }) {
     return [fila.id, { botao, numero, fila }];
   }));
 
+  const chipTexto = chip.querySelector('.topo-fila-texto');
+  chip.addEventListener('click', () => {
+    // O chip some com o toque: o foco vai para a Fila no menu, quando ela está à vista (no Mapa e com o detalhe
+    // aberto as Filas saem do menu).
+    const doMenu = itens.get(atual)?.botao;
+    ligar(null);
+    if (doMenu?.offsetParent) doMenu.focus();
+  });
+
+  function ligar(fila) {
+    atual = fila;
+    marcar();
+    aoMudar(atual);
+  }
+
   function marcar() {
     itens.forEach(({ botao, fila }) => {
       if (fila.tipo === 'filtro') botao.setAttribute('aria-pressed', String(atual === fila.id));
     });
+    const doChip = chipDaFila(atual);
+    chip.hidden = !doChip;
+    if (!doChip) return;
+    chip.dataset.fila = atual;
+    chipTexto.textContent = doChip.texto;
+    chip.title = 'Mostrar todas as sessões';
+    chip.setAttribute('aria-label', doChip.rotulo);
   }
+  marcar();
 
   return {
     atual: () => atual,

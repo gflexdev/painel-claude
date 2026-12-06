@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FILAS, contarFilas, filaDepoisDoToque, naFila, vazioDaFila } from '../public/filas.js';
+import { FILAS, chipDaFila, contarFilas, enderecoComFila, filaDepoisDoToque, filaDoEndereco, naFila, vazioDaFila } from '../public/filas.js';
 
 const s = (id, extra = {}) => ({ id, name: id, status: 'working', unseen: false, ...extra });
 const SESSOES = [
@@ -46,4 +46,34 @@ test('vazioDaFila: os textos do quadro Textos; sem fila, null', () => {
   assert.equal(vazioDaFila('vigiadas').texto, 'Vigie uma para ser avisado quando ela terminar.');
   assert.equal(vazioDaFila('agendadas').acao, null);
   assert.equal(vazioDaFila(null), null);
+});
+
+test('filaDoEndereco: lê ?fila= das três Filas que filtram; desconhecida, Arquivadas ou sem ?fila = sem filtro', () => {
+  assert.equal(filaDoEndereco('?fila=vigiadas'), 'vigiadas');
+  assert.equal(filaDoEndereco('?t=abc&fila=esperando'), 'esperando');
+  assert.equal(filaDoEndereco('fila=agendadas'), 'agendadas');
+  assert.equal(filaDoEndereco('?fila=arquivadas'), null);
+  assert.equal(filaDoEndereco('?fila=qualquer'), null);
+  assert.equal(filaDoEndereco('?fila='), null);
+  assert.equal(filaDoEndereco(''), null);
+  assert.equal(filaDoEndereco(undefined), null);
+});
+
+test('enderecoComFila: põe ou tira o ?fila= e guarda os outros parâmetros', () => {
+  assert.equal(enderecoComFila('', 'vigiadas'), '?fila=vigiadas');
+  assert.equal(enderecoComFila('?fila=vigiadas', 'agendadas'), '?fila=agendadas');
+  assert.equal(enderecoComFila('?fila=vigiadas', null), '');
+  assert.equal(enderecoComFila('?x=1&fila=vigiadas', null), '?x=1');
+  assert.equal(enderecoComFila('?x=1', 'esperando'), '?x=1&fila=esperando');
+  assert.equal(enderecoComFila('?fila=qualquer', 'arquivadas'), '');
+  assert.equal(enderecoComFila(undefined, null), '');
+});
+
+test('chipDaFila: o chip do topo diz a Fila ligada ("Só vigiadas") e que tocar mostra todas; sem filtro, nenhum', () => {
+  assert.deepEqual(chipDaFila('vigiadas'), { texto: 'Só vigiadas', rotulo: 'Só vigiadas. Tocar mostra todas as sessões' });
+  assert.equal(chipDaFila('esperando').texto, 'Só esperando você');
+  assert.equal(chipDaFila('agendadas').texto, 'Só agendadas');
+  assert.equal(chipDaFila('arquivadas'), null);
+  assert.equal(chipDaFila('qualquer'), null);
+  assert.equal(chipDaFila(null), null);
 });
