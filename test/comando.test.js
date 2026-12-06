@@ -108,6 +108,11 @@ test('montagem: as ações seguem a Sessão escolhida; sem "abrir sessões" não
   ]);
 });
 
+test('montagem: alvo que saiu da lista não cede as ações para outra Sessão (⌘↵ não aprova quem você não viu)', () => {
+  const { grupos } = itensDoComando({ sessoes: QUADRO, busca: '', features: {}, visaoAtual: 'mapa', alvoId: 'sumiu' });
+  assert.equal(grupos.some((g) => g.id === 'acoes'), false);
+});
+
 test('montagem: busca que é nome de visão filtra o "Ir para"; busca sem nada achado avisa e deixa o "Ir para" inteiro', () => {
   const mapa = itensDoComando({ sessoes: QUADRO, busca: 'mapa', features: { launch: true }, visaoAtual: 'quadros' });
   assert.deepEqual(leitura(mapa.grupos), [['Ir para', ['Mapa']]]);

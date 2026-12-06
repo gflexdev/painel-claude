@@ -26,5 +26,10 @@ std::string clockText(int64_t epochMs, int tzOffsetMin);
 std::string weekdayClock(int64_t epochMs, int tzOffsetMin);
 /** Tira quebras de linha (para linhas únicas). */
 std::string oneLine(const std::string& text);
+/**
+ * Até `maxBytes`: o começo, " … " e o fim (o fim de um comando também roda quando você aprova). Corta só entre
+ * letras UTF-8.
+ */
+std::string headTail(const std::string& text, size_t maxBytes);
 
 }  // namespace painel

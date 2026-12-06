@@ -77,7 +77,8 @@ terminou, cheio em erro e parada). Cor, pose, anel e ordem de urgência vêm de 
    Preencha:
    - `PAINEL_WIFI_SSID` e `PAINEL_WIFI_PASS`: rede de **2,4 GHz**.
    - `PAINEL_HOST`: IP do Mac na rede local (melhor reservar esse IP no roteador). Também funciona o nome mDNS,
-     como `MacBook-de-Fulano.local`. Tailscale não serve: a placa não roda Tailscale.
+     como `MacBook-de-Fulano.local`. Tailscale não serve: a placa não roda Tailscale. Só vale sem o `acesso.h` do
+     passo 3 e com o painel aberto para a rede local (`"host": "0.0.0.0"` no `config.json`, desligado por padrão).
    - `PAINEL_TOKEN`: o campo `token` de `~/.config/painel-claude/config.json`.
 
    Sem `secrets.h` o build compila com os valores de exemplo (sai um aviso) e a placa não conecta.
@@ -117,8 +118,9 @@ terminou, cheio em erro e parada). Cor, pose, anel e ordem de urgência vêm de 
    `[wifi] conectado: 192.168.x.x` e, sem erros de `[sse]`, a grade com as sessões. Gravado na placa em 04/12/2026:
    imagem, cores e toque no lugar, Wi-Fi e SSE estáveis (190 KB de heap interno livres com as telas montadas).
    Os valores de `pins.h` e do init do ST7701 serviram sem ajuste.
-4. O Mac precisa aceitar conexões de fora na porta 7777. O servidor já ouve em `0.0.0.0`. Se o firewall do macOS
-   perguntar sobre o `node`, permita.
+4. Pela LAN (sem o `acesso.h`), o Mac precisa aceitar conexões de fora na porta 7777: ponha `"host": "0.0.0.0"` no
+   `config.json` (o padrão é `127.0.0.1`) e reinicie o painel. Se o firewall do macOS perguntar sobre o `node`,
+   permita. Pelo túnel, nada disso é preciso.
 
 ### Se algo vier estranho na primeira vez
 

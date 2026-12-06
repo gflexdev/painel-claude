@@ -370,6 +370,8 @@ export function createDetail({
       chatBox.reset();
       actions.reset();
       delete dialog.dataset.escrevendo;
+      // O pedido da Sessão anterior sai já: até o GET responder, Permitir não pode aprovar o dela.
+      fillRequest(null);
     }
     openId = id;
     if (session) {

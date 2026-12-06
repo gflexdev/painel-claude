@@ -15,6 +15,8 @@ constexpr int64_t kContextWindow = 200000;
 constexpr int64_t kLongContextWindow = 1000000;  // modelos [1m]
 constexpr int kPad = 20;
 constexpr int kInnerW = kSize - 2 * kPad;
+/** O que cabe nas 6 linhas do pedido (~49 letras cada, com folga para a quebra entre palavras). */
+constexpr size_t kPreviewBytes = 220;
 /** O astro médio do detalhe: o Clawd de 3 px por célula com o anel de contexto em volta. */
 constexpr int kAstro = 96;
 constexpr int kClawdUnit = 3;
@@ -411,7 +413,8 @@ void SessionView::renderAsk(const Session& s) {
   lv_obj_set_style_text_color(reqTitle_, hex(kind == "question" ? color::kQuestion : softColor(statusColor(s))), 0);
   std::string preview = "carregando o pedido…";
   if (req) {
-    if (!req->preview.empty()) preview = req->preview;
+    // O cartão mostra 6 linhas de ~49 letras: o comando vira uma linha com o começo e o fim (o plano é só texto).
+    if (!req->preview.empty()) preview = kind == "plan" ? req->preview : headTail(oneLine(req->preview), kPreviewBytes);
     else if (!req->questions.empty()) preview = req->questions.front().question;
   }
   setText(preview_, preview);

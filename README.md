@@ -167,10 +167,13 @@ dados (token e histórico).
 
 Há dois jeitos.
 
-**Na mesma rede Wi-Fi do Mac (mais simples)**
+**Na mesma rede Wi-Fi do Mac (desligado por padrão)**
 
-1. No fim da instalação, o instalador lista links como `http://192.168.x.x:7777/?t=…` (rede local).
-2. Abra esse link no navegador do celular. O token fica salvo no aparelho.
+O painel ouve só o próprio Mac (`127.0.0.1`). Pela rede local, o token vai sem TLS e o pedido não passa pelo
+Access, então qualquer aparelho dessa rede com o token aprova comandos no Mac. Se mesmo assim quiser:
+
+1. Ponha `"host": "0.0.0.0"` em `~/.config/painel-claude/config.json` e rode o instalador de novo.
+2. No fim, ele lista links como `http://192.168.x.x:7777/?t=…` (rede local). Abra no navegador do celular.
 3. Funciona como página, mas só na mesma rede. Para instalar como app, use o jeito abaixo.
 
 **De qualquer lugar, como app, pelo túnel da Cloudflare (recomendado)**

@@ -108,4 +108,16 @@ std::string oneLine(const std::string& text) {
   return out;
 }
 
+std::string headTail(const std::string& text, size_t maxBytes) {
+  if (text.size() <= maxBytes) return text;
+  static const std::string kMeio = " \xE2\x80\xA6 ";  // " … "
+  const size_t half = maxBytes > kMeio.size() ? (maxBytes - kMeio.size()) / 2 : 0;
+  const auto continuation = [&](size_t i) { return i < text.size() && (static_cast<unsigned char>(text[i]) & 0xC0) == 0x80; };
+  size_t head = half;
+  while (head > 0 && continuation(head)) --head;
+  size_t tail = text.size() - half;
+  while (continuation(tail)) ++tail;
+  return text.substr(0, head) + kMeio + text.substr(tail);
+}
+
 }  // namespace painel

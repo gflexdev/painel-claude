@@ -76,10 +76,14 @@ if (process.argv.includes('--sem-servico')) {
 }
 
 out();
-out('Abra no tablet (uma vez; depois ele lembra o token):');
-reachableAddresses().forEach(({ address, kind }) => {
-  out(`  ${kind.padEnd(10)} http://${address}:${config.port}/?t=${config.token}`);
-});
+out('Abra no navegador do Mac (uma vez; depois ele lembra o token):');
+out(`  http://127.0.0.1:${config.port}/?t=${config.token}`);
+// A rede local só vale se o dono abriu o painel para ela no config.json (sem o Access e sem TLS).
+if (config.host !== '127.0.0.1') {
+  reachableAddresses().forEach(({ address, kind }) => {
+    out(`  ${kind.padEnd(10)} http://${address}:${config.port}/?t=${config.token}`);
+  });
+}
 out();
 out('Sessões já abertas aparecem em até 1 min (pelo `claude agents`) ou no próximo evento delas.');
 out('Mensagens, abrir e fechar sessões pelo painel ficam desligados: ligue em Ajustes (⚙), no painel aberto no Mac.');
