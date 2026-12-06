@@ -467,7 +467,7 @@ fixados, as famílias abertas, o nível do mapa e a largura do painel lateral.
 - `public/groups.js` (puro): quadros por projeto e máquina, contadores, largura (`spanOf`: o mínimo de linhas e,
   com elas, a menor largura) e fixados primeiro (`pinnedFirst`). `visibleSessions` tira as arquivadas e, se
   pedido, as agendadas, menos quem espera você.
-- `public/orbit.js` (puro): a árvore projeto → sessão → filhas e as posições em leque; `public/orbit-view.js`
+- `public/orbit.js` (puro): a árvore projeto → sessão → filhas e os textos; `public/ilhas.js` (puro): as ilhas por projeto em volta do núcleo (níveis Projetos, Sessões, Subagentes); `public/orbit-view.js`
   desenha, com o robô no núcleo. Sem animação com `prefers-reduced-motion`.
 - `public/sheet-resize.js`: largura do painel lateral (arrastar, setas, dois cliques).
 

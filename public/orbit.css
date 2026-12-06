@@ -30,6 +30,21 @@
 /* O mundo: tudo aqui dentro usa px do mapa, com o centro em (0, 0); zoom e arrasto são um transform só. */
 .orbit-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
 
+/* Ilhas: uma por projeto, a elipse tracejada com uma névoa por dentro, na cor da Situação mais urgente dele.
+   O tamanho e o lugar vêm do orbit-view.js (ilhas.js); só o lugar desliza, junto com as Sessões. */
+.orbit-ilhas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.orbit-ilha {
+  --sit: var(--cb-encerrada);
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border: 1px dashed color-mix(in srgb, var(--sit) 20%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--sit) 8%, transparent), transparent);
+  transition: transform 600ms var(--cb-ease-saida);
+}
+
 /* Órbitas: duas elipses finas quase sumindo no céu, a de dentro contínua e a dos projetos pontilhada. */
 .orbit-orbitas ellipse { fill: none; stroke: var(--cb-mapa-orbita-fora); stroke-width: 1; stroke-dasharray: 2 6; }
 .orbit-orbitas ellipse:first-child { stroke: var(--cb-mapa-orbita-dentro); stroke-dasharray: none; }
@@ -146,7 +161,7 @@
 .orb:focus-visible .orb-disc { outline: 2px solid var(--cb-link); outline-offset: 6px; border-radius: 50%; }
 .orb[data-selected] .orb-disc { outline: 2px solid var(--cb-tinta); outline-offset: 6px; border-radius: 50%; }
 
-/* Subagente (só em "Filhas e subagentes"): um losango de vidro na cor dos Subagentes da Linha da família. */
+/* Subagente (só no nível Subagentes): um losango de vidro na cor dos Subagentes da Linha da família. */
 .orb[data-kind='subagente'] { --sit: var(--cb-erro); --sit-texto: var(--cb-erro-texto); translate: -50% -11px; }
 .orb[data-kind='subagente'] .orb-face {
   width: 22px;
@@ -289,12 +304,11 @@
   .orbit-tools { bottom: var(--cb-esp-2); max-width: calc(100% - 16px); padding: var(--cb-esp-1); }
   .orbit-tools-label, .orbit-tools-sep { display: none; }
   .orbit-btn { min-width: 36px; height: 36px; padding: 0 10px; font-size: var(--cb-letra); }
-  .orbit-btn-mais { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .mapa-pedido { width: 220px; }
 }
 /* Movimento reduzido: o núcleo fica num quadro parado (nucleo-view.js), sem respirar; os fios não correm e as
    estrelas não cintilam. */
 @media (prefers-reduced-motion: reduce) {
-  .orb { transition: none; }
+  .orb, .orbit-ilha { transition: none; }
   .nucleo-canvas, .orbit-links path, .orbit-estrela { animation: none !important; }
 }

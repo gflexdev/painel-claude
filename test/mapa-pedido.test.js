@@ -17,6 +17,13 @@ test('cartão de pedido: não sai do palco (vai para a esquerda na borda e desce
   assert.equal(noAlto.top, 12);
 });
 
+test('cartão de pedido: fica fora do trilho à esquerda e das pílulas no alto, as folgas do palco', () => {
+  const palco = { ...PALCO, esquerda: 108, cima: 72 };
+  const lugar = lugarDoCartao({ x: 130, y: 60, raio: 29 }, CARTAO, palco, [caixa(180, 0, 300, 400)]);
+  assert.ok(lugar.left >= 108 + 12, `cartão em x ${lugar.left}, sob o trilho`);
+  assert.ok(lugar.top >= 72 + 12, `cartão em y ${lugar.top}, sob as pílulas`);
+});
+
 test('cartão de pedido: evita cobrir outro círculo ou pílula, e fica no lugar que menos cobre', () => {
   const pilulaADireita = caixa(460, 200, 120, 50);
   const lugar = lugarDoCartao({ x: 400, y: 300, raio: 29 }, CARTAO, PALCO, [pilulaADireita]);

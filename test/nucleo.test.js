@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CELULA_DO_NUCLEO, MAX_PONTOS, brilhoDoPonto, deveAnimar, pontosDoNucleo, resumoDoNucleo } from '../public/nucleo.js';
 import { OLHOS, PECAS } from '../public/clawd-estrelas.js';
-import { CORE_RADIUS, buildTree, radialLayout } from '../public/orbit.js';
+import { mapaEmIlhas } from '../public/ilhas.js';
+import { CORE_RADIUS, buildTree } from '../public/orbit.js';
 
 const s = (id, status = 'idle', extra = {}) => ({ id, name: id, project: 'p', status, machine: '', unseen: false, ...extra });
 const muitas = (n, status = 'working') => Array.from({ length: n }, (_, i) => s(`s${i}`, status));
@@ -45,8 +46,8 @@ test('núcleo: pedido em aberto conta como esperando você, mesmo com o status a
 test('núcleo: cabe no raio do núcleo do Mapa, e os projetos ficam do lado de fora com folga para a pílula', () => {
   const longe = Math.max(...pontosDoNucleo(muitas(9)).map(({ x, y }) => Math.hypot(x, y)));
   assert.ok(longe <= CORE_RADIUS, `ponto a ${Math.round(longe)} px do centro, núcleo de ${CORE_RADIUS}`);
-  const { nodes } = radialLayout(buildTree([s('a'), { ...s('b'), project: 'q' }, { ...s('c'), project: 'r' }]));
-  nodes.filter((n) => n.depth === 1).forEach((n) => assert.ok(n.r >= CORE_RADIUS + 60, `projeto a ${Math.round(n.r)} px`));
+  const { itens } = mapaEmIlhas(buildTree([s('a'), { ...s('b'), project: 'q' }, { ...s('c'), project: 'r' }]));
+  itens.forEach((n) => assert.ok(Math.hypot(n.x, n.y) >= CORE_RADIUS + 60, `${n.node.label} a ${Math.round(Math.hypot(n.x, n.y))} px`));
 });
 
 test('núcleo: a poeira desenha o Clawd (corpo, braços e pernas), com os olhos vazados, no meio do mapa', () => {
