@@ -1,6 +1,6 @@
 // Quadros por projeto (proposta 4): agrupa os itens da grade (sessões soltas e famílias) por projeto e máquina,
-// conta as Situações de cada quadro, escolhe a cor do projeto e põe os fixados primeiro. Puro, para os testes e
-// para outras telas usarem.
+// conta as Situações de cada quadro e põe os fixados primeiro. A cor do projeto vem do servidor (#76). Puro, para
+// os testes e para outras telas usarem.
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe } from './aparencia.js';
 
 const NO_PROJECT = 'sem projeto';
@@ -40,29 +40,24 @@ export function totalDoQuadro({ familias = 0, sessoes = 0 }) {
   return familias ? `${contar(familias, 'família', 'famílias')}, ${total}` : total;
 }
 
-/** Quantas cores de projeto há em tokens.css (--cb-projeto-1 a 6). */
-export const CORES_DE_PROJETO = 6;
-
-/**
- * A cor do ponto do quadro (1 a 6): a mesma para o mesmo projeto em toda Tela e em todo aparelho, pelo nome.
- * @param {string} nome o projeto
- */
-export function corDoProjeto(nome) {
-  let soma = 0;
-  for (const letra of String(nome ?? '')) soma = (soma * 31 + letra.codePointAt(0)) % 9973;
-  return (soma % CORES_DE_PROJETO) + 1;
-}
-
 /**
  * Itens da grade (já na ordem de urgência) → quadros por projeto e máquina. Cada item leva `session` (a principal,
- * que decide o projeto) e `sessions` (todas as dele, para a conta). O quadro fica na posição do item mais urgente.
+ * que decide o projeto) e `sessions` (todas as dele, para a conta). O quadro fica na posição do item mais urgente e
+ * leva `cor`, a do projeto (1 a 6), que o servidor dá e põe em cada Sessão (`corDoProjeto`).
  */
 export function groupItems(items) {
   const groups = new Map();
   items.forEach((item) => {
     const key = groupKeyOf(item.session);
     const group = groups.get(key)
-      ?? { key, label: item.session.project || NO_PROJECT, machine: item.session.machine ?? '', items: [], sessions: [] };
+      ?? {
+        key,
+        label: item.session.project || NO_PROJECT,
+        machine: item.session.machine ?? '',
+        cor: item.session.corDoProjeto,
+        items: [],
+        sessions: [],
+      };
     groups.set(key, { ...group, items: [...group.items, item], sessions: [...group.sessions, ...item.sessions] });
   });
   return [...groups.values()].map((group) => ({ ...group, contagens: contagensDoQuadro(group.sessions) }));
