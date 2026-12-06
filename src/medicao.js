@@ -5,7 +5,7 @@ export const CAMPOS = Object.freeze(['custo', 'entrada', 'cacheLido', 'cacheGrav
 
 const numero = (valor) => (Number.isFinite(valor) ? valor : 0);
 // Sem isso, 0,35 − 0,3 vira 0,04999999999999999.
-const arredondar = (valor) => Math.round(valor * 1e6) / 1e6;
+export const arredondar = (valor) => Math.round(valor * 1e6) / 1e6;
 const zerado = () => Object.fromEntries(CAMPOS.map((campo) => [campo, 0]));
 
 /** Um item do `modelUsage` → os campos do banco. */

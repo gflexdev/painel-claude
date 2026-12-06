@@ -3,7 +3,7 @@
 // turno. A conversa não vem para cá: o transcript do Claude Code é a fonte. Arquivo em DATA_DIR/painel.db, modo 600.
 import { chmodSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { CAMPOS, diferenca } from './medicao.js';
+import { CAMPOS, arredondar, diferenca } from './medicao.js';
 
 /** Campo da medição → coluna do acumulado. A coluna do turno é a mesma com `_turno`. */
 const COLUNA = Object.freeze({ custo: 'custo_api_usd', entrada: 'entrada', cacheLido: 'cache_lido', cacheGravado: 'cache_gravado', saida: 'saida' });
@@ -111,7 +111,8 @@ export function createBanco({ arquivo }) {
       const ultimo = db.prepare(`SELECT duracao_ms AS duracaoMs, ${selecionar('_turno')} FROM turno WHERE sessao_id = ? ORDER BY id DESC LIMIT 1`).get(sessaoId);
       const modelos = db.prepare(`SELECT m.modelo AS modelo, ${somar('m.')} FROM turno_modelo m JOIN turno t ON t.id = m.turno_id
         WHERE t.sessao_id = ? GROUP BY m.modelo ORDER BY m.modelo`).all(sessaoId);
-      return { turnos: total.turnos, total: soMedicao(total), ultimo: plano(ultimo), modelos: modelos.map(plano) };
+      const semRuido = (linha) => ({ ...linha, custo: arredondar(linha.custo) });
+      return { turnos: total.turnos, total: semRuido(soMedicao(total)), ultimo: plano(ultimo), modelos: modelos.map((m) => semRuido(plano(m))) };
     },
     fechar: () => db.close(),
   };

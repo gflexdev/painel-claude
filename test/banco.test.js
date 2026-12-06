@@ -1,7 +1,7 @@
 // test/banco.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createBanco } from '../src/banco.js';
@@ -66,7 +66,8 @@ test('uso por modelo em linhas próprias, com a diferença de cada modelo', () =
 });
 
 test('o arquivo sobrevive ao reinício (modo 600) e a base do resume é o último acumulado gravado', () => {
-  const arquivo = join(mkdtempSync(join(tmpdir(), 'painel-banco-')), 'painel.db');
+  const pasta = mkdtempSync(join(tmpdir(), 'painel-banco-'));
+  const arquivo = join(pasta, 'painel.db');
   const primeiro = novo(arquivo);
   turno(primeiro, retrato(0.4, 100, 10));
   primeiro.fechar();
@@ -75,4 +76,14 @@ test('o arquivo sobrevive ao reinício (modo 600) e a base do resume é o últim
   assert.equal(depois.medicao('s1').total.entrada, 180);
   assert.equal(statSync(arquivo).mode & 0o777, 0o600);
   depois.fechar();
+  rmSync(pasta, { recursive: true, force: true });
+});
+
+test('a soma dos custos dos turnos não carrega ruído de ponto flutuante', () => {
+  const banco = novo();
+  turno(banco, retrato(0.1, 10, 1, { opus: medida(0.1, 10, 1) }));
+  turno(banco, retrato(0.3, 30, 3, { opus: medida(0.3, 30, 3) }));
+  const { total, modelos } = banco.medicao('s1');
+  assert.equal(total.custo, 0.3);
+  assert.equal(modelos[0].custo, 0.3);
 });
