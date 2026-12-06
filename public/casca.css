@@ -94,8 +94,9 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .menu-secao { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
 .menu-rotulo { padding: 0 14px 6px; font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
 
-/* As visões. A gota (e o rastro dela, fundidos pelo filtro goo) marca a visão aberta e escorre até a nova. */
-.menu-visoes { position: relative; }
+/* As visões. A gota (e o rastro dela, fundidos pelo filtro goo) marca a visão aberta e escorre até a nova.
+   Ela fica dentro do menu, com a mesma folga da busca, das Filas e do uso, sem encostar na borda. */
+.menu-visoes { position: relative; margin-right: 14px; }
 .menu-lista { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: 0; padding: 0; list-style: none; }
 .menu-item {
   position: relative;
@@ -106,7 +107,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   height: 44px;
   padding: 0 14px;
   border: 0;
-  border-radius: var(--cb-raio-m) 0 0 var(--cb-raio-m);
+  border-radius: var(--cb-raio-m);
   background: transparent;
   color: var(--cb-tinta-suave);
   font: 400 var(--cb-letra-nome) / 1 var(--cb-fonte-texto);
@@ -128,7 +129,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   top: 0;
   width: var(--gota-w, 0);
   height: var(--gota-h, 0);
-  border-radius: var(--cb-raio-m) 0 0 var(--cb-raio-m);
+  border-radius: var(--cb-raio-m);
   background: linear-gradient(90deg, color-mix(in srgb, var(--cb-tinta) 92%, transparent), color-mix(in srgb, var(--cb-tinta) 75%, transparent));
   transform: translate(var(--gota-x, 0), var(--gota-y, 0));
 }
@@ -379,10 +380,11 @@ body[data-trilho] .menu-nome, body[data-trilho] .menu-rotulo, body[data-trilho] 
 }
 body[data-trilho] .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; }
 /* Como no quadro Web-Mapa: cada visão é um quadrado de 48 × 44 no meio do trilho, e a gota vira o quadrado claro
-   da visão aberta. O rastro (que estica a gota até a borda no menu inteiro) sai. */
+   da visão aberta. O rastro (que estica a gota na troca de visão) sai. */
 body[data-trilho] .menu-item { justify-content: center; width: 48px; height: 44px; margin: 0 auto; padding: 0; border-radius: 14px; }
 body[data-trilho] .menu-gota { border-radius: 14px; background: var(--cb-tinta); }
 body[data-trilho] .menu-rastro { display: none; }
+body[data-trilho] .menu-visoes { margin-right: 0; }
 /* Sem o rastro não há o que fundir: sem o filtro goo, a gota fica com a borda nítida do quadro. */
 body[data-trilho] .menu-liquido { filter: none; }
 /* O cartão de uso (janela estreita) no meio do trilho, não encostado na esquerda. */
