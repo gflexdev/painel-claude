@@ -84,3 +84,15 @@ test('só segundo plano: a palavra é "em segundo plano" nos Quadros, na Agora e
   assert.equal(linhaDaSessao(fundo), 'Em segundo plano');
   assert.equal(palavraDaLinha({ ...fundo, segundoPlano: false }), 'Rodando comando');
 });
+
+test('sessão do motor: Encerrar pergunta e responde com encerrar; Interromper diz que ela segue aberta', () => {
+  assert.deepEqual(CONFIRMAR.encerrar('Deploy do site'), {
+    titulo: 'Encerrar Deploy do site?',
+    texto: 'O processo dela para; a conversa e a medição ficam guardadas.',
+    manter: 'Manter aberta',
+    botao: 'Encerrar sessão',
+  });
+  assert.equal(textoFeito('close', { name: 'x', motor: true }), 'Sessão encerrada. A conversa fica guardada.');
+  assert.equal(textoFeito('close', { name: 'x' }), 'Sessão fechada. A conversa fica no histórico.');
+  assert.equal(textoFeito('interrupt', { name: 'x', motor: true }), 'Turno interrompido. A sessão continua aberta.');
+});

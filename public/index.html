@@ -179,9 +179,21 @@
         <p id="req-feedback" class="req-feedback" role="status"></p>
       </section>
 
+      <!-- Sessão do motor: a conversa inteira (pedidos, respostas e passos recolhidos). O resumo de baixo some. -->
+      <section id="motor-conversa" class="motor-conversa" aria-label="Conversa" hidden>
+        <p id="motor-desligada" class="motor-aviso" hidden>Desligada: o processo desta sessão parou (o painel reiniciou ou o claude caiu). A conversa está guardada; mande uma mensagem para continuar de onde parou. O turno que estava rodando não volta.</p>
+        <ol id="motor-lista" class="motor-lista"></ol>
+      </section>
+      <section id="motor-demanda" class="detail-block motor-demanda" aria-labelledby="motor-demanda-titulo" hidden>
+        <h3 id="motor-demanda-titulo" class="detalhe-rotulo">Demanda</h3>
+        <p id="motor-demanda-nome" class="motor-demanda-nome"></p>
+        <p id="motor-demanda-modo" class="detail-meta"></p>
+        <p id="motor-medicao" class="detail-meta"></p>
+        <p id="motor-medicao-turno" class="detail-meta"></p>
+      </section>
       <!-- A conversa: o seu último pedido (à direita), os passos que ela deu e a última resposta (à esquerda).
            No painel os rótulos são só para leitor de tela; na folha do pedido aparecem (Cel-Pedido). -->
-      <section class="detalhe-conversa" aria-label="Conversa">
+      <section id="detail-resumo" class="detalhe-conversa" aria-label="Conversa">
         <div class="detail-block detalhe-pedido">
           <h3 id="detail-prompt-title" class="detalhe-rotulo">Último pedido seu</h3>
           <p id="detail-prompt" class="prompt"></p>
@@ -217,6 +229,7 @@
           <button id="act-archive" class="act-btn" type="button">Arquivar</button>
           <!-- Folha do pedido (Cel-Pedido): a mensagem fica guardada até tocar aqui. -->
           <button id="act-message" class="act-btn" type="button" aria-controls="detail-chat" hidden>Mensagem</button>
+          <button id="act-interrupt" class="act-btn" type="button" hidden>Interromper</button>
           <button id="act-close" class="act-btn danger" type="button" hidden>Fechar sessão</button>
           <button id="act-remove" class="act-btn danger" type="button" hidden>Apagar sessão</button>
         </div>

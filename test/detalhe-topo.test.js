@@ -163,3 +163,7 @@ test('na folha do celular o aviso de "também aberto no Mac" é o curto do quadr
   assert.equal(PEDIDOS.question.macNaFolha, 'A pergunta também está aberta no Mac.');
   assert.ok(Object.values(PEDIDOS).every((p) => p.macNaFolha && p.mac));
 });
+
+test('sessão Desligada diz Desligada na linha da situação', () => {
+  assert.match(linhaDaSituacao({ status: 'idle', desligada: true, since: AGORA - 120_000 }, AGORA), /^Desligada há 2 min$/);
+});

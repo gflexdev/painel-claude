@@ -38,7 +38,8 @@ export function eventosDaMensagem(msg) {
 /** Mensagem do stream → itens da conversa: respostas do Claude, passos (ferramentas) e a falha do turno. */
 export function itensDaMensagem(msg, em) {
   if (msg?.type === 'result' && msg.is_error) return [{ tipo: 'aviso', texto: erroDoResult(msg), em }];
-  if (msg?.type !== 'assistant' || !doTopo(msg)) return [];
+  // Assistant sintético de erro da API (`error`): o `result` com is_error que vem logo depois já vira o aviso.
+  if (msg?.type !== 'assistant' || !doTopo(msg) || msg.error) return [];
   return blocosDe(msg.message).flatMap((bloco) => {
     if (bloco.type === 'text' && bloco.text?.trim()) return [{ tipo: 'claude', texto: cortar(bloco.text), em }];
     if (bloco.type === 'tool_use') return [{ tipo: 'ferramenta', ferramenta: describeTool(bloco.name, bloco.input), em }];

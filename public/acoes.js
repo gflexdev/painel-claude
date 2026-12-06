@@ -17,11 +17,16 @@ export const FEITO = Object.freeze({
   archive: () => 'Arquivada. Ela volta sozinha se pedir algo.',
   unarchive: () => 'Desarquivada. Volta aos quadros e ao mapa.',
   close: () => 'Sessão fechada. A conversa fica no histórico.',
+  interrupt: () => 'Turno interrompido. A sessão continua aberta.',
+  encerrar: () => 'Sessão encerrada. A conversa fica guardada.',
   remove: () => 'Sessão e worktree apagados.',
 });
 
 /** O retorno de uma ação da Sessão, já com o nome dela. */
-export const textoFeito = (acao, sessao) => FEITO[acao](sessao?.name);
+export const textoFeito = (acao, sessao) => FEITO[verboDe(acao, sessao)](sessao?.name);
+
+/** Na sessão do motor, fechar é Encerrar (o motor para o processo; não é `claude stop`). */
+export const verboDe = (acao, sessao) => (sessao?.motor && acao === 'close' ? 'encerrar' : acao);
 
 /**
  * Confirmação do que não tem volta (quadro Textos): a pergunta repete o verbo do botão; o primeiro botão mantém.
@@ -33,6 +38,12 @@ export const CONFIRMAR = Object.freeze({
     texto: 'Ela para de rodar e a conversa fica no histórico.',
     manter: 'Manter aberta',
     botao: 'Fechar sessão',
+  }),
+  encerrar: (nome) => ({
+    titulo: `Encerrar ${nome || 'a sessão'}?`,
+    texto: 'O processo dela para; a conversa e a medição ficam guardadas.',
+    manter: 'Manter aberta',
+    botao: 'Encerrar sessão',
   }),
   remove: (nome) => ({
     titulo: `Apagar ${nome || 'a sessão'} e a worktree dela?`,

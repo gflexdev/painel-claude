@@ -31,6 +31,11 @@ test('itens: resposta em texto, passo pela descrição da ferramenta e a falha d
   assert.deepEqual(itensDaMensagem(assistente([{ type: 'text', text: '  ' }]), 9), []);
 });
 
+test('o assistant sintético de erro da API não vira resposta: o aviso do result já diz o erro', () => {
+  const erro = { ...assistente([{ type: 'text', text: 'API Error: 529 overloaded' }]), error: 'overloaded' };
+  assert.deepEqual(itensDaMensagem(erro, 7), []);
+});
+
 test('histórico do transcript: seus pedidos de texto e as respostas; lembretes e resultados de ferramenta ficam de fora', () => {
   const itens = itensDoHistorico([
     { type: 'user', parent_tool_use_id: null, message: { role: 'user', content: 'Investigue a consulta' } },

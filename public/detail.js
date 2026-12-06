@@ -12,6 +12,7 @@ import { renderMarkdown } from './markdown.js';
 import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondidas } from './pergunta.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
+import { createConversa } from './detail-conversa.js';
 import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
@@ -47,6 +48,11 @@ export function createDetail({
   let requestClock = null;
   /** A Sessão pintada por último no cabeçalho: virar folha (ou painel) repinta a linha curta (ou a longa). */
   let lastHeader = null;
+  /** Sessão do motor aberta: o pedido não está também no Mac, e a caixa de mensagem vale sempre. */
+  let sessaoDoMotor = false;
+  /** `conversaSeq` mostrado por último: mudou no snapshot, o detalhe relê a conversa. */
+  let shownSeq = null;
+  const conversa = createConversa();
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
     api,
@@ -57,7 +63,7 @@ export function createDetail({
     onDone: (action) => { if (action === 'close' || action === 'remove') setTimeout(close, 900); else open(openId); },
   });
   const fillControls = (data) => {
-    chatBox.fill(data, features()?.chat === true);
+    chatBox.fill(data, features()?.chat === true || data.motor === true);
     actions.fill(data);
     syncMensagem();
   };
@@ -247,7 +253,10 @@ export function createDetail({
     if (shown && !deciding) $('req-feedback').textContent = avisoDoMac(shown);
   }
 
-  const avisoDoMac = (pedido) => (comoFolha.matches ? textosDoPedido(pedido).macNaFolha : textosDoPedido(pedido).mac);
+  const avisoDoMac = (pedido) => {
+    if (sessaoDoMotor) return '';
+    return comoFolha.matches ? textosDoPedido(pedido).macNaFolha : textosDoPedido(pedido).mac;
+  };
 
   /**
    * Uma pergunta: as opções (rádio ou quadradinho) e, embaixo, o campo "Ou escreva a sua resposta" (#75). Na escolha
@@ -369,11 +378,14 @@ export function createDetail({
     if (openId !== id) {
       chatBox.reset();
       actions.reset();
+      conversa.reset();
+      shownSeq = null;
       delete dialog.dataset.escrevendo;
       // O pedido da Sessão anterior sai já: até o GET responder, Permitir não pode aprovar o dela.
       fillRequest(null);
     }
     openId = id;
+    if (session) sessaoDoMotor = session.motor === true;
     if (session) {
       shownStatus = session.status;
       fillControls(session);
@@ -387,6 +399,9 @@ export function createDetail({
     try {
       const data = await api.get(`/api/sessions/${encodeURIComponent(id)}`);
       if (openId !== id) return;
+      sessaoDoMotor = data.motor === true;
+      conversa.fill(data);
+      shownSeq = data.conversaSeq ?? null;
       fillHeader(data);
       fillSummary(data);
       fillRequest(data.permissions?.[0] ?? null);
@@ -431,6 +446,11 @@ export function createDetail({
     if (!session) return;
     const current = session.permission?.id ?? null;
     if (current !== (shown?.id ?? null)) open(openId, session);
+    // Sessão do motor com item novo na conversa: relê.
+    else if (session.conversaSeq !== undefined && session.conversaSeq !== shownSeq) {
+      shownSeq = session.conversaSeq;
+      open(openId);
+    }
     // Mudou de situação (ex.: terminou o turno depois da sua mensagem): relê a resposta.
     else if (session.status !== shownStatus) {
       shownStatus = session.status;

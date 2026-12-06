@@ -1,7 +1,7 @@
 // Abrir demanda nova (janela "Nova demanda") e a linha de ações do detalhe: vigiar, + demanda filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
 // Fechar e apagar não têm volta: passam por uma janela de confirmação. Arquivar desfaz com um toque.
-import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito } from './acoes.js';
+import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito, verboDe } from './acoes.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
 import { MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaDemanda } from './nova-demanda.js';
@@ -132,6 +132,7 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   const child = $('act-child');
   const archive = $('act-archive');
   const close = $('act-close');
+  const interrupt = $('act-interrupt');
   const remove = $('act-remove');
   const note = $('act-note');
   const undo = $('act-undo');
@@ -163,7 +164,7 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   /** Fechar e apagar: a janela pergunta; só o botão do verbo age. */
   const pedirConfirmacao = (acao) => {
     if (!current) return;
-    confirmar(confirmDialog, { ...CONFIRMAR[acao](current.name), perigo: true, agir: () => run(acao, { lancar: true }) });
+    confirmar(confirmDialog, { ...CONFIRMAR[verboDe(acao, current)](current.name), perigo: true, agir: () => run(acao, { lancar: true }) });
   };
 
   watch.addEventListener('click', () => {
@@ -178,6 +179,7 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   undo.textContent = DESFAZER;
   undo.addEventListener('click', () => run('unarchive'));
   close.addEventListener('click', () => pedirConfirmacao('close'));
+  interrupt.addEventListener('click', () => run('interrupt'));
   remove.addEventListener('click', () => pedirConfirmacao('remove'));
   confirmDialog.addEventListener('click', (event) => { if (event.target === confirmDialog) confirmDialog.close(); });
 
@@ -202,8 +204,11 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
         ? 'Para de mandar Aviso desta sessão'
         : 'Manda um Aviso quando a sessão terminar, der erro ou esperar você';
       child.hidden = !(flags.launch && local && alive);
-      close.hidden = !(flags.closeRemove && current.background && alive);
-      remove.hidden = !(flags.closeRemove && current.background);
+      // Sessão do motor: Interromper durante o turno e Encerrar sempre (não depende do ajuste de fechar).
+      interrupt.hidden = !(current.motor && current.status === 'working');
+      close.hidden = !(((flags.closeRemove && current.background) || current.motor) && alive);
+      close.textContent = current.motor ? 'Encerrar sessão' : 'Fechar sessão';
+      remove.hidden = !(flags.closeRemove && current.background && !current.motor);
       remove.title = 'Apaga a sessão e a worktree dela (claude rm)';
       archive.textContent = current.archived ? 'Desarquivar' : 'Arquivar';
       archive.title = current.archived ? 'Volta aos quadros e ao mapa' : 'Tira dos quadros e do mapa (o app do Claude não muda)';
