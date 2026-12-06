@@ -107,6 +107,7 @@ export function createMotor(deps) {
 
   /** Sem processo: o painel continua mostrando a sessão, Desligada; a próxima mensagem a retoma. */
   function desligar(id, viva, erro) {
+    fechar(viva);
     if (vivas.get(id) === viva) vivas.delete(id);
     permissions.cancelSession(id);
     if (erro) {
@@ -139,15 +140,17 @@ export function createMotor(deps) {
   }
 
   async function consumir(id, viva) {
+    let falha = null;
     try {
       for await (const msg of viva.q) {
         aoReceber(id, viva, msg);
         if (viva.encerrando) return;
       }
-      if (!viva.encerrando) desligar(id, viva, null);
     } catch (erro) {
-      if (!viva.encerrando) desligar(id, viva, erro);
+      falha = erro;
     }
+    // Fora do try: uma falha ao desligar vai para o .catch de quem chamou, não some.
+    if (!viva.encerrando) desligar(id, viva, falha);
   }
 
   /** Abre o processo (nova ou retomada) e confere a conta antes de qualquer pedido. */
@@ -166,13 +169,15 @@ export function createMotor(deps) {
       },
     });
     const viva = { q, fila, ocupada: false, interrompendo: false, encerrando: false };
-    consumir(id, viva);
+    consumir(id, viva).catch((erro) => onErro(`sessão do motor ${id.slice(0, 8)}`, erro));
     let motivo;
     try {
       motivo = motivoForaDoPlano(await q.accountInfo());
     } catch (erro) {
       motivo = `o claude não abriu: ${erro.message}`;
     }
+    // Encerrada enquanto o processo abria (Encerrar durante o abrir ou a retomada): não fica um processo órfão.
+    if (!motivo && banco.sessao(id)?.encerradaEm) motivo = 'sessão encerrada';
     if (motivo) {
       fechar(viva);
       throw new Error(motivo);
@@ -185,7 +190,8 @@ export function createMotor(deps) {
   function mandar(id, viva, texto) {
     const status = viva.ocupada ? 'queued' : 'delivered';
     viva.ocupada = true;
-    viva.fila.por({ type: 'user', message: { role: 'user', content: texto }, parent_tool_use_id: null, session_id: '' });
+    // Com uuid: o SDK só lista em still_queued (Interromper) as mensagens que têm um.
+    viva.fila.por({ type: 'user', message: { role: 'user', content: texto }, parent_tool_use_id: null, session_id: '', uuid: randomUUID() });
     emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: texto });
     anotar(id, [{ tipo: 'voce', texto, em: agora() }]);
     return status;
@@ -210,7 +216,8 @@ export function createMotor(deps) {
       const pronta = carregarHistorico(id)
         .then(() => iniciar(id, { cwd: sessao.cwd, modelo: sessao.modelo, retomar: true }))
         .catch((erro) => {
-          emitir(id, { hook_event_name: 'StopFailure', error: `não consegui retomar a sessão: ${erro.message}` });
+          // Encerrada no meio da retomada: um StopFailure agora a traria de volta ao painel como erro.
+          if (!banco.sessao(id)?.encerradaEm) emitir(id, { hook_event_name: 'StopFailure', error: `não consegui retomar a sessão: ${erro.message}` });
           throw erro;
         })
         .finally(() => abrindo.delete(id));
@@ -232,9 +239,11 @@ export function createMotor(deps) {
       try {
         mandar(id, await iniciar(id, { cwd: demanda.pasta, modelo, retomar: false }), pedido);
       } catch (erro) {
-        banco.encerrarSessao(id, agora());
-        emitir(id, { hook_event_name: 'StopFailure', error: erro.message });
-        store.end(id);
+        // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
+        if (banco.encerrarSessao(id, agora())) {
+          emitir(id, { hook_event_name: 'StopFailure', error: erro.message });
+          store.end(id);
+        }
         throw erro;
       }
       return id;

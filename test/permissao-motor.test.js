@@ -70,3 +70,12 @@ test('pedido de dentro de um subagente leva o agent_id', async () => {
   permissions.cancelSession('s1');
   await decisao;
 });
+
+test('sinal já abortado: nega na hora, sem PermissionRequest no store nem pedido pendurado', async () => {
+  const { permissions, pedidos, canUseTool } = montar();
+  const controle = new AbortController();
+  controle.abort();
+  assert.deepEqual(await canUseTool('Bash', { command: 'ls' }, { signal: controle.signal }), { behavior: 'deny', message: SEM_RESPOSTA });
+  assert.deepEqual(pedidos, []);
+  assert.equal(permissions.size(), 0);
+});

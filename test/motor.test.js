@@ -21,6 +21,7 @@ function criarQueryFalso(conta) {
     const q = {
       options,
       recebidas: [],
+      uuids: [],
       fechada: false,
       interrupcoes: 0,
       naFila: [],
@@ -36,7 +37,7 @@ function criarQueryFalso(conta) {
         if (q.falha) throw q.falha;
       },
     };
-    (async () => { for await (const msg of prompt) q.recebidas.push(msg.message.content); })();
+    (async () => { for await (const msg of prompt) { q.recebidas.push(msg.message.content); q.uuids.push(msg.uuid); } })();
     abertas.push(q);
     return q;
   };
@@ -60,7 +61,7 @@ function criarStoreFalso() {
   };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [] } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -75,6 +76,7 @@ function montar({ conta = PLANO, banco = null, historico = [] } = {}) {
     store,
     banco: db,
     transcriptOf: () => null,
+    onErro,
     agora: () => 1000,
     gerarId: () => { n += 1; return `sessao-${n}`; },
   });
@@ -168,7 +170,9 @@ test('Interromper para o turno sem erro, a sessão segue viva e a fila que sobro
   const { motor, abertas, store } = montar();
   const id = await abrir(motor, 'longo');
   await motor.enviar(id, 'depois');
-  abertas[0].naFila = ['u1'];
+  await assentar();
+  // O SDK só lista em still_queued as mensagens que têm uuid: o falso devolve as que chegaram depois da primeira.
+  abertas[0].naFila = abertas[0].uuids.slice(1).filter(Boolean);
   assert.deepEqual(await motor.interromper(id), { interrompida: true, naFila: 1 });
   abertas[0].empurrar(fim({ subtype: 'error_during_execution', is_error: true }));
   await assentar();
@@ -223,6 +227,7 @@ test('processo que cai deixa a sessão Desligada; erro no stream vira situação
   caiu.abertas[0].cair();
   await assentar();
   assert.deepEqual(caiu.store.marcas.at(-1), [id, true]);
+  assert.equal(caiu.abertas[0].fechada, true);
   assert.equal((await caiu.motor.interromper(id)).interrompida, false);
   const quebrou = montar();
   const outro = await abrir(quebrou.motor);
@@ -230,6 +235,7 @@ test('processo que cai deixa a sessão Desligada; erro no stream vira situação
   await assentar();
   assert.match(quebrou.store.eventos.at(-1).error, /EPIPE/);
   assert.deepEqual(quebrou.store.marcas.at(-1), [outro, true]);
+  assert.equal(quebrou.abertas[0].fechada, true);
 });
 
 test('sessão encerrada não recebe mensagem', async () => {
@@ -275,4 +281,42 @@ test('semear fecha no painel a sessão do motor que o banco já tem encerrada (o
   depois.store.sessoes.outra = { id: 'outra' };
   depois.motor.semear();
   assert.deepEqual(depois.store.eventos, [{ hook_event_name: 'SessionEnd', session_id: id }]);
+});
+
+test('Encerrar durante a retomada: o processo novo fecha, nada é enviado e a sessão não volta como erro', async () => {
+  const primeiro = montar();
+  const id = await abrir(primeiro.motor, 'primeiro');
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco });
+  depois.motor.semear();
+  const envio = depois.motor.enviar(id, 'continua');
+  await Promise.resolve();
+  assert.equal(depois.motor.encerrar(id), true);
+  await assert.rejects(envio, /sessão encerrada/);
+  await assentar();
+  assert.equal(depois.abertas[0].fechada, true);
+  assert.deepEqual(depois.abertas[0].recebidas, []);
+  assert.deepEqual(nomes(depois.store), ['SessionStart', 'SessionEnd']);
+  assert.deepEqual(depois.store.marcas, [[id, true]]);
+});
+
+test('Encerrar durante o abrir: o abrir recusa, o processo fecha e a sessão sai uma vez só', async () => {
+  const { motor, abertas, store } = montar();
+  const aberta = abrir(motor);
+  assert.equal(motor.encerrar('sessao-1'), true);
+  await assert.rejects(aberta, /sessão encerrada/);
+  await assentar();
+  assert.equal(abertas[0].fechada, true);
+  assert.deepEqual(abertas[0].recebidas, []);
+  assert.deepEqual(nomes(store), ['SessionStart', 'SessionEnd']);
+});
+
+test('erro fora do stream ao desligar a sessão vai para onErro, sem rejeição solta', async () => {
+  const erros = [];
+  const { motor, abertas, store } = montar({ onErro: (contexto, erro) => erros.push([contexto, erro.message]) });
+  await abrir(motor);
+  store.marcarMotor = () => { throw new Error('disco cheio'); };
+  abertas[0].cair();
+  await assentar();
+  assert.deepEqual(erros, [['sessão do motor sessao-1', 'disco cheio']]);
 });
