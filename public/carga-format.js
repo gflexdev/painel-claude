@@ -85,14 +85,16 @@ export function memNota(mem, tipo) {
   return comVirgulas([livre, extra]);
 }
 
-/** Subtítulo da Máquina: modelo e núcleos (Mac) ou núcleos e containers (VPS). */
-export function subtitulo(maquina) {
+/**
+ * Subtítulo da Máquina: sistema e chip (lidos uma vez por conexão; o que não veio sai), núcleos e, na VPS aberta,
+ * containers. "Ubuntu 24.04, AMD EPYC 7763, 4 núcleos, 8 containers"; "macOS 15.2, Apple M3 Pro, 12 núcleos".
+ */
+export function subtitulo(maquina, { comContainers = true } = {}) {
   const m = maquina.medidas;
-  if (!m) return '';
-  const nucleos = `${m.cpu.cores} núcleos`;
-  if (maquina.tipo === 'mac') return comVirgulas([m.model ?? 'Mac', nucleos]);
-  const containers = m.containers === null || m.containers === undefined ? null : `${m.containers} ${m.containers === 1 ? 'container' : 'containers'}`;
-  return comVirgulas([nucleos, containers]);
+  const nucleos = m && `${m.cpu.cores} núcleos`;
+  const temContainers = comContainers && maquina.tipo !== 'mac' && m && m.containers !== null && m.containers !== undefined;
+  const containers = temContainers && `${m.containers} ${m.containers === 1 ? 'container' : 'containers'}`;
+  return comVirgulas([maquina.sistema, maquina.chip, nucleos, containers]);
 }
 
 /** "carga 3,6, 3,1, 2,8" (a carga de 1, 5 e 15 min). */
@@ -119,12 +121,12 @@ export function notaCurta({ unidade, nivel }) {
 /** "mem. normal" no Mac (o nível dele é a pressão do macOS); "mem. 9% livre" na VPS. */
 const memCurta = (mem) => (mem.pressure ? `mem. ${PRESSAO[mem.pressure]}` : `mem. ${mem.freePct ?? '?'}% livre`);
 
-/** Linha fechada no web: o subtítulo e os três números, cada um com o nível dele. Sem leitura, só o motivo. */
+/** Linha fechada no web: o subtítulo (sem os containers, para caber) e os três números com o nível. Sem leitura, só o motivo. */
 export function linhaFechada(maquina, now) {
   const m = maquina.medidas;
   if (maquina.nivel === 'sem-leitura' || !m) return { sub: textoSemLeitura(maquina, now), numeros: [] };
   return {
-    sub: subtitulo(maquina),
+    sub: subtitulo(maquina, { comContainers: false }),
     numeros: [
       { texto: `proc. ${vezes(m.cpu.ratio)}`, nivel: m.cpu.nivel },
       { texto: memCurta(m.mem), nivel: m.mem.nivel },

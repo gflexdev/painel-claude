@@ -1,7 +1,11 @@
 // Carga das Máquinas (ADR 0003): lê sempre o Mac a cada 10 s e cada VPS a cada 30 s, guarda a última hora para os
 // gráficos e, só quando alguém abre o modal, lê o que pesa e o que dá para limpar. Uma Máquina que falha ou fica
-// muito tempo sem leitura vale "sem leitura", nunca normal.
-import { LINUX_BASE, LINUX_DETAIL, LINUX_LIMPAR, MAC_BASE, MAC_DETAIL, MAC_LIMPAR, parseCleanup, parseContainers, parseLinuxBase, parseMacBase, parseProcesses, sections } from './carga-ler.js';
+// muito tempo sem leitura vale "sem leitura", nunca normal. O sistema e o chip são lidos uma vez a cada conexão que
+// sobe (a primeira leitura boa depois de uma que falhou); se essa leitura falhar, a linha some e a Carga nem nota.
+import {
+  LINUX_BASE, LINUX_DETAIL, LINUX_LIMPAR, LINUX_SISTEMA, MAC_BASE, MAC_DETAIL, MAC_LIMPAR, MAC_SISTEMA, parseCleanup, parseContainers,
+  parseLinuxBase, parseLinuxSistema, parseMacBase, parseMacSistema, parseProcesses, sections,
+} from './carga-ler.js';
 import { avaliar, medidaPior, pior, SEM_LEITURA } from './carga-nivel.js';
 import { agrupar, limpezasDisponiveis } from './carga-acoes.js';
 import { MAC_ID } from './config.js';
@@ -14,6 +18,7 @@ const DETALHE_VALE_MS = 8_000;
 /** O que dá para limpar muda devagar e é caro de medir. */
 const LIMPEZA_VALE_MS = 10 * 60 * 1000;
 const LEITURA_TIMEOUT_MS = 20_000;
+const SISTEMA_TIMEOUT_MS = 20_000;
 const DETALHE_TIMEOUT_MS = 30_000;
 const LIMPEZA_TIMEOUT_MS = 180_000;
 /** O modal mostra 5; manda mais para ele manter no lugar as linhas que já mostrava. */
@@ -36,8 +41,22 @@ const curto = (error) => String(error?.message ?? error).split('\n').filter(Bool
 export function createCarga({ maquinas, run, now = Date.now, ownUid = process.getuid?.() ?? -1, selfPid = process.pid, onError = () => {} }) {
   const estado = new Map(maquinas.map((m) => [m.id, {
     leitura: null, lidoEm: null, erro: null, historico: [], lendo: false, detalhe: null, detalhando: null, limpeza: null, limpando: null,
+    conectada: false, sistema: null, lendoSistema: null,
   }]));
   const timers = [];
+
+  /** Sistema e chip: não mudam com a conexão aberta. Falhar só apaga a linha (nada de "desconhecido"). */
+  function lerSistema(maquina) {
+    const st = estado.get(maquina.id);
+    const mac = maquina.tipo === 'mac';
+    st.lendoSistema = run(maquina, mac ? MAC_SISTEMA : LINUX_SISTEMA, { timeout: SISTEMA_TIMEOUT_MS })
+      .then((out) => { st.sistema = mac ? parseMacSistema(out) : parseLinuxSistema(out); })
+      .catch((error) => {
+        st.sistema = null;
+        onError(`sistema ${maquina.nome}`, error);
+      })
+      .finally(() => { st.lendoSistema = null; });
+  }
 
   async function ler(maquina) {
     const st = estado.get(maquina.id);
@@ -52,9 +71,14 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
       st.erro = null;
       st.historico = [...st.historico.filter((p) => at - p.at < HISTORICO_MS),
         { at, cpu: leitura.medidas.cpu.ratio, mem: leitura.medidas.mem.freePct }];
+      if (!st.conectada) {
+        st.conectada = true;
+        lerSistema(maquina);
+      }
     } catch (error) {
       if (st.erro !== curto(error)) onError(`carga ${maquina.nome}`, error);
       st.erro = curto(error);
+      st.conectada = false;
     } finally {
       st.lendo = false;
     }
@@ -72,6 +96,8 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
       nivel,
       lidoEm: st.lidoEm,
       erro: velha ? (st.erro ?? (st.lidoEm ? 'parou de responder' : 'lendo pela primeira vez')) : null,
+      sistema: st.sistema?.sistema ?? null,
+      chip: st.sistema?.chip ?? null,
       medidas: st.leitura?.medidas ?? null,
       puxou: st.leitura && nivel !== SEM_LEITURA ? medidaPior(st.leitura.medidas) : null,
       intervaloMs: INTERVALO_MS[maquina.tipo],
@@ -152,6 +178,8 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
       st.detalhe = null;
       if (limpeza) st.limpeza = null;
     },
+    /** Espera a leitura do sistema em curso, se houver (para os testes). */
+    esperarSistema: (id) => estado.get(id)?.lendoSistema ?? Promise.resolve(),
     lerAgora: (id) => {
       const maquina = maquinas.find((m) => m.id === id);
       return maquina ? ler(maquina) : Promise.resolve();

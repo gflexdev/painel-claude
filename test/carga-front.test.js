@@ -10,7 +10,6 @@ const medidas = {
   cpu: { ratio: 3.78, cores: 8, load: [30.2, 17.2, 9.5], nivel: 'critica' },
   mem: { freePct: 32, pressure: 'aviso', totalBytes: 17179869184, swap: null, nivel: 'alta' },
   disco: { freeBytes: 13e9, totalBytes: 494e9, nivel: 'critica' },
-  model: 'MacBookPro18,3',
   containers: null,
 };
 
@@ -39,7 +38,7 @@ test('medidor: texto do que puxou a pior Máquina e altura de cada barra', () =>
 });
 
 test('subtítulo e nota da memória', () => {
-  assert.equal(subtitulo({ tipo: 'mac', medidas }), 'MacBookPro18,3, 8 núcleos');
+  assert.equal(subtitulo({ tipo: 'mac', medidas }), '8 núcleos', 'sistema e chip ainda não lidos: a linha só some');
   assert.equal(subtitulo({ tipo: 'linux', medidas: { ...medidas, cpu: { ...medidas.cpu, cores: 2 }, containers: 10 } }), '2 núcleos, 10 containers');
   assert.equal(memNota(medidas.mem, 'mac'), '5,1 GB de 16 GB, pressão aviso');
   assert.equal(memNota({ freePct: 50, pressure: null, totalBytes: 4e9, swap: null }), '2 GB de 4 GB');
@@ -92,22 +91,20 @@ test('medidor: mostra a pior que o servidor escolheu (a alta de verdade ganha da
 
 // ---------- fidelidade ao quadro Web-Maquinas / Cel-Maquinas (vírgulas, selo, notas curtas, confirmações do Textos) ----------
 const vpsDev = {
-  id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', nivel: 'alta', puxou: 'mem', lidoEm: 0,
+  id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', nivel: 'alta', puxou: 'mem', lidoEm: 0, sistema: 'Ubuntu 24.04', chip: 'AMD EPYC 7763',
   medidas: {
     cpu: { ratio: 0.9, cores: 4, load: [3.6, 3.1, 2.8], nivel: 'normal' },
     mem: { freePct: 9, pressure: null, totalBytes: 16e9, swap: { usedBytes: 2e9, totalBytes: 4e9 }, nivel: 'alta' },
     disco: { freeBytes: 48e9, totalBytes: 160e9, nivel: 'normal' },
-    model: null,
     containers: 8,
   },
 };
 const macM3 = {
-  id: 'mac', nome: 'Mac', tipo: 'mac', nivel: 'normal', puxou: 'cpu', lidoEm: 0,
+  id: 'mac', nome: 'Mac', tipo: 'mac', nivel: 'normal', puxou: 'cpu', lidoEm: 0, sistema: 'macOS 15.2', chip: 'Apple M3 Pro',
   medidas: {
     cpu: { ratio: 0.6, cores: 12, load: [7.1, 6.4, 5.9], nivel: 'normal' },
     mem: { freePct: 41, pressure: 'normal', totalBytes: 2 ** 34, swap: null, nivel: 'normal' },
     disco: { freeBytes: 212e9, totalBytes: 994e9, nivel: 'normal' },
-    model: 'M3 Pro',
     containers: null,
   },
 };
@@ -120,9 +117,10 @@ test('bytes sem ",0": 2 GB, não 2,0 GB', () => {
 });
 
 test('textos da Máquina aberta com vírgulas, como o canvas', () => {
-  assert.equal(subtitulo(vpsDev), '4 núcleos, 8 containers');
-  assert.equal(subtitulo({ ...vpsDev, medidas: { ...vpsDev.medidas, containers: 1 } }), '4 núcleos, 1 container');
-  assert.equal(subtitulo(macM3), 'M3 Pro, 12 núcleos');
+  assert.equal(subtitulo(vpsDev), 'Ubuntu 24.04, AMD EPYC 7763, 4 núcleos, 8 containers');
+  assert.equal(subtitulo({ ...vpsDev, chip: null, medidas: { ...vpsDev.medidas, containers: 1 } }), 'Ubuntu 24.04, 4 núcleos, 1 container');
+  assert.equal(subtitulo(macM3), 'macOS 15.2, Apple M3 Pro, 12 núcleos');
+  assert.equal(subtitulo({ ...openclaw, sistema: 'Debian 12', chip: null }), 'Debian 12', 'sem leitura agora, o sistema da última conexão fica');
   assert.equal(notaDaCarga(vpsDev.medidas.cpu), 'carga 3,6, 3,1, 2,8');
   assert.equal(memNota(vpsDev.medidas.mem), '1,4 GB de 16 GB, swap 2 GB');
   assert.equal(memNota(macM3.medidas.mem, 'mac'), '6,6 GB de 16 GB, pressão normal', 'Mac em GB da Apple (potência de 2)');
@@ -150,8 +148,9 @@ test('nota curta das medidas no celular: unidade e o nível quando não é norma
 
 test('linha fechada: subtítulo e os três números (web)', () => {
   const mac = linhaFechada(macM3, 4000);
-  assert.equal(mac.sub, 'M3 Pro, 12 núcleos');
+  assert.equal(mac.sub, 'macOS 15.2, Apple M3 Pro, 12 núcleos');
   assert.deepEqual(mac.numeros.map((n) => n.texto), ['proc. 0,6×', 'mem. normal', 'disco 212 GB']);
+  assert.equal(linhaFechada(vpsDev, 0).sub, 'Ubuntu 24.04, AMD EPYC 7763, 4 núcleos', 'fechada, sem os containers: cabe na coluna');
   assert.deepEqual(linhaFechada(vpsDev, 0).numeros.map((n) => [n.texto, n.nivel]), [['proc. 0,9×', 'normal'], ['mem. 9% livre', 'alta'], ['disco 48 GB', 'normal']]);
   const semLer = linhaFechada(openclaw, 120_000);
   assert.equal(semLer.sub, 'Sem leitura: o SSH não respondeu há 2 min');

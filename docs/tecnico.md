@@ -339,6 +339,11 @@ A decisão de ler por SSH, sem nada instalado nas VPSs, está no [ADR 0003](adr/
   `/proc/meminfo`, `df`, `docker ps`), pelo `ssh` com `ControlMaster` (o socket fica em `~/.config/painel-claude/ssh`)
   e `ClearAllForwardings` (os túneis do alias não brigam). O que pesa (`ps`, `docker stats`) só é lido com o modal
   aberto; o que dá para limpar (`docker system df`, que passa de um minuto no Mac) roda em segundo plano e vale 10 min.
+- **Sistema e chip** (o subtítulo da Máquina, "Ubuntu 24.04, AMD EPYC 7763, 4 núcleos"): lidos uma vez por conexão,
+  na primeira leitura boa depois de subir ou de uma que falhou. No Mac `sw_vers -productVersion` e
+  `sysctl -n machdep.cpu.brand_string`; nas VPSs o `PRETTY_NAME` do `/etc/os-release` e o `model name` do
+  `/proc/cpuinfo` (VPS ARM não tem: o chip sai). Vão no resumo como `sistema` e `chip`, `null` quando não vieram.
+  Falhar aqui não deixa a Máquina sem leitura nem mostra "desconhecido": só some do subtítulo.
 - **Níveis** (`src/carga-nivel.js`): processador = carga de 1 min ÷ núcleos, alta ≥ 1,5× e crítica ≥ 3×; memória
   pela pressão do macOS no Mac e pela % disponível nas VPSs (alta < 15%, crítica < 5%); disco alta com menos de 15%
   ou de 20 GB livres e crítica com menos de 5% ou de 5 GB. A Máquina vale a pior das três. Sem leitura nova por
