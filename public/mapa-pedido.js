@@ -17,10 +17,11 @@ const cobre = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left
 /**
  * Onde o cartão fica: à direita do astro e subindo acima dele, como no quadro; se ali ele cobre outro círculo ou
  * pílula, tenta à esquerda, descendo, e por fim em cima ou embaixo do astro, e fica no lugar que menos cobre.
- * Sempre dentro do palco.
+ * Sempre dentro do palco, fora das folgas.
  * @param {{ x: number, y: number, raio: number }} astro centro e raio do astro, em px do palco
  * @param {{ width: number, height: number }} cartao tamanho do cartão
- * @param {{ width: number, height: number }} palco tamanho do palco
+ * @param {{ width: number, height: number, esquerda?: number, cima?: number }} palco tamanho do palco e as folgas
+ *   que a casca cobre (o trilho à esquerda, as pílulas no alto), em px
  * @param {{ left: number, top: number, right: number, bottom: number }[]} outros os outros círculos, em px do palco
  */
 export function lugarDoCartao(astro, cartao, palco, outros = []) {
@@ -28,7 +29,7 @@ export function lugarDoCartao(astro, cartao, palco, outros = []) {
   const esquerda = astro.x - astro.raio - AFASTAMENTO.x - cartao.width;
   const subindo = astro.y - AFASTAMENTO.y;
   const descendo = astro.y - AFASTAMENTO.x;
-  const prender = (valor, maximo) => Math.min(Math.max(valor, BORDA), maximo - BORDA);
+  const prender = (valor, minimo, maximo) => Math.min(Math.max(valor, minimo + BORDA), maximo - BORDA);
   // O próprio astro também não pode ficar coberto (acontece quando a borda empurra o cartão para cima dele).
   const proprio = { left: astro.x - astro.raio, top: astro.y - astro.raio, right: astro.x + astro.raio, bottom: astro.y + astro.raio };
   const evitar = [proprio, ...outros];
@@ -37,8 +38,8 @@ export function lugarDoCartao(astro, cartao, palco, outros = []) {
   const abaixo = astro.y + astro.raio + ABAIXO_DO_NOME;
   const candidatos = [[direita, subindo], [esquerda, subindo], [direita, descendo], [esquerda, descendo], [meio, acima], [meio, abaixo]];
   const lugares = candidatos.map(([left, top]) => {
-    const x = prender(left, palco.width - cartao.width);
-    const y = prender(top, palco.height - cartao.height);
+    const x = prender(left, palco.esquerda ?? 0, palco.width - cartao.width);
+    const y = prender(top, palco.cima ?? 0, palco.height - cartao.height);
     const caixa = { left: x, top: y, right: x + cartao.width, bottom: y + cartao.height };
     return { left: x, top: y, cobre: evitar.reduce((soma, outro) => soma + cobre(caixa, outro), 0) };
   });
@@ -130,7 +131,11 @@ export function createPedidoDoMapa({ raiz, api }) {
         const caixa = outro.getBoundingClientRect();
         return { left: caixa.left - palco.left, top: caixa.top - palco.top, right: caixa.right - palco.left, bottom: caixa.bottom - palco.top };
       });
-      const { left, top } = lugarDoCartao(astro, cartao.getBoundingClientRect(), palco, caixas);
+      // As folgas da casca (orbit-view.js#fit lê as mesmas): o cartão não vai para baixo do trilho nem das pílulas.
+      const estilo = getComputedStyle(raiz);
+      const folga = (nome) => parseFloat(estilo.getPropertyValue(nome)) || 0;
+      const area = { width: palco.width, height: palco.height, esquerda: folga('--mapa-folga-esquerda'), cima: folga('--mapa-folga-cima') };
+      const { left, top } = lugarDoCartao(astro, cartao.getBoundingClientRect(), area, caixas);
       cartao.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     },
   };
