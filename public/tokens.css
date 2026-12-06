@@ -136,7 +136,7 @@
 :root {
   /* Número escuro sobre a pílula coral da fila Esperando você. */
   --cb-tinta-sobre-esperando: #1A0E14;
-  /* Ponto de cada projeto nos Quadros (groups.js#corDoProjeto escolhe pelo nome). */
+  /* Ponto de cada projeto nos Quadros (o servidor dá a cor, src/cores-projeto.js). */
   --cb-projeto-1: var(--cb-marca);
   --cb-projeto-2: var(--cb-terminou);
   --cb-projeto-3: var(--cb-parada);
@@ -234,4 +234,18 @@
   --cb-folha-fundo: linear-gradient(175deg, rgba(40, 44, 96, 0.96), rgba(16, 19, 43, 0.98));
   --cb-folha-borda: 1px solid rgba(233, 230, 255, 0.24);
   --cb-folha-sombra: 0 -20px 50px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- #70 Lista compacta ao lado do detalhe (quadro Web-Detalhe) ---------- */
+:root {
+  /* O detalhe com a lista ao lado. */
+  --cb-detalhe-largura: 600px;
+  /* O menu no trilho, só com os ícones (casca.css). */
+  --cb-trilho-largura: 76px;
+  /* A linha quieta (rodando, terminou, parada…) e a borda clara da Sessão aberta. */
+  --cb-compacta-fundo: rgba(233, 230, 255, 0.04);
+  --cb-compacta-borda: rgba(233, 230, 255, 0.08);
+  --cb-compacta-aberta: rgba(237, 235, 250, 0.7);
+  /* A lista fica apagada enquanto o detalhe é o foco; volta inteira sob o ponteiro ou com o foco do teclado dentro. */
+  --cb-compacta-apagada: 0.55;
 }

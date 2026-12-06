@@ -65,3 +65,11 @@ test('o botão da pergunta diz com o que vai responder (quadro Cel-Pergunta)', (
   const varias = { ...pergunta, questions: [{ ...pergunta.questions[0], multiSelect: true }] };
   assert.equal(rotuloDoResponder(varias, { 'Qual biblioteca?': ['Zod', 'Valibot'] }), 'Responder');
 });
+
+test('com a resposta escrita no lugar da opção, o botão só diz Responder (#75)', () => {
+  const pergunta = {
+    kind: 'question',
+    questions: [{ question: 'Qual biblioteca?', kind: 'choice', options: [{ label: 'Zod' }, { label: 'Valibot' }] }],
+  };
+  assert.equal(rotuloDoResponder(pergunta, { 'Qual biblioteca?': 'Yup, que o time já conhece' }), 'Responder');
+});

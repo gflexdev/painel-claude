@@ -1,6 +1,6 @@
 // Filas do menu (quadro "Web · Quadros"): Esperando você, Vigiadas, Agendadas e Arquivadas, com quantas Sessões
-// cada uma tem. As três primeiras filtram a visão aberta; Arquivadas abre a lista das arquivadas. Puro, sem DOM:
-// filas-menu.js desenha e o app.js aplica o filtro.
+// cada uma tem. As três primeiras filtram a visão aberta; Arquivadas abre a lista das arquivadas. A Fila ligada vai
+// no endereço (?fila=vigiadas) e no chip do topo. Puro, sem DOM: filas-menu.js desenha e o app.js aplica o filtro.
 import { situacaoDe } from './aparencia.js';
 
 /**
@@ -24,6 +24,9 @@ const NA_FILA = Object.freeze({
   arquivadas: (s) => s.archived === true,
 });
 
+/** A Fila que filtra com este id, ou undefined (Arquivadas e valores desconhecidos não filtram). */
+const filaQueFiltra = (id) => FILAS.find((f) => f.id === id && f.tipo === 'filtro');
+
 /**
  * Quantas Sessões há em cada fila.
  * @param {object[]} sessoes todas as do snapshot (com as arquivadas)
@@ -39,7 +42,7 @@ export function contarFilas(sessoes) {
  * @param {string | null} fila
  */
 export function naFila(sessoes, fila) {
-  const filtro = FILAS.find((f) => f.id === fila && f.tipo === 'filtro');
+  const filtro = filaQueFiltra(fila);
   return filtro ? sessoes.filter(NA_FILA[filtro.id]) : sessoes;
 }
 
@@ -53,6 +56,47 @@ export function filaDepoisDoToque(atual, tocada) {
   const fila = FILAS.find((f) => f.id === tocada);
   if (!fila || fila.tipo !== 'filtro') return atual;
   return atual === tocada ? null : tocada;
+}
+
+/** O parâmetro do endereço que guarda a Fila ligada (?fila=vigiadas): recarregar mantém e o link pode ser guardado. */
+const PARAMETRO = 'fila';
+
+/**
+ * A Fila ligada pelo endereço; valor desconhecido (ou Arquivadas, que não filtra) é sem filtro.
+ * @param {string | undefined} search o location.search ("?fila=vigiadas&t=...")
+ * @returns {string | null}
+ */
+export function filaDoEndereco(search) {
+  const id = new URLSearchParams(search ?? '').get(PARAMETRO);
+  return filaQueFiltra(id)?.id ?? null;
+}
+
+/**
+ * O search do endereço com a Fila ligada: põe ?fila= (ou tira, sem Fila que filtre) e guarda os outros parâmetros.
+ * @param {string | undefined} search o location.search de agora
+ * @param {string | null} fila
+ * @returns {string} "" ou "?..." (pronto para pathname + search + hash)
+ */
+export function enderecoComFila(search, fila) {
+  const parametros = new URLSearchParams(search ?? '');
+  const filtro = filaQueFiltra(fila);
+  if (filtro) parametros.set(PARAMETRO, filtro.id);
+  else parametros.delete(PARAMETRO);
+  const texto = parametros.toString();
+  return texto ? `?${texto}` : '';
+}
+
+/**
+ * O chip do topo com uma Fila ligada (decisão 8 da revisão): diz o que a visão mostra e tocar nele tira a Fila.
+ * O ✕ é desenho do chip, fora do texto.
+ * @param {string | null} fila
+ * @returns {{ texto: string, rotulo: string } | null} null sem Fila que filtre (o chip some)
+ */
+export function chipDaFila(fila) {
+  const filtro = filaQueFiltra(fila);
+  if (!filtro) return null;
+  const texto = `Só ${filtro.nome.toLowerCase()}`;
+  return { texto, rotulo: `${texto}. Tocar mostra todas as sessões` };
 }
 
 /** O palco de uma fila vazia (quadro "Textos", Vazios): o que é o lugar e por que está vazio. */

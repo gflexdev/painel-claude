@@ -21,7 +21,7 @@ export const CHAVES = Object.freeze([
 // de seção (por isso os títulos vazios), o aviso do link logo depois, e então Parear e Sobre.
 const NO_MAC = Object.freeze({
   titulo: 'Ajustes',
-  subtitulo: 'Valem para este Mac. Desligado, o botão some das Telas.',
+  subtitulo: 'Valem para todas as Telas e só mudam aqui no Mac. Desligado, o botão some das Telas.',
   chavesMudam: true,
   blocos: Object.freeze(['chaves', 'aparelho', 'aviso', 'parear', 'sobre']),
   tituloDasChaves: '',

@@ -16,7 +16,6 @@ export const MAC_BASE = [
   'echo "swap $(sysctl -n vm.swapusage)"',
   'echo "memfree $(memory_pressure -Q 2>/dev/null | sed -n \'s/.*percentage: \\([0-9]*\\)%.*/\\1/p\')"',
   'echo "disk $(df -kP /System/Volumes/Data | tail -n 1)"',
-  'echo "model $(sysctl -n hw.model)"',
 ].join('\n');
 
 /** Números de sempre numa VPS. Rápido: roda a cada 30 s pela conexão SSH que fica aberta. */
@@ -26,6 +25,18 @@ export const LINUX_BASE = [
   "grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo | awk '{print \"mem\", $1, $2}'",
   'echo "disk $(df -kP / | tail -n 1)"',
   'echo "containers $(docker ps -q 2>/dev/null | wc -l)"',
+].join('\n');
+
+/** Sistema e chip do Mac: não mudam com a conexão aberta, então rodam uma vez por conexão, não a cada leitura. */
+export const MAC_SISTEMA = [
+  'echo "chip $(sysctl -n machdep.cpu.brand_string 2>/dev/null)"',
+  'echo "sistema $(sw_vers -productVersion 2>/dev/null)"',
+].join('\n');
+
+/** Sistema e chip de uma VPS: o PRETTY_NAME do os-release e o modelo do /proc/cpuinfo (ARM não tem; aí some). */
+export const LINUX_SISTEMA = [
+  'echo "sistema $(cat /etc/os-release /usr/lib/os-release 2>/dev/null | sed -n \'s/^PRETTY_NAME=//p\' | head -n 1)"',
+  'echo "chip $(sed -n \'s/^model name[[:space:]]*:[[:space:]]*//p\' /proc/cpuinfo 2>/dev/null | head -n 1)"',
 ].join('\n');
 
 /** Processos do Mac (pid uid %cpu rss comando). */
@@ -130,7 +141,6 @@ export function parseMacBase(text) {
       swap: parseMacSwap(first(map, 'swap')),
     },
     disk,
-    model: first(map, 'model') || null,
     containers: null,
   };
 }
@@ -156,9 +166,53 @@ export function parseLinuxBase(text) {
       swap: mem.SwapTotal ? { totalBytes: mem.SwapTotal, usedBytes: mem.SwapTotal - (mem.SwapFree ?? 0) } : null,
     },
     disk,
-    model: null,
     containers,
   };
+}
+
+const MAX_NOME = 40;
+
+/** Texto que veio da Máquina: sem caracteres de controle, espaços juntos, cortado. Vazio = null. */
+function limpo(text) {
+  const texto = String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  return texto ? texto.slice(0, MAX_NOME).trim() : null;
+}
+
+/** Sem o que está entre parênteses ("(bookworm)", "(Skylake, IBRS)"). */
+const semParenteses = (text) => text.replace(/\([^)]*\)/g, ' ');
+
+/** "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz" → "Intel Core i9-9880H"; "AMD EPYC 7763 64-Core Processor" → "AMD EPYC 7763". */
+export function nomeDoChip(text) {
+  const nome = String(text ?? '')
+    .replace(/\((R|TM)\)/gi, '')
+    .replace(/@\s*[\d.]+\s*[GM]Hz/gi, ' ')
+    .replace(/\b\d+-Core\b/gi, ' ')
+    .replace(/\bprocessor\b/gi, ' ');
+  return limpo(semParenteses(nome).replace(/\s+CPU\s*$/i, ''));
+}
+
+/** "Ubuntu 24.04.1 LTS" → "Ubuntu 24.04"; "Debian GNU/Linux 12 (bookworm)" → "Debian 12". */
+export function nomeDoSistema(prettyName) {
+  const nome = String(prettyName ?? '').trim().replace(/^(["'])(.*)\1$/, '$2');
+  return limpo(semParenteses(nome)
+    .replace(/\bGNU\/Linux\b/g, ' ')
+    .replace(/\bLTS\b/g, ' ')
+    .replace(/\b(\d+\.\d+)\.\d+\b/, '$1'));
+}
+
+const sistemaOuNada = (sistema, chip) => (sistema || chip ? { sistema: sistema ?? null, chip: chip ?? null } : null);
+
+/** Saída do MAC_SISTEMA → { sistema: "macOS 15.2", chip: "Apple M3 Pro" }, ou null se nada veio. */
+export function parseMacSistema(text) {
+  const map = byKey(text);
+  const versao = first(map, 'sistema');
+  return sistemaOuNada(/^\d+(\.\d+){0,3}$/.test(versao) ? `macOS ${versao}` : null, nomeDoChip(first(map, 'chip')));
+}
+
+/** Saída do LINUX_SISTEMA → { sistema: "Ubuntu 24.04", chip: "AMD EPYC 7763" }, ou null se nada veio. */
+export function parseLinuxSistema(text) {
+  const map = byKey(text);
+  return sistemaOuNada(nomeDoSistema(first(map, 'sistema')), nomeDoChip(first(map, 'chip')));
 }
 
 /** Separa a saída do detalhe nas seções marcadas com "@nome". */

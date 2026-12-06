@@ -4,6 +4,8 @@ import { activeSubagents, awaitingPatch, parentPatchFromAgent, subagentPatch, su
 import { backgroundPatch, nextShells, shellsPatch } from './background.js';
 
 const MAX_SUBAGENTS_IN_VIEW = 4;
+/** O primeiro pedido vai numa linha e cortado: no snapshot ele só enche o cartão "Você" da Linha da família. */
+const FIRST_PROMPT_IN_VIEW = 160;
 
 export const STATUS = Object.freeze({
   WORKING: 'working',
@@ -232,6 +234,8 @@ export function toView(sessions, now) {
       turns: s.turns ?? null,
       since: s.statusSince,
       lastEventAt: s.lastEventAt,
+      startedAt: s.startedAt ?? null,
+      firstPrompt: s.firstPrompt ? clip(s.firstPrompt, FIRST_PROMPT_IN_VIEW) : null,
       // Quem espera um comando longo em segundo plano fica calado por muito tempo, e isso não é "sem sinal".
       stale: s.status === STATUS.WORKING && !s.adopted && !s.awaiting && now - s.lastEventAt > STALE_WORKING_MS,
       subagentCount: activeSubagents(s).length,

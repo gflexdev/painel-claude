@@ -7,8 +7,10 @@ import { renderUso } from './uso-cartao.js';
 import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
 import { createAgora } from './agora-view.js';
+import { createListaCompacta } from './lista-compacta-view.js';
+import { LARGURA_DA_LISTA, ladoDoDetalhe } from './lista-compacta.js';
 import { visibleSessions } from './groups.js';
-import { contarFilas, naFila, vazioDaFila } from './filas.js';
+import { contarFilas, enderecoComFila, filaDoEndereco, naFila, vazioDaFila } from './filas.js';
 import { createFilas } from './filas-menu.js';
 import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
@@ -36,6 +38,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   grid: $('grid'),
   agora: $('agora'),
+  listaCompacta: $('lista-compacta'),
   orbit: $('orbit'),
   empty: $('empty'),
   link: $('link'),
@@ -95,10 +98,13 @@ const detail = createDetail({
   launcher,
   // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
+    // Fechando: a visão volta e o foco vai para a Sessão que estava aberta (a lista em que ele estava some).
+    const marcada = id == null ? TELAS[telaDaVisao(menu.atual())].raiz.querySelector('[data-selected]') : null;
     marcarTrilho();
     tiles.select(id);
     agora.marcar(id);
     orbit?.select(id);
+    arrumarDetalhe(id, marcada);
   },
 });
 const openSession = (id) => detail.open(id, snapshot.sessions.find((s) => s.id === id));
@@ -163,8 +169,20 @@ celular.addEventListener('change', () => {
   render();
 });
 const topbar = createTopbar({ api, openDetail: openSession, onLaunch: () => launcher.open() });
-/** Filas do menu: Esperando você, Vigiadas e Agendadas filtram a visão aberta; Arquivadas abre a lista. */
-const filas = createFilas({ lista: $('menu-filas'), aoMudar: () => render(), aoArquivadas: () => topbar.abrirArquivadas() });
+/**
+ * Filas do menu: Esperando você, Vigiadas e Agendadas filtram a visão aberta; Arquivadas abre a lista. A Fila ligada
+ * fica no endereço (?fila=vigiadas; o #sessao= segue abrindo o detalhe): recarregar mantém e o link pode ser guardado.
+ */
+const filas = createFilas({
+  lista: $('menu-filas'),
+  chip: $('topo-fila'),
+  inicial: filaDoEndereco(location.search),
+  aoMudar: (fila) => {
+    history.replaceState(null, '', location.pathname + enderecoComFila(location.search, fila) + location.hash);
+    render();
+  },
+  aoArquivadas: () => topbar.abrirArquivadas(),
+});
 /** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
 const comando = createComando({
   api,
@@ -208,6 +226,38 @@ function renderGrid() {
   tiles.select(detail.openId());
 }
 
+/**
+ * Quadros e Agora com o detalhe aberto (#70, quadro Web-Detalhe): a lista compacta ao lado dele, ou só o detalhe
+ * abaixo de 1100 px. `lado` é o de lista-compacta.js#ladoDoDetalhe, guardado para desenhar de novo só quando muda.
+ */
+const listaCompacta = createListaCompacta({ raiz: ui.listaCompacta, aoAbrir: openSession });
+let lado = null;
+const ladoAgora = () => ladoDoDetalhe({
+  visao: menu.atual(), detalheAberto: detail.openId() != null, largura: window.innerWidth,
+});
+/** O foco estava no que sumiu ao trocar a visão pela lista (ou o contrário, ou no detalhe que fechou). */
+function focoPerdido() {
+  const foco = document.activeElement;
+  if (!foco || foco === document.body) return false;
+  return foco.checkVisibility ? !foco.checkVisibility({ visibilityProperty: true }) : foco.offsetParent === null;
+}
+
+function arrumarDetalhe(id, marcada) {
+  if (ladoAgora() === lado) {
+    listaCompacta.marcar(id);
+    return;
+  }
+  render();
+  // Abrir já põe o foco no detalhe (dialog.show); isto cobre a lista que some ao estreitar e o detalhe que fecha.
+  if (!focoPerdido()) return;
+  if (lado === 'cheio') $('detail-close').focus();
+  else if (!lado) marcada?.focus();
+}
+// A janela passou de 1100 px (a lista cabe ou não) ou de 900 px (painel ao lado ou folha de baixo).
+[`(min-width: ${LARGURA_DA_LISTA}px)`, '(min-width: 900px)'].forEach((midia) => {
+  window.matchMedia(midia).addEventListener('change', () => arrumarDetalhe(detail.openId(), null));
+});
+
 function renderAgora() {
   agora.desenhar(shown);
   agora.marcar(detail.openId());
@@ -233,14 +283,21 @@ function render() {
   const visao = menu.atual();
   const tela = TELAS[telaDaVisao(visao)];
   const asking = !ui.tokenForm.hidden;
+  lado = ladoAgora();
   document.body.dataset.visao = visao;
+  if (lado) document.body.dataset.detalheLado = lado;
+  else delete document.body.dataset.detalheLado;
   marcarTrilho();
   ui.titulo.textContent = VISOES.find((v) => v.id === visao).nome;
-  new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== tela.raiz; });
+  // Com o detalhe ao lado, a lista compacta (ou nada, abaixo de 1100 px) fica no lugar da visão; fechar o detalhe a traz de volta.
+  const raizAberta = lado ? null : tela.raiz;
+  new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== raizAberta; });
+  ui.listaCompacta.hidden = asking || lado !== 'lista';
   topbar.update(snapshot);
   barra.atualizar(snapshot.features);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
-  tela.desenhar();
+  if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId());
+  else if (!lado) tela.desenhar();
   familiaFolha.desenhar(shown);
   renderPalco();
   renderCounters();
@@ -330,6 +387,7 @@ function tick() {
   renderUso(ui.uso, snapshot.usage, serverNow());
   tiles.atualizarTempos();
   agora.atualizarTempos();
+  linhaFamilia.atualizarTempos();
   renderOffline();
   renderPalco();
 }

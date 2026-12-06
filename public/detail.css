@@ -42,6 +42,21 @@
   .sheet-resize { top: var(--cb-esp-5); bottom: var(--cb-esp-5); right: calc(var(--sheet) + var(--cb-esp-5) - 5px); }
   .sheet-resize::after { background: var(--cb-linha-forte); }
   .sheet-resize:hover::after, .sheet-resize:focus-visible::after, body[data-resizing] .sheet-resize::after { background: var(--cb-link); }
+
+  /*
+   * #70, quadro Web-Detalhe: em Quadros e Agora (body[data-detalhe-lado], lista-compacta.js#ladoDoDetalhe) o detalhe
+   * tem 600 px e a visão vira a lista compacta ao lado; abaixo de 1100 px a lista sai e o detalhe vai do trilho
+   * até a margem da direita. A largura é a do quadro: a borda de arrastar só vale no Mapa e em Famílias. Como no
+   * quadro, o topo sai: a lista já mostra cada Sessão na cor dela, e os contadores voltam ao fechar.
+   */
+  body[data-detalhe-lado='lista'] { --sheet: var(--cb-detalhe-largura); }
+  body[data-detalhe-lado] .topbar { display: none; }
+  body[data-detalhe-lado] .sheet-resize { display: none; }
+  body[data-detalhe-lado='cheio'] .palco { visibility: hidden; }
+  body[data-detalhe-lado='cheio'] .detail {
+    left: calc(max(var(--cb-esp-5), env(safe-area-inset-left)) + var(--cb-trilho-largura) + var(--cb-esp-5));
+    width: auto;
+  }
 }
 
 /* ---------- cabeçalho: uma linha (Clawd, textos, Vigiada, fechar), como no quadro ---------- */
@@ -239,15 +254,28 @@
 .q-textos { display: flex; flex-direction: column; gap: var(--cb-esp-1); min-width: 0; }
 .q-label { font: 600 17px / 1.3 var(--cb-fonte-texto); color: var(--cb-tinta-forte); }
 .q-desc { font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-dim); }
+/* "Ou escreva a sua resposta" (#75): o campo embaixo das opções, 14 px abaixo delas como no Cel-Pergunta. */
+.q-livre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-2);
+  margin-top: 2px;
+  font: var(--cb-letra-m) / 1.3 var(--cb-fonte-texto);
+  color: var(--cb-tinta-dim);
+}
 .q-input {
   width: 100%;
-  padding: 14px;
+  box-sizing: border-box;
+  padding: var(--cb-esp-3) 14px;
   border: 1px solid var(--cb-linha-forte);
-  border-radius: var(--cb-esp-4);
+  border-radius: var(--cb-raio-ajuste);
   background: color-mix(in srgb, var(--cb-ceu-fundo) 50%, transparent);
   color: var(--cb-tinta);
-  font: 500 var(--cb-letra-nome) var(--cb-fonte-texto);
+  font: var(--cb-letra-nome) / 1.4 var(--cb-fonte-texto);
+  resize: none;
+  transition: border-color var(--cb-rapido) ease;
 }
+.q-input:hover { border-color: color-mix(in srgb, var(--cb-terminou) 45%, transparent); }
 .q-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; }
 
 /* ---------- a conversa: seu pedido à direita, os passos, a resposta à esquerda (sem rótulos no painel) ---------- */

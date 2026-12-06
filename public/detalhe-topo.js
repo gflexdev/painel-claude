@@ -148,14 +148,16 @@ export function tipoDaFolha(pedido) {
 
 /**
  * O botão de mandar a resposta (quadro Cel-Pergunta): "Responder com Zod" quando há uma pergunta só, de uma
- * opção, já escolhida; com mais de uma pergunta, "Enviar respostas".
+ * opção, já escolhida; "Responder" quando a resposta é escrita; com mais de uma pergunta, "Enviar respostas".
  */
 export function rotuloDoResponder(pedido, escolhas = {}) {
   const perguntas = pedido?.questions ?? [];
   if (perguntas.length > 1) return 'Enviar respostas';
   const [pergunta] = perguntas;
   const escolha = pergunta ? escolhas[pergunta.question] : null;
-  return pergunta?.kind === 'choice' && typeof escolha === 'string' && escolha ? `Responder com ${escolha}` : 'Responder';
+  // Resposta escrita no lugar da opção (#75): "Responder" puro, o texto não cabe no botão.
+  const ehOpcao = pergunta?.kind === 'choice' && (pergunta.options ?? []).some((o) => o.label === escolha);
+  return ehOpcao ? `Responder com ${escolha}` : 'Responder';
 }
 
 /**
