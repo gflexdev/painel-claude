@@ -66,13 +66,13 @@ test('ações pela Situação: encerrada não se vigia; plano se aprova; pergunt
   assert.equal(acoesDaSessao(edicao, {})[0].rotulo, 'Permitir Edit');
 });
 
-test('ações pelas chaves dos Ajustes: Nova sessão filha só com "abrir sessões", numa Sessão viva deste Mac', () => {
+test('ações pelas chaves dos Ajustes: Nova demanda filha só com "abrir sessões", numa Sessão viva deste Mac', () => {
   const viva = sessao('m', { status: 'working' });
   assert.deepEqual(rotulos(acoesDaSessao(viva, {})), ['Vigiar', 'Arquivar no painel']);
   assert.deepEqual(rotulos(acoesDaSessao(viva, { launch: false })), ['Vigiar', 'Arquivar no painel']);
-  assert.deepEqual(resumo(acoesDaSessao(viva, { launch: true })).at(-1), ['Nova sessão filha', { tipo: 'nova', paiId: 'm' }]);
-  assert.ok(!rotulos(acoesDaSessao({ ...viva, machine: 'vps' }, { launch: true })).includes('Nova sessão filha'));
-  assert.ok(!rotulos(acoesDaSessao({ ...viva, status: 'ended' }, { launch: true })).includes('Nova sessão filha'));
+  assert.deepEqual(resumo(acoesDaSessao(viva, { launch: true })).at(-1), ['Nova demanda filha', { tipo: 'nova', paiId: 'm' }]);
+  assert.ok(!rotulos(acoesDaSessao({ ...viva, machine: 'vps' }, { launch: true })).includes('Nova demanda filha'));
+  assert.ok(!rotulos(acoesDaSessao({ ...viva, status: 'ended' }, { launch: true })).includes('Nova demanda filha'));
 });
 
 /** Grupos como o dono lê: título e os textos dos itens. */
@@ -84,12 +84,12 @@ const QUADRO = [
   sessao('testes', { name: 'Testes', status: 'working' }),
 ];
 
-test('montagem do quadro: Sessões achadas, ações da primeira e "Ir para" com as outras visões e Nova sessão', () => {
+test('montagem do quadro: Sessões achadas, ações da primeira e "Ir para" com as outras visões e Nova demanda', () => {
   const { grupos } = itensDoComando({ sessoes: QUADRO, busca: 'depl', features: { launch: true }, visaoAtual: 'quadros' });
   assert.deepEqual(leitura(grupos), [
     ['Sessões', ['Deploy do site', 'Deploy da API, ontem']],
-    ['Ações para Deploy do site', ['Permitir o comando', 'Vigiar', 'Arquivar no painel', 'Nova sessão filha']],
-    ['Ir para', ['Agora', 'Mapa', 'Famílias', 'Nova sessão']],
+    ['Ações para Deploy do site', ['Permitir o comando', 'Vigiar', 'Arquivar no painel', 'Nova demanda filha']],
+    ['Ir para', ['Agora', 'Mapa', 'Famílias', 'Nova demanda']],
   ]);
   const [site, api] = grupos[0].itens;
   assert.deepEqual(site.palavra, { texto: 'Aprovar comando', situacao: 'esperando' });
@@ -100,7 +100,7 @@ test('montagem do quadro: Sessões achadas, ações da primeira e "Ir para" com 
   ]);
 });
 
-test('montagem: as ações seguem a Sessão escolhida; sem "abrir sessões" não há Nova sessão', () => {
+test('montagem: as ações seguem a Sessão escolhida; sem "abrir sessões" não há Nova demanda', () => {
   const { grupos } = itensDoComando({ sessoes: QUADRO, busca: 'depl', features: {}, visaoAtual: 'mapa', alvoId: 'api' });
   assert.deepEqual(leitura(grupos).slice(1), [
     ['Ações para Deploy da API, ontem', ['Vigiar', 'Desarquivar']],
@@ -118,7 +118,7 @@ test('montagem: busca que é nome de visão filtra o "Ir para"; busca sem nada a
   assert.deepEqual(leitura(mapa.grupos), [['Ir para', ['Mapa']]]);
   assert.equal(mapa.semSessao, true);
   const nova = itensDoComando({ sessoes: QUADRO, busca: 'nova', features: { launch: true }, visaoAtual: 'quadros' });
-  assert.deepEqual(leitura(nova.grupos), [['Ir para', ['Nova sessão']]]);
+  assert.deepEqual(leitura(nova.grupos), [['Ir para', ['Nova demanda']]]);
   const nada = itensDoComando({ sessoes: QUADRO, busca: 'xyz', features: {}, visaoAtual: 'quadros' });
   assert.deepEqual(leitura(nada.grupos), [['Ir para', ['Agora', 'Mapa', 'Famílias']]]);
   assert.equal(nada.semSessao, true);
@@ -185,15 +185,15 @@ test('montagem: a Sessão de outro dia diz o dia depois do nome, como no quadro 
   assert.deepEqual(grupos[0].itens.map((i) => [i.rotulo, i.quando]), [['Deploy do site', ''], ['Deploy da API', 'ontem']]);
 });
 
-test('montagem: o "Ir para" mostra a tecla de cada visão (G e a letra) e N na Nova sessão; a filha não tem tecla', () => {
+test('montagem: o "Ir para" mostra a tecla de cada visão (G e a letra) e N na Nova demanda; a filha não tem tecla', () => {
   const { grupos } = itensDoComando({ sessoes: QUADRO, busca: 'depl', features: { launch: true }, visaoAtual: 'quadros' });
   assert.deepEqual(grupos[2].itens.map((i) => [i.rotulo, i.tecla]), [
-    ['Agora', 'G A'], ['Mapa', 'G M'], ['Famílias', 'G F'], ['Nova sessão', 'N'],
+    ['Agora', 'G A'], ['Mapa', 'G M'], ['Famílias', 'G F'], ['Nova demanda', 'N'],
   ]);
-  assert.equal(grupos[1].itens.find((i) => i.rotulo === 'Nova sessão filha').tecla, undefined);
+  assert.equal(grupos[1].itens.find((i) => i.rotulo === 'Nova demanda filha').tecla, undefined);
 });
 
-test('atalhos fora do comando: G e a letra trocam a visão, N abre a Nova sessão; com ⌘, Ctrl ou Alt não', () => {
+test('atalhos fora do comando: G e a letra trocam a visão, N abre a Nova demanda; com ⌘, Ctrl ou Alt não', () => {
   assert.deepEqual(atalhoDoPainel({ key: 'g' }, { depoisDoG: false }), { tipo: 'g' });
   assert.deepEqual(atalhoDoPainel({ key: 'm' }, { depoisDoG: true }), { tipo: 'visao', visao: 'mapa' });
   assert.deepEqual(atalhoDoPainel({ key: 'Q' }, { depoisDoG: true }), { tipo: 'visao', visao: 'quadros' });

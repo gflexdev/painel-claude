@@ -53,7 +53,7 @@
   text-wrap: pretty;
 }
 
-/* A ação tem a cara do "+ Nova sessão" do topo e fica no pé do cartão, à esquerda como o texto. */
+/* A ação tem a cara do "+ Nova demanda" do topo e fica no pé do cartão, à esquerda como o texto. */
 .vazio-acao {
   align-self: flex-start;
   margin-block: -6px 22px;

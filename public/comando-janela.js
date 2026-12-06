@@ -160,7 +160,7 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
   }
 
   function abrir() {
-    // Outra janela modal aberta (Nova sessão, Ajustes…): o ⌘K espera ela fechar.
+    // Outra janela modal aberta (Nova demanda, Ajustes…): o ⌘K espera ela fechar.
     if (document.querySelector('dialog:modal:not(#detail):not(#comando)')) return;
     clearTimeout(fechaTimer);
     campo.value = '';
@@ -206,8 +206,8 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
     else abrir();
   });
 
-  // G e a letra da visão, N para a Nova sessão: as teclas que o "Ir para" mostra. Nunca com o foco num campo
-  // (mensagem do detalhe, Nova sessão) nem com janela modal aberta.
+  // G e a letra da visão, N para a Nova demanda: as teclas que o "Ir para" mostra. Nunca com o foco num campo
+  // (mensagem do detalhe, Nova demanda) nem com janela modal aberta.
   let gAte = 0;
   document.addEventListener('keydown', (event) => {
     const alvo = event.target;

@@ -1,5 +1,5 @@
 // Comando ⌘K (quadro "Web · Comando"): achar uma Sessão pelo nome ou projeto e agir nela, ir para uma visão ou abrir
-// Nova sessão. Puro, sem DOM: a busca, as ações (com as mesmas rotas dos botões do detalhe) e o teclado.
+// Nova demanda. Puro, sem DOM: a busca, as ações (com as mesmas rotas dos botões do detalhe) e o teclado.
 // O comando-janela.js desenha e executa.
 import { textoFeito, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
@@ -63,7 +63,7 @@ function acaoDoPedido(sessao) {
 }
 
 /**
- * As ações sobre uma Sessão, na ordem do quadro: o pedido em aberto, Vigiar, Arquivar e Nova sessão filha.
+ * As ações sobre uma Sessão, na ordem do quadro: o pedido em aberto, Vigiar, Arquivar e Nova demanda filha.
  * Cada uma só aparece quando o botão dela apareceria no detalhe (Situação e chaves dos Ajustes).
  * @param {object} sessao item do snapshot
  * @param {{ launch?: boolean }} features as chaves dos Ajustes do snapshot
@@ -90,9 +90,9 @@ export function acoesDaSessao(sessao, features = {}) {
         ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unarchive'), feito: textoFeito('unarchive', sessao) }
         : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'archive'), feito: textoFeito('archive', sessao) },
     },
-    // Como o "+ sessão filha" do detalhe: chave "abrir sessões", Sessão viva e deste Mac.
+    // Como o "+ Demanda filha" do detalhe: chave "abrir sessões", Sessão viva e deste Mac.
     features.launch === true && viva && !sessao.machine && {
-      id: 'filha', rotulo: 'Nova sessão filha', icone: '+', acao: { tipo: 'nova', paiId: sessao.id },
+      id: 'filha', rotulo: 'Nova demanda filha', icone: '+', acao: { tipo: 'nova', paiId: sessao.id },
     },
   ].filter(Boolean);
 }
@@ -109,20 +109,20 @@ function palavraNoComando(sessao) {
 /** Ícones de texto das visões no "Ir para" (o desenho do menu fica no menu.js). */
 const ICONE_DA_VISAO = Object.freeze({ quadros: '▦', agora: '≡', mapa: '○', familias: '⑂' });
 
-/** Fora do comando, G e esta letra levam à visão (o "Ir para" mostra "G M"); N abre a Nova sessão. */
+/** Fora do comando, G e esta letra levam à visão (o "Ir para" mostra "G M"); N abre a Nova demanda. */
 const LETRA_DA_VISAO = Object.freeze({ quadros: 'q', agora: 'a', mapa: 'm', familias: 'f' });
 const VISAO_DA_LETRA = Object.freeze(Object.fromEntries(Object.entries(LETRA_DA_VISAO).map(([visao, letra]) => [letra, visao])));
 const TECLA_DA_NOVA = 'n';
 const teclaDaVisao = (visao) => (LETRA_DA_VISAO[visao] ? `G ${LETRA_DA_VISAO[visao].toUpperCase()}` : undefined);
 
-/** As outras visões e, com a chave "abrir sessões", Nova sessão. Busca que acerta o nome de algum filtra o grupo. */
+/** As outras visões e, com a chave "abrir sessões", Nova demanda. Busca que acerta o nome de algum filtra o grupo. */
 function irPara(busca, features, visaoAtual) {
   const itens = [
     ...VISOES.filter((v) => v.id !== visaoAtual).map((v) => ({
       id: `visao:${v.id}`, rotulo: v.nome, icone: ICONE_DA_VISAO[v.id] ?? '○', tecla: teclaDaVisao(v.id), acao: { tipo: 'visao', visao: v.id },
     })),
     features.launch === true && {
-      id: 'nova', rotulo: 'Nova sessão', icone: '+', tecla: TECLA_DA_NOVA.toUpperCase(), acao: { tipo: 'nova' },
+      id: 'nova', rotulo: 'Nova demanda', icone: '+', tecla: TECLA_DA_NOVA.toUpperCase(), acao: { tipo: 'nova' },
     },
   ].filter(Boolean);
   const procurada = dobrar(String(busca ?? '').trim()).dobrado;

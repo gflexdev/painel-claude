@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITENS_DA_BARRA, itensDaBarra, visaoInicial, visaoNoCelular } from '../public/navegacao.js';
 
-test('a barra de baixo do celular tem Agora, Mapa, Nova sessão, Famílias e Este aparelho, nessa ordem', () => {
-  assert.deepEqual(ITENS_DA_BARRA.map((item) => item.nome), ['Agora', 'Mapa', 'Nova sessão', 'Famílias', 'Este aparelho']);
+test('a barra de baixo do celular tem Agora, Mapa, Nova demanda, Famílias e Este aparelho, nessa ordem', () => {
+  assert.deepEqual(ITENS_DA_BARRA.map((item) => item.nome), ['Agora', 'Mapa', 'Nova demanda', 'Famílias', 'Este aparelho']);
 });
 
 test('no celular o painel abre na Agora, seja qual for a visão guardada; na tela larga abre a guardada', () => {
@@ -25,9 +25,9 @@ test('a tela estreita vira celular: a visão aberta fica se está na barra; os Q
   assert.equal(visaoNoCelular('aparelho'), 'agora');
 });
 
-test('Nova sessão só fica na barra com o ajuste de abrir sessões ligado; o resto fica sempre', () => {
+test('Nova demanda só fica na barra com o ajuste de abrir sessões ligado; o resto fica sempre', () => {
   const nomes = (features) => itensDaBarra(features).map((item) => item.nome);
-  assert.deepEqual(nomes({ launch: true }), ['Agora', 'Mapa', 'Nova sessão', 'Famílias', 'Este aparelho']);
+  assert.deepEqual(nomes({ launch: true }), ['Agora', 'Mapa', 'Nova demanda', 'Famílias', 'Este aparelho']);
   assert.deepEqual(nomes({ launch: false }), ['Agora', 'Mapa', 'Famílias', 'Este aparelho']);
   assert.deepEqual(nomes({}), ['Agora', 'Mapa', 'Famílias', 'Este aparelho']);
   assert.deepEqual(nomes(undefined), ['Agora', 'Mapa', 'Famílias', 'Este aparelho']);

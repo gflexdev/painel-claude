@@ -24,7 +24,7 @@ const FOLHA = '(max-width: 899px)';
 
 /**
  * @param {object} options api, serverNow, sessions (lista do snapshot), features (Ajustes do snapshot),
- *   launcher (janela "Nova sessão") e onOpenChange(id | null), avisado quando abre ou fecha.
+ *   launcher (janela "Nova demanda") e onOpenChange(id | null), avisado quando abre ou fecha.
  */
 export function createDetail({
   api, serverNow, sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},

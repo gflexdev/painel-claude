@@ -1,4 +1,4 @@
-// Barra do topo: a Nova sessão (só com o ajuste ligado) e a janela das arquivadas, com a lista para desarquivar.
+// Barra do topo: a Nova demanda (só com o ajuste ligado) e a janela das arquivadas, com a lista para desarquivar.
 // Na tela larga a janela abre pela fila Arquivadas do menu (filas-menu.js); no celular, sem o menu, pelo botão
 // "arq. N" do topo. A troca de visão é do menu (menu.js, navegacao.js); os contadores, do app.js (contadores.js).
 // O antigo "⏱ N" (esconder as agendadas) virou a fila Agendadas.
@@ -56,7 +56,7 @@ export function createTopbar({ api, openDetail, onLaunch }) {
 
   return {
     abrirArquivadas,
-    /** Novo snapshot: o "arq. N" do celular e a Nova sessão conforme o ajuste. */
+    /** Novo snapshot: o "arq. N" do celular e a Nova demanda conforme o ajuste. */
     update(snapshot) {
       latest = snapshot;
       const archived = snapshot.sessions.filter((s) => s.archived).length;

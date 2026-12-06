@@ -8,7 +8,7 @@ const REDUZIDO = '(prefers-reduced-motion: reduce)';
 
 /**
  * @param {{ raiz: HTMLElement, aoAgir: () => void }} opcoes raiz = a seção do palco (index.html, #empty);
- *   aoAgir = o botão da ação (Nova sessão)
+ *   aoAgir = o botão da ação (Nova demanda)
  * @returns {{ mostrar: (estado: string | null, texto?: { titulo: string, texto: string, acao: string | null }) => void }}
  */
 export function createPalcoVazio({ raiz, aoAgir }) {

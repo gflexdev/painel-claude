@@ -51,9 +51,9 @@ test('mídia: com movimento reduzido fica só a arte parada, sem vídeo', () => 
   assert.equal(midiaDoPalco('sem-conexao', { movimentoReduzido: true }).video, null);
 });
 
-test('texto do vazio: diz o que é, por que está vazio e como começar; sem Nova sessão no painel, só o Mac', () => {
+test('texto do vazio: diz o que é, por que está vazio e como começar; sem Nova demanda no painel, só o Mac', () => {
   assert.deepEqual(textoDoPalco('vazio', { podeAbrir: true }), {
-    titulo: 'Nenhuma sessão aberta.', texto: 'Abra o Claude Code no Mac ou comece uma por aqui.', acao: 'Nova sessão',
+    titulo: 'Nenhuma sessão aberta.', texto: 'Abra o Claude Code no Mac ou comece uma por aqui.', acao: 'Nova demanda',
   });
   assert.deepEqual(textoDoPalco('vazio', { podeAbrir: false }), {
     titulo: 'Nenhuma sessão aberta.', texto: 'Abra o Claude Code no Mac e ela aparece aqui.', acao: null,

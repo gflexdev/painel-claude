@@ -87,14 +87,14 @@
     </nav>
 
     <div class="palco">
-      <!-- Topo de vidro (#47): nome da visão, contadores por Situação, medidor da Carga (#54) e Nova sessão. -->
+      <!-- Topo de vidro (#47): nome da visão, contadores por Situação, medidor da Carga (#54) e Nova demanda. -->
       <header class="topbar">
         <!-- Celular (#57): sem o menu, a marca vem para o topo, ao lado do nome da visão. -->
         <span class="brand-mark topo-marca" role="img" aria-label="Clawdboard"></span>
         <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
         <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
         <!-- #72: com uma Fila ligada (?fila=), o chip diz o que a visão mostra; tocar nele tira a Fila. Depois dos
-             contadores: na janela estreita ele desce com a Máquina e Nova sessão, e o nome e os contadores ficam juntos. -->
+             contadores: na janela estreita ele desce com a Máquina e Nova demanda, e o nome e os contadores ficam juntos. -->
         <button id="topo-fila" class="topo-fila fila" type="button" hidden><span class="fila-ponto" aria-hidden="true"></span><span class="topo-fila-texto"></span><span class="topo-fila-x" aria-hidden="true">✕</span></button>
         <span class="topo-espaco"></span>
         <!-- Celular: sem o menu (e as Filas), as arquivadas abrem por aqui; na tela larga ele fica escondido. -->
@@ -376,7 +376,7 @@
   <!-- Fechar e apagar uma sessão (detalhe): o mesmo cartão da confirmação da Carga. -->
   <dialog id="sessao-confirm" class="carga-confirm" aria-labelledby="sessao-confirm-title"></dialog>
 
-  <!-- Comando ⌘K (#52): busca de sessões, ações nelas, visões e Nova sessão. -->
+  <!-- Comando ⌘K (#52): busca de sessões, ações nelas, visões e Nova demanda. -->
   <dialog id="comando" class="comando" aria-label="Comando">
     <label class="comando-busca">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>

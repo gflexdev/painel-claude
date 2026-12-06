@@ -24,12 +24,14 @@ export function createLauncher({ api, onOpened = () => {} }) {
   const watch = $('launch-watch');
   const submit = $('launch-submit');
   const feedback = $('launch-feedback');
+  const cancelar = $('launch-cancel');
   let parent = null;
   let busy = false;
   let modelo = MODELO_DE_PARTIDA;
 
   const sync = () => {
     submit.disabled = busy || !titulo.value.trim() || !prompt.value.trim() || (!parent && !project.value);
+    cancelar.disabled = busy;
   };
   // A ajuda debaixo da pasta segue a opção escolhida (o leitor de tela a lê por aria-describedby).
   const showPath = () => { projectHint.textContent = project.selectedOptions[0]?.dataset.ajuda ?? ''; };
@@ -116,8 +118,10 @@ export function createLauncher({ api, onOpened = () => {} }) {
   });
   [titulo, prompt, project].forEach((node) => node.addEventListener('input', sync));
   project.addEventListener('change', showPath);
-  $('launch-cancel').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  cancelar.addEventListener('click', () => dialog.close());
+  // Durante o envio a janela não fecha (Esc, Cancelar ou o fundo): o retorno, até o erro, aparece nela.
+  dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog && !busy) dialog.close(); });
 
   return { open };
 }
