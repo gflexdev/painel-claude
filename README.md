@@ -117,7 +117,7 @@ só pelo painel aberto no próprio Mac:
 |---|---|
 | Um Mac com macOS (testado no macOS 26) | O painel roda como um serviço do macOS. |
 | [Claude Code](https://claude.com/claude-code) instalado e aberto pelo menos uma vez | O painel lê os eventos dele. |
-| [Node.js](https://nodejs.org) 20 ou mais novo | O servidor do painel é em Node. Se faltar, o instalador oferece instalar pelo Homebrew. |
+| [Node.js](https://nodejs.org) 22.13 ou mais novo | O servidor do painel é em Node (o banco usa o SQLite que vem nele). Se faltar, o instalador oferece instalar pelo Homebrew. |
 | Conta na [Cloudflare](https://cloudflare.com) com um domínio e o `cloudflared` (opcional) | Abrir o painel de qualquer lugar e instalar como app no celular, com login e passkey. |
 
 ## Instalar no Mac

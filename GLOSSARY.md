@@ -43,6 +43,26 @@ _Evitar_: filha (sozinho, quando houver dúvida), sub-sessão
 Um ajudante que uma **Sessão** chama dentro dela; não é uma **Sessão**, não tem **Situação** nem **Clawd**.
 _Evitar_: agente, filha
 
+**Demanda**:
+O trabalho que o dono pede ao painel, com título e projeto. Vive além das sessões que trabalham nela.
+_Evitar_: tarefa, ticket
+
+**Modo**:
+Como uma sessão trabalha numa demanda. Hoje só **Livre**; Investigação, Análise e planejamento, Implementação e
+Revisão chegam depois.
+
+**Livre**:
+O modo em que o dono conduz a sessão pelo painel, na pasta do projeto, sem worktree.
+
+**Sessão do motor**:
+Sessão aberta e conduzida pelo próprio painel (pelo Agent SDK), com a conversa no detalhe.
+_Evitar_: sessão do SDK
+
+**Desligada**:
+Sessão do motor sem processo, porque o painel reiniciou ou o `claude` caiu. A conversa está guardada e a próxima
+mensagem a retoma; o turno que rodava não volta.
+_Evitar_: parada (é outra Situação), morta
+
 **Fila**:
 Um recorte das sessões que o dono escolhe para ver só elas: esperando você, vigiadas, agendadas ou arquivadas.
 _Evitar_: filtro, aba, lista

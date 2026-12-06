@@ -35,7 +35,7 @@
   /* O detalhe vai do alto ao pé, como no quadro Web-Detalhe: o topo encolhe junto com a visão. */
   body[data-sheet] :is(main, .offline, .topbar) { margin-right: calc(var(--sheet) + var(--cb-esp-5)); }
   .detail { inset: var(--cb-esp-5) var(--cb-esp-5) var(--cb-esp-5) auto; }
-  /* Com o detalhe aberto o topo fica numa linha só (a Máquina e Nova sessão voltam ao fechar; Nova sessão segue no ⌘K e
+  /* Com o detalhe aberto o topo fica numa linha só (a Máquina e Nova demanda voltam ao fechar; Nova demanda segue no ⌘K e
      na tecla N) e o trilho mostra só as visões, como no quadro. */
   body[data-sheet] :is(.topo-carga, .topo-nova) { display: none; }
   body[data-trilho][data-sheet] .menu :is(.menu-filas, .uso) { display: none; }

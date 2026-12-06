@@ -1,6 +1,6 @@
 # Spec — PR 1 da primeira entrega: base, demandas e motor de sessões
 
-Status: **revisada, para a sua aprovação** (06/12/2026). Decisões de origem: `arquitetura-ferramenta-central.md` (seções 4.1, 4.10 e 9) e `orquestracao.md`. O layout das telas deste PR está na spec de layout (Claude Design) e precisa da sua validação antes de implementar.
+Status: **aprovada** (06/12/2026). Decisões de origem: `arquitetura-ferramenta-central.md` (seções 4.1, 4.10 e 9) e `orquestracao.md`. O layout das telas deste PR está na spec de layout (Claude Design) e precisa da sua validação antes de implementar.
 
 ## 1. O que o PR entrega
 
@@ -55,7 +55,7 @@ Fábrica `createMotor({ query, claudePath, ambiente, permissions, store, banco, 
 - **Estado no painel**: cada mensagem do stream vira o evento equivalente de hook, com `session_id`, `cwd` e `transcript_path` (do `transcriptOf` que já existe), e entra por `store.ingest`: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SessionEnd` e **`PermissionRequest`** quando o `canUseTool` é chamado. É o `PermissionRequest` que põe a sessão em "esperando você", faz nascer o Aviso e acerta a ordem da grade. Grade, Filas, vigia e Avisos continuam iguais.
 - **Aprovar e perguntar**: o `canUseTool` passa por um adaptador para o `permissions.wait`, que ganha **tempo-limite por chamada** (os hooks seguem com 570 s; o motor, sem limite, porque não há diálogo do Mac como plano B). O adaptador repassa o `options.signal`, inclui `agent_id` quando o pedido vem de subagente, sempre devolve `message` ao negar (o SDK exige) e transforma `null` (sinal abortado) em `{ behavior: 'deny', message }`: nenhum pedido fica travado. AskUserQuestion volta com `updatedInput.answers`.
 - **Mensagem**: `enviar(id, texto)` põe na fila. No meio do turno ela pode entrar no mesmo turno ou abrir o turno seguinte (o SDK permite os dois).
-- **Interromper**: `interrupt()`; a sessão continua viva. Mensagens ainda na fila (`still_queued`) são descartadas e aparecem na conversa como "não enviada", para você reenviar se quiser.
+- **Interromper**: `interrupt()`; a sessão continua viva. Mensagens ainda na fila (`still_queued`) seguem para o turno seguinte (o SDK não descarta), com um aviso na conversa.
 - **Encerrar**: `close()`; um pedido pendente dessa sessão é resolvido como negado; grava `encerrada_em`. No desligamento do servidor (`shutdown`), o motor fecha todas as consultas antes do `flush`.
 - **Desligada** (termo novo; "Parada" já é uma Situação no glossário, com outro sentido): sessão do banco sem `encerrada_em` e sem processo, porque o servidor reiniciou ou o processo caiu. Ao subir, o servidor põe cada uma no store com esse estado, imune à limpeza das 12 h. A próxima mensagem reabre com `resume` e o mesmo id.
 - **Medição**: no `result`, grava o `turno` como em 3.2.
@@ -90,7 +90,7 @@ Fábrica `createMotor({ query, claudePath, ambiente, permissions, store, banco, 
 1. `npm test` passa, com testes novos de banco (inclusive a diferença acumulada com `resume` e com zeragem), demandas, motor (`query` falso), adaptador de permissão, rotas e hooks.
 2. Com o painel rodando, "Nova demanda" abre uma sessão Haiku numa pasta de teste. O `init` traz `apiKeySource: none`, o `accountInfo` traz `firstParty`, e a sessão aparece **uma vez** na grade.
 3. Uma ferramenta pedida põe a sessão em "esperando você" (com Aviso, se vigiada) e aparece como cartão. Permitir e Negar funcionam, e uma AskUserQuestion respondida no painel chega ao Claude.
-4. Uma mensagem no meio do turno chega ao Claude (no mesmo turno ou no seguinte). Interromper para o turno, a sessão segue viva, e a fila pendente aparece como "não enviada".
+4. Uma mensagem no meio do turno chega ao Claude (no mesmo turno ou no seguinte). Interromper para o turno, a sessão segue viva, e a mensagem que estava na fila vai no turno seguinte, com um aviso na conversa (o SDK não descarta a fila).
 5. Encerrar com um pedido pendente: o pedido some e a sessão fecha sem travar.
 6. Reiniciar o servidor: a sessão aparece **Desligada** e uma mensagem a retoma com o mesmo id. Duas mensagens seguidas não abrem dois processos.
 7. A soma dos turnos de uma sessão bate com o último acumulado do `result`, inclusive depois de um `resume`.
