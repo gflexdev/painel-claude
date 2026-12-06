@@ -1,0 +1,62 @@
+// Tradução do stream do Agent SDK (src/motor.js) para o que o painel já entende: eventos de hook para o store
+// (src/state.js) e itens da conversa do detalhe. Mensagens de dentro de subagentes (com parent_tool_use_id) ficam
+// de fora dos dois. Puro. Cada mensagem `assistant` do stream costuma trazer um bloco só (texto ou tool_use).
+import { describeTool } from './tools.js';
+
+const MAX_TEXTO = 20_000;
+const blocosDe = (mensagem) => (Array.isArray(mensagem?.content) ? mensagem.content : []);
+const doTopo = (msg) => !msg?.parent_tool_use_id;
+const cortar = (texto) => (texto.length > MAX_TEXTO ? `${texto.slice(0, MAX_TEXTO - 1)}…` : texto);
+
+/** Texto da falha de um `result` com erro. O `success` com is_error (erro da API) traz o texto em `result`. */
+export function erroDoResult(result) {
+  const erros = Array.isArray(result?.errors) ? result.errors.filter(Boolean) : [];
+  if (erros.length) return erros.join('; ');
+  const texto = typeof result?.result === 'string' ? result.result.trim() : '';
+  return texto || `o turno parou (${result?.subtype ?? 'erro'})`;
+}
+
+/** Mensagem do stream → eventos de hook, sem session_id, cwd e transcript_path (o motor completa). */
+export function eventosDaMensagem(msg) {
+  if (msg?.type === 'system' && msg.subtype === 'init') return [{ hook_event_name: 'SessionStart' }];
+  if (msg?.type === 'result') return [msg.is_error ? { hook_event_name: 'StopFailure', error: erroDoResult(msg) } : { hook_event_name: 'Stop' }];
+  if (!doTopo(msg)) return [];
+  if (msg.type === 'assistant') {
+    return blocosDe(msg.message)
+      .filter((bloco) => bloco.type === 'tool_use')
+      .map((bloco) => ({ hook_event_name: 'PreToolUse', tool_name: bloco.name, tool_input: bloco.input ?? {} }));
+  }
+  if (msg.type === 'user' && blocosDe(msg.message).some((bloco) => bloco.type === 'tool_result')) return [{ hook_event_name: 'PostToolUse' }];
+  return [];
+}
+
+/** Mensagem do stream → itens da conversa: respostas do Claude, passos (ferramentas) e a falha do turno. */
+export function itensDaMensagem(msg, em) {
+  if (msg?.type === 'result' && msg.is_error) return [{ tipo: 'aviso', texto: erroDoResult(msg), em }];
+  if (msg?.type !== 'assistant' || !doTopo(msg)) return [];
+  return blocosDe(msg.message).flatMap((bloco) => {
+    if (bloco.type === 'text' && bloco.text?.trim()) return [{ tipo: 'claude', texto: cortar(bloco.text), em }];
+    if (bloco.type === 'tool_use') return [{ tipo: 'ferramenta', ferramenta: describeTool(bloco.name, bloco.input), em }];
+    return [];
+  });
+}
+
+/** Texto de um pedido seu no transcript; '' se não for pedido (resultado de ferramenta, lembrete, comando). */
+function textoDoPedido(mensagem) {
+  const conteudo = mensagem?.content;
+  const texto = typeof conteudo === 'string'
+    ? conteudo
+    : blocosDe(mensagem).filter((bloco) => bloco.type === 'text').map((bloco) => bloco.text).join('\n');
+  // Lembretes do sistema e comandos chegam como texto que começa com "<".
+  return texto.trimStart().startsWith('<') ? '' : texto.trim();
+}
+
+/** Conversa guardada no transcript (getSessionMessages) → os mesmos itens, sem hora. */
+export function itensDoHistorico(mensagens) {
+  return (mensagens ?? []).filter(doTopo).flatMap((msg) => {
+    if (msg.type === 'assistant') return itensDaMensagem(msg, null);
+    if (msg.type !== 'user') return [];
+    const texto = textoDoPedido(msg.message);
+    return texto ? [{ tipo: 'voce', texto: cortar(texto), em: null }] : [];
+  });
+}
