@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,8 @@ import { createDisplayCheck } from './bancada.js';
 import { createCarga, listaDeMaquinas } from './carga.js';
 import { createCargaRoutes, createRunner } from './carga-rotas.js';
 import { createCoresDeProjeto, projetosAtivos } from './cores-projeto.js';
+import { createBanco } from './banco.js';
+import { createMotor } from './motor.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -110,8 +113,10 @@ const coresDosProjetos = createCoresDeProjeto({
   onError: logError,
 });
 const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProjetos.corDe(session.project) });
+/** Sessão do motor: aceita mensagem sempre (é a entrada dela) e leva `conversaSeq`, que o detalhe usa para reler. */
+const withMotor = (session) => (session.motor ? { ...session, chat: 'ready', conversaSeq: motor.seq(session.id) } : session);
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
-const decorate = (session) => withProjectColor(vigia.decorate(withPanelFlags(withPermission(withParent(session)))));
+const decorate = (session) => withProjectColor(vigia.decorate(withMotor(withPanelFlags(withPermission(withParent(session))))));
 /** Vigia: cada Aviso vai ao log e, por Web Push, a todos os aparelhos inscritos (sem esperar o envio). */
 const vigia = createVigia({
   file: join(DATA_DIR, 'vigia.json'),
@@ -158,10 +163,17 @@ const control = createControl({ bin: claudeBin });
 const discovery = createDiscovery({
   bin: claudeBin,
   ignoreCwd: join(DATA_DIR, 'sonda-uso'),
-  onList: (found) => store.adopt(found, { transcriptFor: (cwd, id) => transcriptOf(cwd, id) }),
+  // Sessão do motor que o `claude agents` também lista fica com o motor: ele já manda o estado dela.
+  onList: (found) => store.adopt(found.filter((f) => !motor.conhece(f.sessionId)), { transcriptFor: (cwd, id) => transcriptOf(cwd, id) }),
   onError: logError,
 });
 const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange: () => store.notify() });
+/** Banco do painel (ADR 0006): demandas, sessões do motor e a medição de cada turno. */
+const banco = createBanco({ arquivo: join(DATA_DIR, 'painel.db') });
+/** Motor de sessões (ADR 0006): abre e conduz sessões pelo Agent SDK, com o claude instalado e o login do plano. */
+const motor = createMotor({ query, getSessionMessages, claudePath: claudeBin, permissions, store, banco, transcriptOf, onErro: logError });
+// As sessões do motor abertas no banco voltam ao painel como Desligadas.
+motor.semear();
 const remoteGate = createRemoteGate(config.remotes);
 const remoteRoutes = createRemoteRoutes({
   gate: remoteGate,
@@ -227,6 +239,8 @@ const actions = createActionRoutes({
   panel,
   control,
   discovery,
+  motor,
+  banco,
   features: {
     get: () => features,
     set(next) {
@@ -271,6 +285,8 @@ async function handleUsage(req, res) {
 async function handleHook(req, res) {
   const event = await readLocalEvent(req, res);
   if (!event) return undefined;
+  // Sessão do motor: ele mesmo manda os eventos dela; o hook (de uma instalação antiga) não conta de novo.
+  if (motor.conhece(event.session_id)) return sendJson(res, 200, { success: true, data: { ignorado: true } });
   store.ingest(event);
   if (event.hook_event_name === 'UserPromptSubmit') usageProbe.nudge();
   if (event.hook_event_name === 'SessionEnd') chat.drop(event.session_id);
@@ -281,6 +297,11 @@ async function handleHook(req, res) {
 async function handlePermissionHook(req, res) {
   const event = await readLocalEvent(req, res);
   if (!event) return undefined;
+  // Sessão do motor: o pedido chega pelo canUseTool. 204 = sem decisão por aqui.
+  if (motor.conhece(event.session_id)) {
+    res.writeHead(204);
+    return res.end();
+  }
   store.ingest(event);
   return holdPermission(res, event, permissions);
 }
@@ -324,6 +345,18 @@ function handleStream(req, res) {
   });
 }
 
+/** Detalhe de uma sessão do motor: a conversa, a demanda, o modo e a medição (src/banco.js). */
+async function detalheDoMotor(id) {
+  const sessao = banco.sessao(id);
+  if (!sessao) return {};
+  return {
+    conversa: await motor.conversa(id),
+    demanda: banco.demanda(sessao.demandaId),
+    medicao: banco.medicao(id),
+    motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina },
+  };
+}
+
 async function handleDetail(res, id) {
   const session = store.get(id);
   if (!session) return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
@@ -334,6 +367,7 @@ async function handleDetail(res, id) {
     if (error.code !== 'ENOENT') logError('resumo', error);
   }
   const [view] = toView({ [id]: session }, Date.now()).map(decorate);
+  const doMotor = session.motor ? await detalheDoMotor(id) : {};
   return sendJson(res, 200, {
     success: true,
     data: {
@@ -347,6 +381,7 @@ async function handleDetail(res, id) {
       permissions: permissions.forSession(id),
       subagentsRecent: recentSubagents(session).map(subagentView),
       summary,
+      ...doMotor,
     },
   });
 }
@@ -424,7 +459,9 @@ if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 if (!usageProbe.available) process.stderr.write('[painel] não achei o `claude`: o uso do plano vem só da status line e do app do Claude\n');
 
 const shutdown = () => {
+  motor.fecharTudo();
   store.flush();
+  banco.fechar();
   process.exit(0);
 };
 process.on('SIGTERM', shutdown);
