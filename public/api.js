@@ -5,10 +5,18 @@ export function readToken() {
   const fromUrl = new URLSearchParams(location.search).get('t');
   if (fromUrl) {
     saveToken(fromUrl);
-    history.replaceState(null, '', location.pathname + location.hash);
+    history.replaceState(null, '', location.pathname + enderecoSemToken(location.search) + location.hash);
     return fromUrl;
   }
   try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+
+/** O search sem o ?t= (o token não fica no endereço nem no histórico); os outros parâmetros, como ?fila=, ficam. */
+export function enderecoSemToken(search) {
+  const parametros = new URLSearchParams(search ?? '');
+  parametros.delete('t');
+  const texto = parametros.toString();
+  return texto ? `?${texto}` : '';
 }
 
 export function saveToken(token) {

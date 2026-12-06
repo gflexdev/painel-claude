@@ -50,6 +50,14 @@ test('entrada do Access vencida: só o redirecionamento opaco conta, não a falt
   assert.equal(isAccessLogin(undefined), false);
 });
 
+test('link com o token (?t=): o token sai do endereço, os outros parâmetros (?fila=) ficam', async () => {
+  const { enderecoSemToken } = await import('../public/api.js');
+  assert.equal(enderecoSemToken('?t=abc'), '');
+  assert.equal(enderecoSemToken('?t=abc&fila=vigiadas'), '?fila=vigiadas');
+  assert.equal(enderecoSemToken('?fila=vigiadas&t=abc'), '?fila=vigiadas');
+  assert.equal(enderecoSemToken(''), '');
+});
+
 test('parser de SSE: junta pedaços, ignora comentários (ping) e entrega evento e dados', async () => {
   const { createSseParser } = await import('../public/api.js');
   const got = [];

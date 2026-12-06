@@ -89,6 +89,9 @@
         <span class="brand-mark topo-marca" role="img" aria-label="Clawdboard"></span>
         <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
         <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
+        <!-- #72: com uma Fila ligada (?fila=), o chip diz o que a visão mostra; tocar nele tira a Fila. Depois dos
+             contadores: na janela estreita ele desce com a Máquina e Nova sessão, e o nome e os contadores ficam juntos. -->
+        <button id="topo-fila" class="topo-fila fila" type="button" hidden><span class="fila-ponto" aria-hidden="true"></span><span class="topo-fila-texto"></span><span class="topo-fila-x" aria-hidden="true">✕</span></button>
         <span class="topo-espaco"></span>
         <!-- Celular: sem o menu (e as Filas), as arquivadas abrem por aqui; na tela larga ele fica escondido. -->
         <button id="archived-button" class="top-btn" type="button" title="Sessões arquivadas no painel" aria-haspopup="dialog" hidden></button>
