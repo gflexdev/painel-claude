@@ -43,6 +43,10 @@ _Evitar_: filha (sozinho, quando houver dúvida), sub-sessão
 Um ajudante que uma **Sessão** chama dentro dela; não é uma **Sessão**, não tem **Situação** nem **Clawd**.
 _Evitar_: agente, filha
 
+**Fila**:
+Um recorte das sessões que o dono escolhe para ver só elas: esperando você, vigiadas, agendadas ou arquivadas.
+_Evitar_: filtro, aba, lista
+
 ### Avisos
 
 **Vigiar**:
