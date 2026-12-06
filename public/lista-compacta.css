@@ -1,0 +1,73 @@
+/*
+ * Lista compacta (#70, quadro Web-Detalhe): com o detalhe aberto em Quadros ou Agora, uma coluna de linhas ao lado
+ * dele, uma por Sessão na ordem da Agora: o Clawd, o nome e a ação na cor da Situação. Só esperando você ganha o
+ * tom da cor; a Sessão aberta tem a borda clara. A lista fica apagada enquanto o detalhe é o foco e volta inteira
+ * sob o ponteiro ou com o foco do teclado dentro. Onde ela aparece (e a largura do detalhe) é do detail.css.
+ * A cor de cada linha vem do módulo de aparência (--sit, --sit-texto no elemento). Só tokens de tokens.css.
+ */
+
+.lista-compacta {
+  opacity: var(--cb-compacta-apagada);
+  font-family: var(--cb-fonte-texto);
+  transition: opacity var(--cb-rapido) ease;
+}
+.lista-compacta[hidden] { display: none; }
+/* :focus-visible e não :focus-within: o foco que vai para a linha ao abrir pelo mouse não acende a lista. */
+.lista-compacta:is(:hover, :has(:focus-visible)) { opacity: 1; }
+
+.compacta-lista { display: flex; flex-direction: column; gap: var(--cb-esp-3); margin: 0; padding: 0; list-style: none; }
+
+.compacta-linha {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  margin-left: calc(var(--nivel, 0) * var(--cb-esp-5));
+  padding: var(--cb-esp-3) var(--cb-esp-4);
+  border: 1px solid var(--cb-compacta-borda);
+  border-radius: var(--cb-raio-ajuste);
+  background: var(--cb-compacta-fundo);
+  color: var(--cb-tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--cb-rapido) ease, background-color var(--cb-rapido) ease;
+}
+.compacta-linha[data-filha] { width: calc(100% - var(--nivel, 0) * var(--cb-esp-5)); }
+.compacta-linha[data-situacao='esperando'] {
+  border-color: color-mix(in srgb, var(--sit) 45%, transparent);
+  background: color-mix(in srgb, var(--sit) 12%, transparent);
+}
+.compacta-linha:hover { border-color: color-mix(in srgb, var(--sit) 60%, transparent); }
+.compacta-linha[aria-current='true'] { border-color: var(--cb-compacta-aberta); }
+.compacta-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* O Clawd de 36 px com o anel de 3 px a 4 px dele, como no quadro. */
+.compacta-astro { flex: none; display: grid; place-items: center; width: 36px; height: 36px; }
+.compacta-astro .astro { --astro: 36px; }
+.compacta-astro .astro-anel {
+  inset: -4px;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+}
+
+.compacta-nome {
+  flex: 1;
+  min-width: 0;
+  font: 600 var(--cb-letra-nome) / 1.25 var(--cb-fonte-texto);
+  color: var(--cb-tinta-forte);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compacta-acao {
+  flex: none;
+  font: 600 var(--cb-letra) / 1.2 var(--cb-fonte-texto);
+  color: var(--sit-texto);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lista-compacta, .compacta-linha { transition: none; }
+}

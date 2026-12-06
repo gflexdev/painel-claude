@@ -22,7 +22,7 @@ test('nenhuma Tela oferece escolha de estilo do Clawd', () => {
 });
 
 test('Quadros, Agora, detalhe e Mapa desenham a Sessão com o Clawd de estrelas', () => {
-  ['tiles.js', 'agora-view.js', 'detail.js', 'orbit-view.js'].forEach((nome) => {
+  ['tiles.js', 'agora-view.js', 'lista-compacta-view.js', 'detail.js', 'orbit-view.js'].forEach((nome) => {
     assert.match(ler(nome), /from '\.\/clawd-estrelas\.js'/, `${nome} não usa o Clawd de estrelas`);
     assert.match(ler(nome), /from '\.\/aparencia\.js'/, `${nome} não pega a cor do módulo de aparência`);
   });

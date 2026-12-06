@@ -319,7 +319,7 @@ html, body {
 .topo-nova:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- trilho: só os ícones (janela estreita, Mapa, detalhe aberto: body[data-trilho]) ---------- */
-body[data-trilho] .casca { --menu-largura: 76px; }
+body[data-trilho] .casca { --menu-largura: var(--cb-trilho-largura); }
 body[data-trilho] .menu { padding: var(--cb-esp-4) 0 var(--cb-esp-4) 10px; gap: var(--cb-esp-5); align-items: stretch; }
 body[data-trilho] .menu-marca { justify-content: center; padding: 0 10px 0 0; }
 body[data-trilho] .menu-nome, body[data-trilho] .menu-rotulo, body[data-trilho] .menu-item-nome, body[data-trilho] .menu-conexao, body[data-trilho] .menu-virgula, body[data-trilho] .menu .menu-busca-texto, body[data-trilho] .menu .menu-busca-tecla {
