@@ -69,13 +69,17 @@ export function createPermissions({ timeoutMs, onChange }) {
   };
 
   return {
-    /** Resolve com { behavior, updatedInput? } ou null (tempo esgotado ou respondido no Mac). */
-    wait(event, signal) {
+    /**
+     * Resolve com { behavior, updatedInput? } ou null (tempo esgotado, respondido no Mac, sinal abortado ou sessão
+     * encerrada). `timeoutMs: null` = sem tempo-limite (sessões do motor: não há diálogo do Mac como plano B).
+     */
+    wait(event, signal, { timeoutMs: limite = timeoutMs } = {}) {
+      if (signal?.aborted) return Promise.resolve(null);
       const id = randomUUID();
       const toolName = event.tool_name ?? '';
       const kind = kindOf(toolName);
       return new Promise((resolve) => {
-        const timer = setTimeout(() => settle(id, null), timeoutMs);
+        const timer = limite === null ? null : setTimeout(() => settle(id, null), limite);
         pending.set(id, {
           id,
           kind,
@@ -109,6 +113,12 @@ export function createPermissions({ timeoutMs, onChange }) {
     },
     forSession(sessionId) {
       return [...pending.values()].filter((p) => p.sessionId === sessionId).map(publicView);
+    },
+    /** A sessão foi encerrada: os pedidos dela saem sem decisão (o motor responde "negado" ao Claude). */
+    cancelSession(sessionId) {
+      const ids = [...pending.values()].filter((p) => p.sessionId === sessionId).map((p) => p.id);
+      ids.forEach((id) => settle(id, null));
+      return ids.length;
     },
     size: () => pending.size,
   };
