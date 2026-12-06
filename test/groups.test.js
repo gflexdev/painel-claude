@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CORES_DE_PROJETO, contagensDoQuadro, corDoProjeto, groupItems, groupKeyOf, pinnedFirst, totalDoQuadro, visibleSessions,
+  contagensDoQuadro, groupItems, groupKeyOf, pinnedFirst, totalDoQuadro, visibleSessions,
 } from '../public/groups.js';
 import { clampWidth, MIN_WIDTH, KEEP_FOR_GRID } from '../public/sheet-resize.js';
 
@@ -27,14 +27,13 @@ test('totalDoQuadro: "2 sessões", "1 sessão" e "1 família, 3 sessões"', () =
   assert.equal(totalDoQuadro({ familias: 2, sessoes: 7 }), '2 famílias, 7 sessões');
 });
 
-test('corDoProjeto: de 1 a 6, a mesma para o mesmo nome', () => {
-  const nomes = ['loja-web', 'api-pagamentos', 'painel', 'site', '', 'app-mobile', 'x'];
-  nomes.forEach((nome) => {
-    const cor = corDoProjeto(nome);
-    assert.ok(cor >= 1 && cor <= CORES_DE_PROJETO, `${nome}: ${cor}`);
-    assert.equal(corDoProjeto(nome), cor);
-  });
-  assert.ok(new Set(nomes.map(corDoProjeto)).size > 2, 'projetos diferentes ganham cores diferentes');
+test('groupItems: o quadro leva a cor que o servidor deu ao projeto', () => {
+  const groups = groupItems([
+    item(s('a', 'loja', 'working', { corDoProjeto: 4 })),
+    item(s('b', 'site', 'idle', { corDoProjeto: 2 })),
+    item(s('c', 'loja', 'idle', { corDoProjeto: 4 })),
+  ]);
+  assert.deepEqual(groups.map((g) => [g.label, g.cor]), [['loja', 4], ['site', 2]]);
 });
 
 test('groupItems: junta por projeto e máquina, na ordem de urgência, e conta as sessões das famílias', () => {

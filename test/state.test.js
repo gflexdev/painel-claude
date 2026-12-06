@@ -165,6 +165,23 @@ test('applyMeta guarda modelo, contexto e turnos e ignora nulos', () => {
   assert.equal(toView(b, T0)[0].contextTokens, 84000);
 });
 
+test('toView leva o primeiro pedido numa linha, cortado, e a hora em que a sessão abriu', () => {
+  const longo = `refazer o painel\n\n  com famílias ${'e mais '.repeat(40)}`;
+  const s = applyEvent(applyEvent({}, ev('SessionStart'), T0), ev('UserPromptSubmit', { prompt: longo }), T0 + 5000);
+  const depois = applyEvent(s, ev('UserPromptSubmit', { prompt: 'outro pedido' }), T0 + 9000);
+  const [view] = toView(depois, T0 + 10_000);
+  assert.equal(view.startedAt, T0);
+  assert.ok(view.firstPrompt.startsWith('refazer o painel com famílias e mais e mais'));
+  assert.ok(view.firstPrompt.length <= 160);
+  assert.ok(view.firstPrompt.endsWith('…'));
+  assert.ok(!view.firstPrompt.includes('\n'));
+});
+
+test('toView sem pedido conhecido: firstPrompt null', () => {
+  const [view] = toView(applyEvent({}, ev('SessionStart'), T0), T0);
+  assert.equal(view.firstPrompt, null);
+});
+
 test('sessão de outra máquina leva o nome dela na tela e não guarda caminho de transcript', () => {
   const s = applyEvent({}, ev('SessionStart'), T0, 'vps-dev');
   assert.equal(s.s1.machine, 'vps-dev');

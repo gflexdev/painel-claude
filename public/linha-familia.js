@@ -1,6 +1,6 @@
 // Linha da família (visão Famílias): a Sessão principal, as Sessões filhas, os Subagentes de cada uma e os pedidos
 // que esperam você, em etapas ligadas por fios. Puro, sem DOM: o linha-familia-view.js desenha.
-// Usa só o que o snapshot já traz (parentId, subagents, permission, since); nenhuma rota nova.
+// Usa só o que o snapshot já traz (parentId, subagents com início e fim, permission, since, firstPrompt, startedAt).
 import { ORDEM_DE_URGENCIA, aparenciaDe, situacaoDe } from './aparencia.js';
 import { groupFamilies } from './families.js';
 import { maiuscula } from './format.js';
@@ -123,7 +123,9 @@ export function etapasDaFamilia(members) {
         palavra: PALAVRA_DO_TOM[tom],
         tom,
         emCurso: subagente.status === 'working',
-        desde: null,
+        // Rodando: o tempo desde que começou; terminado: quanto durou.
+        desde: subagente.startedAt ?? null,
+        ate: subagente.endedAt ?? null,
       });
       if (subagente === doSubagente) pedido(sessao, id, `◇ ${subagente.type}`);
     });
@@ -245,14 +247,94 @@ export function resumoDaFamilia(members) {
  */
 export function tempoDaEtapa(desde, agora) {
   if (!Number.isFinite(desde)) return '';
-  const segundos = Math.max(0, Math.round((agora - desde) / 1000));
-  if (segundos < 10) return 'agora';
+  return agora - desde < 10_000 ? 'agora' : duracao(agora - desde);
+}
+
+/** Um intervalo em palavras curtas: "5 s", "12 min", "1 h 05", "3 d". */
+function duracao(ms) {
+  const segundos = Math.max(0, Math.round(ms / 1000));
   if (segundos < 60) return `${segundos} s`;
   const minutos = Math.floor(segundos / 60);
   if (minutos < 60) return `${minutos} min`;
   const horas = Math.floor(minutos / 60);
   if (horas < 48) return minutos % 60 ? `${horas} h ${String(minutos % 60).padStart(2, '0')}` : `${horas} h`;
   return `${Math.floor(horas / 24)} d`;
+}
+
+const dois = (n) => String(n).padStart(2, '0');
+
+/** Ano, mês, dia, hora e minuto de um instante no fuso pedido (sem fuso, o do aparelho). */
+function partesDaData(ms, fuso) {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+  }).formatToParts(ms);
+  return Object.fromEntries(partes.filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)]));
+}
+
+/**
+ * A hora em que o pedido foi enviado: "14:02"; de outro dia, "06/12 14:02". Vazio sem hora.
+ * @param {number | null} ms
+ * @param {number} agora relógio do servidor, em ms
+ * @param {string} [fuso] para os testes; na tela, o do aparelho
+ */
+export function horaDoPedido(ms, agora, fuso) {
+  if (!Number.isFinite(ms)) return '';
+  const quando = partesDaData(ms, fuso);
+  const hoje = partesDaData(agora, fuso);
+  const hora = `${dois(quando.hour)}:${dois(quando.minute)}`;
+  const mesmoDia = ['year', 'month', 'day'].every((p) => quando[p] === hoje[p]);
+  return mesmoDia ? hora : `${dois(quando.day)}/${dois(quando.month)} ${hora}`;
+}
+
+/**
+ * O tempo no pé do cartão: o pedido inicial mostra a hora em que foi enviado; o que terminou, quanto durou;
+ * o resto, há quanto tempo está como está.
+ * @param {{ tipo: string, desde: number | null, ate?: number | null }} etapa
+ * @param {number} agora relógio do servidor, em ms
+ * @param {string} [fuso] para os testes
+ */
+export function tempoDoCartao(etapa, agora, fuso) {
+  if (etapa.tipo === 'pedido') return horaDoPedido(etapa.desde, agora, fuso);
+  if (Number.isFinite(etapa.desde) && Number.isFinite(etapa.ate)) return duracao(etapa.ate - etapa.desde);
+  return tempoDaEtapa(etapa.desde, agora);
+}
+
+/** O primeiro pedido numa linha só. Marcação que o app põe no lugar do pedido (`<command-name>…`) não é pedido. */
+export function pedidoNumaLinha(texto) {
+  const linha = String(texto ?? '').replace(/\s+/g, ' ').trim();
+  return linha.startsWith('<') ? '' : linha;
+}
+
+/**
+ * A Linha com a coluna Pedido (quadro Web-Familia): o nó "Você" com o primeiro pedido da principal e a hora em que
+ * ela abriu, ligado a ela e na mesma altura; o resto anda uma coluna. Sem primeiro pedido, a família como veio.
+ * @param {{ etapas: object[], fios: object[] }} familia de etapasDaFamilia
+ * @param {{ id: string, firstPrompt?: string | null, startedAt?: number | null }} principal a Sessão principal
+ */
+export function pedidoNaLinha(familia, principal) {
+  const texto = pedidoNumaLinha(principal.firstPrompt);
+  if (!texto) return familia;
+  const daPrincipal = familia.etapas.find((e) => e.id === principal.id);
+  const pedido = {
+    id: `${principal.id}/pedido-inicial`,
+    tipo: 'pedido',
+    rotulo: 'Você',
+    paiId: null,
+    sessaoId: principal.id,
+    situacao: null,
+    nome: 'Pedido inicial',
+    agora: texto,
+    palavra: 'Enviado',
+    tom: 'enviado',
+    emCurso: false,
+    desde: principal.startedAt ?? null,
+    coluna: 0,
+    linha: daPrincipal.linha,
+  };
+  return {
+    etapas: [pedido, ...familia.etapas.map((e) => ({ ...e, coluna: e.coluna + 1 }))],
+    fios: [{ de: pedido.id, para: principal.id, tipo: 'quieto' }, ...familia.fios],
+  };
 }
 
 /** As famílias do painel, na ordem do membro mais urgente de cada uma (Sessões soltas ficam de fora). */
@@ -276,8 +358,8 @@ export const modoGuardado = (valor) => (MODOS.some((m) => m.id === valor) ? valo
 /** No celular a família é sempre a Árvore (quadro Cel-Familia); o modo guardado volta na tela larga. */
 export const modoNaTela = (modo, celular) => (celular ? 'arvore' : modoGuardado(modo));
 
-/** Largura do cartão de cada tipo na Linha, em px (quadro Web-Familia): a principal maior, Subagente e pedido menores. */
-export const LARGURA_DA_ETAPA = Object.freeze({ principal: 240, filha: 220, subagente: 200, decisao: 200 });
+/** Largura do cartão de cada tipo na Linha, em px (quadro Web-Familia): a principal maior, Subagente e pedidos menores. */
+export const LARGURA_DA_ETAPA = Object.freeze({ pedido: 200, principal: 240, filha: 220, subagente: 200, decisao: 200 });
 
 /**
  * Canto de cima à esquerda e largura de cada etapa na Linha, em px. Cada coluna tem a largura do maior cartão dela e
@@ -316,12 +398,16 @@ const juntar = (partes) => (partes.length < 2 ? partes.join('') : `${partes.slic
 /** O que cada tipo de etapa põe no título da coluna, nesta ordem. */
 const NA_COLUNA = Object.freeze([['filha', 'filhas'], ['subagente', 'subagentes'], ['decisao', 'decisões']]);
 
-/** Títulos das colunas da Linha: a principal e, depois, o que há em cada coluna ("Subagentes e decisões"). */
+/** Colunas de um cartão só, com o nome dele. */
+const COLUNA_DE_UM = Object.freeze({ pedido: 'Pedido', principal: 'Principal' });
+
+/** Títulos das colunas da Linha: o Pedido, a principal e, depois, o que há em cada coluna ("Subagentes e decisões"). */
 export function colunasDaLinha(etapas) {
   const total = Math.max(0, ...etapas.map((e) => e.coluna)) + 1;
   return Array.from({ length: total }, (_, coluna) => {
-    if (coluna === 0) return 'Principal';
     const tipos = new Set(etapas.filter((e) => e.coluna === coluna).map((e) => e.tipo));
+    const deUm = Object.keys(COLUNA_DE_UM).find((tipo) => tipos.has(tipo));
+    if (deUm) return COLUNA_DE_UM[deUm];
     return maiuscula(juntar(NA_COLUNA.filter(([tipo]) => tipos.has(tipo)).map(([, nome]) => nome)));
   });
 }

@@ -88,7 +88,7 @@ export function createPermissions({ timeoutMs, onChange }) {
       });
     },
     /**
-     * behavior 'allow' | 'deny'. Para pergunta, 'allow' exige `picks` ({ pergunta: opção | [opções] | texto }).
+     * behavior 'allow' | 'deny'. Para pergunta, 'allow' exige `picks` ({ pergunta: opção ou texto | [opções e texto] }).
      * Devolve false se o pedido já não existe; lança erro se a resposta for inválida.
      */
     decide(id, behavior, picks) {
