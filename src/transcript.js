@@ -1,4 +1,4 @@
-import { open, readFile, stat } from 'node:fs/promises';
+import { open, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { clip, describeTool } from './tools.js';
@@ -87,6 +87,56 @@ export function countHumanTurns(buffer) {
   return count;
 }
 
+/** Leitura do transcript em pedaços: um arquivo de 200 MB não vira um buffer de 200 MB. */
+const TURN_CHUNK_BYTES = 8 * 1024 * 1024;
+const NEWLINE = 0x0a;
+// shortcut: uma entrada pequena por transcript lido, nunca apagada; vale para o painel ligado por semanas (milhares de
+// sessões), troque por um LRU se passar disso.
+const turnCounts = new Map();
+const turnQueues = new Map();
+
+/** Conta a partir de `from` (linhas inteiras) e guarda até onde leu; o resto de uma linha ainda sendo escrita fica. */
+async function countTurnsFrom(path, from, base) {
+  const handle = await open(path, 'r');
+  try {
+    const { size } = await handle.stat();
+    let position = from;
+    let turns = base;
+    let carry = Buffer.alloc(0);
+    while (position < size) {
+      const chunk = Buffer.alloc(Math.min(TURN_CHUNK_BYTES, size - position));
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, position);
+      if (bytesRead === 0) break;
+      position += bytesRead;
+      const data = Buffer.concat([carry, chunk.subarray(0, bytesRead)]);
+      const end = data.lastIndexOf(NEWLINE) + 1;
+      turns += countHumanTurns(data.subarray(0, end));
+      carry = data.subarray(end);
+    }
+    turnCounts.set(path, { bytes: position - carry.length, turns });
+    return turns;
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Pedidos seus no transcript, lendo só o que foi acrescentado desde a última conta (o arquivo só cresce; se encolher,
+ * conta de novo). Uma conta por arquivo de cada vez, para duas leituras do mesmo trecho não somarem em dobro.
+ */
+export function humanTurnsOf(path) {
+  const run = async () => {
+    const { size } = await stat(path);
+    const seen = turnCounts.get(path);
+    if (seen && seen.bytes === size) return seen.turns;
+    return seen && seen.bytes < size ? countTurnsFrom(path, seen.bytes, seen.turns) : countTurnsFrom(path, 0, 0);
+  };
+  const next = (turnQueues.get(path) ?? Promise.resolve()).catch(() => {}).then(run);
+  turnQueues.set(path, next);
+  next.catch(() => {}).finally(() => { if (turnQueues.get(path) === next) turnQueues.delete(path); });
+  return next;
+}
+
 function blocksOf(entry) {
   const content = entry?.message?.content;
   return Array.isArray(content) ? content : [];
@@ -133,13 +183,13 @@ export function extractSummary(entries) {
 
 /**
  * Título, origem, modelo e contexto vêm do fim do arquivo (se o título não estiver lá, do começo).
- * Com `withTurns`, lê o arquivo inteiro para contar os pedidos.
+ * Com `withTurns`, conta os pedidos lendo só o que o arquivo ganhou desde a última conta.
  */
 export async function readMeta(path, { withTurns = false } = {}) {
   if (!isAllowedTranscript(path)) return {};
   const tail = await readSlice(path, true, TAIL_BYTES);
   const meta = extractMeta(parseLines(tail.text));
-  const turns = withTurns ? countHumanTurns(await readFile(path)) || null : undefined;
+  const turns = withTurns ? (await humanTurnsOf(path)) || null : undefined;
   if (meta.title || !tail.truncated) return { ...meta, turns };
   const head = await readSlice(path, false, HEAD_BYTES);
   const fromHead = extractMeta(parseLines(head.text));

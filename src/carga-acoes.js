@@ -18,9 +18,11 @@ const SONDA = new Set(['ps', '/bin/ps']);
 export const LIMPEZAS = Object.freeze({
   npm: { titulo: 'Cache do npm', nota: 'o que já está instalado (o npm baixa de novo o que precisar)', comandos: ['npm cache clean --force'], tipos: ['mac'], root: false },
   docker: {
-    titulo: 'Docker: imagens soltas e cache de build',
-    nota: 'volumes, containers e imagens em uso',
-    comandos: ['docker image prune -f', 'docker builder prune -f'],
+    titulo: 'Docker: imagens e cache de build sem uso',
+    nota: 'volumes, containers e as imagens que eles usam',
+    // -a: o tamanho mostrado é o "Reclaimable" do `docker system df`, que conta toda imagem sem container (com tag ou
+    // não); sem -a o prune só apagaria as sem tag, e o botão liberaria quase nada.
+    comandos: ['docker image prune -af', 'docker builder prune -af'],
     tipos: ['mac', 'linux'],
     root: false,
   },

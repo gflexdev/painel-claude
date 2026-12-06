@@ -45,8 +45,10 @@ export function hookPlan(eventCommand, permissionCommand, chatCommand = null) {
 }
 export const HOOK_PLAN = hookPlan(HOOK_SCRIPT, PERMISSION_SCRIPT, CHAT_SCRIPT);
 export const HOOK_EVENTS = Object.freeze(Object.keys(HOOK_PLAN));
-const OUR_COMMANDS = new Set([HOOK_SCRIPT, PERMISSION_SCRIPT, CHAT_SCRIPT]);
-const isMacCommand = (command) => OUR_COMMANDS.has(command);
+// Do painel em qualquer pasta (um worktree, uma cópia antiga), pelo nome do script, como o vps.js faz: instalar de
+// outra pasta troca os hooks em vez de duplicá-los.
+const MAC_COMMAND = /\/hooks\/(enviar-evento|permissao|esperar-mensagem)\.sh$/;
+const isMacCommand = (command) => typeof command === 'string' && MAC_COMMAND.test(command);
 
 export function readSettings() {
   return existsSync(SETTINGS_FILE) ? JSON.parse(readFileSync(SETTINGS_FILE, 'utf8')) : {};

@@ -49,7 +49,8 @@ export const LINUX_DETAIL = [
   'echo "@ps"',
   'ps -eo pid=,uid=,pcpu=,rss=,comm= --sort=-pcpu | head -n 60',
   'echo "@containers"',
-  "docker stats --no-stream --format '{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}' 2>/dev/null",
+  // Sem Docker (ou sem acesso a ele) o script não pode sair com erro: o resto da leitura já saiu.
+  "docker stats --no-stream --format '{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}' 2>/dev/null || true",
 ].join('\n');
 
 /**
@@ -58,13 +59,15 @@ export const LINUX_DETAIL = [
  */
 export const MAC_LIMPAR = [
   'echo "npm $(du -sk "$HOME/.npm/_cacache" 2>/dev/null | cut -f1)"',
-  "docker system df --format 'docker {{.Type}}|{{.Reclaimable}}' 2>/dev/null",
+  // Docker Desktop fechado: o npm já saiu e não pode ir fora junto com o erro do docker.
+  "docker system df --format 'docker {{.Type}}|{{.Reclaimable}}' 2>/dev/null || true",
 ].join('\n');
 
 export const LINUX_LIMPAR = [
   'if [ "$(id -u)" = 0 ]; then S=""; echo "root sim"; elif sudo -n true 2>/dev/null; then S="sudo -n"; echo "root sudo"; else S=""; echo "root nao"; fi',
   "docker system df --format 'docker {{.Type}}|{{.Reclaimable}}' 2>/dev/null",
-  'echo "journal $($S journalctl --disk-usage 2>/dev/null | grep -oE \'[0-9.]+[KMGT]?B?\' | head -n 1)"',
+  // Só o que o --vacuum-time=7d apaga: os arquivos arquivados (com @ no nome) sem escrita há mais de 7 dias.
+  'echo "journal $($S find /var/log/journal -name \'*@*.journal*\' -mtime +7 -printf \'%s\\n\' 2>/dev/null | awk \'{ s += $1 } END { print s + 0 }\')"',
   'echo "apt $(du -sk /var/cache/apt/archives 2>/dev/null | cut -f1)"',
 ].join('\n');
 
@@ -249,7 +252,7 @@ export function parseContainers(lines) {
 
 /**
  * Linhas do MAC_LIMPAR / LINUX_LIMPAR → o que cada limpeza libera (bytes) e se a VPS deixa usar root.
- * Docker conta só imagens soltas e cache de build: volumes nunca entram.
+ * Docker conta só imagens e cache de build sem uso: volumes nunca entram. O journal vem em bytes (o que sai em 7 dias).
  */
 export function parseCleanup(lines) {
   const map = byKey(lines.join('\n'));

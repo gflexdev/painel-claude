@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isLocalHook } from '../src/network.js';
+import { fromBrowser, isLocalHook } from '../src/network.js';
 
 test('hook local: loopback sem cabeçalho de proxy', () => {
   assert.equal(isLocalHook('127.0.0.1', {}), true);
@@ -21,4 +21,11 @@ test('recusa pedido que passou pela Cloudflare (o túnel também fala de 127.0.0
   assert.equal(isLocalHook('127.0.0.1', { 'cf-connecting-ip': '186.0.0.1' }), false);
   assert.equal(isLocalHook('127.0.0.1', { 'cf-ray': 'a64c6db979317b55-POA' }), false);
   assert.equal(isLocalHook('127.0.0.1', { 'cf-access-jwt-assertion': 'x.y.z' }), false);
+});
+
+test('navegador se denuncia pelo Origin ou pelo Sec-Fetch-Site; o curl dos hooks, não', () => {
+  assert.equal(fromBrowser({ 'content-type': 'application/json', 'user-agent': 'curl/8.7.1' }), false);
+  assert.equal(fromBrowser({ origin: 'https://site.qualquer' }), true);
+  assert.equal(fromBrowser({ 'sec-fetch-site': 'cross-site' }), true);
+  assert.equal(fromBrowser({ 'sec-fetch-site': 'same-origin' }), true);
 });

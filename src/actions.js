@@ -47,11 +47,11 @@ const wantsWatch = (body) => body.vigiar === true;
 
 /**
  * @param {object} deps store, chat, panel, control, discovery, features ({ get, set }), vigia ({ watch, isWatched }),
- *   isLoopback(req), hasToken(req, url, opts), logError(context, error), log(line) e, só nos testes,
+ *   isLoopback(req), isHookCaller(req) (loopback e sem cabeçalho de navegador), hasToken(req, url, opts), logError(context, error), log(line) e, só nos testes,
  *   link ({ tries, everyMs, onDone(sessionId | null) }) para não esperar meio minuto pela sessão nova
  */
 export function createActionRoutes(deps) {
-  const { store, chat, panel, control, discovery, features, vigia, isLoopback, hasToken, logError, log } = deps;
+  const { store, chat, panel, control, discovery, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
   const { tries = LINK_TRIES, everyMs = LINK_EVERY_MS, onDone = () => {} } = deps.link ?? {};
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
@@ -63,7 +63,7 @@ export function createActionRoutes(deps) {
 
   /** Hook do chat: segura a conexão até chegar mensagem. 200 = texto; 204 = nada (ou ajuste desligado). */
   async function handleChatWait(req, res) {
-    if (!isLoopback(req)) {
+    if (!isHookCaller(req)) {
       req.resume();
       return sendJson(res, 403, { success: false, error: 'só aceita pedidos do próprio Mac' });
     }

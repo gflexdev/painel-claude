@@ -13,8 +13,11 @@ export const ORIGINAL_SETTINGS_FILE = join(DATA_DIR, 'statusline-original.json')
 
 const quote = (path) => `'${path.replaceAll("'", "'\\''")}'`;
 
-/** É a status line deste painel (pelo caminho do script, onde quer que a pasta esteja instalada). */
-export const isPainelStatusLine = (command, scriptPath = STATUSLINE_SCRIPT) => typeof command === 'string' && command.includes(scriptPath);
+/**
+ * É a status line do painel, de qualquer pasta (pelo nome do script): instalar de um worktree não guarda a do painel
+ * como se fosse a sua original.
+ */
+export const isPainelStatusLine = (command) => typeof command === 'string' && /\/hooks\/statusline\.sh'?$/.test(command);
 
 /**
  * @returns {{ settings: object, original?: object|null }} `original` só vem quando a status line foi trocada agora
@@ -22,14 +25,17 @@ export const isPainelStatusLine = (command, scriptPath = STATUSLINE_SCRIPT) => t
  */
 export function withPainelStatusLine(settings, scriptPath = STATUSLINE_SCRIPT) {
   const current = settings.statusLine;
-  if (isPainelStatusLine(current?.command, scriptPath)) return { settings };
   const statusLine = { type: 'command', command: quote(scriptPath), padding: current?.padding ?? 0 };
+  // Já é a do painel (talvez de outra pasta): aponta para esta, sem tomar a do painel pela original do dono.
+  if (isPainelStatusLine(current?.command)) {
+    return current.command === statusLine.command ? { settings } : { settings: { ...settings, statusLine } };
+  }
   return { settings: { ...settings, statusLine }, original: current ?? null };
 }
 
 /** Devolve a status line de antes; se a atual não for a do painel, não mexe. */
 export function withoutPainelStatusLine(settings, original, scriptPath = STATUSLINE_SCRIPT) {
-  if (!isPainelStatusLine(settings.statusLine?.command, scriptPath)) return settings;
+  if (!isPainelStatusLine(settings.statusLine?.command)) return settings;
   const { statusLine, ...rest } = settings;
   return original ? { ...rest, statusLine: original } : rest;
 }

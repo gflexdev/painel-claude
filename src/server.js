@@ -19,7 +19,7 @@ import { recentSubagents, subagentView } from './subagents.js';
 import { createPermissions } from './permissions.js';
 import { assetVersion, textoServido } from './assets.js';
 import { createPesadosRoutes, lerPesados } from './pesados.js';
-import { isLocalHook } from './network.js';
+import { fromBrowser, isLocalHook } from './network.js';
 import { holdPermission, readBody, readHookEvent, sendJson } from './http.js';
 import { createRemoteGate, createRemoteRoutes } from './remote.js';
 import { createScreenTokenCheck } from './tokens.js';
@@ -192,6 +192,8 @@ function setupTunnel(settings) {
 }
 const tunnel = setupTunnel(config.tunnel);
 const isLoopback = (req) => !tunnel?.entry.isTunnel(req) && isLocalHook(req.socket.remoteAddress ?? '', req.headers);
+/** As rotas sem token dos hooks (/hook, /permission, /usage, /chat/wait): do Mac, e não de uma página no navegador. */
+const isHookCaller = (req) => isLoopback(req) && !fromBrowser(req.headers);
 
 /** Token das Telas: GET aceita o token na URL (EventSource não manda cabeçalho); ações só pelo cabeçalho. */
 const checkScreenToken = createScreenTokenCheck(config.token);
@@ -238,13 +240,14 @@ const actions = createActionRoutes({
   },
   vigia,
   isLoopback,
+  isHookCaller,
   hasToken: hasDisplayToken,
   logError,
   log,
 });
 
 async function readLocalEvent(req, res) {
-  if (!isLoopback(req)) {
+  if (!isHookCaller(req)) {
     req.resume();
     sendJson(res, 403, { success: false, error: 'só aceita eventos do próprio Mac' });
     return null;
@@ -254,7 +257,7 @@ async function readLocalEvent(req, res) {
 
 /** Status line do Claude Code (só do próprio Mac): traz o uso do plano em `rate_limits`. */
 async function handleUsage(req, res) {
-  if (!isLoopback(req)) {
+  if (!isHookCaller(req)) {
     req.resume();
     return sendJson(res, 403, { success: false, error: 'só aceita o uso do próprio Mac' });
   }

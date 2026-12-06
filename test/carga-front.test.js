@@ -173,13 +173,13 @@ test('título da lista do que pesa', () => {
 });
 
 test('limpar: o botão diz o verbo e a confirmação repete', () => {
-  const docker = { id: 'docker', titulo: 'Docker: imagens soltas e cache de build', bytes: 6.2e9, nota: 'volumes, containers e imagens em uso' };
+  const docker = { id: 'docker', titulo: 'Docker: imagens e cache de build sem uso', bytes: 6.2e9, nota: 'volumes, containers e as imagens que eles usam' };
   assert.equal(rotuloDeLimpar(docker), 'Limpar o Docker');
   assert.equal(rotuloDeLimpar({ id: 'journal', titulo: 'Logs antigos do sistema' }), 'Apagar os logs antigos');
   assert.equal(rotuloDeLimpar({ id: 'outro', titulo: 'Outra coisa' }), 'Outra coisa');
   assert.deepEqual(confirmarLimpar(docker, vpsDev), {
     titulo: 'Limpar o Docker na vps-dev?',
-    texto: 'Libera 6,2 GB de imagens e cache sem uso. Os volumes ficam.',
+    texto: 'Libera 6,2 GB de imagens e cache sem uso. Os volumes, os containers e as imagens deles ficam.',
     manter: 'Manter',
     botao: 'Limpar o Docker',
   });
