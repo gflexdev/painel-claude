@@ -1,0 +1,293 @@
+// src/motor.js
+// Motor de sessões (ADR 0006): abre e conduz sessões do Claude Code pelo Agent SDK, com o `claude` instalado e o
+// login do plano, nunca pela API (src/ambiente.js). Cada sessão viva é uma consulta (`query`) com uma fila de
+// entrada: o que você manda entra no turno em andamento ou abre o seguinte. O stream vira eventos de hook no store
+// (grade, Filas, vigia e Avisos seguem iguais) e itens da conversa do detalhe (src/motor-eventos.js). A sessão fica
+// no banco até ser encerrada; sem processo (o painel reiniciou ou o claude caiu) ela fica Desligada, e a próxima
+// mensagem a retoma com o mesmo id.
+import { randomUUID } from 'node:crypto';
+import { dirname } from 'node:path';
+import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
+import { CAMPOS, retratoDoResult } from './medicao.js';
+import { eventosDaMensagem, itensDaMensagem, itensDoHistorico } from './motor-eventos.js';
+import { criarCanUseTool } from './permissao-motor.js';
+
+/** Itens da conversa guardados em memória por sessão (o resto continua no transcript). */
+export const MAX_ITENS = 200;
+const INTERROMPIDO = 'Turno interrompido pelo painel.';
+const textoDaFila = (n) => (n === 1
+  ? 'A mensagem que estava na fila vai no próximo turno.'
+  : `As ${n} mensagens que estavam na fila vão no próximo turno.`);
+
+/** Fila de entrada assíncrona: o que entra por `por` sai no for-await do SDK, na ordem; `fechar` encerra. */
+export function criarFila() {
+  const itens = [];
+  let acordar = null;
+  let fechada = false;
+  const despertar = () => {
+    const resolver = acordar;
+    acordar = null;
+    resolver?.();
+  };
+  return {
+    por(item) {
+      if (fechada) return;
+      itens.push(item);
+      despertar();
+    },
+    fechar() {
+      fechada = true;
+      despertar();
+    },
+    async *[Symbol.asyncIterator]() {
+      for (;;) {
+        while (itens.length && !fechada) yield itens.shift();
+        if (fechada) return;
+        await new Promise((resolve) => { acordar = resolve; });
+      }
+    },
+  };
+}
+
+/**
+ * @param {object} deps query e getSessionMessages (do SDK; falsos nos testes), claudePath, permissions, store,
+ *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId() e onErro(contexto, erro)
+ */
+export function createMotor(deps) {
+  const { query, getSessionMessages, claudePath, permissions, store, banco, transcriptOf } = deps;
+  const { agora = Date.now, gerarId = randomUUID, onErro = () => {} } = deps;
+  /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
+  const vivas = new Map();
+  /** id → retomada em andamento: duas mensagens seguidas esperam a mesma. */
+  const abrindo = new Map();
+  /** id → { itens, seq }: seq muda a cada item novo, para o detalhe saber que deve reler. */
+  const conversas = new Map();
+
+  const eventoBase = (id) => {
+    const sessao = banco.sessao(id);
+    const transcript = sessao ? transcriptOf(sessao.cwd, id) : null;
+    return { session_id: id, ...(sessao && { cwd: sessao.cwd }), ...(transcript && { transcript_path: transcript }) };
+  };
+  const emitir = (id, parcial) => store.ingest({ ...eventoBase(id), ...parcial });
+
+  function anotar(id, novos) {
+    if (!novos.length) return;
+    const atual = conversas.get(id) ?? { itens: [], seq: 0 };
+    conversas.set(id, { itens: [...atual.itens, ...novos].slice(-MAX_ITENS), seq: atual.seq + 1 });
+    store.notify();
+  }
+
+  function fechar(viva) {
+    viva.encerrando = true;
+    viva.fila.fechar();
+    viva.q.close();
+  }
+
+  function medir(id, result) {
+    const retrato = retratoDoResult(result);
+    // Um result de crash vem zerado: gravado, ele viraria o acumulado anterior e o turno seguinte contaria a sessão inteira.
+    if (CAMPOS.every((campo) => retrato[campo] === 0)) return;
+    try {
+      banco.gravarTurno({ sessaoId: id, fim: agora(), duracaoMs: result.duration_ms ?? 0, resultado: result.subtype ?? '', retrato });
+    } catch (erro) {
+      onErro('medição do turno', erro);
+    }
+  }
+
+  /** Fora do plano: fecha na hora, encerra no banco e mostra o motivo. Nunca roda pela API. */
+  function recusar(id, viva, motivo) {
+    fechar(viva);
+    if (vivas.get(id) === viva) vivas.delete(id);
+    permissions.cancelSession(id);
+    banco.encerrarSessao(id, agora());
+    emitir(id, { hook_event_name: 'StopFailure', error: motivo });
+    anotar(id, [{ tipo: 'aviso', texto: motivo, em: agora() }]);
+    store.end(id);
+  }
+
+  /** Sem processo: o painel continua mostrando a sessão, Desligada; a próxima mensagem a retoma. */
+  function desligar(id, viva, erro) {
+    if (vivas.get(id) === viva) vivas.delete(id);
+    permissions.cancelSession(id);
+    if (erro) {
+      onErro(`sessão do motor ${id.slice(0, 8)}`, erro);
+      emitir(id, { hook_event_name: 'StopFailure', error: `o claude parou: ${erro.message}` });
+    }
+    store.marcarMotor(id, { desligada: true });
+  }
+
+  function aoReceber(id, viva, msg) {
+    if (msg.type === 'system' && msg.subtype === 'init') {
+      const motivo = motivoDaChave(msg.apiKeySource);
+      if (motivo) {
+        recusar(id, viva, motivo);
+        return;
+      }
+    }
+    if (msg.type === 'result') {
+      viva.ocupada = false;
+      medir(id, msg);
+      if (viva.interrompendo) {
+        viva.interrompendo = false;
+        emitir(id, { hook_event_name: 'Stop' });
+        anotar(id, [{ tipo: 'aviso', texto: INTERROMPIDO, em: agora() }]);
+        return;
+      }
+    }
+    eventosDaMensagem(msg).forEach((evento) => emitir(id, evento));
+    anotar(id, itensDaMensagem(msg, agora()));
+  }
+
+  async function consumir(id, viva) {
+    try {
+      for await (const msg of viva.q) {
+        aoReceber(id, viva, msg);
+        if (viva.encerrando) return;
+      }
+      if (!viva.encerrando) desligar(id, viva, null);
+    } catch (erro) {
+      if (!viva.encerrando) desligar(id, viva, erro);
+    }
+  }
+
+  /** Abre o processo (nova ou retomada) e confere a conta antes de qualquer pedido. */
+  async function iniciar(id, { cwd, modelo, retomar }) {
+    const fila = criarFila();
+    const q = query({
+      prompt: fila,
+      options: {
+        pathToClaudeCodeExecutable: claudePath,
+        cwd,
+        model: modelo,
+        // Sem settingSources: valem as configurações do usuário, do projeto e locais, como no terminal.
+        env: ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }),
+        canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => store.ingest(evento) }),
+        ...(retomar ? { resume: id } : { sessionId: id }),
+      },
+    });
+    const viva = { q, fila, ocupada: false, interrompendo: false, encerrando: false };
+    consumir(id, viva);
+    let motivo;
+    try {
+      motivo = motivoForaDoPlano(await q.accountInfo());
+    } catch (erro) {
+      motivo = `o claude não abriu: ${erro.message}`;
+    }
+    if (motivo) {
+      fechar(viva);
+      throw new Error(motivo);
+    }
+    vivas.set(id, viva);
+    store.marcarMotor(id, { desligada: false });
+    return viva;
+  }
+
+  function mandar(id, viva, texto) {
+    const status = viva.ocupada ? 'queued' : 'delivered';
+    viva.ocupada = true;
+    viva.fila.por({ type: 'user', message: { role: 'user', content: texto }, parent_tool_use_id: null, session_id: '' });
+    emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: texto });
+    anotar(id, [{ tipo: 'voce', texto, em: agora() }]);
+    return status;
+  }
+
+  /** A conversa guardada no transcript entra na memória uma vez (ao reabrir ou ao ler o detalhe). */
+  async function carregarHistorico(id) {
+    if (conversas.has(id)) return;
+    const sessao = banco.sessao(id);
+    let itens = [];
+    try {
+      itens = itensDoHistorico(await getSessionMessages(id, { dir: sessao?.cwd })).slice(-MAX_ITENS);
+    } catch (erro) {
+      onErro('conversa guardada', erro);
+    }
+    if (!conversas.has(id)) conversas.set(id, { itens, seq: 0 });
+  }
+
+  function retomar(id) {
+    if (!abrindo.has(id)) {
+      const sessao = banco.sessao(id);
+      const pronta = carregarHistorico(id)
+        .then(() => iniciar(id, { cwd: sessao.cwd, modelo: sessao.modelo, retomar: true }))
+        .catch((erro) => {
+          emitir(id, { hook_event_name: 'StopFailure', error: `não consegui retomar a sessão: ${erro.message}` });
+          throw erro;
+        })
+        .finally(() => abrindo.delete(id));
+      abrindo.set(id, pronta);
+    }
+    return abrindo.get(id);
+  }
+
+  return {
+    disponivel: () => Boolean(claudePath),
+    /** A sessão é do motor (aberta pelo painel, viva, Desligada ou encerrada)? */
+    conhece: (id) => typeof id === 'string' && Boolean(banco.sessao(id)),
+    /** Abre a sessão da demanda no modo Livre e manda o primeiro pedido. Devolve o id; lança com o motivo. */
+    async abrir({ demanda, modelo, pedido }) {
+      const id = gerarId();
+      banco.criarSessao({ id, demandaId: demanda.id, modo: 'livre', maquina: 'mac', modelo, cwd: demanda.pasta, abertaEm: agora() });
+      conversas.set(id, { itens: [], seq: 0 });
+      emitir(id, { hook_event_name: 'SessionStart' });
+      try {
+        mandar(id, await iniciar(id, { cwd: demanda.pasta, modelo, retomar: false }), pedido);
+      } catch (erro) {
+        banco.encerrarSessao(id, agora());
+        emitir(id, { hook_event_name: 'StopFailure', error: erro.message });
+        store.end(id);
+        throw erro;
+      }
+      return id;
+    },
+    /** 'delivered' (abre um turno) ou 'queued' (entra no turno em andamento ou no seguinte). Retoma se Desligada. */
+    async enviar(id, texto) {
+      const sessao = banco.sessao(id);
+      if (!sessao || sessao.encerradaEm) throw new Error('sessão não encontrada');
+      return mandar(id, vivas.get(id) ?? await retomar(id), texto);
+    },
+    async interromper(id) {
+      const viva = vivas.get(id);
+      if (!viva?.ocupada) return { interrompida: false, naFila: 0 };
+      viva.interrompendo = true;
+      // O pedido pendente do turno sai como "negado" (os do motor não têm tempo-limite).
+      permissions.cancelSession(id);
+      const recibo = await viva.q.interrupt();
+      const naFila = recibo?.still_queued?.length ?? 0;
+      if (naFila) anotar(id, [{ tipo: 'aviso', texto: textoDaFila(naFila), em: agora() }]);
+      return { interrompida: true, naFila };
+    },
+    /** Fecha o processo, nega o pedido pendente e encerra no banco. true se ela estava aberta. */
+    encerrar(id) {
+      const viva = vivas.get(id);
+      if (viva) {
+        fechar(viva);
+        vivas.delete(id);
+      }
+      permissions.cancelSession(id);
+      const mudou = banco.encerrarSessao(id, agora());
+      store.end(id);
+      return mudou;
+    },
+    async conversa(id) {
+      await carregarHistorico(id);
+      return conversas.get(id).itens;
+    },
+    seq: (id) => conversas.get(id)?.seq ?? 0,
+    /**
+     * Ao subir o servidor: as sessões abertas no banco voltam ao painel como Desligadas, e as que o banco já encerrou
+     * saem do painel (ele caiu entre o encerramento no banco e o estado ir ao disco).
+     */
+    semear() {
+      store.all().filter((sessao) => sessao.motor && banco.sessao(sessao.id)?.encerradaEm).forEach((sessao) => store.end(sessao.id));
+      banco.sessoesAbertas().forEach((sessao) => {
+        if (!store.get(sessao.id)) emitir(sessao.id, { hook_event_name: 'SessionStart' });
+        store.marcarMotor(sessao.id, { desligada: true });
+      });
+    },
+    /** No desligamento do servidor: fecha os processos; no banco elas seguem abertas e voltam Desligadas. */
+    fecharTudo() {
+      [...vivas.values()].forEach(fechar);
+      vivas.clear();
+    },
+  };
+}
