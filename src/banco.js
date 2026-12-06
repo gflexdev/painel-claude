@@ -1,0 +1,118 @@
+// src/banco.js
+// Banco do painel (node:sqlite, Node ≥ 22.13, ADR 0006): demandas, sessões abertas pelo motor e a medição de cada
+// turno. A conversa não vem para cá: o transcript do Claude Code é a fonte. Arquivo em DATA_DIR/painel.db, modo 600.
+import { chmodSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { CAMPOS, diferenca } from './medicao.js';
+
+/** Campo da medição → coluna do acumulado. A coluna do turno é a mesma com `_turno`. */
+const COLUNA = Object.freeze({ custo: 'custo_api_usd', entrada: 'entrada', cacheLido: 'cache_lido', cacheGravado: 'cache_gravado', saida: 'saida' });
+const TIPO = (campo) => (campo === 'custo' ? 'REAL' : 'INTEGER');
+const COLUNAS_DE_MEDICAO = CAMPOS
+  .flatMap((campo) => [`${COLUNA[campo]} ${TIPO(campo)} NOT NULL`, `${COLUNA[campo]}_turno ${TIPO(campo)} NOT NULL`])
+  .join(', ');
+
+/** Cada item é uma versão do banco (PRAGMA user_version); só se acrescenta no fim. */
+const MIGRACOES = Object.freeze([
+  `CREATE TABLE demanda (
+     id TEXT PRIMARY KEY, titulo TEXT NOT NULL, pasta TEXT NOT NULL, projeto TEXT NOT NULL,
+     criada_em INTEGER NOT NULL, concluida_em INTEGER);
+   CREATE TABLE sessao (
+     id TEXT PRIMARY KEY, demanda_id TEXT NOT NULL REFERENCES demanda(id), modo TEXT NOT NULL,
+     maquina TEXT NOT NULL, modelo TEXT NOT NULL, cwd TEXT NOT NULL, aberta_em INTEGER NOT NULL, encerrada_em INTEGER);
+   CREATE TABLE turno (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, sessao_id TEXT NOT NULL REFERENCES sessao(id), fim INTEGER NOT NULL,
+     duracao_ms INTEGER NOT NULL, resultado TEXT NOT NULL, ${COLUNAS_DE_MEDICAO});
+   CREATE INDEX turno_por_sessao ON turno(sessao_id, id);
+   CREATE TABLE turno_modelo (
+     turno_id INTEGER NOT NULL REFERENCES turno(id), modelo TEXT NOT NULL, ${COLUNAS_DE_MEDICAO},
+     PRIMARY KEY (turno_id, modelo));`,
+]);
+
+/** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
+const plano = (linha) => (linha ? { ...linha } : null);
+const soMedicao = (linha) => Object.fromEntries(CAMPOS.map((campo) => [campo, linha[campo]]));
+const selecionar = (sufixo) => CAMPOS.map((campo) => `${COLUNA[campo]}${sufixo} AS ${campo}`).join(', ');
+const somar = (prefixo = '') => CAMPOS.map((campo) => `COALESCE(SUM(${prefixo}${COLUNA[campo]}_turno), 0) AS ${campo}`).join(', ');
+const COLUNAS_GRAVADAS = CAMPOS.flatMap((campo) => [COLUNA[campo], `${COLUNA[campo]}_turno`]);
+const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo], turno[campo]]);
+
+const SESSAO = 'SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm FROM sessao';
+const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
+
+function transacao(db, fazer) {
+  db.exec('BEGIN');
+  try {
+    const resultado = fazer();
+    db.exec('COMMIT');
+    return resultado;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function migrar(db) {
+  const { user_version: versao } = db.prepare('PRAGMA user_version').get();
+  MIGRACOES.slice(versao).forEach((sql, indice) => transacao(db, () => {
+    db.exec(sql);
+    db.exec(`PRAGMA user_version = ${versao + indice + 1}`);
+  }));
+}
+
+/** @param {{ arquivo: string }} options caminho do arquivo, ou ':memory:' nos testes */
+export function createBanco({ arquivo }) {
+  const db = new DatabaseSync(arquivo);
+  if (arquivo !== ':memory:') chmodSync(arquivo, 0o600);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  migrar(db);
+
+  const insereTurno = db.prepare(`INSERT INTO turno (sessao_id, fim, duracao_ms, resultado, ${COLUNAS_GRAVADAS.join(', ')})
+    VALUES (?, ?, ?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
+  const insereModelo = db.prepare(`INSERT INTO turno_modelo (turno_id, modelo, ${COLUNAS_GRAVADAS.join(', ')})
+    VALUES (?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
+
+  /** O último acumulado gravado da sessão, com o de cada modelo; null se ela ainda não teve turno. */
+  function ultimoRetrato(sessaoId) {
+    const linha = db.prepare(`SELECT id, ${selecionar('')} FROM turno WHERE sessao_id = ? ORDER BY id DESC LIMIT 1`).get(sessaoId);
+    if (!linha) return null;
+    const modelos = db.prepare(`SELECT modelo, ${selecionar('')} FROM turno_modelo WHERE turno_id = ?`).all(linha.id);
+    return { ...soMedicao(linha), porModelo: Object.fromEntries(modelos.map((m) => [m.modelo, soMedicao(m)])) };
+  }
+
+  return {
+    criarDemanda({ id, titulo, pasta, projeto, criadaEm }) {
+      db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm);
+    },
+    demanda: (id) => plano(db.prepare(`${DEMANDA} WHERE id = ?`).get(id)),
+    criarSessao({ id, demandaId, modo, maquina, modelo, cwd, abertaEm }) {
+      db.prepare('INSERT INTO sessao (id, demanda_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(id, demandaId, modo, maquina, modelo, cwd, abertaEm);
+    },
+    sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
+    sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),
+    /** true se mudou (a sessão estava aberta). */
+    encerrarSessao: (id, quando) => db.prepare('UPDATE sessao SET encerrada_em = ? WHERE id = ? AND encerrada_em IS NULL').run(quando, id).changes > 0,
+    /** Grava o acumulado do `result` e a diferença para o turno anterior; devolve a diferença (o turno). */
+    gravarTurno({ sessaoId, fim, duracaoMs, resultado, retrato }) {
+      const anterior = ultimoRetrato(sessaoId);
+      const turno = diferenca(retrato, anterior);
+      transacao(db, () => {
+        const { lastInsertRowid } = insereTurno.run(sessaoId, fim, duracaoMs, resultado, ...valores(retrato, turno));
+        Object.entries(retrato.porModelo ?? {}).forEach(([modelo, acumulado]) => {
+          insereModelo.run(lastInsertRowid, modelo, ...valores(acumulado, diferenca(acumulado, anterior?.porModelo?.[modelo] ?? null)));
+        });
+      });
+      return turno;
+    },
+    /** Soma dos turnos da sessão, o último turno e o total por modelo. */
+    medicao(sessaoId) {
+      const total = db.prepare(`SELECT COUNT(*) AS turnos, ${somar()} FROM turno WHERE sessao_id = ?`).get(sessaoId);
+      const ultimo = db.prepare(`SELECT duracao_ms AS duracaoMs, ${selecionar('_turno')} FROM turno WHERE sessao_id = ? ORDER BY id DESC LIMIT 1`).get(sessaoId);
+      const modelos = db.prepare(`SELECT m.modelo AS modelo, ${somar('m.')} FROM turno_modelo m JOIN turno t ON t.id = m.turno_id
+        WHERE t.sessao_id = ? GROUP BY m.modelo ORDER BY m.modelo`).all(sessaoId);
+      return { turnos: total.turnos, total: soMedicao(total), ultimo: plano(ultimo), modelos: modelos.map(plano) };
+    },
+    fechar: () => db.close(),
+  };
+}
