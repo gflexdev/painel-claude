@@ -46,7 +46,7 @@ export function el(tag, className, text) {
 
 const SESSION_HASH = /^#sessao=([\w-]{1,80})(?:&|$)/;
 
-/** "#sessao=<id>" (link do widget do Mac) → id; qualquer outra coisa → null. */
+/** "#sessao=<id>" (link de um Aviso) → id; qualquer outra coisa → null. */
 export function sessionFromHash(hash) {
   return SESSION_HASH.exec(hash ?? '')?.[1] ?? null;
 }

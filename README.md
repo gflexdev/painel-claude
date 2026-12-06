@@ -1,8 +1,7 @@
 # Clawdboard
 
 Um painel que mostra, em tempo real, todas as sessões do Claude Code abertas no seu Mac e deixa você agir nelas de
-longe: do celular, do tablet, de outra aba do navegador, de um widget na mesa do Mac, de um display de bancada ou
-do relógio.
+longe: do celular, do tablet, de outra aba do navegador, de um display de bancada ou do relógio.
 
 Você vê quem está **rodando**, quem está **esperando você**, quem **terminou** e quem está **parada**. Quando o
 Claude pede uma permissão, faz uma pergunta ou quer aprovar um plano, dá para responder pelo painel sem voltar ao
@@ -89,7 +88,7 @@ computador.
 - **Perguntas do Claude:** escolher as opções (uma ou várias) ou escrever a resposta com as suas palavras.
 - **Planos:** Aprovar ou Recusar o plano, lendo-o por extenso.
 
-Vale quem responder primeiro: painel, widget ou o diálogo no Mac. Se você responder no Mac, o pedido some do
+Vale quem responder primeiro: o painel ou o diálogo no Mac. Se você responder no Mac, o pedido some do
 painel.
 
 **Agir nas sessões (desligado até você ligar nos Ajustes)**
@@ -109,7 +108,6 @@ só pelo painel aberto no próprio Mac:
 
 - **Comando ⌘K:** buscar uma sessão ou agir nela (aprovar, abrir, vigiar, arquivar) e trocar de visão sem tirar
   a mão do teclado.
-- **Widget do Mac** com os mesmos botões (opcional, precisa do Xcode).
 - **Sessões de um servidor** (uma VPS, por exemplo) no mesmo painel, com o nome da Máquina na sessão (avançado).
 
 ## Antes de começar
@@ -120,7 +118,6 @@ só pelo painel aberto no próprio Mac:
 | [Claude Code](https://claude.com/claude-code) instalado e aberto pelo menos uma vez | O painel lê os eventos dele. |
 | [Node.js](https://nodejs.org) 20 ou mais novo | O servidor do painel é em Node. Se faltar, o instalador oferece instalar pelo Homebrew. |
 | Conta na [Cloudflare](https://cloudflare.com) com um domínio e o `cloudflared` (opcional) | Abrir o painel de qualquer lugar e instalar como app no celular, com login e passkey. |
-| Xcode e XcodeGen (opcional) | Só para o widget do Mac. |
 
 ## Instalar no Mac
 
@@ -135,7 +132,6 @@ só pelo painel aberto no próprio Mac:
 
 3. Responda às perguntas que aparecerem:
    - **Instalar o Node.js?** Só aparece se ele faltar.
-   - **Compilar o widget?** Só aparece se houver Xcode e XcodeGen.
 4. No fim, o instalador mostra o **link com o seu token**, algo como `http://127.0.0.1:7777/?t=…`. Abra no
    navegador do Mac para conferir.
 5. As sessões novas aparecem sozinhas. As que já estavam abertas aparecem em até 1 minuto (o painel pergunta ao
@@ -369,13 +365,6 @@ Em `~/.config/painel-claude/servidor.log`. Para reiniciar o serviço:
 launchctl kickstart -k gui/$(id -u)/br.com.gflex.painel-claude
 ```
 
-## Widget do Mac (opcional)
-
-Um widget para a mesa e para a Central de Notificações, com as sessões e os botões Permitir, Negar e responder.
-Precisa de macOS 14, Xcode 15 e XcodeGen (`brew install xcodegen`). O instalador oferece compilar. Se preferir
-compilar à mão, rode `bash widget-mac/instalar.sh` e depois adicione pela galeria: clique direito na mesa →
-**Editar Widgets** → **Painel Claude**. Detalhes em [widget-mac/README.md](widget-mac/README.md).
-
 ## Relógio Garmin (opcional)
 
 Um app para o Forerunner 165 com a cara do antigo mostrador redondo de mesa: o Mapa com o Clawd, a lista das sessões em
@@ -404,7 +393,7 @@ Como funciona e as regras de segurança: [docs/tecnico.md](docs/tecnico.md#sess�
   está em [firmware/](firmware/README.md); falta testar na placa e desenhar a caixa impressa em 3D.
 - **Linux:** instalador com systemd no lugar do launchd.
 - **Windows:** hooks em PowerShell e instalador próprio.
-- **Subagentes e famílias também no widget e no ESP32.**
+- **Subagentes e famílias também no ESP32.**
 - **Mensagens para sessões de outra máquina (VPS).**
 
 ## Licença

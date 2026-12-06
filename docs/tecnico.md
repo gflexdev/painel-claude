@@ -1,10 +1,10 @@
 # Painel Claude: como funciona por dentro
 
-Este documento é para quem vai mexer no código ou integrar outra tela (ESP32, widget). Para instalar e usar, veja
+Este documento é para quem vai mexer no código ou integrar outra tela (ESP32, relógio). Para instalar e usar, veja
 o [README](../README.md).
 
 ```
-Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) ──SSE/JSON──▶ navegador, celular, widget, ESP32
+Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) ──SSE/JSON──▶ navegador, celular, ESP32, relógio
         └── status line ──(uso do plano)──┘
 ```
 
@@ -30,7 +30,6 @@ Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) �
 | `hooks/` | Scripts que o Claude Code chama: `enviar-evento.sh`, `permissao.sh`, `esperar-mensagem.sh`, `statusline.sh`, `enviar-uso.sh`. |
 | `public/` | O painel web (PWA): quadros, grade, mapa, detalhe, Ajustes, barra de uso, estilos de personagem. |
 | `scripts/` | Instalação no Mac e na VPS, ícones e empacotamento. |
-| `widget-mac/` | Widget do macOS (SwiftUI + WidgetKit). Veja o [README dele](../widget-mac/README.md). |
 | `firmware/` | Display ESP32 de bancada (LVGL). Veja o [README dele](../firmware/README.md). |
 | `test/` | Testes (`npm test`, `node:test`). |
 
@@ -57,7 +56,7 @@ proxy). O que chega pelo Túnel da Cloudflare é recusado, também na porta dele
 Quando o Claude Code pede permissão, `hooks/permissao.sh` manda o pedido ao servidor e fica esperando. O diálogo
 do Mac aparece **ao mesmo tempo**, e vale quem responder primeiro:
 
-- Alguém tocou em **Permitir** ou **Negar** no painel ou no widget: o servidor responde ao hook com a decisão
+- Alguém tocou em **Permitir** ou **Negar** no painel: o servidor responde ao hook com a decisão
   (`hookSpecificOutput.decision`), e o diálogo do Mac fecha.
 - Responderam no Mac: o Claude cancela o hook, e o pedido some da tela.
 - Ninguém respondeu em 9,5 min: o servidor responde 204, o hook desiste, e fica só o diálogo do Mac.
@@ -218,15 +217,15 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
 - Campos opcionais, só quando valem: `scheduled: true` (tarefa agendada do app), `archived: true` (arquivada no
   painel), `background: true` (sessão em segundo plano: dá para fechar e apagar) e `chat: 'ready' | 'busy'` (com o
   ajuste de mensagens ligado e a sessão ouvindo o painel). Sessão aberta pelo "+ sessão filha" ganha `parentId`.
-  `watched: true` marca a **Sessão vigiada** (também nas de outras máquinas); o widget e o display a ignoram.
+  `watched: true` marca a **Sessão vigiada** (também nas de outras máquinas); o display a ignora.
 - O snapshot leva `features: { chat, launch, closeRemove, machines }`, os Ajustes. A Carga **não** vai no
-  snapshot (o widget segue igual): o painel web lê `/api/carga` a cada 10 s e o display a cada 60 s (15 s com a
+  snapshot: o painel web lê `/api/carga` a cada 10 s e o display a cada 60 s (15 s com a
   página Carga aberta), pelo token dele, que só lê o resumo (abrir uma Máquina e agir continuam só das Telas).
 - O detalhe traz também `lastPromptAt`, `lastChat` (`{ text, at }`, a última mensagem do painel) e `chatHistory`
   (até 10: `{ id, text, at, status: pending | delivered | dropped }`).
 - `usage` é `{ fiveHour?, sevenDay?: { usedPercentage, resetsAt }, updatedAt, source }`, com os horários em ms;
   `source` é `statusline` ou `app`, e `resetsAt` pode ser `null` quando o reset ainda não é conhecido. O cálculo
-  do ritmo fica em `public/pace.js`, puro, para o widget e o ESP32 usarem a mesma conta.
+  do ritmo fica em `public/pace.js`, puro, para o ESP32 usar a mesma conta.
 
 O HTML leva a versão dos arquivos de `public/` (um hash), e cada snapshot também. Quando as duas diferem, a página
 recarrega sozinha, uma vez por versão.

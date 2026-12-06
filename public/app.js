@@ -410,7 +410,7 @@ function setOnline(value) {
   renderFooter();
 }
 
-/** Link do widget do Mac (#sessao=<id>): abre o detalhe da sessão assim que ela estiver no snapshot. */
+/** Link de um Aviso (#sessao=<id>): abre o detalhe da sessão assim que ela estiver no snapshot. */
 function openFromHash() {
   const id = sessionFromHash(location.hash);
   if (!id) return;
