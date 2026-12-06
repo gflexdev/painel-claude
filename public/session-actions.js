@@ -1,96 +1,120 @@
-// Abrir sessão nova (janela "Nova sessão") e a linha de ações do detalhe: vigiar, + sessão filha, arquivar no
+// Abrir demanda nova (janela "Nova demanda") e a linha de ações do detalhe: vigiar, + demanda filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
 // Fechar e apagar não têm volta: passam por uma janela de confirmação. Arquivar desfaz com um toque.
 import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito } from './acoes.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
-import { VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaSessao } from './nova-sessao.js';
+import { MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaDemanda } from './nova-demanda.js';
 
 const $ = (id) => document.getElementById(id);
 
 /**
- * Janela "Nova sessão": pasta, pedido, nome e Vigiar (ligado de partida, #53). Com `parent`, abre como filha na
- * pasta da mãe. A vigia liga quando o painel acha o id da sessão nova (alguns segundos depois).
+ * Janela "Nova demanda": título, projeto, máquina (só o Mac por enquanto), modelo, primeiro pedido e Vigiar. Com
+ * `parent`, abre como filha na pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`).
  */
-export function createLauncher({ api }) {
+export function createLauncher({ api, onOpened = () => {} }) {
   const dialog = $('launch');
   const form = $('launch-form');
+  const titulo = $('launch-titulo');
   const project = $('launch-project');
   const projectRow = $('launch-project-row');
   const projectHint = $('launch-project-ajuda');
-  const name = $('launch-name');
+  const modelos = $('launch-modelos');
   const prompt = $('launch-prompt');
   const watch = $('launch-watch');
   const submit = $('launch-submit');
   const feedback = $('launch-feedback');
   let parent = null;
   let busy = false;
+  let modelo = MODELO_DE_PARTIDA;
 
-  const sync = () => { submit.disabled = busy || !prompt.value.trim() || (!parent && !project.value); };
+  const sync = () => {
+    submit.disabled = busy || !titulo.value.trim() || !prompt.value.trim() || (!parent && !project.value);
+  };
   // A ajuda debaixo da pasta segue a opção escolhida (o leitor de tela a lê por aria-describedby).
   const showPath = () => { projectHint.textContent = project.selectedOptions[0]?.dataset.ajuda ?? ''; };
+  const pintarModelos = () => {
+    modelos.querySelectorAll('button').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.modelo === modelo)));
+  };
+  modelos.replaceChildren(...MODELOS.map(({ valor, texto }) => {
+    const botao = el('button', 'launch-pilula', texto);
+    botao.type = 'button';
+    botao.dataset.modelo = valor;
+    botao.addEventListener('click', () => {
+      modelo = valor;
+      pintarModelos();
+    });
+    return botao;
+  }));
 
   async function open(options = {}) {
     parent = options.parent ?? null;
-    $('launch-title').textContent = parent ? 'Nova sessão filha' : 'Nova sessão';
+    $('launch-title').textContent = parent ? 'Nova demanda filha' : 'Nova demanda';
     $('launch-sub').textContent = parent
-      ? `Abre em segundo plano na pasta de "${parent.name}" e fica ligada a ela no painel.`
-      : 'Abre em segundo plano no Mac. Ela aparece nos quadros assim que começar.';
+      ? `Abre no modo Livre na pasta de "${parent.name}" e fica ligada a ela no painel.`
+      : 'Abre uma sessão no modo Livre: você conduz pelo painel.';
     projectRow.hidden = Boolean(parent);
     watch.checked = VIGIAR_DE_PARTIDA;
+    modelo = MODELO_DE_PARTIDA;
+    pintarModelos();
     feedback.textContent = '';
     if (!dialog.open) dialog.showModal();
     sync();
-    if (parent) {
-      prompt.focus();
-      return;
-    }
-    try {
-      const { projects, canLaunch } = await api.get('/api/projects');
-      project.replaceChildren(...projects.map((p) => {
-        const { texto, valor, ajuda } = opcaoDaPasta(p);
-        const option = el('option', '', texto);
-        option.value = valor;
-        option.title = ajuda;
-        option.dataset.ajuda = ajuda;
-        return option;
-      }));
-      showPath();
-      if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
-      else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão no Mac primeiro.';
-    } catch (error) {
-      feedback.textContent = `Não consegui ler os projetos (${error.message}).`;
+    if (!parent) {
+      try {
+        const { projects, canLaunch } = await api.get('/api/projects');
+        project.replaceChildren(...projects.map((p) => {
+          const { texto, valor, ajuda } = opcaoDaPasta(p);
+          const option = el('option', '', texto);
+          option.value = valor;
+          option.title = ajuda;
+          option.dataset.ajuda = ajuda;
+          return option;
+        }));
+        showPath();
+        if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
+        else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão no Mac primeiro.';
+      } catch (error) {
+        feedback.textContent = `Não consegui ler os projetos (${error.message}).`;
+      }
     }
     sync();
-    prompt.focus();
+    titulo.focus();
   }
+
+  const limpar = () => {
+    titulo.value = '';
+    prompt.value = '';
+  };
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy) return;
     busy = true;
-    feedback.textContent = 'abrindo a sessão…';
+    feedback.textContent = 'abrindo a demanda…';
     sync();
     try {
-      await api.post('/api/sessions', pedidoDaNovaSessao({
-        prompt: prompt.value,
-        nome: name.value,
+      const { sessionId } = await api.post('/api/demandas', pedidoDaNovaDemanda({
+        titulo: titulo.value,
+        pedido: prompt.value,
         pasta: project.value,
+        modelo,
         pai: parent?.id ?? null,
         vigiar: watch.checked,
       }));
-      prompt.value = '';
-      name.value = '';
-      watch.checked = VIGIAR_DE_PARTIDA;
+      limpar();
       feedback.textContent = '';
       dialog.close();
+      onOpened(sessionId);
     } catch (error) {
-      feedback.textContent = `Não abriu: ${error.message}`;
+      // 409: o próprio dono encerrou a sessão enquanto ela abria (outra Tela). Não é falha: a demanda já existe.
+      if (error.status === 409) limpar();
+      feedback.textContent = error.status === 409 ? 'A sessão foi encerrada antes de terminar de abrir.' : `Não abriu: ${error.message}`;
     }
     busy = false;
     sync();
   });
-  [prompt, project].forEach((node) => node.addEventListener('input', sync));
+  [titulo, prompt, project].forEach((node) => node.addEventListener('input', sync));
   project.addEventListener('change', showPath);
   $('launch-cancel').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
