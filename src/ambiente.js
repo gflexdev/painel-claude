@@ -3,6 +3,8 @@
 // ambiente inteiro, então ele nasce de uma cópia do process.env sem chaves, tokens, URL própria nem provedor de
 // nuvem. Como o bloco `env` do settings.json pode recolocar variáveis depois, o motor ainda confere a conta
 // (accountInfo) antes do primeiro pedido e o `apiKeySource` do init.
+// Limite conhecido: ANTHROPIC_BASE_URL recolocado pelo `env` do settings.json não aparece no accountInfo (a sessão
+// ainda usa o plano, mas o token iria a outro host); a limpeza tira a variável do ambiente, a conferência não pega o settings.json.
 export const VARIAVEIS_PROIBIDAS = Object.freeze([
   'ANTHROPIC_API_KEY',
   'ANTHROPIC_AUTH_TOKEN',
@@ -12,6 +14,17 @@ export const VARIAVEIS_PROIBIDAS = Object.freeze([
   'CLAUDE_CODE_USE_BEDROCK',
   'CLAUDE_CODE_USE_VERTEX',
   'CLAUDE_CODE_USE_FOUNDRY',
+  'CLAUDE_CODE_USE_ANTHROPIC_AWS',
+  'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD',
+  'CLAUDE_CODE_USE_MANTLE',
+  'CLAUDE_CODE_USE_GATEWAY',
+  'ANTHROPIC_PROFILE',
+  'ANTHROPIC_IDENTITY_TOKEN',
+  'ANTHROPIC_IDENTITY_TOKEN_FILE',
+  'ANTHROPIC_FEDERATION_RULE_ID',
+  'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR',
+  'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR',
+  'ANTHROPIC_UNIX_SOCKET',
 ]);
 
 /**
@@ -22,7 +35,7 @@ export function ambienteDoMotor(env, { pastas = [] } = {}) {
   const limpo = Object.fromEntries(Object.entries(env).filter(([nome, valor]) => valor !== undefined && !VARIAVEIS_PROIBIDAS.includes(nome)));
   return {
     ...limpo,
-    PATH: [...pastas, env.PATH ?? '/usr/bin:/bin'].join(':'),
+    PATH: [...pastas, env.PATH || '/usr/bin:/bin'].join(':'),
     CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1',
     PAINEL_MOTOR: '1',
   };
@@ -36,7 +49,8 @@ export function motivoDaChave(apiKeySource) {
 }
 
 /** Conta do `accountInfo()` → null se está no plano; senão o motivo para recusar a sessão. */
-export function motivoForaDoPlano({ apiKeySource, apiProvider }) {
+export function motivoForaDoPlano({ apiKeySource, apiProvider, tokenSource }) {
   return motivoDaChave(apiKeySource)
-    ?? (apiProvider === 'firstParty' ? null : `a sessão abriu pelo provedor ${apiProvider ?? 'desconhecido'}; o painel só usa o plano`);
+    ?? (apiProvider === 'firstParty' ? null : `a sessão abriu pelo provedor ${apiProvider ?? 'desconhecido'}; o painel só usa o plano`)
+    ?? (tokenSource === 'claude.ai' ? null : `a sessão abriu com outro login (${tokenSource ?? 'desconhecido'}); o painel só usa o plano`);
 }
