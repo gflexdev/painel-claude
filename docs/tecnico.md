@@ -64,7 +64,9 @@ do Mac aparece **ao mesmo tempo**, e vale quem responder primeiro:
 O mesmo cartão serve para:
 
 - **Pergunta** (AskUserQuestion): o painel devolve `updatedInput` com a pergunta original mais `answers`, que o
-  Claude Code valida.
+  Claude Code valida. Toda pergunta de escolha tem também "Ou escreva a sua resposta": o texto vai no lugar da opção
+  (escolha única) ou junto com as marcadas, no mesmo array (várias escolhas; o Claude Code junta o array com ", ").
+  O Claude Code aceita texto livre, como no "Other" do terminal.
 - **Plano** (ExitPlanMode): aprovar é `allow`; recusar é `deny`.
 
 ## Subagentes
@@ -162,7 +164,7 @@ porque o `EventSource` não manda cabeçalho.
 | `GET /api/stream` | SSE: evento `snapshot` a cada mudança e ping a cada 25 s |
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
 | `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro |
-| `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção \| [opções] \| texto } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
+| `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
 | `POST /api/sessions/:id/seen` | tira o "terminou · ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
 | `POST /api/sessions/:id/watch`, `/unwatch` | vigia ou para de vigiar. 200 `{ id, watched }`; 404 se a sessão não existe ou foi encerrada (só em `watch`). Token das Telas **ou** do relógio, **só no cabeçalho** |
