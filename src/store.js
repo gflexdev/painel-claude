@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, renameSync, appendFileSync } from 'node:fs';
-import { applyEvent, applyMeta, machineOf, markSeen, noteChat, prune, toView } from './state.js';
+import { applyEvent, applyMeta, machineOf, marcarMotor, markSeen, noteChat, prune, toView } from './state.js';
 import { adoptSessions } from './discover.js';
 import { readMeta } from './transcript.js';
 
@@ -187,6 +187,11 @@ export function createStore({
       if (!sessions[id] || sessions[id].status === 'ended') return;
       const event = { hook_event_name: 'SessionEnd', session_id: id };
       commit(applyEvent(sessions, event, Date.now(), machineOf(sessions[id])), event);
+    },
+    /** Sessão do motor (src/motor.js): marca e diz se ela está Desligada (sem processo). */
+    marcarMotor(id, opcoes) {
+      const next = marcarMotor(sessions, id, opcoes, Date.now());
+      if (next !== sessions) commit(next);
     },
     tick() {
       const next = prune(sessions, Date.now());

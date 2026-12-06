@@ -207,10 +207,27 @@ export function markSeen(sessions, id) {
   return { ...sessions, [id]: { ...current, unseen: false } };
 }
 
+/**
+ * Sessão aberta pelo motor do painel (src/motor.js). Desligada = sem processo (o painel reiniciou ou o claude
+ * caiu): o turno que rodava não volta, e a próxima mensagem a retoma com o mesmo id.
+ */
+export function marcarMotor(sessions, id, { desligada }, now) {
+  const current = sessions[id];
+  if (!current) return sessions;
+  const parou = desligada && (current.status === STATUS.WORKING || current.status === STATUS.WAITING);
+  if (current.motor && current.desligada === desligada && !parou) return sessions;
+  return {
+    ...sessions,
+    [id]: { ...current, motor: true, desligada, ...(parou && { status: STATUS.IDLE, detail: 'desligada', activity: null, statusSince: now }) },
+  };
+}
+
 /** Remove sessões encerradas há um tempo e as esquecidas. */
 export function prune(sessions, now) {
   const kept = Object.entries(sessions).filter(([, s]) => {
     if (s.status === STATUS.ENDED) return now - s.statusSince < ENDED_TTL_MS;
+    // A sessão do motor só sai quando é encerrada: até lá ela fica (Desligada, se não tiver processo).
+    if (s.motor) return true;
     return now - s.lastEventAt < FORGET_AFTER_MS;
   });
   return kept.length === Object.keys(sessions).length ? sessions : Object.fromEntries(kept);
@@ -242,6 +259,8 @@ export function toView(sessions, now) {
       segundoPlano: s.status === STATUS.WORKING && s.awaiting === true && s.activity === 'bash',
       subagentCount: activeSubagents(s).length,
       subagents: activeSubagents(s).slice(0, MAX_SUBAGENTS_IN_VIEW).map(subagentView),
+      ...(s.motor && { motor: true }),
+      ...(s.desligada && { desligada: true }),
     }))
     .sort((a, b) => rankOf(a) - rankOf(b) || b.lastEventAt - a.lastEventAt);
 }
