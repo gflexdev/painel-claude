@@ -65,7 +65,7 @@ export function situacaoDe(sessao) {
   return POR_STATUS[sessao.status] ?? 'parada';
 }
 
-/** Quem precisa do dono primeiro: a Agora, a família no lugar do membro mais urgente e o widget seguem esta ordem. */
+/** Quem precisa do dono primeiro: a Agora, e a família no lugar do membro mais urgente seguem esta ordem. */
 export const ORDEM_DE_URGENCIA = Object.freeze(['esperando', 'erro', 'terminou', 'rodando', 'parada', 'encerrada']);
 
 const EM_MOVIMENTO = new Set(['esperando', 'erro', 'terminou', 'rodando']);

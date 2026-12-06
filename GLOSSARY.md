@@ -63,7 +63,7 @@ _Evitar_: notificação, alerta, push
 ### Telas
 
 **Tela**:
-Um lugar onde o dono vê as sessões e age nelas: painel web, widget do Mac, display da bancada ou relógio.
+Um lugar onde o dono vê as sessões e age nelas: painel web, display da bancada ou relógio.
 _Evitar_: cliente, dispositivo
 
 **Ajustes**:

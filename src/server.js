@@ -77,7 +77,7 @@ const withParent = (session) => {
 };
 
 /**
- * Campos que só o painel sabe (todos opcionais, para o widget e o ESP32 seguirem iguais):
+ * Campos que só o painel sabe (todos opcionais, para o ESP32 seguir igual):
  * scheduled (tarefa agendada do app), archived (arquivada no painel), background (em segundo plano: dá para
  * fechar e apagar) e chat ('ready' | 'busy', com o ajuste de mensagens ligado).
  */

@@ -1,5 +1,5 @@
 // Ritmo de uso do plano: quanto da janela (5 h ou 7 dias) já passou, quanto já foi usado e aonde isso leva
-// até o reset. Puro (sem DOM), para o painel, o widget e os testes usarem a mesma conta.
+// até o reset. Puro (sem DOM), para o painel e os testes usarem a mesma conta.
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

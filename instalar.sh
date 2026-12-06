@@ -51,7 +51,6 @@ if [[ "$DEST" != "$SRC" ]]; then
     --exclude '.git' --exclude 'node_modules' --exclude 'dist' \
     --exclude 'docs/ideia-bancada.md' \
     --exclude 'firmware/.pio' --exclude 'firmware/include/secrets.h' \
-    --exclude 'widget-mac/build' \
     "$SRC/" "$DEST/"
   say "✔ app copiado para $DEST"
 fi
@@ -78,14 +77,6 @@ if [[ -n "$TUNNEL_HOST" ]]; then
 else
   say "• sem acesso de fora: o painel abre neste Mac e na rede local. Para o celular de qualquer lugar, veja"
   say "  \"Abrir no celular\" no README (túnel da Cloudflare)."
-fi
-
-# 6. Widget do Mac (opcional, precisa do Xcode e do XcodeGen)
-if [[ -d widget-mac ]] && command -v xcodebuild >/dev/null 2>&1 && command -v xcodegen >/dev/null 2>&1; then
-  say
-  if ask "Compilar e instalar o widget do Mac (leva uns minutos)? [s/N]" n; then
-    bash widget-mac/instalar.sh
-  fi
 fi
 
 say

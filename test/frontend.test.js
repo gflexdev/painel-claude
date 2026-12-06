@@ -17,7 +17,7 @@ test('maiuscula: só a primeira letra sobe; texto vazio fica vazio', () => {
   assert.equal(maiuscula(''), '');
 });
 
-test('sessionFromHash: lê #sessao=<id> do link do widget e recusa o resto', () => {
+test('sessionFromHash: lê #sessao=<id> do link de um Aviso e recusa o resto', () => {
   assert.equal(sessionFromHash('#sessao=f664c84e-2faf-4db6-8933-3d25c71c2b29'), 'f664c84e-2faf-4db6-8933-3d25c71c2b29');
   assert.equal(sessionFromHash('#sessao=abc&x=1'), 'abc');
   assert.equal(sessionFromHash(''), null);

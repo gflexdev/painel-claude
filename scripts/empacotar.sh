@@ -14,7 +14,6 @@ rsync -a \
   --exclude 'firmware/.pio' --exclude 'firmware/.vscode' --exclude 'firmware/include/secrets.h' \
   --exclude 'firmware/capturas' \
   --exclude 'relogio/bin' --exclude 'relogio/gerado' \
-  --exclude 'widget-mac/build' --exclude 'widget-mac/*.xcodeproj/xcuserdata' \
   ./ "$STAGE/"
 
 # Nenhum token, IP de tailnet ou segredo pode ir junto.

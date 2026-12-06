@@ -15,4 +15,4 @@ if [[ " $* " == *" --tudo "* ]]; then
   echo "✔ app e dados apagados"
 fi
 echo "O túnel e o app do Access continuam na sua conta da Cloudflare; apague por lá se não for usar mais."
-echo "O widget, se instalado, sai apagando ~/Applications/Painel Claude.app."
+echo "Se você instalou o widget do Mac numa versão antiga, apague ~/Applications/Painel Claude.app."
