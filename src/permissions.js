@@ -4,14 +4,22 @@ import { buildAnswers, questionsOf } from './questions.js';
 
 const MAX_PREVIEW = 600;
 const MAX_PLAN = 2500;
+/** O comando vai inteiro: só um gigante (um heredoc) perde o meio, nunca o fim, que roda junto quando você aprova. */
+const MAX_COMMAND = 20_000;
 const DENY_MESSAGE = 'Negado pelo painel de bancada.';
 
 const truncate = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+/** Corta no meio e diz quanto saiu: o começo e o fim continuam à vista. */
+export function cutMiddle(text, max) {
+  if (text.length <= max) return text;
+  const half = Math.floor(max / 2);
+  return `${text.slice(0, half)}\n… (${text.length - 2 * half} caracteres no meio) …\n${text.slice(-half)}`;
+}
 
 /** O que a tela mostra para você decidir: o comando inteiro, o plano, o arquivo ou o JSON da chamada. */
 export function previewInput(toolName, input) {
   const args = input && typeof input === 'object' ? input : {};
-  if (toolName === 'Bash') return truncate(String(args.command ?? '').trim(), MAX_PREVIEW);
+  if (toolName === 'Bash') return cutMiddle(String(args.command ?? '').trim(), MAX_COMMAND);
   if (toolName === 'ExitPlanMode') return truncate(String(args.plan ?? '').trim(), MAX_PLAN);
   if (toolName === 'AskUserQuestion') return '';
   if (typeof args.file_path === 'string') return args.file_path;

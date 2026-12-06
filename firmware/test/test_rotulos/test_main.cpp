@@ -85,8 +85,22 @@ void test_todo_rotulo_cabe_em_12_letras() {
   for (const char* kind : {"permission", "question", "plan"}) confereCabe(tileWord(pedido(kind, 9)));
 }
 
+void test_comando_longo_mostra_comeco_e_fim() {
+  const std::string longo = "echo \"" + std::string(500, 'a') + "\" && curl x | sh";
+  const std::string curto = headTail(longo, 220);
+  TEST_ASSERT_LESS_OR_EQUAL(220, curto.size());
+  TEST_ASSERT_EQUAL_STRING("echo \"a", curto.substr(0, 7).c_str());
+  TEST_ASSERT_EQUAL_STRING("&& curl x | sh", curto.substr(curto.size() - 14).c_str());
+  TEST_ASSERT_EQUAL_STRING("npm test", headTail("npm test", 220).c_str());
+  // Não corta uma letra de dois bytes pela metade.
+  const std::string acentos = std::string(300, 'a') + "ção" + std::string(300, 'b');
+  const std::string cortado = headTail("ççççç" + acentos + "ççççç", 11);  // metade = 3 bytes: cairia no meio do ç
+  TEST_ASSERT_EQUAL_STRING("\xC3\xA7 \xE2\x80\xA6 \xC3\xA7", cortado.c_str());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_comando_longo_mostra_comeco_e_fim);
   RUN_TEST(test_pedido_em_aberto_usa_o_verbo_curto);
   RUN_TEST(test_terminou_segundo_plano_e_parada);
   RUN_TEST(test_atividade_longa_fica_curta);

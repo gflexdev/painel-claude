@@ -153,14 +153,15 @@ export const SESSOES_NO_COMANDO = 6;
 /**
  * Tudo o que o comando mostra para a busca: Sessões, ações da Sessão escolhida e "Ir para".
  * @param {{ sessoes: object[], busca: string, features?: object, visaoAtual: string, alvoId?: string | null, agora?: number }} entrada
- *   alvoId: a Sessão cujas ações aparecem (a apontada por último); sem ela (ou fora da busca), a primeira achada.
+ *   alvoId: a Sessão cujas ações aparecem (a apontada por último, ou a primeira do primeiro desenho); sem alvoId, a
+ *   primeira achada. Se o alvo saiu da lista, não há ações: ⌘↵ nunca vai para outra Sessão sem você ver.
  *   agora: para dizer o dia das Sessões de outro dia.
  * @returns {{ grupos: { id: string, titulo: string, itens: object[] }[], itens: object[], semSessao: boolean }}
  *   `itens` é a lista plana, na ordem dos grupos, que as setas percorrem.
  */
 export function itensDoComando({ sessoes, busca, features = {}, visaoAtual, alvoId = null, agora = Date.now() }) {
   const achadas = buscarSessoes(sessoes, busca, { limite: SESSOES_NO_COMANDO });
-  const alvo = achadas.find((r) => r.sessao.id === alvoId)?.sessao ?? achadas[0]?.sessao ?? null;
+  const alvo = alvoId ? achadas.find((r) => r.sessao.id === alvoId)?.sessao ?? null : achadas[0]?.sessao ?? null;
   const grupos = [
     achadas.length && {
       id: 'sessoes',

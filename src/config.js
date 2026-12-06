@@ -41,7 +41,8 @@ export function normalizeFeatures(raw) {
   return Object.freeze(Object.fromEntries(FEATURE_KEYS.map((key) => [key, source[key] === true])));
 }
 
-const DEFAULTS = Object.freeze({ port: 7777, host: '0.0.0.0', debug: false });
+// Só o próprio Mac: de fora, só pelo túnel com o Access (ADR 0004). A rede local é opção: `"host": "0.0.0.0"`.
+const DEFAULTS = Object.freeze({ port: 7777, host: '127.0.0.1', debug: false });
 
 /** Lê a configuração; na primeira vez gera o token de acesso das telas. */
 export function loadConfig() {

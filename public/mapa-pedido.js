@@ -48,6 +48,8 @@ export function lugarDoCartao(astro, cartao, palco, outros = []) {
 
 /** Depois de responder, o cartão some sozinho quando o pedido sai do snapshot; isto é só a folga de segurança. */
 const SOME_DEPOIS_MS = 1500;
+/** Pedido novo no cartão: os botões esperam isto, para um toque que já vinha não aprovar o pedido que acabou de entrar. */
+const PAUSA_NA_TROCA_MS = 600;
 
 /**
  * @param {{ raiz: HTMLElement, api: { post: (caminho: string, corpo: object) => Promise<unknown> } }} options
@@ -73,6 +75,7 @@ export function createPedidoDoMapa({ raiz, api }) {
 
   let atual = null;
   let enviando = false;
+  let pausa = null;
   /** Pedidos já respondidos aqui: não voltam enquanto o snapshot não tira o pedido da Sessão. */
   const respondidos = new Set();
 
@@ -115,8 +118,15 @@ export function createPedidoDoMapa({ raiz, api }) {
       }
       if (atual?.pedido.id !== escolha.pedido.id) {
         aviso.textContent = '';
-        negar.disabled = false;
-        permitir.disabled = false;
+        negar.disabled = true;
+        permitir.disabled = true;
+        clearTimeout(pausa);
+        const { id } = escolha.pedido;
+        pausa = setTimeout(() => {
+          if (atual?.pedido.id !== id || enviando) return;
+          negar.disabled = false;
+          permitir.disabled = false;
+        }, PAUSA_NA_TROCA_MS);
       }
       atual = escolha;
       titulo.textContent = escolha.titulo;

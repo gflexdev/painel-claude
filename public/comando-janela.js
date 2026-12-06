@@ -105,6 +105,8 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
       sessoes: sessoes(), busca, features: features() ?? {}, visaoAtual: visao(), alvoId, agora: Date.now(),
     });
     itens = montagem.itens;
+    // O alvo fica preso à Sessão mostrada: um snapshot que reordena a lista não troca "Ações para" debaixo do ⌘↵.
+    alvoId ??= itens.find((item) => item.sessao)?.sessao.id ?? null;
     if (indiceAtivo() < 0) ativoId = itens[0]?.id ?? null;
     vazio.hidden = !(montagem.semSessao && busca.trim());
     lista.replaceChildren(...montagem.grupos.map((grupo) => caixaDoGrupo(grupo, { itens, ativoId, teclaPrincipal })));
