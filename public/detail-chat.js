@@ -18,10 +18,20 @@ const NOTES = Object.freeze({
   none: 'Esta sessão ainda não está ouvindo o painel. Ela passa a ouvir no fim do próximo turno (ou ao ser aberta de novo).',
   remote: 'Sessões de outra máquina não recebem mensagens do painel.',
 });
+/** Retorno de Enviar (quadro Textos): repete o verbo e diz quando ela lê. */
 const SENT = Object.freeze({
-  delivered: '✓ Entregue. A sessão foi acordada com a sua mensagem.',
-  queued: '✓ Na fila. Entrega quando a sessão terminar o turno.',
+  delivered: 'Enviada. Ela leu na hora.',
+  queued: 'Enviada. Ela lê ao terminar o turno.',
 });
+/** O servidor responde 404 quando a sessão fechou no Mac entre abrir o detalhe e mandar. */
+const SESSAO_FECHOU = 404;
+/** "Mensagem não chegou" (quadro Textos). */
+export const naoChegou = (nome) => `${nome || 'A sessão'} fechou no Mac. Abra uma sessão nova ou mande para outra.`;
+/** O retorno de Enviar, com a vigia quando ela foi ligada junto. */
+export const retornoDeEnviar = (status, vigiouAgora) =>
+  `${SENT[status] ?? 'Enviada.'}${vigiouAgora ? ' Vigiando. Aviso quando terminar.' : ''}`;
+/** "enviada pelo painel às 14:02, na fila": sem ponto do meio, como pede o quadro Textos. */
+export const metaDaMensagem = (hora, estado) => `enviada pelo painel às ${hora}, ${estado}`;
 const STATE_WORD = Object.freeze({ delivered: 'entregue', pending: 'na fila', dropped: 'não entregue' });
 
 const timeOf = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -41,6 +51,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
   let state = 'none';
   let feedback = '';
   let vigiada = false;
+  let nome = '';
 
   const sync = () => {
     const usable = state === 'ready' || state === 'busy';
@@ -60,7 +71,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
       item.dataset.state = message.status;
       item.append(
         el('p', 'chat-bubble', message.text),
-        el('span', 'chat-meta', `enviada pelo painel · ${timeOf(message.at)} · ${STATE_WORD[message.status] ?? message.status}`),
+        el('span', 'chat-meta', metaDaMensagem(timeOf(message.at), STATE_WORD[message.status] ?? message.status)),
       );
       return item;
     }));
@@ -82,6 +93,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     state = data.machine ? 'remote' : data.chat ?? 'none';
     // `watched` só vem quando verdadeiro.
     vigiada = data.watched === true;
+    if (data.name) nome = data.name;
     if (Array.isArray(data.chatHistory)) fillHistory(data.chatHistory);
     sync();
   }
@@ -92,6 +104,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     feedback = '';
     state = 'none';
     vigiada = false;
+    nome = '';
     fillHistory([]);
     sync();
   }
@@ -109,11 +122,11 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
       if (sessionId() === id) {
         input.value = '';
         watch.checked = false;
-        feedback = `${SENT[status] ?? '✓ Enviada.'}${vigiar && watched ? ' Vigiada: chega um Aviso quando ela terminar.' : ''}`;
+        feedback = retornoDeEnviar(status, vigiar && watched);
         onSent();
       }
     } catch (error) {
-      feedback = `Não consegui enviar: ${error.message}.`;
+      feedback = error.status === SESSAO_FECHOU ? naoChegou(nome) : `Não consegui enviar: ${error.message}.`;
     }
     sending = false;
     sync();

@@ -220,7 +220,10 @@
           <button id="act-close" class="act-btn danger" type="button" hidden>Fechar sessão</button>
           <button id="act-remove" class="act-btn danger" type="button" hidden>Apagar sessão</button>
         </div>
-        <p id="act-note" class="act-note" role="status"></p>
+        <div class="act-retorno">
+          <p id="act-note" class="act-note" role="status"></p>
+          <button id="act-undo" class="act-desfazer" type="button" hidden>Desfazer</button>
+        </div>
       </section>
       <section id="detail-chat" class="chat" aria-labelledby="chat-label" hidden>
         <form id="chat-form" class="chat-form">
@@ -358,6 +361,8 @@
   </dialog>
 
   <dialog id="carga-confirm" class="carga-confirm" aria-labelledby="carga-confirm-title"></dialog>
+  <!-- Fechar e apagar uma sessão (detalhe): o mesmo cartão da confirmação da Carga. -->
+  <dialog id="sessao-confirm" class="carga-confirm" aria-labelledby="sessao-confirm-title"></dialog>
 
   <!-- Comando ⌘K (#52): busca de sessões, ações nelas, visões e Nova sessão. -->
   <dialog id="comando" class="comando" aria-label="Comando">

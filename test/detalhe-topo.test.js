@@ -78,7 +78,7 @@ test('a linha da Sessão diz onde roda, o modelo e há quanto tempo foi aberta (
   // Outra Máquina, outra pasta, sem modelo nem início ainda (antes do GET do detalhe).
   assert.equal(
     linhaDaSessao({ project: 'api', cwd: '/srv/api/worker', machine: 'vps', turns: 0 }, AGORA).linha,
-    'api · worker, na vps',
+    'api, worker, na vps',
   );
 });
 

@@ -450,7 +450,7 @@ async function onStreamError(error) {
   }
   if (error.status === 401) {
     tokenRefused = true;
-    askToken('Token recusado pelo Mac. Confira e cole de novo.');
+    askToken('Este link não vale mais. Pegue o link novo no Mac com o instalador.');
     return;
   }
   clearTimeout(retryTimer);

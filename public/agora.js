@@ -2,7 +2,7 @@
 // Puro, sem DOM: decide a ordem e os grupos; o agora-view.js desenha.
 import { textosDoPedido } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
-import { ACTIVITY_WORD, maiuscula } from './format.js';
+import { maiuscula, palavraDaAtividade } from './format.js';
 import { groupFamilies } from './families.js';
 
 /** O título de cada grupo da lista, na ordem de urgência. "Para ver" é o terminou, como nos contadores. */
@@ -68,6 +68,6 @@ export function palavraDaLinha(sessao) {
   }
   const situacao = situacaoDe(sessao);
   if (situacao === 'terminou') return 'Ver';
-  if (situacao === 'rodando' && ACTIVITY_WORD[sessao.activity]) return maiuscula(ACTIVITY_WORD[sessao.activity]);
+  if (situacao === 'rodando' && palavraDaAtividade(sessao)) return maiuscula(palavraDaAtividade(sessao));
   return maiuscula(SITUACOES[situacao].nome);
 }

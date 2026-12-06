@@ -64,7 +64,7 @@ export function createPairSettings({ api, root, dialog }) {
       const { pending, pairedAt } = await api.get('/api/parear/estado');
       if (pairedAt && pairedAt >= shownAt) {
         stop();
-        return render({ note: '✓ Aparelho pareado agora.' });
+        return render({ note: 'Aparelho pareado agora.' });
       }
       if (!pending) {
         stop();

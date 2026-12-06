@@ -1,7 +1,7 @@
 // Aparência de uma Sessão no painel web: dada a Sessão, a Situação e tudo o que se vê dela.
 // Puro (sem DOM): Quadros, detalhe e as próximas visões leem daqui, sem decidir cor ou pose por conta própria.
 import { textosDoPedido } from './acoes.js';
-import { ACTIVITY_WORD } from './format.js';
+import { palavraDaAtividade } from './format.js';
 
 /**
  * As seis Situações, a tabela do plano (docs/redesign/plano.md), a mesma em toda Tela.
@@ -109,19 +109,19 @@ export function aparenciaDe(sessao) {
 
 /**
  * A palavra curta dos Quadros e do Mapa: o que o pedido em aberto pede (com quantos, ou de qual Subagente),
- * "terminou · ver", a atividade de quem está rodando ou a palavra da Situação.
+ * "terminou, ver", a atividade de quem está rodando ou a palavra da Situação.
  * @param {object} sessao a Sessão como vem do snapshot
  */
 export function palavraCurta(sessao) {
   const pedido = sessao.permission;
   if (pedido) {
     const { verbo } = textosDoPedido(pedido);
-    if (pedido.agentType) return `${verbo} · ◇ ${pedido.agentType}`;
+    if (pedido.agentType) return `${verbo}, ◇ ${pedido.agentType}`;
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
   const situacao = situacaoDe(sessao);
-  if (situacao === 'terminou') return 'terminou · ver';
-  if (situacao === 'rodando' && sessao.activity) return ACTIVITY_WORD[sessao.activity] ?? SITUACOES.rodando.nome;
+  if (situacao === 'terminou') return 'terminou, ver';
+  if (situacao === 'rodando' && sessao.activity) return palavraDaAtividade(sessao) ?? SITUACOES.rodando.nome;
   return SITUACOES[situacao].nome;
 }
 

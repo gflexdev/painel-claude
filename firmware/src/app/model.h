@@ -26,6 +26,8 @@ struct Session {
   std::string model;
   bool unseen = false;
   bool stale = false;
+  /** O turno acabou e só comandos em segundo plano (um servidor de dev) a mantêm rodando. */
+  bool segundoPlano = false;
   bool archived = false;
   /** Vigiada (#4): ligar aqui, no painel web ou no relógio vale para todos. Ausente = não vigiada. */
   bool watched = false;

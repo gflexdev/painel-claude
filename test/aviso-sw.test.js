@@ -7,11 +7,11 @@ import { avisoNotification } from '../public/aviso.js';
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 const ler = (nome) => readFileSync(join(PUBLIC, nome), 'utf8');
 
-test('o Aviso de terminou: o mesmo texto de antes, o Clawd que comemora, o CB na barra e a arte ao expandir', () => {
+test('o Aviso de terminou: o nome e o que houve numa frase (quadro Textos), o Clawd que comemora, o CB na barra e a arte ao expandir', () => {
   const aviso = { status: 'done', name: 'Deploy do site', project: 'site', machine: 'vps-dev', sessionId: 's-1' };
   assert.deepEqual(avisoNotification(aviso), {
-    title: 'Terminou · Deploy do site',
-    body: 'site · vps-dev',
+    title: 'Deploy do site terminou',
+    body: 'site, vps-dev',
     tag: 'sessao-s-1',
     url: '/#sessao=s-1',
     icon: '/pesados/avisos/terminou.png',
@@ -23,10 +23,22 @@ test('o Aviso de terminou: o mesmo texto de antes, o Clawd que comemora, o CB na
 test('cada Situação do payload escolhe o próprio ícone e a própria arte', () => {
   const de = (status) => avisoNotification({ status, name: 'x', sessionId: 's1' });
   assert.equal(de('waiting').icon, '/pesados/avisos/esperando.png');
-  assert.equal(de('waiting').title, 'Esperando você · x');
+  assert.equal(de('waiting').title, 'x espera você');
   assert.equal(de('error').image, '/pesados/situacoes/erro.jpg');
   assert.equal(de('background').icon, '/pesados/avisos/rodando.png');
-  assert.equal(de('background').title, 'Só comandos em segundo plano · x');
+  assert.equal(de('background').title, 'x ficou só em segundo plano');
+  assert.equal(de('error').title, 'x deu erro');
+});
+
+test('esperando você diz o que ela quer pelo tipo do pedido; tipo estranho e sem nome ficam curtos', () => {
+  const de = (extra) => avisoNotification({ status: 'waiting', name: 'Deploy do site', sessionId: 's1', ...extra });
+  assert.equal(de({ pedido: 'comando' }).title, 'Deploy do site espera você: quer rodar um comando');
+  assert.equal(de({ pedido: 'plano' }).title, 'Deploy do site espera você: quer que você aprove o plano');
+  assert.equal(de({ pedido: 'pergunta' }).title, 'Deploy do site espera você: tem uma pergunta');
+  assert.equal(de({ pedido: 'permissao' }).title, 'Deploy do site espera você: pede uma permissão');
+  assert.equal(de({ pedido: '<script>' }).title, 'Deploy do site espera você');
+  assert.equal(avisoNotification({ status: 'waiting', pedido: 'comando' }).title, 'Esperando você');
+  assert.equal(avisoNotification({ status: 'done', pedido: 'comando', name: 'x' }).title, 'x terminou');
 });
 
 test('o Aviso de teste e um payload estranho levam o ícone do app e o CB, sem arte', () => {

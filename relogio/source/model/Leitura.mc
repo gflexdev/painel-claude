@@ -50,6 +50,7 @@ module Leitura {
         s.machine = texto(item.get("machine"));
         s.activity = texto(item.get("activity"));
         s.watched = item.get("watched") == true;
+        s.segundoPlano = item.get("segundoPlano") == true;
         s.context = numero(item.get("context"), -1);
         s.model = texto(item.get("model"));
         s.turns = numero(item.get("turns"), -1);

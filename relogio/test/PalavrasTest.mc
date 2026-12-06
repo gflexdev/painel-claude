@@ -4,27 +4,48 @@ import Toybox.Test;
 (:test)
 function palavraDoTileComoNoMostrador(logger as Logger) as Boolean {
     var p = Leitura.ler(Exemplo.resposta());
-    Test.assertEqual(Palavras.tileMaiusculo(p.sessoes[0]), "APROVAR? (2)");
+    Test.assertEqual(Palavras.tileMaiusculo(p.sessoes[0]), "APROVAR");
     Test.assertEqual(Palavras.tileMaiusculo(p.sessoes[1]), "ERRO");
-    Test.assertEqual(Palavras.tileMaiusculo(p.sessoes[2]), "TERMINOU · VER");
+    Test.assertEqual(Palavras.tileMaiusculo(p.sessoes[2]), "VER");
     Test.assertEqual(Palavras.tileMaiusculo(p.sessoes[3]), "EDITANDO");
     var s = new Sessao("x", "", "", "waiting", 0);
     s.askKind = "plan";
     s.askCount = 1;
-    Test.assertEqual(Palavras.tile(s), "aprovar plano");
+    Test.assertEqual(Palavras.tile(s), "plano");
     s.askKind = "question";
-    Test.assertEqual(Palavras.tile(s), "responder");
+    Test.assertEqual(Palavras.tile(s), "resp.");
     s.askKind = "";
-    Test.assertEqual(Palavras.tile(s), "esperando você");
+    Test.assertEqual(Palavras.tile(s), "espera");
     var rodando = new Sessao("y", "", "", "working", 0);
-    Test.assertEqual(Palavras.tile(rodando), "rodando");
+    Test.assertEqual(Palavras.tile(rodando), "roda");
+    rodando.activity = "bash";
+    Test.assertEqual(Palavras.tile(rodando), "roda");
+    rodando.activity = "delegate";
+    Test.assertEqual(Palavras.tile(rodando), "delega");
+    rodando.segundoPlano = true;
+    Test.assertEqual(Palavras.tile(rodando), "2º pl.");
+    return true;
+}
+
+(:test)
+function rotulosCabemEmOitoLetras(logger as Logger) as Boolean {
+    var atividades = ["read", "write", "bash", "web", "delegate", "plan", "ask", "mcp", "think", "compact"];
+    for (var i = 0; i < atividades.size(); i++) {
+        Test.assert(Palavras.atividadeCurta(atividades[i]).length() <= 8);
+    }
+    var s = new Sessao("x", "", "", "waiting", 0);
+    var pedidos = ["permission", "plan", "question"];
+    for (var j = 0; j < pedidos.size(); j++) {
+        s.askKind = pedidos[j];
+        Test.assert(Palavras.tile(s).length() <= 8);
+    }
     return true;
 }
 
 (:test)
 function maiusculasComAcento(logger as Logger) as Boolean {
     Test.assertEqual(Palavras.maiusculas("esperando você"), "ESPERANDO VOCÊ");
-    Test.assertEqual(Palavras.maiusculas("só fable · ação"), "SÓ FABLE · AÇÃO");
+    Test.assertEqual(Palavras.maiusculas("só fable, ação"), "SÓ FABLE, AÇÃO");
     return true;
 }
 
@@ -82,9 +103,9 @@ function ritmoDoUso(logger as Logger) as Boolean {
 (:test)
 function textosDoDetalhe(logger as Logger) as Boolean {
     var p = Leitura.ler(Exemplo.resposta());
-    Test.assertEqual(Palavras.subtitulo(p.sessoes[2]), "bancada · opus 5.5");
-    Test.assertEqual(Palavras.subtitulo(p.sessoes[1]), "melibee · vps-dev");
-    Test.assertEqual(Palavras.tituloPedido(p.sessoes[0]), "PEDE PERMISSÃO · BASH");
+    Test.assertEqual(Palavras.subtitulo(p.sessoes[2]), "bancada, opus 5.5");
+    Test.assertEqual(Palavras.subtitulo(p.sessoes[1]), "melibee, vps-dev");
+    Test.assertEqual(Palavras.tituloPedido(p.sessoes[0]), "PEDE PERMISSÃO: BASH");
     Test.assertEqual(Palavras.hora(9, 5), "09:05");
     Test.assertEqual(Palavras.dia(5), "qui");
     return true;
@@ -105,7 +126,7 @@ function linhaDaVigiaNoDetalhe(logger as Logger) as Boolean {
     Test.assertEqual(Palavras.rotuloVigia(s, false), "START vigia");
     Test.assertEqual(Palavras.rotuloVigia(s, true), "vigiando…");
     s.watched = true;
-    Test.assertEqual(Palavras.rotuloVigia(s, false), "vigiada · START para");
+    Test.assertEqual(Palavras.rotuloVigia(s, false), "Vigiada. START para");
     Test.assertEqual(Palavras.rotuloVigia(s, true), "parando de vigiar…");
     return true;
 }

@@ -21,7 +21,8 @@ export function backgroundPatch(event) {
     : clip(String(first.description || first.command || first.name || first.type || 'uma tarefa'), 60);
   return {
     status: 'working',
-    activity: running.length === 1 ? TASK_ACTIVITY[first.type] ?? 'think' : 'think',
+    // Só comandos (um ou vários): 'bash', que as Telas mostram como "2º plano".
+    activity: running.every((task) => task.type === 'shell') ? 'bash' : running.length === 1 ? TASK_ACTIVITY[first.type] ?? 'think' : 'think',
     detail: running.length === 1 ? `em segundo plano: ${what}` : `aguardando ${running.length} tarefas em segundo plano`,
     awaiting: true,
   };

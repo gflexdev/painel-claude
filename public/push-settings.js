@@ -119,7 +119,7 @@ export function createPushSettings({ api, root }) {
     if (permission !== 'granted') return;
     const current = await subscription({ create: true });
     await api.post('/api/push/subscribe', current.toJSON());
-    note = '✓ Ligado. Mande um Aviso de teste para conferir.';
+    note = 'Ligado. Mande um Aviso de teste para conferir.';
   }
 
   async function turnOff() {
@@ -135,7 +135,7 @@ export function createPushSettings({ api, root }) {
     const { sent, failed, devices } = await api.post('/api/push/test');
     const plural = (n) => (n === 1 ? 'aparelho' : 'aparelhos');
     note = sent
-      ? `✓ Mandado a ${sent} ${plural(sent)}${failed ? `; ${failed} não ${failed === 1 ? 'aceitou' : 'aceitaram'} (veja o log do painel)` : ''}.`
+      ? `Mandado a ${sent} ${plural(sent)}${failed ? `; ${failed} não ${failed === 1 ? 'aceitou' : 'aceitaram'} (veja o log do painel)` : ''}.`
       : `Não chegou a nenhum aparelho (${devices} na lista). Veja o log do painel.`;
   }
 

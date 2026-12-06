@@ -41,7 +41,7 @@ function linhaDaSessao(item) {
   const nome = comTrecho(sessao.name, trechos.nome);
   if (quando) nome.append(`, ${quando}`);
   // Achada só pelo projeto: o projeto aparece, para a linha mostrar por que veio.
-  if (!trechos.nome && trechos.projeto) nome.append(el('span', 'comando-projeto', ' · '), comTrecho(sessao.project, trechos.projeto));
+  if (!trechos.nome && trechos.projeto) nome.append(el('span', 'comando-projeto', ', '), comTrecho(sessao.project, trechos.projeto));
   const situacao = el('span', 'comando-situacao', palavra.texto);
   if (palavra.situacao) situacao.style.color = cor.corTexto;
   return [ponto, nome, situacao];

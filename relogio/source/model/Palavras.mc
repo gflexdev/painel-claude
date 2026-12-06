@@ -43,23 +43,37 @@ module Palavras {
         return "";
     }
 
-    // Palavra do tile: "aprovar?", "responder", "terminou · ver", "editando"…
-    function tile(s as Sessao) as String {
-        if (!s.askKind.equals("")) {
-            var verbo = s.askKind.equals("question") ? "responder" : s.askKind.equals("plan") ? "aprovar plano" : "aprovar?";
-            return s.askCount > 1 ? verbo + " (" + s.askCount.toString() + ")" : verbo;
-        }
-        if (s.status.equals("done")) {
-            return "terminou · ver";
-        }
-        if (s.status.equals("working")) {
-            var palavra = atividade(s.activity);
-            return palavra.equals("") ? "rodando" : palavra;
-        }
-        return situacao(s.status);
+    // A atividade em até 8 letras, o que cabe no relógio (quadro Textos): "roda", "delega", "conector"…
+    function atividadeCurta(nome as String) as String {
+        if (nome.equals("bash")) { return "roda"; }
+        if (nome.equals("delegate")) { return "delega"; }
+        if (nome.equals("plan")) { return "planeja"; }
+        if (nome.equals("ask")) { return "pergunta"; }
+        if (nome.equals("mcp")) { return "conector"; }
+        if (nome.equals("compact")) { return "compacta"; }
+        return atividade(nome);
     }
 
-    // Em maiúsculas, como nos tiles da web ("APROVAR?", "TERMINOU · VER").
+    // Rótulo do tile, até 8 letras (quadro Textos): "aprovar", "resp.", "plano", "ver", "2º pl.", "editando"…
+    function tile(s as Sessao) as String {
+        if (!s.askKind.equals("")) {
+            return s.askKind.equals("question") ? "resp." : s.askKind.equals("plan") ? "plano" : "aprovar";
+        }
+        if (s.status.equals("done")) {
+            return "ver";
+        }
+        if (s.status.equals("working")) {
+            if (s.segundoPlano) {
+                return "2º pl.";
+            }
+            var palavra = atividadeCurta(s.activity);
+            return palavra.equals("") ? "roda" : palavra;
+        }
+        // Esperando você sem saber o pedido: "esperando você" não cabe.
+        return s.status.equals("waiting") ? "espera" : situacao(s.status);
+    }
+
+    // Em maiúsculas, como nos tiles da web ("APROVAR", "VER").
     function tileMaiusculo(s as Sessao) as String {
         return maiusculas(tile(s));
     }
@@ -184,14 +198,14 @@ module Palavras {
         return diaDaSemana >= 1 && diaDaSemana <= 7 ? DIAS[diaDaSemana] : "";
     }
 
-    // Linha de baixo do detalhe: projeto · modelo (· máquina, se remota).
+    // Linha de baixo do detalhe: projeto, modelo (e a máquina, se remota).
     function subtitulo(s as Sessao) as String {
         var linha = s.project;
         if (!s.model.equals("")) {
-            linha = linha.equals("") ? s.model : linha + " · " + s.model;
+            linha = linha.equals("") ? s.model : linha + ", " + s.model;
         }
         if (!s.machine.equals("")) {
-            linha = linha.equals("") ? s.machine : linha + " · " + s.machine;
+            linha = linha.equals("") ? s.machine : linha + ", " + s.machine;
         }
         return linha;
     }
@@ -201,10 +215,10 @@ module Palavras {
         if (pendente) {
             return s.watched ? "parando de vigiar…" : "vigiando…";
         }
-        return s.watched ? "vigiada · START para" : "START vigia";
+        return s.watched ? "Vigiada. START para" : "START vigia";
     }
 
-    // Título do cartão de quem espera você: "PEDE PERMISSÃO · BASH", "PLANO PARA APROVAR"…
+    // Título do cartão de quem espera você: "PEDE PERMISSÃO: BASH", "PLANO PARA APROVAR"…
     function tituloPedido(s as Sessao) as String {
         if (s.askKind.equals("plan")) {
             return "PLANO PARA APROVAR";
@@ -212,6 +226,6 @@ module Palavras {
         if (s.askKind.equals("question")) {
             return "PERGUNTA PARA VOCÊ";
         }
-        return s.askTool.equals("") ? "PEDE PERMISSÃO" : "PEDE PERMISSÃO · " + maiusculas(s.askTool);
+        return s.askTool.equals("") ? "PEDE PERMISSÃO" : "PEDE PERMISSÃO: " + maiusculas(s.askTool);
     }
 }

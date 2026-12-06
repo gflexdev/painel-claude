@@ -7,24 +7,49 @@ export const rotaDaSessao = (id, acao) => `/api/sessions/${encodeURIComponent(id
 /** Rota da decisão sobre um pedido em aberto (permitir, negar, responder). */
 export const rotaDoPedido = (id) => `/api/permissions/${encodeURIComponent(id)}`;
 
-/** A resposta que aparece depois de cada ação da Sessão dar certo. */
+/**
+ * A resposta que aparece depois de cada ação da Sessão dar certo (quadro Textos: o retorno repete o verbo, sem ✓).
+ * Cada uma recebe o nome da Sessão; só Vigiar o usa.
+ */
 export const FEITO = Object.freeze({
-  watch: '✓ Vigiada: chega um Aviso quando ela terminar, der erro ou esperar você.',
-  unwatch: '✓ Não é mais vigiada: esta sessão não manda Aviso.',
-  archive: '✓ Arquivada no painel (o app do Claude não muda). Some dos quadros e do mapa; volta se pedir algo a você.',
-  unarchive: '✓ Desarquivada: volta aos quadros e ao mapa.',
-  close: '✓ Sessão fechada (claude stop).',
-  remove: '✓ Sessão e worktree apagados (claude rm).',
+  watch: (nome) => (nome ? `Vigiando ${nome}. Aviso quando terminar.` : 'Vigiando. Aviso quando terminar.'),
+  unwatch: () => 'Parou de vigiar. Esta sessão não manda mais Aviso.',
+  archive: () => 'Arquivada. Ela volta sozinha se pedir algo.',
+  unarchive: () => 'Desarquivada. Volta aos quadros e ao mapa.',
+  close: () => 'Sessão fechada. A conversa fica no histórico.',
+  remove: () => 'Sessão e worktree apagados.',
 });
 
-/** Depois de negar qualquer pedido. */
-export const NEGADO = '✕ Recusado. O Claude foi avisado.';
+/** O retorno de uma ação da Sessão, já com o nome dela. */
+export const textoFeito = (acao, sessao) => FEITO[acao](sessao?.name);
+
+/**
+ * Confirmação do que não tem volta (quadro Textos): a pergunta repete o verbo do botão; o primeiro botão mantém.
+ * Arquivar não pede confirmação: desfaz com um toque.
+ */
+export const CONFIRMAR = Object.freeze({
+  close: (nome) => ({
+    titulo: `Fechar ${nome || 'a sessão'} no Mac?`,
+    texto: 'Ela para de rodar e a conversa fica no histórico.',
+    manter: 'Manter aberta',
+    botao: 'Fechar sessão',
+  }),
+  remove: (nome) => ({
+    titulo: `Apagar ${nome || 'a sessão'} e a worktree dela?`,
+    texto: 'Isso não tem volta.',
+    manter: 'Manter',
+    botao: 'Apagar sessão',
+  }),
+});
+
+/** O botão que desfaz o retorno de Arquivar. */
+export const DESFAZER = 'Desfazer';
 
 /**
  * Cada tipo de pedido em aberto (`permission.kind`): o que ele pede de você em cada Tela.
  * - verbo: a palavra curta dos Quadros e do Mapa; naAgora: a da direita na linha da Agora;
  * - emAberto: o texto à direita da Sessão no ⌘K; noComando: a ação do ⌘K;
- * - permitir, negar: os botões do cartão do detalhe; feito: a resposta depois de permitir;
+ * - permitir, negar: os botões do cartão do detalhe; feito, negado: a resposta depois de permitir e de negar;
  * - mac: o aviso de que o mesmo pedido também está aberto no Mac; macNaFolha: o mesmo, curto, na folha do celular
  *   (quadros Cel-Pedido e Cel-Pergunta).
  */
@@ -36,7 +61,8 @@ export const PEDIDOS = Object.freeze({
     noComando: (pedido) => `Permitir ${pedido.toolName === 'Bash' || !pedido.toolName ? 'o comando' : pedido.toolName}`,
     permitir: 'Permitir',
     negar: 'Negar',
-    feito: '✓ Permitido. O Claude segue.',
+    feito: 'Permitido. A sessão seguiu.',
+    negado: 'Negado. A sessão foi avisada.',
     mac: 'O pedido também está aberto no Mac. Vale a primeira resposta.',
     macNaFolha: 'Também aberto no Mac. Vale a primeira resposta.',
   }),
@@ -46,8 +72,9 @@ export const PEDIDOS = Object.freeze({
     emAberto: 'Aprovar plano',
     noComando: () => 'Aprovar o plano',
     permitir: 'Aprovar plano',
-    negar: 'Recusar',
-    feito: '✓ Plano aprovado.',
+    negar: 'Recusar plano',
+    feito: 'Plano aprovado.',
+    negado: 'Plano recusado. A sessão foi avisada.',
     mac: 'O plano também está aberto no Mac. Vale a primeira resposta.',
     macNaFolha: 'Também aberto no Mac. Vale a primeira resposta.',
   }),
@@ -60,7 +87,8 @@ export const PEDIDOS = Object.freeze({
     precisaDeEscolha: true,
     permitir: 'Responder',
     negar: 'Dispensar',
-    feito: '✓ Resposta enviada.',
+    feito: 'Resposta enviada.',
+    negado: 'Pergunta dispensada. A sessão foi avisada.',
     mac: 'A pergunta também está aberta no Mac. Vale a primeira resposta.',
     macNaFolha: 'A pergunta também está aberta no Mac.',
   }),
@@ -77,7 +105,7 @@ export const textosDoPedido = (pedido) => pedidoDe(tipoDoPedido(pedido));
 
 /** O servidor responde 410 (Gone) quando o pedido já foi respondido no Mac (ou em outra Tela). */
 const PEDIDO_JA_RESPONDIDO = 410;
-export const JA_RESPONDIDO = 'Esse pedido já foi respondido no Mac.';
+export const JA_RESPONDIDO = 'Já respondido no Mac.';
 /** O erro diz que o pedido já foi respondido em outro lugar: os botões dele não servem mais. */
 export const jaRespondido = (error) => error?.status === PEDIDO_JA_RESPONDIDO;
 /** O texto para o dono quando responder um pedido falhou. */

@@ -12,6 +12,12 @@ export const ACTIVITY_WORD = Object.freeze({
   compact: 'compactando',
 });
 
+/**
+ * O que a Sessão faz, numa palavra: "em segundo plano" quando o turno acabou e só comandos em segundo plano (um
+ * servidor de dev) a mantêm rodando (quadro Textos); senão, a da atividade. undefined quando não há.
+ */
+export const palavraDaAtividade = (sessao) => (sessao?.segundoPlano ? 'em segundo plano' : ACTIVITY_WORD[sessao?.activity]);
+
 /** "esperando você" → "Esperando você": só a primeira letra sobe. */
 export const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
@@ -53,10 +59,10 @@ export function sessionFromHash(hash) {
 
 /**
  * Onde a sessão roda, curto: o projeto e, se a pasta for outra (ex.: worktree), o nome dela.
- * "/Users/x/painel/.claude/worktrees/nifty-3866bb" no projeto "painel" → "painel · nifty-3866bb".
+ * "/Users/x/painel/.claude/worktrees/nifty-3866bb" no projeto "painel" → "painel, nifty-3866bb".
  */
 export function placeOf({ cwd, project } = {}) {
   const folder = (cwd ?? '').replace(/\/+$/, '').split('/').pop() ?? '';
   if (!folder || folder === project) return project || folder;
-  return project ? `${project} · ${folder}` : folder;
+  return project ? `${project}, ${folder}` : folder;
 }

@@ -12,7 +12,9 @@ namespace painel {
 const char* statusWord(const std::string& status);
 /** "lendo", "editando"… (vazio se não conhecer) */
 const char* activityWord(const std::string& activity);
-/** Palavra do tile: "aprovar?", "responder", "terminou · ver", "editando"… */
+/** A atividade em até 12 letras (quadro Textos): "rodando comando" vira "rodando", "usando conector", "conector". */
+const char* activityWordShort(const std::string& activity);
+/** Rótulo do tile, até 12 letras: "aprovar?", "responder", "ver plano", "terminou", "2º plano", "editando"… */
 std::string tileWord(const Session& session);
 /** "agora", "42s", "3 min", "2 h 05", "3 d" */
 std::string elapsed(int64_t since, int64_t now);

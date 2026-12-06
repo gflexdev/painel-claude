@@ -282,6 +282,9 @@ test('lista do relógio: atividade, contexto, modelo e pedidos quando houver; se
     id: 'a', name: 'n', project: 'p', status: 'working', age: 1, activity: 'write', context: 84_213, model: 'opus 5.5', turns: 7, open: 1,
   });
   assert.deepEqual(waiting.ask, { kind: 'plan', count: 1 });
+  const [fundo] = watchList([{ ...base, status: 'working', activity: 'bash', segundoPlano: true }], 1000, () => null);
+  assert.equal(fundo.segundoPlano, true, 'o relógio mostra "2º pl."');
+  assert.equal(Object.hasOwn(working, 'segundoPlano'), false);
   assert.equal(watchCounts([{ status: 'working', stale: true }, { status: 'idle', unseen: false }]).working, 0);
 });
 

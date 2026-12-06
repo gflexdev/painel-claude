@@ -1,7 +1,7 @@
 // Comando ⌘K (quadro "Web · Comando"): achar uma Sessão pelo nome ou projeto e agir nela, ir para uma visão ou abrir
 // Nova sessão. Puro, sem DOM: a busca, as ações (com as mesmas rotas dos botões do detalhe) e o teclado.
 // O comando-janela.js desenha e executa.
-import { FEITO, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
+import { textoFeito, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe, urgenciaDe } from './aparencia.js';
 import { maiuscula } from './format.js';
 import { VISOES } from './navegacao.js';
@@ -79,16 +79,16 @@ export function acoesDaSessao(sessao, features = {}) {
       icone: '◉',
       tom: 'vigiar',
       acao: vigiada
-        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unwatch'), feito: FEITO.unwatch }
-        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'watch'), feito: FEITO.watch },
+        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unwatch'), feito: textoFeito('unwatch', sessao) }
+        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'watch'), feito: textoFeito('watch', sessao) },
     },
     {
       id: 'arquivar',
       rotulo: sessao.archived ? 'Desarquivar' : 'Arquivar no painel',
       icone: '↧',
       acao: sessao.archived
-        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unarchive'), feito: FEITO.unarchive }
-        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'archive'), feito: FEITO.archive },
+        ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unarchive'), feito: textoFeito('unarchive', sessao) }
+        : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'archive'), feito: textoFeito('archive', sessao) },
     },
     // Como o "+ sessão filha" do detalhe: chave "abrir sessões", Sessão viva e deste Mac.
     features.launch === true && viva && !sessao.machine && {

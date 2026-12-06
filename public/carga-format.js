@@ -34,7 +34,7 @@ export function textoDoMedidor(maquina) {
   if (!maquina) return '';
   if (maquina.nivel === 'sem-leitura') return '?';
   const m = maquina.medidas;
-  if (maquina.puxou === 'mem') return m.mem.pressure ? 'memória' : `mem. ${m.mem.freePct}%`;
+  if (maquina.puxou === 'mem') return m.mem.pressure ? 'memória' : `mem. ${m.mem.freePct}% livre`;
   if (maquina.puxou === 'disco') return `disco ${bytes(m.disco.freeBytes)}`;
   return vezes(m.cpu.ratio);
 }
@@ -62,7 +62,7 @@ export function medidorDe(resumo) {
     quieto,
     nome: pior.nome,
     texto: textoDoMedidor(pior),
-    rotulo: quieto ? 'Carga das máquinas: tudo normal' : `Carga das máquinas: ${pior.nome} ${NIVEL_PALAVRA[pior.nivel]}`,
+    rotulo: quieto ? 'Carga das máquinas, tudo normal' : `Carga das máquinas: ${pior.nome} ${NIVEL_PALAVRA[pior.nivel]}`,
     titulo: maquinas.map((m) => `${m.nome}: ${NIVEL_PALAVRA[m.nivel]}`).join('\n'),
     barras: maquinas.map((m) => ({ id: m.id, nivel: m.nivel, altura: alturaDaBarra(m) })),
   };
@@ -107,10 +107,10 @@ export function selo(maquina) {
   return `${palavra}: ${MEDIDA_NOME[maquina.puxou]}`;
 }
 
-/** "Sem leitura: o SSH não respondeu há 2 min" (sem o "há" quando nunca leu). */
+/** "Sem leitura: o SSH não respondeu há 2 min." (sem o "há" quando nunca leu). */
 export function textoSemLeitura(maquina, now) {
   const quando = maquina.lidoEm ? ` ${ha(maquina.lidoEm, now)}` : '';
-  return `Sem leitura: ${maquina.erro ?? 'sem resposta'}${quando}`;
+  return `Sem leitura: ${maquina.erro ?? 'sem resposta'}${quando}.`;
 }
 
 /** Nota curta de uma medida no celular: a unidade e o nível quando ele importa ("livre, alta", "livres", "normal"). */
@@ -151,7 +151,7 @@ export function tituloDaLista(maquina) {
 
 /** Verbo de cada limpeza (o botão e a confirmação dizem o mesmo). */
 const LIMPEZA = Object.freeze({
-  docker: { rotulo: 'Limpar o Docker', sai: 'de imagens e cache sem uso', fica: 'Os volumes, os containers e as imagens em uso ficam.' },
+  docker: { rotulo: 'Limpar o Docker', sai: 'de imagens e cache sem uso', fica: 'Os volumes ficam.' },
   journal: { rotulo: 'Apagar os logs antigos', sai: 'de logs do sistema', fica: 'A última semana fica.' },
   npm: { rotulo: 'Limpar o cache do npm', sai: 'do cache do npm', fica: 'O que já está instalado fica; o npm baixa de novo o que precisar.' },
   apt: { rotulo: 'Limpar o cache do apt', sai: 'do cache do apt', fica: 'Os pacotes instalados ficam.' },

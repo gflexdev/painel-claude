@@ -24,17 +24,33 @@ const char* activityWord(const std::string& activity) {
   return it == words.end() ? "" : it->second;
 }
 
+/** O display corta em 12 letras (quadro Textos). Os rótulos com contagem são ASCII: bytes = letras. */
+constexpr size_t kTileMax = 12;
+
+const char* activityWordShort(const std::string& activity) {
+  if (activity == "bash") return "rodando";
+  if (activity == "mcp") return "conector";
+  return activityWord(activity);
+}
+
 std::string tileWord(const Session& s) {
   if (s.hasPermission) {
     const std::string& kind = s.permission.kind;
-    std::string verb = kind == "question" ? "responder" : kind == "plan" ? "aprovar plano" : "aprovar?";
-    return s.permission.count > 1 ? verb + " (" + std::to_string(s.permission.count) + ")" : verb;
+    std::string verb = kind == "question" ? "responder" : kind == "plan" ? "ver plano" : "aprovar?";
+    if (s.permission.count <= 1) return verb;
+    // Quantos, só quando cabe nas 12 letras do display ("aprovar? (2)"; "responder" fica sem).
+    const std::string counted = verb + " (" + std::to_string(s.permission.count) + ")";
+    return counted.size() <= kTileMax ? counted : verb;
   }
-  if (s.status == "idle" && s.unseen) return "terminou · ver";
+  if (s.status == "idle" && s.unseen) return "terminou";
+  if (s.status == "working" && s.segundoPlano) return "2º plano";
   if (s.status == "working" && !s.activity.empty()) {
-    const char* word = activityWord(s.activity);
+    const char* word = activityWordShort(s.activity);
     return *word ? word : "rodando";
   }
+  // Quadro Textos: parada e encerrada são a mesma palavra no display; "esperando você" não cabe em 12.
+  if (s.status == "ended") return "parada";
+  if (s.status == "waiting") return "espera você";
   return statusWord(s.status);
 }
 

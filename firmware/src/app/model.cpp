@@ -36,6 +36,7 @@ Session readSession(JsonObjectConst o) {
   s.model = str(o["model"]);
   s.unseen = o["unseen"] | false;
   s.stale = o["stale"] | false;
+  s.segundoPlano = o["segundoPlano"] | false;
   s.archived = o["archived"] | false;
   s.watched = o["watched"].is<bool>() && o["watched"].as<bool>();
   s.since = num(o["since"], 0);
@@ -113,7 +114,7 @@ const JsonDocument& snapshotFilter() {
     f["usage"] = true;
     JsonObject s = f["sessions"].add<JsonObject>();
     for (const char* key : {"id", "name", "project", "origin", "status", "detail", "activity", "model", "unseen",
-                            "stale", "archived", "watched", "since", "lastEventAt", "contextTokens", "turns"}) {
+                            "stale", "segundoPlano", "archived", "watched", "since", "lastEventAt", "contextTokens", "turns"}) {
       s[key] = true;
     }
     JsonObject p = s["permission"].to<JsonObject>();

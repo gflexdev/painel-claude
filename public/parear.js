@@ -23,7 +23,7 @@ async function pair() {
       return;
     }
     saveToken(body.data.token);
-    status.textContent = '✓ Pareado. Abrindo o painel…';
+    status.textContent = 'Pareado. Abrindo o painel…';
     location.replace('/');
   } catch (error) {
     status.textContent = `Sem conexão com o painel (${error.message}).`;

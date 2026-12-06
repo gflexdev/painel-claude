@@ -93,7 +93,7 @@ function familia(node, nivel, depth, pai) {
 
 /** Largura da pílula pelo texto mais comprido (nome ou resumo), como a CSS desenha, com o teto das reticências. */
 function larguraDaPilula(projeto) {
-  const nome = projeto.machine ? `${projeto.label} · ${projeto.machine}` : projeto.label;
+  const nome = projeto.machine ? `${projeto.label}, ${projeto.machine}` : projeto.label;
   const texto = Math.max(nome.length * PILULA.letraNome, linhaDoProjeto(projeto).length * PILULA.letraResumo);
   return Math.max(PILULA.minimo, Math.min(PILULA.texto, texto) + PILULA.folga);
 }

@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JA_RESPONDIDO, erroAoResponder, jaRespondido, pedidoDe, textosDoPedido, tipoDoPedido } from '../public/acoes.js';
+import {
+  CONFIRMAR, FEITO, JA_RESPONDIDO, PEDIDOS, erroAoResponder, jaRespondido, pedidoDe, textoFeito, textosDoPedido, tipoDoPedido,
+} from '../public/acoes.js';
+import { metaDaMensagem, naoChegou, retornoDeEnviar } from '../public/detail-chat.js';
 import { palavraDaLinha } from '../public/agora.js';
 import { acaoDoCartao } from '../public/cartao.js';
 import { linhaDaSessao } from '../public/orbit.js';
@@ -27,4 +30,57 @@ test('pedido já respondido: o 410 do servidor vira o aviso do Mac; outro erro p
   const caiu = Object.assign(new Error('rede caiu'), { status: 502 });
   assert.equal(jaRespondido(caiu), false);
   assert.equal(erroAoResponder(caiu), 'Não consegui enviar (rede caiu). Tente de novo.');
+});
+
+test('pedido já respondido no Mac: a frase curta do quadro Textos', () => {
+  assert.equal(JA_RESPONDIDO, 'Já respondido no Mac.');
+});
+
+test('retornos dos pedidos repetem o verbo do botão, sem ✓ (quadro Textos)', () => {
+  assert.equal(PEDIDOS.permission.feito, 'Permitido. A sessão seguiu.');
+  assert.equal(PEDIDOS.plan.negar, 'Recusar plano');
+  assert.equal(PEDIDOS.plan.feito, 'Plano aprovado.');
+  assert.equal(PEDIDOS.plan.negado, 'Plano recusado. A sessão foi avisada.');
+  Object.values(PEDIDOS).forEach((p) => {
+    assert.ok(p.negado, 'cada tipo diz o retorno de negar');
+    assert.doesNotMatch(`${p.feito} ${p.negado}`, /[✓✕·]/);
+  });
+});
+
+test('retornos das ações da Sessão: Vigiar diz o nome; nenhum leva ✓ nem ponto do meio', () => {
+  assert.equal(textoFeito('watch', { name: 'Deploy do site' }), 'Vigiando Deploy do site. Aviso quando terminar.');
+  assert.equal(textoFeito('watch', {}), 'Vigiando. Aviso quando terminar.');
+  assert.equal(textoFeito('archive', { name: 'x' }), 'Arquivada. Ela volta sozinha se pedir algo.');
+  Object.keys(FEITO).forEach((acao) => assert.doesNotMatch(textoFeito(acao, { name: 'x' }), /[✓·]/));
+});
+
+test('fechar e apagar pedem confirmação com o nome, o porquê e o mesmo verbo no botão', () => {
+  assert.deepEqual(CONFIRMAR.close('Deploy do site'), {
+    titulo: 'Fechar Deploy do site no Mac?',
+    texto: 'Ela para de rodar e a conversa fica no histórico.',
+    manter: 'Manter aberta',
+    botao: 'Fechar sessão',
+  });
+  assert.deepEqual(CONFIRMAR.remove('Deploy do site'), {
+    titulo: 'Apagar Deploy do site e a worktree dela?',
+    texto: 'Isso não tem volta.',
+    manter: 'Manter',
+    botao: 'Apagar sessão',
+  });
+  assert.equal(CONFIRMAR.close('').titulo, 'Fechar a sessão no Mac?');
+});
+
+test('mensagem: Enviada diz quando ela lê; sessão fechada diz o que fazer; a linha da conversa sem ponto do meio', () => {
+  assert.equal(retornoDeEnviar('queued', false), 'Enviada. Ela lê ao terminar o turno.');
+  assert.equal(retornoDeEnviar('delivered', true), 'Enviada. Ela leu na hora. Vigiando. Aviso quando terminar.');
+  assert.equal(retornoDeEnviar('outro', false), 'Enviada.');
+  assert.equal(naoChegou('Deploy do site'), 'Deploy do site fechou no Mac. Abra uma sessão nova ou mande para outra.');
+  assert.equal(metaDaMensagem('14:02', 'na fila'), 'enviada pelo painel às 14:02, na fila');
+});
+
+test('só segundo plano: a palavra é "em segundo plano" nos Quadros, na Agora e no Mapa (quadro Textos)', () => {
+  const fundo = { id: 'f', status: 'working', activity: 'bash', segundoPlano: true };
+  assert.equal(palavraDaLinha(fundo), 'Em segundo plano');
+  assert.equal(linhaDaSessao(fundo), 'Em segundo plano');
+  assert.equal(palavraDaLinha({ ...fundo, segundoPlano: false }), 'Rodando comando');
 });

@@ -1,37 +1,12 @@
 // Abrir sessão nova (janela "Nova sessão") e a linha de ações do detalhe: vigiar, + sessão filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
-import { FEITO, rotaDaSessao } from './acoes.js';
+// Fechar e apagar não têm volta: passam por uma janela de confirmação. Arquivar desfaz com um toque.
+import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito } from './acoes.js';
+import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
 import { VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaSessao } from './nova-sessao.js';
 
 const $ = (id) => document.getElementById(id);
-const CONFIRM_MS = 4000;
-
-/**
- * Botão que pede um segundo toque em até 4 s antes de agir (fechar e apagar não têm volta).
- * @returns {() => void} desarma o botão (volta ao texto normal)
- */
-function confirmable(button, label, confirmLabel, action) {
-  let timer = null;
-  const disarm = () => {
-    clearTimeout(timer);
-    timer = null;
-    button.textContent = label;
-    button.removeAttribute('data-armed');
-  };
-  button.textContent = label;
-  button.addEventListener('click', () => {
-    if (timer) {
-      disarm();
-      action();
-      return;
-    }
-    button.textContent = confirmLabel;
-    button.setAttribute('data-armed', '');
-    timer = setTimeout(disarm, CONFIRM_MS);
-  });
-  return disarm;
-}
 
 /**
  * Janela "Nova sessão": pasta, pedido, nome e Vigiar (ligado de partida, #53). Com `parent`, abre como filha na
@@ -131,19 +106,36 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   const close = $('act-close');
   const remove = $('act-remove');
   const note = $('act-note');
+  const undo = $('act-undo');
+  const confirmDialog = $('sessao-confirm');
   let current = null;
 
-  const run = async (acao) => {
+  const showNote = (texto, podeDesfazer = false) => {
+    note.textContent = texto;
+    undo.hidden = !podeDesfazer;
+  };
+
+  /** Manda a ação e diz o retorno. `lancar`: o erro sobe para quem chamou (a janela de confirmação o mostra). */
+  const run = async (acao, { lancar = false } = {}) => {
     const id = sessionId();
     if (!id) return;
-    note.textContent = 'enviando…';
+    const sessao = current;
+    showNote('enviando…');
     try {
       await api.post(rotaDaSessao(id, acao));
-      note.textContent = FEITO[acao];
-      onDone(acao);
     } catch (error) {
-      note.textContent = `Não deu: ${error.message}`;
+      showNote(lancar ? '' : `Não deu: ${error.message}`);
+      if (lancar) throw error;
+      return;
     }
+    showNote(textoFeito(acao, sessao), acao === 'archive');
+    onDone(acao);
+  };
+
+  /** Fechar e apagar: a janela pergunta; só o botão do verbo age. */
+  const pedirConfirmacao = (acao) => {
+    if (!current) return;
+    confirmar(confirmDialog, { ...CONFIRMAR[acao](current.name), perigo: true, agir: () => run(acao, { lancar: true }) });
   };
 
   watch.addEventListener('click', () => {
@@ -155,19 +147,21 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
     if (!current) return;
     run(current.archived ? 'unarchive' : 'archive');
   });
-  const disarmClose = confirmable(close, 'Fechar sessão', 'Toque de novo para fechar', () => run('close'));
-  const disarmRemove = confirmable(remove, 'Apagar sessão', 'Toque de novo para apagar (e o worktree)', () => run('remove'));
+  undo.textContent = DESFAZER;
+  undo.addEventListener('click', () => run('unarchive'));
+  close.addEventListener('click', () => pedirConfirmacao('close'));
+  remove.addEventListener('click', () => pedirConfirmacao('remove'));
+  confirmDialog.addEventListener('click', (event) => { if (event.target === confirmDialog) confirmDialog.close(); });
 
   return {
     /** `data` é o item do snapshot ou o detalhe da sessão. */
     fill(data) {
       if (current?.id !== data.id) {
-        note.textContent = '';
-        disarmClose();
-        disarmRemove();
+        showNote('');
+        if (confirmDialog.open) confirmDialog.close();
       }
-      // `watched` só vem quando verdadeiro: sem ele, a sessão não é vigiada.
-      current = { ...current, ...data, watched: data.watched === true };
+      // `watched` e `archived` só vêm quando verdadeiros: sem eles, a sessão não é vigiada nem arquivada.
+      current = { ...current, ...data, watched: data.watched === true, archived: data.archived === true };
       const flags = features() ?? {};
       const local = !current.machine;
       const alive = current.status !== 'ended';
@@ -182,13 +176,15 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       child.hidden = !(flags.launch && local && alive);
       close.hidden = !(flags.closeRemove && current.background && alive);
       remove.hidden = !(flags.closeRemove && current.background);
-      remove.title = 'Apaga a sessão e o worktree dela (claude rm)';
+      remove.title = 'Apaga a sessão e a worktree dela (claude rm)';
       archive.textContent = current.archived ? 'Desarquivar' : 'Arquivar';
       archive.title = current.archived ? 'Volta aos quadros e ao mapa' : 'Tira dos quadros e do mapa (o app do Claude não muda)';
+      // Desarquivada por outro caminho (ou pediu algo): o Desfazer não serve mais.
+      if (!current.archived) undo.hidden = true;
     },
     reset() {
       current = null;
-      note.textContent = '';
+      showNote('');
     },
   };
 }

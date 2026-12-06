@@ -238,6 +238,8 @@ export function toView(sessions, now) {
       firstPrompt: s.firstPrompt ? clip(s.firstPrompt, FIRST_PROMPT_IN_VIEW) : null,
       // Quem espera um comando longo em segundo plano fica calado por muito tempo, e isso não é "sem sinal".
       stale: s.status === STATUS.WORKING && !s.adopted && !s.awaiting && now - s.lastEventAt > STALE_WORKING_MS,
+      // O turno acabou e só comandos em segundo plano (um servidor de dev) a mantêm rodando: o rótulo "2º plano".
+      segundoPlano: s.status === STATUS.WORKING && s.awaiting === true && s.activity === 'bash',
       subagentCount: activeSubagents(s).length,
       subagents: activeSubagents(s).slice(0, MAX_SUBAGENTS_IN_VIEW).map(subagentView),
     }))

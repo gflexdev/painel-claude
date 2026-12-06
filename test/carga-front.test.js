@@ -29,6 +29,8 @@ test('medidor: texto do que puxou a pior Máquina e altura de cada barra', () =>
   assert.equal(textoDoMedidor({ nivel: 'critica', puxou: 'cpu', medidas }), '3,8×');
   assert.equal(textoDoMedidor({ nivel: 'alta', puxou: 'disco', medidas }), 'disco 13 GB');
   assert.equal(textoDoMedidor({ nivel: 'alta', puxou: 'mem', medidas }), 'memória');
+  // Na VPS, sem pressão do macOS: quanto sobra, com a palavra (quadro Textos).
+  assert.equal(textoDoMedidor({ nivel: 'alta', puxou: 'mem', medidas: { mem: { freePct: 9 } } }), 'mem. 9% livre');
   assert.equal(textoDoMedidor({ nivel: 'sem-leitura', puxou: null, medidas: null }), '?');
   assert.equal(alturaDaBarra({ nivel: 'critica' }), 16);
   assert.equal(alturaDaBarra({ nivel: 'sem-leitura' }), 16);
@@ -76,10 +78,10 @@ test('medidor: sem leitura pesa como alta, não passa por tranquila', () => {
   assert.deepEqual(m.barras.map((b) => [b.nivel, b.altura]), [['normal', 6], ['sem-leitura', 16]]);
 });
 
-test('medidor: tudo normal fica quieto, só as barras', () => {
+test('medidor: tudo normal fica quieto, só as barras (o leitor de tela diz com vírgula)', () => {
   const m = medidorDe({ maquinas: [mac], pior: { id: 'mac', nivel: 'normal' } });
   assert.equal(m.quieto, true);
-  assert.equal(m.rotulo, 'Carga das máquinas: tudo normal');
+  assert.equal(m.rotulo, 'Carga das máquinas, tudo normal');
   assert.equal(medidorDe({ maquinas: [] }), null, 'sem Máquina não há medidor');
 });
 
@@ -135,8 +137,8 @@ test('selo: o nível e a medida que puxou', () => {
 });
 
 test('sem leitura: o motivo e há quanto tempo', () => {
-  assert.equal(textoSemLeitura(openclaw, 120_000), 'Sem leitura: o SSH não respondeu há 2 min');
-  assert.equal(textoSemLeitura({ ...openclaw, lidoEm: null, erro: 'lendo pela primeira vez' }, 5), 'Sem leitura: lendo pela primeira vez');
+  assert.equal(textoSemLeitura(openclaw, 120_000), 'Sem leitura: o SSH não respondeu há 2 min.');
+  assert.equal(textoSemLeitura({ ...openclaw, lidoEm: null, erro: 'lendo pela primeira vez' }, 5), 'Sem leitura: lendo pela primeira vez.');
 });
 
 test('nota curta das medidas no celular: unidade e o nível quando não é normal', () => {
@@ -153,7 +155,7 @@ test('linha fechada: subtítulo e os três números (web)', () => {
   assert.equal(linhaFechada(vpsDev, 0).sub, 'Ubuntu 24.04, AMD EPYC 7763, 4 núcleos', 'fechada, sem os containers: cabe na coluna');
   assert.deepEqual(linhaFechada(vpsDev, 0).numeros.map((n) => [n.texto, n.nivel]), [['proc. 0,9×', 'normal'], ['mem. 9% livre', 'alta'], ['disco 48 GB', 'normal']]);
   const semLer = linhaFechada(openclaw, 120_000);
-  assert.equal(semLer.sub, 'Sem leitura: o SSH não respondeu há 2 min');
+  assert.equal(semLer.sub, 'Sem leitura: o SSH não respondeu há 2 min.');
   assert.deepEqual(semLer.numeros, []);
 });
 
@@ -161,7 +163,7 @@ test('resumo curto das fechadas no celular', () => {
   assert.equal(resumoCurto(macM3, 0), 'Normal: proc. 0,6×, disco 212 GB');
   assert.equal(resumoCurto(vpsDev, 0), 'Alta: proc. 0,9×, mem. 9% livre, disco 48 GB');
   assert.equal(resumoCurto(openclaw, 120_000), 'Sem leitura há 2 min');
-  assert.equal(resumoCurto({ ...openclaw, lidoEm: null, erro: 'lendo pela primeira vez' }, 5), 'Sem leitura: lendo pela primeira vez');
+  assert.equal(resumoCurto({ ...openclaw, lidoEm: null, erro: 'lendo pela primeira vez' }, 5), 'Sem leitura: lendo pela primeira vez.');
 });
 
 test('título da lista do que pesa', () => {
@@ -177,7 +179,7 @@ test('limpar: o botão diz o verbo e a confirmação repete', () => {
   assert.equal(rotuloDeLimpar({ id: 'outro', titulo: 'Outra coisa' }), 'Outra coisa');
   assert.deepEqual(confirmarLimpar(docker, vpsDev), {
     titulo: 'Limpar o Docker na vps-dev?',
-    texto: 'Libera 6,2 GB de imagens e cache sem uso. Os volumes, os containers e as imagens em uso ficam.',
+    texto: 'Libera 6,2 GB de imagens e cache sem uso. Os volumes ficam.',
     manter: 'Manter',
     botao: 'Limpar o Docker',
   });

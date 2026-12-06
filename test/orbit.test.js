@@ -91,7 +91,7 @@ test('mapa: o cartão de pedido é da Sessão mais urgente com um pedido de um t
   assert.deepEqual([cartao.negar, cartao.permitir], ['Negar', 'Permitir']);
   const doPlano = pedidoNoMapa([plano]);
   assert.equal(doPlano.texto, 'Quer seguir um plano');
-  assert.deepEqual([doPlano.negar, doPlano.permitir], ['Recusar', 'Aprovar plano']);
+  assert.deepEqual([doPlano.negar, doPlano.permitir], ['Recusar plano', 'Aprovar plano']);
 });
 
 test('mapa: o céu tem 80 estrelas fixas pela semente, de 1 px e umas de 2, dentro da tela', () => {

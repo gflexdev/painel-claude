@@ -42,14 +42,14 @@ test('ações chamam as mesmas rotas dos botões do detalhe: Permitir, Vigiar e 
     name: 'Deploy do site', status: 'waiting', permission: { id: 'p-9', kind: 'permission', toolName: 'Bash' },
   });
   assert.deepEqual(resumo(acoesDaSessao(pedindo, {})), [
-    ['Permitir o comando', { tipo: 'post', caminho: '/api/permissions/p-9', corpo: { decision: 'allow' }, feito: '✓ Permitido. O Claude segue.' }],
-    ['Vigiar', { tipo: 'post', caminho: '/api/sessions/s%2F1/watch', feito: '✓ Vigiada: chega um Aviso quando ela terminar, der erro ou esperar você.' }],
-    ['Arquivar no painel', { tipo: 'post', caminho: '/api/sessions/s%2F1/archive', feito: '✓ Arquivada no painel (o app do Claude não muda). Some dos quadros e do mapa; volta se pedir algo a você.' }],
+    ['Permitir o comando', { tipo: 'post', caminho: '/api/permissions/p-9', corpo: { decision: 'allow' }, feito: 'Permitido. A sessão seguiu.' }],
+    ['Vigiar', { tipo: 'post', caminho: '/api/sessions/s%2F1/watch', feito: 'Vigiando Deploy do site. Aviso quando terminar.' }],
+    ['Arquivar no painel', { tipo: 'post', caminho: '/api/sessions/s%2F1/archive', feito: 'Arquivada. Ela volta sozinha se pedir algo.' }],
   ]);
   const vigiadaArquivada = sessao('v', { watched: true, archived: true });
   assert.deepEqual(resumo(acoesDaSessao(vigiadaArquivada, {})), [
-    ['Parar de vigiar', { tipo: 'post', caminho: '/api/sessions/v/unwatch', feito: '✓ Não é mais vigiada: esta sessão não manda Aviso.' }],
-    ['Desarquivar', { tipo: 'post', caminho: '/api/sessions/v/unarchive', feito: '✓ Desarquivada: volta aos quadros e ao mapa.' }],
+    ['Parar de vigiar', { tipo: 'post', caminho: '/api/sessions/v/unwatch', feito: 'Parou de vigiar. Esta sessão não manda mais Aviso.' }],
+    ['Desarquivar', { tipo: 'post', caminho: '/api/sessions/v/unarchive', feito: 'Desarquivada. Volta aos quadros e ao mapa.' }],
   ]);
 });
 
@@ -59,7 +59,7 @@ test('ações pela Situação: encerrada não se vigia; plano se aprova; pergunt
   assert.deepEqual(rotulos(acoesDaSessao(sessao('e', { status: 'ended' }), {})), ['Arquivar no painel']);
   const plano = sessao('p', { status: 'waiting', permission: { id: 'x', kind: 'plan', toolName: 'ExitPlanMode' } });
   assert.deepEqual(resumo(acoesDaSessao(plano, {}))[0],
-    ['Aprovar o plano', { tipo: 'post', caminho: '/api/permissions/x', corpo: { decision: 'allow' }, feito: '✓ Plano aprovado.' }]);
+    ['Aprovar o plano', { tipo: 'post', caminho: '/api/permissions/x', corpo: { decision: 'allow' }, feito: 'Plano aprovado.' }]);
   const pergunta = sessao('q', { status: 'waiting', permission: { id: 'y', kind: 'question', toolName: 'AskUserQuestion' } });
   assert.deepEqual(resumo(acoesDaSessao(pergunta, {}))[0], ['Responder a pergunta', { tipo: 'abrir', sessaoId: 'q' }]);
   const edicao = sessao('w', { status: 'waiting', permission: { id: 'z', kind: 'permission', toolName: 'Edit' } });

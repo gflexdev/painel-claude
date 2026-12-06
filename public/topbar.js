@@ -26,7 +26,7 @@ export function createTopbar({ api, openDetail, onLaunch }) {
       open.type = 'button';
       open.append(
         el('span', 'archived-name', session.name),
-        el('span', 'archived-meta', [session.project, SITUACOES[situacaoDe(session)].nome].filter(Boolean).join(' · ')),
+        el('span', 'archived-meta', [session.project, SITUACOES[situacaoDe(session)].nome].filter(Boolean).join(', ')),
       );
       open.addEventListener('click', () => { archivedDialog.close(); openDetail(session.id); });
       const back = el('button', 'archived-back', 'desarquivar');

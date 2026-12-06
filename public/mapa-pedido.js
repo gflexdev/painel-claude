@@ -1,7 +1,7 @@
 // O cartão de pedido do Mapa (quadro Web-Mapa): ao lado da Sessão que espera você, o nome, o que ela quer fazer e
 // Negar / Permitir, sem abrir o detalhe. Fica em px da tela (não cresce com o zoom) e segue o astro quando o mapa
 // anda. Qual pedido aparece e os textos vêm de orbit.js (`pedidoNoMapa`); as rotas, de acoes.js.
-import { NEGADO, erroAoResponder, jaRespondido, textosDoPedido, rotaDoPedido } from './acoes.js';
+import { erroAoResponder, jaRespondido, textosDoPedido, rotaDoPedido } from './acoes.js';
 import { el } from './format.js';
 
 /** Do centro do astro ao canto do cartão, como no quadro: à direita do astro e subindo acima dele (px da tela). */
@@ -86,7 +86,7 @@ export function createPedidoDoMapa({ raiz, api }) {
     try {
       await api.post(rotaDoPedido(pedido.id), { decision: decisao });
       respondidos.add(pedido.id);
-      aviso.textContent = decisao === 'allow' ? textosDoPedido(pedido).feito : NEGADO;
+      aviso.textContent = textosDoPedido(pedido)[decisao === 'allow' ? 'feito' : 'negado'];
       setTimeout(() => { if (atual?.pedido.id === pedido.id) cartao.hidden = true; }, SOME_DEPOIS_MS);
     } catch (error) {
       aviso.textContent = erroAoResponder(error);

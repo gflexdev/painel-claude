@@ -12,6 +12,8 @@ class Sessao {
     // Sessão vigiada: o painel manda Aviso quando ela chegar a terminou, esperando você ou erro.
     var watched as Boolean = false;
     var activity as String = "";
+    // O turno acabou e só comandos em segundo plano a mantêm rodando ("2º pl.").
+    var segundoPlano as Boolean = false;
     // Pedido que segura a sessão: "permission" | "plan" | "question" ("" = nenhum), a ferramenta e quantos há.
     var askKind as String = "";
     var askTool as String = "";
