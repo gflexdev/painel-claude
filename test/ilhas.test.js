@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NIVEIS, mapaEmIlhas, nivelGuardado } from '../public/ilhas.js';
+import { NIVEIS, mapaEmIlhas, nivelGuardado, ordemDasIlhas } from '../public/ilhas.js';
 import { CORE_RADIUS, buildTree } from '../public/orbit.js';
 
 const s = (id, project, status = 'idle', extra = {}) => ({ id, name: id, project, status, machine: '', unseen: false, ...extra });
@@ -151,4 +151,12 @@ test('ilhas: cada projeto no seu setor, a primeira ilha no alto à esquerda, gir
   assert.ok(painel.x > 0 && painel.y > 0, 'embaixo à direita');
   assert.ok(site.x < 0 && site.y > 0, 'embaixo à esquerda');
   assert.ok(mapaEmIlhas(buildTree([s('a', 'p')])).ilhas[0].x > 0, 'uma ilha só fica ao lado do núcleo');
+});
+
+test('as ilhas giram na ordem do pino e depois do nome, não da urgência', () => {
+  const p = (label, machine = '') => ({ label, groupKey: `${machine}|${label}` });
+  const projetos = [p('site'), p('api-pagamentos'), p('painel'), p('loja-web'), p('loja-web', 'vps-dev')];
+  const ordem = ordemDasIlhas(projetos, ['|painel']).map((n) => n.groupKey);
+  assert.deepEqual(ordem, ['|painel', '|api-pagamentos', '|loja-web', 'vps-dev|loja-web', '|site']);
+  assert.equal(projetos[0].label, 'site', 'não muda a lista recebida');
 });

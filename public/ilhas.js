@@ -211,6 +211,19 @@ function noAnel(locais, aspecto) {
 }
 
 /**
+ * A ordem em que as ilhas giram: os projetos fixados (o mesmo pino dos Quadros) primeiro, na ordem do pino; depois os
+ * outros pelo nome. Não segue a urgência: uma ilha não troca de lugar porque uma Sessão dela passou a esperar você.
+ * @param {object[]} projetos nós de projeto da árvore (`label`, `groupKey`)
+ * @param {string[]} pins as chaves dos projetos fixados
+ */
+export function ordemDasIlhas(projetos, pins = []) {
+  const rank = (node) => { const at = pins.indexOf(node.groupKey); return at === -1 ? pins.length : at; };
+  return [...projetos].sort((a, b) => rank(a) - rank(b)
+    || String(a.label).localeCompare(String(b.label), 'pt-BR')
+    || String(a.groupKey).localeCompare(String(b.groupKey)));
+}
+
+/**
  * Árvore (orbit.js#buildTree) → o Mapa em ilhas no nível pedido.
  * @param {object} tree a árvore, com os projetos na ordem em que as ilhas giram (a primeira no alto à esquerda)
  * @param {{ nivel?: string, aspecto?: number }} [opcoes] `aspecto` deita o anel das ilhas (largura / altura)

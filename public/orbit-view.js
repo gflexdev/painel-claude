@@ -8,7 +8,7 @@ import { SITUACOES, aparenciaDe } from './aparencia.js';
 import { createApi, readToken } from './api.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el, pintarSituacao } from './format.js';
-import { mapaEmIlhas, nivelGuardado } from './ilhas.js';
+import { mapaEmIlhas, nivelGuardado, ordemDasIlhas } from './ilhas.js';
 import { createPedidoDoMapa } from './mapa-pedido.js';
 import { createNucleo } from './nucleo-view.js';
 import { CORE_RADIUS, estrelasDoCeu, linhaDaSessao, linhaDoProjeto, linhaDoSubagente, pedidoNoMapa } from './orbit.js';
@@ -391,14 +391,7 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [], api = cre
     const box = stage.getBoundingClientRect();
     const livre = [box.width - folga('--mapa-folga-esquerda'), box.height - folga('--mapa-folga-cima') - TOOLS_SPACE];
     const aspecto = livre[0] > 0 && livre[1] > 0 ? clamp((livre[0] / livre[1]) * ASPECTO.fator, ASPECTO.min, ASPECTO.max) : 1;
-    // Projetos fixados (o mesmo pino dos quadros) vêm primeiro, a partir do alto, e ficam em destaque.
-    const pins = pinned();
-    const rank = (node) => { const at = pins.indexOf(node.groupKey); return at === -1 ? pins.length : at; };
-    const ordered = {
-      ...tree,
-      children: tree.children.map((node, order) => ({ node, order }))
-        .sort((a, b) => rank(a.node) - rank(b.node) || a.order - b.order).map(({ node }) => node),
-    };
+    const ordered = { ...tree, children: ordemDasIlhas(tree.children, pinned()) };
     const layout = mapaEmIlhas(ordered, { nivel: levels, aspecto });
     // A caixa de todas as ilhas e do núcleo: é o que "Caber na tela" enquadra.
     bounds = layout.limites;
