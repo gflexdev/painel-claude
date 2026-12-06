@@ -33,6 +33,7 @@ import { createPairing, createPairingRoutes } from './pairing.js';
 import { createDisplayCheck } from './bancada.js';
 import { createCarga, listaDeMaquinas } from './carga.js';
 import { createCargaRoutes, createRunner } from './carga-rotas.js';
+import { createCoresDeProjeto, projetosAtivos } from './cores-projeto.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -99,8 +100,18 @@ const withPermission = (session) => {
     ? { ...session, permission: { id: first.id, kind: first.kind, tool: first.tool, toolName: first.toolName, count: rest.length + 1, agentType: first.agentType } }
     : session;
 };
+/**
+ * Cor do projeto (#76): `corDoProjeto` (1 a 6) em toda Sessão, dada e guardada pelo servidor na primeira vez que vê
+ * o projeto. Projeto ativo = de uma Sessão no painel que não está encerrada nem arquivada (src/cores-projeto.js).
+ */
+const coresDosProjetos = createCoresDeProjeto({
+  file: join(DATA_DIR, 'cores-dos-projetos.json'),
+  ativos: () => projetosAtivos(toView(store.all(), Date.now()).map((s) => ({ ...s, archived: panel.isArchived(s.id) }))),
+  onError: logError,
+});
+const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProjetos.corDe(session.project) });
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
-const decorate = (session) => vigia.decorate(withPanelFlags(withPermission(withParent(session))));
+const decorate = (session) => withProjectColor(vigia.decorate(withPanelFlags(withPermission(withParent(session)))));
 /** Vigia: cada Aviso vai ao log e, por Web Push, a todos os aparelhos inscritos (sem esperar o envio). */
 const vigia = createVigia({
   file: join(DATA_DIR, 'vigia.json'),

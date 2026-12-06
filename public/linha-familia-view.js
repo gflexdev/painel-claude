@@ -7,7 +7,7 @@ import { astroDe } from './clawd-estrelas.js';
 import { readPref, writePref } from './prefs.js';
 import {
   MODOS, caminhoDoFio, colunasDaLinha, etapasDaArvore, etapasDaFamilia, familiaAberta, familiasDoPainel, listaDaFamilia,
-  lugaresDaLinha, modoGuardado, modoNaTela, resumoDaFamilia, tempoDaEtapa,
+  lugaresDaLinha, modoGuardado, modoNaTela, pedidoNaLinha, resumoDaFamilia, tempoDoCartao,
 } from './linha-familia.js';
 
 const MODO_KEY = 'painel-claude-familia-modo';
@@ -92,13 +92,20 @@ export function arvoreDaFamilia(etapas, onOpen) {
   return lista;
 }
 
+/** O tempo do cartão, guardado para o relógio da tela o refazer a cada segundo. */
+function tempo(etapa, { serverNow, tempos }) {
+  const node = el('span', 'lf-tempo', tempoDoCartao(etapa, serverNow()));
+  tempos.push([node, etapa]);
+  return node;
+}
+
 /** Cartão da Linha: rótulo, nome, o que faz agora e a palavra (Situação ou como o Subagente está) com o tempo. */
-function cartao(etapa, { onOpen, serverNow }) {
-  const node = botaoDaEtapa(etapa, onOpen);
+function cartao(etapa, contexto) {
+  const node = botaoDaEtapa(etapa, contexto.onOpen);
   node.classList.add('lf-cartao');
   pintar(node, etapa);
   const pe = el('span', 'lf-pe');
-  pe.append(el('span', 'lf-palavra', etapa.palavra), el('span', 'lf-tempo', tempoDaEtapa(etapa.desde, serverNow())));
+  pe.append(el('span', 'lf-palavra', etapa.palavra), tempo(etapa, contexto));
   node.append(rotulo(etapa), el('strong', 'lf-nome', etapa.nome));
   if (etapa.agora) node.append(el('span', 'lf-agora', etapa.agora));
   node.append(pe);
@@ -165,7 +172,8 @@ function desenharLinha(etapas, fios, contexto) {
 }
 
 /** Lista: quem precisa de você primeiro, cada etapa com quem a chamou. */
-function desenharLista(etapas, { onOpen, serverNow }) {
+function desenharLista(etapas, contexto) {
+  const { onOpen } = contexto;
   const lista = el('ul', 'lf-lista');
   lista.append(...listaDaFamilia(etapas).map((etapa) => {
     const item = el('li');
@@ -178,7 +186,7 @@ function desenharLista(etapas, { onOpen, serverNow }) {
       el('span', 'lf-de', etapa.de ? `de ${etapa.de}` : ''),
       el('span', 'lf-agora', etapa.agora),
       el('span', 'lf-palavra', etapa.palavra),
-      el('span', 'lf-tempo', tempoDaEtapa(etapa.desde, serverNow())),
+      tempo(etapa, contexto),
     );
     item.append(botao);
     return item;
@@ -193,6 +201,8 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
   let modo = modoGuardado(readPref(MODO_KEY, null));
   let guardada = readPref(ABERTA_KEY, null);
   let ultimas = [];
+  /** Os tempos à vista ([nó, etapa]) do último desenho. */
+  let tempos = [];
   const celular = window.matchMedia(CELULAR);
 
   const cabeca = el('header', 'lf-cabeca');
@@ -273,9 +283,11 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
     alerta.textContent = resumo.alerta;
     alerta.hidden = !resumo.alerta || !noCelular;
     const { etapas: comSessao, fios } = etapasComSessao(familia.members);
-    const contexto = { onOpen, serverNow };
+    tempos = [];
+    const contexto = { onOpen, serverNow, tempos };
+    const comPedido = pedidoNaLinha({ etapas: comSessao, fios }, familia.members[0].session);
     const DESENHOS = {
-      linha: () => desenharLinha(comSessao, fios, contexto),
+      linha: () => desenharLinha(comPedido.etapas, comPedido.fios, contexto),
       arvore: () => [arvoreDaFamilia(comSessao, onOpen)],
       lista: () => desenharLista(comSessao, contexto),
     };
@@ -283,5 +295,12 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
     if (focada) corpo.querySelector(`[data-etapa="${CSS.escape(focada)}"]`)?.focus();
   }
 
-  return { render };
+  /** O relógio anda: os tempos à vista sem redesenhar a família. */
+  function atualizarTempos() {
+    if (raiz.hidden) return;
+    const agora = serverNow();
+    tempos.forEach(([node, etapa]) => { node.textContent = tempoDoCartao(etapa, agora); });
+  }
+
+  return { render, atualizarTempos };
 }

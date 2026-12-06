@@ -129,7 +129,7 @@ export function awaitingPatch(session, event, now) {
   return { status: 'working', activity: 'delegate', detail: `aguardando ${who}`, awaiting: true };
 }
 
-/** Versão enxuta para as telas. */
-export const subagentView = ({ id, type, description, status, detail, activity }) => ({
-  id, type, description, status, detail, activity: activity ?? null,
+/** Versão enxuta para as telas; início e fim (ms, fim null enquanto roda) dão o tempo de cada um. */
+export const subagentView = ({ id, type, description, status, detail, activity, startedAt, endedAt }) => ({
+  id, type, description, status, detail, activity: activity ?? null, startedAt: startedAt ?? null, endedAt: endedAt ?? null,
 });

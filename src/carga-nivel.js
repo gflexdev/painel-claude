@@ -48,7 +48,6 @@ export function avaliar(leitura) {
     cpu: { ...leitura.cpu, ratio: Math.round(ratio * 100) / 100, nivel: cpuNivel(ratio) },
     mem: { ...leitura.mem, nivel: memNivel(leitura.mem) },
     disco: { ...leitura.disk, nivel: discoNivel(leitura.disk) },
-    model: leitura.model ?? null,
     containers: leitura.containers ?? null,
   };
   const nivel = [medidas.cpu.nivel, medidas.mem.nivel, medidas.disco.nivel].reduce(worse, 'normal');
