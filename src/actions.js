@@ -1,25 +1,29 @@
-// Rotas que agem nas sessões: arquivar no painel (sempre), Ajustes e as ações do grupo 2 (mensagem, abrir,
-// fechar e apagar), cada uma atrás do seu ajuste, desligado por padrão. Mandar mensagem e abrir sessão aceitam
-// `vigiar: true`: a vigia liga junto, sem um segundo toque (na sessão nova, quando o id dela aparece). Todas pedem o token no cabeçalho;
+// Rotas que agem nas sessões: arquivar no painel (sempre), Ajustes e as ações do grupo 2 (mensagem, Nova demanda,
+// fechar e apagar), cada uma atrás do seu ajuste, desligado por padrão. Mandar mensagem e Nova demanda aceitam
+// `vigiar: true`: a vigia liga junto, sem um segundo toque. Todas pedem o token no cabeçalho;
 // mudar os Ajustes pede também que o pedido venha do próprio Mac. /chat/wait é a entrada do hook do chat:
 // só do próprio Mac e sem token, como /hook e /permission.
+// As sessões do motor (src/motor.js) recebem mensagem e Encerrar sem depender dos Ajustes de chat e de fechar.
 import { projectOf, projectRoot } from './state.js';
 import { cleanMessage, wrapMessage } from './chat.js';
 import { FEATURE_KEYS } from './config.js';
+import { novaDemanda, pedidoDeDemanda } from './demandas.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
 
 const MAX_API_BODY = 16 * 1024;
 const MAX_WAIT_BODY = 1024 * 1024;
 const OFF = 'desligado nos Ajustes';
-const LINK_TRIES = 12;
-const LINK_EVERY_MS = 2500;
 const CHAT_ERRORS = Object.freeze({
   off: OFF,
   unavailable: 'esta sessão ainda não está ouvindo o painel; ela passa a ouvir no fim do próximo turno (ou ao abrir de novo)',
   full: 'já há mensagens demais na fila desta sessão; espere ela terminar o turno',
 });
 
-const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|close|remove)$/;
+// O motor rejeita com esta mensagem quando o próprio dono clicou Encerrar durante a abertura ou a retomada.
+const ENCERRADA = 'sessão encerrada';
+const encerradaPeloDono = (res) => sendJson(res, 409, { success: false, error: 'a sessão foi encerrada antes de terminar de abrir' });
+
+const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove)$/;
 
 /** Pastas de projeto das sessões deste Mac: só nelas o painel abre uma sessão nova. */
 export function knownProjects(sessions) {
@@ -46,13 +50,12 @@ async function readJson(req, res) {
 const wantsWatch = (body) => body.vigiar === true;
 
 /**
- * @param {object} deps store, chat, panel, control, discovery, features ({ get, set }), vigia ({ watch, isWatched }),
- *   isLoopback(req), hasToken(req, url, opts), logError(context, error), log(line) e, só nos testes,
- *   link ({ tries, everyMs, onDone(sessionId | null) }) para não esperar meio minuto pela sessão nova
+ * @param {object} deps store, chat, panel, control, discovery, motor (src/motor.js), banco (src/banco.js),
+ *   features ({ get, set }), vigia ({ watch, isWatched }), isLoopback(req), hasToken(req, url, opts),
+ *   logError(context, error) e log(line)
  */
 export function createActionRoutes(deps) {
-  const { store, chat, panel, control, discovery, features, vigia, isLoopback, hasToken, logError, log } = deps;
-  const { tries = LINK_TRIES, everyMs = LINK_EVERY_MS, onDone = () => {} } = deps.link ?? {};
+  const { store, chat, panel, control, discovery, motor, banco, features, vigia, isLoopback, hasToken, logError, log } = deps;
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
 
@@ -72,7 +75,7 @@ export function createActionRoutes(deps) {
     const id = event.session_id;
     const session = store.get(id);
     // O hook de SessionStart pode chegar antes do evento que cria a sessão no painel: id válido basta.
-    if (!isOn('chat') || typeof id !== 'string' || !SESSION_ID.test(id) || session?.machine || session?.status === 'ended') {
+    if (!isOn('chat') || typeof id !== 'string' || !SESSION_ID.test(id) || session?.machine || session?.status === 'ended' || motor.conhece(id)) {
       res.writeHead(204);
       return res.end();
     }
@@ -105,7 +108,28 @@ export function createActionRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { features: next } });
   }
 
+  /** Mensagem para a sessão do motor: é a entrada dela, não depende do ajuste de chat. Retoma se Desligada. */
+  async function handleMensagemDoMotor(req, res, id) {
+    const body = await readJson(req, res);
+    if (!body) return undefined;
+    const text = cleanMessage(body.text);
+    if (!text) return sendJson(res, 400, { success: false, error: 'mensagem vazia ou grande demais (até 4000 caracteres)' });
+    if (store.get(id)?.status === 'ended') return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
+    let status;
+    try {
+      status = await motor.enviar(id, text);
+    } catch (error) {
+      if (error.message === ENCERRADA) return encerradaPeloDono(res);
+      return sendJson(res, 502, { success: false, error: error.message });
+    }
+    store.noteChat(id, text);
+    if (wantsWatch(body) && vigia.watch(id)) log(`vigia ligada com a mensagem: ${id.slice(0, 8)}`);
+    log(`mensagem pelo painel para sessão do motor (${text.length} caracteres): ${status}`);
+    return sendJson(res, 200, { success: true, data: { status, watched: vigia.isWatched(id) } });
+  }
+
   async function handleMessage(req, res, id) {
+    if (motor.conhece(id)) return handleMensagemDoMotor(req, res, id);
     if (!isOn('chat')) return forbidden(res);
     const body = await readJson(req, res);
     if (!body) return undefined;
@@ -122,45 +146,46 @@ export function createActionRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { status, watched: vigia.isWatched(id) } });
   }
 
-  /**
-   * A sessão nova leva uns segundos para aparecer no `claude agents`; aí o painel liga o id dela ao id curto e,
-   * se o dono marcou "vigiar", liga a vigia. Se o id nunca aparece, nada fica vigiado. Devolve o id, ou null.
-   */
-  async function linkLaunched(jobId, parentId, watch) {
-    for (let attempt = 0; attempt < tries; attempt += 1) {
-      await new Promise((resolve) => { setTimeout(resolve, everyMs); });
-      const entry = ((await discovery.refresh()) ?? discovery.latest()).find((a) => a.jobId === jobId);
-      if (entry && panel.adopt(entry.sessionId, { jobId, parentId })) {
-        if (watch && vigia.watch(entry.sessionId)) log(`vigia ligada na sessão nova: ${entry.sessionId.slice(0, 8)}`);
-        return entry.sessionId;
-      }
-    }
-    logError('sessão nova', `não achei a sessão ${jobId} no claude agents${watch ? ' (ficou sem vigia)' : ''}`);
-    return null;
-  }
-
-  async function handleLaunch(req, res) {
+  /** Nova demanda: cria a demanda (modo Livre) e abre a sessão pelo motor. A vigia liga na hora: o id já existe. */
+  async function handleDemanda(req, res) {
     if (!isOn('launch')) return forbidden(res);
     const body = await readJson(req, res);
     if (!body) return undefined;
     const parentId = typeof body.parentId === 'string' && SESSION_ID.test(body.parentId) ? body.parentId : null;
     const parent = parentId ? store.get(parentId) : null;
     if (body.parentId && (!parent || parent.machine)) return sendJson(res, 404, { success: false, error: 'sessão mãe não encontrada' });
-    const cwd = parent ? projectRoot(parent.cwd) : body.cwd;
-    if (!knownProjects(store.all()).some((project) => project.path === cwd)) {
-      return sendJson(res, 400, { success: false, error: 'escolha uma pasta de projeto da lista' });
-    }
+    let pedido;
     try {
-      const { jobId } = await control.launch({ cwd, prompt: body.prompt, name: body.name });
-      const watch = wantsWatch(body);
-      linkLaunched(jobId, parentId, watch)
-        .catch((error) => { logError('sessão nova', error); return null; })
-        .then(onDone);
-      log(`sessão aberta pelo painel: ${jobId}${watch ? ' (vigiar quando aparecer)' : ''}`);
-      return sendJson(res, 200, { success: true, data: { jobId, vigiar: watch } });
+      const pasta = parent ? projectRoot(parent.cwd) : body.pasta;
+      pedido = pedidoDeDemanda({ ...body, pasta }, knownProjects(store.all()).map((project) => project.path));
     } catch (error) {
-      return sendJson(res, error.message.startsWith('o claude') || error.message.startsWith('não achei') ? 502 : 400, { success: false, error: error.message });
+      return sendJson(res, 400, { success: false, error: error.message });
     }
+    if (!motor.disponivel()) {
+      return sendJson(res, 502, { success: false, error: 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione' });
+    }
+    const demanda = novaDemanda(pedido);
+    try {
+      banco.criarDemanda(demanda);
+      const sessionId = await motor.abrir({ demanda, modelo: pedido.modelo, pedido: pedido.pedido });
+      if (parentId) panel.adopt(sessionId, { parentId });
+      if (pedido.vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
+      log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${pedido.modelo})`);
+      return sendJson(res, 200, { success: true, data: { demandaId: demanda.id, sessionId, vigiar: pedido.vigiar } });
+    } catch (error) {
+      if (error.message === ENCERRADA) return encerradaPeloDono(res);
+      logError('nova demanda', error);
+      return sendJson(res, 502, { success: false, error: error.message });
+    }
+  }
+
+  /** Interromper o turno de uma sessão do motor: ela segue viva. */
+  async function handleInterrupt(req, res, id) {
+    req.resume();
+    if (!motor.conhece(id)) return sendJson(res, 409, { success: false, error: 'só sessões abertas pelo painel podem ser interrompidas daqui' });
+    const resultado = await motor.interromper(id);
+    log(`turno ${resultado.interrompida ? 'interrompido' : 'já tinha acabado'} pelo painel: ${id.slice(0, 8)}`);
+    return sendJson(res, 200, { success: true, data: resultado });
   }
 
   async function handleArchive(req, res, id, archived) {
@@ -172,6 +197,12 @@ export function createActionRoutes(deps) {
   /** Fechar (claude stop) e apagar (claude rm, leva o worktree junto): só sessões de segundo plano. */
   async function handleStop(req, res, id, action) {
     req.resume();
+    if (motor.conhece(id)) {
+      if (action === 'remove') return sendJson(res, 409, { success: false, error: 'sessões abertas pelo painel não se apagam; encerre a sessão' });
+      motor.encerrar(id);
+      log(`sessão do motor encerrada pelo painel: ${id.slice(0, 8)}`);
+      return sendJson(res, 200, { success: true, data: { id, action } });
+    }
     if (!isOn('closeRemove')) return forbidden(res);
     const session = store.get(id);
     if (!session) return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
@@ -201,7 +232,7 @@ export function createActionRoutes(deps) {
         return true;
       }
       const sessionRoute = pathname.match(SESSION_ACTION);
-      const isPost = req.method === 'POST' && (sessionRoute || pathname === '/api/sessions' || pathname === '/api/settings');
+      const isPost = req.method === 'POST' && (sessionRoute || pathname === '/api/demandas' || pathname === '/api/settings');
       const isProjects = req.method === 'GET' && pathname === '/api/projects';
       const isSettingsRead = req.method === 'GET' && pathname === '/api/settings';
       if (!isPost && !isProjects && !isSettingsRead) return false;
@@ -217,14 +248,15 @@ export function createActionRoutes(deps) {
       }
       if (isProjects) {
         if (!isOn('launch')) forbidden(res);
-        else sendJson(res, 200, { success: true, data: { projects: knownProjects(store.all()), canLaunch: control.available() } });
+        else sendJson(res, 200, { success: true, data: { projects: knownProjects(store.all()), canLaunch: motor.disponivel() } });
         return true;
       }
       if (pathname === '/api/settings') await handleSettings(req, res);
-      else if (pathname === '/api/sessions') await handleLaunch(req, res);
+      else if (pathname === '/api/demandas') await handleDemanda(req, res);
       else {
         const [, id, action] = sessionRoute;
         if (action === 'message') await handleMessage(req, res, id);
+        else if (action === 'interrupt') await handleInterrupt(req, res, id);
         else if (action === 'archive' || action === 'unarchive') await handleArchive(req, res, id, action === 'archive');
         else await handleStop(req, res, id, action);
       }

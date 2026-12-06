@@ -16,13 +16,15 @@ const TOKEN = 'token-de-teste';
 const PROJECT = mkdtempSync(join(tmpdir(), 'painel-acoes-'));
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ features = {}, agents = [], refreshes = null } = {}) {
+async function setup({ features = {}, agents = [], falhaDoMotor = null } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
+  const demandas = [];
   const sessions = {
     s1: { id: 's1', cwd: PROJECT, status: 'idle' },
     bg: { id: 'bg', cwd: PROJECT, status: 'working' },
+    m1: { id: 'm1', cwd: PROJECT, status: 'working', motor: true },
     remota: { id: 'remota', cwd: '/srv/x', status: 'idle', machine: 'vps' },
   };
   const store = {
@@ -34,29 +36,45 @@ async function setup({ features = {}, agents = [], refreshes = null } = {}) {
   const chat = createChat({ enabled: current.chat });
   const panel = createPanelData({ file: join(mkdtempSync(join(tmpdir(), 'painel-acoes-dados-')), 'painel.json') });
   const control = {
-    available: () => true,
-    launch: async (args) => { calls.push(['launch', args]); return { jobId: 'abcd1234' }; },
     stopJob: async (id) => { calls.push(['stop', id]); },
     removeJob: async (id) => { calls.push(['rm', id]); },
   };
-  // refreshes: o que o `claude agents` devolve a cada consulta (a sessão nova demora a aparecer); depois, `agents`.
-  const pending = refreshes ? [...refreshes] : [];
-  const discovery = { latest: () => agents, refresh: async () => (pending.length ? pending.shift() : agents) };
+  const doMotor = new Set(['m1']);
+  const motor = {
+    disponivel: () => true,
+    conhece: (id) => doMotor.has(id),
+    abrir: async ({ demanda, modelo, pedido }) => {
+      if (falhaDoMotor) throw new Error(falhaDoMotor);
+      calls.push(['abrir', { pasta: demanda.pasta, titulo: demanda.titulo, modelo, pedido }]);
+      doMotor.add('nova-1');
+      return 'nova-1';
+    },
+    enviar: async (id, texto) => {
+      if (falhaDoMotor) throw new Error(falhaDoMotor);
+      calls.push(['enviar', id, texto]);
+      return 'delivered';
+    },
+    interromper: async (id) => { calls.push(['interromper', id]); return { interrompida: true, naFila: 0 }; },
+    encerrar: (id) => { calls.push(['encerrar', id]); return true; },
+  };
+  const banco = { criarDemanda: (demanda) => demandas.push(demanda) };
+  const discovery = { latest: () => agents, refresh: async () => agents };
   const vigia = createVigia({ file: join(mkdtempSync(join(tmpdir(), 'painel-acoes-vigia-')), 'vigia.json') });
-  const linked = [];
+  const errors = [];
   const actions = createActionRoutes({
     store,
     chat,
     panel,
     control,
     discovery,
+    motor,
+    banco,
     features: { get: () => current, set: (next) => { current = normalizeFeatures(next); chat.setEnabled(current.chat); return current; } },
     isLoopback: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers),
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
     vigia,
-    logError: () => {},
+    logError: (context) => errors.push(context),
     log: () => {},
-    link: { tries: 3, everyMs: 5, onDone: (result) => linked.push(result) },
   });
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -73,10 +91,7 @@ async function setup({ features = {}, agents = [], refreshes = null } = {}) {
     return { status: response.status, body: response.status === 204 ? null : await response.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); });
-  const linkDone = async (count = 1) => {
-    while (linked.length < count) await new Promise((resolve) => { setTimeout(resolve, 5); });
-  };
-  return { post, close, calls, ended, panel, chat, vigia, linkDone, base, features: () => current };
+  return { post, close, calls, ended, demandas, errors, panel, chat, vigia, base, features: () => current };
 }
 
 test('Ajustes: só muda do próprio Mac e com token; pelo proxy (celular) é recusado', async () => {
@@ -103,7 +118,7 @@ test('Ajustes: só muda do próprio Mac e com token; pelo proxy (celular) é rec
 test('grupo 2 desligado: mensagem, abrir e fechar respondem 403 "desligado nos Ajustes"', async () => {
   const app = await setup({ agents: [{ sessionId: 'bg', kind: 'background', jobId: 'abcd1234' }] });
   try {
-    for (const [path, body] of [['/api/sessions/s1/message', { text: 'oi' }], ['/api/sessions', { cwd: PROJECT, prompt: 'x' }], ['/api/sessions/bg/close'], ['/api/sessions/bg/remove']]) {
+    for (const [path, body] of [['/api/sessions/s1/message', { text: 'oi' }], ['/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' }], ['/api/sessions/bg/close'], ['/api/sessions/bg/remove']]) {
       const result = await app.post(path, body);
       assert.equal(result.status, 403, path);
       assert.equal(result.body.error, 'desligado nos Ajustes');
@@ -176,14 +191,20 @@ test('desligar o chat nos Ajustes solta o hook pendurado com 204', async () => {
   }
 });
 
-test('abrir: só em pasta de projeto conhecida; filha abre na pasta da mãe', async () => {
+test('Nova demanda: só em pasta de projeto conhecida e com modelo da lista; filha abre na pasta da mãe', async () => {
   const app = await setup({ features: { launch: true } });
   try {
-    assert.equal((await app.post('/api/sessions', { cwd: '/etc', prompt: 'x' })).status, 400);
-    assert.equal((await app.post('/api/sessions', { cwd: PROJECT, prompt: 'x' })).body.data.jobId, 'abcd1234');
-    assert.equal((await app.post('/api/sessions', { parentId: 's1', prompt: 'filha' })).status, 200);
-    assert.equal((await app.post('/api/sessions', { parentId: 'remota', prompt: 'x' })).status, 404);
-    assert.deepEqual(app.calls.map(([, args]) => args.cwd), [PROJECT, PROJECT]);
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: '/etc', pedido: 'x' })).status, 400);
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', modelo: 'gpt' })).status, 400);
+    const aberta = await app.post('/api/demandas', { titulo: 'Filtro', pasta: PROJECT, pedido: 'investigue', modelo: 'haiku' });
+    assert.equal(aberta.status, 200);
+    assert.equal(aberta.body.data.sessionId, 'nova-1');
+    assert.equal(aberta.body.data.demandaId, app.demandas[0].id);
+    assert.equal(app.demandas[0].titulo, 'Filtro');
+    assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'testes' })).status, 200);
+    assert.equal((await app.post('/api/demandas', { titulo: 'X', parentId: 'remota', pedido: 'x' })).status, 404);
+    assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido]), [[PROJECT, 'haiku', 'investigue'], [PROJECT, 'opus', 'testes']]);
+    assert.equal(app.panel.parentOf('nova-1'), 's1');
   } finally {
     await app.close();
   }
@@ -252,39 +273,62 @@ test('pedido com "vigiar" que não chega à sessão não liga a vigia', async ()
   }
 });
 
-test('sessão nova com "vigiar" liga a vigia quando o id dela aparece', async () => {
-  const agents = [{ sessionId: 'nova-1', kind: 'background', jobId: 'abcd1234' }];
-  const app = await setup({ features: { launch: true }, refreshes: [[]], agents });
+test('Nova demanda com "vigiar" liga a vigia da sessão na hora; sem "vigiar" não liga', async () => {
+  const app = await setup({ features: { launch: true } });
   try {
-    const opened = await app.post('/api/sessions', { cwd: PROJECT, prompt: 'x', vigiar: true });
-    assert.equal(opened.status, 200);
+    await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
     assert.equal(app.vigia.isWatched('nova-1'), false);
-    await app.linkDone();
+    const vigiada = await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', vigiar: true });
+    assert.equal(vigiada.body.data.vigiar, true);
     assert.equal(app.vigia.isWatched('nova-1'), true);
-    assert.equal(app.panel.jobOf('nova-1'), 'abcd1234');
   } finally {
     await app.close();
   }
 });
 
-test('sessão nova sem "vigiar" não é vigiada; se o id nunca aparece, nada fica vigiado', async () => {
-  const agents = [{ sessionId: 'nova-1', kind: 'background', jobId: 'abcd1234' }];
-  const plain = await setup({ features: { launch: true }, agents });
+test('sessão do motor: a mensagem vai ao motor mesmo com o chat desligado; interromper e encerrar só nela', async () => {
+  const app = await setup();
   try {
-    assert.equal((await plain.post('/api/sessions', { cwd: PROJECT, prompt: 'x' })).status, 200);
-    await plain.linkDone();
-    assert.equal(plain.panel.jobOf('nova-1'), 'abcd1234');
-    assert.equal(plain.vigia.isWatched('nova-1'), false);
+    const mensagem = await app.post('/api/sessions/m1/message', { text: 'continua', vigiar: true });
+    assert.equal(mensagem.status, 200);
+    assert.equal(mensagem.body.data.status, 'delivered');
+    assert.equal(app.vigia.isWatched('m1'), true);
+    assert.equal((await app.post('/api/sessions/m1/interrupt')).status, 200);
+    assert.equal((await app.post('/api/sessions/s1/interrupt')).status, 409);
+    assert.equal((await app.post('/api/sessions/m1/remove')).status, 409);
+    assert.equal((await app.post('/api/sessions/m1/close')).status, 200);
+    assert.deepEqual(app.calls, [['enviar', 'm1', 'continua'], ['interromper', 'm1'], ['encerrar', 'm1']]);
   } finally {
-    await plain.close();
+    await app.close();
   }
-  const lost = await setup({ features: { launch: true }, agents: [{ sessionId: 'outra', kind: 'background', jobId: 'ffff0000' }] });
+});
+
+test('/chat/wait de sessão do motor responde 204 na hora, mesmo com o chat ligado', async () => {
+  const app = await setup({ features: { chat: true } });
   try {
-    assert.equal((await lost.post('/api/sessions', { cwd: PROJECT, prompt: 'x', vigiar: true })).status, 200);
-    await lost.linkDone();
-    assert.equal(lost.vigia.isWatched('outra'), false);
-    assert.equal(lost.panel.jobOf('outra'), null);
+    const response = await fetch(`${app.base}/chat/wait`, { method: 'POST', body: JSON.stringify({ session_id: 'm1', hook_event_name: 'Stop' }) });
+    assert.equal(response.status, 204);
   } finally {
-    await lost.close();
+    await app.close();
+  }
+});
+
+test('Encerrar durante a abertura ou a retomada não vira erro do claude: 409 com aviso calmo, fora do log de erros', async () => {
+  const app = await setup({ features: { launch: true }, falhaDoMotor: 'sessão encerrada' });
+  try {
+    const demanda = await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
+    assert.equal(demanda.status, 409);
+    assert.match(demanda.body.error, /encerrada/);
+    assert.equal((await app.post('/api/sessions/m1/message', { text: 'continua' })).status, 409);
+    assert.deepEqual(app.errors, []);
+  } finally {
+    await app.close();
+  }
+  const quebrado = await setup({ features: { launch: true }, falhaDoMotor: 'o claude não abriu: x' });
+  try {
+    assert.equal((await quebrado.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' })).status, 502);
+    assert.equal((await quebrado.post('/api/sessions/m1/message', { text: 'continua' })).status, 502);
+  } finally {
+    await quebrado.close();
   }
 });
