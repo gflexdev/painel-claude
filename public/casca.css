@@ -1,0 +1,443 @@
+/*
+ * Casca do painel web (#47, quadro "Web · Quadros"): céu, menu de vidro com a gota, topo de vidro com os contadores
+ * e o rodapé do menu com a conexão e a hora. Só tokens de tokens.css. As visões de dentro ainda são as de hoje.
+ * Formas: menu inteiro e trilho só com ícones (body[data-trilho]). Quem escolhe é o dono, pelo botão no alto do
+ * menu (navegacao.js#menuNoTrilho, guardado por aparelho); o Mapa, o detalhe e a largura da janela não mexem nele.
+ * No celular (até 720 px) a barra de baixo toma o lugar do menu: celular.css.
+ */
+
+html, body {
+  background:
+    radial-gradient(55% 45% at 85% 0%, var(--cb-ceu-alto) 0%, transparent 60%),
+    radial-gradient(40% 40% at 0% 100%, color-mix(in srgb, var(--cb-marca) 10%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, var(--cb-ceu), var(--cb-ceu-fundo));
+  background-attachment: fixed;
+}
+
+body { --menu-largura: 256px; }
+/* As folgas do Mapa são comprimentos de verdade: orbit-view.js#fit lê o valor já calculado (sem @property o
+   navegador devolveria o texto "calc(...)", que não vira número). */
+@property --mapa-folga-esquerda { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --mapa-folga-cima { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.casca {
+  --casca-margem: var(--cb-esp-5);
+  display: grid;
+  grid-template-columns: var(--menu-largura) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--casca-margem);
+  min-height: 100dvh;
+  padding: var(--casca-margem);
+  padding-left: max(var(--casca-margem), env(safe-area-inset-left));
+}
+
+/* ---------- menu de vidro ---------- */
+.menu {
+  position: sticky;
+  top: var(--casca-margem);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  height: calc(100dvh - 2 * var(--casca-margem));
+  min-height: 0;
+  padding: var(--cb-esp-5) 0 var(--cb-esp-5) var(--cb-esp-3);
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: 28px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--cb-vidro-tinta) 11%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 3%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 30px 60px rgba(0, 0, 0, 0.35);
+  backdrop-filter: var(--cb-vidro-desfoque);
+  -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.menu-filtros { position: absolute; width: 0; height: 0; }
+/* Nada no menu encolhe: se a janela é baixa, o menu rola (sem barra) em vez de espremer a busca ou as Filas. */
+.menu > * { flex: none; }
+@media (max-height: 940px) {
+  .menu { gap: var(--cb-esp-4); }
+}
+
+.menu-marca { display: flex; align-items: center; gap: 10px; padding: 0 var(--cb-esp-3); }
+/* Abrir e fechar o menu (o dono escolhe; app.js#marcarTrilho guarda). A seta aponta para onde o menu vai. */
+.menu-alternar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cb-tinta-apagada);
+  cursor: pointer;
+  transition: color var(--cb-rapido), background-color var(--cb-rapido), border-color var(--cb-rapido);
+}
+.menu-alternar:hover { color: var(--cb-tinta-forte); background: color-mix(in srgb, var(--cb-vidro-tinta) 6%, transparent); border-color: var(--cb-linha-forte); }
+.menu-alternar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.menu-alternar:active { transform: scale(0.94); }
+.menu-alternar-seta { transform-origin: 14px 12px; transition: transform 0.2s var(--cb-ease-saida); }
+body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
+/* CB de poeira (marca.js): 12×11 células; o brilho de cada quadradinho vem do drop-shadow. */
+.brand-mark {
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 31px;
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--cb-marca) 45%, transparent));
+}
+.brand-mark svg { display: block; width: 100%; height: 100%; }
+.menu-nome { font: 500 var(--cb-letra-g) / 1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+
+.menu-secao { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
+.menu-rotulo { padding: 0 14px 6px; font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
+
+/* As visões. A gota (e o rastro dela, fundidos pelo filtro goo) marca a visão aberta e escorre até a nova.
+   Ela fica dentro do menu, com a mesma folga da busca, das Filas e do uso, sem encostar na borda. */
+.menu-visoes { position: relative; margin-right: 14px; }
+.menu-lista { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: 0; padding: 0; list-style: none; }
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--cb-esp-3);
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: 400 var(--cb-letra-nome) / 1 var(--cb-fonte-texto);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--cb-rapido) ease;
+}
+.menu-item svg { flex: none; }
+.menu-item[aria-current='page'] { font-weight: 600; color: var(--cb-tinta-forte); }
+.menu-item[data-gota] { color: var(--cb-tinta-sobre-claro); font-weight: 600; }
+/* A gota fica na visão aberta; o item sob o ponteiro só clareia o texto e o ícone, sem barra. */
+.menu-item:hover:not([data-gota]) { color: var(--cb-tinta-forte); }
+.menu-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: -2px; }
+
+.menu-liquido { position: absolute; inset: 0; filter: url(#menu-goo); pointer-events: none; }
+.menu-gota, .menu-rastro {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--gota-w, 0);
+  height: var(--gota-h, 0);
+  border-radius: var(--cb-raio-m);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cb-tinta) 92%, transparent), color-mix(in srgb, var(--cb-tinta) 75%, transparent));
+  transform: translate(var(--gota-x, 0), var(--gota-y, 0));
+}
+/* O rastro é menor e chega depois: entre os dois o filtro estica o líquido. */
+.menu-rastro { transform: translate(var(--gota-x, 0), var(--gota-y, 0)) scale(0.5, 0.6); transform-origin: right center; }
+.menu-visoes[data-pronta] .menu-gota { transition: transform 420ms var(--cb-ease-saida); }
+.menu-visoes[data-pronta] .menu-rastro { transition: transform 700ms var(--cb-ease-saida); }
+
+/*
+ * Busca (⌘K, #52): o campo escuro do quadro, "Buscar ou agir" e a tecla. O botão e a janela são de comando-janela.js;
+ * a forma dele dentro do menu (campo inteiro, só a lupa no trilho) mora aqui, com as outras formas do menu.
+ */
+.menu .menu-busca {
+  justify-content: flex-start;
+  width: auto;
+  height: 42px;
+  margin: 0 14px 0 0;
+  padding: 0 var(--cb-esp-3);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 12%, transparent);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 45%, transparent);
+  transform: none;
+}
+/* comando.css ainda esconde o texto até 1100 px (o trilho de antes); o menu inteiro agora vai até 901 px. */
+.menu .menu-busca-texto, .menu .menu-busca-tecla { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.menu .menu-busca-tecla { padding: 1px 6px; }
+
+/* Filas: ponto na cor da fila, nome e o número numa pílula (coral em Esperando você, quando tem). */
+.menu-filas { margin-right: 14px; }
+.menu .fila { border-radius: var(--cb-raio-m); }
+.fila-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fila, var(--cb-tinta-suave)); }
+.fila[data-fila='esperando'] { --fila: var(--cb-esperando); }
+.fila[data-fila='vigiadas'] { --fila: var(--cb-terminou); }
+.fila[data-fila='agendadas'] { --fila: var(--cb-tinta-suave); }
+.fila[data-fila='arquivadas'] { --fila: var(--cb-encerrada); }
+.fila-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--cb-linha);
+  color: var(--cb-tinta);
+  font: 600 var(--cb-letra-p) / 1 var(--cb-fonte-texto);
+  font-variant-numeric: tabular-nums;
+}
+.fila[data-acesa] .fila-n { background: var(--cb-esperando); color: var(--cb-tinta-sobre-esperando); }
+/* Fila ligada (a visão mostra só ela): o vidro claro de item escolhido e o ponto aceso; tocar de novo desliga. */
+.menu .fila[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--cb-linha-forte);
+  color: var(--cb-tinta-forte);
+  font-weight: 600;
+}
+.fila[aria-pressed='true'] .fila-ponto { box-shadow: 0 0 8px var(--fila); }
+
+/* #55: o cartão Uso do plano (uso.css) mora aqui e empurra o rodapé para baixo. */
+.menu-uso { margin: auto 14px 0 0; }
+
+.menu-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cb-esp-2);
+  margin-right: 14px;
+  padding: 0 6px;
+  font-size: var(--cb-letra);
+  color: var(--cb-tinta-apagada);
+}
+.menu-conexao-linha { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.menu-conexao-linha .link { margin-right: var(--cb-esp-2); }
+.menu-conexao { overflow: hidden; text-overflow: ellipsis; }
+.menu-virgula { white-space: pre; }
+.clock { font: inherit; font-variant-numeric: tabular-nums; }
+.link { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cb-encerrada); }
+.link[data-state='online'] { background: var(--cb-parada); box-shadow: 0 0 8px var(--cb-parada); }
+.link[data-state='offline'] { background: var(--cb-esperando); animation: blink 1s steps(2) infinite; }
+.menu-ajustes {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent);
+  border-radius: var(--cb-esp-3);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  cursor: pointer;
+}
+.menu-ajustes:hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); }
+.menu-ajustes:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* ---------- palco: topo de vidro e a visão ---------- */
+.palco { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.palco main { padding: 0; }
+
+.topbar {
+  position: sticky;
+  top: var(--casca-margem);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Como no quadro Web-Quadros a 1024: o que não cabe desce de linha alinhado à esquerda, sem deixar o título sozinho à direita. */
+  justify-content: flex-start;
+  gap: var(--cb-esp-3) 14px;
+  padding: 18px 22px;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent);
+  border-radius: var(--cb-esp-6);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--cb-vidro-tinta) 9%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 2.5%, transparent)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: var(--cb-vidro-desfoque);
+  -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+}
+.topo-titulo { margin: 0 var(--cb-esp-3) 0 var(--cb-esp-1); font: 500 var(--cb-letra-titulo) / 1.1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+.topo-espaco { flex: 1; }
+
+/* Contadores: um por Situação, com --sit (cor) e --sit-texto postos pelo app.js a partir de contadores.js. */
+.counters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.counter {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cb-esp-2);
+  padding: var(--cb-esp-2) var(--cb-esp-4);
+  border: 1px solid color-mix(in srgb, var(--sit) 25%, transparent);
+  border-radius: var(--cb-raio-pilula);
+  background: color-mix(in srgb, var(--sit) 8%, transparent);
+  font-size: var(--cb-letra-m);
+  color: var(--cb-tinta-pulso);
+  white-space: nowrap;
+}
+.counter[hidden] { display: none; }
+.counter b { font: 600 var(--cb-letra-titulo) / 1 var(--cb-fonte-titulo); color: var(--sit-texto); }
+/* Esperando você acende: vidro coral e o halo pulsando. Parada e os zerados ficam quietos. */
+.counter[data-situacao='esperando']:not([data-zero]) {
+  border-color: color-mix(in srgb, var(--sit) 50%, transparent);
+  background: color-mix(in srgb, var(--sit) 14%, transparent);
+  animation: topo-halo 1.6s ease-out infinite;
+}
+.counter[data-situacao='rodando'] {
+  border-color: color-mix(in srgb, var(--sit) 22%, transparent);
+  background: color-mix(in srgb, var(--sit) 7%, transparent);
+}
+.counter[data-situacao='parada'], .counter[data-zero] { border-color: var(--cb-linha); background: color-mix(in srgb, var(--cb-vidro-tinta) 4%, transparent); }
+.counter[data-zero] b { color: var(--cb-tinta-apagada); }
+@keyframes topo-halo {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+/* No celular o halo abre menos (12 px, quadro Cel-Lista): os chips ficam lado a lado, com pouco respiro. */
+@keyframes topo-halo-celular {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
+  100% { box-shadow: 0 0 0 12px transparent; }
+}
+@media (max-width: 720px) {
+  .counter[data-situacao='esperando']:not([data-zero]) { animation-name: topo-halo-celular; }
+}
+
+/* Arquivadas no celular (na tela larga elas abrem pela fila do menu): botão de vidro fosco. */
+.top-btn[hidden] { display: none; }
+.top-btn .short { display: none; }
+@media (min-width: 721px) { .topbar #archived-button { display: none; } }
+.topbar .top-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra) / 1 var(--cb-fonte-texto);
+}
+.topbar .top-btn:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
+.topbar .top-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/*
+ * #72: chip da Fila ligada ("Só vigiadas ✕"), depois dos contadores. Pílula de vidro na cor da Fila (o --fila vem
+ * das regras .fila[data-fila] acima); tocar tira a Fila. No celular não há Filas: o chip não aparece.
+ */
+.topo-fila {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cb-esp-2);
+  min-height: 36px;
+  padding: 0 var(--cb-esp-3);
+  border: 1px solid color-mix(in srgb, var(--fila) 45%, transparent);
+  border-radius: var(--cb-raio-pilula);
+  background: color-mix(in srgb, var(--fila) 12%, transparent);
+  color: var(--cb-tinta-forte);
+  font: 500 var(--cb-letra) / 1 var(--cb-fonte-texto);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--cb-rapido) var(--cb-ease-saida), background-color var(--cb-rapido) var(--cb-ease-saida);
+}
+.topo-fila[hidden] { display: none; }
+.topo-fila .fila-ponto { box-shadow: 0 0 8px var(--fila); }
+.topo-fila-x { color: var(--cb-tinta-suave); font-size: 0.85em; transition: color var(--cb-rapido); }
+.topo-fila:hover { border-color: var(--fila); background: color-mix(in srgb, var(--fila) 20%, transparent); }
+.topo-fila:hover .topo-fila-x { color: var(--cb-tinta-forte); }
+.topo-fila:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.topo-fila:active { transform: scale(0.97); }
+@media (max-width: 720px) { .topo-fila { display: none; } }
+/* Sobre o Mapa (sem o cartão do topo), o chip leva o vidro escuro das pílulas de lá. */
+@media (min-width: 721px) {
+  body[data-visao='mapa'] .topo-fila {
+    background: linear-gradient(color-mix(in srgb, var(--fila) 12%, transparent), color-mix(in srgb, var(--fila) 12%, transparent)) var(--cb-mapa-pilula-fundo);
+    backdrop-filter: var(--cb-vidro-desfoque);
+    -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  }
+}
+@media (prefers-reduced-motion: reduce) { .topo-fila, .topo-fila-x { transition: none; } .topo-fila:active { transform: none; } }
+
+/* Lugar do medidor da Carga (o visual dele está em carga.css); some quando não há Máquina. */
+.topo-carga { display: flex; align-items: center; }
+.topo-carga:not(:has(.carga-btn:not([hidden]))) { display: none; }
+
+.topo-nova {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-esp-2);
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-tinta);
+  color: var(--cb-tinta-sobre-claro);
+  font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--cb-tinta) 18%, transparent);
+  cursor: pointer;
+  transition: transform var(--cb-rapido) var(--cb-ease-saida), background var(--cb-rapido) ease;
+}
+.topo-nova[hidden] { display: none; }
+.topo-nova:hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+.topo-nova:active { transform: translateY(0); }
+.topo-nova:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* ---------- trilho: só os ícones (o menu fechado pelo dono: body[data-trilho]) ---------- */
+/* A largura do menu mora no body: o Mapa e o detalhe também a leem (fecham do lado dele). */
+body[data-trilho] { --menu-largura: var(--cb-trilho-largura); }
+body[data-trilho] .menu { padding: var(--cb-esp-4) 0; gap: var(--cb-esp-5); align-items: stretch; }
+body[data-trilho] .menu-marca { flex-direction: column; justify-content: center; gap: var(--cb-esp-3); padding: 0; }
+body[data-trilho] .menu-alternar { margin: 0; }
+body[data-trilho] .menu-nome, body[data-trilho] .menu-rotulo, body[data-trilho] .menu-item-nome, body[data-trilho] .menu-conexao, body[data-trilho] .menu-virgula, body[data-trilho] .menu .menu-busca-texto, body[data-trilho] .menu .menu-busca-tecla {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+body[data-trilho] .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; }
+/* Como no quadro Web-Mapa: cada visão é um quadrado de 48 × 44 no meio do trilho, e a gota vira o quadrado claro
+   da visão aberta. O rastro (que estica a gota na troca de visão) sai. */
+body[data-trilho] .menu-item { justify-content: center; width: 48px; height: 44px; margin: 0 auto; padding: 0; border-radius: 14px; }
+body[data-trilho] .menu-gota { border-radius: 14px; background: var(--cb-tinta); }
+body[data-trilho] .menu-rastro { display: none; }
+body[data-trilho] .menu-visoes { margin-right: 0; }
+/* Sem o rastro não há o que fundir: sem o filtro goo, a gota fica com a borda nítida do quadro. */
+body[data-trilho] .menu-liquido { filter: none; }
+/* O cartão de uso (janela estreita) no meio do trilho, não encostado na esquerda. */
+body[data-trilho] .menu-uso { margin: auto 8px 0; }
+/* Fila no trilho: o ponto e o número, um sobre o outro. */
+body[data-trilho] .menu-filas { margin: 0 14px; }
+body[data-trilho] .menu .fila { flex-direction: column; justify-content: center; gap: 3px; height: 48px; padding: 0; }
+body[data-trilho] .fila-n { min-width: 20px; height: 18px; padding: 0 5px; font-size: var(--cb-letra-mini); }
+body[data-trilho] .menu-rodape { flex-direction: column; gap: 10px; margin: 0; padding: 0; font-size: var(--cb-letra-p); }
+body[data-trilho] .menu-conexao-linha { flex-direction: column; gap: 6px; }
+body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
+
+/*
+ * ---------- Mapa (quadro Web-Mapa): o mapa de ponta a ponta, atrás do trilho e das pílulas ----------
+ * Sem o cartão do topo nem o título: só a Máquina, "esperando você" e "rodando", soltos no alto à direita.
+ * O trilho vem de body[data-trilho] (navegacao.js#menuNoTrilho). No celular o Mapa segue o celular.css.
+ */
+@media (min-width: 721px) {
+  /* orbit-view.js#fitHeight põe a altura inline (o que sobra abaixo do topo); aqui o palco é a janela toda. */
+  body[data-visao='mapa'] .orbit { position: fixed; inset: 0; z-index: 0; height: auto !important; border-radius: 0; }
+  /* "Caber na tela" enquadra o mapa fora do trilho e das pílulas do alto (orbit-view.js#fit lê estas folgas). */
+  body[data-visao='mapa'] .orbit { --mapa-folga-esquerda: calc(var(--menu-largura) + 32px); --mapa-folga-cima: 72px; }
+  /* No Mapa o trilho fica só com a marca e as visões, como no quadro: as Filas e o uso saem. Aberto, o menu é o inteiro. */
+  body[data-trilho][data-visao='mapa'] .menu :is(.menu-filas, .uso) { display: none; }
+  body[data-visao='mapa'] .menu { z-index: 2; }
+  body[data-visao='mapa'] .topbar {
+    position: fixed;
+    top: var(--casca-margem);
+    right: var(--casca-margem);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+  }
+  body[data-visao='mapa'] .topbar > * { pointer-events: auto; }
+  body[data-visao='mapa'] :is(.topo-titulo, .topo-espaco, .topo-nova),
+  body[data-visao='mapa'] .counter:is([data-situacao='terminou'], [data-situacao='parada']) { display: none; }
+  body[data-visao='mapa'] .topo-carga { order: -1; }
+  /* Sobre o mapa, cada pílula leva o vidro escuro dela para o texto não brigar com as estrelas. */
+  body[data-visao='mapa'] :is(.counter, .carga-btn) {
+    background-color: var(--cb-mapa-pilula-fundo);
+    backdrop-filter: var(--cb-vidro-desfoque);
+    -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  }
+}
+
+/* ---------- celular (até 720 px): a barra de baixo no lugar do menu, em celular.css (#57) ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  /* A gota pula para a visão nova sem escorrer (menu.js); sem o escorrer, o rastro nem aparece. */
+  .menu-rastro { display: none; }
+  .counter[data-situacao='esperando']:not([data-zero]) { animation: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--sit) 35%, transparent); }
+}

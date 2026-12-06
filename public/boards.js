@@ -1,11 +1,12 @@
-// Um quadro de projeto (modo Quadros): cabeçalho com seta de recolher, nome, máquina, "N sessões", os contadores
-// por situação e o pino; embaixo, os quadrados e as famílias do projeto. Recolhido, mostra uma barrinha por sessão.
-import { el } from './format.js';
-import { countLabels } from './groups.js';
+// Um quadro de projeto nos Quadros (quadro "Web · Quadros"): o ponto na cor do projeto, o nome, "2 sessões" (ou
+// "1 família, 3 sessões") e, à direita, os contadores na cor de cada Situação; embaixo, os cartões. Tocar no nome
+// recolhe o quadro (fica só uma barrinha por Sessão); o pino o fixa no começo. Seta e pino só aparecem ao passar o
+// ponteiro ou com foco, e sempre quando estão ligados.
+import { SITUACOES, situacaoDe } from './aparencia.js';
+import { el, pintarSituacao } from './format.js';
+import { totalDoQuadro } from './groups.js';
 
 const MAX_BARS = 10;
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const barStatus = (s) => (s.status === 'idle' && s.unseen ? 'unseen' : s.status);
 
 /**
  * @param {string} key chave do quadro (máquina + projeto)
@@ -14,28 +15,26 @@ const barStatus = (s) => (s.status === 'idle' && s.unseen ? 'unseen' : s.status)
 export function createBoard(key, { onToggle, onPin }) {
   const section = el('section', 'group');
   const bar = el('div', 'group-bar');
+  const title = el('h2', 'group-titulo');
   const head = el('button', 'group-head');
   head.type = 'button';
+  const ponto = el('span', 'group-ponto');
+  ponto.setAttribute('aria-hidden', 'true');
+  const nome = el('span', 'group-name');
   const chevron = el('span', 'group-chevron');
   chevron.setAttribute('aria-hidden', 'true');
-  const title = el('h2', 'group-name');
+  head.append(ponto, nome, chevron);
+  title.append(head);
   const machine = el('span', 'machine');
   const total = el('span', 'group-total');
-  const scheduled = el('span', 'group-scheduled');
-  const bars = el('span', 'strip-marks group-bars');
+  const bars = el('span', 'group-bars');
   bars.setAttribute('aria-hidden', 'true');
   const counts = el('span', 'group-counts');
-  // Duas linhas fixas: nome em cima; sessões e contadores embaixo. Assim todo cabeçalho tem a mesma altura.
-  const line1 = el('span', 'group-line');
-  line1.append(chevron, title, machine);
-  const line2 = el('span', 'group-line group-meta');
-  line2.append(total, scheduled, bars, counts);
-  head.append(line1, line2);
   const pin = el('button', 'group-pin');
   pin.type = 'button';
   pin.append(el('span', 'group-pin-mark', '⌖'));
-  bar.append(head, pin);
-  const body = el('div', 'grid group-grid');
+  bar.append(title, machine, total, bars, counts, pin);
+  const body = el('div', 'group-grid');
   section.append(bar, body);
   head.addEventListener('click', () => onToggle(key));
   pin.addEventListener('click', () => onPin(key));
@@ -44,35 +43,35 @@ export function createBoard(key, { onToggle, onPin }) {
     section,
     body,
     /**
-     * @param {{ label, machine, sessions, counts }} group
-     * @param {{ collapsed: boolean, pinned: boolean, span: number }} state
+     * @param {{ label, machine, cor, items, sessions, contagens }} group de groupItems (cor: a do projeto, do servidor)
+     * @param {{ collapsed: boolean, pinned: boolean, wide: boolean }} state
      */
-    update(group, { collapsed, pinned, span }) {
-      section.style.setProperty('--span', String(span));
+    update(group, { collapsed, pinned, wide }) {
       section.toggleAttribute('data-collapsed', collapsed);
-      section.toggleAttribute('data-waiting', group.counts.waiting > 0);
+      section.toggleAttribute('data-wide', wide);
+      section.toggleAttribute('data-waiting', group.sessions.some((s) => situacaoDe(s) === 'esperando'));
       section.toggleAttribute('data-pinned', pinned);
+      section.dataset.cor = String(group.cor ?? 1);
       section.setAttribute('aria-label', `Quadro ${group.label}${collapsed ? ', recolhido' : ''}`);
       head.setAttribute('aria-expanded', String(!collapsed));
+      head.title = collapsed ? 'Mostrar as sessões' : 'Recolher o quadro';
       pin.setAttribute('aria-pressed', String(pinned));
       pin.setAttribute('aria-label', pinned ? `Soltar ${group.label} do começo` : `Fixar ${group.label} no começo`);
       pin.title = pinned ? 'Soltar do começo' : 'Fixar no começo';
-      title.textContent = group.label;
+      nome.textContent = group.label;
       machine.hidden = !group.machine;
       machine.textContent = group.machine;
-      total.textContent = plural(group.sessions.length, 'sessão', 'sessões');
-      const scheduledCount = group.sessions.filter((s) => s.scheduled).length;
-      scheduled.hidden = scheduledCount === 0;
-      scheduled.textContent = scheduledCount ? `⏱ ${plural(scheduledCount, 'agendada', 'agendadas')}` : '';
+      total.textContent = totalDoQuadro({ familias: group.items.filter((i) => i.familia).length, sessoes: group.sessions.length });
       bars.hidden = !collapsed;
       bars.replaceChildren(...(collapsed ? group.sessions.slice(0, MAX_BARS).map((s) => {
-        const node = el('span', 'strip-bar');
-        node.dataset.status = barStatus(s);
-        return node;
+        const barra = el('span', 'group-barra');
+        pintarSituacao(barra, SITUACOES[situacaoDe(s)]);
+        return barra;
       }) : []));
-      counts.replaceChildren(...countLabels(group.counts).map(({ status, text }) => {
-        const chip = el('span', 'group-count', text);
-        chip.dataset.status = status;
+      counts.replaceChildren(...group.contagens.map(({ situacao, texto }) => {
+        const chip = el('span', 'group-count', texto);
+        chip.dataset.situacao = situacao;
+        pintarSituacao(chip, SITUACOES[situacao]);
         return chip;
       }));
       body.hidden = collapsed;

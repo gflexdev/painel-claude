@@ -1,0 +1,247 @@
+/*
+ * Folhas de baixo do celular (#58): detalhe, pedido, pergunta, família e Carga. Quadros Cel-Pedido, Cel-Pergunta,
+ * Cel-Familia e Cel-Maquinas. A folha se arrasta pela alça (.sheet-grip, um botão de 44 px) e pelo cabeçalho:
+ * sheet-resize.js#setupSheetDrag põe a altura em --folha-altura e o arraste em --folha-y (só transform).
+ * O detalhe é folha abaixo de 900 px (abaixo disso ele já não cabe ao lado); a Carga até 720; a família só abre
+ * no celular. Carregado depois de detail.css e celular.css. Só tokens de tokens.css; alvos de toque de 44 px ou mais.
+ */
+
+/* ---------- comum: a alça e o arraste ---------- */
+:is(.detail, .carga, .folha-familia) {
+  transform: translateY(var(--folha-y, 0px));
+}
+:is(.detail, .carga, .folha-familia):not([data-arrastando]) {
+  transition: transform var(--cb-normal) var(--cb-ease-saida);
+}
+:is(.detail, .carga, .folha-familia) .sheet-grip {
+  width: 120px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.detail, .carga, .folha-familia) .sheet-grip::before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 10px auto 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 30%, transparent);
+  transition: background-color var(--cb-rapido) ease, transform var(--cb-rapido) var(--cb-ease-saida);
+}
+:is(.detail, .carga, .folha-familia) .sheet-grip:hover::before { background: var(--cb-tinta-apagada); }
+:is(.detail, .carga, .folha-familia) .sheet-grip:active { cursor: grabbing; }
+:is(.detail, .carga, .folha-familia) .sheet-grip:active::before { transform: scaleX(1.15); }
+:is(.detail, .carga, .folha-familia) .sheet-grip:focus-visible { outline: 2px solid var(--cb-link); outline-offset: -4px; }
+:is(.detail, .carga, .folha-familia)[data-arrastando] { user-select: none; -webkit-user-select: none; }
+
+/* No largo o detalhe é painel ao lado e a Carga é janela: sem alça. */
+.detail .sheet-grip, .detail .folha-pe { display: none; }
+
+/* ---------- detalhe, pedido e pergunta (abaixo de 900 px): quadros Cel-Pedido e Cel-Pergunta ---------- */
+@media (max-width: 899px) {
+  .detail {
+    --detalhe-margem: var(--cb-esp-5);
+    inset: auto 0 0 0;
+    width: 100vw;
+    max-height: min(var(--folha-altura, 92dvh), 100dvh);
+    border: 0;
+    border-top: var(--cb-folha-borda);
+    border-radius: 30px 30px 0 0;
+    background: var(--cb-folha-fundo);
+    box-shadow: var(--cb-folha-sombra);
+  }
+  .detail[open] { animation: folha-sobe var(--cb-normal) var(--cb-ease-saida); }
+  .detail article { min-height: 0; gap: var(--cb-esp-4); }
+
+  /* A alça fica presa no alto enquanto o resto rola: a barrinha a 10 px do topo, o cabeçalho logo abaixo. */
+  .detail .sheet-grip { display: block; position: sticky; top: 0; left: auto; z-index: 4; margin: 0 auto -22px; }
+
+  /* Cabeçalho (Cel-Pedido): Clawd 52, nome 20 px, a linha curta e o fechar de 44 px. */
+  .detail .detail-head { gap: 14px; padding: 10px var(--detalhe-margem) var(--cb-esp-4); border-bottom: 0; touch-action: none; }
+  .detail .detail-bot, .detail .detail-bot .astro { --astro: 52px; width: 52px; height: 52px; }
+  .detail .detail-title { gap: 3px; }
+  .detail .detail-title h2 { font-size: 20px; }
+  .detail .detail-meta { font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
+  .detail .detalhe-fechar { width: 44px; height: 44px; border-color: var(--cb-linha-forte); border-radius: 14px; background: var(--cb-fosco-fundo); }
+
+  /* Os botões do pedido presos no pé da folha (detail.js#colocarBotoes os traz do cartão). */
+  .detail .folha-pe:not([hidden]) {
+    --req: var(--cb-esperando);
+    --req-texto: var(--cb-esperando-texto);
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: var(--cb-esp-4) var(--cb-esp-5) calc(var(--cb-esp-4) + max(18px, env(safe-area-inset-bottom)));
+    border-top: 1px solid var(--cb-linha);
+    background: color-mix(in srgb, var(--cb-ceu-fundo) 80%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .folha-pe .req-actions { grid-template-columns: 1fr 1.6fr; gap: var(--cb-esp-3); }
+  .folha-pe .req-btn { min-height: 56px; border-radius: var(--cb-esp-4); font-size: 17px; }
+  .folha-pe .req-feedback { text-align: center; font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
+
+  /* Pedido e pergunta: só a linha curta (pedido) ou a Situação (pergunta); sem contexto nem marcas. */
+  .detail:not([data-folha='detalhe']) :is(.detalhe-contexto, .detalhe-marcas) { display: none; }
+
+  /* O cartão do pedido no celular (Cel-Pedido): raio 22, padding 18, o aviso do Mac dentro. */
+  .detail .request { gap: var(--cb-esp-3); padding: 18px; }
+  .detail .req-tool { font-size: 19px; }
+  .detail .req-preview { padding: var(--cb-esp-3) 14px; border-radius: var(--cb-esp-3); font-size: var(--cb-letra); }
+
+  /* A conversa na folha do pedido: rótulos à vista e parágrafos, sem balões nem passos (Cel-Pedido). */
+  .detail:not([data-folha='detalhe']) .detalhe-conversa { gap: var(--cb-esp-4); }
+  .detail:not([data-folha='detalhe']) .detalhe-conversa .detalhe-rotulo {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    margin: 0 0 6px;
+    font: 400 var(--cb-letra) / 1.3 var(--cb-fonte-texto);
+    color: var(--cb-tinta-rotulo);
+  }
+  .detail:not([data-folha='detalhe']) .detalhe-pedido { align-items: stretch; }
+  .detail:not([data-folha='detalhe']) :is(.prompt, .answer) {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: var(--cb-letra-nome);
+    line-height: 1.45;
+    color: var(--cb-detalhe-resposta);
+  }
+  .detail:not([data-folha='detalhe']) .prompt:not([data-open]) { -webkit-line-clamp: 3; }
+  .detail:not([data-folha='detalhe']) .detalhe-passos { display: none; }
+  .detail[data-folha='detalhe'] .prompt { max-width: 90%; }
+  .detail[data-folha='detalhe'] .answer { max-width: 100%; }
+
+  /* A mensagem: no detalhe, presa no pé; com pedido, guardada atrás do botão "Mensagem" e, aberta, no fim. */
+  .detail .chat { margin-top: var(--cb-esp-2); padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .detail .chat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .detail .chat-text { min-height: 48px; font-size: 16px; }
+  .detail[data-mensagem-guardada] .chat { display: none; }
+  .detail:not([data-folha='detalhe']) .chat { position: static; margin-bottom: var(--cb-esp-4); padding: var(--cb-esp-4) var(--detalhe-margem); background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+  /* Pergunta (Cel-Pergunta): Clawd 40 e "Esperando você há 1 min" no cabeçalho; sem o cartão em volta. */
+  .detail[data-folha='pergunta'] .detail-bot, .detail[data-folha='pergunta'] .detail-bot .astro { --astro: 40px; width: 40px; height: 40px; }
+  .detail[data-folha='pergunta'] .detail-title h2 { font-size: var(--cb-letra-g); }
+  .detail[data-folha='pergunta'] .detail-meta { display: none; }
+  .detail[data-folha='pergunta'] .detail-status { display: block; }
+  .detail[data-folha='pergunta'] .request { padding: 6px 0 0; border: 0; background: none; animation: none; box-shadow: none; }
+  .detail[data-folha='pergunta'] .req-rotulo { display: none; }
+  .detail[data-folha='pergunta'] .q-text { font-size: 22px; }
+  /* Rolada até o fim, a resposta escrita (#75) não encosta no pé com os botões. */
+  .detail[data-folha='pergunta'] .req-questions { padding-bottom: var(--cb-esp-4); }
+  /* A pergunta ocupa a folha toda, como no quadro Cel-Pergunta: sem a conversa nem a linha de ações (Vigiar e cia. voltam
+     ao responder, quando a folha vira o detalhe). */
+  .detail[data-folha='pergunta'] :is(.detalhe-conversa, .detalhe-subagentes, #detail-links, .chat-history, #detail-actions) { display: none; }
+  /* Responder é o botão claro do quadro; dispensar fica discreto ao lado. */
+  .detail[data-folha='pergunta'] .folha-pe .req-actions { grid-template-columns: 1fr 2.4fr; }
+  .detail[data-folha='pergunta'] .folha-pe .req-btn.allow {
+    background: var(--cb-tinta);
+    color: var(--cb-tinta-sobre-claro);
+    box-shadow: none;
+  }
+  .detail[data-folha='pergunta'] .folha-pe .req-btn.deny { color: var(--cb-tinta-suave); box-shadow: inset 0 0 0 1px var(--cb-linha-forte); }
+
+  /* Alvos de toque de 44 px na folha. */
+  .detail .act-btn { min-height: 44px; }
+  .detail .more-btn { min-height: 44px; padding: 0 var(--cb-esp-2); }
+  .detail .watch-check { min-height: 44px; }
+  .detail .link-row { min-height: 44px; }
+}
+
+/* ---------- família (Cel-Familia): só no celular, pela Agora ---------- */
+.folha-familia {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: 40rem;
+  max-height: min(var(--folha-altura, 60dvh), 100dvh);
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 24%, transparent);
+  border-radius: 30px 30px 0 0;
+  background: linear-gradient(175deg, rgba(40, 44, 96, 0.97), rgba(16, 19, 43, 0.99));
+  box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+}
+.folha-familia[open] { display: flex; flex-direction: column; animation: folha-sobe var(--cb-normal) var(--cb-ease-saida); }
+.folha-familia::backdrop { background: rgba(8, 9, 23, 0.55); }
+@keyframes folha-sobe { from { transform: translateY(24px); opacity: 0; } }
+.folha-familia .sheet-grip { position: static; flex: none; align-self: center; margin: 0 auto -6px; }
+.ff-cabeca { flex: none; display: flex; align-items: center; gap: var(--cb-esp-3); padding: 0 18px var(--cb-esp-3); touch-action: none; }
+.ff-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ff-titulo { margin: 0; font: 500 19px / 1.25 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.ff-texto { margin: 0; font-size: var(--cb-letra-m); color: var(--cb-tinta-dim); }
+.ff-fechar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: 14px;
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta-suave);
+  cursor: pointer;
+}
+.ff-fechar:hover { color: var(--cb-tinta-forte); }
+.ff-fechar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.ff-corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-4);
+  padding: var(--cb-esp-1) 18px calc(var(--cb-esp-6) + env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ff-alerta { margin: 0; }
+.folha-familia .lf-arvore { max-width: none; }
+.folha-familia .lf-no .lf-abrir { min-height: 64px; }
+
+/* ---------- Agora: a entrada da folha da família (só no celular) ---------- */
+.agora-familia-ver { display: none; }
+@media (max-width: 720px) {
+  .agora-familia-ver {
+    display: flex;
+    align-items: center;
+    gap: var(--cb-esp-2);
+    min-height: 44px;
+    padding: 0 var(--cb-esp-2) 0 var(--cb-esp-1);
+    border: 0;
+    border-radius: var(--cb-raio-m);
+    background: none;
+    color: var(--cb-tinta-dim);
+    font: 500 var(--cb-letra-m) / 1.2 var(--cb-fonte-texto);
+    text-align: left;
+    cursor: pointer;
+  }
+  .agora-familia-texto { flex: 1; min-width: 0; }
+  .agora-familia-seta { font-size: 18px; color: var(--cb-tinta-apagada); }
+  .agora-familia-ver:hover { color: var(--cb-tinta-forte); }
+  .agora-familia-ver:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.detail, .carga, .folha-familia):not([data-arrastando]) { transition: none; }
+  .folha-familia[open] { animation: none; }
+  :is(.detail, .carga, .folha-familia) .sheet-grip::before { transition: none; }
+}

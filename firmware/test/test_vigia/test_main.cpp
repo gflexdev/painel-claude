@@ -47,6 +47,42 @@ void test_snapshot_ignores_watched_that_is_not_bool() {
   TEST_ASSERT_FALSE(snap.sessions[1].watched);
 }
 
+void test_snapshot_filter_keeps_every_field_the_display_reads() {
+  // O snapshot inteiro, com o que é só das outras Telas (primeiro pedido, Subagentes, cor do projeto).
+  const Snapshot snap = snapshotOf(
+      R"({"now":1000,"version":"0.5.0","sessions":[{"id":"a","name":"Deploy","project":"site","origin":"mac",)"
+      R"("status":"waiting","detail":"Publica","activity":"bash","model":"opus","unseen":true,"stale":true,)"
+      R"("archived":true,"watched":true,"since":10,"lastEventAt":20,"contextTokens":300,"turns":4,)"
+      R"("firstPrompt":"um pedido longo","startedAt":5,"corDoProjeto":3,)"
+      R"("subagents":[{"id":"s","type":"Explore","startedAt":1,"endedAt":null}],)"
+      R"("permission":{"id":"p","kind":"permission","tool":"Bash: ls","count":2,"agentType":"Explore"}}],)"
+      R"("usage":{"fiveHour":{"usedPercentage":38,"resetsAt":99}}})");
+  TEST_ASSERT_EQUAL_INT64(1000, snap.now);
+  TEST_ASSERT_EQUAL_STRING("0.5.0", snap.version.c_str());
+  TEST_ASSERT_EQUAL(1, snap.sessions.size());
+  const Session& s = snap.sessions[0];
+  TEST_ASSERT_EQUAL_STRING("a", s.id.c_str());
+  TEST_ASSERT_EQUAL_STRING("Deploy", s.name.c_str());
+  TEST_ASSERT_EQUAL_STRING("site", s.project.c_str());
+  TEST_ASSERT_EQUAL_STRING("mac", s.origin.c_str());
+  TEST_ASSERT_EQUAL_STRING("waiting", s.status.c_str());
+  TEST_ASSERT_EQUAL_STRING("Publica", s.detail.c_str());
+  TEST_ASSERT_EQUAL_STRING("bash", s.activity.c_str());
+  TEST_ASSERT_EQUAL_STRING("opus", s.model.c_str());
+  TEST_ASSERT_TRUE(s.unseen && s.stale && s.archived && s.watched);
+  TEST_ASSERT_EQUAL_INT64(10, s.since);
+  TEST_ASSERT_EQUAL_INT64(20, s.lastEventAt);
+  TEST_ASSERT_EQUAL_INT64(300, s.contextTokens);
+  TEST_ASSERT_EQUAL_INT(4, s.turns);
+  TEST_ASSERT_TRUE(s.hasPermission);
+  TEST_ASSERT_EQUAL_STRING("p", s.permission.id.c_str());
+  TEST_ASSERT_EQUAL_STRING("permission", s.permission.kind.c_str());
+  TEST_ASSERT_EQUAL_STRING("Bash: ls", s.permission.tool.c_str());
+  TEST_ASSERT_EQUAL_INT(2, s.permission.count);
+  TEST_ASSERT_TRUE(snap.usage.fiveHour.known);
+  TEST_ASSERT_EQUAL_INT(38, snap.usage.fiveHour.percent);
+}
+
 void test_detail_reads_watched() {
   const char* json = R"({"success":true,"data":{"id":"a","watched":true}})";
   Detail d;
@@ -166,6 +202,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_snapshot_reads_watched);
   RUN_TEST(test_snapshot_ignores_watched_that_is_not_bool);
+  RUN_TEST(test_snapshot_filter_keeps_every_field_the_display_reads);
   RUN_TEST(test_detail_reads_watched);
   RUN_TEST(test_watch_result_reads_confirmed_state);
   RUN_TEST(test_watch_result_without_field_is_rejected);

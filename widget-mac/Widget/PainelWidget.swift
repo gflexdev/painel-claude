@@ -17,6 +17,12 @@ struct Entrada: TimelineEntry {
         return !estado.conectado && date.timeIntervalSince(estado.atualizadoEm) > 120
     }
 
+    /// Resultado de uma decisão no último minuto, para o cartão do pedido mostrar o que aconteceu.
+    var avisoRecente: Aviso? {
+        let limite = date.addingTimeInterval(-60)
+        return estado?.avisos.values.filter { $0.em > limite }.max { $0.em < $1.em }
+    }
+
     static let exemplo: Entrada = {
         let agora = Date().timeIntervalSince1970 * 1000
         func sessao(_ id: String, _ nome: String, _ projeto: String, _ status: String, _ detalhe: String,
@@ -68,10 +74,7 @@ struct PainelWidget: Widget {
         StaticConfiguration(kind: Armazem.kindWidget, provider: Provedor()) { entrada in
             VistaWidget(entrada: entrada)
                 .containerBackground(for: .widget) {
-                    ZStack {
-                        Tema.fundo
-                        RadialGradient(colors: [Color(hex: 0x1A1C23), .clear], center: .topLeading, startRadius: 0, endRadius: 260)
-                    }
+                    FundoVidro(esperando: Leitura(entrada).estado == .esperandoVoce)
                 }
         }
         .configurationDisplayName("Painel Claude")

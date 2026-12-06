@@ -1,0 +1,85 @@
+/* O palco sem sessão (#56): abertura, vazio e sem conexão, com o loop da Situação (vazio.js, vazio-view.js).
+   Tem a cara de um cartão do quadro Estados ("O Clawd de estrelas em cada situação"): vidro de cantos 26 px com o
+   halo da Situação no meio, a arte solta sobre ele e, embaixo, o nome na cor da Situação e o texto, à esquerda.
+   Vazio = Parada, abertura = Rodando, sem conexão = Encerrada (a arte apagada). --sit e --sit-texto vêm do JS. */
+
+.vazio {
+  --vazio-halo: var(--cb-vazio-halo-parada);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--cb-vazio-largura), 100%);
+  margin: clamp(var(--cb-esp-8), 10vh, 112px) auto var(--cb-esp-8);
+  overflow: hidden;
+  border: var(--cb-vazio-borda);
+  border-radius: var(--cb-raio-xg);
+  background: radial-gradient(55% 55% at 50% 45%, var(--vazio-halo), transparent 70%), var(--cb-vazio-vidro);
+  font-family: var(--cb-fonte-texto);
+}
+.vazio[hidden] { display: none; }
+.vazio[data-estado='abertura'] { --vazio-halo: var(--cb-vazio-halo-rodando); }
+.vazio[data-estado='sem-conexao'] { --vazio-halo: var(--cb-vazio-halo-encerrada); }
+
+/* A arte: o loop quadrado no meio de uma faixa de 300 px. O céu do vídeo some no vidro: a borda se apaga num
+   círculo e o resto clareia sobre o cartão (screen), sem moldura. */
+.vazio-midia {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--cb-vazio-arte);
+}
+.vazio-loop {
+  display: block;
+  width: var(--cb-vazio-arte);
+  height: var(--cb-vazio-arte);
+  object-fit: cover;
+  mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+}
+.vazio[data-estado='sem-conexao'] .vazio-loop { opacity: 0.7; }
+
+.vazio-titulo, .vazio-texto, .vazio-acao { margin-inline: 22px; }
+.vazio-titulo {
+  margin-block: 0 6px;
+  font: 600 18px / 1.3 var(--cb-fonte-texto);
+  color: var(--sit-texto);
+  text-wrap: balance;
+}
+.vazio-texto {
+  margin-block: 0 22px;
+  font: 400 var(--cb-letra-m) / 1.45 var(--cb-fonte-texto);
+  color: var(--cb-tinta-suave);
+  text-wrap: pretty;
+}
+
+/* A ação tem a cara do "+ Nova sessão" do topo e fica no pé do cartão, à esquerda como o texto. */
+.vazio-acao {
+  align-self: flex-start;
+  margin-block: -6px 22px;
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-tinta);
+  color: var(--cb-ceu);
+  font: 600 15px / 1 var(--cb-fonte-texto);
+  cursor: pointer;
+  transition: transform var(--cb-rapido) var(--cb-ease-saida), background var(--cb-rapido) ease;
+}
+.vazio-acao[hidden] { display: none; }
+.vazio-acao:hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+.vazio-acao:active { transform: translateY(0); }
+.vazio-acao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* Abertura e sem conexão tomam o palco: as visões (e as sessões velhas) ficam escondidas até o Mac falar. */
+body[data-palco='abertura'] main > :not(.vazio),
+body[data-palco='sem-conexao'] main > :not(.vazio) { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vazio-acao { transition: none; }
+}
+
+@media (max-width: 520px) {
+  .vazio { margin-top: var(--cb-esp-4); }
+}

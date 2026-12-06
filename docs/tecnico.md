@@ -22,6 +22,7 @@ Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) �
 | `src/discover.js` | Sessões já abertas, pelo `claude agents --json`. |
 | `src/panel-data.js` | O que é só do painel: arquivadas e sessões abertas por ele (`painel.json`). |
 | `src/vigia.js` | Sessões vigiadas (`vigia.json`), as regras que fazem nascer um Aviso e as rotas de vigiar. |
+| `src/cores-projeto.js` | A cor de cada projeto (1 a 6), dada pelo servidor e guardada em `cores-dos-projetos.json`. |
 | `src/actions.js` | Rotas de ação: arquivar, Ajustes, mensagem, abrir, fechar e apagar. |
 | `src/chat.js`, `src/control.js` | Fila das mensagens para as sessões; `claude --bg`, `stop` e `rm`. |
 | `src/carga*.js` | Carga das Máquinas ([ADR 0003](adr/0003-carga-lida-pelo-mac-por-ssh.md)): scripts de leitura e seus leitores (`carga-ler`), níveis (`carga-nivel`), leitura periódica e histórico (`carga`), o que pesa e as ações fechadas (`carga-acoes`), rotas e o ssh (`carga-rotas`). |
@@ -64,7 +65,9 @@ do Mac aparece **ao mesmo tempo**, e vale quem responder primeiro:
 O mesmo cartão serve para:
 
 - **Pergunta** (AskUserQuestion): o painel devolve `updatedInput` com a pergunta original mais `answers`, que o
-  Claude Code valida.
+  Claude Code valida. Toda pergunta de escolha tem também "Ou escreva a sua resposta": o texto vai no lugar da opção
+  (escolha única) ou junto com as marcadas, no mesmo array (várias escolhas; o Claude Code junta o array com ", ").
+  O Claude Code aceita texto livre, como no "Other" do terminal.
 - **Plano** (ExitPlanMode): aprovar é `allow`; recusar é `deny`.
 
 ## Subagentes
@@ -162,7 +165,7 @@ porque o `EventSource` não manda cabeçalho.
 | `GET /api/stream` | SSE: evento `snapshot` a cada mudança e ping a cada 25 s |
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
 | `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro |
-| `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção \| [opções] \| texto } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
+| `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
 | `POST /api/sessions/:id/seen` | tira o "terminou · ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
 | `POST /api/sessions/:id/watch`, `/unwatch` | vigia ou para de vigiar. 200 `{ id, watched }`; 404 se a sessão não existe ou foi encerrada (só em `watch`). Token das Telas **ou** do relógio, **só no cabeçalho** |
@@ -191,24 +194,34 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
 { "id": "…", "name": "Deploy do site", "project": "site", "origin": "app", "machine": "",
   "status": "working|waiting|idle|error|ended", "detail": "Bash: Roda os testes", "activity": "bash",
   "unseen": false, "model": "opus 5.5", "contextTokens": 84213, "turns": 7,
-  "since": 1794930914178, "lastEventAt": 1794930914178, "stale": false }
+  "since": 1794930914178, "lastEventAt": 1794930914178, "stale": false,
+  "corDoProjeto": 3, "startedAt": 1794930000000, "firstPrompt": "Publica o site em produção" }
 ```
 
 - `machine` vem vazio nas sessões do Mac e com o nome da máquina nas outras.
 - `stale: true` quer dizer que a sessão está marcada como rodando, mas sem nenhum evento há 15 min.
   Provavelmente foi fechada sem `SessionEnd`.
 - Com pedido pendente, o item ganha `permission: { id, kind, tool, count }`.
-- `subagentCount` (subagentes ativos) e `subagents` (até 4: `{ id, type, description, status, detail, activity }`).
+- `corDoProjeto` (1 a 6, as `--cb-projeto-N` de `public/tokens.css`): o servidor dá a cor na primeira vez que vê o
+  projeto, a menos usada entre os projetos ativos (de uma Sessão no painel, nem encerrada nem arquivada), e a guarda
+  em `cores-dos-projetos.json`. Depois ela não muda; só repete com mais de 6 projetos ativos.
+- `startedAt` (início da sessão, ms) e `firstPrompt` (o primeiro pedido, numa linha e cortado em 160 caracteres):
+  o cartão "Você" da Linha da família. `null` quando não se sabe.
+- `subagentCount` (subagentes ativos) e `subagents` (até 4: `{ id, type, description, status, detail, activity,
+  startedAt, endedAt }`; `endedAt` é `null` enquanto roda).
   O detalhe (`GET /api/sessions/:id`) traz `subagentsRecent` com os ativos e os que terminaram.
 - Sessão aberta por outra no app do Claude ganha `parentId` (id da mãe) e `depth`. A família se monta na tela
   (`public/families.js`).
 - `permission.agentType` vem preenchido quando o pedido é de um subagente.
+- O display (`firmware/`) lê o snapshot com um filtro só dos campos que usa (`model.cpp#snapshotFilter`): o que é das
+  outras Telas, como `firstPrompt`, `subagents` e `corDoProjeto`, não ocupa a memória dele.
 - Campos opcionais, só quando valem: `scheduled: true` (tarefa agendada do app), `archived: true` (arquivada no
   painel), `background: true` (sessão em segundo plano: dá para fechar e apagar) e `chat: 'ready' | 'busy'` (com o
   ajuste de mensagens ligado e a sessão ouvindo o painel). Sessão aberta pelo "+ sessão filha" ganha `parentId`.
   `watched: true` marca a **Sessão vigiada** (também nas de outras máquinas); o widget e o display a ignoram.
 - O snapshot leva `features: { chat, launch, closeRemove, machines }`, os Ajustes. A Carga **não** vai no
-  snapshot (o widget e o ESP32 seguem iguais): o painel web lê `/api/carga` a cada 10 s.
+  snapshot (o widget segue igual): o painel web lê `/api/carga` a cada 10 s e o display a cada 60 s (15 s com a
+  página Carga aberta), pelo token dele, que só lê o resumo (abrir uma Máquina e agir continuam só das Telas).
 - O detalhe traz também `lastPromptAt`, `lastChat` (`{ text, at }`, a última mensagem do painel) e `chatHistory`
   (até 10: `{ id, text, at, status: pending | delivered | dropped }`).
 - `usage` é `{ fiveHour?, sevenDay?: { usedPercentage, resetsAt }, updatedAt, source }`, com os horários em ms;
@@ -338,6 +351,11 @@ A decisão de ler por SSH, sem nada instalado nas VPSs, está no [ADR 0003](adr/
   `/proc/meminfo`, `df`, `docker ps`), pelo `ssh` com `ControlMaster` (o socket fica em `~/.config/painel-claude/ssh`)
   e `ClearAllForwardings` (os túneis do alias não brigam). O que pesa (`ps`, `docker stats`) só é lido com o modal
   aberto; o que dá para limpar (`docker system df`, que passa de um minuto no Mac) roda em segundo plano e vale 10 min.
+- **Sistema e chip** (o subtítulo da Máquina, "Ubuntu 24.04, AMD EPYC 7763, 4 núcleos"): lidos uma vez por conexão,
+  na primeira leitura boa depois de subir ou de uma que falhou. No Mac `sw_vers -productVersion` e
+  `sysctl -n machdep.cpu.brand_string`; nas VPSs o `PRETTY_NAME` do `/etc/os-release` e o `model name` do
+  `/proc/cpuinfo` (VPS ARM não tem: o chip sai). Vão no resumo como `sistema` e `chip`, `null` quando não vieram.
+  Falhar aqui não deixa a Máquina sem leitura nem mostra "desconhecido": só some do subtítulo.
 - **Níveis** (`src/carga-nivel.js`): processador = carga de 1 min ÷ núcleos, alta ≥ 1,5× e crítica ≥ 3×; memória
   pela pressão do macOS no Mac e pela % disponível nas VPSs (alta < 15%, crítica < 5%); disco alta com menos de 15%
   ou de 20 GB livres e crítica com menos de 5% ou de 5 GB. A Máquina vale a pior das três. Sem leitura nova por
@@ -422,9 +440,14 @@ o Garmin Connect o repete no relógio (ADR 0001). Tudo com `node:crypto`, sem de
   detalhe do tile nem trecho de resposta, porque aparece na tela bloqueada e no relógio. O teste
   `test/avisos.test.js` passa eventos de hook pelo store, pela Vigia e pelo envio até dois aparelhos falsos, que
   abrem o que chegou com a própria chave, e confere esse conteúdo.
-- **Service worker** (`public/sw.js`): no `push`, mostra a notificação ("Terminou · nome", com o projeto e a
-  máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o anterior e vibrar
-  de novo. O toque abre o painel (ou foca o que já está aberto) no detalhe da sessão, pelo `#sessao=<id>`.
+- **Service worker** (`public/sw.js`, registrado como módulo): no `push`, mostra a notificação ("Terminou · nome",
+  com o projeto e a máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o
+  anterior e vibrar de novo. `public/aviso.js` (puro) monta o Aviso e, pela Situação do `status` do payload
+  (`aparenciaDoAviso` em `public/aparencia.js`; segundo plano conta como rodando), escolhe o ícone (o Clawd da
+  Situação, 192 px), o badge (o CB em branco da barra do Android) e a imagem ao expandir (a arte da Situação). O
+  Aviso de teste leva o ícone do app, sem arte. Ícones e badge ficam em `public/pesados/avisos/`, guardados pelo
+  service worker com os outros pesados. O toque abre o painel (ou foca o que já está aberto) no detalhe da sessão,
+  pelo `#sessao=<id>`.
 - **Ajustes → Neste aparelho** (`public/push-settings.js`): a linha "Avisos neste aparelho" mostra o estado
   (recebendo, desligado, bloqueado, sem suporte), pede a licença com um toque, inscreve o aparelho e manda o Aviso
   de teste. Vale por aparelho, por isso funciona também no celular (as chaves de cima continuam só do Mac). Ao abrir
@@ -438,32 +461,37 @@ guarda estado: mostra a tela "Sem conexão com o Mac" quando o Mac não responde
 instalam como app uma página em HTTPS, por isso o Endereço do painel pelo Túnel. No próprio Mac, `http://127.0.0.1` já conta
 como seguro.
 
-Os ícones saem de `scripts/gerar-icones.js`, pixel art desenhada no próprio script:
+Os ícones saem de `scripts/gerar-icones.js`: os do app a partir do CB (`public/marca.js`) e os dos Avisos a partir
+do Clawd de estrelas (`scripts/icones-aviso.js`, com o desenho de `public/clawd-estrelas.js` e a cor e a pose de
+`public/aparencia.js`). Rode depois de mudar o CB, o Clawd ou as cores, e faça commit dos PNGs:
 
 ```bash
 node scripts/gerar-icones.js
 ```
 
-## Estilos de personagem
+## O Clawd
 
-`public/bot.js` desenha o robô e `public/agents.js` os outros estilos: Bichinho, Fantasminha, Astronauta e Selo.
-Regras comuns:
-
-- o corpo (forma ou cor) vem do id da sessão;
-- um detalhe tem a cor do projeto (a mesma do chapéu do robô);
-- a situação usa `currentColor`, que o CSS define pela situação do tile.
-
-O estilo escolhido fica no `localStorage` do aparelho (`painel-claude-agente`).
+Toda Sessão aparece com um personagem só, o Clawd de estrelas (ADR 0005), em Quadros, detalhe e Mapa.
+`public/aparencia.js` dá a Situação, a cor e a pose de cada Sessão; `public/clawd-estrelas.js` desenha o Clawd com
+essa aparência. Não há escolha de estilo: os cinco estilos de antes e o seletor saíram no 0.5.0, e o painel apaga do
+aparelho a preferência antiga (`painel-claude-agente`) ao abrir.
 
 ## Quadros, grade e mapa
 
-Por aparelho (`localStorage`): o modo (`painel-claude-modo`), as agendadas à vista, os quadros recolhidos e
-fixados, as famílias abertas, o nível do mapa e a largura do painel lateral.
+Por aparelho (`localStorage`): o modo (`painel-claude-modo`), o menu aberto ou fechado (`painel-claude-menu`), as
+agendadas à vista, os quadros recolhidos e fixados, as famílias abertas, o nível do mapa e a largura do painel lateral.
+
+- **Menu:** só o dono abre e fecha, pelo botão no alto do menu (`#menu-alternar`); fechado, ele vira o trilho de
+  ícones (`body[data-trilho]`). O Mapa, o detalhe aberto e a janela estreita não mexem nele. No celular (até 720 px) o
+  menu vira a barra de baixo. Com o menu aberto, a lista compacta ao lado do detalhe pede 1280 px (1100 com o
+  trilho); abaixo disso o detalhe ocupa a área toda (`public/lista-compacta.js#ladoDoDetalhe`).
+- **Fila:** a Fila ligada vai para o endereço (`?fila=esperando|vigiadas|agendadas`, `public/filas.js`): recarregar
+  mantém o filtro, e o chip no topo ("Só vigiadas ✕") o tira. Valor desconhecido é sem filtro.
 
 - `public/groups.js` (puro): quadros por projeto e máquina, contadores, largura (`spanOf`: o mínimo de linhas e,
   com elas, a menor largura) e fixados primeiro (`pinnedFirst`). `visibleSessions` tira as arquivadas e, se
   pedido, as agendadas, menos quem espera você.
-- `public/orbit.js` (puro): a árvore projeto → sessão → filhas e as posições em leque; `public/orbit-view.js`
+- `public/orbit.js` (puro): a árvore projeto → sessão → filhas e os textos; `public/ilhas.js` (puro): as ilhas por projeto em volta do núcleo (níveis Projetos, Sessões, Subagentes); `public/orbit-view.js`
   desenha, com o robô no núcleo. Sem animação com `prefers-reduced-motion`.
 - `public/sheet-resize.js`: largura do painel lateral (arrastar, setas, dois cliques).
 

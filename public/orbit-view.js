@@ -1,22 +1,32 @@
-// Modo Mapa (proposta 4): projetos em volta do núcleo (o robô do painel) e as sessões em órbita em volta do
-// projeto, com o personagem escolhido. As linhas têm a cor da situação; quem espera você pulsa em vermelho.
-// Controles embaixo à esquerda: até que nível mostrar, zoom e "caber na tela". Tocar numa sessão abre o detalhe.
-import { ACTIVITY_WORD, STATUS_WORD, accessoryOf, el } from './format.js';
-import { ALL_LEVELS, LEVELS, radialLayout } from './orbit.js';
+// Mapa: o céu de estrelas, o núcleo de partículas no centro (nucleo-view.js) e uma ilha por projeto em volta dele
+// (ilhas.js): a elipse tracejada na cor da Situação mais urgente, o rótulo no alto e as Sessões em arco embaixo, cada
+// uma com o astro (o Clawd de estrelas e o anel da Situação), as filhas e os Subagentes pendurados em quem os abriu.
+// As linhas têm a cor da Situação; as de quem está rodando correm. A Sessão mais urgente com um pedido ganha o cartão Negar/Permitir ao lado
+// (mapa-pedido.js). Controles embaixo, no meio: até que nível mostrar, zoom e "Caber na tela".
+// Tocar numa sessão abre o detalhe.
+import { SITUACOES, aparenciaDe } from './aparencia.js';
+import { createApi, readToken } from './api.js';
+import { astroDe, pintarAstro } from './clawd-estrelas.js';
+import { el, pintarSituacao } from './format.js';
+import { mapaEmIlhas, nivelGuardado, ordemDasIlhas } from './ilhas.js';
+import { createPedidoDoMapa } from './mapa-pedido.js';
+import { createNucleo } from './nucleo-view.js';
+import { CORE_RADIUS, estrelasDoCeu, linhaDaSessao, linhaDoProjeto, linhaDoSubagente, pedidoNoMapa } from './orbit.js';
 import { readPref, writePref } from './prefs.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LEVELS_KEY = 'painel-claude-mapa-nivel';
 const MIN_ZOOM = 0.15;
 const MAX_ZOOM = 3;
-const FIT_MARGIN = 110;
+/** Caber na tela nunca passa do tamanho do quadro: com poucos círculos o núcleo não incha. */
+const FIT_MAX_ZOOM = 1;
+/** Folga em volta das ilhas ao caber na tela (os nomes já ficam dentro delas). */
+const FIT_MARGIN = 24;
 /** Espaço da barra de controle embaixo, para o mapa não ficar por baixo dela. */
-const TOOLS_SPACE = 70;
+const TOOLS_SPACE = 96;
 const DRAG_START = 5;
 const STEP = 1.25;
 const MIN_HEIGHT = 380;
-const TONE_WORD = Object.freeze({ waiting: 'esperando', error: 'com erro', unseen: 'para ver', working: 'rodando' });
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const svg = (tag, attrs = {}) => {
   const node = document.createElementNS(SVG_NS, tag);
@@ -25,80 +35,108 @@ const svg = (tag, attrs = {}) => {
 };
 
 function subline(node) {
-  // Projeto: só a situação mais urgente (o total vai no selo), para caber na pílula.
-  if (node.kind !== 'session') {
-    const tone = Object.keys(TONE_WORD).find((t) => node.counts[t]);
-    return tone ? `${node.counts[tone]} ${TONE_WORD[tone]}` : plural(node.total, 'sessão', 'sessões');
-  }
-  const { session } = node;
-  if (session.permission) return 'aprovar?';
-  if (session.status === 'idle' && session.unseen) return 'terminou · ver';
-  if (session.status === 'working' && session.activity) return ACTIVITY_WORD[session.activity] ?? 'rodando';
-  return STATUS_WORD[session.status] ?? session.status;
+  if (node.kind === 'session') return linhaDaSessao(node.session);
+  if (node.kind === 'subagente') return linhaDoSubagente(node.subagente);
+  return linhaDoProjeto(node);
 }
 
-/** Em tela larga o leque vira uma elipse deitada, para usar a largura; `wide` é esse fator (1 = círculo). */
-let wide = 1;
-const polar = (angle, r) => [r * Math.cos(angle) * wide, r * Math.sin(angle)];
-/** Curva do pai (ou do núcleo) até o filho, que sai e chega "em pé" em relação ao centro, como galhos. */
-function branchPath(item) {
-  const from = item.parent ?? { angle: item.angle, r: 0 };
-  const mid = (from.r + item.r) / 2;
-  const [x1, y1] = polar(from.angle, Math.max(from.r, 72));
-  const [c1x, c1y] = polar(from.angle, mid);
-  const [c2x, c2y] = polar(item.angle, mid);
+/** O que um toque faz, para quem usa leitor de tela. */
+const DICA_DO_TOQUE = Object.freeze({
+  session: 'Toque para abrir o detalhe.',
+  subagente: 'Toque para abrir a sessão que o chamou.',
+  project: 'Toque para aproximar.',
+});
+
+/** O anel das ilhas deita com a tela, até este tanto (o celular em pé fica com ele em pé). */
+const ASPECTO = Object.freeze({ min: 0.75, max: 1.9, fator: 1 });
+/** A órbita em volta do núcleo é deitada como a do quadro (250 × 170). */
+const ORBITA_DO_NUCLEO = 1.4;
+/** De onde sai o fio do núcleo até o rótulo de cada ilha (a borda da nuvem de partículas). */
+const SAIDA_DO_NUCLEO = 72;
+/** Quanto cada fio curva: do núcleo ao rótulo, do rótulo à Sessão e da Sessão a quem pende dela (quadro Web-Mapa). */
+const CURVA = Object.freeze({ projeto: 0.12, principal: 0.18, filho: 0.12 });
+/** Fio em curva suave de `de` até `ate`, puxado para o lado como no quadro. */
+function fio(de, ate, curva) {
+  const mx = (de.x + ate.x) / 2 + (ate.y - de.y) * curva;
+  const my = (de.y + ate.y) / 2 - (ate.x - de.x) * curva;
   const fix = (n) => n.toFixed(1);
-  return `M${fix(x1)} ${fix(y1)} C${fix(c1x)} ${fix(c1y)} ${fix(c2x)} ${fix(c2y)} ${fix(item.x * wide)} ${fix(item.y)}`;
+  return `M${fix(de.x)} ${fix(de.y)} Q${fix(mx)} ${fix(my)} ${fix(ate.x)} ${fix(ate.y)}`;
+}
+/** O fio de um item: do núcleo ao rótulo da ilha, do rótulo à Sessão principal, da Sessão a quem pende dela. */
+function caminhoDo(item) {
+  if (!item.parent) {
+    const longe = Math.hypot(item.x, item.y) || 1;
+    const saida = { x: (item.x / longe) * SAIDA_DO_NUCLEO, y: (item.y / longe) * SAIDA_DO_NUCLEO };
+    return fio(saida, item, CURVA.projeto);
+  }
+  return fio(item.parent, item, item.parent.node.kind === 'project' ? CURVA.principal : CURVA.filho);
 }
 
-/** O personagem do núcleo: sempre o mesmo, o do próprio painel. */
-const CORE_SEED = Object.freeze({ id: 'painel-claude', name: 'Painel Claude', project: 'painel-claude', accessory: null });
+/** Põe no lugar o astro na aparência dada: desenha uma vez e depois só repinta (anel, cor e pose). */
+function mostrarAstro(lugar, aparencia) {
+  const atual = lugar.querySelector('.astro');
+  if (atual) pintarAstro(atual, aparencia);
+  else lugar.replaceChildren(astroDe(aparencia));
+}
+
+/** O céu parado atrás do mapa: estrelas que cintilam (só opacidade), sempre as mesmas. */
+function ceuDoMapa() {
+  const ceu = el('div', 'orbit-ceu');
+  ceu.setAttribute('aria-hidden', 'true');
+  ceu.append(...estrelasDoCeu().map(({ x, y, r, atraso }) => {
+    const estrela = el('span', 'orbit-estrela');
+    estrela.style.cssText = `left:${x}%;top:${y}%;width:${r}px;height:${r}px;animation-delay:${atraso}s`;
+    return estrela;
+  }));
+  return ceu;
+}
 
 /**
- * @param {{ stage: HTMLElement, avatar: Function & { key: () => string },
- *   onOpenSession: (session: object) => void, pinned: () => string[] }} options
- * `avatar(seed)` desenha o personagem escolhido (nos círculos e no núcleo); `avatar.key()` muda quando o estilo muda.
+ * @param {{ stage: HTMLElement, onOpenSession: (session: object) => void, pinned: () => string[],
+ *   api?: { post: (caminho: string, corpo: object) => Promise<unknown> } }} options
+ *   `api` responde o cartão de pedido; sem ela, usa o mesmo token guardado pelo app.
  */
-export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] }) {
+export function createOrbit({ stage, onOpenSession, pinned = () => [], api = createApi(readToken) }) {
   const world = el('div', 'orbit-world');
   const links = svg('svg', { class: 'orbit-links', 'aria-hidden': 'true' });
-  const rings = el('div', 'orbit-rings');
-  rings.setAttribute('aria-hidden', 'true');
+  const rings = svg('g', { class: 'orbit-orbitas' });
+  links.append(rings);
   const nucleus = el('div', 'orbit-core');
-  const coreFace = el('div', 'orbit-core-face');
-  coreFace.setAttribute('aria-hidden', 'true');
-  let coreKey = '';
-  const coreCount = el('span', 'orbit-core-count');
-  nucleus.append(coreFace, coreCount);
+  nucleus.setAttribute('role', 'img');
+  const nucleo = createNucleo({ raiz: nucleus });
   const orbs = el('div', 'orbit-orbs');
-  world.append(rings, links, nucleus, orbs);
+  const ilhasDoMapa = el('div', 'orbit-ilhas');
+  ilhasDoMapa.setAttribute('aria-hidden', 'true');
+  world.append(ilhasDoMapa, links, nucleus, orbs);
 
   const tools = el('div', 'orbit-tools');
-  tools.append(el('span', 'orbit-tools-label', 'mostrar até'));
+  tools.setAttribute('role', 'toolbar');
+  tools.setAttribute('aria-label', 'Mapa');
+  tools.append(el('span', 'orbit-tools-label', 'Mostrar até'));
   const levelBox = el('div', 'orbit-levels');
   levelBox.setAttribute('role', 'group');
   levelBox.setAttribute('aria-label', 'Até que nível mostrar');
-  const levelButtons = [['projetos', LEVELS.projetos], ['sessões', LEVELS.sessoes], ['filhas', LEVELS.filhas]].map(([label, level]) => {
+  const levelButtons = [['Projetos', 'projetos'], ['Sessões', 'sessoes'], ['Subagentes', 'subagentes']].map(([label, level]) => {
     const button = el('button', 'orbit-btn', label);
     button.type = 'button';
-    button.dataset.level = String(level);
+    button.dataset.level = level;
     button.addEventListener('click', () => setLevels(level));
     levelBox.append(button);
     return button;
   });
-  const zoomOut = el('button', 'orbit-btn square', '−');
-  const zoomIn = el('button', 'orbit-btn square', '+');
-  const zoomFit = el('button', 'orbit-btn', 'caber na tela');
+  const zoomOut = el('button', 'orbit-btn', '−');
+  const zoomIn = el('button', 'orbit-btn', '+');
+  const zoomFit = el('button', 'orbit-btn', 'Caber na tela');
   [zoomOut, zoomIn, zoomFit].forEach((button) => { button.type = 'button'; });
   zoomOut.setAttribute('aria-label', 'Diminuir o zoom');
   zoomIn.setAttribute('aria-label', 'Aumentar o zoom');
-  tools.append(levelBox, zoomOut, zoomIn, zoomFit);
-  const hint = el('p', 'orbit-hint', 'Tocar numa sessão abre o painel lateral; arrastar move o mapa.');
-  stage.append(world, tools, hint);
+  tools.append(levelBox, el('span', 'orbit-tools-sep'), zoomOut, zoomIn, zoomFit);
+  stage.append(ceuDoMapa(), world, tools);
+  const cartaoDoPedido = createPedidoDoMapa({ raiz: stage, api });
 
   let tree = null;
-  const storedLevel = Number(readPref(LEVELS_KEY, LEVELS.sessoes));
-  let levels = storedLevel >= 1 && storedLevel <= ALL_LEVELS ? storedLevel : LEVELS.sessoes;
+  // Guardado antes das ilhas como número (1 a 3) ou "filhas": abre no equivalente novo.
+  let levels = nivelGuardado(readPref(LEVELS_KEY, 'sessoes'));
   let bounds = { minX: -400, maxX: 400, minY: -400, maxY: 400 };
   const view = { k: 1, x: 0, y: 0 };
   /** Enquanto a pessoa não mexe, o mapa se ajusta sozinho ao tamanho da tela e ao que há para mostrar. */
@@ -106,17 +144,41 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
   let selectedId = null;
   const parts = new Map();
   const lines = new Map();
+  const ilhas = new Map();
+  /** O pedido do cartão e o lugar do astro dele no mapa (null quando não há o que mostrar). */
+  let pedido = null;
 
   // ---------- zoom e arrasto ----------
-  const applyView = () => { world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`; };
+  /** O cartão de pedido segue o astro da Sessão dele, em px da tela (some quando o detalhe dela está aberto). */
+  function placePedido() {
+    const lugar = pedido && pedido.escolha.sessao.id !== selectedId ? [pedido.item.x, pedido.item.y] : null;
+    // O cartão tenta não cobrir nenhum círculo (nem o nome da própria Sessão), a legenda do núcleo nem a barra de controle.
+    const legenda = nucleus.querySelector('.nucleo-legenda');
+    const outros = lugar ? [...[...parts.values()].map((orb) => orb.button), ...(legenda ? [legenda] : []), tools] : [];
+    cartaoDoPedido.mostrar(pedido?.escolha, lugar && {
+      x: view.x + lugar[0] * view.k,
+      y: view.y + lugar[1] * view.k,
+      raio: pedido.item.raio * view.k,
+    }, outros);
+  }
+  const applyView = () => {
+    world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
+    placePedido();
+  };
+  /** Folgas que a casca reserva no palco (o trilho à esquerda, as pílulas no alto), em px; sem elas, 0. */
+  const folga = (nome) => parseFloat(getComputedStyle(stage).getPropertyValue(nome)) || 0;
   function fit() {
-    const { width, height } = stage.getBoundingClientRect();
-    if (!width || !height) return;
-    const boxWidth = (bounds.maxX - bounds.minX) * wide + 2 * FIT_MARGIN;
+    const box = stage.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const esquerda = folga('--mapa-folga-esquerda');
+    const cima = folga('--mapa-folga-cima');
+    const width = box.width - esquerda;
+    const height = box.height - cima - TOOLS_SPACE;
+    const boxWidth = bounds.maxX - bounds.minX + 2 * FIT_MARGIN;
     const boxHeight = bounds.maxY - bounds.minY + 2 * FIT_MARGIN;
-    view.k = clamp(Math.min(width / boxWidth, (height - TOOLS_SPACE) / boxHeight), MIN_ZOOM, 1.3);
-    view.x = width / 2 - ((bounds.minX + bounds.maxX) / 2) * wide * view.k;
-    view.y = (height - TOOLS_SPACE) / 2 - ((bounds.minY + bounds.maxY) / 2) * view.k;
+    view.k = clamp(Math.min(width / boxWidth, height / boxHeight), MIN_ZOOM, FIT_MAX_ZOOM);
+    view.x = esquerda + width / 2 - ((bounds.minX + bounds.maxX) / 2) * view.k;
+    view.y = cima + height / 2 - ((bounds.minY + bounds.maxY) / 2) * view.k;
     auto = true;
     applyView();
   }
@@ -202,6 +264,8 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
     event.preventDefault();
   }, true);
 
+  // Os círculos deslizam até o lugar novo (600 ms): quando chegam, o cartão de pedido confere de novo o que cobre.
+  orbs.addEventListener('transitionend', (event) => { if (event.propertyName === 'transform') placePedido(); });
   zoomIn.addEventListener('click', () => zoomAt(...middle(), STEP));
   zoomOut.addEventListener('click', () => zoomAt(...middle(), 1 / STEP));
   zoomFit.addEventListener('click', fit);
@@ -221,14 +285,13 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
     button.type = 'button';
     const disc = el('span', 'orb-disc');
     const face = el('span', 'orb-face');
-    const badge = el('span', 'orb-badge');
-    disc.append(face, badge);
+    disc.append(face);
     const label = el('span', 'orb-label');
     const name = el('b', 'orb-name');
     const sub = el('span', 'orb-sub');
     label.append(name, sub);
     button.append(disc, label);
-    const orb = { button, face, badge, name, sub, faceKey: '', item: null };
+    const orb = { button, face, name, sub, item: null };
     button.addEventListener('click', () => activate(orb.item));
     parts.set(id, orb);
     orbs.append(button);
@@ -238,39 +301,32 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
   function fillOrb(orb, item, pins) {
     const { node } = item;
     orb.item = item;
-    orb.button.dataset.tone = node.tone;
+    // A cor vem da aparência: a Sessão pela dela; o projeto pela Situação mais urgente de dentro. O Subagente tem a
+    // cor própria (a mesma da Linha da família), no orbit.css.
+    const cores = node.kind === 'session' ? aparenciaDe(node.session) : SITUACOES[node.situacao];
+    orb.button.dataset.situacao = node.kind === 'session' ? cores.situacao : node.situacao;
+    if (node.kind !== 'subagente') pintarSituacao(orb.button, cores);
     orb.button.dataset.kind = node.kind;
     orb.button.dataset.depth = String(Math.min(item.depth, 4));
-    orb.button.style.left = `${(item.x * wide).toFixed(1)}px`;
-    orb.button.style.top = `${item.y.toFixed(1)}px`;
+    orb.button.style.transform = `translate(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px)`;
     orb.button.toggleAttribute('data-pinned', node.kind === 'project' && pins.includes(node.groupKey));
     orb.button.toggleAttribute('data-selected', node.kind === 'session' && node.session.id === selectedId);
+    orb.button.toggleAttribute('data-mae', node.kind === 'session' && item.mae);
     orb.name.textContent = node.kind === 'project' && node.machine ? `${node.label} · ${node.machine}` : node.label;
     orb.sub.textContent = subline(node);
-    // Projeto: quantas sessões, no selo. Sessão: o personagem.
-    orb.badge.textContent = node.kind === 'session' ? '' : String(node.total);
-    orb.badge.hidden = node.kind === 'session';
-    orb.button.setAttribute('aria-label', `${node.label}: ${orb.sub.textContent}. ${node.kind === 'session' ? 'Toque para abrir o detalhe.' : 'Toque para aproximar.'}`);
-    if (node.kind !== 'session') {
-      orb.face.replaceChildren();
-      orb.faceKey = '';
-      return;
-    }
-    const { session } = node;
-    const faceKey = `${session.id}|${session.name}|${session.project}|${accessoryOf(session)}|${avatar.key()}`;
-    if (orb.faceKey !== faceKey) {
-      orb.faceKey = faceKey;
-      orb.face.replaceChildren(avatar({ id: session.id, name: session.name, project: session.project, accessory: accessoryOf(session) }));
-    }
+    const quem = node.kind === 'subagente' ? `Subagente ${node.label}` : node.label;
+    orb.button.setAttribute('aria-label', `${quem}: ${orb.sub.textContent}. ${DICA_DO_TOQUE[node.kind]}`);
+    if (node.kind === 'session') mostrarAstro(orb.face, cores);
+    else orb.face.replaceChildren();
   }
 
-  /** Sessão: abre o detalhe. Projeto: aproxima o mapa nele. */
+  /** Sessão: abre o detalhe (o Subagente abre o da Sessão que o chamou). Projeto: aproxima o mapa nele. */
   function activate(item) {
     if (!item) return;
-    if (item.node.kind === 'session') { onOpenSession(item.node.session); return; }
+    if (item.node.kind !== 'project') { onOpenSession(item.node.session); return; }
     const [cx, cy] = middle();
     view.k = clamp(Math.max(view.k, 1.1), MIN_ZOOM, MAX_ZOOM);
-    view.x = cx - item.x * wide * view.k;
+    view.x = cx - item.x * view.k;
     view.y = cy - item.y * view.k;
     auto = false;
     applyView();
@@ -284,23 +340,41 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
       lines.set(item.id, created);
       return created;
     })();
-    const d = branchPath(item);
+    const d = caminhoDo(item);
     if (line.d !== d) {
       line.d = d;
       line.path.setAttribute('d', d);
     }
-    line.path.setAttribute('data-tone', item.node.tone);
+    line.path.setAttribute('data-situacao', item.node.situacao);
+    line.path.setAttribute('data-kind', item.node.kind);
+    pintarSituacao(line.path, SITUACOES[item.node.situacao]);
     line.path.setAttribute('data-depth', String(Math.min(item.depth, 4)));
   }
 
+  /** Duas órbitas, como no quadro: uma contínua logo fora do halo do núcleo e uma pontilhada passando pelas ilhas. */
   function drawRings(layout) {
-    const radii = [...new Set(layout.nodes.filter((n) => n.depth <= 2).map((n) => Math.round(n.r)))];
-    rings.replaceChildren(...radii.map((r) => {
-      const ring = el('span', 'orbit-ring');
-      ring.style.width = `${2 * r * wide}px`;
-      ring.style.height = `${2 * r}px`;
-      return ring;
-    }));
+    rings.replaceChildren(
+      svg('ellipse', { cx: 0, cy: 0, rx: CORE_RADIUS * ORBITA_DO_NUCLEO, ry: CORE_RADIUS }),
+      ...(layout.ilhas.length ? [svg('ellipse', { cx: 0, cy: 0, rx: layout.anel.rx.toFixed(1), ry: layout.anel.ry.toFixed(1) })] : []),
+    );
+  }
+
+  /** A elipse tracejada de cada ilha, na cor da Situação mais urgente do projeto; desliza junto com as Sessões. */
+  function drawIlhas(layout) {
+    const vistas = new Set(layout.ilhas.map((ilha) => ilha.id));
+    layout.ilhas.forEach((ilha) => {
+      const forma = ilhas.get(ilha.id) ?? (() => {
+        const nova = el('div', 'orbit-ilha');
+        ilhasDoMapa.append(nova);
+        ilhas.set(ilha.id, nova);
+        return nova;
+      })();
+      pintarSituacao(forma, SITUACOES[ilha.node.situacao]);
+      forma.style.width = `${(2 * ilha.rx).toFixed(1)}px`;
+      forma.style.height = `${(2 * ilha.ry).toFixed(1)}px`;
+      forma.style.transform = `translate(${(ilha.x - ilha.rx).toFixed(1)}px, ${(ilha.y - ilha.ry).toFixed(1)}px)`;
+    });
+    [...ilhas.keys()].filter((id) => !vistas.has(id)).forEach((id) => { ilhas.get(id).remove(); ilhas.delete(id); });
   }
 
   /** O mapa ocupa o que sobra da tela abaixo dele (a barra de uso muda de altura). */
@@ -313,33 +387,32 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
   function render(nextTree) {
     tree = nextTree;
     fitHeight();
+    // O anel das ilhas deita como a tela (o que sobra fora do trilho, das pílulas e da barra de controle).
     const box = stage.getBoundingClientRect();
-    wide = box.height ? clamp((box.width / box.height) * 0.8, 1, 1.7) : 1;
-    // Projetos fixados (o mesmo pino dos quadros) vêm primeiro, a partir do alto, e ficam em destaque.
+    const livre = [box.width - folga('--mapa-folga-esquerda'), box.height - folga('--mapa-folga-cima') - TOOLS_SPACE];
+    const aspecto = livre[0] > 0 && livre[1] > 0 ? clamp((livre[0] / livre[1]) * ASPECTO.fator, ASPECTO.min, ASPECTO.max) : 1;
+    // Projetos fixados (o mesmo pino dos Quadros) vêm primeiro e ficam em destaque.
     const pins = pinned();
-    const rank = (node) => { const at = pins.indexOf(node.groupKey); return at === -1 ? pins.length : at; };
-    const ordered = {
-      ...tree,
-      children: tree.children.map((node, order) => ({ node, order }))
-        .sort((a, b) => rank(a.node) - rank(b.node) || a.order - b.order).map(({ node }) => node),
-    };
-    const layout = radialLayout(ordered, levels);
-    bounds = layout.bounds;
-    const shown = new Set(layout.nodes.map((item) => item.id));
-    stage.dataset.tone = tree.tone;
-    coreCount.textContent = plural(tree.total, 'sessão', 'sessões');
-    nucleus.dataset.tone = tree.tone;
-    if (coreKey !== avatar.key()) {
-      coreKey = avatar.key();
-      coreFace.replaceChildren(avatar(CORE_SEED));
-    }
-    nucleus.setAttribute('aria-label', `Núcleo: ${coreCount.textContent}`);
-    levelButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.level) === levels)));
+    const ordered = { ...tree, children: ordemDasIlhas(tree.children, pins) };
+    const layout = mapaEmIlhas(ordered, { nivel: levels, aspecto });
+    // A caixa de todas as ilhas e do núcleo: é o que "Caber na tela" enquadra.
+    bounds = layout.limites;
+    const shown = new Set(layout.itens.map((item) => item.id));
+    // No centro, o núcleo de partículas nas cores das Sessões; o brilho em volta, na cor da mais urgente.
+    pintarSituacao(nucleus, SITUACOES[tree.situacao]);
+    nucleo.mostrar(tree.sessions);
+    levelButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.level === levels)));
     drawRings(layout);
-    layout.nodes.forEach((item) => {
+    drawIlhas(layout);
+    layout.itens.forEach((item) => {
       fillOrb(parts.get(item.id) ?? createOrb(item.id), item, pins);
       drawLine(item);
     });
+    // O cartão de pedido: da Sessão mais urgente que está à vista no nível escolhido.
+    const lugares = new Map(layout.itens.filter((item) => item.node.kind === 'session').map((item) => [item.node.session.id, item]));
+    const escolha = pedidoNoMapa(tree.sessions.filter((session) => lugares.has(session.id)));
+    const lugar = escolha && lugares.get(escolha.sessao.id);
+    pedido = lugar ? { escolha, item: lugar } : null;
     [...parts.keys()].filter((id) => !shown.has(id)).forEach((id) => { parts.get(id).button.remove(); parts.delete(id); });
     [...lines.keys()].filter((id) => !shown.has(id)).forEach((id) => { lines.get(id).path.remove(); lines.delete(id); });
     if (auto) fit(); else applyView();
@@ -351,8 +424,9 @@ export function createOrbit({ stage, avatar, onOpenSession, pinned = () => [] })
     select(id) {
       selectedId = id;
       parts.forEach((orb) => orb.button.toggleAttribute('data-selected', orb.item?.node.kind === 'session' && orb.item.node.session.id === id));
+      placePedido();
     },
-    /** O mapa saiu da tela (nada a parar hoje: as animações são de CSS). */
-    pause() {},
+    /** O mapa saiu da tela: o núcleo para de animar (as outras animações são de CSS e param com o display none). */
+    pause() { nucleo.pausar(); },
   };
 }

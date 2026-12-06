@@ -3,166 +3,141 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
 
-// Visão geral (firmware/src/round/pages.cpp, OverviewPage): o Mapa em órbita, com um Clawd por sessão em
-// movimento (até 8) e o Clawd grande no meio, na situação mais urgente. A Sessão vigiada leva o ◉ embaixo, à
-// direita do Clawd. Tocar num Clawd da órbita abre a sessão; tocar no do meio faz ele pular com um coração.
+// Visão geral (Relogio.dc.html, a primeira figura): o Mapa em órbita, com um astro por Sessão em movimento (até 8)
+// numa órbita tracejada, e o Clawd grande no meio, na Situação da mais urgente (o sprite de Sprites.mc). Em cima, a
+// hora; embaixo, quantas esperam, rodam, terminaram e deram erro. A Sessão vigiada leva o ◉ embaixo, à direita do
+// astro. Tocar num astro abre a sessão; tocar no Clawd do meio faz ele pular com um coração.
 module PaginaGeral {
 
-    // Medidas do mostrador (466 px).
-    const ORBITA = 129;
-    const PONTOS_ORBITA = 40;
-    const ORBE = 52;
-    const NUCLEO = 138;
-    const LINHA_DE = 70;
-    const LINHA_ATE = 101;
+    // Medidas do canvas (390 px).
+    const ORBITA_RX = 120;
+    const ORBITA_RY = 100;
+    const PONTOS_ORBITA = 56;
+    const ASTRO = 17;          // raio do astro de 34 px
+    const MEIO_Y = 189;        // meio do corpo do Clawd grande
+    const MEIO_RAIO = 52;      // onde o toque conta como no Clawd do meio
+    const HORA_Y = 46;
+    const CONTADORES_Y = 338;
+    const CONTADORES_MAX = 250;
     const MAX_ORBES = 8;
 
-    // Onde ficou cada Clawd da órbita no último desenho: [x, y, raio, índice da sessão].
+    // Onde ficou cada astro da órbita no último desenho: [x, y, raio, índice da sessão].
     var _alvos as Array<Array<Number>> = [] as Array<Array<Number>>;
     var _nucleo as Array<Number> = [0, 0, 0] as Array<Number>;
+
+    // A Situação do Clawd do meio: a da Sessão mais urgente; sem nenhuma em movimento, tudo parado.
+    function situacaoDoMeio(painel as Painel) as Number {
+        var urgente = painel.maisUrgente();
+        return urgente == null ? Situacao.PARADA : Situacao.de(urgente.status);
+    }
 
     function desenhar(dc as Graphics.Dc, painel as Painel, ms as Number, pulo as Number) as Void {
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
-        var orbita = Tela.s(dc, ORBITA);
+        var rx = Tela.d(dc, ORBITA_RX);
+        var ry = Tela.d(dc, ORBITA_RY);
 
+        // A órbita tracejada.
         dc.setColor(Cores.ORBITA, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < PONTOS_ORBITA; i++) {
             var a = 360.0 * i / PONTOS_ORBITA;
-            dc.fillRectangle(Tela.px(cx, orbita, a) - 1, Tela.py(cy, orbita, a) - 1, 2, 2);
+            dc.fillRectangle(Tela.px(cx, rx, a), Tela.py(cy, ry, a), 2, 2);
         }
+
+        var meio = Tela.d(dc, MEIO_Y);
+        Sprites.desenhar(dc, situacaoDoMeio(painel), cx, meio + Sprites.METADE_DO_CORPO, ms, pulo);
+        _nucleo = [cx, meio, Tela.d(dc, MEIO_RAIO)] as Array<Number>;
 
         var sessoes = painel.sessoes;
         var n = sessoes.size() < MAX_ORBES ? sessoes.size() : MAX_ORBES;
         _alvos = [] as Array<Array<Number>>;
-        // Linhas primeiro, para os círculos ficarem por cima.
         for (var i = 0; i < n; i++) {
             var a = -90.0 + 360.0 * i / n;
-            var esperando = sessoes[i].status.equals("waiting");
-            dc.setColor(Cores.misturar(Cores.daSituacao(sessoes[i].status), Cores.PRETO, esperando ? 190 : 115),
-                Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(2);
-            dc.drawLine(Tela.px(cx, Tela.s(dc, LINHA_DE), a), Tela.py(cy, Tela.s(dc, LINHA_DE), a),
-                Tela.px(cx, Tela.s(dc, LINHA_ATE), a), Tela.py(cy, Tela.s(dc, LINHA_ATE), a));
-            dc.setPenWidth(1);
-        }
-        for (var i = 0; i < n; i++) {
-            var a = -90.0 + 360.0 * i / n;
-            desenharOrbe(dc, sessoes[i], Tela.px(cx, orbita, a), Tela.py(cy, orbita, a), ms);
-            _alvos.add([Tela.px(cx, orbita, a), Tela.py(cy, orbita, a), Tela.s(dc, ORBE) / 2 + 4, i]);
+            var x = Tela.px(cx, rx, a);
+            var y = Tela.py(cy, ry, a);
+            desenharAstro(dc, sessoes[i], x, y, ms);
+            _alvos.add([x, y, Tela.d(dc, ASTRO) + 8, i]);
         }
 
-        desenharNucleo(dc, painel, cx, cy, ms, pulo);
         desenharRelogio(dc, cx);
         desenharContadores(dc, painel, cx);
     }
 
-    function desenharOrbe(dc as Graphics.Dc, sessao as Sessao, x as Number, y as Number, ms as Number) as Void {
-        var cor = Cores.daSituacao(sessao.status);
-        var r = Tela.s(dc, ORBE) / 2;
-        var esperando = sessao.status.equals("waiting");
-        if (esperando) {
-            // Contorno que pulsa, por fora da borda.
-            dc.setColor(Cores.misturar(Cores.ESPERANDO, Cores.PRETO, Tela.pulso(ms, 60)), Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(x, y, r + 4);
-        }
-        dc.setColor(cor, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x, y, r);
+    // O astro de uma Sessão: a bolha escura, o anel da Situação e o Clawd pequeno.
+    function desenharAstro(dc as Graphics.Dc, sessao as Sessao, x as Number, y as Number, ms as Number) as Void {
+        var situacao = Situacao.de(sessao.status);
+        var r = Tela.d(dc, ASTRO);
+        Tela.anel(dc, x, y, r, situacao, ms);
         dc.setColor(Cores.CAIXA, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x, y, r - 2);
-        // Clawd de 2 px por pixel: o meio do corpo cai no meio do círculo.
-        Clawd.desenhar(dc, x - 2 - Clawd.MEIO_X * 2, y - 22, 2, Clawd.humorDe(sessao.status), cor, Cores.CAIXA, "", 0,
-            ms, -1);
-        if (esperando) {
-            var selo = Tela.s(dc, 18) / 2;
-            var sx = x + r - Tela.s(dc, 5);
-            var sy = y - r + Tela.s(dc, 1);
+        dc.fillCircle(x, y, r);
+        // Clawd de 1 px por célula (22 x 15): o meio do corpo no meio do astro.
+        Clawd.desenhar(dc, x, y + 8, 1, situacao, Cores.CAIXA);
+        if (situacao == Situacao.ESPERANDO) {
+            var selo = Tela.d(dc, 7);
+            var sx = x + r - 2;
+            var sy = y - r + 2;
             dc.setColor(Cores.ESPERANDO, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(sx, sy, selo);
             Tela.texto(dc, sx, sy, Tela.MONO_PEQ, Cores.SELO_TINTA, "!", Tela.JUSTO_CENTRO);
         }
         if (sessao.watched) {
-            // Embaixo, à direita (o "!" de quem espera fica em cima), com uma borda preta para soltar do círculo.
-            var marca = Tela.s(dc, 8);
-            var mx = x + r - Tela.s(dc, 5);
-            var my = y + r - Tela.s(dc, 5);
+            // Embaixo, à direita (o "!" de quem espera fica em cima), com uma borda preta para soltar do astro.
+            var marca = Tela.d(dc, 6);
+            var mx = x + r - 2;
+            var my = y + r - 2;
             dc.setColor(Cores.PRETO, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(mx, my, marca + 2);
             Tela.marcaVigia(dc, mx, my, marca, Cores.PRETO);
         }
     }
 
-    function desenharNucleo(dc as Graphics.Dc, painel as Painel, cx as Number, cy as Number, ms as Number, pulo as Number) as Void {
-        var r = Tela.s(dc, NUCLEO) / 2;
-        var urgente = painel.maisUrgente();
-        var brilho = urgente == null ? Cores.PARADA : Cores.daSituacao(urgente.status);
-        // Brilho em volta, na cor da situação mais urgente (a sombra do mostrador).
-        var halo = [[14, 12], [10, 20], [6, 32], [3, 48]] as Array<Array<Number>>;
-        for (var i = 0; i < halo.size(); i++) {
-            dc.setColor(Cores.misturar(brilho, Cores.PRETO, halo[i][1]), Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(cx, cy, r + halo[i][0]);
-        }
-        dc.setColor(Cores.ORBITA, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, r + 1);
-        dc.setColor(Cores.NUCLEO, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, r);
-        _nucleo = [cx, cy, r] as Array<Number>;
-
-        var topo = cy - r;
-        var humor = urgente == null ? Clawd.DORMINDO : Clawd.humorDe(urgente.status);
-        Clawd.desenhar(dc, cx - Clawd.MEIO_X * 3, topo + Tela.s(dc, 6), 3, humor, brilho, Cores.NUCLEO, "", 0, ms, pulo);
-
-        Tela.texto(dc, cx, topo + Tela.s(dc, 76), Tela.DISP_GRANDE, Cores.TINTA, painel.total.toString(), Tela.JUSTO_CENTRO);
-        Tela.texto(dc, cx, topo + Tela.s(dc, 104), Tela.MONO_PEQ, Cores.TINTA_APAGADA,
-            painel.total == 0 ? "tudo parado" : "em movimento", Tela.JUSTO_CENTRO);
-    }
-
     // Hora do relógio no topo (o mostrador mostra a hora do Mac; aqui é a mesma).
     function desenharRelogio(dc as Graphics.Dc, cx as Number) as Void {
         var agora = System.getClockTime();
-        Tela.texto(dc, cx, Tela.s(dc, 34), Tela.MONO_FORTE, Cores.TINTA_SUAVE, Palavras.hora(agora.hour, agora.min),
+        Tela.texto(dc, cx, Tela.d(dc, HORA_Y), Tela.MONO_FORTE, Cores.TINTA, Palavras.hora(agora.hour, agora.min),
             Tela.JUSTO_CENTRO);
     }
 
-    // "2 esperando  3 rodando  1 ver": só as que têm alguém. Se não couber, ficam só os números.
+    // "1 espera  4 rodam  1 ver": só as que têm alguém, cada uma na cor da Situação. Sem nenhuma, "tudo parado".
     function desenharContadores(dc as Graphics.Dc, painel as Painel, cx as Number) as Void {
         var numeros = [painel.esperando, painel.rodando, painel.ver, painel.erros] as Array<Number>;
-        var palavras = ["esperando", "rodando", "ver", "erro"] as Array<String>;
-        var cores = [Cores.ESPERANDO, Cores.RODANDO, Cores.VER, Cores.ERRO] as Array<Number>;
-        var y = Tela.s(dc, 398);
-        var vao = Tela.s(dc, 14);
-        var colado = Tela.s(dc, 5);
-        var comPalavras = largura(dc, numeros, palavras, true, vao, colado) <= Tela.s(dc, 300);
-        var x = cx - largura(dc, numeros, palavras, comPalavras, vao, colado) / 2;
-        var esquerda = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        var situacoes = [Situacao.ESPERANDO, Situacao.RODANDO, Situacao.TERMINOU, Situacao.ERRO] as Array<Number>;
+        var y = Tela.d(dc, CONTADORES_Y);
+        var textos = [] as Array<String>;
+        var cores = [] as Array<Number>;
         for (var i = 0; i < numeros.size(); i++) {
-            if (numeros[i] == 0) {
-                continue;
+            if (numeros[i] > 0) {
+                textos.add(numeros[i].toString() + " " + Palavras.contador(numeros[i], situacoes[i]));
+                cores.add(Situacao.corTexto(situacoes[i]));
             }
-            var n = numeros[i].toString();
-            Tela.texto(dc, x, y, Tela.DISP_MED, cores[i], n, esquerda);
-            x += Tela.largura(dc, n, Tela.DISP_MED);
-            if (comPalavras) {
-                Tela.texto(dc, x + colado, y + 2, Tela.MONO_PEQ, Cores.TINTA_APAGADA, palavras[i], esquerda);
-                x += colado + Tela.largura(dc, palavras[i], Tela.MONO_PEQ);
+        }
+        if (textos.size() == 0) {
+            Tela.centro(dc, y, Tela.MONO_PEQ, Situacao.corTexto(Situacao.PARADA), "tudo parado", Tela.d(dc, 240));
+            return;
+        }
+        // Sem caber com as palavras (a tela é redonda e estreita embaixo), ficam só os números, nas cores.
+        var vao = Tela.d(dc, 12);
+        if (larguraDe(dc, textos, vao) > Tela.d(dc, CONTADORES_MAX)) {
+            for (var i = 0; i < textos.size(); i++) {
+                var espaco = textos[i].find(" ");
+                textos[i] = espaco == null ? textos[i] : textos[i].substring(0, espaco) as String;
             }
-            x += vao;
+            vao = Tela.d(dc, 18);
+        }
+        var x = cx - larguraDe(dc, textos, vao) / 2;
+        var esquerda = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        for (var i = 0; i < textos.size(); i++) {
+            Tela.texto(dc, x, y, Tela.MONO_PEQ, cores[i], textos[i], esquerda);
+            x += Tela.largura(dc, textos[i], Tela.MONO_PEQ) + vao;
         }
     }
 
-    function largura(dc as Graphics.Dc, numeros as Array<Number>, palavras as Array<String>, comPalavras as Boolean,
-            vao as Number, colado as Number) as Number {
-        var total = 0;
-        for (var i = 0; i < numeros.size(); i++) {
-            if (numeros[i] == 0) {
-                continue;
-            }
-            total += Tela.largura(dc, numeros[i].toString(), Tela.DISP_MED) + vao;
-            if (comPalavras) {
-                total += colado + Tela.largura(dc, palavras[i], Tela.MONO_PEQ);
-            }
+    function larguraDe(dc as Graphics.Dc, textos as Array<String>, vao as Number) as Number {
+        var total = -vao;
+        for (var i = 0; i < textos.size(); i++) {
+            total += Tela.largura(dc, textos[i], Tela.MONO_PEQ) + vao;
         }
-        return total > 0 ? total - vao : 0;
+        return total;
     }
 
     // Índice da sessão tocada, -2 se foi no Clawd do meio, -1 se em nada.

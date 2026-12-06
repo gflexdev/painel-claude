@@ -1,0 +1,251 @@
+/*
+ * Fundamentos do Clawdboard (quadro "Fundamentos" do canvas): fontes servidas pelo próprio painel e os tokens de cor,
+ * vidro e espaçamento. As telas do redesign usam só estes nomes; nada de cor ou fonte solta.
+ * Os caminhos /pesados/... são reescritos pelo painel para o nome versionado (src/pesados.js).
+ */
+
+/* Fontes (OFL, subconjunto latino, licenças em public/pesados/fontes/). Unbounded e Instrument Sans são variáveis. */
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('/pesados/fontes/unbounded-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('/pesados/fontes/instrument-sans-latin-wght.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('/pesados/fontes/jetbrains-mono-latin-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Tipos: Unbounded só em números grandes, contadores e títulos; Instrument Sans no texto; JetBrains Mono só em código. */
+  --cb-fonte-titulo: 'Unbounded', system-ui, sans-serif;
+  --cb-fonte-texto: 'Instrument Sans', system-ui, sans-serif;
+  --cb-fonte-codigo: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Situações: a cor do anel e do corpo do Clawd. -texto é a variante legível em letra pequena. */
+  --cb-esperando: #FF6B7A;
+  --cb-esperando-texto: #FF8A96;
+  --cb-rodando: #FFC24D;
+  --cb-rodando-texto: #FFC24D;
+  --cb-terminou: #7FB2FF;
+  --cb-terminou-texto: #9FC2FF;
+  --cb-erro: #E070FF;
+  --cb-erro-texto: #E9A0FF;
+  --cb-parada: #5BD6A0;
+  --cb-parada-texto: #7FE0B5;
+  --cb-encerrada: #5E6280;
+  --cb-encerrada-corpo: #7A7E9E;
+  --cb-encerrada-texto: #9C9FBF;
+
+  /* Carga das Máquinas: normal verde, alta âmbar, crítica coral, sem leitura cinza (tracejado). */
+  --cb-carga-normal: var(--cb-parada);
+  --cb-carga-alta: var(--cb-rodando);
+  --cb-carga-critica: var(--cb-esperando);
+  --cb-carga-sem-leitura: var(--cb-encerrada);
+
+  /* Marca: o laranja da poeira do CB (nunca representa uma Sessão). */
+  --cb-marca: #F0844C;
+  --cb-marca-claro: #F59A68;
+
+  /* Céu: fundo de toda Tela, com brilho índigo no alto. */
+  --cb-ceu-alto: #1B1F4A;
+  --cb-ceu: #0E1024;
+  --cb-ceu-fundo: #080917;
+  --cb-ceu-gradiente: radial-gradient(70% 50% at 20% 0%, var(--cb-ceu-alto) 0%, var(--cb-ceu) 60%, var(--cb-ceu-fundo) 100%);
+  --cb-codigo-fundo: #080917;
+
+  /* Tinta, do mais forte ao mais apagado. */
+  --cb-tinta-forte: #F4F2FF;
+  --cb-tinta: #EDEBFA;
+  --cb-tinta-suave: #C8C6E4;
+  --cb-tinta-dim: #B9B7D6;
+  --cb-tinta-apagada: #9C9BBC;
+  /* Títulos pequenos de grupo e de coluna (comando ⌘K, Linha da família). */
+  --cb-tinta-rotulo: #8E8FB0;
+  /* Letra escura sobre pílula clara (botão apertado). */
+  --cb-tinta-sobre-claro: #14132B;
+  --cb-link: #9FC2FF;
+  --cb-link-foco: #CFE0FF;
+
+  /* Vidro: menu, topo e detalhe. */
+  /* A cor do vidro e das linhas; misturada com transparente dá cada transparência (color-mix). */
+  --cb-vidro-tinta: #E9E6FF;
+  --cb-vidro-fundo: linear-gradient(160deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.03));
+  --cb-vidro-borda: 1px solid rgba(233, 230, 255, 0.18);
+  --cb-vidro-brilho: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --cb-vidro-desfoque: blur(24px);
+  /* Vidro fosco: quadros e cartões de sessão. */
+  --cb-fosco-fundo: rgba(233, 230, 255, 0.05);
+  --cb-fosco-borda: 1px solid rgba(233, 230, 255, 0.1);
+  /* Vidro aceso: só quem espera você. */
+  --cb-aceso-fundo: linear-gradient(160deg, rgba(255, 107, 122, 0.18), rgba(255, 107, 122, 0.04));
+  --cb-aceso-borda: 1px solid rgba(255, 107, 122, 0.55);
+  --cb-aceso-brilho: 0 0 32px rgba(255, 107, 122, 0.25);
+  /* Linhas finas entre itens. */
+  --cb-linha: rgba(233, 230, 255, 0.1);
+  --cb-linha-forte: rgba(233, 230, 255, 0.16);
+
+  /* Espaçamento (os passos que o canvas usa). */
+  --cb-esp-1: 4px;
+  --cb-esp-2: 8px;
+  --cb-esp-3: 12px;
+  --cb-esp-4: 16px;
+  --cb-esp-5: 20px;
+  --cb-esp-6: 24px;
+  --cb-esp-8: 32px;
+  --cb-esp-14: 56px;
+
+  /* Cantos. */
+  --cb-raio-p: 8px;
+  --cb-raio-m: 14px;
+  --cb-raio-g: 18px;
+  --cb-raio-xg: 26px;
+  --cb-raio-pilula: 999px;
+
+  /* Tamanhos de letra. */
+  --cb-letra-mini: 11px;
+  --cb-letra-p: 12px;
+  --cb-letra: 13px;
+  --cb-letra-m: 14px;
+  --cb-letra-nome: 15px;
+  --cb-letra-g: 16px;
+  --cb-letra-titulo: 22px;
+  --cb-letra-numero: 32px;
+
+  /* Movimento. */
+  --cb-ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
+  --cb-rapido: 150ms;
+  --cb-normal: 300ms;
+}
+
+/* ---------- Casca e Quadros (quadro "Web · Quadros") ---------- */
+:root {
+  /* Número escuro sobre a pílula coral da fila Esperando você. */
+  --cb-tinta-sobre-esperando: #1A0E14;
+  /* Ponto de cada projeto nos Quadros (o servidor dá a cor, src/cores-projeto.js). */
+  --cb-projeto-1: var(--cb-marca);
+  --cb-projeto-2: var(--cb-terminou);
+  --cb-projeto-3: var(--cb-parada);
+  --cb-projeto-4: var(--cb-erro);
+  --cb-projeto-5: var(--cb-rodando);
+  /* Turquesa: um cinza aqui sumia no fundo e parecia um projeto apagado. */
+  --cb-projeto-6: #62D2E6;
+}
+
+/* ---------- área celular: Agora, celular e vazio (fidelidade aos quadros Cel-Lista, Web-Quadros e Estados) ---------- */
+:root {
+  /* Linha da Agora: borda no hover, brilho de esperando você e o vidro quieto de parada e encerrada. */
+  --cb-agora-borda-hover: rgba(233, 230, 255, 0.28);
+  --cb-agora-brilho: 0 0 28px rgba(255, 107, 122, 0.22);
+  --cb-agora-brilho-celular: 0 0 24px rgba(255, 107, 122, 0.18);
+  --cb-agora-borda-quieta: rgba(233, 230, 255, 0.08);
+  --cb-agora-fundo-quieto: rgba(233, 230, 255, 0.04);
+
+  /* Celular: margem dos lados, canto dos chips do pulso e do cartão de uso, rótulo dos chips. */
+  --cb-celular-margem: 18px;
+  --cb-celular-raio: 16px;
+  --cb-tinta-pulso: #D6D4EE;
+
+  /* Palco vazio: o cartão do quadro Estados, com o halo de cada Situação. */
+  --cb-vazio-largura: 416px;
+  --cb-vazio-arte: 300px;
+  --cb-vazio-borda: 1px solid rgba(233, 230, 255, 0.12);
+  --cb-vazio-vidro: linear-gradient(170deg, rgba(233, 230, 255, 0.06), rgba(233, 230, 255, 0.015));
+  --cb-vazio-halo-parada: rgba(91, 214, 160, 0.1);
+  --cb-vazio-halo-rodando: rgba(255, 194, 77, 0.16);
+  --cb-vazio-halo-encerrada: rgba(120, 126, 170, 0.08);
+}
+
+/* Área comando (⌘K, Nova sessão e Ajustes; quadro "Web · Comando"). */
+:root {
+  /* Texto das linhas do ⌘K e da chave Vigiar: um passo abaixo da tinta. */
+  --cb-tinta-item: #E4E2F8;
+  /* Texto do aviso do link nos Ajustes (sobre o fundo coral). */
+  --cb-esperando-claro: #FFC9CF;
+  --cb-raio-tecla: 6px;
+  --cb-raio-item: 12px;
+  --cb-raio-ajuste: 16px;
+  /* Chave liga/desliga desligada. */
+  --cb-chave-desligada: rgba(233, 230, 255, 0.18);
+  /* Janelas de Nova sessão e Ajustes. */
+  --cb-janela-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.035));
+  --cb-janela-sombra: 0 40px 90px rgba(0, 0, 0, 0.45);
+}
+
+/* Famílias (fidelidade, quadros Web-Familia e Cel-Familia). */
+:root {
+  /* Rótulo "Sessão principal"/"Filha" na Árvore: o laranja da marca, mais claro para letra pequena. */
+  --cb-familia-sessao-texto: #F0A070;
+  /* Letra do aviso "1 sessão desta família espera você." sobre o coral. */
+  --cb-familia-alerta-texto: #FFC9CF;
+  /* A grade de 32 px do palco da Linha. */
+  --cb-familia-grade: rgba(201, 198, 245, 0.05);
+}
+
+/* Mapa (quadro Web-Mapa): céu, poeira, órbitas, pílulas dos projetos, barra de controle e cartão de pedido. */
+:root {
+  --cb-mapa-ceu: radial-gradient(45% 50% at 50% 50%, #1E2250 0%, #0E1024 55%, #080917 100%);
+  --cb-mapa-poeira: #C9C6F5;
+  --cb-mapa-orbita-dentro: rgba(201, 198, 245, 0.07);
+  --cb-mapa-orbita-fora: rgba(201, 198, 245, 0.1);
+  --cb-mapa-pilula-fundo: rgba(14, 16, 36, 0.72);
+  --cb-mapa-pilula-borda: rgba(233, 230, 255, 0.14);
+  --cb-mapa-barra-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.04));
+  --cb-raio-botao-mapa: 12px;
+  --cb-mapa-pedido-fundo: linear-gradient(160deg, rgba(255, 107, 122, 0.2), rgba(20, 18, 44, 0.85));
+  --cb-mapa-pedido-borda: rgba(255, 107, 122, 0.5);
+  --cb-mapa-pedido-texto: #E4E2F8;
+  --cb-mapa-negar-borda: rgba(255, 107, 122, 0.7);
+  --cb-mapa-permitir-tinta: #08251A;
+}
+
+/* Máquinas (quadro Web-Maquinas): os números das listas da Carga. */
+:root {
+  /* % dos containers e o texto dos botões pequenos (Reiniciar, Encerrar). */
+  --cb-maquinas-numero: #E4E2F8;
+  /* Os três números das Máquinas fechadas (proc., mem., disco). */
+  --cb-maquinas-numero-claro: #D6D4EE;
+}
+
+/* ---------- Detalhe da sessão (fidelidade: quadros Web-Detalhe, Cel-Pedido e Cel-Pergunta) ---------- */
+:root {
+  /* Botões quadrados do cabeçalho (Vigiada, fechar). */
+  --cb-detalhe-botao-borda: rgba(233, 230, 255, 0.14);
+  --cb-detalhe-botao-fundo: rgba(233, 230, 255, 0.04);
+  /* Texto da última resposta e dos parágrafos da folha do pedido. */
+  --cb-detalhe-resposta: #E4E2F8;
+  /* Pílulas de Subagente ("◇ test-runner terminou"). */
+  --cb-subagente-texto: #E9C2FF;
+  /* A folha de baixo do celular. */
+  --cb-folha-fundo: linear-gradient(175deg, rgba(40, 44, 96, 0.96), rgba(16, 19, 43, 0.98));
+  --cb-folha-borda: 1px solid rgba(233, 230, 255, 0.24);
+  --cb-folha-sombra: 0 -20px 50px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- #70 Lista compacta ao lado do detalhe (quadro Web-Detalhe) ---------- */
+:root {
+  /* O detalhe com a lista ao lado. */
+  --cb-detalhe-largura: 600px;
+  /* O menu no trilho, só com os ícones (casca.css). */
+  --cb-trilho-largura: 76px;
+  /* A linha quieta (rodando, terminou, parada…) e a borda clara da Sessão aberta. */
+  --cb-compacta-fundo: rgba(233, 230, 255, 0.04);
+  --cb-compacta-borda: rgba(233, 230, 255, 0.08);
+  --cb-compacta-aberta: rgba(237, 235, 250, 0.7);
+  /* A lista fica apagada enquanto o detalhe é o foco; volta inteira sob o ponteiro ou com o foco do teclado dentro. */
+  --cb-compacta-apagada: 0.55;
+}

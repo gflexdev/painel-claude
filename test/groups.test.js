@@ -1,16 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countLabels, countsOf, groupItems, groupKeyOf, pinnedFirst, spanOf, visibleSessions } from '../public/groups.js';
+import {
+  contagensDoQuadro, groupItems, groupKeyOf, pinnedFirst, totalDoQuadro, visibleSessions,
+} from '../public/groups.js';
 import { clampWidth, MIN_WIDTH, KEEP_FOR_GRID } from '../public/sheet-resize.js';
 
 const s = (id, project, status, extra = {}) => ({ id, name: id, project, status, machine: '', unseen: false, ...extra });
 const item = (session, sessions = [session]) => ({ session, sessions });
 
-test('countsOf e countLabels: só as situações que existem, no singular e no plural', () => {
-  const counts = countsOf([s('a', 'p', 'waiting'), s('b', 'p', 'working'), s('c', 'p', 'working'), s('d', 'p', 'idle', { unseen: true }), s('e', 'p', 'idle')]);
-  assert.deepEqual(counts, { waiting: 1, error: 0, unseen: 1, working: 2, idle: 1 });
-  assert.deepEqual(countLabels(counts).map((c) => c.text), ['1 esperando', '1 para ver', '2 rodando', '1 parada']);
-  assert.deepEqual(countLabels(countsOf([s('a', 'p', 'idle'), s('b', 'p', 'idle')])).map((c) => c.text), ['2 paradas']);
+test('contagensDoQuadro: pela Situação, na ordem de urgência, só as que existem, no singular e no plural', () => {
+  const contagens = contagensDoQuadro([
+    s('a', 'p', 'waiting'), s('b', 'p', 'working'), s('c', 'p', 'working'), s('d', 'p', 'idle', { unseen: true }), s('e', 'p', 'idle'),
+    s('f', 'p', 'ended'),
+  ]);
+  assert.deepEqual(contagens.map((c) => c.texto), ['1 esperando', '1 para ver', '2 rodando', '1 parada']);
+  assert.equal(contagens[0].corTexto, '#FF8A96', 'a cor de letra da Situação');
+  assert.deepEqual(contagensDoQuadro([s('a', 'p', 'idle'), s('b', 'p', 'idle')]).map((c) => c.texto), ['2 paradas']);
+  assert.deepEqual(contagensDoQuadro([s('a', 'p', 'working', { permission: { id: 'x' } })]).map((c) => c.texto), ['1 esperando'],
+    'pedido em aberto é esperando, como no topo');
+});
+
+test('totalDoQuadro: "2 sessões", "1 sessão" e "1 família, 3 sessões"', () => {
+  assert.equal(totalDoQuadro({ sessoes: 2 }), '2 sessões');
+  assert.equal(totalDoQuadro({ sessoes: 1 }), '1 sessão');
+  assert.equal(totalDoQuadro({ familias: 1, sessoes: 3 }), '1 família, 3 sessões');
+  assert.equal(totalDoQuadro({ familias: 2, sessoes: 7 }), '2 famílias, 7 sessões');
+});
+
+test('groupItems: o quadro leva a cor que o servidor deu ao projeto', () => {
+  const groups = groupItems([
+    item(s('a', 'loja', 'working', { corDoProjeto: 4 })),
+    item(s('b', 'site', 'idle', { corDoProjeto: 2 })),
+    item(s('c', 'loja', 'idle', { corDoProjeto: 4 })),
+  ]);
+  assert.deepEqual(groups.map((g) => [g.label, g.cor]), [['loja', 4], ['site', 2]]);
 });
 
 test('groupItems: junta por projeto e máquina, na ordem de urgência, e conta as sessões das famílias', () => {
@@ -26,18 +49,8 @@ test('groupItems: junta por projeto e máquina, na ordem de urgência, e conta a
   assert.deepEqual(groups.map((g) => [g.label, g.machine, g.items.length, g.sessions.length]), [
     ['loja', '', 2, 2], ['painel', '', 1, 2], ['loja', 'vps-dev', 1, 1], ['sem projeto', '', 1, 1],
   ]);
-  assert.equal(groups[1].counts.waiting, 1, 'a filha que espera conta no quadro da família');
+  assert.equal(groups[1].contagens[0].texto, '1 esperando', 'a filha que espera conta no quadro da família');
   assert.equal(groups[0].key, groupKeyOf({ project: 'loja' }));
-});
-
-test('spanOf: largura do quadro em colunas, com o mínimo de linhas', () => {
-  assert.equal(spanOf(1, 6), 1);
-  assert.equal(spanOf(3, 6), 3);
-  assert.equal(spanOf(6, 6), 6);
-  assert.equal(spanOf(9, 7), 5, '9 em 7 colunas: 2 linhas de 5');
-  assert.equal(spanOf(12, 4), 4);
-  assert.equal(spanOf(0, 4), 1);
-  assert.equal(spanOf(5, 0), 1, 'sem colunas medidas, uma');
 });
 
 test('pinnedFirst: fixados no começo, na ordem em que foram fixados; o resto segue a urgência', () => {
@@ -47,7 +60,7 @@ test('pinnedFirst: fixados no começo, na ordem em que foram fixados; o resto se
   assert.deepEqual(groups.map((g) => g.key), ['a', 'b', 'c', 'd'], 'não altera a lista original');
 });
 
-test('visibleSessions: arquivadas e agendadas escondidas somem, menos quem espera você', () => {
+test('visibleSessions: arquivadas somem, menos quem espera você; agendadas ficam', () => {
   const list = [
     s('arq', 'p', 'idle', { archived: true }),
     s('arq-esperando', 'p', 'waiting', { archived: true }),
@@ -56,7 +69,6 @@ test('visibleSessions: arquivadas e agendadas escondidas somem, menos quem esper
     s('normal', 'p', 'working'),
   ];
   assert.deepEqual(visibleSessions(list).map((x) => x.id), ['arq-esperando', 'agendada', 'agendada-esperando', 'normal']);
-  assert.deepEqual(visibleSessions(list, { showScheduled: false }).map((x) => x.id), ['arq-esperando', 'agendada-esperando', 'normal']);
 });
 
 test('clampWidth: o painel lateral respeita o mínimo e deixa espaço para a grade', () => {

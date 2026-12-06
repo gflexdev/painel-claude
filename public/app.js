@@ -1,13 +1,17 @@
-// Painel: conexão com o Mac, barra do topo, contadores, relógio e os três modos de ver (Quadros, Grade, Mapa).
-import { agentSvg } from './agents.js';
-import { wireClawd } from './clawd.js';
+// Painel: conexão com o Mac, a casca (menu de vidro, topo com os contadores, hora no rodapé do menu) e as visões.
+// Cada visão do menu (navegacao.js) abre uma tela da tabela TELAS daqui.
+import { ligarClawd } from './clawd-estrelas.js';
 import { accessLoginNeeded, createApi, readToken, saveToken } from './api.js';
 import { createDetail } from './detail.js';
-import { renderUsage } from './usage-bar.js';
-import { createStylePicker } from './style-picker.js';
+import { renderUso } from './uso-cartao.js';
 import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
+import { createAgora } from './agora-view.js';
+import { createListaCompacta } from './lista-compacta-view.js';
+import { FOLGA_DO_MENU_ABERTO, LARGURA_DA_LISTA, ladoDoDetalhe } from './lista-compacta.js';
 import { visibleSessions } from './groups.js';
+import { contarFilas, enderecoComFila, filaDoEndereco, naFila, vazioDaFila } from './filas.js';
+import { createFilas } from './filas-menu.js';
 import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
 import { createCarga } from './carga.js';
@@ -16,19 +20,34 @@ import { createPairSettings } from './pair-settings.js';
 import { createLauncher } from './session-actions.js';
 import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
-import { elapsed, sessionFromHash } from './format.js';
+import { createLinhaFamilia } from './linha-familia-view.js';
+import { createFamiliaFolha } from './familia-folha.js';
+import { pintarSituacao, sessionFromHash } from './format.js';
+import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
+import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
+import { createMenu } from './menu.js';
+import { createBarra } from './barra.js';
+import { createComando } from './comando-janela.js';
+import { contadoresDoTopo } from './contadores.js';
+import { cbSvg, tituloDaPagina } from './marca.js';
+import { estadoDoPalco, textoDoPalco } from './vazio.js';
+import { createPalcoVazio } from './vazio-view.js';
 
 const TICK_MS = 1000;
 const $ = (id) => document.getElementById(id);
 const ui = {
   grid: $('grid'),
-  ruler: $('grid-ruler'),
+  agora: $('agora'),
+  listaCompacta: $('lista-compacta'),
   orbit: $('orbit'),
   empty: $('empty'),
   link: $('link'),
   clock: $('clock'),
+  conexao: $('menu-conexao'),
+  titulo: $('visao-titulo'),
+  contadores: $('contadores'),
   offline: $('offline'),
-  usage: $('usage'),
+  uso: $('menu-uso'),
   offlineText: $('offline-text'),
   tokenForm: $('token-form'),
   tokenInput: $('token-input'),
@@ -37,9 +56,13 @@ const ui = {
 let token = readToken();
 let snapshot = { sessions: [], features: {} };
 let shown = [];
+/** As Sessões visíveis antes da fila ligada: os contadores do topo e o título contam todas, não só as da fila. */
+let visiveis = [];
 let clockOffset = 0;
 let lastContactAt = null;
-let online = false;
+/** Desde quando o SSE não fala com o Mac (null com ele falando) e quando o painel tenta de novo: o palco sem conexão. */
+let semConexaoDesde = null;
+let proximaTentativaEm = null;
 let orbit = null;
 
 const serverNow = () => Date.now() + clockOffset;
@@ -57,36 +80,35 @@ function reloadIfOutdated(serverVersion) {
   return true;
 }
 
-wireClawd();
+esquecerPreferenciasAntigas();
+ligarClawd();
+// A marca: CB animado no menu (e no topo do celular) e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
+document.querySelectorAll('.brand-mark').forEach((marca) => { marca.innerHTML = cbSvg({ animado: true }); });
+$('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
-const picker = createStylePicker({
-  button: $('style-button'),
-  dialog: $('style-picker'),
-  options: $('picker-options'),
-  onChange: () => {
-    tiles.resetFaces();
-    render();
-    detail.onSnapshot(snapshot);
-  },
-});
 const launcher = createLauncher({ api });
 const settings = createSettingsDialog({ api });
+/** Palco sem sessão (#56): abertura, vazio (com Nova sessão) e sem conexão, com os loops. */
+const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
 const detail = createDetail({
   api,
   serverNow,
-  agentStyle: () => picker.current(),
   sessions: () => snapshot.sessions,
   features: () => snapshot.features ?? {},
   launcher,
-  // Marca na grade (e no mapa) a sessão aberta no painel lateral.
+  // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
+    // Fechando: a visão volta e o foco vai para a Sessão que estava aberta (a lista em que ele estava some).
+    const marcada = id == null ? TELAS[telaDaVisao(menu.atual())].raiz.querySelector('[data-selected]') : null;
+    marcarTrilho();
     tiles.select(id);
+    agora.marcar(id);
     orbit?.select(id);
+    arrumarDetalhe(id, marcada);
   },
 });
 const openSession = (id) => detail.open(id, snapshot.sessions.find((s) => s.id === id));
 const tiles = createTiles({
-  agentStyle: () => picker.current(),
   serverNow,
   onClick: (tile) => {
     // Quadrado de família fechada: o toque abre a família no lugar; o detalhe abre pelos quadrados de dentro.
@@ -94,21 +116,111 @@ const tiles = createTiles({
     else openSession(tile.id);
   },
 });
-const gridView = createGridView({ grid: ui.grid, ruler: ui.ruler, tiles, onChange: () => render() });
-const topbar = createTopbar({ api, onChange: () => render(), openDetail: (id, session) => detail.open(id, session), onLaunch: () => launcher.open() });
-$('settings-button').addEventListener('click', () => settings.open(snapshot.features));
+const gridView = createGridView({ grid: ui.grid, tiles, onChange: () => render() });
+/** Celular (#58): a família abre numa folha de baixo, com a Agora à vista em cima. */
+const familiaFolha = createFamiliaFolha({ onOpen: openSession });
+const agora = createAgora({
+  raiz: ui.agora, serverNow, aoAbrir: openSession, aoAbrirFamilia: (id) => familiaFolha.abrir(id, shown),
+});
+/** Visão escolhida no menu; vale por aparelho (a chave é a do antigo modo de ver: a Grade guardada vira Agora). */
+const VISAO_KEY = 'painel-claude-modo';
+/** Celular: a barra de baixo no lugar do menu, e o painel abre na Agora. */
+const celular = window.matchMedia(MIDIA_DO_CELULAR);
+/**
+ * Menu aberto ou fechado (o trilho só com os ícones): quem decide é o dono, pelo botão do alto do menu, e a escolha
+ * fica guardada no aparelho. Nem o Mapa, nem o detalhe aberto, nem a janela estreita mexem nele.
+ */
+const MENU_KEY = 'painel-claude-menu';
+let menuEscolhido = menuGuardado(readPref(MENU_KEY, null));
+const botaoDoMenu = $('menu-alternar');
+const menuAberto = () => !celular.matches && menuEscolhido === 'aberto';
+function marcarTrilho() {
+  const trilho = menuNoTrilho({ celular: celular.matches, menu: menuEscolhido });
+  document.body.toggleAttribute('data-trilho', trilho);
+  const rotulo = trilho ? 'Abrir o menu' : 'Fechar o menu';
+  botaoDoMenu.setAttribute('aria-expanded', String(!trilho));
+  botaoDoMenu.setAttribute('aria-label', rotulo);
+  botaoDoMenu.title = rotulo;
+}
+botaoDoMenu.addEventListener('click', () => {
+  menuEscolhido = menuEscolhido === 'aberto' ? 'fechado' : 'aberto';
+  writePref(MENU_KEY, menuEscolhido);
+  render();
+});
+/** Uma visão escolhida no menu ou na barra: os dois marcam a mesma, e ela fica guardada no aparelho. */
+function escolherVisao(visao) {
+  writePref(VISAO_KEY, visao);
+  menu.marcar(visao);
+  barra.marcar(visao);
+  render();
+}
+const menu = createMenu({
+  lista: $('menu-visoes'),
+  liquido: $('menu-liquido'),
+  inicial: visaoInicial({ guardada: readPref(VISAO_KEY, VISAO_INICIAL), celular: celular.matches }),
+  aoEscolher: escolherVisao,
+});
+const barra = createBarra({
+  raiz: $('barra'),
+  inicial: menu.atual(),
+  aoEscolher: escolherVisao,
+  aoNova: () => launcher.open(),
+  // Este aparelho: a mesma janela do ⚙ do menu (fora do Mac ela já abre como Este aparelho, #53).
+  aoAparelho: () => abrirAjustes(),
+});
+// A janela estreitou até virar celular: os Quadros não estão na barra, então a Agora entra (sem mudar a guardada).
+// Nos dois sentidos desenha de novo: a fila ligada no menu só filtra fora do celular.
+celular.addEventListener('change', () => {
+  const visao = celular.matches ? visaoNoCelular(menu.atual()) : menu.atual();
+  if (visao !== menu.atual()) {
+    menu.marcar(visao);
+    barra.marcar(visao);
+  }
+  render();
+});
+const topbar = createTopbar({ api, openDetail: openSession, onLaunch: () => launcher.open() });
+/**
+ * Filas do menu: Esperando você, Vigiadas e Agendadas filtram a visão aberta; Arquivadas abre a lista. A Fila ligada
+ * fica no endereço (?fila=vigiadas; o #sessao= segue abrindo o detalhe): recarregar mantém e o link pode ser guardado.
+ */
+const filas = createFilas({
+  lista: $('menu-filas'),
+  chip: $('topo-fila'),
+  inicial: filaDoEndereco(location.search),
+  aoMudar: (fila) => {
+    history.replaceState(null, '', location.pathname + enderecoComFila(location.search, fila) + location.hash);
+    render();
+  },
+  aoArquivadas: () => topbar.abrirArquivadas(),
+});
+/** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
+const comando = createComando({
+  api,
+  sessoes: () => snapshot.sessions,
+  features: () => snapshot.features ?? {},
+  visao: () => menu.atual(),
+  aoAbrirSessao: openSession,
+  aoIrPara: escolherVisao,
+  aoNovaSessao: (pai) => launcher.open(pai ? { parent: pai } : {}),
+});
+// No celular o menu (com o campo do ⌘K) sai; a lupa do topo abre o mesmo comando.
+$('topo-busca').addEventListener('click', () => comando.abrir());
 /** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
 const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */
 const pushSettings = createPushSettings({ api, root: $('settings-push') });
-$('settings-button').addEventListener('click', () => pushSettings.refresh());
 const pairSettings = createPairSettings({ api, root: $('settings-pair'), dialog: $('settings') });
-$('settings-button').addEventListener('click', () => pairSettings.refresh());
+/** Ajustes no Mac, Este aparelho fora dele: pelo ⚙ do menu ou pela barra de baixo do celular. */
+function abrirAjustes() {
+  settings.open(snapshot.features);
+  pushSettings.refresh();
+  pairSettings.refresh();
+}
+$('settings-button').addEventListener('click', abrirAjustes);
 
 function renderMap() {
   orbit ??= createOrbit({
     stage: ui.orbit,
-    avatar: Object.assign((seed) => agentSvg(picker.current(), seed), { key: () => picker.current() }),
     onOpenSession: (session) => openSession(session.id),
     pinned: () => gridView.pinned(),
   });
@@ -116,37 +228,135 @@ function renderMap() {
   orbit.select(detail.openId());
 }
 
-function render() {
-  shown = visibleSessions(snapshot.sessions, { showScheduled: topbar.showScheduled() });
-  const view = topbar.view();
-  const asking = !ui.tokenForm.hidden;
-  ui.grid.hidden = view === 'mapa' || asking;
-  ui.orbit.hidden = view !== 'mapa' || asking;
-  topbar.update(snapshot);
-  if (view === 'mapa') renderMap();
-  else {
-    orbit?.pause();
-    gridView.render(shown, { grouped: view === 'quadros' });
-    tiles.select(detail.openId());
+/** Famílias (#50): a família aberta em Linha, Árvore ou Lista; tocar numa etapa abre a Sessão dela. */
+const linhaFamilia = createLinhaFamilia({ raiz: $('familias'), serverNow, onOpen: openSession });
+
+function renderGrid() {
+  gridView.render(shown);
+  tiles.select(detail.openId());
+}
+
+/**
+ * Quadros e Agora com o detalhe aberto (#70, quadro Web-Detalhe): a lista compacta ao lado dele, ou só o detalhe
+ * abaixo de 1100 px. `lado` é o de lista-compacta.js#ladoDoDetalhe, guardado para desenhar de novo só quando muda.
+ */
+const listaCompacta = createListaCompacta({ raiz: ui.listaCompacta, aoAbrir: openSession });
+let lado = null;
+const ladoAgora = () => ladoDoDetalhe({
+  visao: menu.atual(), detalheAberto: detail.openId() != null, largura: window.innerWidth, menuAberto: menuAberto(),
+});
+/** O foco estava no que sumiu ao trocar a visão pela lista (ou o contrário, ou no detalhe que fechou). */
+function focoPerdido() {
+  const foco = document.activeElement;
+  if (!foco || foco === document.body) return false;
+  return foco.checkVisibility ? !foco.checkVisibility({ visibilityProperty: true }) : foco.offsetParent === null;
+}
+
+function arrumarDetalhe(id, marcada) {
+  if (ladoAgora() === lado) {
+    listaCompacta.marcar(id);
+    return;
   }
-  ui.empty.hidden = asking || shown.length > 0;
+  render();
+  // Abrir já põe o foco no detalhe (dialog.show); isto cobre a lista que some ao estreitar e o detalhe que fecha.
+  if (!focoPerdido()) return;
+  if (lado === 'cheio') $('detail-close').focus();
+  else if (!lado) marcada?.focus();
+}
+// A janela passou do ponto em que a lista cabe (com o trilho ou com o menu aberto) ou de 900 px (folha de baixo).
+[LARGURA_DA_LISTA, LARGURA_DA_LISTA + FOLGA_DO_MENU_ABERTO, 900].map((px) => `(min-width: ${px}px)`).forEach((midia) => {
+  window.matchMedia(midia).addEventListener('change', () => arrumarDetalhe(detail.openId(), null));
+});
+
+function renderAgora() {
+  agora.desenhar(shown);
+  agora.marcar(detail.openId());
+}
+
+/**
+ * As telas que desenham as visões: `raiz` é o elemento que aparece, `desenhar` põe as sessões nele e `sair`
+ * (opcional) roda quando outra tela entra. Para ligar uma visão nova: ponha a raiz no
+ * index.html, a entrada aqui com o mesmo nome e troque o `tela` da visão em navegacao.js.
+ */
+const TELAS = {
+  quadros: { raiz: ui.grid, desenhar: renderGrid },
+  agora: { raiz: ui.agora, desenhar: renderAgora },
+  mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
+  familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
+};
+
+function render() {
+  // No celular o menu (e as Filas) não aparece: nenhuma fila filtra o que se vê lá.
+  visiveis = visibleSessions(snapshot.sessions);
+  shown = naFila(visiveis, celular.matches ? null : filas.atual());
+  filas.atualizar(contarFilas(snapshot.sessions));
+  const visao = menu.atual();
+  const tela = TELAS[telaDaVisao(visao)];
+  const asking = !ui.tokenForm.hidden;
+  lado = ladoAgora();
+  document.body.dataset.visao = visao;
+  if (lado) document.body.dataset.detalheLado = lado;
+  else delete document.body.dataset.detalheLado;
+  marcarTrilho();
+  ui.titulo.textContent = VISOES.find((v) => v.id === visao).nome;
+  // Com o detalhe ao lado, a lista compacta (ou nada, abaixo de 1100 px) fica no lugar da visão; fechar o detalhe a traz de volta.
+  const raizAberta = lado ? null : tela.raiz;
+  new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== raizAberta; });
+  ui.listaCompacta.hidden = asking || lado !== 'lista';
+  topbar.update(snapshot);
+  barra.atualizar(snapshot.features);
+  Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
+  if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId());
+  else if (!lado) tela.desenhar();
+  familiaFolha.desenhar(shown);
+  renderPalco();
   renderCounters();
 }
 
-function renderCounters() {
-  const count = (predicate) => shown.filter(predicate).length;
-  const counts = {
-    waiting: count((s) => s.status === 'waiting'),
-    working: count((s) => s.status === 'working'),
-    unseen: count((s) => s.status === 'idle' && s.unseen),
-    idle: count((s) => s.status === 'idle' && !s.unseen),
+/**
+ * O que ocupa o palco quando não há sessão para mostrar (vazio.js). Vai no render (as Sessões mudaram) e no tick
+ * (o texto sem conexão conta os segundos até a próxima tentativa).
+ */
+function renderPalco() {
+  const contexto = {
+    agora: Date.now(),
+    jaConectou: lastContactAt !== null,
+    semConexaoDesde,
+    proximaTentativaEm,
+    podeAbrir: Boolean(snapshot.features?.launch),
   };
-  Object.entries(counts).forEach(([status, value]) => {
-    const node = $(`count-${status}`);
-    node.textContent = String(value);
-    node.parentElement.toggleAttribute('data-zero', value === 0);
+  const estado = estadoDoPalco({
+    ...contexto, pedindoToken: !ui.tokenForm.hidden, accessLogin, sessoes: shown.length,
   });
-  document.title = counts.waiting ? `(${counts.waiting}) Painel Claude` : 'Painel Claude';
+  // Fila ligada e vazia: o palco diz o que é a fila ("Ninguém espera você."), não "Nenhuma sessão aberta".
+  const daFila = estado === 'vazio' && !celular.matches ? vazioDaFila(filas.atual()) : null;
+  palco.mostrar(estado, estado ? daFila ?? textoDoPalco(estado, contexto) : undefined);
+}
+
+/**
+ * Contadores do topo: um por Situação (contadores.js), contados sobre as Sessões visíveis. Uma fila ligada no menu
+ * filtra a visão, não o pulso do topo: com "Vigiadas" ligada, quem espera você continua contado lá em cima.
+ */
+const counterNodes = new Map();
+function renderCounters() {
+  const contadores = contadoresDoTopo(visiveis);
+  contadores.forEach(({ situacao, n, rotulo, rotuloCurto, cor, corTexto, visivel }) => {
+    if (!counterNodes.has(situacao)) {
+      const item = document.createElement('li');
+      item.className = 'counter';
+      item.dataset.situacao = situacao;
+      pintarSituacao(item, { cor, corTexto });
+      item.append(document.createElement('b'), document.createElement('span'));
+      ui.contadores.append(item);
+      counterNodes.set(situacao, item);
+    }
+    const item = counterNodes.get(situacao);
+    item.hidden = !visivel;
+    item.toggleAttribute('data-zero', n === 0);
+    item.firstChild.textContent = String(n);
+    item.lastChild.textContent = celular.matches ? rotuloCurto : rotulo;
+  });
+  document.title = tituloDaPagina(contadores.find((c) => c.situacao === 'esperando').n);
 }
 
 /** A entrada no Access venceu: a faixa do topo pede para entrar de novo (recarregar leva ao login da Cloudflare). */
@@ -163,28 +373,41 @@ function renderOffline() {
     ui.offlineText.textContent = 'Sua entrada no Access venceu.';
     return;
   }
-  ui.offline.hidden = online || lastContactAt === null;
-  if (!ui.offline.hidden) {
-    ui.offlineText.textContent = `Mac sem resposta · último contato há ${elapsed(lastContactAt, Date.now())} · tentando de novo`;
-  }
+  // O Mac sem resposta não é mais faixa: o palco mostra o Clawd cinza dormindo (renderPalco).
+  ui.offline.hidden = true;
+}
+
+/** Estado da conexão para o rodapé do menu (navegacao.js#rodapeDoMenu). */
+let tokenRefused = false;
+function conexaoAgora() {
+  if (accessLogin) return 'access';
+  if (!ui.tokenForm.hidden) return tokenRefused ? 'token' : 'sem-token';
+  return ui.link.dataset.state;
+}
+
+function renderFooter() {
+  const { conexao, hora } = rodapeDoMenu({ conexao: conexaoAgora(), agora: serverNow() });
+  ui.clock.textContent = hora;
+  ui.conexao.textContent = conexao;
+  ui.link.title = `${conexao}, ${hora}`;
 }
 
 function tick() {
-  ui.clock.textContent = new Date(serverNow()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  renderUsage(ui.usage, snapshot.usage, serverNow());
-  shown.forEach((session) => {
-    const tile = tiles.get(session.id);
-    if (!tile) return;
-    tile.time.textContent = elapsed(session.since, serverNow());
-    if (session.stale) tile.detail.textContent = `sem sinal há ${elapsed(session.lastEventAt, serverNow())}`;
-  });
+  renderFooter();
+  renderUso(ui.uso, snapshot.usage, serverNow());
+  tiles.atualizarTempos();
+  agora.atualizarTempos();
+  linhaFamilia.atualizarTempos();
   renderOffline();
+  renderPalco();
 }
 
 function setOnline(value) {
-  online = value;
+  if (value) proximaTentativaEm = null;
+  semConexaoDesde = value ? null : (semConexaoDesde ?? Date.now());
   ui.link.dataset.state = value ? 'online' : 'offline';
   renderOffline();
+  renderFooter();
 }
 
 /** Link do widget do Mac (#sessao=<id>): abre o detalhe da sessão assim que ela estiver no snapshot. */
@@ -215,6 +438,7 @@ function onSnapshot(data) {
   render();
   tick();
   detail.onSnapshot(snapshot);
+  comando.atualizar();
   openFromHash();
 }
 
@@ -225,16 +449,21 @@ async function onStreamError(error) {
     return;
   }
   if (error.status === 401) {
+    tokenRefused = true;
     askToken('Token recusado pelo Mac. Confira e cole de novo.');
     return;
   }
   clearTimeout(retryTimer);
-  retryTimer = setTimeout(connect, retryMs + Math.random() * 500);
+  const espera = retryMs + Math.random() * 500;
+  proximaTentativaEm = Date.now() + espera;
+  retryTimer = setTimeout(connect, espera);
   retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
 }
 
 function connect() {
   ui.link.dataset.state = 'connecting';
+  proximaTentativaEm = null;
+  renderFooter();
   carga.start();
   clearTimeout(retryTimer);
   stream?.close();
@@ -255,29 +484,38 @@ ui.tokenForm.addEventListener('submit', (event) => {
   token = ui.tokenInput.value.trim();
   saveToken(token);
   ui.tokenForm.hidden = true;
+  tokenRefused = false;
   render();
   connect();
 });
 
-/** O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar. */
+/**
+ * O service worker só registra em HTTPS (ou localhost); em http:// o app abre normal, sem instalar.
+ * É um módulo (importa aviso.js e a tabela de aparência); navegador sem service worker em módulo segue como página.
+ */
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js').catch(() => { /* sem service worker: segue como página */ });
+  // Sem service worker o app segue como página, mas a falha fica no console (sem ela, os Avisos param calados).
+  navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch((error) => {
+    console.error('[painel] o service worker não registrou:', error);
+  });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão.
   navigator.serviceWorker.addEventListener('message', (event) => {
     if (event.data?.type === 'open-hash' && sessionFromHash(event.data.hash)) location.hash = event.data.hash;
   });
 }
 
-/** O painel lateral e o mapa começam abaixo da barra do topo, que muda de altura (quebra de linha no celular). */
+/**
+ * O painel lateral e o modal da Carga começam abaixo do topo de vidro. O topo fica preso a uma margem do alto e
+ * muda de altura (contadores quebram de linha), então a medida é onde ele termina na tela. Um observador só: o
+ * topo muda de tamanho (contadores) e a página muda de largura (a margem do alto muda com a tela).
+ */
 const topbarEl = document.querySelector('.topbar');
-new ResizeObserver(() => {
-  document.documentElement.style.setProperty('--topbar-h', `${topbarEl.offsetHeight}px`);
-}).observe(topbarEl);
-
-/** Cabem mais (ou menos) colunas: os quadros precisam de outra largura. */
-new ResizeObserver(() => {
-  if (topbar.view() === 'quadros' && gridView.needsResize()) render();
-}).observe(ui.ruler);
+const medirTopo = () => {
+  document.documentElement.style.setProperty('--topbar-h', `${Math.round(topbarEl.getBoundingClientRect().bottom)}px`);
+};
+const observaTopo = new ResizeObserver(medirTopo);
+observaTopo.observe(topbarEl);
+observaTopo.observe(document.documentElement);
 
 window.addEventListener('hashchange', openFromHash);
 setInterval(tick, TICK_MS);

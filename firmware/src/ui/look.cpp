@@ -6,26 +6,14 @@
 
 namespace painel::ui {
 
-using color::kError;
-using color::kUnseen;
-using color::kWaiting;
-using color::kWorking;
-
-namespace {
-/** Fundo de chip sem situação (parada, encerrada). */
-constexpr uint32_t kChipTint = 0x121318;
-}  // namespace
-
-bool inMotion(const Session& s) {
-  if (s.archived || s.stale) return false;
-  return s.status == "working" || s.status == "waiting" || s.status == "error" || (s.status == "idle" && s.unseen);
-}
+bool inMotion(const Session& s) { return !s.stale && emMovimento(s); }
 
 std::vector<const Session*> inMotionOf(const Snapshot& snap) {
   std::vector<const Session*> out;
   for (const Session& s : snap.sessions) {
     if (inMotion(s)) out.push_back(&s);
   }
+  ordenarPorUrgencia(out);
   return out;
 }
 
@@ -37,63 +25,34 @@ std::vector<const Session*> shownOf(const Snapshot& snap) {
   return out;
 }
 
+void countBySituation(const std::vector<const Session*>& moving, int out[kSituacoes]) {
+  for (int i = 0; i < kSituacoes; ++i) out[i] = 0;
+  for (const Session* s : moving) ++out[urgencia(situacaoDe(*s))];
+}
+
 std::string situationWord(const Session& s) {
   if (s.stale) return "sem sinal";
-  if (s.status == "idle" && s.unseen) return "terminou";
-  return statusWord(s.status);
+  return aparencia(situacaoDe(s)).nome;
 }
 
-std::string tileWordUpper(const Session& s) {
-  if (s.stale) return "SEM SINAL";
-  if (s.status == "idle") return s.unseen ? "TERMINOU · VER" : "PARADA";
-  return upper(tileWord(s));
+std::string tileWordShort(const Session& s) {
+  if (s.stale) return "Sem sinal";
+  return capitalized(tileWord(s));
 }
 
-clawd::Mood moodOf(const Session& s) {
-  if (s.stale) return clawd::Mood::Idle;
-  if (s.status == "working") return clawd::Mood::Working;
-  if (s.status == "waiting") return clawd::Mood::Waiting;
-  if (s.status == "error") return clawd::Mood::Error;
-  if (s.status == "idle") return s.unseen ? clawd::Mood::Unseen : clawd::Mood::Idle;
-  return clawd::Mood::Ended;
-}
-
-clawd::Look clawdLookOf(const Session& s, bool withAccessory) {
-  clawd::Look look;
-  look.mood = moodOf(s);
-  look.ground = statusColor(s);
-  look.sparkle = kUnseen;
-  if (withAccessory) {
-    look.accessory = accessoryOf(s);
-    look.accessoryColor = statusColor(s);
-  }
-  return look;
-}
-
-clawd::Look clawdLookOfAll(const std::vector<const Session*>& moving) {
-  if (moving.empty()) {
-    clawd::Look look;
-    look.mood = clawd::Mood::Idle;
-    look.ground = color::kIdle;
-    return look;
-  }
-  return clawdLookOf(*moving.front(), false);  // o servidor já manda na ordem de urgência
-}
+std::string tileWordUpper(const Session& s) { return upper(tileWordShort(s)); }
 
 uint32_t softColor(uint32_t c) {
-  if (c == kWaiting) return 0xff8a9b;
-  if (c == kWorking) return 0xffc86e;
-  if (c == kUnseen) return 0xa3bfff;
-  if (c == kError) return 0xe0a3ff;
+  for (const Aparencia& a : kAparencias) {
+    if (a.cor == c) return a.corTexto;
+  }
   return c;
 }
 
 uint32_t tintColor(uint32_t c) {
-  if (c == kWaiting) return 0x2a0c13;
-  if (c == kWorking) return 0x241a08;
-  if (c == kUnseen) return 0x0f1630;
-  if (c == kError) return 0x210d2a;
-  return kChipTint;
+  // 22% da cor sobre o céu: o mesmo jeito do vidro de quem espera você.
+  const lv_color_t mixed = lv_color_mix(hex(c), hex(color::kBg), 56);
+  return lv_color_to_u32(mixed) & 0xFFFFFF;
 }
 
 lv_obj_t* pill(lv_obj_t* parent, uint32_t bg) {

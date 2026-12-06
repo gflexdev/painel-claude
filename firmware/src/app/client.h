@@ -1,5 +1,5 @@
 // Cliente do servidor painel-claude: uma thread segura o SSE (/api/stream) e reconecta com backoff;
-// outra faz as chamadas avulsas (detalhe, decisão, "vista", vigiar, arquivar). A interface lê tudo por poll(), sem travar.
+// outra faz as chamadas avulsas (detalhe, decisão, "vista", vigiar, arquivar, Carga). A interface lê tudo por poll(), sem travar.
 #pragma once
 
 #include <atomic>
@@ -10,6 +10,7 @@
 #include <mutex>
 #include <string>
 
+#include "app/carga.h"
 #include "app/http.h"
 #include "app/model.h"
 
@@ -19,9 +20,10 @@ namespace painel {
 enum class Link { Connecting, Online, Offline, Unauthorized, Denied };
 
 struct ClientEvent {
-  enum class Type { Snapshot, Link, Detail, Decision, Seen, Watch, Archive } type = Type::Link;
+  enum class Type { Snapshot, Link, Detail, Decision, Seen, Watch, Archive, Carga } type = Type::Link;
   std::shared_ptr<Snapshot> snapshot;
   std::shared_ptr<Detail> detail;
+  std::shared_ptr<Carga> carga;  // Carga com status 200
   Link link = Link::Connecting;
   int status = 0;        // HTTP (0 = falha de rede)
   std::string id;        // sessão (Detail/Seen/Watch/Archive) ou pedido (Decision)
@@ -51,12 +53,14 @@ class Client {
   void postWatch(const std::string& sessionId, bool watch);
   /** Arquiva a sessão no painel (some das Telas, continua aberta no Mac): POST /api/sessions/:id/archive. */
   void postArchive(const std::string& sessionId);
+  /** Lê o resumo da Carga das Máquinas (GET /api/carga, só leitura). Um pedido pendente vale pelos repetidos. */
+  void requestCarga();
 
   const http::Endpoint& endpoint() const { return endpoint_; }
 
  private:
   struct Command {
-    enum class Kind { Detail, Decision, Seen, Watch, Archive } kind;
+    enum class Kind { Detail, Decision, Seen, Watch, Archive, Carga } kind;
     std::string id;
     std::string body;
     bool allow = false;  // Decision: permitir; Watch: ligar a vigia

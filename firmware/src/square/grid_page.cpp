@@ -9,19 +9,19 @@ namespace painel::square {
 namespace {
 
 constexpr int kGap = 8;
-constexpr int kBorder = 4;  // barra da cor da situação, do lado esquerdo, como nos tiles da web
-constexpr int kAreaW = kSize - 2 * kMargin;
-constexpr int kAreaH = kPageH - kMargin;
-constexpr int kBadge = 18;
+constexpr int kPad = 10;
+constexpr int kAreaW = kSize - 2 * kPad;
+constexpr int kAreaH = kPageH - kPad;
+constexpr int kRadius = 14;
 
 constexpr int tileW(int cols) { return (kAreaW - (cols - 1) * kGap) / cols; }
 constexpr int tileH(int rows) { return (kAreaH - (rows - 1) * kGap) / rows; }
 
 const GridSpec kSpecs[3] = {
-    // cols cap  w           h          unit clawdY  nome             y    palavra        y    meta  marca
-    {2, 4, tileW(2), tileH(2), 5, 18, &font_disp_18, 104, &font_mono_14, 132, 158, 8},
-    {3, 9, tileW(3), tileH(3), 3, 10, &font_disp_15, 60, &font_mono_12, 82, 102, 7},
-    {4, 24, tileW(4), tileH(4), 2, 6, &font_mono_12, 40, &font_mono_12, 56, -1, 6},
+    // cols cap  w          h          astro unit nome            palavra        meta  marca
+    {2, 4, tileW(2), tileH(2), 92, 3, &font_disp_18, &font_disp_15, true, 8},
+    {3, 9, tileW(3), tileH(3), 60, 2, &font_disp_15, &font_mono_12, false, 7},
+    {4, 24, tileW(4), tileH(4), 40, 1, &font_mono_12, &font_mono_12, false, 6},
 };
 
 int layoutFor(size_t count) {
@@ -36,18 +36,18 @@ void GridPage::create(lv_obj_t* page, OpenSession open) {
   open_ = std::move(open);
   for (int i = 0; i < 3; ++i) build(page, layouts_[i], kSpecs[i]);
 
+  // Sem sessão: o Clawd dorme e a tela diz "Tudo parado" (quadro Textos, Vazios: display e relógio).
   empty_ = passive(page);
   lv_obj_set_size(empty_, kSize, kPageH);
   lv_obj_set_flex_flow(empty_, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(empty_, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_row(empty_, 14, 0);
-  emptyClawd_.create(empty_, 6);
-  clawd::Look sleepy;
-  sleepy.mood = clawd::Mood::Idle;
-  sleepy.ground = color::kInkFaint;
-  emptyClawd_.setLook(sleepy);
-  label(empty_, &font_disp_24, color::kInk, "Nenhuma sessão aberta");
-  label(empty_, &font_mono_12, color::kInkDim, "as sessões do Claude Code aparecem aqui");
+  lv_obj_set_style_pad_row(empty_, 16, 0);
+  ClawdView::Estilo sono;
+  sono.unidade = 6;
+  emptyClawd_.create(empty_, sono);
+  emptyClawd_.setSituacao(Situacao::Parada);
+  label(empty_, &font_disp_24, color::kInk, "Tudo parado");
+  label(empty_, &font_mono_12, color::kInkFaint, "as sessões do Claude Code aparecem aqui");
   show(empty_, false);
 }
 
@@ -56,9 +56,9 @@ void GridPage::build(lv_obj_t* page, Layout& layout, const GridSpec& spec) {
   layout.area = box(page);
   lv_obj_remove_flag(layout.area, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_size(layout.area, kSize, kPageH);
-  lv_obj_set_style_pad_hor(layout.area, kMargin, 0);
-  lv_obj_set_style_pad_top(layout.area, kMargin / 2, 0);
-  lv_obj_set_style_pad_bottom(layout.area, kMargin, 0);
+  lv_obj_set_style_pad_hor(layout.area, kPad, 0);
+  lv_obj_set_style_pad_top(layout.area, kPad, 0);
+  lv_obj_set_style_pad_bottom(layout.area, kGap, 0);
   lv_obj_set_flex_flow(layout.area, LV_FLEX_FLOW_ROW_WRAP);
   lv_obj_set_style_pad_column(layout.area, kGap, 0);
   lv_obj_set_style_pad_row(layout.area, kGap, 0);
@@ -74,40 +74,33 @@ void GridPage::build(lv_obj_t* page, Layout& layout, const GridSpec& spec) {
     Tile& t = *tile;
     t.obj = box(layout.area);
     lv_obj_set_size(t.obj, spec.tileW, spec.tileH);
-    lv_obj_set_style_radius(t.obj, 10, 0);
-    lv_obj_set_style_bg_opa(t.obj, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(t.obj, hex(color::kTile), 0);
+    lv_obj_set_style_radius(t.obj, kRadius, 0);
+    pintarVidro(t.obj, vidroDe(Situacao::Parada));
     lv_obj_set_style_bg_color(t.obj, hex(color::kTileHi), LV_STATE_PRESSED);
-    lv_obj_set_style_border_side(t.obj, LV_BORDER_SIDE_LEFT, 0);
-    lv_obj_set_style_border_width(t.obj, kBorder, 0);
     lv_obj_set_style_outline_width(t.obj, 2, 0);
-    lv_obj_set_style_outline_pad(t.obj, -2, 0);
+    lv_obj_set_style_outline_pad(t.obj, 1, 0);
     lv_obj_set_style_outline_opa(t.obj, LV_OPA_TRANSP, 0);
+    lv_obj_set_flex_flow(t.obj, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(t.obj, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(t.obj, spec.cols == 4 ? 3 : 6, 0);
     lv_obj_set_user_data(t.obj, &t);
     lv_obj_add_event_cb(t.obj, onTile, LV_EVENT_CLICKED, this);
 
-    const int innerW = spec.tileW - kBorder - 12;
-    lv_obj_t* c = t.clawd.create(t.obj, spec.clawdUnit);
-    lv_obj_align(c, LV_ALIGN_TOP_MID, t.clawd.width() / 2 - t.clawd.bodyCenterX(), spec.clawdY);
+    const int innerW = spec.tileW - 16;
+    ClawdView::Estilo astro;
+    astro.unidade = spec.clawdUnit;
+    astro.diametro = spec.astro;
+    t.clawd.create(t.obj, astro);
     t.name = lineLabel(t.obj, spec.nameFont, color::kInk, innerW);
     t.word = lineLabel(t.obj, spec.wordFont, color::kInkDim, innerW);
     for (lv_obj_t* l : {t.name, t.word}) lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(t.name, LV_ALIGN_TOP_MID, 0, spec.nameY);
-    lv_obj_align(t.word, LV_ALIGN_TOP_MID, 0, spec.wordY);
-    lv_obj_set_style_text_letter_space(t.word, 1, 0);
-    if (spec.metaY >= 0) {
-      t.time = label(t.obj, &font_mono_12, color::kInkDim);
-      lv_obj_align(t.time, LV_ALIGN_TOP_LEFT, 8, spec.metaY);
-      t.ctx = label(t.obj, &font_mono_12, color::kInkFaint);
-      lv_obj_align(t.ctx, LV_ALIGN_TOP_RIGHT, -8, spec.metaY);
+    if (spec.meta) {
+      t.meta = lineLabel(t.obj, &font_mono_12, color::kInkFaint, innerW);
+      lv_obj_set_style_text_align(t.meta, LV_TEXT_ALIGN_CENTER, 0);
     }
-    t.badge = dot(t.obj, kBadge, color::kWaiting);
-    lv_obj_align(t.badge, LV_ALIGN_TOP_LEFT, 4, 4);
-    lv_obj_t* bang = label(t.badge, &font_mono_12, tone::kErrorInk, "!");
-    lv_obj_center(bang);
     t.mark = watchMark(t.obj, spec.markR, color::kTile);
-    lv_obj_align(t.mark, LV_ALIGN_TOP_RIGHT, -5, 5);
-    show(t.badge, false);
+    lv_obj_add_flag(t.mark, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_align(t.mark, LV_ALIGN_TOP_RIGHT, -7, 7);
     show(t.mark, false);
     show(t.obj, false);
     layout.tiles.push_back(std::move(tile));
@@ -122,24 +115,23 @@ void GridPage::onTile(lv_event_t* e) {
   if (t && !t->id.empty()) self->open_(t->id);
 }
 
-void GridPage::fill(Tile& t, const GridSpec& spec, const Session& s, int64_t now) {
-  const uint32_t c = statusColor(s);
+void GridPage::fill(Tile& t, const GridSpec&, const Session& s, int64_t now) {
+  const Situacao sit = situacaoDe(s);
   const bool moves = inMotion(s);
-  const bool waiting = s.status == "waiting" && !s.archived;
-  const uint32_t bg = waiting ? tintColor(c) : color::kTile;
-  lv_obj_set_style_bg_color(t.obj, hex(bg), 0);
-  lv_obj_set_style_border_color(t.obj, hex(c), 0);
+  const bool waiting = sit == Situacao::Esperando && !s.archived;
+  const Situacao pintada = situacaoPintada(s);  // sem sinal muda o vidro sem mudar a Situação
+  const Vidro vidro = vidroDe(pintada);
+  if (t.pintada != static_cast<int>(pintada) || t.id != s.id) pintarVidro(t.obj, vidro);
+  t.pintada = static_cast<int>(pintada);
   if (waiting != t.pulsing) pulseOutline(t.obj, color::kWaiting, waiting);
   t.pulsing = waiting;
-  t.clawd.setLook(clawdLookOf(s, spec.clawdUnit >= 3));
+  t.clawd.setSituacao(pintada, ClawdView::sementeDe(s.id));
   setText(t.name, s.name.empty() ? s.id.substr(0, 8) : oneLine(s.name));
   lv_obj_set_style_text_color(t.name, hex(moves ? color::kInk : color::kInkDim), 0);
-  setText(t.word, tileWordUpper(s));
-  lv_obj_set_style_text_color(t.word, hex(moves ? softColor(c) : color::kInkFaint), 0);
-  if (t.time) setText(t.time, elapsed(s.since, now));
-  if (t.ctx) setText(t.ctx, s.contextTokens > 0 ? tokens(s.contextTokens) : "");
-  show(t.badge, waiting);
-  setWatchMarkBg(t.mark, bg);
+  setText(t.word, tileWordShort(s));
+  lv_obj_set_style_text_color(t.word, hex(moves ? aparencia(sit).corTexto : color::kInkFaint), 0);
+  if (t.meta) setText(t.meta, s.contextTokens > 0 ? elapsed(s.since, now) + " · " + tokens(s.contextTokens) : elapsed(s.since, now));
+  setWatchMarkBg(t.mark, vidro.topo);
   show(t.mark, s.watched);
   t.id = s.id;
   show(t.obj, true);
@@ -149,6 +141,7 @@ void GridPage::clear(Tile& t) {
   if (t.pulsing) pulseOutline(t.obj, color::kWaiting, false);
   t.pulsing = false;
   t.id.clear();
+  t.pintada = -1;
   show(t.obj, false);
 }
 

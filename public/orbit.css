@@ -1,80 +1,126 @@
-/* Modo Mapa: projetos em volta do núcleo (o robô) e sessões em órbita, com zoom e arrasto. */
+/* Mapa (quadro Web-Mapa): o céu aberto com estrelas, o núcleo de partículas no centro, os projetos em volta e as
+   Sessões em órbita, com zoom e arrasto. Cores só dos tokens (tokens.css) e da aparência: cada círculo e cada linha
+   recebem --sit (e --sit-texto) do orbit-view.js, a partir de aparencia.js. */
 .orbit {
-  --t: var(--idle);
   position: relative;
   height: 70vh;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: radial-gradient(60% 55% at 50% 46%, #161922 0%, var(--bg) 70%);
+  border-radius: var(--cb-raio-xg);
+  background: var(--cb-mapa-ceu);
   overflow: hidden;
   cursor: grab;
   touch-action: none;
   user-select: none;
+  font-family: var(--cb-fonte-texto);
+  color: var(--cb-tinta);
 }
 .orbit[hidden] { display: none; }
 .orbit[data-dragging] { cursor: grabbing; }
 
+/* O céu: estrelas paradas atrás do mapa (não andam com o arrasto), cintilando só na opacidade. */
+.orbit-ceu { position: absolute; inset: 0; pointer-events: none; }
+.orbit-estrela {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--cb-mapa-poeira);
+  opacity: 0.25;
+  animation: orbit-cintila 3s ease-in-out infinite;
+}
+@keyframes orbit-cintila { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
 /* O mundo: tudo aqui dentro usa px do mapa, com o centro em (0, 0); zoom e arrasto são um transform só. */
 .orbit-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
 
-/* Anéis tracejados das órbitas */
-.orbit-rings { position: absolute; left: 0; top: 0; pointer-events: none; }
-.orbit-ring {
+/* Ilhas: uma por projeto, a elipse tracejada com uma névoa por dentro, na cor da Situação mais urgente dele.
+   O tamanho e o lugar vêm do orbit-view.js (ilhas.js); só o lugar desliza, junto com as Sessões. */
+.orbit-ilhas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.orbit-ilha {
+  --sit: var(--cb-encerrada);
   position: absolute;
   left: 0;
   top: 0;
-  translate: -50% -50%;
-  border: 1px dashed #22252e;
+  box-sizing: border-box;
+  border: 1px dashed color-mix(in srgb, var(--sit) 20%, transparent);
   border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--sit) 8%, transparent), transparent);
+  transition: transform 600ms var(--cb-ease-saida);
 }
 
-/* Linhas: a cor é a situação; quem espera você fica mais forte */
+/* Órbitas: duas elipses finas quase sumindo no céu, a de dentro contínua e a dos projetos pontilhada. */
+.orbit-orbitas ellipse { fill: none; stroke: var(--cb-mapa-orbita-fora); stroke-width: 1; stroke-dasharray: 2 6; }
+.orbit-orbitas ellipse:first-child { stroke: var(--cb-mapa-orbita-dentro); stroke-dasharray: none; }
+
+/* Fios: do núcleo ao projeto, poeira clara tracejada; do projeto à Sessão (e da Sessão às filhas), na cor da
+   Situação. Quem está rodando tem o fio mais forte e correndo. */
 .orbit-links { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .orbit-links path {
-  --l: var(--idle);
   fill: none;
-  stroke: var(--l);
-  stroke-width: 2;
-  stroke-opacity: 0.4;
+  stroke: var(--sit, var(--cb-tinta-apagada));
+  stroke-width: 1.2;
+  stroke-dasharray: 2 6;
   stroke-linecap: round;
+  stroke-opacity: 0.75;
 }
-.orbit-links path[data-tone='waiting'] { --l: var(--waiting); stroke-opacity: 0.75; }
-.orbit-links path[data-tone='error'] { --l: var(--error); stroke-opacity: 0.6; }
-.orbit-links path[data-tone='unseen'] { --l: var(--unseen); stroke-opacity: 0.55; }
-.orbit-links path[data-tone='working'] { --l: var(--working); stroke-opacity: 0.55; }
-.orbit-links path[data-tone='ended'] { --l: var(--ended); }
+.orbit-links path[data-depth='1'] { stroke: var(--cb-mapa-poeira); stroke-opacity: 0.35; stroke-dasharray: 3 7; }
+.orbit-links path[data-situacao='rodando']:not([data-depth='1']) {
+  stroke-width: 1.6;
+  stroke-dasharray: 4 10;
+  animation: orbit-fio 1.4s linear infinite;
+}
+.orbit-links path[data-situacao='encerrada'] { stroke-opacity: 0.4; }
+.orbit-links path[data-kind='subagente'] { stroke: var(--cb-erro); }
+@keyframes orbit-fio { to { stroke-dashoffset: -28; } }
 
-/* Núcleo: o robô do painel e o total */
+/* Núcleo: o canvas de partículas (uma nuvem discreta de grãos) sobre um brilho na cor da Sessão mais urgente,
+   respirando devagar. */
 .orbit-core {
-  --c: var(--working);
+  --sit: var(--cb-marca);
   position: absolute;
   left: 0;
   top: 0;
-  width: 116px;
-  height: 116px;
-  translate: -50% -50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 1px solid #343a4a;
-  border-radius: 50%;
-  background: var(--tile);
-  box-shadow: 0 0 60px color-mix(in srgb, var(--c) 18%, transparent);
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
-.orbit-core[data-tone='waiting'] { --c: var(--waiting); }
-.orbit-core-face { width: 40px; color: var(--c); }
-.orbit-core-face svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
-.orbit-core-face .eye { fill: var(--tile); }
-.orbit-core-count { font-size: 10px; color: var(--ink-dim); }
+.nucleo-brilho {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300px;
+  height: 300px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--cb-marca) 26%, transparent) 0%, color-mix(in srgb, var(--sit) 8%, transparent) 45%, transparent 70%);
+}
+.nucleo-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  animation: nucleo-respira 6s ease-in-out infinite;
+}
+@keyframes nucleo-respira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+.nucleo-legenda {
+  position: absolute;
+  left: 0;
+  top: 168px;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: var(--cb-letra);
+  color: var(--cb-tinta-suave);
+  text-shadow: 0 1px 8px var(--cb-ceu-fundo);
+}
 
-/* Círculos */
+/* Círculos: a Sessão é o astro (vidro, anel da Situação e o Clawd dentro), o nome e o que faz. */
 .orbit-orbs { position: absolute; left: 0; top: 0; }
 .orb {
-  --c: var(--ended);
+  --sit: var(--cb-encerrada);
+  --sit-texto: var(--cb-encerrada-texto);
+  /* O lugar no mapa vem do orbit-view.js em transform (left/top ficam no zero), para a mudança de lugar animar
+     só no compositor; o translate centra o astro nesse ponto. */
   position: absolute;
-  translate: -50% -35px;
+  left: 0;
+  top: 0;
+  translate: -50% -29px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -82,125 +128,187 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--cb-tinta);
   font: inherit;
   cursor: pointer;
-  transition: left 600ms var(--ease-out), top 600ms var(--ease-out);
+  transition: transform 600ms var(--cb-ease-saida);
 }
-.orb[data-tone='waiting'] { --c: var(--waiting); }
-.orb[data-tone='error'] { --c: var(--error); }
-.orb[data-tone='unseen'] { --c: var(--unseen); }
-.orb[data-tone='working'] { --c: var(--working); }
-.orb[data-tone='idle'] { --c: var(--idle); }
-.orb-disc {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 70px;
-  height: 70px;
-  border: 2px solid var(--c);
-  border-radius: 50%;
-  background: var(--tile);
+.orb-disc { position: relative; display: grid; place-items: center; }
+.orb-face { display: grid; place-items: center; }
+.orb-face .astro { --astro: 58px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.orb[data-depth='3'], .orb[data-depth='4'] { translate: -50% -23px; }
+.orb:is([data-depth='3'], [data-depth='4']) .orb-face .astro { --astro: 46px; }
+/* Sessão com filhas à vista: o astro cresce um pouco (a mãe da família). */
+.orb[data-mae] { translate: -50% -33px; }
+.orb[data-mae] .orb-face .astro { --astro: 66px; }
+/* No Mapa o Clawd fica parado na pose (a cara e a cor dizem a Situação; o anel é que se mexe), como no canvas:
+   40 Clawds animando com brilho derrubam o celular para 30 quadros por segundo. Passar o mouse e tocar continuam. */
+.orbit .clawd-estrelas:not(.ce-toque),
+.orbit .clawd-estrelas:not(.ce-toque) * { animation: none; }
+.orb-label { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; text-align: center; line-height: 1.3; }
+.orb-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 var(--cb-letra) / 1.3 var(--cb-fonte-texto);
+  color: var(--cb-tinta);
+  text-shadow: 0 1px 8px var(--cb-ceu-fundo);
 }
-.orb[data-depth='3'] .orb-disc, .orb[data-depth='4'] .orb-disc { width: 56px; height: 56px; }
-.orb[data-depth='3'], .orb[data-depth='4'] { translate: -50% -28px; }
-.orb[data-tone='waiting'] .orb-disc { animation: orb-alarm 1.4s ease-in-out infinite; }
-@keyframes orb-alarm {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--waiting) 50%, transparent); }
-  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--waiting) 0%, transparent), 0 0 30px color-mix(in srgb, var(--waiting) 45%, transparent); }
-}
-.orb-face { width: 36px; color: var(--c); display: grid; place-items: center; }
-.orb-face svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; overflow: visible; }
-.orb-face .eye { fill: var(--tile); }
-.orb-face .acc { color: var(--ink-dim); }
-.orb[data-tone='working'] .orb-face svg { animation: bob 0.9s steps(2) infinite; }
-.orb-label { display: flex; flex-direction: column; align-items: center; width: 150px; text-align: center; font-size: 11px; line-height: 1.3; }
-.orb-name { max-width: 100%; font: 700 12px/1.25 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.orb-sub { color: var(--c); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 10px; }
-.orb-badge[hidden] { display: none; }
-.orb:hover .orb-disc { background: var(--tile-hi); }
+.orb-sub { display: block; font-size: var(--cb-letra-p); color: var(--sit-texto); }
+.orb:hover .astro { border-color: rgba(233, 230, 255, 0.32); }
 .orb:focus-visible { outline: none; }
-.orb:focus-visible .orb-disc { outline: 2px solid var(--unseen); outline-offset: 4px; }
-.orb[data-selected] .orb-disc { outline: 2px solid var(--ink); outline-offset: 4px; }
+.orb:focus-visible .orb-disc { outline: 2px solid var(--cb-link); outline-offset: 6px; border-radius: 50%; }
+.orb[data-selected] .orb-disc { outline: 2px solid var(--cb-tinta); outline-offset: 6px; border-radius: 50%; }
 
-/* Projeto: pílula com o nome e o resumo, sem personagem */
-.orb[data-kind='project'] { translate: -50% -50%; z-index: 2; }
-.orb[data-kind='project'] .orb-disc {
-  width: auto;
-  min-width: 132px;
-  height: 52px;
-  padding: 0 16px;
-  border-width: 1px;
-  border-color: color-mix(in srgb, var(--c) 55%, var(--line));
-  border-radius: 26px;
-  background: #12141a;
-  animation: none;
+/* Subagente (só no nível Subagentes): um losango de vidro na cor dos Subagentes da Linha da família. */
+.orb[data-kind='subagente'] { --sit: var(--cb-erro); --sit-texto: var(--cb-erro-texto); translate: -50% -11px; }
+.orb[data-kind='subagente'] .orb-face {
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--sit);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sit) 18%, transparent);
+  rotate: 45deg;
 }
-.orb[data-kind='project'][data-tone='waiting'] .orb-disc { border-color: #4a2630; }
-.orb[data-kind='project'] .orb-face { display: none; }
-.orb[data-kind='project'] .orb-label { position: absolute; top: 50%; translate: 0 -50%; width: 124px; pointer-events: none; }
-.orb[data-kind='project'] .orb-name { font: 600 12px/1.25 var(--font-mono); }
-.orb[data-kind='project'] .orb-sub { font-weight: 400; text-transform: none; letter-spacing: 0; }
-.orb[data-kind='project'] .orb-badge {
-  position: absolute;
-  right: -6px;
-  top: -6px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: var(--line);
-  color: var(--ink-dim);
-  font: 700 11px/20px var(--font-mono);
-  text-align: center;
-}
-.orb[data-kind='project'][data-pinned] .orb-disc { border-color: var(--working); }
-.orb[data-kind='project'][data-pinned] .orb-badge { background: var(--working); color: #1a1205; }
+.orb[data-kind='subagente'] .orb-label { width: 130px; }
+.orb[data-kind='subagente'] .orb-name { font-weight: 500; font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
 
-/* Controles embaixo à esquerda e a dica à direita */
+/* Projeto: pílula de vidro pequena que abraça o nome e o resumo das Situações (na cor da mais urgente), sem Clawd. */
+.orb[data-kind='project'] {
+  translate: -50% -50%;
+  z-index: 2;
+  gap: 0;
+  padding: var(--cb-esp-2) 14px;
+  border: 1px solid var(--cb-mapa-pilula-borda);
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-mapa-pilula-fundo);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 600ms var(--cb-ease-saida), border-color var(--cb-rapido), background-color var(--cb-rapido);
+}
+.orb[data-kind='project'] .orb-disc { display: none; }
+.orb[data-kind='project'] .orb-label { width: auto; max-width: 240px; gap: 2px; white-space: nowrap; }
+.orb[data-kind='project'] .orb-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.orb[data-kind='project'] .orb-name { font: 600 var(--cb-letra-m) / 1.3 var(--cb-fonte-texto); color: var(--cb-tinta-forte); text-shadow: none; }
+/* Fixado nos quadros: a borda âmbar diz que ele vem primeiro, do alto. */
+.orb[data-kind='project'][data-pinned] { border-color: color-mix(in srgb, var(--cb-rodando) 55%, transparent); }
+.orb[data-kind='project']:hover { border-color: var(--cb-linha-forte); background-color: var(--cb-ceu); }
+.orb[data-kind='project']:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 3px; }
+
+/* Controles: barra de vidro embaixo, no meio. */
 .orbit-tools {
   position: absolute;
-  left: 16px;
-  bottom: 16px;
+  left: 50%;
+  bottom: var(--cb-esp-6);
+  translate: -50% 0;
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 8px 10px;
+  gap: var(--cb-esp-1);
+  width: max-content;
   max-width: calc(100% - 32px);
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #15171c;
+  padding: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-mapa-barra-fundo);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   cursor: default;
 }
-.orbit-tools-label { font-size: 11px; color: var(--ink-dim); }
-.orbit-levels { display: flex; gap: 4px; }
+.orbit-tools-label { padding: 0 var(--cb-esp-2) 0 10px; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+.orbit-tools-sep { width: 1px; height: 24px; margin: 0 6px; background: var(--cb-linha-forte); }
+.orbit-levels { display: flex; gap: var(--cb-esp-1); }
 .orbit-btn {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--tile-hi);
-  color: var(--ink);
-  font: 12px var(--font-mono);
+  min-width: 40px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--cb-raio-botao-mapa);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
   cursor: pointer;
+  transition: background-color var(--cb-rapido), color var(--cb-rapido);
 }
-.orbit-btn.square { width: 32px; padding: 0; font-size: 16px; }
-.orbit-levels .orbit-btn { background: transparent; color: var(--ink-dim); }
-.orbit-levels .orbit-btn[aria-pressed='true'] { border-color: transparent; background: var(--line); color: var(--ink); }
-.orbit-btn:hover { border-color: var(--ink-faint); }
-.orbit-btn:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
-.orbit-hint { position: absolute; right: 20px; bottom: 22px; margin: 0; font-size: 11px; color: var(--ink-faint); pointer-events: none; }
+.orbit-btn:hover { background: rgba(233, 230, 255, 0.08); color: var(--cb-tinta-forte); }
+.orbit-btn:active { background: rgba(233, 230, 255, 0.14); }
+.orbit-levels .orbit-btn[aria-pressed='true'] { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
+.orbit-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 3px; }
 
-@media (max-width: 900px) { .orbit-hint { display: none; } }
-@media (max-width: 520px) {
-  .orbit { border-radius: 16px; }
-  .orbit-tools { left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 6px 8px; }
-  .orbit-tools-label { display: none; }
+/* Cartão de pedido ao lado da Sessão que espera você: vidro coral, o nome, o que ela quer e Negar / Permitir.
+   Fica em px da tela (o orbit-view.js põe o lugar em transform), por cima do mundo e embaixo da barra. */
+.mapa-pedido {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-2);
+  width: 250px;
+  padding: 14px var(--cb-esp-4);
+  box-sizing: border-box;
+  border: 1px solid var(--cb-mapa-pedido-borda);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-mapa-pedido-fundo);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  cursor: default;
 }
-/* Sem animação para quem pediu menos movimento: quem espera você fica com o anel aceso, parado. */
+.mapa-pedido[hidden] { display: none; }
+.mapa-pedido-titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 var(--cb-letra-nome) / 1.3 var(--cb-fonte-texto);
+  color: var(--cb-tinta-forte);
+}
+.mapa-pedido-texto {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  font-size: var(--cb-letra);
+  line-height: 1.4;
+  color: var(--cb-mapa-pedido-texto);
+  overflow-wrap: anywhere;
+}
+.mapa-pedido-acoes { display: flex; gap: var(--cb-esp-2); }
+.mapa-pedido-acoes button {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border-radius: 10px;
+  font: 600 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
+  cursor: pointer;
+  transition: background-color var(--cb-rapido), filter var(--cb-rapido);
+}
+.mapa-pedido-negar { border: 1.5px solid var(--cb-mapa-negar-borda); background: transparent; color: var(--cb-esperando-texto); }
+.mapa-pedido-negar:hover { background: color-mix(in srgb, var(--cb-esperando) 14%, transparent); }
+.mapa-pedido-permitir { border: 0; background: var(--cb-parada); color: var(--cb-mapa-permitir-tinta); }
+.mapa-pedido-permitir:hover { filter: brightness(1.08); }
+.mapa-pedido-acoes button:active { filter: brightness(0.92); }
+.mapa-pedido-acoes button:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.mapa-pedido-acoes button:disabled { opacity: 0.5; cursor: default; filter: none; }
+.mapa-pedido-aviso { margin: 0; font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
+.mapa-pedido-aviso:empty { display: none; }
+
+@media (max-width: 520px) {
+  .orbit { border-radius: var(--cb-raio-g); }
+  .orbit-tools { bottom: var(--cb-esp-2); max-width: calc(100% - 16px); padding: var(--cb-esp-1); }
+  .orbit-tools-label, .orbit-tools-sep { display: none; }
+  .orbit-btn { min-width: 36px; height: 36px; padding: 0 10px; font-size: var(--cb-letra); }
+  .mapa-pedido { width: 220px; }
+}
+/* Movimento reduzido: o núcleo fica num quadro parado (nucleo-view.js), sem respirar; os fios não correm e as
+   estrelas não cintilam. */
 @media (prefers-reduced-motion: reduce) {
-  .orb { transition: none; }
-  .orb[data-tone='waiting'] .orb-disc { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--waiting) 35%, transparent); }
+  .orb, .orbit-ilha { transition: none; }
+  .nucleo-canvas, .orbit-links path, .orbit-estrela { animation: none !important; }
 }

@@ -55,6 +55,35 @@ module Tela {
         return (v * dc.getWidth() / BASE).toNumber();
     }
 
+    // Medida do canvas do Clawdboard (Relogio.dc.html, desenhado já em 390 px) na tela do relógio.
+    function d(dc as Graphics.Dc, v as Number or Float) as Number {
+        return (v * dc.getWidth() / CANVAS).toNumber();
+    }
+    const CANVAS = 390;
+
+    // O anel da Situação em volta de um astro de raio `r` (anel de aparencia.js): halo que pulsa (esperando),
+    // arco que gira (rodando), tracejado (terminou), cheio (erro, parada) ou nenhum (encerrada).
+    function anel(dc as Graphics.Dc, x as Number, y as Number, r as Number, situacao as Number, ms as Number) as Void {
+        var cor = Situacao.cor(situacao);
+        var esp = 3;
+        var diametro = (r + esp) * 2;
+        if (situacao == Situacao.ESPERANDO) {
+            // O halo da web sai do astro e some; aqui, uma borda de fora que pulsa.
+            arco(dc, x, y, diametro + 6, 3, 0, 360, Cores.misturar(cor, Cores.PRETO, pulso(ms, 40) / 2), false);
+            arco(dc, x, y, diametro, esp, 0, 360, cor, false);
+        } else if (situacao == Situacao.RODANDO) {
+            var de = Clawd.fase(ms, 2400, 0) * 360 / 1000;
+            arco(dc, x, y, diametro, esp, 0, 360, Cores.TRILHA, false);
+            arco(dc, x, y, diametro, esp, de, de + 108, cor, false);
+        } else if (situacao == Situacao.TERMINOU) {
+            for (var i = 0; i < 8; i++) {
+                arco(dc, x, y, diametro, esp, i * 45, i * 45 + 22, cor, false);
+            }
+        } else if (situacao != Situacao.ENCERRADA) {
+            arco(dc, x, y, diametro, esp, 0, 360, cor, false);
+        }
+    }
+
     function texto(dc as Graphics.Dc, x as Number, y as Number, qual as Number, cor as Number, t as String,
             justificar as Number) as Void {
         dc.setColor(cor, Graphics.COLOR_TRANSPARENT);

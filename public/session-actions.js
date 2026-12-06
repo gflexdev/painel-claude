@@ -1,6 +1,8 @@
 // Abrir sessão nova (janela "Nova sessão") e a linha de ações do detalhe: vigiar, + sessão filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
+import { FEITO, rotaDaSessao } from './acoes.js';
 import { el } from './format.js';
+import { VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaSessao } from './nova-sessao.js';
 
 const $ = (id) => document.getElementById(id);
 const CONFIRM_MS = 4000;
@@ -32,14 +34,15 @@ function confirmable(button, label, confirmLabel, action) {
 }
 
 /**
- * Janela "Nova sessão": projeto, nome, pedido e "vigiar". Com `parent`, abre como filha na pasta da mãe. A vigia
- * liga quando o painel acha o id da sessão nova (alguns segundos depois).
+ * Janela "Nova sessão": pasta, pedido, nome e Vigiar (ligado de partida, #53). Com `parent`, abre como filha na
+ * pasta da mãe. A vigia liga quando o painel acha o id da sessão nova (alguns segundos depois).
  */
 export function createLauncher({ api }) {
   const dialog = $('launch');
   const form = $('launch-form');
   const project = $('launch-project');
   const projectRow = $('launch-project-row');
+  const projectHint = $('launch-project-ajuda');
   const name = $('launch-name');
   const prompt = $('launch-prompt');
   const watch = $('launch-watch');
@@ -49,14 +52,17 @@ export function createLauncher({ api }) {
   let busy = false;
 
   const sync = () => { submit.disabled = busy || !prompt.value.trim() || (!parent && !project.value); };
+  // A ajuda debaixo da pasta segue a opção escolhida (o leitor de tela a lê por aria-describedby).
+  const showPath = () => { projectHint.textContent = project.selectedOptions[0]?.dataset.ajuda ?? ''; };
 
   async function open(options = {}) {
     parent = options.parent ?? null;
     $('launch-title').textContent = parent ? 'Nova sessão filha' : 'Nova sessão';
     $('launch-sub').textContent = parent
       ? `Abre em segundo plano na pasta de "${parent.name}" e fica ligada a ela no painel.`
-      : 'Abre em segundo plano no Mac. Você acompanha e conversa por aqui.';
+      : 'Abre em segundo plano no Mac. Ela aparece nos quadros assim que começar.';
     projectRow.hidden = Boolean(parent);
+    watch.checked = VIGIAR_DE_PARTIDA;
     feedback.textContent = '';
     if (!dialog.open) dialog.showModal();
     sync();
@@ -67,11 +73,14 @@ export function createLauncher({ api }) {
     try {
       const { projects, canLaunch } = await api.get('/api/projects');
       project.replaceChildren(...projects.map((p) => {
-        const option = el('option', '', p.name);
-        option.value = p.path;
-        option.title = p.path;
+        const { texto, valor, ajuda } = opcaoDaPasta(p);
+        const option = el('option', '', texto);
+        option.value = valor;
+        option.title = ajuda;
+        option.dataset.ajuda = ajuda;
         return option;
       }));
+      showPath();
       if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
       else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão no Mac primeiro.';
     } catch (error) {
@@ -88,15 +97,16 @@ export function createLauncher({ api }) {
     feedback.textContent = 'abrindo a sessão…';
     sync();
     try {
-      await api.post('/api/sessions', {
+      await api.post('/api/sessions', pedidoDaNovaSessao({
         prompt: prompt.value,
-        name: name.value,
-        ...(parent ? { parentId: parent.id } : { cwd: project.value }),
-        ...(watch.checked && { vigiar: true }),
-      });
+        nome: name.value,
+        pasta: project.value,
+        pai: parent?.id ?? null,
+        vigiar: watch.checked,
+      }));
       prompt.value = '';
       name.value = '';
-      watch.checked = false;
+      watch.checked = VIGIAR_DE_PARTIDA;
       feedback.textContent = '';
       dialog.close();
     } catch (error) {
@@ -106,6 +116,8 @@ export function createLauncher({ api }) {
     sync();
   });
   [prompt, project].forEach((node) => node.addEventListener('input', sync));
+  project.addEventListener('change', showPath);
+  $('launch-cancel').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
 
   return { open };
@@ -121,14 +133,14 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   const note = $('act-note');
   let current = null;
 
-  const run = async (path, done) => {
+  const run = async (acao) => {
     const id = sessionId();
     if (!id) return;
     note.textContent = 'enviando…';
     try {
-      await api.post(`/api/sessions/${encodeURIComponent(id)}/${path}`);
-      note.textContent = done;
-      onDone(path);
+      await api.post(rotaDaSessao(id, acao));
+      note.textContent = FEITO[acao];
+      onDone(acao);
     } catch (error) {
       note.textContent = `Não deu: ${error.message}`;
     }
@@ -136,17 +148,15 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
 
   watch.addEventListener('click', () => {
     if (!current) return;
-    if (current.watched) run('unwatch', '✓ Não é mais vigiada: esta sessão não manda Aviso.');
-    else run('watch', '✓ Vigiada: chega um Aviso quando ela terminar, der erro ou esperar você.');
+    run(current.watched ? 'unwatch' : 'watch');
   });
   child.addEventListener('click', () => { if (current) launcher.open({ parent: current }); });
   archive.addEventListener('click', () => {
     if (!current) return;
-    if (current.archived) run('unarchive', '✓ Desarquivada: volta aos quadros e ao mapa.');
-    else run('archive', '✓ Arquivada no painel (o app do Claude não muda). Some dos quadros e do mapa; volta se pedir algo a você.');
+    run(current.archived ? 'unarchive' : 'archive');
   });
-  const disarmClose = confirmable(close, 'fechar sessão', 'toque de novo para fechar', () => run('close', '✓ Sessão fechada (claude stop).'));
-  const disarmRemove = confirmable(remove, 'apagar sessão', 'toque de novo para apagar (e o worktree)', () => run('remove', '✓ Sessão e worktree apagados (claude rm).'));
+  const disarmClose = confirmable(close, 'Fechar sessão', 'Toque de novo para fechar', () => run('close'));
+  const disarmRemove = confirmable(remove, 'Apagar sessão', 'Toque de novo para apagar (e o worktree)', () => run('remove'));
 
   return {
     /** `data` é o item do snapshot ou o detalhe da sessão. */
@@ -162,8 +172,10 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       const local = !current.machine;
       const alive = current.status !== 'ended';
       watch.hidden = !alive;
-      watch.textContent = current.watched ? 'parar de vigiar' : 'vigiar';
+      // Quadro Web-Detalhe: "◉ Vigiada" apertado; tocar de novo para de vigiar.
+      watch.textContent = current.watched ? '◉ Vigiada' : 'Vigiar';
       watch.setAttribute('aria-pressed', String(current.watched));
+      watch.setAttribute('aria-label', current.watched ? 'Sessão vigiada. Parar de vigiar' : 'Vigiar esta sessão');
       watch.title = current.watched
         ? 'Para de mandar Aviso desta sessão'
         : 'Manda um Aviso quando a sessão terminar, der erro ou esperar você';
@@ -171,7 +183,8 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       close.hidden = !(flags.closeRemove && current.background && alive);
       remove.hidden = !(flags.closeRemove && current.background);
       remove.title = 'Apaga a sessão e o worktree dela (claude rm)';
-      archive.textContent = current.archived ? 'desarquivar' : 'arquivar no painel';
+      archive.textContent = current.archived ? 'Desarquivar' : 'Arquivar';
+      archive.title = current.archived ? 'Volta aos quadros e ao mapa' : 'Tira dos quadros e do mapa (o app do Claude não muda)';
     },
     reset() {
       current = null;

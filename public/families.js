@@ -60,14 +60,3 @@ export function groupFamilies(sessions) {
   });
   return items;
 }
-
-/** Resumo do cabeçalho da família: quantas sessões e quem precisa de você. */
-export function familySummary(members) {
-  const waiting = members.filter((m) => m.session.status === 'waiting');
-  return {
-    total: members.length,
-    waiting: waiting.length,
-    firstWaiting: waiting[0]?.session ?? null,
-    subagents: members.reduce((sum, m) => sum + (m.session.subagentCount ?? 0), 0),
-  };
-}

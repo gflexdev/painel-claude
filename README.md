@@ -1,83 +1,92 @@
-# Painel Claude
+# Clawdboard
 
 Um painel que mostra, em tempo real, todas as sessões do Claude Code abertas no seu Mac e deixa você agir nelas de
-longe: do celular, do tablet, de outra aba do navegador ou de um widget na mesa do Mac.
+longe: do celular, do tablet, de outra aba do navegador, de um widget na mesa do Mac, de um display de bancada ou
+do relógio.
 
-Você vê quem está **rodando**, quem está **esperando você**, quem **terminou** e quem está **parado**. Quando o
+Você vê quem está **rodando**, quem está **esperando você**, quem **terminou** e quem está **parada**. Quando o
 Claude pede uma permissão, faz uma pergunta ou quer aprovar um plano, dá para responder pelo painel sem voltar ao
 computador.
 
+> Projeto independente, sem ligação com a Anthropic. O nome do repositório, do serviço e da pasta de dados ainda é
+> `painel-claude`.
+
 <p align="center">
-  <img src="docs/imagens/painel.png" alt="Painel no computador: sessões esperando você, rodando e terminadas, com a barra de uso do plano no topo" width="100%">
+  <img src="docs/imagens/painel.png" alt="Quadros por projeto: cada Sessão com o Clawd na cor da Situação, o menu de vidro à esquerda com as visões, as Filas e o uso do plano" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/imagens/painel-lateral.png" alt="Quadros por projeto com o detalhe da sessão aberto no painel lateral, com o pedido de permissão e o campo de mensagem" width="100%">
+  <img src="docs/imagens/painel-lateral.png" alt="Detalhe da Sessão aberto ao lado da lista compacta, com o pedido de permissão e os botões Negar e Permitir" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/imagens/painel-mapa.png" alt="Modo mapa: projetos em volta do núcleo e sessões em órbita" width="100%">
+  <img src="docs/imagens/painel-mapa.png" alt="Mapa: os projetos em ilhas em volta do núcleo de partículas, com o cartão de pedido de uma Sessão" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/imagens/painel-familia-aberta.png" alt="Painel com uma família aberta: a sessão principal ligada às sessões que ela abriu" width="100%">
+  <img src="docs/imagens/painel-familia.png" alt="Linha da família: o pedido inicial, a Sessão principal, as filhas, o Subagente e a decisão que espera você, ligados por fios" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/imagens/painel-agora.png" alt="Visão Agora: as Sessões numa lista só, por urgência" width="100%">
 </p>
 
 <table>
   <tr>
+    <td align="center"><img src="docs/imagens/celular-agora.png" alt="Agora no celular, com os contadores, o uso do plano e a barra de baixo" width="240"><br><sub>Agora no celular</sub></td>
     <td align="center"><img src="docs/imagens/celular-permissao.png" alt="Pedido de permissão aberto no celular, com os botões Negar e Permitir" width="240"><br><sub>Aprovar um comando pelo celular</sub></td>
-    <td align="center"><img src="docs/imagens/celular-pergunta.png" alt="Pergunta do Claude com as opções como botões" width="240"><br><sub>Responder uma pergunta do Claude</sub></td>
-    <td align="center"><img src="docs/imagens/celular-familia-aberta.png" alt="Família aberta no celular: a sessão principal e as filhas em lista recuada" width="240"><br><sub>Família aberta no lugar</sub></td>
+    <td align="center"><img src="docs/imagens/celular-pergunta.png" alt="Pergunta do Claude com as opções e o campo de resposta livre" width="240"><br><sub>Responder uma pergunta do Claude</sub></td>
   </tr>
 </table>
 
-> **Versão 0.4.1:** quadros por projeto, painel lateral, modo mapa, Ajustes para conversar com as sessões e um celular mais prático. Funciona só no **macOS** por
+> **Versão 0.5.0:** visual novo em todas as Telas (Clawdboard), com o Clawd na cor da Situação, as visões Agora, Mapa
+> em ilhas e Linha da família, as Filas, o comando ⌘K e a Carga das Máquinas. Funciona só no **macOS** por
 > enquanto (veja [Futuro](#futuro)). Baixe a última versão em [Releases](https://github.com/gflexdev/painel-claude/releases/latest).
 
 ## O que dá para fazer
 
 **Monitorar**
 
-- Ver todas as sessões de três jeitos, à sua escolha em cada aparelho:
-  - **Quadros:** um quadro por projeto, com quantas sessões há e quantas esperam, rodam ou terminaram. O quadro
-    fica com a borda avermelhada quando algo lá dentro espera você. Dá para recolher e para fixar no começo.
-  - **Grade:** todas as sessões numa grade só, como antes.
-  - **Mapa:** os projetos em volta do robô do painel e as sessões em órbita em volta do projeto.
-- Cada sessão tem um personagem. O corpo é da sessão, um detalhe tem a cor do projeto e a cor do tile é a
-  situação.
-- A ordem é por urgência: primeiro quem espera você, depois erro, depois "terminou · ver", depois rodando e,
-  por último, parada.
+- Ver as sessões de quatro jeitos, pelo menu à esquerda (cada aparelho lembra o seu):
+  - **Quadros:** um quadro por projeto, com quantas esperam, rodam ou pararam. O quadro fica com a borda
+    avermelhada quando algo lá dentro espera você. Dá para recolher e para fixar no começo.
+  - **Agora:** todas as sessões numa lista só, por urgência, com a frase do que cada uma faz.
+  - **Mapa:** os projetos em ilhas em volta do núcleo, com as sessões e os subagentes de cada um.
+  - **Famílias:** a Linha da família, do seu pedido inicial até as filhas, os subagentes e o que espera você.
+- **O Clawd:** toda sessão tem o mesmo personagem, pintado na cor da Situação e com a pose dela (acena quando
+  espera você, anda quando roda, comemora quando terminou, dorme quando parou).
+- A ordem é por urgência: primeiro quem espera você, depois erro, depois "terminou", depois rodando e, por último,
+  parada.
+- **Filas** no menu: Esperando você, Vigiadas e Agendadas filtram as visões (o filtro vai para o endereço, como
+  `?fila=vigiadas`); Arquivadas lista as sessões arquivadas no painel.
 - Saber o que cada uma está fazendo agora: lendo, editando, rodando comando, na web, delegando, planejando,
   perguntando ou pensando.
-- Ver os contadores no topo: quantas esperam você, quantas terminaram e você ainda não viu, quantas estão rodando.
-- **Subagentes:** quando uma sessão chama ajudantes (a ferramenta Agent), o quadrado ganha um losango ◇ por
-  subagente, com o tipo e o que está fazendo. Se o pedido de permissão vier de um subagente, o painel diz qual.
-- **Famílias:** uma sessão que abriu outras no app do Claude vira um quadrado com cartas atrás e uma barrinha
-  colorida por sessão de dentro. Um selo vermelho avisa quando alguém de dentro espera você. Tocar no quadrado
-  abre a família ali mesmo, com a sessão principal ligada às filhas. Várias famílias podem ficar abertas.
+- **Subagentes:** quando uma sessão chama ajudantes (a ferramenta Agent), o painel mostra cada um, com o tipo, o
+  que faz e há quanto tempo. Se o pedido de permissão vier de um subagente, o painel diz qual.
+- **Famílias:** uma sessão que abriu outras no app do Claude aparece com as filhas ligadas a ela.
 - **Sessões já abertas** aparecem sozinhas em até 1 minuto, pelo comando `claude agents --json` do próprio Claude
   Code, sem esperar você mandar algo nelas.
-- **Tarefas agendadas** do app do Claude levam um ⏱. O botão "⏱ N" no topo mostra ou esconde essas sessões.
+- **Tarefas agendadas** do app do Claude ficam na Fila Agendadas.
 - **Trabalho em segundo plano:** uma sessão que terminou o turno mas deixou um comando ou um subagente rodando
-  continua como "rodando" (por exemplo "em segundo plano: servidor de dev"), e não como parada.
-- **Arquivar no painel:** tira uma sessão dos quadros e do mapa sem mexer no app do Claude. Ela volta sozinha se
-  pedir algo a você, e o botão "arquivadas N" no topo lista as arquivadas para trazer de volta.
+  continua como "rodando", e não como parada.
+- **Arquivar no painel:** tira uma sessão das visões sem mexer no app do Claude. Ela volta sozinha se pedir algo a
+  você.
+- **Cor do projeto:** cada projeto ganha uma cor que não muda e é a mesma em todas as Telas.
 
 **Acompanhar**
 
-- Tocar numa sessão e ver o último pedido, a última resposta (com o markdown formatado) e as ferramentas usadas
-  por último. No computador o detalhe abre num painel ao lado, com as sessões ainda à vista; no celular, numa
-  folha que sobe de baixo.
-- Ver o tamanho do contexto em tokens, o modelo, quantos pedidos você fez e há quanto tempo ela está aberta.
-- Ver no detalhe os subagentes (os ativos e os que já terminaram) e as sessões ligadas: quem abriu esta e quem
-  ela abriu, cada uma com um toque para abrir.
+- Tocar numa sessão e ver a conversa: o seu pedido, as ferramentas usadas e a resposta (com o markdown formatado).
+  No computador o detalhe abre ao lado, com a lista compacta das sessões ainda à vista; no celular, numa folha que
+  sobe de baixo.
+- Ver o tamanho do contexto em tokens, o modelo e há quanto tempo ela está aberta.
 - Acompanhar o **uso do plano** (limite de 5 h e da semana), com uma linha de ritmo: dá para usar mais, você está
   no ritmo ou vai acabar antes do reset.
+- **Carga das Máquinas** (opcional): CPU, memória e o que mais pesa no Mac e nas VPS, com o sistema e o chip.
 
 **Decidir**
 
-- **Permissões:** Permitir ou Negar um comando, uma edição ou o acesso a um site.
-- **Perguntas do Claude:** escolher as opções (uma ou várias) ou escrever a resposta.
+- **Permissões:** Permitir ou Negar um comando, uma edição ou o acesso a um site, também direto no Mapa.
+- **Perguntas do Claude:** escolher as opções (uma ou várias) ou escrever a resposta com as suas palavras.
 - **Planos:** Aprovar ou Recusar o plano, lendo-o por extenso.
 
 Vale quem responder primeiro: painel, widget ou o diálogo no Mac. Se você responder no Mac, o pedido some do
@@ -89,27 +98,19 @@ Três coisas vão além de aprovar e por isso começam desligadas. Cada uma se l
 só pelo painel aberto no próprio Mac:
 
 - **Mandar mensagens às sessões:** um campo "Mensagem para esta sessão" no detalhe. A sessão recebe a mensagem
-  marcada como vinda do painel, mesmo parada, e o detalhe mostra a conversa pelo painel. Marque "vigiar" para
-  ligar a vigia junto com a mensagem.
-- **Abrir sessões pelo painel:** o botão **+** no topo abre uma sessão nova em segundo plano num projeto que o
-  painel já conhece; "+ sessão filha" no detalhe abre uma na mesma pasta, ligada à sessão de origem. Com
-  "vigiar" marcado, ela já nasce vigiada (a vigia liga quando o painel acha a sessão nova, uns segundos depois).
+  marcada como vinda do painel, mesmo parada, e o detalhe mostra a conversa pelo painel.
+- **Abrir sessões pelo painel:** **Nova sessão** abre uma sessão em segundo plano numa pasta que o painel já
+  conhece; "+ Sessão filha" no detalhe abre uma na mesma pasta, ligada à sessão de origem. Com "Vigiar" marcado,
+  ela já nasce vigiada.
 - **Fechar e apagar sessões:** só as sessões em segundo plano (abertas pelo painel ou com `claude --bg`).
   Apagar remove também o worktree da sessão e pede um segundo toque.
 
 **Extras**
 
-- **Estilo do personagem:** Robô, Bichinho, Fantasminha, Astronauta ou Selo. Cada aparelho guarda o seu.
-
-<table>
-  <tr>
-    <td align="center"><img src="docs/imagens/estilos.png" alt="Janela de escolha do estilo do agente com os cinco estilos" width="360"><br><sub>Os cinco estilos de personagem</sub></td>
-    <td align="center"><img src="docs/imagens/celular-bichinho.png" alt="Quadros no celular, em lista, com o estilo Bichinho" width="220"><br><sub>O celular com o Bichinho</sub></td>
-  </tr>
-</table>
-
+- **Comando ⌘K:** buscar uma sessão ou agir nela (aprovar, abrir, vigiar, arquivar) e trocar de visão sem tirar
+  a mão do teclado.
 - **Widget do Mac** com os mesmos botões (opcional, precisa do Xcode).
-- **Sessões de um servidor** (uma VPS, por exemplo) no mesmo painel, com o nome da máquina no tile (avançado).
+- **Sessões de um servidor** (uma VPS, por exemplo) no mesmo painel, com o nome da Máquina na sessão (avançado).
 
 ## Antes de começar
 
@@ -216,38 +217,26 @@ relógio, o display e a VPS entram com uma Chave de aparelho cada um. Detalhes e
 
 ## Usando o painel
 
-- **Cores dos tiles:** âmbar = rodando, vermelho = esperando você, azul listrado = terminou e você ainda não viu,
-  verde = parada, roxo = erro.
-- **Tocar num tile:** abre o detalhe da sessão. Se ela estava em "terminou · ver", passa para vista.
-- **Modos de ver:** Quadros, Grade e Mapa ficam no topo. Cada aparelho lembra o seu.
-- **Quadros:** a seta recolhe o quadro (recolhido, ele mostra uma barrinha por sessão); o pino ⌖ fixa o quadro
-  no começo e ocupa a linha toda. O mesmo pino destaca o projeto no mapa. Os dois valem por aparelho.
-- **Mapa:** "mostrar até" escolhe projetos, sessões ou também as filhas; − e + dão zoom; "caber na tela" volta a
-  mostrar tudo. Arraste para mover; pinça ou ctrl + roda para zoom. Tocar numa sessão abre o detalhe; tocar num
-  projeto aproxima.
-- **Detalhe ao lado:** no computador (tela de 900 px ou mais), o detalhe abre à direita e a sessão aberta ganha um
-  anel claro. Arraste a borda esquerda do painel para mudar a largura (ou use as setas com ela em foco; dois
-  cliques voltam ao padrão). Esc fecha.
-- **No celular:** as sessões aparecem em lista, uma por linha, com a situação e o tempo à direita. O uso do plano
-  fica numa linha por janela (toque para ver o ritmo e o reset). O detalhe sobe de baixo, com o nome e o ✕ presos
-  no topo e o campo de mensagem preso embaixo.
-- **Detalhe enxuto:** pedido longo aparece em 4 linhas ("ver tudo" mostra o resto), as ferramentas recentes ficam
-  recolhidas (toque no título para abrir) e as ações (arquivar, sessão filha) ficam no fim.
-- **Pedido pendente:** o detalhe mostra um cartão com o comando inteiro (ou a pergunta, ou o plano) e os
-  botões. Depois de responder, o Claude segue na hora.
-- **Último pedido · pelo painel:** quando o pedido mais recente foi uma mensagem mandada pelo painel, o detalhe
-  mostra ela, com essa marca.
-- **⏱ N** no topo: mostra ou esconde as sessões de tarefa agendada. **arquivadas N**: lista as arquivadas no
-  painel, para abrir ou desarquivar. Quem espera você aparece sempre, arquivada ou escondida.
-- **Barra de uso, no topo:** o risco branco marca onde você deveria estar agora para gastar 100% até o reset. A
-  frase embaixo diz o que fazer: usar mais (azul), manter (verde) ou segurar (vermelho).
-- **Família fechada:** o quadrado com cartas atrás. Cada barrinha embaixo é uma sessão de dentro, na cor da
-  situação dela (a vermelha brilha), e o número no canto diz quantas esperam você.
-- **Família aberta:** tocar no quadrado abre a família no lugar, ocupando a linha: a principal, a linha até as
-  filhas ("↳ sessão filha") e as etiquetas dos subagentes. Tocar num quadrado de dentro abre o detalhe;
-  "fechar ▴" volta ao quadrado. Várias famílias podem ficar abertas, e o aparelho lembra quais.
-- **◇ Subagentes:** losangos roxos na faixa do quadrado; dentro da família aberta, etiquetas com o que cada um faz.
-- **Estilo do personagem:** o botão com o bonequinho, ao lado do relógio.
+- **Cores da Situação:** coral = esperando você, âmbar = rodando, azul = terminou e você ainda não viu, verde =
+  parada, roxo = erro. O Clawd, o anel em volta dele e a palavra da ação usam a mesma cor.
+- **Menu:** as visões, a busca ⌘K, as Filas e o uso do plano. O botão no alto, ao lado do nome, fecha o menu num
+  trilho só com os ícones e abre de novo; cada aparelho lembra a sua escolha.
+- **Tocar numa sessão:** abre o detalhe. Se ela estava em "terminou", passa para vista.
+- **Quadros:** a seta recolhe o quadro; o pino fixa o quadro no começo. O mesmo pino destaca o projeto no Mapa.
+  Os dois valem por aparelho.
+- **Mapa:** "Mostrar até" escolhe Projetos, Sessões ou também os Subagentes; − e + dão zoom; "Caber na tela" volta
+  a mostrar tudo. Arraste para mover; pinça ou ctrl + roda para zoom. A sessão que espera você ganha um cartão com
+  Negar e Permitir ali mesmo.
+- **Famílias:** Linha mostra a família em etapas ligadas por fios; Árvore e Lista mostram a mesma família de
+  outro jeito.
+- **Detalhe ao lado:** no computador, o detalhe abre à direita e as sessões viram uma lista compacta ao lado (com o
+  menu aberto, a partir de 1280 px de largura; com o trilho, de 1100 px). Em janela menor o detalhe ocupa a área
+  toda. Esc fecha.
+- **Teclado:** ⌘K abre a busca; G e a letra da visão trocam de visão; N abre uma Nova sessão.
+- **No celular:** a visão Agora é o início, com os contadores, o uso do plano e a barra de baixo (Agora, Mapa,
+  Nova sessão, Famílias e Este aparelho). O detalhe sobe de baixo, com Negar e Permitir presos embaixo.
+- **Pedido pendente:** o detalhe mostra o comando inteiro (ou a pergunta, ou o plano) e os botões. Depois de
+  responder, o Claude segue na hora.
 - **Ajustes:** o botão ⚙. No celular as chaves só mostram como estão, com o aviso "Para mudar, abra o painel no
   Mac".
 - **Vigiar:** no detalhe da sessão. Uma sessão vigiada manda um Aviso a cada aparelho com os Avisos ligados quando
@@ -313,7 +302,7 @@ Não. O painel roda como serviço, sobe sozinho quando o Mac liga e se reinicia 
 
 **Uso o Claude Code no app do Claude, no VS Code ou no terminal. Aparece tudo?**
 Sim. Os hooks ficam no `~/.claude/settings.json`, que vale para todo lugar onde o Claude Code roda com o seu
-usuário. O tile mostra de onde veio a sessão.
+usuário. O cartão mostra de onde veio a sessão.
 
 **De onde vem o uso do plano?**
 Do próprio Claude Code. A cada 5 min (com sessão rodando; parado, a cada 30), o painel roda o seu `claude` com o
@@ -357,7 +346,7 @@ qualquer pelo Mac, ou espere ela terminar o que está fazendo.
 Não. Arquivar vale só para o painel: a sessão some dos quadros e do mapa, e o app do Claude fica como estava.
 
 **Uma sessão fechada continua "rodando".**
-Às vezes o Claude fecha sem avisar. Depois de 15 min sem notícia, o tile mostra "sem sinal há …", e a sessão sai
+Às vezes o Claude fecha sem avisar. Depois de 15 min sem notícia, o cartão mostra "sem sinal há …", e a sessão sai
 sozinha do painel mais tarde.
 
 **Respondi no Mac e no celular ao mesmo tempo. Qual vale?**
@@ -398,7 +387,7 @@ liga ou desliga a vigia, e a Chave de aparelho dele no Access. Rode `relogio/scr
 ## Sessões de um servidor (avançado)
 
 Se você roda o Claude Code numa VPS ou noutra máquina Linux, as sessões de lá podem aparecer no painel do Mac,
-com o nome da máquina no tile e aprovação pelo painel. Precisa do túnel ligado, da Chave de aparelho da máquina
+com o nome da Máquina na sessão e aprovação pelo painel. Precisa do túnel ligado, da Chave de aparelho da máquina
 (`scripts/chave-aparelho.sh vps-dev`) e de acesso SSH do Mac ao servidor:
 
 ```bash
@@ -415,7 +404,6 @@ Como funciona e as regras de segurança: [docs/tecnico.md](docs/tecnico.md#sess�
   está em [firmware/](firmware/README.md); falta testar na placa e desenhar a caixa impressa em 3D.
 - **Linux:** instalador com systemd no lugar do launchd.
 - **Windows:** hooks em PowerShell e instalador próprio.
-- **Estilos de personagem também no widget e no ESP32.**
 - **Subagentes e famílias também no widget e no ESP32.**
 - **Mensagens para sessões de outra máquina (VPS).**
 

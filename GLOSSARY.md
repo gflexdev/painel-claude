@@ -1,7 +1,7 @@
-# Painel Claude
+# Clawdboard
 
 Mostra as sessões do Claude Code do Mac (e de máquinas ligadas a ele) e deixa o dono agir nelas de longe, por
-várias telas.
+várias telas. Antes se chamava Painel Claude; o repositório e o serviço ainda têm o nome antigo.
 
 ## Linguagem
 
@@ -27,6 +27,26 @@ _Evitar_: concluída, pronta
 Sessão que está rodando, esperando você, com erro ou com terminou ainda não visto, e não arquivada.
 _Evitar_: ativa, aberta
 
+**Família**:
+Uma **Sessão principal** e as **Sessões filhas** que ela abriu, com as filhas das filhas.
+_Evitar_: árvore, grupo
+
+**Sessão principal**:
+A **Sessão** que abriu as outras de uma **Família**.
+_Evitar_: mãe, pai, raiz
+
+**Sessão filha**:
+Uma **Sessão** aberta por outra; tem **Situação** própria e pode ter filhas.
+_Evitar_: filha (sozinho, quando houver dúvida), sub-sessão
+
+**Subagente**:
+Um ajudante que uma **Sessão** chama dentro dela; não é uma **Sessão**, não tem **Situação** nem **Clawd**.
+_Evitar_: agente, filha
+
+**Fila**:
+Um recorte das sessões que o dono escolhe para ver só elas: esperando você, vigiadas, agendadas ou arquivadas.
+_Evitar_: filtro, aba, lista
+
 ### Avisos
 
 **Vigiar**:
@@ -45,6 +65,19 @@ _Evitar_: notificação, alerta, push
 **Tela**:
 Um lugar onde o dono vê as sessões e age nelas: painel web, widget do Mac, display da bancada ou relógio.
 _Evitar_: cliente, dispositivo
+
+**Ajustes**:
+As chaves que liberam agir pelas **Telas** (mensagens, abrir sessões, fechar e apagar, agir nas máquinas); valem
+para todas elas.
+_Evitar_: configurações, preferências
+
+**Este aparelho**:
+O que vale só para uma **Tela**, como receber **Avisos** nela.
+_Evitar_: Ajustes (para o que é de um aparelho só)
+
+**Clawd**:
+O personagem de poeira de estrelas que representa uma **Sessão** em toda **Tela**.
+_Evitar_: agente, bichinho, robô, avatar
 
 ### Acesso de fora
 
@@ -100,6 +133,10 @@ Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como norm
   o relógio só vigia, não aprova nada
 - O relógio mostra só sessões **em movimento**, até 8, na ordem de urgência
 - Cada **Aviso** vai a todo aparelho que deu licença para recebê-lo; o relógio recebe repetindo o celular
+- A cor do **Clawd** é a **Situação** da **Sessão**; a pose dele diz o mesmo de outro jeito (anda rodando, acena
+  esperando você, comemora ao terminar, dorme parado), para quem não distingue a cor
+- O CB de poeira é a marca do Clawdboard e nunca representa uma **Sessão**; quem representa a **Sessão** é sempre
+  o **Clawd**
 - Todo pedido de fora passa pelo **Túnel** e pelo **Access**; o painel aberto no próprio Mac (`127.0.0.1`) não passa
 - Cada aparelho que não faz login tem a sua **Chave de aparelho** e o seu token do painel; perder um aparelho é
   revogar as duas coisas dele, sem mexer nos outros
@@ -120,6 +157,9 @@ Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como norm
 > **Dono:** "Não. Ela continua **vigiada** até terminar; aí chega o último **Aviso** e a vigia acaba."
 
 ## Ambiguidades resolvidas
+
+- "painel" era o nome do produto e o de uma **Tela**: o produto é **Clawdboard**; "painel web" continua sendo a
+  **Tela** do navegador e do celular.
 
 - "marcar" servia tanto para vigiar quanto para "marcar como vista" (tirar o terminou): o primeiro agora é
   **Vigiar**; o segundo continua sendo "ver" a sessão.

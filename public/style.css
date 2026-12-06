@@ -19,9 +19,6 @@
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --radius-tile: 14px;
-  --gap: clamp(10px, 1.2vw, 16px);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 * { box-sizing: border-box; }
@@ -39,135 +36,70 @@ html, body {
   overscroll-behavior: none;
 }
 
-/* ---------- barra do topo ---------- */
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 14px clamp(16px, 2vw, 28px);
-  border-bottom: 1px solid var(--line);
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: rgba(14, 15, 18, 0.92);
-  backdrop-filter: blur(6px);
-}
+/* A barra do topo, a marca, os contadores e o relógio moraram aqui; agora são da casca (casca.css). */
 
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand-mark {
-  width: 14px; height: 14px;
-  background: var(--working);
-  box-shadow: 6px 6px 0 var(--waiting), -6px 6px 0 var(--idle);
-  transform: translateY(-4px);
-}
-.brand h1 {
-  margin: 0;
-  font: 700 20px/1 var(--font-display);
-  letter-spacing: -0.02em;
-}
-.brand h1 span { color: var(--ink-dim); font-weight: 500; }
-
-.counters {
-  display: flex;
-  gap: 18px;
-  margin: 0 auto 0 12px;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  color: var(--ink-dim);
-}
-.counter b {
-  font: 700 22px/1 var(--font-display);
-  margin-right: 4px;
-  color: var(--c);
-  vertical-align: -2px;
-}
-.counter[data-status='waiting'] { --c: var(--waiting); }
-.counter[data-status='working'] { --c: var(--working); }
-.counter[data-status='idle'] { --c: var(--idle); }
-.counter[data-status='unseen'] { --c: var(--unseen); }
-.counter[data-zero] b { color: var(--ink-faint); }
-
-.clock-wrap { display: flex; align-items: center; gap: 12px; }
-.clock { font: 600 22px/1 var(--font-mono); letter-spacing: 0.04em; }
-.link { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-faint); }
-.link[data-state='online'] { background: var(--idle); box-shadow: 0 0 10px var(--idle); }
-.link[data-state='offline'] { background: var(--waiting); animation: blink 1s steps(2) infinite; }
-
-/* ---------- grade de sessões ---------- */
+/* ---------- cartão de sessão (Quadros, quadro "Web · Quadros") ---------- */
 main { padding: clamp(14px, 2vw, 24px); }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: var(--gap);
-}
-
+/*
+ * Borda inteira e fundo tingidos pela Situação (--sit e --sit-texto, postos por tiles.js a partir de aparencia.js):
+ * esperando acende (vidro coral com brilho), terminou e erro levam um tom da cor, o resto fica no vidro fosco.
+ */
 .tile {
-  --c: var(--ended);
   position: relative;
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  grid-template-rows: auto auto 1fr auto;
-  column-gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
   min-height: 150px;
-  padding: 14px 14px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-tile);
-  background: linear-gradient(160deg, var(--tile-hi), var(--tile) 55%);
-  color: inherit;
-  font: inherit;
+  padding: var(--cb-esp-4);
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta);
+  font: 400 var(--cb-letra-m) / 1.4 var(--cb-fonte-texto);
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
-  transition: transform 160ms var(--ease-out), border-color 200ms;
-  animation: arrive 420ms var(--ease-out) both;
+  transition: transform var(--cb-rapido) ease, border-color var(--cb-rapido) ease;
+  animation: arrive 420ms var(--cb-ease-saida) both;
 }
-.tile::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--c);
+.tile[data-situacao='esperando'] {
+  border: 1px solid color-mix(in srgb, var(--sit) 55%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sit) 18%, transparent), color-mix(in srgb, var(--sit) 4%, transparent));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--sit) 22%, transparent);
 }
-.tile::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  border: 2px solid var(--c);
-  opacity: 0;
-  pointer-events: none;
+.tile:is([data-situacao='terminou'], [data-situacao='erro']) {
+  border-color: color-mix(in srgb, var(--sit) 30%, transparent);
+  background: color-mix(in srgb, var(--sit) 7%, transparent);
 }
-.tile:active { transform: scale(0.97); }
-.tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.tile:is([data-situacao='parada'], [data-situacao='encerrada']) { border-color: var(--cb-agora-borda-quieta); background: var(--cb-agora-fundo-quieto); }
+.tile[data-situacao='encerrada'] { opacity: 0.6; }
+.tile:hover { border-color: var(--cb-agora-borda-hover); transform: translateY(-1px); }
+.tile:active { transform: translateY(0); }
+.tile:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-.tile[data-status='working'] { --c: var(--working); }
-.tile[data-status='waiting'] { --c: var(--waiting); border-color: transparent; }
-.tile[data-status='waiting']::after { animation: pulse 1.4s ease-in-out infinite; }
-.tile[data-status='idle'] { --c: var(--idle); }
-.tile[data-status='error'] { --c: var(--error); }
-.tile[data-status='ended'] { opacity: 0.45; }
-.tile[data-stale] { --c: var(--ink-dim); }
-
-.bot { grid-row: 1 / span 3; width: 56px; color: var(--c); }
-.bot svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; overflow: visible; }
-.bot .eye, .detail-bot .eye { fill: var(--tile); }
-.bot .acc, .detail-bot .acc { color: var(--ink-dim); }
-.tile[data-status='working'] .acc-think { animation: blink 1.2s steps(2) infinite; }
-.tile[data-unseen] .acc-done { color: var(--unseen); }
-
-/* terminou e você ainda não viu: listras que andam até você abrir */
-.tile[data-unseen] { --c: var(--unseen); border-color: color-mix(in srgb, var(--unseen) 45%, var(--line)); }
-.tile[data-unseen] .status-line::before {
-  content: '';
-  position: absolute;
-  inset: auto 0 0 -20px;
-  height: 3px;
-  background: repeating-linear-gradient(90deg, var(--unseen) 0 10px, transparent 10px 20px);
-  animation: slide 1.2s linear infinite;
+/* Em cima: o Clawd no anel, o nome e o modelo, e as marcas (vigiada, agendada) no canto. */
+.tile-topo { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.bot { flex: none; }
+.tile-texto { display: flex; flex-direction: column; gap: var(--cb-esp-1); min-width: 0; }
+.name {
+  margin: 0;
+  font: 600 var(--cb-letra-g) / 1.25 var(--cb-fonte-texto);
+  color: var(--cb-tinta-forte);
+  overflow-wrap: anywhere;
 }
-.tile[data-unseen] .status-line { position: static; }
+.project { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+.project[hidden] { display: none; }
+.tile-marcas { display: flex; gap: 6px; margin-left: auto; font-size: var(--cb-letra-g); line-height: 1.25; color: var(--cb-link); }
+.tile-marcas:empty { display: none; }
+
+/* O que faz agora, em frase, e embaixo a ação na cor da Situação com o tempo. */
+.detail-line { margin: 0; font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-suave); overflow-wrap: anywhere; }
+.status-line { display: flex; align-items: center; justify-content: space-between; gap: var(--cb-esp-2); margin-top: auto; }
+.status-word { font-weight: 600; color: var(--sit-texto); }
+.elapsed { flex: none; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Sem sinal: a ação apaga, que o que se vê pode estar velho. */
+.tile[data-stale] .status-word { color: var(--cb-tinta-apagada); }
 
 /* sem resposta do Mac */
 .offline {
@@ -179,53 +111,15 @@ main { padding: clamp(14px, 2vw, 24px); }
   font-size: 13px;
 }
 .offline::before { content: '● '; color: var(--waiting); animation: blink 1s steps(2) infinite; }
-.tile[data-status='working'] .bot svg { animation: bob 0.9s steps(2) infinite; }
-.tile[data-status='working'] .bot .eye { animation: blink 2.6s steps(1) infinite; }
-.tile[data-status='waiting'] .bot svg { animation: nudge 1.4s var(--ease-out) infinite; }
 
-.name {
-  margin: 0;
-  font: 700 16px/1.2 var(--font-display);
-  letter-spacing: -0.01em;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.project { margin-top: 3px; font-size: 11px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.project .machine {
-  display: inline-block; padding: 0 5px; border-radius: 4px; border: 1px solid currentColor;
-  font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--ink-dim);
-}
-.status-line {
-  grid-column: 1 / -1;
-  align-self: end;
-  margin-top: 12px;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-}
-.status-word { color: var(--c); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
-.elapsed { color: var(--ink-dim); white-space: nowrap; }
-.detail-line {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--ink-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
-.empty, .token-form {
+.token-form {
   max-width: 420px;
   margin: 18vh auto 0;
   text-align: center;
   color: var(--ink-dim);
   font: 500 20px/1.4 var(--font-display);
 }
-.empty small { font: 400 13px/1.6 var(--font-mono); color: var(--ink-faint); }
 .token-form h2 { margin: 0 0 8px; color: var(--ink); }
 .token-form p { font: 400 13px/1.6 var(--font-mono); }
 .token-form input, .token-form button {
@@ -241,12 +135,10 @@ main { padding: clamp(14px, 2vw, 24px); }
 .token-form button { background: var(--working); color: #1a1205; border: 0; }
 
 /* ---------- detalhe ---------- */
-/* Tela larga: painel lateral à direita, abaixo da barra do topo, com a grade visível ao lado (panel.css).
-   Celular: folha de baixo (no fim deste arquivo). */
+/* A caixa do detalhe; a moldura (vidro, cantos, lugar) é do detail.css e a folha de baixo, do folhas.css. */
 :root { --sheet: min(var(--sheet-w, 460px), 100vw); }
 .detail {
   position: fixed;
-  inset: var(--topbar-h, 0px) 0 0 auto;
   z-index: 5;
   width: var(--sheet);
   height: auto;
@@ -254,26 +146,13 @@ main { padding: clamp(14px, 2vw, 24px); }
   max-height: none;
   margin: 0;
   padding: 0;
-  border: 0;
-  border-left: 1px solid #343a4a;
-  border-radius: 0;
-  background: #15171c;
-  color: var(--ink);
   overflow-y: auto;
   overscroll-behavior: contain;
-  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.35);
-  --c: var(--ended);
 }
-.detail[open] { animation: sheet-in 240ms var(--ease-out); }
-.detail::backdrop { background: rgba(5, 6, 8, 0.72); }
-.detail article { display: flex; flex-direction: column; min-height: 100%; padding: 18px 20px 0; }
-.detail-head { display: flex; align-items: center; gap: 16px; }
-.detail-bot { width: 64px; flex: none; color: var(--c); }
-.detail-bot svg { display: block; width: 100%; shape-rendering: crispEdges; }
-.detail-bot .eye { fill: var(--tile); }
+.detail[open] { animation: sheet-in 240ms var(--cb-ease-saida); }
+.detail article { display: flex; flex-direction: column; min-height: 100%; }
 .detail-title { flex: 1; min-width: 0; }
-.detail-title h2 { margin: 0; font: 700 22px/1.15 var(--font-display); }
-.detail-meta { margin: 6px 0 0; font-size: 12px; color: var(--ink-faint); word-break: break-all; }
+/* O ✕ das Arquivadas (Nova sessão e Ajustes têm o deles em ajustes.css). */
 .close {
   width: 48px; height: 48px;
   border-radius: 12px;
@@ -283,21 +162,6 @@ main { padding: clamp(14px, 2vw, 24px); }
   font-size: 18px;
   cursor: pointer;
 }
-.detail-status {
-  margin: 18px 0 4px;
-  padding: 10px 14px;
-  border-left: 4px solid var(--c);
-  background: var(--tile-hi);
-  border-radius: 0 10px 10px 0;
-  font-size: 14px;
-}
-.detail-block h3 {
-  margin: 20px 0 6px;
-  font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
 .prompt, .answer { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .prompt { color: var(--ink-dim); }
 .answer { padding-right: 6px; }
@@ -306,16 +170,12 @@ main { padding: clamp(14px, 2vw, 24px); }
 .muted { color: var(--ink-faint); font-style: italic; }
 
 /* ---------- movimento ---------- */
-@keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 @keyframes blink { 0%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
-@keyframes bob { 0% { transform: translateY(0); } 100% { transform: translateY(-3%); } }
-@keyframes nudge { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-6deg); } 86% { transform: rotate(6deg); } }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
-@keyframes slide { from { transform: translateX(-20px); } to { transform: translateX(0); } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes sheet-in { from { opacity: 0; transform: translateX(28px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .tile[data-status='waiting']::after { opacity: 1; }
+  .tile:hover { transform: none; }
 }

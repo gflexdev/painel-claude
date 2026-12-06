@@ -1,0 +1,134 @@
+/*
+ * Visão Agora (#48, quadro "Celular, lista"): um grupo por Situação, uma linha por Sessão.
+ * No largo a linha fala como os cartões de "Web · Quadros" (nome, "opus 5.5, 182 mil tokens", a frase do que faz,
+ * a palavra na cor da Situação e o tempo); até 900 px ela é a do celular (nome em cima, frase embaixo).
+ * Só esperando você ganha brilho e borda viva; terminou e erro levam um tom da cor; o resto fica no vidro fosco.
+ * A cor de cada linha vem do módulo de aparência (--sit, --sit-texto no elemento). Só tokens de tokens.css.
+ */
+
+/* A lista: 10 px entre um grupo e outro, como entre as linhas, e o título com 8 px a mais em cima. */
+.agora { display: flex; flex-direction: column; gap: 10px; font-family: var(--cb-fonte-texto); }
+.agora[hidden] { display: none; }
+
+.agora-grupo { display: flex; flex-direction: column; gap: 10px; }
+.agora-titulo {
+  margin: var(--cb-esp-2) var(--cb-esp-1) 2px;
+  font: 600 var(--cb-letra-m) / 1.2 var(--cb-fonte-texto);
+  color: var(--sit-texto);
+}
+.agora-itens { display: flex; flex-direction: column; gap: 10px; }
+
+/* A família: a principal e as filhas num bloco, as filhas recuadas com um fio até a principal. */
+.agora-familia { display: flex; flex-direction: column; gap: 6px; }
+.agora-linha[data-filha] { margin-left: calc(var(--nivel, 1) * var(--cb-esp-8)); }
+.agora-linha[data-filha]::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--cb-esp-4));
+  top: -6px;
+  bottom: 50%;
+  width: var(--cb-esp-3);
+  border-left: 1px solid var(--cb-linha-forte);
+  border-bottom: 1px solid var(--cb-linha-forte);
+  border-bottom-left-radius: var(--cb-raio-p);
+}
+
+/* A linha no largo: astro | nome e meta | o que está fazendo | palavra e tempo (medidas dos cartões dos Quadros). */
+.agora-linha {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 18rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: auto;
+  padding: var(--cb-esp-4);
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--cb-rapido) ease, border-color var(--cb-rapido) ease;
+}
+.agora-linha:hover { border-color: var(--cb-agora-borda-hover); transform: translateY(-1px); }
+.agora-linha:active { transform: translateY(0); }
+.agora-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.agora-linha[data-selected] { outline: 2px solid var(--cb-tinta); outline-offset: 2px; }
+
+.agora-linha[data-situacao='esperando'] {
+  border: var(--cb-aceso-borda);
+  background: var(--cb-aceso-fundo);
+  box-shadow: var(--cb-agora-brilho);
+}
+.agora-linha[data-situacao='terminou'],
+.agora-linha[data-situacao='erro'] {
+  border-color: color-mix(in srgb, var(--sit) 30%, transparent);
+  background: color-mix(in srgb, var(--sit) 7%, transparent);
+}
+.agora-linha:is([data-situacao='parada'], [data-situacao='encerrada']) {
+  border-color: var(--cb-agora-borda-quieta);
+  background: var(--cb-agora-fundo-quieto);
+}
+.agora-linha:is([data-situacao='esperando'], [data-situacao='terminou'], [data-situacao='erro']):hover {
+  border-color: color-mix(in srgb, var(--sit) 75%, transparent);
+}
+
+.agora-astro { display: grid; place-items: center; width: 46px; height: 46px; }
+.agora-astro .astro { --astro: 46px; }
+
+.agora-texto { display: flex; flex-direction: column; gap: var(--cb-esp-1); min-width: 0; }
+.agora-nome {
+  font: 600 var(--cb-letra-g) / 1.25 var(--cb-fonte-texto);
+  color: var(--cb-tinta-forte);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agora-meta, .agora-fazendo {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agora-meta { font-size: var(--cb-letra); line-height: 1.3; color: var(--cb-tinta-apagada); }
+.agora-meta:empty { display: none; }
+.agora-fazendo { font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-suave); }
+
+.agora-lado { display: flex; flex-direction: column; align-items: flex-end; gap: var(--cb-esp-1); }
+.agora-palavra { font: 600 var(--cb-letra-m) / 1.2 var(--cb-fonte-texto); color: var(--sit-texto); white-space: nowrap; }
+.agora-tempo { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/*
+ * Tela estreita (celular, painel lateral aberto em janela média): a linha do quadro "Celular, lista". O nome em
+ * cima e a frase embaixo, astro de 44 px com o anel fino, letras um ponto menores e sem a meta.
+ */
+@media (max-width: 900px) {
+  .agora-linha {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-areas: 'astro texto lado' 'astro fazendo lado';
+    row-gap: 3px;
+    padding: 14px;
+  }
+  .agora-astro { grid-area: astro; width: 44px; height: 44px; }
+  .agora-astro .astro { --astro: 44px; }
+  .agora-astro .astro-anel {
+    inset: -4px;
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
+  }
+  .agora-texto { grid-area: texto; }
+  .agora-fazendo { grid-area: fazendo; font-size: var(--cb-letra); line-height: 1.3; color: var(--cb-tinta-dim); }
+  .agora-lado { grid-area: lado; gap: 3px; }
+  .agora-nome { font-size: var(--cb-letra-nome); }
+  .agora-meta { display: none; }
+  .agora-palavra { font-size: var(--cb-letra); }
+  .agora-tempo { font-size: var(--cb-letra-p); color: var(--cb-tinta-rotulo); }
+  .agora-linha[data-situacao='esperando'] { box-shadow: var(--cb-agora-brilho-celular); }
+  .agora-linha[data-filha] { margin-left: calc(var(--nivel, 1) * var(--cb-esp-5)); }
+  .agora-linha[data-filha]::before { left: calc(-1 * var(--cb-esp-3)); width: var(--cb-esp-2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agora-linha { transition: none; }
+  .agora-linha:hover { transform: none; }
+}

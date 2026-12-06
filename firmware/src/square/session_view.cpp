@@ -15,8 +15,10 @@ constexpr int64_t kContextWindow = 200000;
 constexpr int64_t kLongContextWindow = 1000000;  // modelos [1m]
 constexpr int kPad = 20;
 constexpr int kInnerW = kSize - 2 * kPad;
-constexpr int kClawdUnit = 5;
-constexpr int kHeadX = kPad + 21 * kClawdUnit + 14;
+/** O astro médio do detalhe: o Clawd de 3 px por célula com o anel de contexto em volta. */
+constexpr int kAstro = 96;
+constexpr int kClawdUnit = 3;
+constexpr int kHeadX = kPad + kAstro + 16;
 constexpr int kHeadW = kSize - kHeadX - kPad;
 constexpr int kStatsY = 160;
 constexpr int kBodyY = 226;
@@ -39,9 +41,10 @@ lv_obj_t* sectionTitle(lv_obj_t* parent, const char* text, int y) {
 void SessionView::create(lv_obj_t* screen) {
   root_ = box(screen);
   lv_obj_set_size(root_, kSize, kSize);
-  lv_obj_set_style_bg_opa(root_, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(root_, hex(color::kBg), 0);
+  paintSky(root_);
   lv_obj_add_flag(root_, LV_OBJ_FLAG_CLICKABLE);  // o toque não passa para o carrossel embaixo
+  // Sem isto o LVGL entrega o gesto à tela (todo filho nasce com GESTURE_BUBBLE) e arrastar para baixo não fecha.
+  lv_obj_remove_flag(root_, LV_OBJ_FLAG_GESTURE_BUBBLE);
   lv_obj_add_event_cb(root_, onGesture, LV_EVENT_GESTURE, this);
 
   // Topo: voltar e o chip da situação.
@@ -64,9 +67,12 @@ void SessionView::create(lv_obj_t* screen) {
   chipText_ = label(chip_, &font_mono_12, color::kInk);
   lv_obj_set_style_text_letter_space(chipText_, 1, 0);
 
-  // Cabeçalho: o Clawd, o nome e de onde vem.
-  lv_obj_t* c = clawd_.create(root_, kClawdUnit);
-  lv_obj_set_pos(c, kPad, 66);
+  // Cabeçalho: o astro com o anel de contexto, o nome e de onde vem.
+  ClawdView::Estilo astro;
+  astro.unidade = kClawdUnit;
+  astro.diametro = kAstro;
+  lv_obj_t* c = clawd_.create(root_, astro);
+  lv_obj_set_pos(c, kPad, 58);
   name_ = wrapLabel(root_, &font_disp_24, color::kInk, kHeadW, 2);
   lv_obj_set_pos(name_, kHeadX, 66);
   sub_ = lineLabel(root_, &font_mono_12, color::kInkDim, kHeadW);
@@ -82,18 +88,16 @@ void SessionView::create(lv_obj_t* screen) {
     statValue_[i] = label(cell, &font_mono_16, color::kInk, "—");
     label(cell, &font_mono_12, color::kInkDim, words[i]);
   }
-  ctxBar_ = bar(root_, kInnerW, 6);
-  lv_obj_set_pos(ctxBar_, kPad, kStatsY + 46);
 
   // Sessão sem pedido: o último pedido e o que está fazendo.
   calm_ = passive(root_);
   lv_obj_set_size(calm_, kSize, kFootY - kBodyY - 8);
   lv_obj_set_pos(calm_, 0, kBodyY);
   sectionTitle(calm_, "ÚLTIMO PEDIDO", 0);
-  prompt_ = wrapLabel(calm_, &font_mono_14, 0xd6d4ce, kInnerW, 3);
+  prompt_ = wrapLabel(calm_, &font_mono_14, color::kInkBody, kInnerW, 3);
   lv_obj_set_pos(prompt_, kPad, 20);
   sectionTitle(calm_, "AGORA", 92);
-  now_ = wrapLabel(calm_, &font_mono_14, 0xd6d4ce, kInnerW, 3);
+  now_ = wrapLabel(calm_, &font_mono_14, color::kInkBody, kInnerW, 3);
   lv_obj_set_pos(now_, kPad, 112);
 
   // Sessão esperando você: o pedido e os botões.
@@ -106,8 +110,8 @@ void SessionView::create(lv_obj_t* screen) {
   lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
   lv_obj_set_style_bg_color(card, hex(color::kPreviewBg), 0);
   lv_obj_set_style_border_width(card, 1, 0);
-  lv_obj_set_style_border_color(card, hex(tone::kBoxLine), 0);
-  lv_obj_set_style_radius(card, 12, 0);
+  lv_obj_set_style_border_color(card, hex(0x4A2440), 0);
+  lv_obj_set_style_radius(card, 16, 0);
   lv_obj_set_style_pad_hor(card, 14, 0);
   lv_obj_set_style_pad_ver(card, 10, 0);
   lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
@@ -119,7 +123,7 @@ void SessionView::create(lv_obj_t* screen) {
   buttons_ = passive(asks_);
   lv_obj_set_size(buttons_, kInnerW, kDecideH);
   lv_obj_set_pos(buttons_, kPad, kDecideY - kStatsY);
-  deny_ = button(buttons_, kHalfW, kDecideH, 0, tone::kButtonLine, color::kInk, &denyText_);
+  deny_ = button(buttons_, kHalfW, kDecideH, 0, color::kWaiting, softColor(color::kWaiting), &denyText_);
   allow_ = button(buttons_, kHalfW, kDecideH, color::kIdle, 0, color::kAllowInk, &allowText_);
   lv_obj_set_pos(allow_, kHalfW + 12, 0);
   lv_obj_add_event_cb(deny_, onDeny, LV_EVENT_CLICKED, this);
@@ -129,13 +133,13 @@ void SessionView::create(lv_obj_t* screen) {
   lv_obj_set_pos(onlyMac_, kPad, kDecideY - kStatsY + 10);
 
   // Embaixo: Vigiar e Arquivar, no mesmo lugar com ou sem pedido.
-  watchBtn_ = button(root_, kHalfW, kFootH, color::kBg, tone::kButtonLine, color::kInk, &watchText_);
+  watchBtn_ = button(root_, kHalfW, kFootH, 0, tone::kButtonLine, color::kInkDim, &watchText_);
   lv_obj_set_pos(watchBtn_, kPad, kFootY);
   lv_obj_add_event_cb(watchBtn_, onWatchTap, LV_EVENT_CLICKED, this);
   watchMark_ = watchMark(watchBtn_, 7, color::kBg);
   lv_obj_move_to_index(watchMark_, 0);
   lv_obj_set_style_text_font(watchText_, &font_disp_15, 0);
-  archiveBtn_ = button(root_, kHalfW, kFootH, color::kBg, tone::kButtonLine, color::kInk, &archiveText_);
+  archiveBtn_ = button(root_, kHalfW, kFootH, 0, tone::kButtonLine, color::kInkDim, &archiveText_);
   lv_obj_set_pos(archiveBtn_, kPad + kHalfW + 12, kFootY);
   lv_obj_set_style_text_font(archiveText_, &font_disp_15, 0);
   lv_obj_add_event_cb(archiveBtn_, onArchiveTap, LV_EVENT_CLICKED, this);
@@ -143,7 +147,7 @@ void SessionView::create(lv_obj_t* screen) {
   // Borda vermelha pulsando por cima de tudo (só a borda: o toque passa).
   edge_ = passive(root_);
   lv_obj_set_size(edge_, kSize, kSize);
-  lv_obj_set_style_border_width(edge_, 5, 0);
+  lv_obj_set_style_border_width(edge_, 4, 0);
   lv_obj_set_style_border_color(edge_, hex(color::kWaiting), 0);
   show(edge_, false);
 
@@ -343,8 +347,13 @@ void SessionView::render() {
   const uint32_t c = statusColor(s);
   const bool waiting = s.status == "waiting";
 
-  clawd_.setLook(clawdLookOf(s, true));
-  if (waiting != edgeOn_) pulseBorder(edge_, waiting);
+  clawd_.setSituacao(situacaoPintada(s), ClawdView::sementeDe(s.id));
+  if (waiting != edgeOn_) {
+    pulseBorder(edge_, waiting);
+    // O pedido ganha o céu mais quente do canvas; o resto, o índigo de sempre.
+    if (waiting) paintSky(root_, 0x24183A, 0x120F26);
+    else paintSky(root_);
+  }
   edgeOn_ = waiting;
 
   lv_obj_set_style_bg_color(chip_, hex(tintColor(c)), 0);
@@ -365,13 +374,13 @@ void SessionView::render() {
   setText(statValue_[1], s.turns >= 0 ? std::to_string(s.turns) : "—");
   const int64_t started = detail_ && detail_->startedAt > 0 ? detail_->startedAt : 0;
   setText(statValue_[2], started ? elapsed(started, now) : "—");
-  setBar(ctxBar_, pct, c);
+  // O anel do astro mostra o contexto; esperando você, ele volta a ser o halo da Situação.
+  clawd_.setContexto(!waiting && s.contextTokens >= 0 ? pct : -1);
 
   renderWatch(s);
   renderArchive();
   show(calm_, !waiting);
   show(asks_, waiting);
-  show(ctxBar_, !waiting);
   if (waiting) renderAsk(s);
   else renderCalm(s, now);
 }
@@ -419,12 +428,13 @@ void SessionView::renderAsk(const Session& s) {
 void SessionView::renderWatch(const Session& s) {
   const bool on = s.watched;
   const uint32_t bg = on ? tintColor(color::kQuestion) : color::kBg;
+  lv_obj_set_style_bg_opa(watchBtn_, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
   lv_obj_set_style_bg_color(watchBtn_, hex(bg), 0);
   lv_obj_set_style_border_color(watchBtn_, hex(on ? color::kQuestion : tone::kButtonLine), 0);
   setWatchMarkBg(watchMark_, bg);
   show(watchMark_, on);
   setText(watchText_, watch_.label(s));
-  lv_obj_set_style_text_color(watchText_, hex(on ? softColor(color::kQuestion) : color::kInk), 0);
+  lv_obj_set_style_text_color(watchText_, hex(on ? softColor(color::kQuestion) : color::kInkDim), 0);
   if (watch_.pendingFor(s.id)) lv_obj_add_state(watchBtn_, LV_STATE_DISABLED);
   else lv_obj_remove_state(watchBtn_, LV_STATE_DISABLED);
 }
@@ -433,7 +443,7 @@ void SessionView::renderArchive() {
   const bool armed = archiveArmedUntil_ != 0;
   setText(archiveText_, archiving_ ? "arquivando…" : armed ? "Toque p/ confirmar" : "Arquivar");
   lv_obj_set_style_border_color(archiveBtn_, hex(armed ? color::kWorking : tone::kButtonLine), 0);
-  lv_obj_set_style_text_color(archiveText_, hex(armed ? color::kWorking : color::kInk), 0);
+  lv_obj_set_style_text_color(archiveText_, hex(armed ? color::kWorking : color::kInkDim), 0);
   if (archiving_) lv_obj_add_state(archiveBtn_, LV_STATE_DISABLED);
   else lv_obj_remove_state(archiveBtn_, LV_STATE_DISABLED);
 }

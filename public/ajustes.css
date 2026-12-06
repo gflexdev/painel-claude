@@ -1,0 +1,232 @@
+/*
+ * Nova sessão, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro de 420 sobre o céu, chaves
+ * de 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale só para #launch e #settings; a janela de
+ * Arquivadas segue com a moldura de panel.css até o ticket dela.
+ */
+
+:is(#launch, #settings).picker {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  border: var(--cb-vidro-borda);
+  border-radius: var(--cb-raio-xg);
+  background: var(--cb-janela-fundo), var(--cb-ceu);
+  box-shadow: var(--cb-vidro-brilho), var(--cb-janela-sombra);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cb-linha-forte) transparent;
+}
+:is(#launch, #settings).picker::backdrop {
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+:is(#launch, #settings) .picker-card { padding: 26px; }
+/* O quadro empilha tudo com um passo só: 18 na Nova sessão, 14 nos Ajustes (título, subtítulo e cada linha). */
+#launch { --passo: 18px; }
+#settings { --passo: 14px; }
+:is(#launch, #settings) .picker-head { margin-bottom: var(--passo); }
+:is(#launch, #settings) .picker-head h2 {
+  font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo);
+  color: var(--cb-tinta-forte);
+}
+:is(#launch, #settings) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
+/* O quadro não tem ✕: aqui ele fica (no toque é o jeito de fechar), pequeno ao lado do título, e o subtítulo
+   corre a largura toda embaixo dos dois. */
+#settings .picker-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--cb-esp-3); }
+#settings .picker-head > div { display: contents; }
+#settings .picker-head .picker-sub { grid-column: 1 / -1; }
+#settings .picker-head form { grid-row: 1; grid-column: 2; margin: -6px -6px -6px 0; }
+:is(#launch, #settings) .close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-fosco-fundo);
+  color: var(--cb-tinta-suave);
+  font-size: var(--cb-letra-m);
+  transition: background var(--cb-rapido), color var(--cb-rapido);
+}
+:is(#launch, #settings) .close:hover { background: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
+:is(#launch, #settings) .close:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* Chave liga/desliga (checkbox com role="switch"): 46×28, bolinha branca de 22. */
+:is(#launch, #settings) .setting-switch {
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--cb-chave-desligada);
+  transition: background var(--cb-rapido);
+}
+:is(#launch, #settings) .setting-switch::after {
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform var(--cb-normal) var(--cb-ease-saida);
+}
+:is(#launch, #settings) .setting-switch:checked { background: var(--cb-parada); }
+:is(#launch, #settings) .setting-switch:checked::after { transform: translateX(18px); }
+:is(#launch, #settings) .setting-switch:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* ---------- Nova sessão ---------- */
+#launch .launch-form { gap: var(--passo); }
+#launch .launch-field { gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
+#launch .launch-input {
+  min-height: 46px;
+  padding: 11px 12px;
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 50%, transparent);
+  color: var(--cb-tinta);
+  font: 400 var(--cb-letra-nome) / 1.45 var(--cb-fonte-texto);
+  transition: border-color var(--cb-rapido);
+}
+#launch .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
+#launch .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
+/* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
+#launch textarea.launch-input { resize: none; min-height: 113px; padding: 12px; }
+#launch select.launch-input { height: 46px; padding-block: 0; }
+/* #77: o caminho da pasta escolhida, debaixo do select (a opção mostra só o nome do projeto). */
+#launch .launch-ajuda { margin-top: calc(var(--cb-esp-1) * -1); font: 400 var(--cb-letra-p) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta-dim); overflow-wrap: anywhere; }
+#launch .launch-ajuda:empty { display: none; }
+
+/* Vigiar: azul de terminou, porque o Aviso chega quando ela termina. */
+.launch-vigiar { display: flex; align-items: center; gap: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-dim); cursor: pointer; }
+.launch-vigiar:has(:checked) { color: var(--cb-tinta-item); }
+#launch .launch-vigiar .setting-switch:checked { background: var(--cb-terminou); }
+
+.launch-botoes { display: flex; gap: 10px; margin-top: 6px; }
+.launch-cancelar,
+#launch .launch-submit {
+  height: 48px;
+  border-radius: var(--cb-raio-m);
+  font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto);
+  cursor: pointer;
+  transition: background var(--cb-rapido), transform var(--cb-rapido), opacity var(--cb-rapido);
+}
+.launch-cancelar { flex: 1; border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent); background: transparent; color: var(--cb-tinta-suave); }
+.launch-cancelar:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+#launch .launch-submit {
+  flex: 2;
+  min-height: 0;
+  border: 0;
+  background: var(--cb-tinta);
+  color: var(--cb-tinta-sobre-claro);
+}
+#launch .launch-submit:not(:disabled):hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+#launch .launch-submit:disabled { opacity: 0.4; }
+.launch-cancelar:active, #launch .launch-submit:not(:disabled):active { transform: translateY(0) scale(0.98); }
+.launch-cancelar:focus-visible, #launch .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* ---------- Ajustes / Este aparelho ---------- */
+/* No Mac, chaves e Avisos são uma lista só (sem título entre elas): blocos e linhas no mesmo passo. */
+.ajustes-blocos { display: flex; flex-direction: column; gap: var(--passo); }
+#settings[data-forma='aparelho'] .ajustes-blocos { gap: 22px; }
+.ajustes-bloco[hidden] { display: none; }
+/* Títulos de seção como o "Personagem das sessões" do quadro: caixa de frase, 14 px. */
+#settings .settings-section {
+  margin: 6px 0 10px;
+  font: 400 var(--cb-letra-m) / 1.3 var(--cb-fonte-texto);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--cb-tinta-suave);
+}
+#settings .settings-section[hidden] { display: none; }
+#settings .settings-list { gap: var(--passo); }
+#settings .setting {
+  gap: var(--cb-esp-1) 14px;
+  align-items: start;
+  padding: 14px;
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-ajuste);
+  background: var(--cb-fosco-fundo);
+  transition: background var(--cb-rapido), border-color var(--cb-rapido);
+}
+#settings label.setting:not([data-so-ler]):has(.setting-switch:not(:disabled)):hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); border-color: var(--cb-linha-forte); }
+#settings .setting-text strong { font-size: var(--cb-letra-nome); font-weight: 600; color: var(--cb-tinta-forte); }
+#settings .setting-text small { font-size: var(--cb-letra); line-height: 1.4; color: var(--cb-tinta-dim); }
+/* Só para ler (fora do Mac): a chave mostra como está, sem parecer quebrada. */
+#settings .setting[data-so-ler] { cursor: default; }
+#settings .setting[data-so-ler] .setting-switch:disabled { opacity: 0.5; cursor: default; }
+#settings .settings-readonly {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-esp-2);
+  margin: 10px 0 0;
+  font-size: var(--cb-letra);
+  color: var(--cb-tinta-suave);
+}
+#settings .settings-readonly::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--cb-tinta-apagada); }
+#settings .settings-readonly[hidden] { display: none; }
+#settings .settings-warning {
+  margin: var(--cb-esp-1) 0 0;
+  padding: var(--cb-esp-3) 14px;
+  border: 1px solid color-mix(in srgb, var(--cb-esperando) 35%, transparent);
+  border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-esperando) 10%, transparent);
+  font-size: var(--cb-letra);
+  line-height: 1.45;
+  color: var(--cb-esperando-claro);
+}
+/* Fora do Mac o aviso do link é só lembrete: sem o vermelho. */
+#settings[data-forma='aparelho'] .settings-warning {
+  border-color: var(--cb-linha);
+  background: transparent;
+  color: var(--cb-tinta-dim);
+}
+#settings .act-note { font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
+#settings .act-note:empty { display: none; }
+
+/* Avisos neste aparelho: a mesma linha das chaves (label com a chave à direita); ligada, o teste vai embaixo.
+   Parear um aparelho: a mesma linha, com o botão embaixo e sem chave. */
+#settings .push-setting { cursor: default; }
+#settings label.push-setting { cursor: pointer; }
+#settings .push-setting[data-estado='busy'] .setting-switch { opacity: 0.5; }
+#settings .push-actions { gap: var(--cb-esp-2); margin-top: 10px; }
+#settings .push-btn {
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: var(--cb-tinta);
+  color: var(--cb-ceu);
+  font: 600 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
+  cursor: pointer;
+  transition: background var(--cb-rapido), transform var(--cb-rapido);
+}
+#settings .push-btn:hover { background: var(--cb-tinta-forte); }
+#settings .push-btn:active { transform: scale(0.97); }
+#settings .push-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+#settings .push-btn.push-quiet { border: 1px solid var(--cb-linha-forte); background: transparent; color: var(--cb-tinta-suave); }
+#settings .push-btn.push-quiet:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+#settings .pair-qr { border-radius: var(--cb-raio-m); }
+
+#settings .sobre {
+  padding: 14px;
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-fosco-fundo);
+}
+#settings .sobre-texto p { font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
+#settings .sobre-texto .sobre-nome { font: 500 var(--cb-letra-g) / 1.2 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+#settings .sobre-texto .sobre-aviso { color: var(--cb-tinta-apagada); }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#launch, #settings) * { transition: none !important; }
+}
+
+/* Celular: a janela ocupa quase a tela toda e o texto do campo fica em 16 px (sem zoom do iOS). */
+@media (max-width: 520px) {
+  :is(#launch, #settings).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 22px; }
+  :is(#launch, #settings) .picker-card { padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); }
+  #launch .launch-input { font-size: 16px; }
+  :is(#launch, #settings) .close { width: 44px; height: 44px; }
+  #settings .picker-head form { margin-block: -10px; }
+}

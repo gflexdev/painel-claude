@@ -1,133 +1,55 @@
-/* ---------- famílias de sessões e subagentes ---------- */
-/* grade densa: quando uma família abre ocupando a linha, os quadrados seguintes preenchem os buracos */
-.grid { grid-auto-flow: row dense; }
+/* ---------- famílias nos Quadros ----------
+   Fechada, a família é um cartão só (tiles.js, style.css). Aberta, um bloco no lugar: a principal, o fio até as
+   filhas e o cartão de cada uma. Só tokens de tokens.css. */
 
-/* faixa embaixo do quadrado: barrinhas das sessões de dentro e losangos dos subagentes */
-.tile-strip {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin-top: 8px;
-  padding: 6px 8px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--bg) 80%, var(--tile));
-}
-.tile-strip[hidden] { display: none; }
-.strip-marks { display: flex; align-items: center; gap: 4px; flex: none; }
-.strip-bar { width: 18px; height: 7px; border-radius: 4px; background: var(--ended); }
-.strip-bar[data-status='working'] { background: var(--working); }
-.strip-bar[data-status='waiting'] { background: var(--waiting); box-shadow: 0 0 8px var(--waiting); animation: pulse 1.4s ease-in-out infinite; }
-.strip-bar[data-status='unseen'] { background: var(--unseen); }
-.strip-bar[data-status='idle'] { background: var(--idle); }
-.strip-bar[data-status='error'] { background: var(--error); }
-.strip-agent { width: 8px; height: 8px; margin: 0 2px; transform: rotate(45deg); background: #c58bff; }
-.strip-label { margin-left: auto; min-width: 0; font: 10px/1.2 var(--font-mono); color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* quadrado de família fechada: duas cartas atrás (sombras com borda) e selo de quem espera você */
-.tile[data-family] {
-  margin: 0 12px 12px 0;
-  box-shadow:
-    6px 6px 0 -1px #16181e, 6px 6px 0 0 var(--line),
-    12px 12px 0 -1px #14161b, 12px 12px 0 0 var(--line);
-}
-.tile-badge {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  box-sizing: border-box;
-  border-radius: 11px;
-  background: var(--waiting);
-  color: #1a0a0e;
-  font: 700 12px/22px var(--font-mono);
-  text-align: center;
-}
-.tile-badge[hidden] { display: none; }
-
-/* família aberta no lugar: ocupa a linha inteira */
 .family-open {
   grid-column: 1 / -1;
-  padding: 14px 16px 16px;
-  border: 1px solid #4a3a2a;
-  border-radius: calc(var(--radius-tile) + 4px);
-  background: color-mix(in srgb, var(--bg) 70%, var(--tile));
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-  animation: arrive 320ms var(--ease-out) both;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-4);
+  padding: var(--cb-esp-4);
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-g);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 35%, transparent);
+  animation: arrive 320ms var(--cb-ease-saida) both;
 }
-.family-open[data-waiting] { border-color: color-mix(in srgb, var(--waiting) 45%, #343a4a); }
-.family-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; }
-.family-title { font: 600 11px/1.3 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
-.family-alert { font: 12px/1.3 var(--font-mono); color: var(--waiting); }
+.family-open[data-waiting] { border-color: color-mix(in srgb, var(--cb-esperando) 45%, transparent); }
+.family-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-2) var(--cb-esp-3); }
+.family-title { margin: 0; font: 600 var(--cb-letra-g) / 1.25 var(--cb-fonte-texto); color: var(--cb-tinta-forte); }
+.family-alert { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
 .family-alert:empty { display: none; }
 .family-close {
+  align-self: center;
   margin-left: auto;
   min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--tile-hi);
-  color: var(--ink);
-  font: 600 12px/1 var(--font-mono);
+  padding: 0 var(--cb-esp-3);
+  border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-m);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra) / 1 var(--cb-fonte-texto);
   cursor: pointer;
 }
-.family-close:hover { border-color: var(--ink-faint); }
-.family-close:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
-.family-body { display: grid; grid-template-columns: minmax(240px, 300px) 28px minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.family-close:hover { border-color: var(--cb-tinta-apagada); color: var(--cb-tinta-forte); }
+.family-close:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.family-body { display: grid; grid-template-columns: minmax(200px, 280px) 28px minmax(0, 1fr); gap: var(--cb-esp-3); align-items: stretch; }
 .family-root { display: grid; }
 .family-link { position: relative; }
-.family-link::before { content: ''; position: absolute; left: 12px; top: 22px; bottom: 22px; width: 2px; background: #343a4a; }
-.family-link::after { content: ''; position: absolute; left: 12px; top: 50%; width: 16px; height: 2px; background: #343a4a; }
-.family-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; }
-
-.lineage {
-  grid-column: 2;
-  font: 600 10px/1 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
+.family-link::before { content: ''; position: absolute; left: 12px; top: 22px; bottom: 22px; width: 2px; background: var(--cb-linha-forte); }
+.family-link::after { content: ''; position: absolute; left: 12px; top: 50%; width: 16px; height: 2px; background: var(--cb-linha-forte); }
+.family-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: var(--cb-esp-3); }
+@media (max-width: 900px) {
+  .family-body { grid-template-columns: minmax(0, 1fr); }
+  .family-link { display: none; }
 }
+
+/* O papel do cartão dentro da família aberta: "Sessão principal" ou "Sessão filha", em cima do nome. */
+.lineage { font-size: var(--cb-letra-p); color: var(--cb-tinta-rotulo); }
 .lineage[hidden], .lineage:empty { display: none; }
 
-/* etiquetas de subagente no tile */
-.agent-chips { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; min-width: 0; margin: 6px 0 0; padding: 0; list-style: none; grid-column: 1 / -1; overflow: hidden; }
-.agent-chips[hidden] { display: none; }
-.agent-chip {
-  max-width: 100%;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--tile-hi);
-  color: var(--ink-dim);
-  font: 11px/1.4 var(--font-mono);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.agent-chip[data-status='waiting'] {
-  background: color-mix(in srgb, var(--waiting) 16%, var(--tile));
-  box-shadow: inset 0 0 0 1px var(--waiting);
-  color: #ffc2cd;
-}
-.agent-chip.more { color: var(--ink-faint); }
-
-/* detalhe: lista de subagentes e sessões ligadas */
-.agent-list, .link-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.agent-row { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; }
-.agent-row + .agent-row, .link-list li + li { border-top: 1px solid var(--line); }
-.agent-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--working); }
-.agent-row[data-status='waiting'] { background: color-mix(in srgb, var(--waiting) 10%, transparent); }
-.agent-row[data-status='waiting'] .agent-dot { background: var(--waiting); }
-.agent-row[data-status='done'] { color: var(--ink-faint); }
-.agent-row[data-status='done'] .agent-dot { background: var(--line); }
-.agent-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.agent-text strong { font: 600 13px/1.3 var(--font-mono); }
-.agent-text small { font-size: 11px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-doing { font: 600 11px/1 var(--font-mono); color: var(--working); white-space: nowrap; }
-.agent-row[data-status='waiting'] .agent-doing { color: var(--waiting); }
-.agent-row[data-status='done'] .agent-doing { color: var(--ink-faint); font-weight: 400; }
+/* detalhe: sessões ligadas */
+.link-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.link-list li + li { border-top: 1px solid var(--line); }
 .link-row {
   display: grid;
   grid-template-columns: auto 1fr auto;

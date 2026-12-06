@@ -1,135 +1,169 @@
-// Gera os ícones do app (PWA, Apple e favicon) a partir de um desenho em pixel art, sem dependências.
-// Uso: node scripts/gerar-icones.js
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// Gera os ícones do app (PWA, Apple e favicon) a partir do CB de poeira (public/marca.js), os dos Avisos (o Clawd
+// de cada Situação e o CB em branco da barra do Android), o do app do Mac e o do relógio, sem dependências.
+// Uso: node scripts/gerar-icones.js (no Mac também grava widget-mac/App/AppIcon.icns, com o iconutil)
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
+import { CB_ALTURA, CB_LARGURA, cbSvg, quadradosDoCb } from '../public/marca.js';
+import { ARQUIVOS, BADGE_DO_AVISO, SITUACOES } from '../public/aparencia.js';
+import { renderIconeDoAviso } from './icones-aviso.js';
+import { corDoFundo, pngDe, rgb } from './raster.js';
+
+export { crc32 } from './raster.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 
-/** 16×16. O robô fica dentro do círculo seguro de ícone "maskable" (80% do centro). */
-export const ART = Object.freeze([
-  '................',
-  '................',
-  '................',
-  '.......rr.......',
-  '.......aa.......',
-  '...aaaaaaaaaa...',
-  '..aaaaaaaaaaaa..',
-  '..aaaweaaweaaa..',
-  '..aaaeeaaeeaaa..',
-  '...aaaaaaaaaa...',
-  '...aaammmmaaa...',
-  '...aaaaaaaaaa...',
-  '.....aa..aa.....',
-  '.....aa..aa.....',
-  '................',
-  '................',
-]);
+/**
+ * Quantas células da grade do CB cabem no lado do ícone. No maskable o Android recorta o ícone em círculo e só
+ * garante os 80% do centro, então o CB fica menor; no favicon e no badge não há recorte e ele ocupa mais.
+ */
+const ENQUADRAMENTOS = Object.freeze({ maskable: 18, favicon: 12, badge: 12, mac: 16, relogio: 14 });
+const RAIO_DO_CANTO = 0.18;
+const FUNDO_DO_FAVICON = '#0E1024';
+const BRANCO = Object.freeze([255, 255, 255]);
 
-const PALETTE = Object.freeze({
-  a: [0xff, 0xb2, 0x38], // corpo âmbar (a cor de "rodando")
-  r: [0xff, 0x4f, 0x6a], // lâmpada da antena (a cor de "esperando você")
-  e: [0x0e, 0x0f, 0x12], // olhos
-  w: [0xe8, 0xe4, 0xdc], // brilho dos olhos
-  m: [0x0e, 0x0f, 0x12], // boca
-});
-const BG_CENTER = [0x2a, 0x2e, 0x38];
-const BG_EDGE = [0x0e, 0x0f, 0x12];
-const SHADOW = [0x06, 0x07, 0x09];
-const GRID = ART.length;
-/** Margem em células ao redor do desenho: mantém o robô inteiro quando o Android recorta o ícone em círculo. */
-const PAD = 2;
-const VIEW = GRID + PAD * 2;
+const porCelula = new Map(quadradosDoCb().map((q) => [`${Math.floor(q.x)},${Math.floor(q.y)}`, q]));
 
-const mix = (from, to, t) => from.map((c, i) => Math.round(c + (to[i] - c) * t));
-const cellAt = (gx, gy) => (gx >= 0 && gy >= 0 && gx < GRID && gy < GRID ? ART[gy][gx] : '.');
-
-/** Cor do pixel (x, y) num ícone de lado `size`: robô nítido, sombra deslocada e fundo com gradiente radial. */
-export function pixelColor(x, y, size) {
-  const cell = size / VIEW;
-  const art = cellAt(Math.floor(x / cell) - PAD, Math.floor(y / cell) - PAD);
-  if (art !== '.') return PALETTE[art];
-  const shadowOffset = cell * 0.4;
-  const shadowArt = cellAt(Math.floor((x - shadowOffset) / cell) - PAD, Math.floor((y - shadowOffset) / cell) - PAD);
-  if (shadowArt !== '.') return SHADOW;
-  const dx = x / size - 0.5;
-  const dy = y / size - 0.45;
-  return mix(BG_CENTER, BG_EDGE, Math.min(1, Math.sqrt(dx * dx + dy * dy) / 0.72));
+/** O ponto (gx, gy), em células, cai dentro do quadradinho de cantos arredondados? */
+function dentro(q, gx, gy) {
+  const r = q.lado * RAIO_DO_CANTO;
+  const dx = Math.max(q.x + r - gx, 0, gx - (q.x + q.lado - r));
+  const dy = Math.max(q.y + r - gy, 0, gy - (q.y + q.lado - r));
+  const naCaixa = gx >= q.x && gx <= q.x + q.lado && gy >= q.y && gy <= q.y + q.lado;
+  return naCaixa && dx * dx + dy * dy <= r * r;
 }
 
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-
-export function crc32(buffer) {
-  let crc = 0xffffffff;
-  for (const byte of buffer) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
+/** Cor do CB no ponto (x, y) de um ícone de lado `size`, ou null quando o ponto é fundo. */
+export function marcaNoPonto(x, y, size, enquadramento = 'maskable') {
+  const vista = ENQUADRAMENTOS[enquadramento];
+  const celula = size / vista;
+  const gx = x / celula - (vista - CB_LARGURA) / 2;
+  const gy = y / celula - (vista - CB_ALTURA) / 2;
+  const q = porCelula.get(`${Math.floor(gx)},${Math.floor(gy)}`);
+  return q && dentro(q, gx, gy) ? q.cor : null;
 }
 
-function chunk(type, data) {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([length, body, crc]);
+/** Cor do pixel (x, y): o CB nítido sobre o fundo índigo. */
+export function pixelColor(x, y, size, enquadramento = 'maskable') {
+  const marca = marcaNoPonto(x, y, size, enquadramento);
+  return marca ? rgb(marca) : corDoFundo(x, y, size);
 }
 
-/** PNG RGB 8 bits, sem filtro por linha. */
-export function renderPng(size) {
-  const rowLength = size * 3 + 1;
-  const raw = Buffer.alloc(rowLength * size);
-  for (let y = 0; y < size; y += 1) {
-    raw[y * rowLength] = 0;
-    for (let x = 0; x < size; x += 1) {
-      const [r, g, b] = pixelColor(x + 0.5, y + 0.5, size);
-      const at = y * rowLength + 1 + x * 3;
-      raw[at] = r;
-      raw[at + 1] = g;
-      raw[at + 2] = b;
-    }
+/** PNG RGB do ícone do app. */
+export const renderPng = (size, enquadramento = 'maskable') => pngDe(size, (x, y) => pixelColor(x, y, size, enquadramento));
+
+/**
+ * O badge do Aviso: o CB em branco sobre fundo transparente. O Android pinta a barra só com o alfa do badge, então
+ * ele tem uma cor só; o fundo transparente também é branco, para a borda suavizada não escurecer.
+ */
+export function pixelDoBadge(x, y, size) {
+  return [...BRANCO, marcaNoPonto(x, y, size, 'badge') ? 255 : 0];
+}
+
+/** PNG RGBA do badge. */
+export const renderBadge = (size) => pngDe(size, (x, y) => pixelDoBadge(x, y, size), { alfa: true });
+
+/**
+ * Grade de ícones do macOS (a do modelo da Apple, em 1024 px): o corpo é um quadrado arredondado de 824 px no
+ * centro, com 100 px de margem transparente em volta para a sombra do sistema.
+ */
+const MAC = Object.freeze({ margem: 100 / 1024, raio: 185 / 1024 });
+
+function dentroDoCorpoMac(x, y, size) {
+  const [ini, fim, r] = [MAC.margem * size, (1 - MAC.margem) * size, MAC.raio * size];
+  if (x < ini || x > fim || y < ini || y > fim) return false;
+  const dx = Math.max(ini + r - x, 0, x - (fim - r));
+  const dy = Math.max(ini + r - y, 0, y - (fim - r));
+  return dx * dx + dy * dy <= r * r;
+}
+
+/**
+ * Cor do pixel (x, y) do ícone do Mac, em RGBA: o CB sobre o índigo dentro do corpo; fora, o mesmo índigo
+ * transparente, para a borda suavizada não escurecer.
+ */
+export function pixelMac(x, y, size) {
+  const lado = (1 - 2 * MAC.margem) * size;
+  const [cx, cy] = [x - MAC.margem * size, y - MAC.margem * size];
+  if (!dentroDoCorpoMac(x, y, size)) return [...corDoFundo(cx, cy, lado), 0];
+  return [...pixelColor(cx, cy, lado, 'mac'), 255];
+}
+
+/** PNG RGBA do ícone do app do Mac. */
+export const renderPngMac = (size) => pngDe(size, (x, y) => pixelMac(x, y, size), { alfa: true });
+
+/**
+ * O ícone do app no relógio (Forerunner 165 e 165 Music): 54 px, o launcherIcon do compiler.json dos dois no SDK.
+ * O menu do relógio é preto (AMOLED), então o fundo é transparente; 14 células no lado põem as pontas do CB dentro
+ * do círculo inscrito, caso o menu recorte o ícone em círculo.
+ */
+export const LADO_DO_ICONE_DO_RELOGIO = 54;
+export const ICONE_DO_RELOGIO = 'relogio/resources/drawables/launcher_icon.png';
+
+/** Cor do pixel (x, y) do ícone do relógio, em RGBA: o CB, e transparente em volta. */
+export function pixelRelogio(x, y, size) {
+  const marca = marcaNoPonto(x, y, size, 'relogio');
+  return marca ? [...rgb(marca), 255] : [0, 0, 0, 0];
+}
+
+/** PNG RGBA do ícone do relógio. */
+export const renderPngRelogio = (size = LADO_DO_ICONE_DO_RELOGIO) =>
+  pngDe(size, (x, y) => pixelRelogio(x, y, size), { alfa: true });
+
+/** Os tamanhos de um .iconset do macOS (cada um em 1x e 2x). */
+const ICONSET = Object.freeze([16, 32, 128, 256, 512]);
+const ICNS_DO_MAC = fileURLToPath(new URL('../widget-mac/App/AppIcon.icns', import.meta.url));
+
+/** Grava o AppIcon.icns do app do Mac (o iconutil só existe no macOS). */
+function gerarIcnsDoMac() {
+  const temporaria = mkdtempSync(join(tmpdir(), 'cb-icone-'));
+  const pasta = join(temporaria, 'AppIcon.iconset');
+  try {
+    mkdirSync(pasta);
+    ICONSET.forEach((lado) => {
+      writeFileSync(join(pasta, `icon_${lado}x${lado}.png`), renderPngMac(lado));
+      writeFileSync(join(pasta, `icon_${lado}x${lado}@2x.png`), renderPngMac(lado * 2));
+    });
+    execFileSync('iconutil', ['-c', 'icns', '-o', ICNS_DO_MAC, pasta]);
+  } finally {
+    rmSync(temporaria, { recursive: true, force: true });
   }
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header.set([8, 2, 0, 0, 0], 8);
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(raw, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
 }
 
-const hex = (rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-
-/** Favicon vetorial com o mesmo desenho (fica nítido em qualquer tamanho). */
-export function renderSvg() {
-  const rects = ART.flatMap((row, y) => [...row].flatMap((ch, x) => (
-    ch === '.' ? [] : [`<rect x="${x}" y="${y}" width="1" height="1" fill="${hex(PALETTE[ch])}"/>`]
-  )));
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${GRID} ${GRID}" shape-rendering="crispEdges">`,
-    `<rect width="${GRID}" height="${GRID}" rx="3" fill="${hex(BG_EDGE)}"/>`,
-    ...rects,
-    '</svg>',
-    '',
-  ].join('\n');
-}
+/** Favicon vetorial: o CB parado sobre o fundo índigo (fica nítido em qualquer tamanho). */
+export const renderSvg = () => `${cbSvg({ fundo: FUNDO_DO_FAVICON })}\n`;
 
 const OUTPUTS = Object.freeze([
-  ['icon-512.png', 512],
-  ['icon-192.png', 192],
-  ['apple-touch-icon.png', 180],
-  ['favicon-32.png', 32],
+  ['icon-512.png', 512, 'maskable'],
+  ['icon-192.png', 192, 'maskable'],
+  ['apple-touch-icon.png', 180, 'maskable'],
+  ['favicon-32.png', 32, 'favicon'],
 ]);
+/**
+ * Os ícones dos Avisos ficam com os pesados (nome versionado e cache do service worker), nos caminhos da tabela de
+ * aparencia.js. 96 px de badge: o Android o desenha com 24 dp na barra (72 px numa tela xxhdpi).
+ */
+const LADO_DO_ICONE_DO_AVISO = 192;
+const LADO_DO_BADGE = 96;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  OUTPUTS.forEach(([name, size]) => writeFileSync(join(PUBLIC_DIR, name), renderPng(size)));
+  OUTPUTS.forEach(([name, size, enquadramento]) => writeFileSync(join(PUBLIC_DIR, name), renderPng(size, enquadramento)));
   writeFileSync(join(PUBLIC_DIR, 'icon.svg'), renderSvg());
-  process.stdout.write(`ícones gerados em ${PUBLIC_DIR}: ${OUTPUTS.map(([n]) => n).join(', ')}, icon.svg\n`);
+  const avisos = [
+    ...Object.keys(SITUACOES).map((situacao) => [ARQUIVOS[situacao].iconeAviso, renderIconeDoAviso(situacao, LADO_DO_ICONE_DO_AVISO)]),
+    [BADGE_DO_AVISO, renderBadge(LADO_DO_BADGE)],
+  ];
+  avisos.forEach(([caminho, png]) => {
+    mkdirSync(dirname(join(PUBLIC_DIR, caminho)), { recursive: true });
+    writeFileSync(join(PUBLIC_DIR, caminho), png);
+  });
+  const nomes = [...OUTPUTS.map(([n]) => n), 'icon.svg', ...avisos.map(([caminho]) => caminho)];
+  process.stdout.write(`ícones gerados em ${PUBLIC_DIR}: ${nomes.join(', ')}\n`);
+  writeFileSync(fileURLToPath(new URL(`../${ICONE_DO_RELOGIO}`, import.meta.url)), renderPngRelogio());
+  process.stdout.write(`ícone do relógio: ${ICONE_DO_RELOGIO}\n`);
+  if (process.platform === 'darwin') {
+    gerarIcnsDoMac();
+    process.stdout.write(`ícone do app do Mac: ${ICNS_DO_MAC}\n`);
+  }
 }

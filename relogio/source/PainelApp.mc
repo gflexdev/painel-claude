@@ -13,6 +13,8 @@ class PainelApp extends Application.AppBase {
     }
 
     function onStart(state as Dictionary?) as Void {
+        // Os 24 sprites do Clawd grande, uma vez só (issue #64); ficam enquanto o app está aberto.
+        Sprites.carregar();
         _controle.iniciar();
     }
 
