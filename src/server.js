@@ -1,5 +1,4 @@
 import { createServer } from 'node:http';
-import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,8 +34,7 @@ import { createDisplayCheck } from './bancada.js';
 import { createCarga, listaDeMaquinas } from './carga.js';
 import { createCargaRoutes, createRunner } from './carga-rotas.js';
 import { createCoresDeProjeto, projetosAtivos } from './cores-projeto.js';
-import { createBanco } from './banco.js';
-import { createMotor } from './motor.js';
+import { ligarMotor } from './ligar-motor.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -168,12 +166,11 @@ const discovery = createDiscovery({
   onError: logError,
 });
 const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange: () => store.notify() });
-/** Banco do painel (ADR 0006): demandas, sessões do motor e a medição de cada turno. */
-const banco = createBanco({ arquivo: join(DATA_DIR, 'painel.db') });
-/** Motor de sessões (ADR 0006): abre e conduz sessões pelo Agent SDK, com o claude instalado e o login do plano. */
-const motor = createMotor({ query, getSessionMessages, claudePath: claudeBin, permissions, store, banco, transcriptOf, onErro: logError });
-// As sessões do motor abertas no banco voltam ao painel como Desligadas.
-motor.semear();
+/**
+ * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
+ * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
+ */
+const { banco, motor } = await ligarMotor({ arquivo: join(DATA_DIR, 'painel.db'), claudePath: claudeBin, permissions, store, transcriptOf, onErro: logError });
 const remoteGate = createRemoteGate(config.remotes);
 const remoteRoutes = createRemoteRoutes({
   gate: remoteGate,
@@ -347,7 +344,7 @@ function handleStream(req, res) {
 
 /** Detalhe de uma sessão do motor: a conversa, a demanda, o modo e a medição (src/banco.js). */
 async function detalheDoMotor(id) {
-  const sessao = banco.sessao(id);
+  const sessao = banco?.sessao(id);
   if (!sessao) return {};
   return {
     conversa: await motor.conversa(id),
@@ -456,12 +453,18 @@ usageProbe.start();
 if (process.env.PAINEL_CARGA !== '0') carga.start();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
+// As sessões do motor abertas no banco voltam ao painel como Desligadas.
+motor.semear();
 if (!usageProbe.available) process.stderr.write('[painel] não achei o `claude`: o uso do plano vem só da status line e do app do Claude\n');
 
 const shutdown = () => {
-  motor.fecharTudo();
+  try {
+    motor.fecharTudo();
+  } catch (error) {
+    logError('fechar as sessões do motor', error);
+  }
   store.flush();
-  banco.fechar();
+  banco?.fechar();
   process.exit(0);
 };
 process.on('SIGTERM', shutdown);
