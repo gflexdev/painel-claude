@@ -42,6 +42,21 @@
   .sheet-resize { top: var(--cb-esp-5); bottom: var(--cb-esp-5); right: calc(var(--sheet) + var(--cb-esp-5) - 5px); }
   .sheet-resize::after { background: var(--cb-linha-forte); }
   .sheet-resize:hover::after, .sheet-resize:focus-visible::after, body[data-resizing] .sheet-resize::after { background: var(--cb-link); }
+
+  /*
+   * #70, quadro Web-Detalhe: em Quadros e Agora (body[data-detalhe-lado], lista-compacta.js#ladoDoDetalhe) o detalhe
+   * tem 600 px e a visão vira a lista compacta ao lado; abaixo de 1100 px a lista sai e o detalhe vai do trilho
+   * até a margem da direita. A largura é a do quadro: a borda de arrastar só vale no Mapa e em Famílias. Como no
+   * quadro, o topo sai: a lista já mostra cada Sessão na cor dela, e os contadores voltam ao fechar.
+   */
+  body[data-detalhe-lado='lista'] { --sheet: var(--cb-detalhe-largura); }
+  body[data-detalhe-lado] .topbar { display: none; }
+  body[data-detalhe-lado] .sheet-resize { display: none; }
+  body[data-detalhe-lado='cheio'] .palco { visibility: hidden; }
+  body[data-detalhe-lado='cheio'] .detail {
+    left: calc(max(var(--cb-esp-5), env(safe-area-inset-left)) + var(--cb-trilho-largura) + var(--cb-esp-5));
+    width: auto;
+  }
 }
 
 /* ---------- cabeçalho: uma linha (Clawd, textos, Vigiada, fechar), como no quadro ---------- */

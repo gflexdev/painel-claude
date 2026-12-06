@@ -176,7 +176,7 @@ export function pintarAstro(astro, aparencia) {
 }
 
 /** Onde um toque faz o Clawd reagir: no quadro inteiro, não só no desenho. */
-const ANFITRIOES_DO_TOQUE = '.tile, .agora-linha, .detail-bot, .orb';
+const ANFITRIOES_DO_TOQUE = '.tile, .agora-linha, .compacta-linha, .detail-bot, .orb';
 const TOQUES = Object.freeze(['pulo', 'giro']);
 const TOQUE_MS = 640;
 
