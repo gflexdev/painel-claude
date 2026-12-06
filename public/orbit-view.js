@@ -391,7 +391,9 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [], api = cre
     const box = stage.getBoundingClientRect();
     const livre = [box.width - folga('--mapa-folga-esquerda'), box.height - folga('--mapa-folga-cima') - TOOLS_SPACE];
     const aspecto = livre[0] > 0 && livre[1] > 0 ? clamp((livre[0] / livre[1]) * ASPECTO.fator, ASPECTO.min, ASPECTO.max) : 1;
-    const ordered = { ...tree, children: ordemDasIlhas(tree.children, pinned()) };
+    // Projetos fixados (o mesmo pino dos Quadros) vêm primeiro e ficam em destaque.
+    const pins = pinned();
+    const ordered = { ...tree, children: ordemDasIlhas(tree.children, pins) };
     const layout = mapaEmIlhas(ordered, { nivel: levels, aspecto });
     // A caixa de todas as ilhas e do núcleo: é o que "Caber na tela" enquadra.
     bounds = layout.limites;
