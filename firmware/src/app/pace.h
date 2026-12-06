@@ -17,9 +17,9 @@ constexpr int kNearLimit = 90;
 double elapsedFraction(const UsageWindow& w, int64_t now, int64_t windowMs);
 /** "nesse ritmo fecha em ~84%", como a barra de uso da web. */
 std::string paceText(const UsageWindow& w, double fraction);
-/** "zera 14:00 · em 2 h" (ou o dia da semana, para a janela de 7 dias). */
+/** "zera 14:00, em 2 h" (ou o dia da semana, para a janela de 7 dias). */
 std::string resetText(int64_t resetsAt, int64_t now, int tzOffsetMin, bool week);
-/** "semana no ritmo · zera sex 14:00" ou "semana acima do ritmo · …"; vazio sem dado. */
+/** "semana no ritmo, zera sex 14:00" ou "semana acima do ritmo, …"; vazio sem dado. */
 std::string weekPaceText(const UsageWindow& week, int64_t now, int tzOffsetMin);
 
 }  // namespace painel

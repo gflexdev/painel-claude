@@ -68,7 +68,7 @@ export function createSettingsDialog({ api }) {
     render();
     try {
       ({ features } = await api.post('/api/settings', { [key]: value }));
-      feedback.textContent = '✓ Salvo neste Mac.';
+      feedback.textContent = 'Salvo neste Mac.';
     } catch (error) {
       feedback.textContent = `Não salvou: ${error.message}`;
     }

@@ -20,16 +20,16 @@ function tempoEsgotadoRapidoESemInternet(logger as Logger) as Boolean {
 function errosDoTunelEDoAccess(logger as Logger) as Boolean {
     // 403: o Access da Cloudflare recusou a Chave de aparelho. 502/503/530: o Túnel não achou o Mac.
     Test.assertEqual(Erros.mensagem(403, 300)[0], "chave recusada");
-    Test.assertEqual(Erros.mensagem(530, 300)[0], "Mac fora do ar");
-    Test.assertEqual(Erros.mensagem(502, 300)[0], "Mac fora do ar");
-    Test.assertEqual(Erros.mensagem(503, 300)[0], "Mac fora do ar");
+    Test.assertEqual(Erros.mensagem(530, 300)[0], "Sem Mac");
+    Test.assertEqual(Erros.mensagem(502, 300)[0], "Sem Mac");
+    Test.assertEqual(Erros.mensagem(503, 300)[0], "Sem Mac");
     return true;
 }
 
 (:test)
 function errosComNome(logger as Logger) as Boolean {
-    Test.assertEqual(Erros.mensagem(-104, 10)[0], "sem celular");
-    Test.assertEqual(Erros.mensagem(401, 400)[0], "token inválido");
+    Test.assertEqual(Erros.mensagem(-104, 10)[0], "Sem celular");
+    Test.assertEqual(Erros.mensagem(401, 400)[0], "Token");
     Test.assertEqual(Erros.mensagem(-402, 400)[0], "resposta grande");
     Test.assertEqual(Erros.mensagem(-1001, 10)[0], "precisa de https");
     Test.assertEqual(Erros.mensagem(404, 400)[0], "sessão encerrada");
@@ -59,7 +59,7 @@ function confereFamilia(codigo as Number, demoraMs as Number, familia as Number,
 
 (:test)
 function familiaDaRede(logger as Logger) as Boolean {
-    confereFamilia(-104, 10, Erros.REDE, "sem celular");
+    confereFamilia(-104, 10, Erros.REDE, "Sem celular");
     confereFamilia(-300, 299, Erros.REDE, "sem internet no celular");
     // Os outros códigos do Bluetooth (-2 a -103) também são o caminho até o celular.
     confereFamilia(-2, 400, Erros.REDE, "erro -2");
@@ -70,9 +70,9 @@ function familiaDaRede(logger as Logger) as Boolean {
 (:test)
 function familiaDoMac(logger as Logger) as Boolean {
     confereFamilia(-300, 30000, Erros.MAC, "painel não respondeu");
-    confereFamilia(530, 300, Erros.MAC, "Mac fora do ar");
-    confereFamilia(502, 300, Erros.MAC, "Mac fora do ar");
-    confereFamilia(503, 300, Erros.MAC, "Mac fora do ar");
+    confereFamilia(530, 300, Erros.MAC, "Sem Mac");
+    confereFamilia(502, 300, Erros.MAC, "Sem Mac");
+    confereFamilia(503, 300, Erros.MAC, "Sem Mac");
     // O resto (o painel respondeu, mas mal) fica com o Mac, como no display.
     confereFamilia(500, 400, Erros.MAC, "erro 500");
     confereFamilia(-402, 400, Erros.MAC, "resposta grande");
@@ -82,7 +82,7 @@ function familiaDoMac(logger as Logger) as Boolean {
 
 (:test)
 function familiaDaCredencial(logger as Logger) as Boolean {
-    confereFamilia(401, 400, Erros.CREDENCIAL, "token inválido");
+    confereFamilia(401, 400, Erros.CREDENCIAL, "Token");
     confereFamilia(403, 300, Erros.CREDENCIAL, "chave recusada");
     // Instalado com uma URL sem https: também só se resolve instalando de novo.
     confereFamilia(-1001, 10, Erros.CREDENCIAL, "precisa de https");

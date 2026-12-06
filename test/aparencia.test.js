@@ -190,8 +190,8 @@ test('a palavra curta dos Quadros e do Mapa: o pedido em aberto, terminou para v
   assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'permission' } }), 'aprovar?');
   assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'plan' } }), 'aprovar plano');
   assert.equal(palavraCurta({ status: 'waiting', permission: { kind: 'question', count: 2 } }), 'responder (2)');
-  assert.equal(palavraCurta({ status: 'working', permission: { kind: 'permission', agentType: 'test-runner' } }), 'aprovar? · ◇ test-runner');
-  assert.equal(palavraCurta({ status: 'idle', unseen: true }), 'terminou · ver');
+  assert.equal(palavraCurta({ status: 'working', permission: { kind: 'permission', agentType: 'test-runner' } }), 'aprovar?, ◇ test-runner');
+  assert.equal(palavraCurta({ status: 'idle', unseen: true }), 'terminou, ver');
   assert.equal(palavraCurta({ status: 'working', activity: 'web' }), 'na web');
   assert.equal(palavraCurta({ status: 'working' }), 'rodando');
   assert.equal(palavraCurta({ status: 'idle' }), 'parada');

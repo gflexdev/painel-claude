@@ -46,9 +46,9 @@ terminou, cheio em erro e parada). Cor, pose, anel e ordem de urgência vêm de 
 - **Detalhe** (toque num quadrado): o astro médio com o anel de contexto, o nome, projeto e modelo, contexto,
   pedidos e há quanto tempo está
   aberta, o último pedido e o que está fazendo agora. **voltar** no canto ou arrastar para baixo fecha. Abrir uma
-  sessão em "terminou · ver" manda o `POST /api/sessions/:id/seen`.
+  sessão em "terminou" manda o `POST /api/sessions/:id/seen`.
 - **Esperando você**: o pedido novo abre sozinho, com a borda da tela pulsando em coral, o pedido inteiro e
-  **Permitir / Negar** (ou **Aprovar / Recusar** o plano). Com vários pedidos, o chip do topo diz qual é este
+  **Permitir / Negar** (ou **Aprovar plano / Recusar plano**). Com vários pedidos, o chip do topo diz qual é este
   ("1 DE 3"). Depois de responder, vai para o próximo; sem outro, fica na sessão e, depois de 30 s sem toque, volta
   para a Grade. Pergunta com opções fica para o Mac ou o celular.
 - **Vigiar / Arquivar**: no pé do detalhe, longe de Permitir / Negar. **Vigiar** é a mesma vigia do painel web, do
@@ -194,7 +194,7 @@ src/app/     comum à placa e ao simulador, sem LVGL
              poucos pixels que piscam e as cores do Clawd grande da visão geral
   wake       brilho e toque (a tela escura só acende no primeiro toque), comum às duas placas
   link_screen  tela de estado nas três famílias do sem conexão (rede, Mac, credencial): texto, dica e pose do Clawd
-  format     textos ("terminou · ver", "3 min", "84k")
+  format     textos ("terminou", "2º plano", "3 min", "84k"); rótulos de até 12 letras (quadro Textos)
   carga      resumo da Carga das Máquinas (GET /api/carga, filtrado), a pior Máquina, as barras e os textos
   watch      botão de vigiar sem LVGL: um pedido por vez, o estado confirmado e o rótulo
   pace       textos do uso do plano: quanto da janela passou, o ritmo e quando zera

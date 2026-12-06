@@ -60,17 +60,17 @@ module Erros {
                 : ["painel não respondeu", "o Mac está ligado?"];
         }
         if (codigo == SEM_CELULAR) {
-            return ["sem celular", "conecte o celular"];
+            return ["Sem celular", "conecte o celular"];
         }
         if (codigo == TOKEN_INVALIDO) {
-            return ["token inválido", "instale o app de novo"];
+            return ["Token", "instale o app de novo"];
         }
         if (codigo == CHAVE_RECUSADA) {
             return ["chave recusada", "instale o app de novo"];
         }
         // 502, 503 e os 52x/530 da Cloudflare: o Túnel não achou o Mac (dormindo, desligado ou sem internet).
         if (codigo == 502 || codigo == 503 || (codigo >= 520 && codigo <= 530)) {
-            return ["Mac fora do ar", "o Mac está ligado?"];
+            return ["Sem Mac", "o Mac está ligado?"];
         }
         if (codigo == NAO_ENCONTRADA) {
             return ["sessão encerrada", "volte à lista"];

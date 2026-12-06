@@ -7,7 +7,7 @@ import { pilulaDoSubagente } from './detalhe-topo.js';
 function agentPill(agent) {
   const pill = el('li', 'detalhe-pilula', pilulaDoSubagente(agent));
   pill.dataset.status = agent.status;
-  pill.title = [agent.description, agent.status === 'done' ? '' : agent.detail].filter(Boolean).join(' · ');
+  pill.title = [agent.description, agent.status === 'done' ? '' : agent.detail].filter(Boolean).join(', ');
   return pill;
 }
 

@@ -130,7 +130,7 @@ void GridPage::fill(Tile& t, const GridSpec&, const Session& s, int64_t now) {
   lv_obj_set_style_text_color(t.name, hex(moves ? color::kInk : color::kInkDim), 0);
   setText(t.word, tileWordShort(s));
   lv_obj_set_style_text_color(t.word, hex(moves ? aparencia(sit).corTexto : color::kInkFaint), 0);
-  if (t.meta) setText(t.meta, s.contextTokens > 0 ? elapsed(s.since, now) + " · " + tokens(s.contextTokens) : elapsed(s.since, now));
+  if (t.meta) setText(t.meta, s.contextTokens > 0 ? elapsed(s.since, now) + ", " + tokens(s.contextTokens) : elapsed(s.since, now));
   setWatchMarkBg(t.mark, vidro.topo);
   show(t.mark, s.watched);
   t.id = s.id;

@@ -50,7 +50,7 @@ class GridPage {
     lv_obj_t* obj = nullptr;
     lv_obj_t* name = nullptr;
     lv_obj_t* word = nullptr;
-    lv_obj_t* meta = nullptr;  // "3 min · 84k"
+    lv_obj_t* meta = nullptr;  // "3 min, 84k"
     lv_obj_t* mark = nullptr;  // ◉ vigiada
     ui::ClawdView clawd;
     std::string id;

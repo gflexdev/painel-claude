@@ -57,7 +57,7 @@ class DetalheView extends WatchUi.View {
         var nome = s.name.equals("") ? s.id.substring(0, 8) as String : s.name;
         Tela.centro(dc, Tela.d(dc, 186), Tela.DISP_MED, Cores.TINTA, nome, Tela.d(dc, 290));
         Tela.centro(dc, Tela.d(dc, 214), Tela.MONO_PEQ, Situacao.corTexto(situacao),
-            Palavras.tileMaiusculo(s) + " · " + Palavras.maiusculas(Palavras.decorrido(s.age)), Tela.d(dc, 300));
+            Palavras.tileMaiusculo(s) + ", " + Palavras.maiusculas(Palavras.decorrido(s.age)), Tela.d(dc, 300));
         Tela.centro(dc, Tela.d(dc, 236), Tela.MONO_PEQ, Cores.TINTA_APAGADA, Palavras.subtitulo(s), Tela.d(dc, 290));
 
         if (esperando) {

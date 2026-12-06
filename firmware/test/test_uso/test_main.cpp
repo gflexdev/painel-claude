@@ -50,7 +50,7 @@ void test_reset_says_when_and_how_long() {
   TEST_ASSERT_EQUAL_STRING("", resetText(0, kNow, kTz, false).c_str());
   TEST_ASSERT_EQUAL_STRING("zera logo", resetText(kNow, kNow, kTz, false).c_str());
   const std::string five = resetText(kNow + 2 * kHourMs, kNow, kTz, false);
-  TEST_ASSERT_TRUE_MESSAGE(contains(five, "zera ") && contains(five, " · em 2 h 00"), five.c_str());
+  TEST_ASSERT_TRUE_MESSAGE(contains(five, "zera ") && contains(five, ", em 2 h 00"), five.c_str());
   const std::string week = resetText(kNow + 50 * kHourMs, kNow, kTz, true);
   TEST_ASSERT_TRUE_MESSAGE(contains(week, "zera ter 00:46"), week.c_str());  // sáb 22:46 + 50 h = ter 00:46
 }
@@ -59,8 +59,8 @@ void test_week_pace_compares_use_with_time() {
   TEST_ASSERT_EQUAL_STRING("", weekPaceText(UsageWindow{}, kNow, kTz).c_str());
   // Metade da semana passou: 40% está no ritmo, 70% está acima.
   const int64_t half = kNow + kWeekMs / 2;
-  TEST_ASSERT_TRUE(contains(weekPaceText(windowOf(40, half), kNow, kTz), "semana no ritmo · zera "));
-  TEST_ASSERT_TRUE(contains(weekPaceText(windowOf(70, half), kNow, kTz), "semana acima do ritmo · zera "));
+  TEST_ASSERT_TRUE(contains(weekPaceText(windowOf(40, half), kNow, kTz), "semana no ritmo, zera "));
+  TEST_ASSERT_TRUE(contains(weekPaceText(windowOf(70, half), kNow, kTz), "semana acima do ritmo, zera "));
 }
 
 int main(int, char**) {

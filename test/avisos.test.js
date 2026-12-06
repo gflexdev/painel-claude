@@ -53,7 +53,7 @@ test('o Aviso da Vigia chega a todos os aparelhos só com Situação, nome, proj
   await settle();
 
   const expected = [
-    { status: 'waiting', name: 'sessão s1', project: 'projeto-a', sessionId: 's1' },
+    { status: 'waiting', name: 'sessão s1', project: 'projeto-a', sessionId: 's1', pedido: 'comando' },
     { status: 'done', name: 'sessão s1', project: 'projeto-a', sessionId: 's1' },
   ];
   assert.deepEqual(app.inbox.celular, expected);
@@ -94,4 +94,8 @@ test('pushAviso: só os campos do Aviso, montados um a um', () => {
   assert.deepEqual(pushAviso(aviso), { status: 'done', name: 'Nome', project: 'proj', machine: 'vps', sessionId: 'abc' });
   assert.deepEqual(pushAviso({ id: 'abc', situation: 'waiting', name: 'Nome', project: '' }),
     { status: 'waiting', name: 'Nome', project: '', sessionId: 'abc' });
+  assert.deepEqual(pushAviso({ id: 'abc', situation: 'waiting', name: 'Nome', project: '', pedido: 'plano' }),
+    { status: 'waiting', name: 'Nome', project: '', sessionId: 'abc', pedido: 'plano' });
+  assert.equal(pushAviso({ id: 'abc', situation: 'waiting', name: 'Nome', project: '', pedido: 'rm -rf /' }).pedido, undefined,
+    'só os tipos conhecidos vão ao aparelho');
 });

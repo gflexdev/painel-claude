@@ -24,14 +24,14 @@ std::string resetText(int64_t resetsAt, int64_t now, int tzOffsetMin, bool week)
   if (resetsAt <= 0) return "";
   if (resetsAt <= now) return "zera logo";
   const std::string when = week ? weekdayClock(resetsAt, tzOffsetMin) : clockText(resetsAt, tzOffsetMin);
-  return "zera " + when + " · em " + elapsed(now, resetsAt);
+  return "zera " + when + ", em " + elapsed(now, resetsAt);
 }
 
 std::string weekPaceText(const UsageWindow& week, int64_t now, int tzOffsetMin) {
   if (!week.known || week.resetsAt <= 0) return "";
   const double wf = elapsedFraction(week, now, kWeekMs);
   const bool onPace = wf < 0 || week.percent <= static_cast<int>(wf * 100) + 5;
-  return std::string(onPace ? "semana no ritmo" : "semana acima do ritmo") + " · zera " +
+  return std::string(onPace ? "semana no ritmo" : "semana acima do ritmo") + ", zera " +
          weekdayClock(week.resetsAt, tzOffsetMin);
 }
 

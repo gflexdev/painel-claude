@@ -3,7 +3,7 @@
 import { ORDEM_DE_URGENCIA, SITUACOES, situacaoDe } from './aparencia.js';
 import { textosDoPedido, tipoDoPedido } from './acoes.js';
 import { cabecaDoPedido } from './detalhe-topo.js';
-import { ACTIVITY_WORD, maiuscula } from './format.js';
+import { ACTIVITY_WORD, maiuscula, palavraDaAtividade } from './format.js';
 import { sorteio } from './nucleo.js';
 
 /** Contagem por Situação (aparencia.js) e a mais urgente: é a Situação que o círculo de um pai mostra. */
@@ -107,7 +107,7 @@ export function linhaDaSessao(sessao) {
   }
   const situacao = situacaoDe(sessao);
   if (situacao === 'terminou') return 'Terminou, ver';
-  if (situacao === 'rodando' && ACTIVITY_WORD[sessao.activity]) return maiuscula(ACTIVITY_WORD[sessao.activity]);
+  if (situacao === 'rodando' && palavraDaAtividade(sessao)) return maiuscula(palavraDaAtividade(sessao));
   return maiuscula(SITUACOES[situacao].nome);
 }
 

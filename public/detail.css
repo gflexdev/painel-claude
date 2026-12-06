@@ -427,10 +427,24 @@
   font-weight: 600;
 }
 .detail .act-btn.danger { border-color: color-mix(in srgb, var(--cb-esperando) 35%, transparent); color: var(--cb-esperando-texto); }
-.detail .act-btn[data-armed] { border-color: var(--cb-esperando); background: color-mix(in srgb, var(--cb-esperando) 14%, transparent); color: var(--cb-esperando-texto); font-weight: 600; }
 .detail .act-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .detail .act-note { margin: var(--cb-esp-2) 0 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-dim); overflow-wrap: anywhere; }
 .detail .act-note:empty { margin: 0; }
+/* O retorno de Arquivar traz o Desfazer na mesma linha (quadro Textos). */
+.detail .act-retorno { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--cb-esp-3); }
+.detail .act-desfazer {
+  margin-top: var(--cb-esp-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cb-link);
+  font: 600 var(--cb-letra) / 1.45 var(--cb-fonte-texto);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.detail .act-desfazer:hover { color: var(--cb-tinta-forte); }
+.detail .act-desfazer:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: 4px; }
 
 /* ---------- mensagem para a sessão: presa no pé, como num chat ---------- */
 .detail .chat {

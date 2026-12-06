@@ -1,7 +1,7 @@
 // Topo do detalhe da sessão (#51): o loop da Situação, a linha da Sessão, o contexto numa barra e a cabeça do pedido.
 // Puro (sem DOM): detail.js põe na tela o que sai daqui.
 import { aparenciaDe } from './aparencia.js';
-import { ACTIVITY_WORD, elapsed, maiuscula, placeOf } from './format.js';
+import { ACTIVITY_WORD, elapsed, maiuscula, palavraDaAtividade, placeOf } from './format.js';
 
 /**
  * O que toca no topo do detalhe: o loop em vídeo da Situação (com a arte parada de poster enquanto carrega), ou só
@@ -40,7 +40,7 @@ const haQuanto = (desde, agora) => {
  */
 export function linhaDaSituacao(sessao, agora) {
   const { situacao, nome } = aparenciaDe(sessao);
-  const fazendo = situacao === 'rodando' && ACTIVITY_WORD[sessao.activity] ? `, ${ACTIVITY_WORD[sessao.activity]}` : '';
+  const fazendo = situacao === 'rodando' && palavraDaAtividade(sessao) ? `, ${palavraDaAtividade(sessao)}` : '';
   return `${maiuscula(nome)}${fazendo} ${haQuanto(sessao.since, agora)}`;
 }
 

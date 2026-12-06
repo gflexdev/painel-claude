@@ -169,10 +169,14 @@ export function createPush({ file, vapid, subject = DEFAULT_SUBJECT, transport =
   };
 }
 
+/** Os tipos de pedido que podem ir no Aviso. */
+const PEDIDOS_DO_AVISO = new Set(['comando', 'permissao', 'plano', 'pergunta']);
+
 /**
- * O Aviso da Vigia (`{ id, situation, name, project, machine? }`, de src/vigia.js) no formato que o service worker
- * mostra: `{ status, name, project, machine?, sessionId }`. Campo a campo, para nada além disso ir ao aparelho.
- * @param {{ id: string, situation: string, name: string, project: string, machine?: string }} aviso
+ * O Aviso da Vigia (`{ id, situation, name, project, machine?, pedido? }`, de src/vigia.js) no formato que o service
+ * worker mostra: `{ status, name, project, machine?, sessionId, pedido? }`. Campo a campo, para nada além disso ir
+ * ao aparelho. `pedido` é só o tipo (comando, permissao, plano, pergunta), nunca o conteúdo.
+ * @param {{ id: string, situation: string, name: string, project: string, machine?: string, pedido?: string }} aviso
  */
 export function pushAviso(aviso) {
   return {
@@ -181,6 +185,7 @@ export function pushAviso(aviso) {
     project: aviso.project,
     ...(aviso.machine && { machine: aviso.machine }),
     sessionId: aviso.id,
+    ...(PEDIDOS_DO_AVISO.has(aviso.pedido) && { pedido: aviso.pedido }),
   };
 }
 

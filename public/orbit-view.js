@@ -312,7 +312,7 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [], api = cre
     orb.button.toggleAttribute('data-pinned', node.kind === 'project' && pins.includes(node.groupKey));
     orb.button.toggleAttribute('data-selected', node.kind === 'session' && node.session.id === selectedId);
     orb.button.toggleAttribute('data-mae', node.kind === 'session' && item.mae);
-    orb.name.textContent = node.kind === 'project' && node.machine ? `${node.label} · ${node.machine}` : node.label;
+    orb.name.textContent = node.kind === 'project' && node.machine ? `${node.label}, ${node.machine}` : node.label;
     orb.sub.textContent = subline(node);
     const quem = node.kind === 'subagente' ? `Subagente ${node.label}` : node.label;
     orb.button.setAttribute('aria-label', `${quem}: ${orb.sub.textContent}. ${DICA_DO_TOQUE[node.kind]}`);

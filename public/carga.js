@@ -93,20 +93,20 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
       pedido: { acao: 'encerrar', alvo: grupo.id },
       pronto: (r) => (r.abertos
         ? `Pedi para fechar; ${r.abertos} de ${r.pedidos} ${r.pedidos === 1 ? 'processo continua aberto' : 'processos continuam abertos'}. Se travou, use o Monitor de Atividade.`
-        : `✓ O ${r.nome} fechou.`),
+        : `O ${r.nome} fechou.`),
     }),
     reiniciar: (container) => confirmar({
       ...confirmarReiniciar(container, detalhe),
       comandos: [`docker restart ${container.name}`],
       perigo: true,
       pedido: { acao: 'reiniciar', alvo: container.name },
-      pronto: () => `✓ ${container.name} reiniciou.`,
+      pronto: () => `${container.name} reiniciou.`,
     }),
     limpar: (item) => confirmar({
       ...confirmarLimpar(item, detalhe),
       comandos: item.comandos,
       pedido: { acao: 'limpar', alvo: item.id },
-      pronto: (r) => (r.liberouBytes ? `✓ Pronto: o disco ganhou ${bytes(r.liberouBytes)}.` : '✓ Pronto.'),
+      pronto: (r) => (r.liberouBytes ? `Pronto. O disco ganhou ${bytes(r.liberouBytes)}.` : 'Pronto.'),
     }),
   };
 

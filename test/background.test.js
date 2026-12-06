@@ -19,6 +19,22 @@ test('Stop com comando em segundo plano: a sessão continua rodando, não "termi
   assert.equal(toView(sessions, T0 + 60 * 60_000)[0].stale, false);
 });
 
+test('só comandos em segundo plano: as Telas recebem segundoPlano (o rótulo "2º plano"); com subagente, não', () => {
+  const soComandos = run([
+    [ev('UserPromptSubmit', { prompt: 'sobe tudo' }), 0],
+    [ev('Stop', { background_tasks: [{ type: 'shell', status: 'running', command: 'a' }, { type: 'shell', status: 'running', command: 'b' }] }), 10],
+  ]);
+  assert.equal(soComandos.s1.activity, 'bash', 'vários comandos também são "2º plano"');
+  assert.equal(toView(soComandos, T0 + 20)[0].segundoPlano, true);
+  const comSubagente = run([
+    [ev('UserPromptSubmit', { prompt: 'delega' }), 0],
+    [ev('Stop', { background_tasks: [{ type: 'subagent', status: 'running', agent_type: 'Explore' }] }), 10],
+  ]);
+  assert.equal(toView(comSubagente, T0 + 20)[0].segundoPlano, false);
+  const rodando = run([[ev('UserPromptSubmit', { prompt: 'oi' }), 0]]);
+  assert.equal(toView(rodando, T0 + 20)[0].segundoPlano, false);
+});
+
 test('Stop com várias tarefas diz quantas; tarefa concluída não conta', () => {
   const patch = backgroundPatch(ev('Stop', { background_tasks: [
     { type: 'shell', status: 'running', command: 'a' },

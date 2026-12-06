@@ -1,7 +1,7 @@
 // Detalhe de uma sessão: resumo, números, o cartão de pedido (permissão, plano ou pergunta), as ações e a
 // mensagem para a sessão. Em tela larga (≥ 900 px) abre como painel lateral, com a grade visível ao lado;
 // no celular, como folha de baixo.
-import { NEGADO, erroAoResponder, jaRespondido, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
+import { erroAoResponder, jaRespondido, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el, pintarSituacao } from './format.js';
@@ -409,7 +409,7 @@ export function createDetail({
     try {
       const answers = behavior === 'allow' && request.kind === 'question' ? paraEnviar(request.questions ?? [], respostas) : undefined;
       await api.post(rotaDoPedido(request.id), { decision: behavior, answers });
-      feedback.textContent = behavior === 'allow' ? textosDoPedido(request).feito : NEGADO;
+      feedback.textContent = textosDoPedido(request)[behavior === 'allow' ? 'feito' : 'negado'];
       setTimeout(() => {
         deciding = false;
         if (openId) open(openId);

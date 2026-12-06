@@ -51,14 +51,28 @@ function avisoName(session) {
   return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
 }
 
+/**
+ * O que a sessão quer quando espera você, pela ferramenta do pedido: só o tipo, nunca o comando (ADR 0001).
+ * Sem ferramenta (o evento não é um pedido), null.
+ */
+export function pedidoDoEvento(event) {
+  const tool = event?.tool_name;
+  if (typeof tool !== 'string' || !tool) return null;
+  if (tool === 'AskUserQuestion') return 'pergunta';
+  if (tool === 'ExitPlanMode') return 'plano';
+  return tool === 'Bash' ? 'comando' : 'permissao';
+}
+
 /** O Aviso inteiro: só os campos permitidos, montados um a um. */
-export function avisoOf(kind, session) {
+export function avisoOf(kind, session, event = null) {
+  const pedido = kind === AVISO.WAITING ? pedidoDoEvento(event) : null;
   return {
     id: session.id,
     situation: kind,
     name: avisoName(session),
     project: projectOf(session.cwd) || String(session.project ?? ''),
     ...(session.machine && { machine: String(session.machine) }),
+    ...(pedido && { pedido }),
   };
 }
 
@@ -136,7 +150,7 @@ export function createVigia({ file, send = () => {}, onChange = () => {}, onErro
       }
       const kind = avisoKind(before, after, event);
       if (!kind) return null;
-      const aviso = avisoOf(kind, after);
+      const aviso = avisoOf(kind, after, event);
       if (ENDS_WATCH.has(kind)) unwatch(id);
       deliver(aviso);
       return aviso;

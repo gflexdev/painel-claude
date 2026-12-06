@@ -34,7 +34,7 @@ module PaginaSessoes {
         var agora = System.getClockTime();
         Tela.centro(dc, Tela.s(dc, 40), Tela.MONO_PEQ, Cores.TINTA_APAGADA, "SESSÕES", Tela.s(dc, 200));
         Tela.centro(dc, Tela.s(dc, 64), Tela.MONO_PEQ, Cores.TINTA_SUAVE,
-            painel.total.toString() + " em movimento · " + Palavras.hora(agora.hour, agora.min), Tela.s(dc, 300));
+            painel.total.toString() + " em movimento, " + Palavras.hora(agora.hour, agora.min), Tela.s(dc, 300));
 
         _alvos = [] as Array<Array<Number>>;
         var sessoes = painel.sessoes;

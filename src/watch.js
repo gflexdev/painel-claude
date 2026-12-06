@@ -58,6 +58,7 @@ function watchItem(s, now, startedAt) {
     ...(s.machine && { machine: s.machine }),
     ...(s.watched === true && { watched: true }),
     ...(s.activity && { activity: s.activity }),
+    ...(s.segundoPlano === true && { segundoPlano: true }),
     ...(ask && { ask }),
     ...(Number.isFinite(s.contextTokens) && s.contextTokens > 0 && { context: s.contextTokens }),
     ...(s.model && { model: clip(s.model, TOOL_MAX) }),

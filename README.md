@@ -102,7 +102,8 @@ só pelo painel aberto no próprio Mac:
   conhece; "+ Sessão filha" no detalhe abre uma na mesma pasta, ligada à sessão de origem. Com "Vigiar" marcado,
   ela já nasce vigiada.
 - **Fechar e apagar sessões:** só as sessões em segundo plano (abertas pelo painel ou com `claude --bg`).
-  Apagar remove também o worktree da sessão e pede um segundo toque.
+  Fechar e apagar pedem confirmação numa janela; apagar remove também o worktree da sessão. Arquivar não pede:
+  o retorno traz um **Desfazer**.
 
 **Extras**
 

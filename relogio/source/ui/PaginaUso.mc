@@ -138,6 +138,6 @@ module PaginaUso {
         if (semana) {
             hora = Palavras.dia(quando.day_of_week as Number) + " " + hora;
         }
-        return "zera " + hora + " · em " + Palavras.decorrido(resetsIn);
+        return "zera " + hora + ", em " + Palavras.decorrido(resetsIn);
     }
 }

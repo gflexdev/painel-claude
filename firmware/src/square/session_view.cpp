@@ -275,7 +275,7 @@ void SessionView::toggleWatch() {
 void SessionView::onWatch(const ClientEvent& ev) {
   if (ev.id != openId_) return;
   if (ev.status == 200) {
-    showToast(ev.watched ? "Vigiando" : "Parou de vigiar", ev.watched ? color::kQuestion : color::kLine,
+    showToast(ev.watched ? "Vigiada" : "Parou de vigiar", ev.watched ? color::kQuestion : color::kLine,
               ev.watched ? color::kAllowInk : color::kInk, After::Stay);
   } else {
     showToast(ev.message.empty() ? "Não deu para vigiar" : ev.message, color::kWaiting, tone::kErrorInk, After::Stay);
@@ -361,15 +361,15 @@ void SessionView::render() {
   lv_obj_set_style_text_color(chipText_, hex(softColor(c)), 0);
   // Vários esperando você: o chip diz qual deles é este.
   const bool queued = waiting && waitingTotal_ > 1 && waitingIndex_ > 0;
-  setText(chipText_, tileWordUpper(s) + " · " +
+  setText(chipText_, tileWordUpper(s) + ", " +
                          (queued ? std::to_string(waitingIndex_) + " DE " + std::to_string(waitingTotal_)
                                  : upper(elapsed(s.since, now))));
   setText(name_, s.name.empty() ? s.id.substr(0, 8) : oneLine(s.name));
-  setText(sub_, s.model.empty() ? s.project : s.project + " · " + s.model);
+  setText(sub_, s.model.empty() ? s.project : s.project + ", " + s.model);
 
   const int64_t window = s.contextTokens > kContextWindow ? kLongContextWindow : kContextWindow;
   const int pct = s.contextTokens > 0 ? static_cast<int>(std::min<int64_t>(100, s.contextTokens * 100 / window)) : 0;
-  setText(statValue_[0], s.contextTokens >= 0 ? tokens(s.contextTokens) + " · " + std::to_string(pct) + "%" : "—");
+  setText(statValue_[0], s.contextTokens >= 0 ? tokens(s.contextTokens) + ", " + std::to_string(pct) + "%" : "—");
   lv_obj_set_style_text_color(statValue_[0], hex(c), 0);
   setText(statValue_[1], s.turns >= 0 ? std::to_string(s.turns) : "—");
   const int64_t started = detail_ && detail_->startedAt > 0 ? detail_->startedAt : 0;
@@ -393,6 +393,9 @@ void SessionView::renderCalm(const Session& s, int64_t) {
   std::string doing;
   if (detail_ && s.status == "working" && !detail_->recentTools.empty()) doing = detail_->recentTools.back();
   else if (detail_ && detail_->hasSummary && !detail_->answer.empty()) doing = detail_->answer;
+  // Sem o detalhe: a frase inteira ("em segundo plano: servidor de dev", "rodando comando"), não o rótulo curto.
+  else if (s.segundoPlano && !s.detail.empty()) doing = s.detail;
+  else if (s.status == "working" && *activityWord(s.activity)) doing = activityWord(s.activity);
   else doing = tileWord(s);
   setText(now_, oneLine(doing));
 }
@@ -403,7 +406,7 @@ void SessionView::renderAsk(const Session& s) {
   std::string title = "PEDE PERMISSÃO";
   if (kind == "plan") title = "PLANO PARA APROVAR";
   else if (kind == "question") title = "PERGUNTA PARA VOCÊ";
-  else if (req && !(req->toolName.empty() && req->tool.empty())) title += " · " + upper(req->toolName.empty() ? req->tool : req->toolName);
+  else if (req && !(req->toolName.empty() && req->tool.empty())) title += ": " + upper(req->toolName.empty() ? req->tool : req->toolName);
   setText(reqTitle_, title);
   lv_obj_set_style_text_color(reqTitle_, hex(kind == "question" ? color::kQuestion : softColor(statusColor(s))), 0);
   std::string preview = "carregando o pedido…";
@@ -417,8 +420,8 @@ void SessionView::renderAsk(const Session& s) {
   show(buttons_, canDecide);
   show(onlyMac_, kind == "question");
   setText(onlyMac_, "Pergunta com opções: responda no Mac ou no celular");
-  setText(denyText_, kind == "plan" ? "Recusar" : "Negar");
-  setText(allowText_, kind == "plan" ? "Aprovar" : "Permitir");
+  setText(denyText_, kind == "plan" ? "Recusar plano" : "Negar");
+  setText(allowText_, kind == "plan" ? "Aprovar plano" : "Permitir");
   for (lv_obj_t* b : {deny_, allow_}) {
     if (busy_) lv_obj_add_state(b, LV_STATE_DISABLED);
     else lv_obj_remove_state(b, LV_STATE_DISABLED);

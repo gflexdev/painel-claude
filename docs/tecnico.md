@@ -81,9 +81,11 @@ detalhe diz qual subagente está fazendo o quê. Um pedido de permissão de suba
 
 O Stop traz `background_tasks` (documentado em code.claude.com/docs/en/hooks, "Stop input"): o que ainda está em
 andamento e vai acordar a sessão. Com algo lá que não terminou, a sessão fica `working` com `detail` "em segundo
-plano: …" (`src/background.js`) e não vira "terminou · ver". Sem o campo (versões antigas), valem duas reservas:
+plano: …" (`src/background.js`) e não vira "terminou, ver". Sem o campo (versões antigas), valem duas reservas:
 subagentes ainda ativos que deram sinal nos últimos 15 min e comandos Bash com `run_in_background` lançados no
-turno. Com a lista presente e vazia, vale ela: terminou. Quem espera em segundo plano não fica `stale`.
+turno. Com a lista presente e vazia, vale ela: terminou. Quem espera em segundo plano não fica `stale`. Quando só
+comandos (nenhum subagente) a mantêm rodando, a lista das Telas e a do relógio ganham `segundoPlano: true`, que vira
+o rótulo "em segundo plano" (web), "2º plano" (display) e "2º pl." (relógio).
 
 ## Vigia e Avisos
 
@@ -165,7 +167,7 @@ porque o `EventSource` não manda cabeçalho.
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
 | `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro |
 | `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
-| `POST /api/sessions/:id/seen` | tira o "terminou · ver" da sessão |
+| `POST /api/sessions/:id/seen` | tira o "terminou, ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
 | `POST /api/sessions/:id/watch`, `/unwatch` | vigia ou para de vigiar. 200 `{ id, watched }`; 404 se a sessão não existe ou foi encerrada (só em `watch`). Token das Telas **ou** do relógio, **só no cabeçalho** |
 | `GET /api/settings` | `{ features, canChange }`: `canChange` é `true` só no próprio Mac (loopback sem proxy) |
@@ -193,7 +195,7 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
 { "id": "…", "name": "Deploy do site", "project": "site", "origin": "app", "machine": "",
   "status": "working|waiting|idle|error|ended", "detail": "Bash: Roda os testes", "activity": "bash",
   "unseen": false, "model": "opus 5.5", "contextTokens": 84213, "turns": 7,
-  "since": 1794930914178, "lastEventAt": 1794930914178, "stale": false,
+  "since": 1794930914178, "lastEventAt": 1794930914178, "stale": false, "segundoPlano": false,
   "corDoProjeto": 3, "startedAt": 1794930000000, "firstPrompt": "Publica o site em produção" }
 ```
 
@@ -433,14 +435,15 @@ o Garmin Connect o repete no relógio (ADR 0001). Tudo com `node:crypto`, sem de
   inscrição (app desinstalado, licença retirada). Outros erros vão para o log só com o host do serviço e o motivo,
   nunca o conteúdo do Aviso nem o endpoint (que é um segredo do aparelho). `push.notify(aviso)` manda sem esperar,
   para a ingestão de eventos não parar; `push.send(aviso)` devolve `{ sent, removed, failed, devices }`.
-- **Payload** (JSON, até ~3,9 kB): `{ status, name?, project?, machine?, sessionId? }`, com `status` = `done` |
-  `error` | `waiting` | `background` | `test`. O Aviso da Vigia vira payload em `pushAviso`, campo a campo
-  (`situation` → `status`, `id` → `sessionId`), para nada além disso ir ao aparelho. Nunca o comando, o pedido, o
+- **Payload** (JSON, até ~3,9 kB): `{ status, name?, project?, machine?, sessionId?, pedido? }`, com `status` = `done` |
+  `error` | `waiting` | `background` | `test`. `pedido` só vem em `waiting` e é só o tipo (`comando`, `permissao`,
+  `plano` ou `pergunta`), para o título dizer o que ela quer. O Aviso da Vigia vira payload em `pushAviso`, campo a campo
+  (`situation` → `status`, `id` → `sessionId`), para nada além disso ir ao aparelho. Nunca o comando, o prompt, o
   detalhe do tile nem trecho de resposta, porque aparece na tela bloqueada e no relógio. O teste
   `test/avisos.test.js` passa eventos de hook pelo store, pela Vigia e pelo envio até dois aparelhos falsos, que
   abrem o que chegou com a própria chave, e confere esse conteúdo.
-- **Service worker** (`public/sw.js`, registrado como módulo): no `push`, mostra a notificação ("Terminou · nome",
-  com o projeto e a máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o
+- **Service worker** (`public/sw.js`, registrado como módulo): no `push`, mostra a notificação ("nome terminou",
+  "nome espera você: quer rodar um comando", com o projeto e a máquina embaixo) com a etiqueta `sessao-<id>`, para o Aviso novo da mesma sessão substituir o
   anterior e vibrar de novo. `public/aviso.js` (puro) monta o Aviso e, pela Situação do `status` do payload
   (`aparenciaDoAviso` em `public/aparencia.js`; segundo plano conta como rodando), escolhe o ícone (o Clawd da
   Situação, 192 px), o badge (o CB em branco da barra do Android) e a imagem ao expandir (a arte da Situação). O

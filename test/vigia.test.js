@@ -130,7 +130,7 @@ test('sessão de máquina remota segue as mesmas regras e o Aviso diz a máquina
   app.hook('PostToolUse', 'r1', {}, { machine: 'vps-dev' });
   app.hook('Stop', 'r1', {}, { machine: 'vps-dev' });
   assert.deepEqual(app.avisos, [
-    { id: 'r1', situation: 'waiting', name: 'Deploy da API', project: 'projeto-a', machine: 'vps-dev' },
+    { id: 'r1', situation: 'waiting', name: 'Deploy da API', project: 'projeto-a', machine: 'vps-dev', pedido: 'comando' },
     { id: 'r1', situation: 'done', name: 'Deploy da API', project: 'projeto-a', machine: 'vps-dev' },
   ]);
   assert.equal(app.vigia.isWatched('r1'), false);
@@ -199,9 +199,12 @@ test('o Aviso nunca leva o detalhe do tile, o comando, o pedido nem trecho da re
   app.vigia.watch('s1');
   app.hook('StopFailure', 's1', { error: 'rate limit com dado-privado' });
   assert.deepEqual(app.avisos.map((a) => a.situation), ['waiting', 'background', 'done', 'error']);
+  // Esperando você leva só o tipo do pedido (uma palavra fixa), nunca o comando.
   app.avisos.forEach((aviso) => {
-    assert.deepEqual(Object.keys(aviso).sort(), ['id', 'name', 'project', 'situation']);
+    const campos = aviso.situation === 'waiting' ? ['id', 'name', 'pedido', 'project', 'situation'] : ['id', 'name', 'project', 'situation'];
+    assert.deepEqual(Object.keys(aviso).sort(), campos);
   });
+  assert.equal(app.avisos[0].pedido, 'comando');
   const text = JSON.stringify(app.avisos) + app.avisos.map(avisoLine).join('\n');
   assert.doesNotMatch(text, /segredo|rm -rf|pedido-confidencial|saida-do-comando|servidor-secreto|trecho-da-resposta|dado-privado|permissão|rate limit/);
   assert.equal(app.avisos[0].name, 'sessão s1', 'sem título, o nome não vem do pedido');

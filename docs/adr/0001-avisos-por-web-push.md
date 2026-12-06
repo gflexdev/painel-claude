@@ -11,8 +11,8 @@ relógio o repete como qualquer notificação do celular. O push é implementado
 criptografia do payload), sem dependência nova.
 
 Isso abre uma exceção ao "nada sai do seu Mac" do README: o Aviso passa pelo serviço de push do Google. O payload
-vai criptografado de ponta a ponta e leva só a situação, o nome da sessão e o projeto, nunca o comando nem um
-trecho da resposta, porque também aparece na tela bloqueada e no relógio.
+vai criptografado de ponta a ponta e leva só a situação, o nome da sessão e o projeto (e, quando ela espera você,
+o tipo do pedido: comando, permissão, plano ou pergunta), nunca o comando nem um trecho da resposta, porque também aparece na tela bloqueada e no relógio.
 
 ## Opções consideradas
 
