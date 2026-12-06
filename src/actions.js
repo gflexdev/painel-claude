@@ -19,9 +19,13 @@ const CHAT_ERRORS = Object.freeze({
   full: 'já há mensagens demais na fila desta sessão; espere ela terminar o turno',
 });
 
-// O motor rejeita com esta mensagem quando o próprio dono clicou Encerrar durante a abertura ou a retomada.
-const ENCERRADA = 'sessão encerrada';
-const encerradaPeloDono = (res) => sendJson(res, 409, { success: false, error: 'a sessão foi encerrada antes de terminar de abrir' });
+const MAX_ERROR = 300;
+/** Erro do motor para o navegador: Encerrar durante a abertura ou a retomada é do próprio dono, não falha do claude. */
+const sendMotorError = (res, error) => {
+  if (error.code === 'encerrada') return sendJson(res, 409, { success: false, error: 'a sessão foi encerrada antes de terminar de abrir' });
+  if (error.code === 'nao-encontrada') return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
+  return sendJson(res, 502, { success: false, error: String(error.message).slice(0, MAX_ERROR) });
+};
 
 const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove)$/;
 
@@ -119,8 +123,7 @@ export function createActionRoutes(deps) {
     try {
       status = await motor.enviar(id, text);
     } catch (error) {
-      if (error.message === ENCERRADA) return encerradaPeloDono(res);
-      return sendJson(res, 502, { success: false, error: error.message });
+      return sendMotorError(res, error);
     }
     store.noteChat(id, text);
     if (wantsWatch(body) && vigia.watch(id)) log(`vigia ligada com a mensagem: ${id.slice(0, 8)}`);
@@ -173,9 +176,8 @@ export function createActionRoutes(deps) {
       log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${pedido.modelo})`);
       return sendJson(res, 200, { success: true, data: { demandaId: demanda.id, sessionId, vigiar: pedido.vigiar } });
     } catch (error) {
-      if (error.message === ENCERRADA) return encerradaPeloDono(res);
-      logError('nova demanda', error);
-      return sendJson(res, 502, { success: false, error: error.message });
+      if (error.code !== 'encerrada') logError('nova demanda', error);
+      return sendMotorError(res, error);
     }
   }
 
@@ -194,7 +196,10 @@ export function createActionRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { changed: panel.setArchived(id, archived), archived } });
   }
 
-  /** Fechar (claude stop) e apagar (claude rm, leva o worktree junto): só sessões de segundo plano. */
+  /**
+   * Fechar (claude stop) e apagar (claude rm, leva o worktree junto): só sessões de segundo plano. Fechar uma sessão
+   * do motor a encerra pelo motor, sem depender do ajuste; apagá-la não existe.
+   */
   async function handleStop(req, res, id, action) {
     req.resume();
     if (motor.conhece(id)) {

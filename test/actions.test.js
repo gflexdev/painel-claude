@@ -16,7 +16,7 @@ const TOKEN = 'token-de-teste';
 const PROJECT = mkdtempSync(join(tmpdir(), 'painel-acoes-'));
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ features = {}, agents = [], falhaDoMotor = null } = {}) {
+async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaude = false } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -41,16 +41,16 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null } = {}) {
   };
   const doMotor = new Set(['m1']);
   const motor = {
-    disponivel: () => true,
+    disponivel: () => !semClaude,
     conhece: (id) => doMotor.has(id),
     abrir: async ({ demanda, modelo, pedido }) => {
-      if (falhaDoMotor) throw new Error(falhaDoMotor);
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
       calls.push(['abrir', { pasta: demanda.pasta, titulo: demanda.titulo, modelo, pedido }]);
       doMotor.add('nova-1');
       return 'nova-1';
     },
     enviar: async (id, texto) => {
-      if (falhaDoMotor) throw new Error(falhaDoMotor);
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
       calls.push(['enviar', id, texto]);
       return 'delivered';
     },
@@ -314,7 +314,7 @@ test('/chat/wait de sessão do motor responde 204 na hora, mesmo com o chat liga
 });
 
 test('Encerrar durante a abertura ou a retomada não vira erro do claude: 409 com aviso calmo, fora do log de erros', async () => {
-  const app = await setup({ features: { launch: true }, falhaDoMotor: 'sessão encerrada' });
+  const app = await setup({ features: { launch: true }, falhaDoMotor: { code: 'encerrada', message: 'sessão encerrada' } });
   try {
     const demanda = await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
     assert.equal(demanda.status, 409);
@@ -324,11 +324,39 @@ test('Encerrar durante a abertura ou a retomada não vira erro do claude: 409 co
   } finally {
     await app.close();
   }
-  const quebrado = await setup({ features: { launch: true }, falhaDoMotor: 'o claude não abriu: x' });
+  const quebrado = await setup({ features: { launch: true }, falhaDoMotor: { message: `o claude não abriu: ${'x'.repeat(1000)}` } });
   try {
-    assert.equal((await quebrado.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' })).status, 502);
-    assert.equal((await quebrado.post('/api/sessions/m1/message', { text: 'continua' })).status, 502);
+    const demanda = await quebrado.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
+    assert.equal(demanda.status, 502);
+    assert.equal(demanda.body.error.length, 300);
+    const mensagem = await quebrado.post('/api/sessions/m1/message', { text: 'continua' });
+    assert.equal(mensagem.status, 502);
+    assert.equal(mensagem.body.error.length, 300);
   } finally {
     await quebrado.close();
+  }
+});
+
+test('mensagem para sessão do motor que o banco já não tem dá 404, não 502', async () => {
+  const app = await setup({ falhaDoMotor: { code: 'nao-encontrada', message: 'sessão não encontrada' } });
+  try {
+    const mensagem = await app.post('/api/sessions/m1/message', { text: 'continua' });
+    assert.equal(mensagem.status, 404);
+    assert.match(mensagem.body.error, /não encontrada/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('sem o claude, Nova demanda dá 502 e nada é criado', async () => {
+  const app = await setup({ features: { launch: true }, semClaude: true });
+  try {
+    const demanda = await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
+    assert.equal(demanda.status, 502);
+    assert.match(demanda.body.error, /não achei o comando claude/);
+    assert.deepEqual(app.demandas, []);
+    assert.deepEqual(app.calls, []);
+  } finally {
+    await app.close();
   }
 });

@@ -176,11 +176,14 @@ export function createMotor(deps) {
     } catch (erro) {
       motivo = `o claude não abriu: ${erro.message}`;
     }
-    // Encerrada enquanto o processo abria (Encerrar durante o abrir ou a retomada): não fica um processo órfão.
-    if (!motivo && banco.sessao(id)?.encerradaEm) motivo = 'sessão encerrada';
     if (motivo) {
       fechar(viva);
       throw new Error(motivo);
+    }
+    // Encerrada enquanto o processo abria (Encerrar durante o abrir ou a retomada): não fica um processo órfão.
+    if (banco.sessao(id)?.encerradaEm) {
+      fechar(viva);
+      throw Object.assign(new Error('sessão encerrada'), { code: 'encerrada' });
     }
     vivas.set(id, viva);
     store.marcarMotor(id, { desligada: false });
@@ -251,7 +254,7 @@ export function createMotor(deps) {
     /** 'delivered' (abre um turno) ou 'queued' (entra no turno em andamento ou no seguinte). Retoma se Desligada. */
     async enviar(id, texto) {
       const sessao = banco.sessao(id);
-      if (!sessao || sessao.encerradaEm) throw new Error('sessão não encontrada');
+      if (!sessao || sessao.encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
       return mandar(id, vivas.get(id) ?? await retomar(id), texto);
     },
     async interromper(id) {

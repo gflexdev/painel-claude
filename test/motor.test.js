@@ -242,7 +242,7 @@ test('sessão encerrada não recebe mensagem', async () => {
   const { motor } = montar();
   const id = await abrir(motor);
   motor.encerrar(id);
-  await assert.rejects(motor.enviar(id, 'oi'), /sessão não encontrada/);
+  await assert.rejects(motor.enviar(id, 'oi'), { code: 'nao-encontrada', message: /sessão não encontrada/ });
 });
 
 test('Interromper também solta o pedido pendente: o Claude recebe "negado" e nada fica esperando', async () => {
@@ -292,7 +292,7 @@ test('Encerrar durante a retomada: o processo novo fecha, nada é enviado e a se
   const envio = depois.motor.enviar(id, 'continua');
   await Promise.resolve();
   assert.equal(depois.motor.encerrar(id), true);
-  await assert.rejects(envio, /sessão encerrada/);
+  await assert.rejects(envio, { code: 'encerrada', message: /sessão encerrada/ });
   await assentar();
   assert.equal(depois.abertas[0].fechada, true);
   assert.deepEqual(depois.abertas[0].recebidas, []);
@@ -304,7 +304,7 @@ test('Encerrar durante o abrir: o abrir recusa, o processo fecha e a sessão sai
   const { motor, abertas, store } = montar();
   const aberta = abrir(motor);
   assert.equal(motor.encerrar('sessao-1'), true);
-  await assert.rejects(aberta, /sessão encerrada/);
+  await assert.rejects(aberta, { code: 'encerrada', message: /sessão encerrada/ });
   await assentar();
   assert.equal(abertas[0].fechada, true);
   assert.deepEqual(abertas[0].recebidas, []);
