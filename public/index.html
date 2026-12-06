@@ -90,6 +90,9 @@
         <span class="brand-mark topo-marca" role="img" aria-label="Clawdboard"></span>
         <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
         <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
+        <!-- #72: com uma Fila ligada (?fila=), o chip diz o que a visão mostra; tocar nele tira a Fila. Depois dos
+             contadores: na janela estreita ele desce com a Máquina e Nova sessão, e o nome e os contadores ficam juntos. -->
+        <button id="topo-fila" class="topo-fila fila" type="button" hidden><span class="fila-ponto" aria-hidden="true"></span><span class="topo-fila-texto"></span><span class="topo-fila-x" aria-hidden="true">✕</span></button>
         <span class="topo-espaco"></span>
         <!-- Celular: sem o menu (e as Filas), as arquivadas abrem por aqui; na tela larga ele fica escondido. -->
         <button id="archived-button" class="top-btn" type="button" title="Sessões arquivadas no painel" aria-haspopup="dialog" hidden></button>
@@ -242,14 +245,17 @@
         </div>
       </header>
       <form id="launch-form" class="launch-form">
-        <label id="launch-project-row" class="launch-field">Pasta do projeto
-          <select id="launch-project" class="launch-input"></select>
+        <!-- #77: a pasta aparece pelo nome do projeto; o caminho dela (~/dev/loja-web) é a ajuda debaixo, que segue a opção escolhida. -->
+        <div id="launch-project-row" class="launch-field">
+          <label for="launch-project">Pasta do projeto</label>
+          <select id="launch-project" class="launch-input" aria-describedby="launch-project-ajuda"></select>
+          <span id="launch-project-ajuda" class="launch-ajuda"></span>
+        </div>
+        <label class="launch-field">O que ela deve fazer
+          <textarea id="launch-prompt" class="launch-input" rows="4" maxlength="4000"></textarea>
         </label>
         <label class="launch-field">Nome (opcional)
           <input id="launch-name" class="launch-input" type="text" maxlength="60" autocomplete="off">
-        </label>
-        <label class="launch-field">O que ela deve fazer
-          <textarea id="launch-prompt" class="launch-input" rows="4" maxlength="4000"></textarea>
         </label>
         <label class="launch-vigiar"><input id="launch-watch" class="setting-switch" type="checkbox" role="switch" checked> <span>Vigiar esta sessão e me avisar quando terminar</span></label>
         <div class="launch-botoes">
@@ -267,7 +273,7 @@
       <header class="picker-head">
         <div>
           <h2 id="settings-title">Ajustes</h2>
-          <p id="settings-sub" class="picker-sub">Valem para este Mac. Desligado, o botão some das Telas.</p>
+          <p id="settings-sub" class="picker-sub">Valem para todas as Telas e só mudam aqui no Mac. Desligado, o botão some das Telas.</p>
         </div>
         <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
       </header>

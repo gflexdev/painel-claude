@@ -142,6 +142,8 @@
   .detail[data-folha='pergunta'] .request { padding: 6px 0 0; border: 0; background: none; animation: none; box-shadow: none; }
   .detail[data-folha='pergunta'] .req-rotulo { display: none; }
   .detail[data-folha='pergunta'] .q-text { font-size: 22px; }
+  /* Rolada até o fim, a resposta escrita (#75) não encosta no pé com os botões. */
+  .detail[data-folha='pergunta'] .req-questions { padding-bottom: var(--cb-esp-4); }
   /* A pergunta ocupa a folha toda, como no quadro Cel-Pergunta: sem a conversa nem a linha de ações (Vigiar e cia. voltam
      ao responder, quando a folha vira o detalhe). */
   .detail[data-folha='pergunta'] :is(.detalhe-conversa, .detalhe-subagentes, #detail-links, .chat-history, #detail-actions) { display: none; }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { groupFamilies } from '../public/families.js';
 import {
   MODOS, caminhoDoFio, colunasDaLinha, etapasDaArvore, etapasDaFamilia, familiaAberta, familiasDoPainel, listaDaFamilia,
-  lugaresDaLinha, modoGuardado, modoNaTela, oQuePede, resumoDaFamilia, tempoDaEtapa,
+  horaDoPedido, lugaresDaLinha, modoGuardado, modoNaTela, oQuePede, pedidoNaLinha, pedidoNumaLinha, resumoDaFamilia,
+  tempoDaEtapa, tempoDoCartao,
 } from '../public/linha-familia.js';
 
 const s = (id, extra = {}) => ({ id, name: id, status: 'idle', detail: '', ...extra });
@@ -262,4 +263,68 @@ test('tempo do cartão: segundos e minutos com espaço, horas com os minutos, di
   assert.equal(tempoDaEtapa(agora - 120 * 60_000, agora), '2 h');
   assert.equal(tempoDaEtapa(agora - 72 * 3_600_000, agora), '3 d');
   assert.equal(tempoDaEtapa(null, agora), '');
+});
+
+test('tempo do Subagente: desde o início enquanto roda, a duração quando terminou', () => {
+  const agora = 10_000_000_000;
+  const { etapas } = etapasDaFamilia(membros([
+    s('pai', { subagents: [agente('test-runner', { startedAt: agora - 40_000, endedAt: null })] }),
+    s('f', { parentId: 'pai', subagents: [agente('Explore', { status: 'done', startedAt: agora - 600_000, endedAt: agora - 480_000 })] }),
+  ]));
+  const tempo = (id) => tempoDoCartao(etapas.find((e) => e.id === id), agora);
+  assert.equal(tempo('pai/test-runner'), '40 s');
+  assert.equal(tempo('f/Explore'), '2 min');
+  // Duração curta não é "agora": ele já parou.
+  const rapido = etapasDaFamilia(membros([
+    s('pai'), s('f', { parentId: 'pai', subagents: [agente('Plan', { status: 'done', startedAt: agora - 9000, endedAt: agora - 4000 })] }),
+  ])).etapas.find((e) => e.tipo === 'subagente');
+  assert.equal(tempoDoCartao(rapido, agora), '5 s');
+  // Snapshot antigo, sem início: sem tempo.
+  const semInicio = etapasDaFamilia(membros([s('pai'), s('f', { parentId: 'pai', subagents: [agente('Plan')] })]))
+    .etapas.find((e) => e.tipo === 'subagente');
+  assert.equal(tempoDoCartao(semInicio, agora), '');
+});
+
+test('pedido numa linha: quebras e espaços viram um espaço; marcação do app (<...>) não é pedido', () => {
+  assert.equal(pedidoNumaLinha('Refazer o painel\n\n  de agentes   com famílias '), 'Refazer o painel de agentes com famílias');
+  assert.equal(pedidoNumaLinha('/deploy:flow fila'), '/deploy:flow fila');
+  assert.equal(pedidoNumaLinha('<command-name>/clear</command-name>'), '');
+  assert.equal(pedidoNumaLinha(null), '');
+  assert.equal(pedidoNumaLinha('   '), '');
+});
+
+test('hora do pedido: hora e minuto no fuso do aparelho; de outro dia, com o dia e o mês', () => {
+  const fuso = 'America/Sao_Paulo';
+  // 2026-12-06 14:02 em São Paulo (UTC-3).
+  const inicio = Date.UTC(2026, 11, 6, 17, 2);
+  assert.equal(horaDoPedido(inicio, inicio + 30 * 60_000, fuso), '14:02');
+  assert.equal(horaDoPedido(Date.UTC(2026, 11, 6, 12, 5), inicio, fuso), '09:05');
+  assert.equal(horaDoPedido(inicio, Date.UTC(2026, 11, 7, 13, 0), fuso), '06/12 14:02');
+  assert.equal(horaDoPedido(null, inicio, fuso), '');
+});
+
+test('linha com o Pedido: o nó "Você" na primeira coluna, ligado à principal, e o resto uma coluna adiante', () => {
+  const principal = { ...s('pai'), firstPrompt: 'Refazer o painel de agentes com famílias', startedAt: 5000 };
+  const { etapas, fios } = pedidoNaLinha(etapasDaFamilia(familiaDoCanvas()), principal);
+  const pedido = etapas[0];
+  assert.deepEqual(
+    [pedido.id, pedido.tipo, pedido.rotulo, pedido.nome, pedido.agora, pedido.palavra, pedido.sessaoId, pedido.desde],
+    ['pai/pedido-inicial', 'pedido', 'Você', 'Pedido inicial', 'Refazer o painel de agentes com famílias', 'Enviado', 'pai', 5000],
+  );
+  const lugar = Object.fromEntries(etapas.map((e) => [e.id, [e.coluna, e.linha]]));
+  assert.deepEqual(lugar['pai/pedido-inicial'], [0, 1.25], 'na altura da principal');
+  assert.deepEqual(lugar.pai, [1, 1.25]);
+  assert.deepEqual(lugar['testes/Explore'], [3, 0]);
+  assert.deepEqual(fios[0], { de: 'pai/pedido-inicial', para: 'pai', tipo: 'quieto' });
+  assert.equal(fios.length, 6);
+  assert.deepEqual(colunasDaLinha(etapas), ['Pedido', 'Principal', 'Filhas', 'Subagentes e decisões']);
+  assert.equal(lugaresDaLinha(etapas, { vao: 70, altura: 160 }).get('pai/pedido-inicial').w, 200);
+  assert.equal(tempoDoCartao(pedido, 9_999_999, 'America/Sao_Paulo'), '21:00');
+});
+
+test('linha sem primeiro pedido conhecido: sem o nó Pedido', () => {
+  const familia = etapasDaFamilia(familiaDoCanvas());
+  assert.equal(pedidoNaLinha(familia, s('pai')), familia);
+  assert.equal(pedidoNaLinha(familia, { ...s('pai'), firstPrompt: '<command-name>/clear</command-name>' }), familia);
+  assert.deepEqual(colunasDaLinha(familia.etapas), ['Principal', 'Filhas', 'Subagentes e decisões']);
 });

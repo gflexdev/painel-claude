@@ -136,7 +136,7 @@
 :root {
   /* Número escuro sobre a pílula coral da fila Esperando você. */
   --cb-tinta-sobre-esperando: #1A0E14;
-  /* Ponto de cada projeto nos Quadros (groups.js#corDoProjeto escolhe pelo nome). */
+  /* Ponto de cada projeto nos Quadros (o servidor dá a cor, src/cores-projeto.js). */
   --cb-projeto-1: var(--cb-marca);
   --cb-projeto-2: var(--cb-terminou);
   --cb-projeto-3: var(--cb-parada);

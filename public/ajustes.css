@@ -93,6 +93,9 @@
 /* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
 #launch textarea.launch-input { resize: none; min-height: 113px; padding: 12px; }
 #launch select.launch-input { height: 46px; padding-block: 0; }
+/* #77: o caminho da pasta escolhida, debaixo do select (a opção mostra só o nome do projeto). */
+#launch .launch-ajuda { margin-top: calc(var(--cb-esp-1) * -1); font: 400 var(--cb-letra-p) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta-dim); overflow-wrap: anywhere; }
+#launch .launch-ajuda:empty { display: none; }
 
 /* Vigiar: azul de terminou, porque o Aviso chega quando ela termina. */
 .launch-vigiar { display: flex; align-items: center; gap: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-dim); cursor: pointer; }

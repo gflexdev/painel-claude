@@ -10,7 +10,7 @@ import { createAgora } from './agora-view.js';
 import { createListaCompacta } from './lista-compacta-view.js';
 import { LARGURA_DA_LISTA, ladoDoDetalhe } from './lista-compacta.js';
 import { visibleSessions } from './groups.js';
-import { contarFilas, naFila, vazioDaFila } from './filas.js';
+import { contarFilas, enderecoComFila, filaDoEndereco, naFila, vazioDaFila } from './filas.js';
 import { createFilas } from './filas-menu.js';
 import { createTopbar } from './topbar.js';
 import { createSettingsDialog } from './settings-dialog.js';
@@ -169,8 +169,20 @@ celular.addEventListener('change', () => {
   render();
 });
 const topbar = createTopbar({ api, openDetail: openSession, onLaunch: () => launcher.open() });
-/** Filas do menu: Esperando você, Vigiadas e Agendadas filtram a visão aberta; Arquivadas abre a lista. */
-const filas = createFilas({ lista: $('menu-filas'), aoMudar: () => render(), aoArquivadas: () => topbar.abrirArquivadas() });
+/**
+ * Filas do menu: Esperando você, Vigiadas e Agendadas filtram a visão aberta; Arquivadas abre a lista. A Fila ligada
+ * fica no endereço (?fila=vigiadas; o #sessao= segue abrindo o detalhe): recarregar mantém e o link pode ser guardado.
+ */
+const filas = createFilas({
+  lista: $('menu-filas'),
+  chip: $('topo-fila'),
+  inicial: filaDoEndereco(location.search),
+  aoMudar: (fila) => {
+    history.replaceState(null, '', location.pathname + enderecoComFila(location.search, fila) + location.hash);
+    render();
+  },
+  aoArquivadas: () => topbar.abrirArquivadas(),
+});
 /** Comando ⌘K: acha uma sessão e age nela pelas mesmas rotas e janelas dos botões. */
 const comando = createComando({
   api,
@@ -375,6 +387,7 @@ function tick() {
   renderUso(ui.uso, snapshot.usage, serverNow());
   tiles.atualizarTempos();
   agora.atualizarTempos();
+  linhaFamilia.atualizarTempos();
   renderOffline();
   renderPalco();
 }

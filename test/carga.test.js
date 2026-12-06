@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  parseCleanup, parseContainers, parseLinuxBase, parseMacBase, parseProcesses, parseSize, sections,
+  LINUX_SISTEMA, MAC_SISTEMA, parseCleanup, parseContainers, parseLinuxBase, parseLinuxSistema, parseMacBase, parseMacSistema, parseProcesses,
+  parseSize, sections,
 } from '../src/carga-ler.js';
 import { avaliar, cpuNivel, discoNivel, memNivel, pior } from '../src/carga-nivel.js';
 import {
@@ -28,7 +29,6 @@ const MAC_OUT = [
   'swap total = 11264.00M  used = 10055.12M  free = 1208.88M  (encrypted)',
   'memfree 32',
   'disk /dev/disk3s5 482797652 465355316 17442336 97% /System/Volumes/Data',
-  'model MacBookPro18,3',
 ].join('\n');
 const LINUX_OUT = [
   'load 0.70 0.55 0.40 2/310 12345',
@@ -57,7 +57,6 @@ test('leitura do Mac: carga, núcleos, pressão, swap e disco', () => {
   assert.equal(r.mem.freePct, 32);
   assert.equal(r.mem.swap.totalBytes, Math.round(11264 * 1024 * 1024));
   assert.equal(r.disk.freeBytes, 17442336 * 1024);
-  assert.equal(r.model, 'MacBookPro18,3');
   assert.throws(() => parseMacBase('cores 8'), /incompleta/);
 });
 
@@ -253,4 +252,83 @@ test('lista de Máquinas no config.json: nomes válidos, sem repetir, o Mac nunc
   assert.equal(removeMaquina('vps-dev'), false);
   stored = JSON.parse(readFileSync(CONFIG_FILE, 'utf8'));
   assert.deepEqual(stored.maquinas, [{ nome: 'vps-qa', ssh: 'vps-qa-auto-system' }]);
+});
+
+test('Carga: sistema e chip lidos uma vez por conexão, não a cada leitura', async () => {
+  const pedidos = [];
+  let baseFalha = false;
+  const run = (maquina, script) => {
+    const sistema = script === LINUX_SISTEMA;
+    pedidos.push(sistema ? 'sistema' : 'base');
+    if (sistema) return Promise.resolve('sistema "Ubuntu 24.04.1 LTS"\nchip AMD EPYC 7763 64-Core Processor\n');
+    return baseFalha ? Promise.reject(new Error('Connection timed out')) : Promise.resolve(LINUX_OUT);
+  };
+  let now = 1_000_000;
+  const carga = createCarga({ maquinas: listaDeMaquinas([{ nome: 'vps-dev', ssh: 'vps-dev' }]), run, now: () => now });
+  const vps = () => carga.view().maquinas[1];
+  assert.equal(vps().sistema, null, 'antes de conectar, nada');
+  await carga.lerAgora('vps-dev');
+  await carga.esperarSistema('vps-dev');
+  assert.deepEqual([vps().sistema, vps().chip], ['Ubuntu 24.04', 'AMD EPYC 7763']);
+  now += 30_000;
+  await carga.lerAgora('vps-dev');
+  now += 30_000;
+  await carga.lerAgora('vps-dev');
+  await carga.esperarSistema('vps-dev');
+  assert.deepEqual(pedidos, ['base', 'sistema', 'base', 'base'], 'a cada 30 s só a leitura de sempre');
+
+  baseFalha = true;
+  now += 30_000;
+  await carga.lerAgora('vps-dev');
+  baseFalha = false;
+  now += 30_000;
+  await carga.lerAgora('vps-dev');
+  await carga.esperarSistema('vps-dev');
+  assert.deepEqual(pedidos.slice(4), ['base', 'base', 'sistema'], 'a conexão caiu e voltou: lê de novo');
+});
+
+test('Carga: falha ao ler o sistema não deixa a Máquina sem leitura e não inventa nome', async () => {
+  const erros = [];
+  const run = (maquina, script) => (script === MAC_SISTEMA ? Promise.reject(new Error('sw_vers: not found')) : Promise.resolve(MAC_OUT));
+  const carga = createCarga({ maquinas: listaDeMaquinas([]), run, onError: (c) => erros.push(c) });
+  await carga.lerAgora('mac');
+  await carga.esperarSistema('mac');
+  const mac = carga.view().maquinas[0];
+  assert.equal(mac.nivel, 'critica');
+  assert.equal(mac.erro, null);
+  assert.equal(mac.sistema, null);
+  assert.equal(mac.chip, null);
+  assert.deepEqual(erros, ['sistema Mac']);
+});
+
+test('sistema e chip do Mac: sw_vers e o brand_string, Apple ou Intel', () => {
+  assert.deepEqual(parseMacSistema('chip Apple M3 Pro\nsistema 15.2\n'), { sistema: 'macOS 15.2', chip: 'Apple M3 Pro' });
+  assert.deepEqual(
+    parseMacSistema('chip Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz\nsistema 14.6.1'),
+    { sistema: 'macOS 14.6.1', chip: 'Intel Core i9-9880H' },
+  );
+});
+
+test('sistema e chip da VPS: PRETTY_NAME do os-release e o modelo do /proc/cpuinfo', () => {
+  assert.deepEqual(
+    parseLinuxSistema('sistema "Ubuntu 24.04.1 LTS"\nchip AMD EPYC 7763 64-Core Processor'),
+    { sistema: 'Ubuntu 24.04', chip: 'AMD EPYC 7763' },
+  );
+  assert.deepEqual(
+    parseLinuxSistema('sistema "Debian GNU/Linux 12 (bookworm)"\nchip Intel Xeon Processor (Skylake, IBRS, no TSX)'),
+    { sistema: 'Debian 12', chip: 'Intel Xeon' },
+  );
+  assert.deepEqual(parseLinuxSistema("sistema 'Rocky Linux 9.3 (Blue Onyx)'\nchip Common KVM processor"), { sistema: 'Rocky Linux 9.3', chip: 'Common KVM' });
+});
+
+test('sistema e chip: saída vazia ou estranha não vira "desconhecido", só some', () => {
+  assert.equal(parseLinuxSistema(''), null);
+  assert.equal(parseMacSistema('chip \nsistema '), null, 'comandos que não responderam');
+  assert.equal(parseMacSistema('sistema abc; rm -rf\nchip'), null, 'versão que não é versão');
+  assert.deepEqual(parseLinuxSistema('sistema "Ubuntu 22.04.4 LTS"\nchip '), { sistema: 'Ubuntu 22.04', chip: null }, 'ARM: o cpuinfo não tem "model name"');
+  assert.deepEqual(parseLinuxSistema('chip AMD EPYC Processor'), { sistema: null, chip: 'AMD EPYC' });
+  assert.equal(parseLinuxSistema('sistema ""\nchip ()'), null);
+  const longo = parseLinuxSistema(`sistema "${'x'.repeat(200)}"\nchip a\u0007b`);
+  assert.ok(longo.sistema.length <= 40, 'texto comprido é cortado');
+  assert.equal(longo.chip, 'ab', 'sem caracteres de controle');
 });

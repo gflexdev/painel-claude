@@ -9,6 +9,7 @@ import {
   cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, rotuloDoResponder, tipoDaFolha,
 } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
+import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondidas } from './pergunta.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
 import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
@@ -35,7 +36,8 @@ export function createDetail({
   let openId = null;
   let shown = null;
   let deciding = false;
-  let picks = {};
+  /** O que você marcou e escreveu na pergunta aberta (public/pergunta.js). */
+  let respostas = {};
   /** Situação mostrada por último: quando muda (ex.: terminou o turno), o detalhe relê a resposta. */
   let shownStatus = null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -204,14 +206,10 @@ export function createDetail({
     $('detail-prompt-more').textContent = isOpen ? 'mostrar menos' : 'ver tudo';
   }
 
-  const allAnswered = () => (shown?.questions ?? []).every((q) => {
-    const pick = picks[q.question];
-    return Array.isArray(pick) ? pick.length > 0 : typeof pick === 'string' && pick.trim() !== '';
-  });
-
   const syncAllowButton = () => {
-    $('req-allow').disabled = deciding || (shown?.kind === 'question' && !allAnswered());
-    if (shown?.kind === 'question') $('req-allow').textContent = rotuloDoResponder(shown, picks);
+    const perguntas = shown?.questions ?? [];
+    $('req-allow').disabled = deciding || (shown?.kind === 'question' && !todasRespondidas(perguntas, respostas));
+    if (shown?.kind === 'question') $('req-allow').textContent = rotuloDoResponder(shown, paraEnviar(perguntas, respostas));
   };
 
   /**
@@ -251,24 +249,31 @@ export function createDetail({
 
   const avisoDoMac = (pedido) => (comoFolha.matches ? pedidoDe(pedido.kind).macNaFolha : pedidoDe(pedido.kind).mac);
 
+  /**
+   * Uma pergunta: as opções (rádio ou quadradinho) e, embaixo, o campo "Ou escreva a sua resposta" (#75). Na escolha
+   * única, escrever desmarca a opção e escolher limpa o campo; em várias escolhas o texto vai junto com as marcadas.
+   */
   function renderQuestion(q) {
     const box = el('fieldset', 'question');
     const legend = el('legend');
     if (q.header) legend.append(el('span', 'q-header', q.header));
     legend.append(el('span', 'q-text', q.question));
     box.append(legend);
-    if (q.kind !== 'choice') {
-      const input = el('input', 'q-input');
-      input.type = q.kind === 'number' ? 'number' : 'text';
-      input.placeholder = 'sua resposta';
-      input.addEventListener('input', () => { picks = { ...picks, [q.question]: input.value }; syncAllowButton(); });
-      box.append(input);
-      return box;
-    }
     const options = el('div', 'q-options');
+    const campo = q.kind === 'number' ? el('input', 'q-input') : el('textarea', 'q-input');
+    if (q.kind === 'number') campo.type = 'number';
+    else campo.rows = 2;
+    // Pinta a pergunta a partir do estado: opções marcadas e o texto (só reescreve o campo quando escolher o limpou).
+    const pintar = () => {
+      const { escolhas, texto } = respostaDe(respostas, q);
+      options.querySelectorAll('.q-option').forEach((b) => b.setAttribute('aria-pressed', String(escolhas.includes(b.dataset.rotulo))));
+      if (campo.value !== texto) campo.value = texto;
+      syncAllowButton();
+    };
     q.options.forEach((option) => {
       const button = el('button', 'q-option');
       button.type = 'button';
+      button.dataset.rotulo = option.label;
       button.setAttribute('aria-pressed', 'false');
       // A marca à esquerda, como no Cel-Pergunta: bolinha de rádio (uma escolha) ou quadradinho (várias).
       const textos = el('span', 'q-textos');
@@ -276,21 +281,22 @@ export function createDetail({
       if (option.description) textos.append(el('span', 'q-desc', option.description));
       button.append(el('span', q.multiSelect ? 'q-marca q-marca-varias' : 'q-marca'), textos);
       button.addEventListener('click', () => {
-        const current = picks[q.question];
-        const next = q.multiSelect
-          ? ((current ?? []).includes(option.label) ? current.filter((l) => l !== option.label) : [...(current ?? []), option.label])
-          : option.label;
-        picks = { ...picks, [q.question]: next };
-        options.querySelectorAll('.q-option').forEach((b) => {
-          const label = b.querySelector('.q-label').textContent;
-          b.setAttribute('aria-pressed', String(Array.isArray(next) ? next.includes(label) : next === label));
-        });
-        syncAllowButton();
+        respostas = escolherOpcao(respostas, q, option.label);
+        pintar();
       });
       options.append(button);
     });
-    if (q.multiSelect) box.append(el('p', 'q-hint', 'pode marcar mais de uma'));
-    box.append(options);
+    campo.addEventListener('input', () => {
+      respostas = escreverResposta(respostas, q, campo.value);
+      pintar();
+    });
+    if (q.options.length) {
+      if (q.multiSelect) box.append(el('p', 'q-hint', 'pode marcar mais de uma'));
+      box.append(options);
+    }
+    const rotulo = el('label', 'q-livre', q.options.length ? 'Ou escreva a sua resposta' : 'Sua resposta');
+    rotulo.append(campo);
+    box.append(rotulo);
     return box;
   }
 
@@ -327,7 +333,7 @@ export function createDetail({
     syncRequestClock();
     syncLoopPlay();
     if (!request || sameRequest) return;
-    picks = {};
+    respostas = {};
     const copy = pedidoDe(request.kind);
     section.dataset.kind = request.kind;
     const { titulo } = cabecaDoPedido(request, serverNow());
@@ -401,7 +407,7 @@ export function createDetail({
     const feedback = $('req-feedback');
     feedback.textContent = 'enviando…';
     try {
-      const answers = behavior === 'allow' && request.kind === 'question' ? picks : undefined;
+      const answers = behavior === 'allow' && request.kind === 'question' ? paraEnviar(request.questions ?? [], respostas) : undefined;
       await api.post(rotaDoPedido(request.id), { decision: behavior, answers });
       feedback.textContent = behavior === 'allow' ? pedidoDe(request.kind).feito : NEGADO;
       setTimeout(() => {

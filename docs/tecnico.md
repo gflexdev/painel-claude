@@ -64,7 +64,9 @@ do Mac aparece **ao mesmo tempo**, e vale quem responder primeiro:
 O mesmo cartão serve para:
 
 - **Pergunta** (AskUserQuestion): o painel devolve `updatedInput` com a pergunta original mais `answers`, que o
-  Claude Code valida.
+  Claude Code valida. Toda pergunta de escolha tem também "Ou escreva a sua resposta": o texto vai no lugar da opção
+  (escolha única) ou junto com as marcadas, no mesmo array (várias escolhas; o Claude Code junta o array com ", ").
+  O Claude Code aceita texto livre, como no "Other" do terminal.
 - **Plano** (ExitPlanMode): aprovar é `allow`; recusar é `deny`.
 
 ## Subagentes
@@ -162,7 +164,7 @@ porque o `EventSource` não manda cabeçalho.
 | `GET /api/stream` | SSE: evento `snapshot` a cada mudança e ping a cada 25 s |
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
 | `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro |
-| `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção \| [opções] \| texto } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
+| `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
 | `POST /api/sessions/:id/seen` | tira o "terminou · ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
 | `POST /api/sessions/:id/watch`, `/unwatch` | vigia ou para de vigiar. 200 `{ id, watched }`; 404 se a sessão não existe ou foi encerrada (só em `watch`). Token das Telas **ou** do relógio, **só no cabeçalho** |
@@ -339,6 +341,11 @@ A decisão de ler por SSH, sem nada instalado nas VPSs, está no [ADR 0003](adr/
   `/proc/meminfo`, `df`, `docker ps`), pelo `ssh` com `ControlMaster` (o socket fica em `~/.config/painel-claude/ssh`)
   e `ClearAllForwardings` (os túneis do alias não brigam). O que pesa (`ps`, `docker stats`) só é lido com o modal
   aberto; o que dá para limpar (`docker system df`, que passa de um minuto no Mac) roda em segundo plano e vale 10 min.
+- **Sistema e chip** (o subtítulo da Máquina, "Ubuntu 24.04, AMD EPYC 7763, 4 núcleos"): lidos uma vez por conexão,
+  na primeira leitura boa depois de subir ou de uma que falhou. No Mac `sw_vers -productVersion` e
+  `sysctl -n machdep.cpu.brand_string`; nas VPSs o `PRETTY_NAME` do `/etc/os-release` e o `model name` do
+  `/proc/cpuinfo` (VPS ARM não tem: o chip sai). Vão no resumo como `sistema` e `chip`, `null` quando não vieram.
+  Falhar aqui não deixa a Máquina sem leitura nem mostra "desconhecido": só some do subtítulo.
 - **Níveis** (`src/carga-nivel.js`): processador = carga de 1 min ÷ núcleos, alta ≥ 1,5× e crítica ≥ 3×; memória
   pela pressão do macOS no Mac e pela % disponível nas VPSs (alta < 15%, crítica < 5%); disco alta com menos de 15%
   ou de 20 GB livres e crítica com menos de 5% ou de 5 GB. A Máquina vale a pior das três. Sem leitura nova por

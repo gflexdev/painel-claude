@@ -203,6 +203,7 @@ export function maquinaFechada(maquina, onOpen, now = Date.now()) {
   const name = el('span', 'carga-linha-nome');
   name.append(el('b', '', maquina.nome), ...largoECelular(sub, resumoCurto(maquina, now)).map((span) => {
     span.classList.add('carga-linha-sub');
+    span.title = span.textContent; // um chip comprido corta com reticências
     return span;
   }));
   b.append(swatch(maquina.nivel), name);

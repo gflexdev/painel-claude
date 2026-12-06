@@ -294,6 +294,43 @@ html, body {
 .topbar .top-btn:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
 .topbar .top-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
+/*
+ * #72: chip da Fila ligada ("Só vigiadas ✕"), depois dos contadores. Pílula de vidro na cor da Fila (o --fila vem
+ * das regras .fila[data-fila] acima); tocar tira a Fila. No celular não há Filas: o chip não aparece.
+ */
+.topo-fila {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cb-esp-2);
+  min-height: 36px;
+  padding: 0 var(--cb-esp-3);
+  border: 1px solid color-mix(in srgb, var(--fila) 45%, transparent);
+  border-radius: var(--cb-raio-pilula);
+  background: color-mix(in srgb, var(--fila) 12%, transparent);
+  color: var(--cb-tinta-forte);
+  font: 500 var(--cb-letra) / 1 var(--cb-fonte-texto);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out);
+}
+.topo-fila[hidden] { display: none; }
+.topo-fila .fila-ponto { box-shadow: 0 0 8px var(--fila); }
+.topo-fila-x { color: var(--cb-tinta-suave); font-size: 0.85em; transition: color 0.15s; }
+.topo-fila:hover { border-color: var(--fila); background: color-mix(in srgb, var(--fila) 20%, transparent); }
+.topo-fila:hover .topo-fila-x { color: var(--cb-tinta-forte); }
+.topo-fila:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.topo-fila:active { transform: scale(0.97); }
+@media (max-width: 720px) { .topo-fila { display: none; } }
+/* Sobre o Mapa (sem o cartão do topo), o chip leva o vidro escuro das pílulas de lá. */
+@media (min-width: 721px) {
+  body[data-visao='mapa'] .topo-fila {
+    background: linear-gradient(color-mix(in srgb, var(--fila) 12%, transparent), color-mix(in srgb, var(--fila) 12%, transparent)) var(--cb-mapa-pilula-fundo);
+    backdrop-filter: var(--cb-vidro-desfoque);
+    -webkit-backdrop-filter: var(--cb-vidro-desfoque);
+  }
+}
+@media (prefers-reduced-motion: reduce) { .topo-fila, .topo-fila-x { transition: none; } .topo-fila:active { transform: none; } }
+
 /* Lugar do medidor da Carga (o visual dele está em carga.css); some quando não há Máquina. */
 .topo-carga { display: flex; align-items: center; }
 .topo-carga:not(:has(.carga-btn:not([hidden]))) { display: none; }

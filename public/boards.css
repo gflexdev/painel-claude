@@ -1,7 +1,7 @@
 /*
  * Quadros por projeto (quadro "Web · Quadros"): os quadros em duas colunas (uma quando não cabem 440 px cada),
  * alinhados pelo alto; dentro, os cartões das Sessões (style.css) em colunas de pelo menos 190 px.
- * Só tokens de tokens.css; a cor do ponto vem de --cb-projeto-N (data-cor, groups.js#corDoProjeto).
+ * Só tokens de tokens.css; a cor do ponto vem de --cb-projeto-N (data-cor: a cor que o servidor deu ao projeto).
  */
 
 .grid {
