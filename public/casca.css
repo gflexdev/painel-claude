@@ -221,8 +221,8 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  /* Quando a Máquina e Nova sessão descem de linha, vão para a direita (o espaço pode ter ficado na linha de cima). */
-  justify-content: flex-end;
+  /* Como no quadro Web-Quadros a 1024: o que não cabe desce de linha alinhado à esquerda, sem deixar o título sozinho à direita. */
+  justify-content: flex-start;
   gap: var(--cb-esp-3) 14px;
   padding: 18px 22px;
   border: 1px solid rgba(233, 230, 255, 0.14);

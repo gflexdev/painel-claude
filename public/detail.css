@@ -51,6 +51,17 @@
    */
   body[data-detalhe-lado='lista'] { --sheet: var(--cb-detalhe-largura); }
   body[data-detalhe-lado] .topbar { display: none; }
+  /* Com uma Fila ligada, a lista compacta está filtrada: o chip da Fila fica à vista, sozinho, no alto (#72). */
+  body[data-detalhe-lado='lista'] .topbar:has(.topo-fila:not([hidden])) {
+    display: flex;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  body[data-detalhe-lado='lista'] .topbar > :not(.topo-fila) { display: none; }
   body[data-detalhe-lado] .sheet-resize { display: none; }
   body[data-detalhe-lado='cheio'] .palco { visibility: hidden; }
   body[data-detalhe-lado='cheio'] .detail {
