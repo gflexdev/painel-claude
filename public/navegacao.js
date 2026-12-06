@@ -50,20 +50,19 @@ export function itensDaBarra(features) {
 /** Tela de celular: a barra de baixo no lugar do menu. O mesmo corte do celular.css. */
 export const MIDIA_DO_CELULAR = '(max-width: 720px)';
 
-/** Janela estreita (tablet de pé): o menu vira o trilho só com os ícones. */
-export const MIDIA_DO_TRILHO = '(max-width: 900px)';
+/** Como o menu fica: aberto (o menu inteiro) ou fechado (o trilho só com os ícones). O dono escolhe e fica assim. */
+export const MENUS = Object.freeze(['aberto', 'fechado']);
 
-/** Visões que querem a tela toda: o Mapa corre de ponta a ponta atrás do trilho (quadro Web-Mapa). */
-const VISOES_NO_TRILHO = new Set(['mapa']);
+/** O menu guardado no aparelho; sem escolha (ou valor estranho), aberto. */
+export const menuGuardado = (valor) => (MENUS.includes(valor) ? valor : 'aberto');
 
 /**
- * O menu fica no trilho (só ícones, body[data-trilho])? Na janela estreita, no Mapa e com o detalhe aberto ao lado
- * (quadro Web-Detalhe: o detalhe ganha a largura do menu). No celular não: lá o menu é outro (celular.css).
- * @param {{ celular: boolean, estreita: boolean, visao: string, detalheAberto: boolean }} estado
+ * O menu fica no trilho (só ícones, body[data-trilho])? Só quando o dono o fecha: nem o Mapa, nem o detalhe aberto,
+ * nem a janela estreita fecham o menu sozinhos. No celular não: lá o menu é a barra de baixo (celular.css).
+ * @param {{ celular: boolean, menu: string }} estado
  */
-export function menuNoTrilho({ celular, estreita, visao, detalheAberto }) {
-  if (celular) return false;
-  return estreita || VISOES_NO_TRILHO.has(visao) || detalheAberto;
+export function menuNoTrilho({ celular, menu }) {
+  return !celular && menu === 'fechado';
 }
 
 /** O começo do celular: a Agora, a lista de quem precisa de você. */
@@ -85,16 +84,6 @@ export function visaoNoCelular(id) {
 
 /** A tela que desenha a visão. */
 export const telaDaVisao = (id) => (visao(id) ?? visao(VISAO_INICIAL)).tela;
-
-/**
- * O item onde a gota está: ela escorre até o item sob o ponteiro (ou, sem ponteiro, o item em foco) e volta à
- * visão aberta quando ele sai. Com movimento reduzido ela não escorre: fica na visão aberta, e o foco aparece
- * só pelo contorno.
- */
-export function ondeFicaAGota({ atual, apontada = null, focada = null, movimentoReduzido = false }) {
-  if (movimentoReduzido) return atual;
-  return apontada ?? focada ?? atual;
-}
 
 /** O começo do rodapé por estado da conexão com o Mac (o `data-state` do ponto ao lado). */
 const CONEXAO = Object.freeze({

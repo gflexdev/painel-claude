@@ -51,6 +51,10 @@
       <div class="menu-marca">
         <span class="brand-mark" role="img" aria-label="Clawdboard"></span>
         <span class="menu-nome" aria-hidden="true">Clawdboard</span>
+        <!-- Abrir e fechar o menu: o dono escolhe e a escolha fica guardada (app.js#marcarTrilho). -->
+        <button id="menu-alternar" class="menu-alternar" type="button" aria-expanded="true" aria-label="Fechar o menu" title="Fechar o menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-alternar-seta" d="m15 10-2 2 2 2"/></svg>
+        </button>
       </div>
       <!-- Comando ⌘K (#52): abre a busca de sessões e ações (comando-janela.js). -->
       <button id="comando-botao" class="menu-busca" type="button" aria-haspopup="dialog" aria-controls="comando" title="Buscar sessão ou comando">
@@ -60,7 +64,6 @@
       <div class="menu-secao">
         <span id="menu-rotulo" class="menu-rotulo">Ver como</span>
         <div class="menu-visoes">
-          <span class="menu-espinha" aria-hidden="true"></span>
           <div id="menu-liquido" class="menu-liquido" aria-hidden="true"><span class="menu-rastro"></span><span class="menu-gota"></span></div>
           <ul id="menu-visoes" class="menu-lista" aria-labelledby="menu-rotulo"></ul>
         </div>

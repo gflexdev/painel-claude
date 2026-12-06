@@ -72,3 +72,9 @@ test('ladoDoDetalhe: detalhe fechado, Mapa, Famílias e a folha do celular ficam
   assert.equal(ladoDoDetalhe({ visao: 'familias', detalheAberto: true, largura: 1024 }), null);
   assert.equal(ladoDoDetalhe({ visao: 'agora', detalheAberto: true, largura: 899 }), null);
 });
+
+test('ladoDoDetalhe: com o menu aberto (180 px mais largo que o trilho) a lista só cabe a partir de 1280 px', () => {
+  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1280, menuAberto: true }), 'lista');
+  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1279, menuAberto: true }), 'cheio');
+  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1279, menuAberto: false }), 'lista');
+});

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VISOES, menuNoTrilho, ondeFicaAGota, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla } from '../public/navegacao.js';
+import { VISOES, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla } from '../public/navegacao.js';
 
 test('o menu lista Quadros, Agora, Mapa e Famílias, nessa ordem', () => {
   assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias']);
@@ -38,14 +38,6 @@ test('teclado no menu: setas andam e dão a volta, Home e End vão às pontas, o
   assert.equal(visaoPelaTecla('agora', 'Enter'), null);
 });
 
-test('a gota escorre até o item sob o ponteiro ou em foco e volta à visão aberta quando ele sai', () => {
-  assert.equal(ondeFicaAGota({ atual: 'quadros' }), 'quadros');
-  assert.equal(ondeFicaAGota({ atual: 'quadros', apontada: 'mapa' }), 'mapa');
-  assert.equal(ondeFicaAGota({ atual: 'quadros', focada: 'agora' }), 'agora');
-  // O ponteiro manda mais que o foco: quem mexe o mouse olha para onde ele está.
-  assert.equal(ondeFicaAGota({ atual: 'quadros', apontada: 'mapa', focada: 'agora' }), 'mapa');
-});
-
 test('rodapé do menu: a conexão com o Mac e a hora', () => {
   const agora = new Date(2026, 11, 4, 14, 32, 50).getTime();
   const lido = (conexao, quando = agora) => {
@@ -61,15 +53,15 @@ test('rodapé do menu: a conexão com o Mac e a hora', () => {
   assert.equal(lido('online', new Date(2026, 0, 2, 7, 5).getTime()), 'Mac conectado, 07:05');
 });
 
-test('com movimento reduzido a gota não escorre: fica parada na visão aberta', () => {
-  assert.equal(ondeFicaAGota({ atual: 'mapa', apontada: 'agora', focada: 'familias', movimentoReduzido: true }), 'mapa');
+test('menuNoTrilho: o menu vira trilho só quando o dono o fecha; no celular nunca', () => {
+  assert.equal(menuNoTrilho({ celular: false, menu: 'aberto' }), false);
+  assert.equal(menuNoTrilho({ celular: false, menu: 'fechado' }), true);
+  assert.equal(menuNoTrilho({ celular: true, menu: 'fechado' }), false);
 });
 
-test('menuNoTrilho: janela estreita, Mapa ou detalhe aberto põem o menu no trilho; no celular nunca', () => {
-  const base = { celular: false, estreita: false, visao: 'quadros', detalheAberto: false };
-  assert.equal(menuNoTrilho(base), false);
-  assert.equal(menuNoTrilho({ ...base, estreita: true }), true);
-  assert.equal(menuNoTrilho({ ...base, visao: 'mapa' }), true);
-  assert.equal(menuNoTrilho({ ...base, detalheAberto: true }), true);
-  assert.equal(menuNoTrilho({ ...base, celular: true, estreita: true, visao: 'mapa', detalheAberto: true }), false);
+test('menuGuardado: aberto ou fechado como o dono deixou; valor estranho abre o menu', () => {
+  assert.equal(menuGuardado('fechado'), 'fechado');
+  assert.equal(menuGuardado('aberto'), 'aberto');
+  assert.equal(menuGuardado(undefined), 'aberto');
+  assert.equal(menuGuardado('trilho'), 'aberto');
 });

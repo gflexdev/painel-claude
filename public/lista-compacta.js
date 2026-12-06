@@ -11,16 +11,18 @@ const VISOES_COM_LISTA = new Set(['quadros', 'agora']);
 export const LARGURA_DA_LISTA = 1100;
 /** Abaixo disto o detalhe é a folha de baixo (detail.js, WIDE). */
 const LARGURA_DO_PAINEL = 900;
+/** O menu aberto é 180 px mais largo que o trilho (256 contra 76): a lista precisa desse tanto a mais de janela. */
+export const FOLGA_DO_MENU_ABERTO = 180;
 
 /**
  * Onde fica o detalhe aberto: 'lista' (a lista compacta ao lado), 'cheio' (o detalhe toma o lugar da visão) ou
  * null (como antes: detalhe fechado, Mapa, Famílias e a folha do celular).
- * @param {{ visao: string, detalheAberto: boolean, largura: number }} estado
+ * @param {{ visao: string, detalheAberto: boolean, largura: number, menuAberto?: boolean }} estado
  * @returns {'lista' | 'cheio' | null}
  */
-export function ladoDoDetalhe({ visao, detalheAberto, largura }) {
+export function ladoDoDetalhe({ visao, detalheAberto, largura, menuAberto = false }) {
   if (!detalheAberto || !VISOES_COM_LISTA.has(visao) || largura < LARGURA_DO_PAINEL) return null;
-  return largura >= LARGURA_DA_LISTA ? 'lista' : 'cheio';
+  return largura >= LARGURA_DA_LISTA + (menuAberto ? FOLGA_DO_MENU_ABERTO : 0) ? 'lista' : 'cheio';
 }
 
 /**

@@ -1,6 +1,6 @@
-// Menu de vidro (quadro "Web · Quadros"): as visões com a gota que escorre até o item sob o ponteiro.
-// Camada fina de DOM sobre navegacao.js, que decide a visão, o teclado e onde a gota fica.
-import { VISOES, ondeFicaAGota, visaoPelaTecla } from './navegacao.js';
+// Menu de vidro (quadro "Web · Quadros"): as visões, com a gota clara na visão aberta, que escorre até a nova
+// quando o dono troca. Camada fina de DOM sobre navegacao.js, que decide a visão e o teclado.
+import { VISOES, visaoPelaTecla } from './navegacao.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -31,10 +31,7 @@ function icone(nome) {
  *   lista: o <ul> das visões; liquido: a camada da gota (mesmo pai posicionado da lista).
  */
 export function createMenu({ lista, liquido, inicial, aoEscolher }) {
-  const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
   let atual = inicial;
-  let apontada = null;
-  let focada = null;
 
   const botoes = new Map(VISOES.map((visao) => {
     const botao = document.createElement('button');
@@ -53,12 +50,15 @@ export function createMenu({ lista, liquido, inicial, aoEscolher }) {
     return [visao.id, botao];
   }));
 
-  /** Leva a gota (e a cor escura do texto) ao item que navegacao.js manda. */
+  /**
+   * Leva a gota (e a cor escura do texto) à visão aberta. Ela não segue o ponteiro: passar o mouse só clareia o
+   * fundo do item (casca.css), e o foco do teclado aparece pelo contorno.
+   */
   function pintarGota() {
-    const alvo = botoes.get(ondeFicaAGota({ atual, apontada, focada, movimentoReduzido: reduzido.matches }));
+    const alvo = botoes.get(atual);
     botoes.forEach((botao) => botao.toggleAttribute('data-gota', botao === alvo));
     if (!alvo) return;
-    // As medidas vão para o pai posicionado, que a gota, o rastro e a espinha leem.
+    // As medidas vão para o pai posicionado, que a gota e o rastro leem.
     const caixa = liquido.parentElement.style;
     caixa.setProperty('--gota-x', `${alvo.offsetLeft}px`);
     caixa.setProperty('--gota-y', `${alvo.offsetTop}px`);
@@ -91,22 +91,8 @@ export function createMenu({ lista, liquido, inicial, aoEscolher }) {
     event.preventDefault();
     botoes.get(destino).focus();
   });
-  lista.addEventListener('pointerover', (event) => {
-    const botao = event.target.closest('.menu-item');
-    if (event.pointerType === 'touch' || !botao) return;
-    apontada = botao.dataset.visao;
-    pintarGota();
-  });
-  lista.addEventListener('pointerleave', () => { apontada = null; pintarGota(); });
-  lista.addEventListener('focusin', (event) => {
-    // Só o foco do teclado puxa a gota; o do clique já veio com o ponteiro.
-    focada = event.target.matches(':focus-visible') ? event.target.dataset.visao : null;
-    pintarGota();
-  });
-  lista.addEventListener('focusout', () => { focada = null; pintarGota(); });
   // O menu muda de forma (trilho, deitado no celular): a gota mede o item de novo.
   new ResizeObserver(pintarGota).observe(lista);
-  reduzido.addEventListener('change', pintarGota);
 
   marcar(atual);
   // A gota nasce no lugar; só depois de posta ela escorre (sem isso ela entraria deslizando do canto).

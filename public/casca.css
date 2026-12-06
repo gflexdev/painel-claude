@@ -14,8 +14,12 @@ html, body {
   background-attachment: fixed;
 }
 
+body { --menu-largura: 256px; }
+/* As folgas do Mapa são comprimentos de verdade: orbit-view.js#fit lê o valor já calculado (sem @property o
+   navegador devolveria o texto "calc(...)", que não vira número). */
+@property --mapa-folga-esquerda { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --mapa-folga-cima { syntax: '<length>'; inherits: true; initial-value: 0px; }
 .casca {
-  --menu-largura: 256px;
   --casca-margem: var(--cb-esp-5);
   display: grid;
   grid-template-columns: var(--menu-largura) minmax(0, 1fr);
@@ -55,6 +59,27 @@ html, body {
 }
 
 .menu-marca { display: flex; align-items: center; gap: 10px; padding: 0 var(--cb-esp-3); }
+/* Abrir e fechar o menu (o dono escolhe; app.js#marcarTrilho guarda). A seta aponta para onde o menu vai. */
+.menu-alternar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cb-tinta-apagada);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+.menu-alternar:hover { color: var(--cb-tinta-forte); background: rgba(233, 230, 255, 0.06); border-color: var(--cb-linha-forte); }
+.menu-alternar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.menu-alternar:active { transform: scale(0.94); }
+.menu-alternar-seta { transform-origin: 14px 12px; transition: transform 0.2s var(--cb-ease-saida); }
+body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 /* CB de poeira (marca.js): 12×11 células; o brilho de cada quadradinho vem do drop-shadow. */
 .brand-mark {
   display: block;
@@ -69,7 +94,7 @@ html, body {
 .menu-secao { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
 .menu-rotulo { padding: 0 14px 6px; font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
 
-/* As visões. A gota (e o rastro dela, fundidos pelo filtro goo) escorre até o item; a espinha brilha atrás. */
+/* As visões. A gota (e o rastro dela, fundidos pelo filtro goo) marca a visão aberta e escorre até a nova. */
 .menu-visoes { position: relative; }
 .menu-lista { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: 0; padding: 0; list-style: none; }
 .menu-item {
@@ -92,8 +117,8 @@ html, body {
 .menu-item svg { flex: none; }
 .menu-item[aria-current='page'] { font-weight: 600; color: var(--cb-tinta-forte); }
 .menu-item[data-gota] { color: var(--cb-tinta-sobre-claro); font-weight: 600; }
-/* Sem a gota (movimento reduzido), o item sob o ponteiro ganha um fundo fraco. */
-.menu-item:hover:not([data-gota]) { background: rgba(233, 230, 255, 0.06); color: var(--cb-tinta-forte); }
+/* A gota fica na visão aberta; o item sob o ponteiro só clareia o texto e o ícone, sem barra. */
+.menu-item:hover:not([data-gota]) { color: var(--cb-tinta-forte); }
 .menu-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: -2px; }
 
 .menu-liquido { position: absolute; inset: 0; filter: url(#menu-goo); pointer-events: none; }
@@ -107,22 +132,10 @@ html, body {
   background: linear-gradient(90deg, color-mix(in srgb, var(--cb-tinta) 92%, transparent), color-mix(in srgb, var(--cb-tinta) 75%, transparent));
   transform: translate(var(--gota-x, 0), var(--gota-y, 0));
 }
-/* O rastro é menor, preso à espinha, e chega depois: entre os dois o filtro estica o líquido. */
+/* O rastro é menor e chega depois: entre os dois o filtro estica o líquido. */
 .menu-rastro { transform: translate(var(--gota-x, 0), var(--gota-y, 0)) scale(0.5, 0.6); transform-origin: right center; }
-.menu-espinha {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: 7px;
-  height: calc(var(--gota-h, 0px) * 4);
-  border-radius: 7px 0 0 7px;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--cb-tinta) 75%, transparent) 40%, color-mix(in srgb, var(--cb-tinta) 75%, transparent) 60%, transparent);
-  transform: translateY(calc(var(--gota-y, 0px) - var(--gota-h, 0px) * 1.5));
-  pointer-events: none;
-}
 .menu-visoes[data-pronta] .menu-gota { transition: transform 420ms var(--cb-ease-saida); }
 .menu-visoes[data-pronta] .menu-rastro { transition: transform 700ms var(--cb-ease-saida); }
-.menu-visoes[data-pronta] .menu-espinha { transition: transform 560ms var(--cb-ease-saida); }
 
 /*
  * Busca (⌘K, #52): o campo escuro do quadro, "Buscar ou agir" e a tecla. O botão e a janela são de comando-janela.js;
@@ -356,19 +369,20 @@ html, body {
 .topo-nova:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- trilho: só os ícones (janela estreita, Mapa, detalhe aberto: body[data-trilho]) ---------- */
-body[data-trilho] .casca { --menu-largura: var(--cb-trilho-largura); }
+/* A largura do menu mora no body: o Mapa e o detalhe também a leem (fecham do lado dele). */
+body[data-trilho] { --menu-largura: var(--cb-trilho-largura); }
 body[data-trilho] .menu { padding: var(--cb-esp-4) 0; gap: var(--cb-esp-5); align-items: stretch; }
-body[data-trilho] .menu-marca { justify-content: center; padding: 0; }
+body[data-trilho] .menu-marca { flex-direction: column; justify-content: center; gap: var(--cb-esp-3); padding: 0; }
+body[data-trilho] .menu-alternar { margin: 0; }
 body[data-trilho] .menu-nome, body[data-trilho] .menu-rotulo, body[data-trilho] .menu-item-nome, body[data-trilho] .menu-conexao, body[data-trilho] .menu-virgula, body[data-trilho] .menu .menu-busca-texto, body[data-trilho] .menu .menu-busca-tecla {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 body[data-trilho] .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; }
 /* Como no quadro Web-Mapa: cada visão é um quadrado de 48 × 44 no meio do trilho, e a gota vira o quadrado claro
-   da visão aberta. A espinha e o rastro (que escorrem até a borda no menu inteiro) saem: no trilho pareciam uma barra
-   de rolagem. */
+   da visão aberta. O rastro (que estica a gota até a borda no menu inteiro) sai. */
 body[data-trilho] .menu-item { justify-content: center; width: 48px; height: 44px; margin: 0 auto; padding: 0; border-radius: 14px; }
 body[data-trilho] .menu-gota { border-radius: 14px; background: var(--cb-tinta); }
-body[data-trilho] :is(.menu-espinha, .menu-rastro) { display: none; }
+body[data-trilho] .menu-rastro { display: none; }
 /* Sem o rastro não há o que fundir: sem o filtro goo, a gota fica com a borda nítida do quadro. */
 body[data-trilho] .menu-liquido { filter: none; }
 /* O cartão de uso (janela estreita) no meio do trilho, não encostado na esquerda. */
@@ -390,9 +404,9 @@ body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
   /* orbit-view.js#fitHeight põe a altura inline (o que sobra abaixo do topo); aqui o palco é a janela toda. */
   body[data-visao='mapa'] .orbit { position: fixed; inset: 0; z-index: 0; height: auto !important; border-radius: 0; }
   /* "Caber na tela" enquadra o mapa fora do trilho e das pílulas do alto (orbit-view.js#fit lê estas folgas). */
-  body[data-visao='mapa'] .orbit { --mapa-folga-esquerda: 108px; --mapa-folga-cima: 72px; }
-  /* No Mapa o trilho fica só com a marca e as visões, como no quadro: as Filas e o uso saem. */
-  body[data-visao='mapa'] .menu :is(.menu-filas, .uso) { display: none; }
+  body[data-visao='mapa'] .orbit { --mapa-folga-esquerda: calc(var(--menu-largura) + 32px); --mapa-folga-cima: 72px; }
+  /* No Mapa o trilho fica só com a marca e as visões, como no quadro: as Filas e o uso saem. Aberto, o menu é o inteiro. */
+  body[data-trilho][data-visao='mapa'] .menu :is(.menu-filas, .uso) { display: none; }
   body[data-visao='mapa'] .menu { z-index: 2; }
   body[data-visao='mapa'] .topbar {
     position: fixed;

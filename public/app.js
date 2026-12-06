@@ -8,7 +8,7 @@ import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
 import { createAgora } from './agora-view.js';
 import { createListaCompacta } from './lista-compacta-view.js';
-import { LARGURA_DA_LISTA, ladoDoDetalhe } from './lista-compacta.js';
+import { FOLGA_DO_MENU_ABERTO, LARGURA_DA_LISTA, ladoDoDetalhe } from './lista-compacta.js';
 import { visibleSessions } from './groups.js';
 import { contarFilas, enderecoComFila, filaDoEndereco, naFila, vazioDaFila } from './filas.js';
 import { createFilas } from './filas-menu.js';
@@ -24,7 +24,7 @@ import { createLinhaFamilia } from './linha-familia-view.js';
 import { createFamiliaFolha } from './familia-folha.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
-import { MIDIA_DO_CELULAR, MIDIA_DO_TRILHO, VISOES, VISAO_INICIAL, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
+import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
 import { createBarra } from './barra.js';
 import { createComando } from './comando-janela.js';
@@ -126,17 +126,27 @@ const agora = createAgora({
 const VISAO_KEY = 'painel-claude-modo';
 /** Celular: a barra de baixo no lugar do menu, e o painel abre na Agora. */
 const celular = window.matchMedia(MIDIA_DO_CELULAR);
-/** Janela estreita: o menu vira o trilho (também no Mapa e com o detalhe aberto: navegacao.js#menuNoTrilho). */
-const estreita = window.matchMedia(MIDIA_DO_TRILHO);
+/**
+ * Menu aberto ou fechado (o trilho só com os ícones): quem decide é o dono, pelo botão do alto do menu, e a escolha
+ * fica guardada no aparelho. Nem o Mapa, nem o detalhe aberto, nem a janela estreita mexem nele.
+ */
+const MENU_KEY = 'painel-claude-menu';
+let menuEscolhido = menuGuardado(readPref(MENU_KEY, null));
+const botaoDoMenu = $('menu-alternar');
+const menuAberto = () => !celular.matches && menuEscolhido === 'aberto';
 function marcarTrilho() {
-  document.body.toggleAttribute('data-trilho', menuNoTrilho({
-    celular: celular.matches,
-    estreita: estreita.matches,
-    visao: menu.atual(),
-    detalheAberto: detail.openId() != null,
-  }));
+  const trilho = menuNoTrilho({ celular: celular.matches, menu: menuEscolhido });
+  document.body.toggleAttribute('data-trilho', trilho);
+  const rotulo = trilho ? 'Abrir o menu' : 'Fechar o menu';
+  botaoDoMenu.setAttribute('aria-expanded', String(!trilho));
+  botaoDoMenu.setAttribute('aria-label', rotulo);
+  botaoDoMenu.title = rotulo;
 }
-estreita.addEventListener('change', marcarTrilho);
+botaoDoMenu.addEventListener('click', () => {
+  menuEscolhido = menuEscolhido === 'aberto' ? 'fechado' : 'aberto';
+  writePref(MENU_KEY, menuEscolhido);
+  render();
+});
 /** Uma visão escolhida no menu ou na barra: os dois marcam a mesma, e ela fica guardada no aparelho. */
 function escolherVisao(visao) {
   writePref(VISAO_KEY, visao);
@@ -233,7 +243,7 @@ function renderGrid() {
 const listaCompacta = createListaCompacta({ raiz: ui.listaCompacta, aoAbrir: openSession });
 let lado = null;
 const ladoAgora = () => ladoDoDetalhe({
-  visao: menu.atual(), detalheAberto: detail.openId() != null, largura: window.innerWidth,
+  visao: menu.atual(), detalheAberto: detail.openId() != null, largura: window.innerWidth, menuAberto: menuAberto(),
 });
 /** O foco estava no que sumiu ao trocar a visão pela lista (ou o contrário, ou no detalhe que fechou). */
 function focoPerdido() {
@@ -253,8 +263,8 @@ function arrumarDetalhe(id, marcada) {
   if (lado === 'cheio') $('detail-close').focus();
   else if (!lado) marcada?.focus();
 }
-// A janela passou de 1100 px (a lista cabe ou não) ou de 900 px (painel ao lado ou folha de baixo).
-[`(min-width: ${LARGURA_DA_LISTA}px)`, '(min-width: 900px)'].forEach((midia) => {
+// A janela passou do ponto em que a lista cabe (com o trilho ou com o menu aberto) ou de 900 px (folha de baixo).
+[LARGURA_DA_LISTA, LARGURA_DA_LISTA + FOLGA_DO_MENU_ABERTO, 900].map((px) => `(min-width: ${px}px)`).forEach((midia) => {
   window.matchMedia(midia).addEventListener('change', () => arrumarDetalhe(detail.openId(), null));
 });
 

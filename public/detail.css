@@ -38,15 +38,15 @@
   /* Com o detalhe aberto o topo fica numa linha só (a Máquina e Nova sessão voltam ao fechar; Nova sessão segue no ⌘K e
      na tecla N) e o trilho mostra só as visões, como no quadro. */
   body[data-sheet] :is(.topo-carga, .topo-nova) { display: none; }
-  body[data-sheet] .menu :is(.menu-filas, .uso) { display: none; }
+  body[data-trilho][data-sheet] .menu :is(.menu-filas, .uso) { display: none; }
   .sheet-resize { top: var(--cb-esp-5); bottom: var(--cb-esp-5); right: calc(var(--sheet) + var(--cb-esp-5) - 5px); }
   .sheet-resize::after { background: var(--cb-linha-forte); }
   .sheet-resize:hover::after, .sheet-resize:focus-visible::after, body[data-resizing] .sheet-resize::after { background: var(--cb-link); }
 
   /*
    * #70, quadro Web-Detalhe: em Quadros e Agora (body[data-detalhe-lado], lista-compacta.js#ladoDoDetalhe) o detalhe
-   * tem 600 px e a visão vira a lista compacta ao lado; abaixo de 1100 px a lista sai e o detalhe vai do trilho
-   * até a margem da direita. A largura é a do quadro: a borda de arrastar só vale no Mapa e em Famílias. Como no
+   * tem 600 px e a visão vira a lista compacta ao lado; sem espaço para ela (1100 px com o trilho, 1280 com o menu
+   * aberto) a lista sai e o detalhe vai do menu até a margem da direita. A largura é a do quadro: a borda de arrastar só vale no Mapa e em Famílias. Como no
    * quadro, o topo sai: a lista já mostra cada Sessão na cor dela, e os contadores voltam ao fechar.
    */
   body[data-detalhe-lado='lista'] { --sheet: var(--cb-detalhe-largura); }
@@ -65,7 +65,7 @@
   body[data-detalhe-lado] .sheet-resize { display: none; }
   body[data-detalhe-lado='cheio'] .palco { visibility: hidden; }
   body[data-detalhe-lado='cheio'] .detail {
-    left: calc(max(var(--cb-esp-5), env(safe-area-inset-left)) + var(--cb-trilho-largura) + var(--cb-esp-5));
+    left: calc(max(var(--cb-esp-5), env(safe-area-inset-left)) + var(--menu-largura) + var(--cb-esp-5));
     width: auto;
   }
 }
