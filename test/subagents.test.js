@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyEvent, toView } from '../src/state.js';
-import { activeSubagents, recentSubagents } from '../src/subagents.js';
+import { activeSubagents, recentSubagents, subagentView } from '../src/subagents.js';
 
 const T0 = 1_000_000;
 const S = 'sessao-1';
@@ -69,7 +69,16 @@ test('toView leva os subagentes ativos (no máximo 4) e a contagem', () => {
   const [view] = toView(run(events), T0 + 100);
   assert.equal(view.subagentCount, 5);
   assert.equal(view.subagents.length, 4);
-  assert.deepEqual(Object.keys(view.subagents[0]).sort(), ['activity', 'description', 'detail', 'id', 'status', 'type']);
+  assert.deepEqual(Object.keys(view.subagents[0]).sort(), ['activity', 'description', 'detail', 'endedAt', 'id', 'startedAt', 'status', 'type']);
+});
+
+test('o subagente leva o início e o fim: o que roda tem fim null, o terminado tem a hora em que parou', () => {
+  const [view] = toView(run(START), T0 + 100);
+  assert.equal(view.subagents[0].startedAt, T0 + 20);
+  assert.equal(view.subagents[0].endedAt, null);
+  const parado = run([...START, [{ hook_event_name: 'SubagentStop', agent_id: 'a1', agent_type: 'Explore' }, 140_000]]);
+  const [visto] = recentSubagents(parado[S]).map(subagentView);
+  assert.deepEqual({ startedAt: visto.startedAt, endedAt: visto.endedAt }, { startedAt: T0 + 20, endedAt: T0 + 140_000 });
 });
 
 test('Stop da sessão fecha os subagentes que ficaram abertos e sem sinal há mais de 15 min', () => {

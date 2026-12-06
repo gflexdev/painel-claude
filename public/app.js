@@ -330,6 +330,7 @@ function tick() {
   renderUso(ui.uso, snapshot.usage, serverNow());
   tiles.atualizarTempos();
   agora.atualizarTempos();
+  linhaFamilia.atualizarTempos();
   renderOffline();
   renderPalco();
 }

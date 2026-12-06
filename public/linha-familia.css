@@ -132,7 +132,7 @@
 .lf-marca { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lf-cor-tipo); }
 [data-tipo='principal'], [data-tipo='filha'] { --lf-cor-tipo: var(--lf-sessao); }
 [data-tipo='subagente'] { --lf-cor-tipo: var(--lf-subagente); }
-[data-tipo='decisao'] { --lf-cor-tipo: var(--lf-voce); }
+[data-tipo='decisao'], [data-tipo='pedido'] { --lf-cor-tipo: var(--lf-voce); }
 /* Subagente: quadradinho no cartão, losango na legenda. */
 [data-tipo='subagente'] .lf-marca { border-radius: 2px; }
 .lf-legenda [data-tipo='subagente'] .lf-marca { border-radius: 0; transform: rotate(45deg); }
