@@ -12,6 +12,9 @@ const cortar = (texto) => (texto.length > MAX_TEXTO ? `${texto.slice(0, MAX_TEXT
 export function erroDoResult(result) {
   const erros = Array.isArray(result?.errors) ? result.errors.filter(Boolean) : [];
   if (erros.length) return erros.join('; ');
+  // Recusa sem checagem do modo automático: aí `result` traz o texto final do Claude, não o erro.
+  const recusas = (result?.permission_denials ?? []).filter((recusa) => recusa?.auto_mode_unchecked);
+  if (recusas.length) return `o modo automático recusou sem checar: ${recusas.map((recusa) => recusa.tool_name).join(', ')}`;
   const texto = typeof result?.result === 'string' ? result.result.trim() : '';
   return texto || `o turno parou (${result?.subtype ?? 'erro'})`;
 }
@@ -19,6 +22,8 @@ export function erroDoResult(result) {
 /** Mensagem do stream → eventos de hook, sem session_id, cwd e transcript_path (o motor completa). */
 export function eventosDaMensagem(msg) {
   if (msg?.type === 'system' && msg.subtype === 'init') return [{ hook_event_name: 'SessionStart' }];
+  // O começo da compactação (o `compact_boundary` só chega no fim).
+  if (msg?.type === 'system' && msg.subtype === 'status' && msg.status === 'compacting') return [{ hook_event_name: 'PreCompact' }];
   if (msg?.type === 'result') return [msg.is_error ? { hook_event_name: 'StopFailure', error: erroDoResult(msg) } : { hook_event_name: 'Stop' }];
   if (!doTopo(msg)) return [];
   if (msg.type === 'assistant') {

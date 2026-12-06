@@ -46,3 +46,21 @@ test('histórico do transcript: seus pedidos de texto e as respostas; lembretes 
 test('result "success" com is_error traz o texto do erro em `result`', () => {
   assert.equal(erroDoResult({ subtype: 'success', is_error: true, result: 'API Error: 529 overloaded' }), 'API Error: 529 overloaded');
 });
+
+test('o começo da compactação vira PreCompact; o fim e o status sem compactação não viram evento', () => {
+  assert.deepEqual(eventosDaMensagem({ type: 'system', subtype: 'status', status: 'compacting' }), [{ hook_event_name: 'PreCompact' }]);
+  assert.deepEqual(eventosDaMensagem({ type: 'system', subtype: 'status', status: null }), []);
+  assert.deepEqual(eventosDaMensagem({ type: 'system', subtype: 'compact_boundary' }), []);
+});
+
+test('recusa do modo automático sem checagem vira o erro, no lugar do texto final do Claude', () => {
+  const result = {
+    subtype: 'success', is_error: true, result: 'Vou tentar de outro jeito.',
+    permission_denials: [
+      { tool_name: 'Bash', auto_mode_unchecked: 'no_verdict' },
+      { tool_name: 'Write' },
+      { tool_name: 'WebFetch', auto_mode_unchecked: 'no_check_in_session' },
+    ],
+  };
+  assert.equal(erroDoResult(result), 'o modo automático recusou sem checar: Bash, WebFetch');
+});
