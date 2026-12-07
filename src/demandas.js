@@ -29,7 +29,7 @@ export function pedidoDeDemanda(corpo, pastas) {
   const modelo = corpo.modelo ?? 'opus';
   if (!MODELOS.includes(modelo)) throw new Error('o modelo deve ser opus, sonnet ou haiku');
   const modo = corpo.modo ?? 'livre';
-  if (!Object.hasOwn(MODOS, modo)) throw new Error('o modo deve ser livre, investigacao ou analise');
+  if (typeof modo !== 'string' || !Object.hasOwn(MODOS, modo)) throw new Error('o modo deve ser livre, investigacao ou analise');
   return { titulo, pasta: corpo.pasta, modelo, modo, pedido, vigiar: corpo.vigiar === true };
 }
 

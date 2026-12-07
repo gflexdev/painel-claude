@@ -19,6 +19,7 @@ test('sem modelo vale Opus; vigiar só com true', () => {
 
 test('recusa título e pedido vazios ou longos, pasta fora da lista e modelo fora da lista fixa', () => {
   assert.throws(() => pedidoDeDemanda({ ...BOM, titulo: ' ' }, PASTAS), /título/);
+  assert.throws(() => pedidoDeDemanda({ ...BOM, modo: ['analise'] }, PASTAS), /modo/);
   assert.throws(() => pedidoDeDemanda({ ...BOM, titulo: 'x'.repeat(121) }, PASTAS), /120/);
   assert.throws(() => pedidoDeDemanda({ ...BOM, pedido: '' }, PASTAS), /primeiro pedido/);
   assert.throws(() => pedidoDeDemanda({ ...BOM, pedido: 'x'.repeat(4001) }, PASTAS), /4000/);

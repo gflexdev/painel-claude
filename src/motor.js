@@ -104,6 +104,8 @@ export function createMotor(deps) {
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
   const abrindo = new Map();
   const passandoParaLivre = new Set();
+  /** Sessões com uma troca de modo em curso: duas trocas ao mesmo tempo mandariam a instrução duas vezes. */
+  const trocandoModo = new Set();
   /** id → { itens, seq }: seq muda a cada item novo, para o detalhe saber que deve reler. */
   const conversas = new Map();
   /** id → título da Demanda: o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
@@ -526,13 +528,19 @@ export function createMotor(deps) {
      */
     async trocarModo(id, modo) {
       const sessao = sessaoAberta(id);
-      if (!ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
+      if (typeof modo !== 'string' || !ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
         throw modoInvalido('a troca na mesma sessão é só entre Investigação e Análise');
       }
-      // Primeiro o processo vivo: uma retomada que falha deixa o modo como estava.
-      const viva = vivas.get(id) ?? await retomar(id);
-      banco.mudarModo(id, modo);
-      return mandar(id, viva, mensagemDeTroca(modo));
+      if (trocandoModo.has(id)) throw Object.assign(new Error('já está trocando de modo'), { code: 'em-andamento' });
+      trocandoModo.add(id);
+      try {
+        // Primeiro o processo vivo: uma retomada que falha deixa o modo como estava.
+        const viva = vivas.get(id) ?? await retomar(id);
+        banco.mudarModo(id, modo);
+        return mandar(id, viva, mensagemDeTroca(modo));
+      } finally {
+        trocandoModo.delete(id);
+      }
     },
     /**
      * Leitura → Livre: abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com o pedido e, se pedida,
@@ -547,6 +555,11 @@ export function createMotor(deps) {
         const demanda = banco.demanda(sessao.demandaId);
         const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
         const nova = await abrir({ demanda, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
+        // Concluída enquanto a Livre abria: a nova não fica órfã numa demanda concluída.
+        if (banco.demanda(demanda.id)?.concluidaEm) {
+          encerrar(nova);
+          throw Object.assign(new Error('demanda concluída'), { code: 'encerrada' });
+        }
         encerrar(id);
         return nova;
       } finally {

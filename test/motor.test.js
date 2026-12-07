@@ -885,6 +885,39 @@ test('trocar de modo numa sessão Desligada cuja retomada falha mantém o modo a
   assert.equal(banco.sessao(id).modo, 'investigacao');
 });
 
+test('trocar de modo duas vezes ao mesmo tempo numa Desligada manda uma só instrução; a segunda recebe em-andamento', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  abertas[0].cair();
+  await assentar();
+  const primeira = motor.trocarModo(id, 'analise');
+  await assert.rejects(motor.trocarModo(id, 'analise'), { code: 'em-andamento' });
+  await primeira;
+  await assentar();
+  assert.equal(abertas.length, 2);
+  assert.deepEqual(abertas[1].recebidas, [mensagemDeTroca('analise')]);
+  assert.equal(banco.sessao(id).modo, 'analise');
+});
+
+test('trocar de modo com modo que não é texto é inválido, sem retomar nada', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  abertas[0].cair();
+  await assentar();
+  await assert.rejects(motor.trocarModo(id, ['analise']), { code: 'modo-invalido' });
+  assert.equal(abertas.length, 1);
+  assert.equal(banco.sessao(id).modo, 'investigacao');
+});
+
+test('passar para Livre com a demanda concluída durante a abertura encerra a Livre nova e devolve encerrada', async () => {
+  const { motor, banco } = montar();
+  const id = await abrirLeitura(motor);
+  const passando = motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false });
+  motor.concluir('d1');
+  await assert.rejects(passando, { code: 'encerrada' });
+  assert.ok(banco.sessoesDaDemanda('d1').every((s) => s.encerradaEm));
+});
+
 test('passar para Livre duas vezes ao mesmo tempo abre uma só sessão; a segunda recebe em-andamento', async () => {
   const { motor, abertas, banco } = montar();
   const id = await abrirLeitura(motor);

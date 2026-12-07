@@ -32,7 +32,12 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
   let idDoLivre = null;
   let ocupado = false;
 
-  const agir = async (rota, corpo, feito) => {
+  let agindo = false;
+  // Com um pedido no ar os outros cliques são ignorados e o botão clicado fica desligado.
+  const agir = async (rota, corpo, feito, botao) => {
+    if (agindo) return;
+    agindo = true;
+    if (botao) botao.disabled = true;
     retorno.textContent = 'enviando…';
     try {
       await api.post(rota, corpo);
@@ -40,9 +45,12 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
       onDone();
     } catch (error) {
       retorno.textContent = `Não deu: ${error.message}`;
+    } finally {
+      agindo = false;
+      if (botao) botao.disabled = false;
     }
   };
-  const trocar = (modo) => agir(rotaDaSessao(sessionId(), 'modo'), { modo }, `Modo agora: ${nomeDoModo(modo)}.`);
+  const trocar = (modo, botao) => agir(rotaDaSessao(sessionId(), 'modo'), { modo }, `Modo agora: ${nomeDoModo(modo)}.`, botao);
 
   const syncLivre = () => {
     abrir.disabled = ocupado || !pedido.value.trim();
@@ -83,11 +91,12 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
       livre.close();
       onOpened(nova);
     } catch (error) {
-      erro.textContent = erroDoLivre(atual.motorInfo.modo, error.message);
+      erro.textContent = erroDoLivre(atual?.motorInfo?.modo, error.message);
       erro.hidden = false;
+    } finally {
+      ocupado = false;
+      syncLivre();
     }
-    ocupado = false;
-    syncLivre();
   });
   pedido.addEventListener('input', syncLivre);
   anexar.addEventListener('change', syncLivre);
@@ -96,16 +105,17 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
   livre.addEventListener('cancel', (event) => { if (ocupado) event.preventDefault(); });
   livre.addEventListener('click', (event) => { if (event.target === livre && !ocupado) livre.close(); });
 
-  $('motor-trocar').addEventListener('click', () => trocar(outroModo(atual?.motorInfo?.modo)));
+  $('motor-trocar').addEventListener('click', (e) => trocar(outroModo(atual?.motorInfo?.modo), e.currentTarget));
   $('motor-livre').addEventListener('click', abrirLivre);
-  $('motor-concluir').addEventListener('click', () => agir(rotaDaDemanda(atual.demanda.id, 'concluir'), {}, 'Demanda concluída.'));
-  $('motor-demanda-concluir').addEventListener('click', () => agir(rotaDaDemanda(atual.demanda.id, 'concluir'), {}, 'Demanda concluída.'));
-  $('motor-continuar').addEventListener('click', () => agir(rotaDaDemanda(atual.demanda.id, 'continuar'), {}, ''));
-  $('motor-proposta-nao').addEventListener('click', () => agir(rotaDaSessao(sessionId(), 'proposta'), { aceitar: false }, 'Proposta descartada.'));
-  $('motor-proposta-sim').addEventListener('click', () => {
+  const concluir = (e) => atual && agir(rotaDaDemanda(atual.demanda.id, 'concluir'), {}, 'Demanda concluída.', e.currentTarget);
+  $('motor-concluir').addEventListener('click', concluir);
+  $('motor-demanda-concluir').addEventListener('click', concluir);
+  $('motor-continuar').addEventListener('click', (e) => atual && agir(rotaDaDemanda(atual.demanda.id, 'continuar'), {}, '', e.currentTarget));
+  $('motor-proposta-nao').addEventListener('click', (e) => agir(rotaDaSessao(sessionId(), 'proposta'), { aceitar: false }, 'Proposta descartada.', e.currentTarget));
+  $('motor-proposta-sim').addEventListener('click', (e) => {
     const modo = atual?.proposta?.modo;
     if (modo === 'livre') abrirLivre();
-    else if (modo) trocar(modo);
+    else if (modo) trocar(modo, e.currentTarget);
   });
 
   function pintarEntrega(dado, total, larga) {
