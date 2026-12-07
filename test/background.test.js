@@ -86,3 +86,14 @@ test('UserPromptSubmit guarda quando foi o último pedido digitado', () => {
   const sessions = run([[ev('UserPromptSubmit', { prompt: 'oi' }), 42]]);
   assert.equal(sessions.s1.lastPromptAt, T0 + 42);
 });
+
+test('o aviso de ociosidade (idle_prompt) não apaga o segundo plano', () => {
+  const sessions = run([
+    [ev('UserPromptSubmit', { prompt: 'sobe o servidor' }), 0],
+    [ev('Stop', { background_tasks: [{ type: 'shell', status: 'running', description: 'servidor de dev', command: 'npm run dev' }] }), 10],
+    [ev('Notification', { notification_type: 'idle_prompt', message: 'Claude is waiting for your input' }), 60_010],
+  ]);
+  assert.equal(sessions.s1.status, 'working');
+  assert.equal(sessions.s1.detail, 'em segundo plano: servidor de dev');
+  assert.equal(toView(sessions, T0 + 60_020)[0].segundoPlano, true);
+});

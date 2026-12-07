@@ -72,7 +72,7 @@ export function createEscolhaRoutes(deps) {
       const ehEscolha = req.method === 'GET' && pathname === '/api/escolha';
       const ehAjustes = pathname === '/api/ajustes/escolha' && (req.method === 'GET' || req.method === 'POST');
       if (!ehEscolha && !ehAjustes) return false;
-      if (!hasToken(req, url, { headerOnly: true })) {
+      if (!hasToken(req, url)) {
         req.resume();
         sendJson(res, 401, { success: false, error: 'token inválido' });
         return true;

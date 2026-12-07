@@ -251,10 +251,15 @@ void SessionView::decide(bool allow) {
 
 void SessionView::onDecision(const ClientEvent& ev) {
   busy_ = false;
+  // A resposta é do pedido enviado (ev.id). Se a tela já mostra outro pedido, ela não é deste: nada muda nele.
   const Request* answered = request();
-  const bool plan = answered && answered->kind == "plan";
-  if ((ev.status == 200 || ev.status == 410) && answered) {
-    answeredId_ = answered->id;
+  if (!answered || answered->id != ev.id) {
+    render();
+    return;
+  }
+  const bool plan = answered->kind == "plan";
+  if (ev.status == 200 || ev.status == 410) {
+    answeredId_ = ev.id;
     answered_ = true;
   }
   if (ev.status == 200) {

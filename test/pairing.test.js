@@ -43,13 +43,10 @@ test('um código novo mata o anterior', async () => {
   assert.equal(pairing.redeem('codigo-2-xxxxxxxxxxxx'), TOKEN);
 });
 
-test('código errado não serve; muitos erros seguram as trocas por um minuto, sem matar o código', async () => {
-  const { pairing, advance } = await pairingAt();
+test('código errado não serve, e muitos erros não matam o código nem travam a troca', async () => {
+  const { pairing } = await pairingAt();
   pairing.start();
-  for (let i = 0; i < 10; i += 1) assert.equal(pairing.redeem(`chute-${i}`), null);
-  assert.equal(pairing.limited(), true);
-  advance(61_000);
-  assert.equal(pairing.limited(), false);
+  for (let i = 0; i < 50; i += 1) assert.equal(pairing.redeem(`chute-${i}`), null);
   assert.equal(pairing.redeem('codigo-1-xxxxxxxxxxxx'), TOKEN, 'quem chutou não derrubou o QR do dono');
 });
 
@@ -124,11 +121,11 @@ test('o celular troca o código pelo token sem token nenhum; código ruim dá 41
   assert.equal(logs.length, 1);
 });
 
-test('muitas trocas erradas: 429, sem dizer se o código existe', async () => {
+test('muitas trocas erradas não travam o pareamento do dono', async () => {
   const mac = await routesWith();
   await mac.call('POST', '/api/parear/novo', '{}');
-  for (let i = 0; i < 10; i += 1) await mac.call('POST', '/api/parear', JSON.stringify({ code: `chute-${i}` }));
-  assert.equal((await mac.call('POST', '/api/parear', JSON.stringify({ code: 'codigo-fixo-xxxxxxxxxxxx' }))).status, 429);
+  for (let i = 0; i < 20; i += 1) assert.equal((await mac.call('POST', '/api/parear', JSON.stringify({ code: `chute-${i}` }))).status, 410);
+  assert.equal((await mac.call('POST', '/api/parear', JSON.stringify({ code: 'codigo-fixo-xxxxxxxxxxxx' }))).status, 200);
 });
 
 test('outras rotas não são do pareamento', async () => {

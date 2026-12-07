@@ -5,13 +5,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readBody, sendJson } from './http.js';
 
+// Sem limite de erros: o código tem 128 bits e vale 5 minutos, chutar não adianta; um limite só deixaria qualquer um
+// travar o pareamento do dono. Errar também não mata o código: quem chuta não derruba o QR que o dono mostrou.
 export const PAIRING_TTL_MS = 5 * 60_000;
-/**
- * Trocas erradas por minuto antes de segurar as trocas (o código tem 128 bits; isto é só para não deixar chutar à
- * vontade). Errar não mata o código: quem chuta não derruba o QR que o dono acabou de mostrar.
- */
-const MAX_FAILURES_PER_WINDOW = 10;
-const FAILURE_WINDOW_MS = 60_000;
 const MAX_BODY = 1024;
 
 const digest = (text) => createHash('sha256').update(String(text)).digest();
@@ -22,9 +18,7 @@ const digest = (text) => createHash('sha256').update(String(text)).digest();
  */
 export function createPairing({ token, host = '', now = Date.now, random = () => randomBytes(16).toString('base64url') }) {
   let current = null;
-  let failures = [];
   let pairedAt = null;
-  const recentFailures = () => failures.filter((at) => now() - at < FAILURE_WINDOW_MS);
 
   const alive = () => current !== null && now() <= current.expiresAt;
 
@@ -39,15 +33,11 @@ export function createPairing({ token, host = '', now = Date.now, random = () =>
 
     status: () => (alive() ? { pending: true, expiresAt: current.expiresAt, pairedAt } : { pending: false, pairedAt }),
 
-    /** Erros demais no último minuto: as trocas ficam seguradas até a janela passar. */
-    limited: () => recentFailures().length >= MAX_FAILURES_PER_WINDOW,
-
     /** Devolve o token das Telas, ou null (código errado, vencido, já usado ou nenhum pedido). */
     redeem(code) {
       const ok = alive() && typeof code === 'string' && code !== '' && timingSafeEqual(digest(code), current.hash);
       if (!ok) {
         if (!alive()) current = null;
-        failures = [...recentFailures(), now()];
         return null;
       }
       current = null;
@@ -69,10 +59,6 @@ export function createPairingRoutes({ pairing, isLoopback, hasToken, log = () =>
     } catch {
       return sendJson(res, 400, { success: false, error: 'corpo inválido' });
     }
-    if (pairing.limited()) {
-      log('pareamento segurado: trocas erradas demais no último minuto');
-      return sendJson(res, 429, { success: false, error: 'tentativas demais; espere um minuto' });
-    }
     const token = pairing.redeem(code);
     if (!token) {
       log('pareamento recusado (código errado, vencido ou já usado)');
@@ -93,7 +79,7 @@ export function createPairingRoutes({ pairing, isLoopback, hasToken, log = () =>
       const isStatus = req.method === 'GET' && pathname === '/api/parear/estado';
       if (!isNew && !isStatus) return false;
       req.resume();
-      if (!hasToken(req, url, { headerOnly: true })) {
+      if (!hasToken(req, url)) {
         sendJson(res, 401, { success: false, error: 'token inválido' });
         return true;
       }

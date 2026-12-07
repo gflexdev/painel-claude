@@ -245,7 +245,7 @@ async function routes() {
   const handler = createVigiaRoutes({
     vigia,
     store: { get: (id) => sessions[id] },
-    allowed: (req, url) => hasScreenToken(req, url, { headerOnly: true }),
+    allowed: (req, url) => hasScreenToken(req, url),
   });
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');

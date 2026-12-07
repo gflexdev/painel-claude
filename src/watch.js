@@ -124,18 +124,18 @@ export function watchSnapshot(view, startedAtOf) {
  * O que o relógio pode fazer (ler a lista e vigiar) aceita o token do relógio e o das Telas, só no cabeçalho.
  * O token do relógio não vale em nenhuma outra rota: o resto do servidor só confere o das Telas.
  * @param {() => (string | null)} watchToken
- * @param {(req: object, url: URL, opts: { headerOnly: boolean }) => boolean} hasScreenToken
+ * @param {(req: object, url: URL) => boolean} hasScreenToken
  * @returns {(req: object, url: URL) => boolean}
  */
 export function watchOrScreenToken(watchToken, hasScreenToken) {
-  return (req, url) => tokenMatches(bearerOf(req), watchToken()) || hasScreenToken(req, url, { headerOnly: true });
+  return (req, url) => tokenMatches(bearerOf(req), watchToken()) || hasScreenToken(req, url);
 }
 
 /**
  * Rota do relógio (a lista). Para vigiar, o relógio usa as rotas da Vigia, com a mesma conferência.
  * @param {{ store: { view: () => object, get?: (id: string) => (object | undefined) },
  *   watchToken: () => (string | null),
- *   hasScreenToken: (req: object, url: URL, opts: { headerOnly: boolean }) => boolean }} deps
+ *   hasScreenToken: (req: object, url: URL) => boolean }} deps
  */
 export function createWatchRoutes({ store, watchToken, hasScreenToken }) {
   const allowed = watchOrScreenToken(watchToken, hasScreenToken);
