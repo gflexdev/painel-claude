@@ -14,19 +14,19 @@ test('Nova demanda abre com Vigiar ligado e Opus escolhido', () => {
 
 test('o pedido leva título, primeiro pedido, modelo, a pasta e a máquina; vigiar só quando ligado', () => {
   assert.deepEqual(
-    pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/home/dev/projects/loja', maquina: 'vps-dev', modelo: 'sonnet', vigiar: true }),
-    { titulo: 'Filtro', pedido: 'Investigue', modelo: 'sonnet', pasta: '/home/dev/projects/loja', maquina: 'vps-dev', vigiar: true },
+    pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/home/dev/projects/loja', maquina: 'vps-dev', modelo: 'sonnet', modo: 'investigacao', vigiar: true }),
+    { titulo: 'Filtro', pedido: 'Investigue', modelo: 'sonnet', modo: 'investigacao', pasta: '/home/dev/projects/loja', maquina: 'vps-dev', vigiar: true },
   );
   assert.deepEqual(
-    pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/dev/loja', modelo: 'opus', vigiar: false }),
-    { titulo: 'Filtro', pedido: 'Investigue', modelo: 'opus', pasta: '/dev/loja' },
+    pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/dev/loja', modelo: 'opus', modo: 'livre', vigiar: false }),
+    { titulo: 'Filtro', pedido: 'Investigue', modelo: 'opus', modo: 'livre', pasta: '/dev/loja' },
   );
 });
 
 test('a demanda filha vai com a mãe (parentId) em vez da pasta', () => {
   assert.deepEqual(
-    pedidoDaNovaDemanda({ titulo: 'Testes', pedido: 'Escreva', pasta: '/dev/loja', maquina: 'vps-dev', modelo: 'haiku', pai: 'sessao-1', vigiar: true }),
-    { titulo: 'Testes', pedido: 'Escreva', modelo: 'haiku', parentId: 'sessao-1', vigiar: true },
+    pedidoDaNovaDemanda({ titulo: 'Testes', pedido: 'Escreva', pasta: '/dev/loja', maquina: 'vps-dev', modelo: 'haiku', modo: 'analise', pai: 'sessao-1', vigiar: true }),
+    { titulo: 'Testes', pedido: 'Escreva', modelo: 'haiku', modo: 'analise', parentId: 'sessao-1', vigiar: true },
   );
 });
 

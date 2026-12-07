@@ -8,8 +8,10 @@ import { fraseDaLinha, modeloETokens } from './linha-sessao.js';
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-/** A linha sob o nome: "opus 5.5, 182 mil tokens" (o que faltar sai). */
-export const metaDoCartao = (sessao) => modeloETokens(sessao);
+const MODO = Object.freeze({ livre: 'Livre', investigacao: 'Investigação', analise: 'Análise' });
+
+/** A linha sob o nome: "Investigação · opus 5.5, 182 mil tokens" (o modo só na sessão do motor; o que faltar sai). */
+export const metaDoCartao = (sessao) => [MODO[sessao.modo], modeloETokens(sessao)].filter(Boolean).join(' · ');
 
 /**
  * A ação na cor da Situação, em caixa de frase (quadro "Textos"). Como a palavra da Agora, mas o cartão tem lugar
@@ -24,6 +26,8 @@ export function acaoDoCartao(sessao) {
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
   if (pedido) return palavraDaLinha(sessao);
+  // A demanda do motor espera você sem pedido aberto: a entrega sem resposta ou a proposta de modo.
+  if (sessao.estadoDemanda === 'sua-vez') return 'Sua vez, ver';
   const situacao = situacaoDe(sessao);
   if (situacao === 'terminou') return 'Terminou, ver';
   if (situacao === 'erro') return 'Deu erro';

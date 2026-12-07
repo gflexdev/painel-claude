@@ -1,0 +1,61 @@
+// test/modos-tela.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MODELO_DO_MODO, MODOS_DA_TELA, MODO_DE_PARTIDA, cabecaDaEntrega, ehLeitura, erroDoLivre, fraseDaFaixa, linhaDaDemanda,
+  mostraFaixa, outroModo, pilulaDoEstado, pilulaDoModo, textoDaProposta, textoDoLivre,
+} from '../public/modos.js';
+import { MODOS } from '../src/modos.js';
+
+const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const ENTREGA = { tipo: 'achados', modo: 'investigacao', criadaEm: Date.UTC(2026, 11, 7, 12, 41), respondidaEm: null };
+
+test('os mesmos modos do servidor, com a linha de cada um; Livre de partida e Opus nos de leitura', () => {
+  assert.deepEqual(MODOS_DA_TELA.map((m) => m.valor), Object.keys(MODOS));
+  assert.deepEqual(MODOS_DA_TELA.map((m) => m.leitura), Object.values(MODOS).map((m) => m.leitura));
+  assert.equal(MODO_DE_PARTIDA, 'livre');
+  assert.deepEqual(MODELO_DO_MODO, { investigacao: 'opus', analise: 'opus' });
+  assert.equal(ehLeitura('analise'), true);
+  assert.equal(ehLeitura('livre'), false);
+});
+
+test('pílulas: o modo (só leitura no largo) e o estado da demanda', () => {
+  assert.equal(pilulaDoModo('investigacao'), 'Investigação · só leitura');
+  assert.equal(pilulaDoModo('investigacao', { curta: true }), 'Investigação');
+  assert.equal(pilulaDoModo('livre'), 'Livre');
+  assert.equal(pilulaDoEstado({ estado: 'sua-vez' }, ENTREGA), 'Sua vez · entrega nova');
+  assert.equal(pilulaDoEstado({ estado: 'sua-vez' }, null), 'Sua vez');
+  assert.equal(pilulaDoEstado({ estado: 'em-andamento', modo: 'analise' }, null), 'Em andamento · Análise');
+  assert.equal(pilulaDoEstado({ estado: 'concluida' }, ENTREGA), 'Concluída');
+  assert.equal(pilulaDoEstado(null, null), '');
+});
+
+test('bloco Modo e bloco Demanda', () => {
+  assert.equal(outroModo('investigacao'), 'analise');
+  assert.equal(outroModo('analise'), 'investigacao');
+  assert.equal(outroModo('livre'), null);
+  assert.equal(linhaDaDemanda({ estado: { estado: 'sua-vez' }, sessoes: 1, entregas: 1 }), 'Sua vez · 1 sessão · 1 entrega');
+  assert.equal(linhaDaDemanda({ estado: { estado: 'parada' }, sessoes: 2, entregas: 0 }), 'Parada · 2 sessões · sem entrega ainda');
+});
+
+test('entrega: cabeça do bloco, frase da faixa e quando a faixa aparece', () => {
+  assert.deepEqual(cabecaDaEntrega(ENTREGA, 2), { rotulo: 'Achados', titulo: 'Entrega da Investigação', quando: `${hora(ENTREGA.criadaEm)} · a mais nova de 2` });
+  assert.equal(fraseDaFaixa(ENTREGA), `A Investigação entregou achados às ${hora(ENTREGA.criadaEm)}.`);
+  assert.equal(fraseDaFaixa({ ...ENTREGA, tipo: 'plano', modo: 'analise' }), `A Análise entregou um plano às ${hora(ENTREGA.criadaEm)}.`);
+  assert.equal(mostraFaixa({ entrega: ENTREGA, estado: { estado: 'sua-vez' } }), true);
+  assert.equal(mostraFaixa({ entrega: { ...ENTREGA, respondidaEm: 5 }, estado: { estado: 'entregue' } }), false);
+  assert.equal(mostraFaixa({ entrega: ENTREGA, estado: { estado: 'concluida' } }), false);
+  assert.equal(mostraFaixa({ entrega: null, estado: null }), false);
+});
+
+test('proposta e Passar para Livre', () => {
+  assert.deepEqual(textoDaProposta({ modo: 'livre', motivo: 'precisa editar código' }), {
+    partes: [{ texto: 'O Claude propõe passar para ' }, { texto: 'Livre', forte: true }, { texto: ': “precisa editar código”' }],
+    aceitar: 'Passar para Livre…',
+  });
+  assert.equal(textoDaProposta({ modo: 'analise', motivo: 'x' }).aceitar, 'Trocar para Análise');
+  assert.equal(textoDoLivre({ modo: 'investigacao', maquina: 'mac', modelo: 'opus' }),
+    'Abre uma sessão Livre nesta demanda, no Mac, na mesma pasta e com Opus. A Investigação é encerrada quando a nova abrir.');
+  assert.match(textoDoLivre({ modo: 'analise', maquina: 'vps-dev', modelo: 'sonnet' }), /na vps-dev, na mesma pasta e com Sonnet\. A Análise/);
+  assert.equal(erroDoLivre('investigacao', 'o claude não abriu'), 'A sessão Livre não abriu: o claude não abriu. A Investigação continua aberta.');
+});

@@ -24,6 +24,7 @@ test('o resumo dos passos diz quantos e os últimos três', () => {
 test('modo, modelo e máquina numa linha', () => {
   assert.equal(linhaDoModo({ modo: 'livre', modelo: 'opus', maquina: 'mac' }), 'Livre · Opus · Mac');
   assert.equal(linhaDoModo(undefined), '');
+  assert.equal(linhaDoModo({ modo: 'investigacao', modelo: 'opus', maquina: 'vps-dev' }), 'Investigação · Opus · vps-dev');
 });
 
 test('medição da sessão e do último turno, com o custo como estimativa de API', () => {

@@ -1,7 +1,7 @@
 // A conversa de uma sessão do motor no detalhe: seus pedidos, as respostas do Claude, os passos (com os seguidos
 // juntados numa linha só) e os avisos do painel; e a demanda com o modo e a medição. Puro, sem DOM.
 const MAX_PASSOS_NO_RESUMO = 3;
-const MODO = Object.freeze({ livre: 'Livre' });
+const MODO = Object.freeze({ livre: 'Livre', investigacao: 'Investigação', analise: 'Análise' });
 const MODELO = Object.freeze({ opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' });
 const MAQUINA = Object.freeze({ mac: 'Mac' });
 
