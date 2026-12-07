@@ -369,6 +369,28 @@ test('mensagem na fila vira o segundo turno: ele conta como ocupado, volta a tra
   assert.equal(q.interrupcoes, 1);
 });
 
+test('ordem real do CLI: o turno da fila começa no init, sem um segundo running', async () => {
+  const { motor, abertas, store } = montar();
+  const id = await abrir(motor, 'primeiro');
+  const [q] = abertas;
+  q.empurrar(estado('running'));
+  q.empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none' });
+  await assentar();
+  assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit', 'SessionStart']);
+  assert.equal(await motor.enviar(id, 'segundo'), 'queued');
+  q.empurrar(fim());
+  q.empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none' });
+  await assentar();
+  assert.equal(store.get(id).status, 'working');
+  assert.deepEqual(nomes(store).slice(-3), ['Stop', 'UserPromptSubmit', 'SessionStart']);
+  assert.equal(store.eventos.at(-2).prompt, 'segundo');
+  assert.equal((await motor.interromper(id)).interrompida, true);
+  q.empurrar(fim());
+  q.empurrar(estado('idle'));
+  await assentar();
+  assert.equal(await motor.enviar(id, 'terceiro'), 'delivered');
+});
+
 test('running com a sessão já trabalhando não repete o começo de turno; idle libera a sessão', async () => {
   const { motor, abertas, store } = montar();
   const id = await abrir(motor, 'primeiro');

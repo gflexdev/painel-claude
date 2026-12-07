@@ -122,15 +122,20 @@ export function createMotor(deps) {
   }
 
   /**
-   * Cada turno começa com `running` (antes até do init) e acaba no result, às vezes seguido de `idle`. A mensagem da
-   * fila que abre um segundo turno só aparece assim: ele volta a contar como ocupado e a sessão, a trabalhando.
+   * Começo de turno. Ordem real do CLI (2.1.332) com uma mensagem que vira turno próprio: running, init, result (fim
+   * do turno 1), init (o turno da fila, SEM running), result, idle. Depois de um Interromper o turno seguinte pode vir
+   * com running. Nos dois, o turno volta a contar como ocupado e a sessão, a trabalhando.
    */
+  function comecarTurno(id, viva) {
+    // Sem pedido ainda (a abertura do processo), não é turno; o mandar já marca o começo do primeiro.
+    if (!viva.ultimoPedido) return;
+    viva.ocupada = true;
+    if (!TRABALHANDO.has(store.get(id)?.status)) emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: viva.ultimoPedido });
+  }
+
   function aoMudarEstado(id, viva, estado) {
     if (estado === 'idle') viva.ocupada = false;
-    if (estado !== 'running') return;
-    viva.ocupada = true;
-    // Sem pedido ainda (o running que vem com a abertura do processo), o mandar já marca o começo do turno.
-    if (viva.ultimoPedido && !TRABALHANDO.has(store.get(id)?.status)) emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: viva.ultimoPedido });
+    if (estado === 'running') comecarTurno(id, viva);
   }
 
   /** Sem processo: o painel continua mostrando a sessão, Desligada; a próxima mensagem a retoma. */
@@ -156,6 +161,7 @@ export function createMotor(deps) {
         recusar(id, viva, motivo);
         return;
       }
+      comecarTurno(id, viva);
     }
     if (msg.type === 'result') {
       viva.ocupada = false;
