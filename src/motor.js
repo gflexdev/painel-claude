@@ -22,6 +22,8 @@ import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, s
 export const MAX_ITENS = 200;
 /** Quanto o motor espera o accountInfo; sem resposta, a conta não foi conferida e a sessão é recusada. */
 export const LIMITE_CONTA_MS = 30_000;
+/** Na VPS o claude sobe pelo ssh e numa máquina que pode estar carregada: com load 51 em 2 CPUs passou dos 30 s. */
+export const LIMITE_CONTA_VPS_MS = 90_000;
 const TRABALHANDO = new Set(['working', 'waiting']);
 const INTERROMPIDO = 'Turno interrompido pelo painel.';
 const HISTORICO_INDISPONIVEL = 'histórico indisponível';
@@ -61,6 +63,14 @@ export function criarFila() {
   };
 }
 
+/** Sem o accountInfo no prazo: quem demorou foi o claude (ou a máquina), não a conta. */
+function motivoDaDemora(maquina, ms) {
+  const prazo = `(mais de ${Math.round(ms / 1000)} s)`;
+  return maquina
+    ? `o claude da ${maquina.nome} demorou demais para abrir ${prazo}; a máquina pode estar carregada, tente de novo`
+    : `o claude demorou demais para abrir ${prazo}; tente de novo`;
+}
+
 /** A promessa ou null depois de `ms`. */
 function comLimite(promessa, ms) {
   let timer;
@@ -70,13 +80,14 @@ function comLimite(promessa, ms) {
 
 /**
  * @param {object} deps query e getSessionMessages (do SDK; falsos nos testes), claudePath, permissions, store,
- *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro), limiteConta (ms),
+ *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro), limiteConta e limiteContaVps (ms),
  *   maquinas (as da Carga, src/carga.js), run (o runner da Carga), spawnar (o spawn do ssh) e pastaLocal (o cwd do
  *   query das sessões de VPS: uma pasta do Mac)
  */
 export function createMotor(deps) {
   const { query, getSessionMessages, claudePath, permissions, store, banco, transcriptOf } = deps;
   const { agora = Date.now, gerarId = randomUUID, onErro = () => {}, limiteConta = LIMITE_CONTA_MS } = deps;
+  const { limiteContaVps = LIMITE_CONTA_VPS_MS } = deps;
   const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir() } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
@@ -293,9 +304,11 @@ export function createMotor(deps) {
     let motivo;
     let recusa = false;
     try {
-      const conta = await comLimite(q.accountInfo(), limiteConta);
-      motivo = conta ? motivoForaDoPlano(conta) : 'a conta não respondeu; o painel só usa o plano';
-      recusa = Boolean(motivo);
+      const limite = maquina ? limiteContaVps : limiteConta;
+      const conta = await comLimite(q.accountInfo(), limite);
+      motivo = conta ? motivoForaDoPlano(conta) : motivoDaDemora(maquina, limite);
+      // Só a garantia do plano recusa (e encerra na retomada); a demora deixa a sessão Desligada para tentar de novo.
+      recusa = Boolean(conta && motivo);
     } catch (erro) {
       motivo = `o claude não abriu: ${remoto.motivo ?? erro.message}`;
     }

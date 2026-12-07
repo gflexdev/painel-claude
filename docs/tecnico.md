@@ -278,7 +278,9 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_UNIX_SOCKET` e os descritores `*_FILE_DESCRIPTOR`. Antes do primeiro
   pedido o motor confere o `accountInfo()` e recusa a sessão, fechando-a e mostrando o motivo, se houver chave de
   API (`apiKeySource` diferente de `none`), provedor diferente de `firstParty` ou `tokenSource` presente e
-  diferente de `claude.ai` (o login do plano vem sem `tokenSource`).
+  diferente de `claude.ai` (o login do plano vem sem `tokenSource`). Se o `accountInfo()` não responde no prazo
+  (30 s no Mac, 90 s numa VPS, onde o `claude` sobe pelo ssh e a máquina pode estar carregada), a sessão não abre
+  e o motivo diz que o `claude` demorou; na retomada ela fica Desligada, e só a recusa pelo plano a encerra.
 - **Limites conhecidos:** `ANTHROPIC_AUTH_TOKEN` e `ANTHROPIC_BASE_URL` recolocados pelo bloco `env` do
   `~/.claude/settings.json` não aparecem no `accountInfo` (conferido com o `claude` real). A defesa é a limpeza
   do ambiente; este PR não verifica o `settings.json`.

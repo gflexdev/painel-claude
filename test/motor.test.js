@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBanco } from '../src/banco.js';
-import { createMotor, criarFila } from '../src/motor.js';
+import { createMotor, criarFila, LIMITE_CONTA_MS, LIMITE_CONTA_VPS_MS } from '../src/motor.js';
 import { createPermissions } from '../src/permissions.js';
 import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
@@ -110,7 +110,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, maquinas = [VPS], respostas = [] } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, maquinas = [VPS], respostas = [] } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -129,6 +129,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     transcriptOf: () => null,
     onErro,
     limiteConta,
+    limiteContaVps,
     agora: () => 1000,
     gerarId: () => { n += 1; return `sessao-${n}`; },
     maquinas,
@@ -478,12 +479,27 @@ test('processo que cai enquanto a conta é conferida: o abrir recusa e não fica
   assert.deepEqual(await motor.interromper('sessao-1'), { interrompida: false, naFila: 0 });
 });
 
-test('a conta que não responde conta como recusa', async () => {
+test('o claude que não responde no prazo não abre, e o motivo é a demora', async () => {
   const { motor, abertas, banco } = montar({ conta: () => new Promise(() => {}), limiteConta: 5 });
-  await assert.rejects(abrir(motor), /a conta não respondeu/);
+  await assert.rejects(abrir(motor), /^Error: o claude demorou demais para abrir \(mais de 0 s\); tente de novo$/);
   assert.equal(abertas[0].fechada, true);
   assert.deepEqual(abertas[0].recebidas, []);
   assert.equal(banco.sessao('sessao-1').encerradaEm, 1000);
+});
+
+test('na VPS o prazo para abrir é o dela, maior que o do Mac', async () => {
+  const { motor } = montar({ conta: () => new Promise((resolve) => { setTimeout(resolve, 20, PLANO); }), limiteConta: 5, limiteContaVps: 500 });
+  assert.equal(await abrirNaVps(motor), 'sessao-1');
+});
+
+test('na VPS que não responde no prazo, o motivo diz a máquina e que ela pode estar carregada', async () => {
+  const { motor, abertas } = montar({ conta: () => new Promise(() => {}), limiteContaVps: 5 });
+  await assert.rejects(abrirNaVps(motor), /^Error: o claude da vps-dev demorou demais para abrir \(mais de 0 s\); a máquina pode estar carregada, tente de novo$/);
+  assert.equal(abertas[0].fechada, true);
+});
+
+test('o prazo da VPS é maior que o do Mac', () => {
+  assert.ok(LIMITE_CONTA_VPS_MS > LIMITE_CONTA_MS);
 });
 
 test('retomada recusada pela garantia do plano encerra a sessão em vez de deixá-la Desligada', async () => {
@@ -499,6 +515,19 @@ test('retomada recusada pela garantia do plano encerra a sessão em vez de deix�
   assert.equal(depois.banco.sessao(id).encerradaEm, 1000);
   assert.deepEqual(nomes(depois.store), ['SessionStart', 'StopFailure', 'SessionEnd']);
   assert.match((await depois.motor.conversa(id)).at(-1).texto, /bedrock/);
+});
+
+test('retomada que passa do prazo não encerra: a sessão fica Desligada para a próxima mensagem', async () => {
+  const primeiro = montar();
+  const id = await abrir(primeiro.motor);
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco, conta: () => new Promise(() => {}), limiteConta: 5 });
+  depois.motor.semear();
+  await assert.rejects(depois.motor.enviar(id, 'continua'), /demorou demais para abrir/);
+  await assentar();
+  assert.equal(depois.abertas[0].fechada, true);
+  assert.equal(depois.banco.sessao(id).encerradaEm, null);
+  assert.equal(nomes(depois.store).includes('SessionEnd'), false);
 });
 
 const USO = { duration_ms: 900, total_cost_usd: 0.01, modelUsage: { 'claude-haiku-5-5': { inputTokens: 10, outputTokens: 5, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.01 } } };
