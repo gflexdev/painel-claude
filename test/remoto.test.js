@@ -1,13 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { VARIAVEIS_PROIBIDAS } from '../src/ambiente.js';
-import { OPCOES_SSH, comandoRemoto, criarSpawnRemoto, motivoDaSaida } from '../src/remoto.js';
+import { itensDoHistorico } from '../src/motor-eventos.js';
+import {
+  BYTES_DO_HISTORICO, OPCOES_SSH, comandoRemoto, criarSpawnRemoto, mensagensDoJsonl, motivoDaSaida, scriptDoHistorico,
+  scriptDoPkill, scriptDoTranscript,
+} from '../src/remoto.js';
 
 const rodar = promisify(execFile);
 const VPS = Object.freeze({ id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', ssh: 'vps-dev' });
@@ -107,4 +111,71 @@ test('criarSpawnRemoto: a saída do ssh vira o motivo; o abort do SDK não é fa
   chamadas[1].filho.emit('error', Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }));
   chamadas[1].filho.emit('error', new Error('spawn ssh ENOENT'));
   assert.deepEqual(motivos, ['o claude não foi encontrado na vps-dev (PATH do ssh sem login)', 'o ssh não abriu: spawn ssh ENOENT']);
+});
+
+/** Uma "VPS" de mentira: HOME numa pasta de teste, com o transcript onde o claude o grava. */
+function casaComTranscript(cwd, id, linhas) {
+  const casa = mkdtempSync(join(tmpdir(), 'painel-casa-'));
+  const pasta = join(casa, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(pasta, { recursive: true });
+  writeFileSync(join(pasta, `${id}.jsonl`), `${linhas.join('\n')}\n`);
+  return casa;
+}
+const rodarNaCasa = async (casa, script) => (await rodar('/bin/sh', ['-c', script], { env: { HOME: casa, PATH: '/usr/bin:/bin' } })).stdout;
+
+test('scriptDoTranscript: o título lá do começo vai na frente do fim do arquivo; sem arquivo, sai vazio', async () => {
+  const linhas = ['{"type":"custom-title","customTitle":"Loja"}', ...Array.from({ length: 5 }, (_, i) => `{"type":"user","n":${i}}`)];
+  const casa = casaComTranscript('/home/dev/projects/loja', 'sessao-1', linhas);
+  const saida = await rodarNaCasa(casa, scriptDoTranscript('/home/dev/projects/loja', 'sessao-1'));
+  assert.equal(saida.split('\n')[0], linhas[0]);
+  assert.ok(saida.trimEnd().endsWith('{"type":"user","n":4}'));
+  assert.equal(await rodarNaCasa(casa, scriptDoTranscript('/home/dev/projects/loja', 'outra')), '');
+});
+
+test('scriptDoHistorico: o fim do transcript, até 3 MB (abaixo do maxBuffer de 4 MiB do runner)', async () => {
+  assert.equal(BYTES_DO_HISTORICO, 3_000_000);
+  const casa = casaComTranscript('/home/dev/projects/loja', 'sessao-1', ['{"a":1}', '{"b":2}']);
+  assert.equal(await rodarNaCasa(casa, scriptDoHistorico('/home/dev/projects/loja', 'sessao-1')), '{"a":1}\n{"b":2}\n');
+  assert.match(scriptDoHistorico('/x', 'sessao-1'), /tail -c 3000000 /);
+});
+
+test('scripts recusam id de sessão que não é [\\w-] (ele vai para o shell)', () => {
+  ["a'b", 'a b', '../x', ''].forEach((id) => {
+    assert.throws(() => scriptDoTranscript('/x', id), /id de sessão inválido/);
+    assert.throws(() => scriptDoHistorico('/x', id), /id de sessão inválido/);
+    assert.throws(() => scriptDoPkill(id), /id de sessão inválido/);
+  });
+});
+
+test('scriptDoPkill encerra o claude daquela sessão e não o próprio shell do pkill', async () => {
+  const id = `prova-${process.pid}-${Date.now()}`;
+  const pasta = mkdtempSync(join(tmpdir(), 'painel-pkill-'));
+  writeFileSync(join(pasta, 'claude'), '#!/bin/sh\nsleep 30\n');
+  chmodSync(join(pasta, 'claude'), 0o755);
+  const orfao = spawn(join(pasta, 'claude'), ['--resume', id], { stdio: 'ignore' });
+  const saiu = new Promise((resolve) => { orfao.on('exit', (codigo, sinal) => resolve(sinal)); });
+  await new Promise((resolve) => { setTimeout(resolve, 200); });
+  assert.equal(scriptDoPkill(id), `pkill -f '[c]laude.*${id}' || true`);
+  await rodar('/bin/sh', ['-c', scriptDoPkill(id)]);
+  assert.equal(await saiu, 'SIGTERM');
+  await rodar('/bin/sh', ['-c', scriptDoPkill(id)]); // sem ninguém para encerrar, sai 0
+});
+
+test('mensagensDoJsonl: depois da última compactação, sem subagente, sem meta e sem o resumo da compactação', () => {
+  const texto = [
+    'linha cortada pelo tail"}',
+    '{"type":"user","message":{"role":"user","content":"antes da compactação"}}',
+    '{"type":"system","subtype":"compact_boundary"}',
+    '{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"resumo"}}',
+    '{"type":"user","isMeta":true,"message":{"role":"user","content":"meta"}}',
+    '{"type":"user","message":{"role":"user","content":"depois"}}',
+    '{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"text","text":"do subagente"}]}}',
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"Feito."}]}}',
+    '{"type":"custom-title","customTitle":"x"}',
+  ].join('\n');
+  const mensagens = mensagensDoJsonl(texto);
+  assert.deepEqual(mensagens.map((m) => m.type), ['user', 'assistant']);
+  assert.equal(mensagens[0].parent_tool_use_id, null);
+  assert.deepEqual(itensDoHistorico(mensagens).map((item) => [item.tipo, item.texto]), [['voce', 'depois'], ['claude', 'Feito.']]);
+  assert.deepEqual(mensagensDoJsonl(''), []);
 });

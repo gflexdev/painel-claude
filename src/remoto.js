@@ -4,6 +4,8 @@
 // Aqui também ficam os scripts que o motor roda pelo runner da Carga (o fim do transcript, o histórico e o pkill).
 import { spawn } from 'node:child_process';
 import { VARIAVEIS_PROIBIDAS } from './ambiente.js';
+import { projectDirOf } from './discover.js';
+import { SESSION_ID } from './http.js';
 
 /** Só estas vão do ambiente do motor para o `claude` remoto; PATH, HOME e o resto ficam os da VPS. */
 const REPASSADAS = /^(?:PAINEL_MOTOR|CLAUDE_CODE_\w+|CLAUDE_AGENT_SDK_\w+)$/;
@@ -51,4 +53,56 @@ export function criarSpawnRemoto({ maquina, pasta, base = {}, spawnar = spawn, a
     filho.on('error', (erro) => { if (erro.name !== 'AbortError') aoSair(`o ssh não abriu: ${erro.message}`); });
     return filho;
   };
+}
+
+/** O fim do transcript que vai para o resumo: o mesmo tamanho do hooks/remoto/transcript.sh. */
+const BYTES_DO_RESUMO = 786_432;
+/** O histórico do detalhe: 3 MB ficam abaixo do maxBuffer de 4 MiB do runner da Carga. */
+export const BYTES_DO_HISTORICO = 3_000_000;
+
+/** O transcript na VPS, onde o claude de lá o grava (a pasta convertida como em src/discover.js). */
+function arquivoDoTranscript(cwd, id) {
+  if (typeof id !== 'string' || !SESSION_ID.test(id)) throw new Error('id de sessão inválido');
+  return `"$HOME/.claude/projects/${projectDirOf(cwd)}/${id}.jsonl"`;
+}
+
+/** Para summarizeTranscript (src/remote.js): as linhas de título, que podem estar lá no começo, e o fim do arquivo. */
+export function scriptDoTranscript(cwd, id) {
+  return [
+    `F=${arquivoDoTranscript(cwd, id)}`,
+    '[ -f "$F" ] || exit 0',
+    `grep -a '"type":"custom-title"' "$F" | tail -n 1 | head -c 4096`,
+    `grep -a '"type":"agent-name"' "$F" | tail -n 1 | head -c 4096`,
+    "printf '\\n'",
+    `tail -c ${BYTES_DO_RESUMO} "$F"`,
+  ].join('\n');
+}
+
+/** Para a conversa do detalhe (mensagensDoJsonl). Sem arquivo, sai vazio. */
+export function scriptDoHistorico(cwd, id) {
+  return [`F=${arquivoDoTranscript(cwd, id)}`, '[ -f "$F" ] || exit 0', `tail -c ${BYTES_DO_HISTORICO} "$F"`].join('\n');
+}
+
+/** Encerra o claude da sessão que sobrou na VPS. O colchete impede que o shell deste pkill case com o padrão. */
+export function scriptDoPkill(id) {
+  if (typeof id !== 'string' || !SESSION_ID.test(id)) throw new Error('id de sessão inválido');
+  return `pkill -f '[c]laude.*${id}' || true`;
+}
+
+/**
+ * O fim do transcript JSONL → as mensagens no formato do getSessionMessages (o que itensDoHistorico lê): só o que
+ * vem depois da última compactação, sem subagentes, sem linhas meta e sem o resumo da compactação.
+ */
+export function mensagensDoJsonl(texto) {
+  const entradas = String(texto).split('\n').flatMap((linha) => {
+    try {
+      return linha ? [JSON.parse(linha)] : [];
+    } catch {
+      return []; // a primeira linha do tail vem cortada
+    }
+  });
+  const corte = entradas.findLastIndex((e) => e?.type === 'system' && e.subtype === 'compact_boundary');
+  return entradas.slice(corte + 1)
+    .filter((e) => (e?.type === 'user' || e?.type === 'assistant') && !e.isSidechain && !e.isCompactSummary && !e.isMeta)
+    .map((e) => ({ type: e.type, message: e.message, parent_tool_use_id: null }));
 }
