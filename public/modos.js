@@ -27,6 +27,9 @@ export const DESCRICAO_DO_MODO = Object.freeze({
 });
 
 /** O outro modo de leitura (o botão "Trocar para …" do bloco Modo); null no Livre. */
+/** POST de uma ação na demanda (concluir, continuar). */
+export const rotaDaDemanda = (id, acao) => `/api/demandas/${encodeURIComponent(id)}/${acao}`;
+
 export const outroModo = (modo) => ({ investigacao: 'analise', analise: 'investigacao' })[modo] ?? null;
 
 const PALAVRA_DO_ESTADO = Object.freeze({
