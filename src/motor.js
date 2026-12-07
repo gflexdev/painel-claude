@@ -62,6 +62,8 @@ export function createMotor(deps) {
   const abrindo = new Map();
   /** id → { itens, seq }: seq muda a cada item novo, para o detalhe saber que deve reler. */
   const conversas = new Map();
+  /** id → título da Demanda: o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
+  const titulos = new Map();
 
   const eventoBase = (id) => {
     const sessao = banco.sessao(id);
@@ -237,6 +239,7 @@ export function createMotor(deps) {
     async abrir({ demanda, modelo, pedido }) {
       const id = gerarId();
       banco.criarSessao({ id, demandaId: demanda.id, modo: 'livre', maquina: 'mac', modelo, cwd: demanda.pasta, abertaEm: agora() });
+      titulos.set(id, demanda.titulo);
       conversas.set(id, { itens: [], seq: 0 });
       emitir(id, { hook_event_name: 'SessionStart' });
       try {
@@ -285,6 +288,8 @@ export function createMotor(deps) {
       return conversas.get(id).itens;
     },
     seq: (id) => conversas.get(id)?.seq ?? 0,
+    /** Título da Demanda da sessão (aberta ou semeada por este processo); undefined se não for do motor. */
+    titulo: (id) => titulos.get(id),
     /**
      * Ao subir o servidor: as sessões abertas no banco voltam ao painel como Desligadas, e as que o banco já encerrou
      * saem do painel (ele caiu entre o encerramento no banco e o estado ir ao disco).
@@ -292,6 +297,8 @@ export function createMotor(deps) {
     semear() {
       store.all().filter((sessao) => sessao.motor && banco.sessao(sessao.id)?.encerradaEm).forEach((sessao) => store.end(sessao.id));
       banco.sessoesAbertas().forEach((sessao) => {
+        const demanda = banco.demanda(sessao.demandaId);
+        if (demanda) titulos.set(sessao.id, demanda.titulo);
         if (!store.get(sessao.id)) emitir(sessao.id, { hook_event_name: 'SessionStart' });
         store.marcarMotor(sessao.id, { desligada: true });
       });

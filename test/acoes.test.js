@@ -96,3 +96,8 @@ test('sessão do motor: Encerrar pergunta e responde com encerrar; Interromper d
   assert.equal(textoFeito('close', { name: 'x' }), 'Sessão fechada. A conversa fica no histórico.');
   assert.equal(textoFeito('interrupt', { name: 'x', motor: true }), 'Turno interrompido. A sessão continua aberta.');
 });
+
+test('Interromper com o turno já acabado não diz que interrompeu', () => {
+  assert.equal(textoFeito('interrupt', { motor: true }, { interrompida: false, naFila: 0 }), 'O turno já tinha acabado.');
+  assert.equal(textoFeito('interrupt', { motor: true }, { interrompida: true, naFila: 0 }), 'Turno interrompido. A sessão continua aberta.');
+});

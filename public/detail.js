@@ -6,13 +6,13 @@ import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el, pintarSituacao } from './format.js';
 import {
-  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, rotuloDoResponder, tipoDaFolha,
+  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tipoDaFolha,
 } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondidas } from './pergunta.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
-import { createConversa } from './detail-conversa.js';
+import { createConversa, itemDoPasso } from './detail-conversa.js';
 import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
@@ -52,6 +52,8 @@ export function createDetail({
   let sessaoDoMotor = false;
   /** `conversaSeq` mostrado por último: mudou no snapshot, o detalhe relê a conversa. */
   let shownSeq = null;
+  /** Conta os GET do detalhe: a resposta de um pedido que já tem outro mais novo é descartada. */
+  let ultimoGet = 0;
   const conversa = createConversa();
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
@@ -179,13 +181,7 @@ export function createDetail({
     answer.classList.toggle('md', Boolean(summary.answer));
     // Passos como no quadro: ícone, verbo e o alvo em letra de código. Sem passo, o bloco some.
     const recent = summary.recentTools ?? [];
-    $('detail-tools').replaceChildren(...recent.map((texto) => {
-      const { icone, verbo, alvo } = passoDaFerramenta(texto);
-      const item = el('li', 'passo');
-      item.title = texto;
-      item.append(el('span', 'passo-icone', icone), el('span', 'passo-verbo', verbo), el('span', 'passo-alvo', alvo));
-      return item;
-    }));
+    $('detail-tools').replaceChildren(...recent.map(itemDoPasso));
     $('detail-tools').closest('.detalhe-passos').hidden = recent.length === 0;
   }
 
@@ -396,9 +392,10 @@ export function createDetail({
     show(tipoDaFolha(session?.permission ?? shown));
     onOpenChange(id);
     if (session?.unseen) api.post(rotaDaSessao(id, 'seen')).catch(() => {});
+    const esteGet = ++ultimoGet;
     try {
       const data = await api.get(`/api/sessions/${encodeURIComponent(id)}`);
-      if (openId !== id) return;
+      if (openId !== id || esteGet !== ultimoGet) return;
       sessaoDoMotor = data.motor === true;
       conversa.fill(data);
       shownSeq = data.conversaSeq ?? null;
@@ -410,6 +407,12 @@ export function createDetail({
       shownStatus = data.status;
       fillControls(data);
     } catch (error) {
+      if (openId !== id || esteGet !== ultimoGet) return;
+      // Sessão do motor: o resumo está escondido; o aviso vai na conversa.
+      if (sessaoDoMotor) {
+        conversa.erro(`Não consegui ler a conversa (${error.message}).`);
+        return;
+      }
       $('detail-answer').textContent = `não consegui ler o resumo (${error.message})`;
       $('detail-answer').classList.remove('md');
     }

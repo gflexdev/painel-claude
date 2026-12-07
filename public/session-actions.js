@@ -150,14 +150,15 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
     if (!id) return;
     const sessao = current;
     showNote('enviando…');
+    let resposta;
     try {
-      await api.post(rotaDaSessao(id, acao));
+      resposta = await api.post(rotaDaSessao(id, acao));
     } catch (error) {
       showNote(lancar ? '' : `Não deu: ${error.message}`);
       if (lancar) throw error;
       return;
     }
-    showNote(textoFeito(acao, sessao), acao === 'archive');
+    showNote(textoFeito(acao, sessao, resposta), acao === 'archive');
     onDone(acao);
   };
 
@@ -204,8 +205,9 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
         ? 'Para de mandar Aviso desta sessão'
         : 'Manda um Aviso quando a sessão terminar, der erro ou esperar você';
       child.hidden = !(flags.launch && local && alive);
-      // Sessão do motor: Interromper durante o turno e Encerrar sempre (não depende do ajuste de fechar).
-      interrupt.hidden = !(current.motor && current.status === 'working');
+      // Sessão do motor: Interromper durante o turno (também esperando aprovação) e Encerrar sempre (não depende do
+      // ajuste de fechar).
+      interrupt.hidden = !(current.motor && (current.status === 'working' || current.status === 'waiting'));
       close.hidden = !(((flags.closeRemove && current.background) || current.motor) && alive);
       close.textContent = current.motor ? 'Encerrar sessão' : 'Fechar sessão';
       remove.hidden = !(flags.closeRemove && current.background && !current.motor);

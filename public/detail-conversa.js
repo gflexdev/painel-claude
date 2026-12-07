@@ -10,8 +10,8 @@ const $ = (id) => document.getElementById(id);
 /** Perto do fim da lista (px): ela acompanha o que chega; mais acima, você está lendo e ela não pula. */
 const PERTO_DO_FIM = 80;
 
-/** Um passo como no resumo do detalhe: ícone, verbo e o alvo em letra de código. */
-function itemDoPasso(texto) {
+/** Um passo ("Read: a.js") como no quadro: ícone, verbo e o alvo em letra de código. Também o resumo do detalhe usa. */
+export function itemDoPasso(texto) {
   const { icone, verbo, alvo } = passoDaFerramenta(texto);
   const item = el('li', 'passo');
   item.title = texto;
@@ -62,13 +62,23 @@ export function createConversa() {
       if (!doMotor) return;
       desligada.hidden = data.desligada !== true;
       const acompanhar = lista.scrollHeight - lista.scrollTop - lista.clientHeight < PERTO_DO_FIM;
+      // Os passos que você abriu continuam abertos quando a conversa é redesenhada (chega item novo a cada passo).
+      const abertos = [...lista.querySelectorAll('.motor-passos')].map((detalhes) => detalhes.open);
       lista.replaceChildren(...linhasDaConversa(data.conversa).map(itemDaLinha));
+      lista.querySelectorAll('.motor-passos').forEach((detalhes, i) => { if (abertos[i]) detalhes.open = true; });
       if (acompanhar) lista.scrollTop = lista.scrollHeight;
       $('motor-demanda-nome').textContent = data.demanda?.titulo ?? '';
       $('motor-demanda-modo').textContent = linhaDoModo(data.motorInfo);
       const { sessao, turno } = textoDaMedicao(data.medicao);
       $('motor-medicao').textContent = sessao;
       $('motor-medicao-turno').textContent = turno;
+    },
+    /** Falha ao ler o detalhe de uma sessão do motor: o aviso vai no fim da conversa (o resumo de baixo fica escondido). */
+    erro(texto) {
+      secao.hidden = false;
+      resumo.hidden = true;
+      lista.append(itemDaLinha({ tipo: 'aviso', texto }));
+      lista.scrollTop = lista.scrollHeight;
     },
     reset() {
       secao.hidden = true;

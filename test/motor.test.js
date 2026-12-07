@@ -320,3 +320,15 @@ test('erro fora do stream ao desligar a sessão vai para onErro, sem rejeição 
   await assentar();
   assert.deepEqual(erros, [['sessão do motor sessao-1', 'disco cheio']]);
 });
+
+test('o título da demanda fica guardado por sessão: ao abrir e ao semear depois de reiniciar', async () => {
+  const primeiro = montar();
+  const id = await abrir(primeiro.motor);
+  assert.equal(primeiro.motor.titulo(id), 'Filtro de período');
+  assert.equal(primeiro.motor.titulo('outra'), undefined);
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco });
+  assert.equal(depois.motor.titulo(id), undefined);
+  depois.motor.semear();
+  assert.equal(depois.motor.titulo(id), 'Filtro de período');
+});

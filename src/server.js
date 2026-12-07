@@ -111,8 +111,13 @@ const coresDosProjetos = createCoresDeProjeto({
   onError: logError,
 });
 const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProjetos.corDe(session.project) });
-/** Sessão do motor: aceita mensagem sempre (é a entrada dela) e leva `conversaSeq`, que o detalhe usa para reler. */
-const withMotor = (session) => (session.motor ? { ...session, chat: 'ready', conversaSeq: motor.seq(session.id) } : session);
+/**
+ * Sessão do motor: aceita mensagem sempre (é a entrada dela), leva `conversaSeq` (o detalhe relê a conversa quando
+ * muda) e tem o título da Demanda como nome.
+ */
+const withMotor = (session) => (session.motor
+  ? { ...session, name: motor.titulo(session.id) ?? session.name, chat: 'ready', conversaSeq: motor.seq(session.id) }
+  : session);
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
 const decorate = (session) => withProjectColor(vigia.decorate(withMotor(withPanelFlags(withPermission(withParent(session))))));
 /** Vigia: cada Aviso vai ao log e, por Web Push, a todos os aparelhos inscritos (sem esperar o envio). */

@@ -17,13 +17,14 @@ export const FEITO = Object.freeze({
   archive: () => 'Arquivada. Ela volta sozinha se pedir algo.',
   unarchive: () => 'Desarquivada. Volta aos quadros e ao mapa.',
   close: () => 'Sessão fechada. A conversa fica no histórico.',
-  interrupt: () => 'Turno interrompido. A sessão continua aberta.',
+  // A resposta da rota diz se havia turno rodando (src/motor.js `interromper`).
+  interrupt: (_nome, resposta) => (resposta?.interrompida === false ? 'O turno já tinha acabado.' : 'Turno interrompido. A sessão continua aberta.'),
   encerrar: () => 'Sessão encerrada. A conversa fica guardada.',
   remove: () => 'Sessão e worktree apagados.',
 });
 
-/** O retorno de uma ação da Sessão, já com o nome dela. */
-export const textoFeito = (acao, sessao) => FEITO[verboDe(acao, sessao)](sessao?.name);
+/** O retorno de uma ação da Sessão, já com o nome dela; `resposta` é o `data` da rota. */
+export const textoFeito = (acao, sessao, resposta) => FEITO[verboDe(acao, sessao)](sessao?.name, resposta);
 
 /** Na sessão do motor, fechar é Encerrar (o motor para o processo; não é `claude stop`). */
 export const verboDe = (acao, sessao) => (sessao?.motor && acao === 'close' ? 'encerrar' : acao);
