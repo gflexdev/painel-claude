@@ -8,7 +8,7 @@ import { createActionRoutes, knownProjects } from '../src/actions.js';
 import { createChat } from '../src/chat.js';
 import { createPanelData } from '../src/panel-data.js';
 import { normalizeFeatures } from '../src/config.js';
-import { isLocalHook } from '../src/network.js';
+import { fromBrowser, isLocalHook } from '../src/network.js';
 import { sendJson } from '../src/http.js';
 import { createVigia } from '../src/vigia.js';
 
@@ -71,6 +71,7 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
     banco,
     features: { get: () => current, set: (next) => { current = normalizeFeatures(next); chat.setEnabled(current.chat); return current; } },
     isLoopback: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers),
+    isHookCaller: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers) && !fromBrowser(req.headers),
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
     vigia,
     logError: (context) => errors.push(context),
@@ -174,6 +175,9 @@ test('/chat/wait: com o ajuste desligado responde 204 na hora; pelo proxy, 403',
     assert.ok(Date.now() - started < 1000);
     const proxied = await fetch(`${app.base}/chat/wait`, { method: 'POST', headers: { 'X-Forwarded-For': '1.2.3.4' }, body: '{}' });
     assert.equal(proxied.status, 403);
+    // Uma página aberta no navegador do Mac também sai do 127.0.0.1, mas não lê as mensagens do dono.
+    const pagina = await fetch(`${app.base}/chat/wait`, { method: 'POST', headers: { Origin: 'https://site.qualquer' }, body: '{}' });
+    assert.equal(pagina.status, 403);
   } finally {
     await app.close();
   }

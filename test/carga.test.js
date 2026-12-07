@@ -75,9 +75,10 @@ test('processos, containers e limpezas', () => {
   assert.deepEqual(parseProcesses(parts.ps)[0], { pid: 123, uid: 501, cpu: 39.5, rssBytes: 37000 * 1024, command: '/usr/bin/python3' });
   assert.equal(parseProcesses(parts.ps)[1].command, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
   assert.deepEqual(parseContainers(parts.containers), [{ name: 'web', cpu: 12.5, memBytes: Math.round(120 * 1024 ** 2) }], 'nome estranho fica de fora');
-  const cleanup = parseCleanup(['root sudo', 'docker Images|4.5GB (34%)', 'docker Containers|140kB', 'docker Local Volumes|5.4GB (43%)', 'docker Build Cache|2.6GB', 'journal 1.2G', 'apt 120000', 'npm 7400000']);
+  const cleanup = parseCleanup(['root sudo', 'docker Images|4.5GB (34%)', 'docker Containers|140kB', 'docker Local Volumes|5.4GB (43%)', 'docker Build Cache|2.6GB', 'journal 1288490188', 'apt 120000', 'npm 7400000']);
   assert.equal(cleanup.root, 'sudo');
   assert.equal(cleanup.sizes.docker, 7.1 * GB, 'só imagens e cache de build; volumes nunca');
+  assert.equal(cleanup.sizes.journal, 1288490188, 'bytes dos arquivos que o vacuum de 7 dias apaga');
   assert.equal(cleanup.sizes.apt, 120000 * 1024);
   assert.equal(cleanup.sizes.npm, 7400000 * 1024);
 });
@@ -145,7 +146,7 @@ test('limpezas: só as que valem a pena, root só com root ou sudo sem senha', (
 
 test('scripts das ações: só o que estava na última leitura, nada vindo da tela vira comando', () => {
   const limpeza = { limpezas: limpezasDisponiveis('mac', { root: null, sizes: { docker: 7 * GB } }) };
-  assert.equal(scriptDaLimpeza('docker', limpeza), 'docker image prune -f && docker builder prune -f');
+  assert.equal(scriptDaLimpeza('docker', limpeza), 'docker image prune -af && docker builder prune -af');
   assert.equal(scriptDaLimpeza('docker; echo oi', limpeza), null);
   assert.equal(scriptDaLimpeza('npm', limpeza), null, 'não medida = não roda');
   const detalhe = { containers: [{ name: 'web-1' }] };
