@@ -244,15 +244,13 @@ test('sem token do relógio gerado (ou revogado), só o das Telas lê a lista', 
   }
 });
 
-test('token das Telas: cabeçalho ou ?t= no GET; só cabeçalho quando headerOnly', () => {
+test('token das Telas: só no cabeçalho; na URL (?t=) não vale, nem no GET', () => {
   const check = createScreenTokenCheck(SCREEN_TOKEN);
-  const req = (authorization) => ({ headers: authorization ? { authorization } : {} });
-  const url = (q = '') => new URL(`http://x/api/sessions${q}`);
-  assert.equal(check(req(`Bearer ${SCREEN_TOKEN}`), url()), true);
-  assert.equal(check(req(), url(`?t=${SCREEN_TOKEN}`)), true);
-  assert.equal(check(req(), url(`?t=${SCREEN_TOKEN}`), { headerOnly: true }), false);
-  assert.equal(check(req('Bearer '), url()), false);
-  assert.equal(check(req(`Bearer ${SCREEN_TOKEN.slice(0, -1)}`), url()), false);
+  const req = (authorization, path = '/api/sessions') => ({ url: path, headers: authorization ? { authorization } : {} });
+  assert.equal(check(req(`Bearer ${SCREEN_TOKEN}`)), true);
+  assert.equal(check(req(undefined, `/api/stream?t=${SCREEN_TOKEN}`)), false);
+  assert.equal(check(req('Bearer ')), false);
+  assert.equal(check(req(`Bearer ${SCREEN_TOKEN.slice(0, -1)}`)), false);
 });
 
 test('lista do relógio: contagem por situação de todas em movimento e o uso do plano', async () => {

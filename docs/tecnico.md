@@ -162,8 +162,8 @@ o snapshot leva `resetsAt: null` e a tela mostra só o %. Arquivo: `PAINEL_CLAUD
 
 ## API
 
-Todas as rotas `/api/*` pedem `Authorization: Bearer <token>`. Só as de leitura aceitam também `?t=<token>`,
-porque o `EventSource` não manda cabeçalho.
+Todas as rotas `/api/*` pedem `Authorization: Bearer <token>`, só no cabeçalho. O token na URL (`?t=`) não vale
+na API: ele só serve no link que abre o app, que o guarda e o tira do endereço.
 
 | Rota | O que devolve |
 |---|---|

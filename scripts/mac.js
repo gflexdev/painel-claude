@@ -1,6 +1,6 @@
 // Peças comuns do instalador e do desinstalador (macOS).
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,12 +54,16 @@ export function readSettings() {
   return existsSync(SETTINGS_FILE) ? JSON.parse(readFileSync(SETTINGS_FILE, 'utf8')) : {};
 }
 
+/** Troca o settings.json de uma vez (backup ao lado), mantendo a permissão que ele tinha: pode guardar segredos em `env`. */
 export function writeSettings(settings) {
+  let mode = 0o600;
   if (existsSync(SETTINGS_FILE)) {
+    mode = statSync(SETTINGS_FILE).mode & 0o777;
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     copyFileSync(SETTINGS_FILE, `${SETTINGS_FILE}.bak-painel-${stamp}`);
   }
-  writeFileSync(`${SETTINGS_FILE}.tmp`, `${JSON.stringify(settings, null, 2)}\n`);
+  writeFileSync(`${SETTINGS_FILE}.tmp`, `${JSON.stringify(settings, null, 2)}\n`, { mode });
+  chmodSync(`${SETTINGS_FILE}.tmp`, mode);
   renameSync(`${SETTINGS_FILE}.tmp`, SETTINGS_FILE);
 }
 

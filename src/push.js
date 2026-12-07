@@ -205,7 +205,7 @@ async function readJson(req) {
 
 /**
  * Rotas dos Avisos, todas com o token das Telas no cabeçalho.
- * @param {{ push: ReturnType<typeof createPush>, hasToken: (req: object, url: URL, opts: { headerOnly: boolean }) => boolean }} deps
+ * @param {{ push: ReturnType<typeof createPush>, hasToken: (req: object, url: URL) => boolean }} deps
  */
 export function createPushRoutes({ push, hasToken }) {
   const routes = new Map([
@@ -230,7 +230,7 @@ export function createPushRoutes({ push, hasToken }) {
         sendJson(res, 405, { success: false, error: 'método não permitido' });
         return true;
       }
-      if (!hasToken(req, url, { headerOnly: true })) {
+      if (!hasToken(req, url)) {
         req.resume();
         sendJson(res, 401, { success: false, error: 'token inválido' });
         return true;

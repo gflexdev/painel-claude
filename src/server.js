@@ -14,7 +14,7 @@ import { createControl } from './control.js';
 import { createActionRoutes } from './actions.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
-import { toView } from './state.js';
+import { STATUS, toView } from './state.js';
 import { recentSubagents, subagentView } from './subagents.js';
 import { createPermissions } from './permissions.js';
 import { assetVersion, textoServido } from './assets.js';
@@ -40,6 +40,7 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
 const PRUNE_EVERY_MS = 60_000;
 const SSE_PING_MS = 25_000;
+const SSE_MAX_BUFFERED = 1_000_000;
 const MIME = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -94,11 +95,14 @@ const withPanelFlags = (session) => {
   return Object.keys(flags).length ? { ...session, ...flags } : session;
 };
 
-/** Na grade vai só o essencial do pedido de permissão; o comando inteiro fica no detalhe. */
+/**
+ * Na grade vai só o essencial do pedido de permissão; o comando inteiro fica no detalhe. Com pedido aberto a sessão
+ * está esperando você, mesmo que o PostToolUse de um subagente em paralelo tenha voltado o status para trabalhando.
+ */
 const withPermission = (session) => {
   const [first, ...rest] = permissions.forSession(session.id);
   return first
-    ? { ...session, permission: { id: first.id, kind: first.kind, tool: first.tool, toolName: first.toolName, count: rest.length + 1, agentType: first.agentType } }
+    ? { ...session, status: STATUS.WAITING, permission: { id: first.id, kind: first.kind, tool: first.tool, toolName: first.toolName, count: rest.length + 1, agentType: first.agentType } }
     : session;
 };
 /**
@@ -142,7 +146,11 @@ const store = createStore({
   decorate,
   version: ASSET_VERSION,
   extras: () => ({ usage: usage.view(), features }),
-  onSessionChange: (before, after, event) => vigia.observe(before, after, event),
+  onSessionChange: (before, after, event) => {
+    vigia.observe(before, after, event);
+    // Sessão encerrada ou esquecida (inclusive a que morreu sem SessionEnd): solta o hook do chat e descarta a fila.
+    if (!after || after.status === STATUS.ENDED) chat.drop((after ?? before).id);
+  },
 });
 const usage = createUsage({ file: USAGE_FILE, onChange: () => store.notify(), onError: logError });
 const appLinks = createAppLinks({ onChange: () => store.notify(), onError: logError });
@@ -209,10 +217,8 @@ const isLoopback = (req) => !tunnel?.entry.isTunnel(req) && isLocalHook(req.sock
 /** As rotas sem token dos hooks (/hook, /permission, /usage, /chat/wait): do Mac, e não de uma página no navegador. */
 const isHookCaller = (req) => isLoopback(req) && !fromBrowser(req.headers);
 
-/** Token das Telas: GET aceita o token na URL (EventSource não manda cabeçalho); ações só pelo cabeçalho. */
-const checkScreenToken = createScreenTokenCheck(config.token);
-/** Pelo Túnel, o token só vale no cabeçalho: a URL (com ?t=) passa pela Cloudflare. */
-const hasToken = (req, url, opts = {}) => checkScreenToken(req, url, { ...opts, headerOnly: opts.headerOnly || Boolean(tunnel?.entry.isTunnel(req)) });
+/** Token das Telas, só no cabeçalho. */
+const hasToken = createScreenTokenCheck(config.token);
 /** Relógio (ADR 0002): token próprio, que só vale na lista dele. Gerar ou revogar: `node scripts/relogio.js`. */
 const watchToken = () => config.watch?.token ?? null;
 /** Display da bancada: token próprio, só nas rotas que a placa usa (`node scripts/bancada.js token`). */
@@ -294,7 +300,6 @@ async function handleHook(req, res) {
   if (motor.conhece(event.session_id)) return sendJson(res, 200, { success: true, data: { ignorado: true } });
   store.ingest(event);
   if (event.hook_event_name === 'UserPromptSubmit') usageProbe.nudge();
-  if (event.hook_event_name === 'SessionEnd') chat.drop(event.session_id);
   return sendJson(res, 200, { success: true });
 }
 
@@ -340,7 +345,11 @@ function handleStream(req, res) {
     Connection: 'keep-alive',
     'X-Accel-Buffering': 'no',
   });
-  const send = (snapshot) => res.write(`event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`);
+  // Cliente que parou de ler (aba suspensa, aparelho travado): fecha em vez de acumular; ele reconecta e recebe o atual.
+  const send = (snapshot) => {
+    if (res.writableLength > SSE_MAX_BUFFERED) return res.destroy();
+    return res.write(`event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`);
+  };
   send(store.view());
   const unsubscribe = store.subscribe(send);
   const ping = setInterval(() => res.write(': ping\n\n'), SSE_PING_MS);
@@ -425,7 +434,7 @@ async function route(req, res) {
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
   const seenRoute = pathname.match(/^\/api\/sessions\/([\w-]{1,80})\/seen$/);
   if (req.method === 'POST' && (decisionRoute || seenRoute)) {
-    if (!hasDisplayToken(req, url, { headerOnly: true })) return sendJson(res, 401, { success: false, error: 'token inválido' });
+    if (!hasDisplayToken(req, url)) return sendJson(res, 401, { success: false, error: 'token inválido' });
     if (seenRoute) return sendJson(res, 200, { success: true, data: { changed: store.markSeen(seenRoute[1]) } });
     return handleDecision(req, res, decisionRoute[1]);
   }

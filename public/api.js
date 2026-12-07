@@ -66,6 +66,8 @@ export function createSseParser(onEvent) {
   };
 }
 
+const SILENCIO_MS = 70_000;
+
 export function createApi(getToken) {
   const request = async (path, options = {}) => {
     const response = await fetch(path, {
@@ -88,6 +90,14 @@ export function createApi(getToken) {
      */
     openStream({ onEvent, onError }) {
       const controller = new AbortController();
+      // O servidor manda um ping a cada 25 s; silêncio maior é Mac dormindo ou rede caída, que o fetch não percebe.
+      let calado = false;
+      let silencio;
+      const vigiar = () => {
+        clearTimeout(silencio);
+        silencio = setTimeout(() => { calado = true; controller.abort(); }, SILENCIO_MS);
+      };
+      vigiar();
       (async () => {
         const response = await fetch('/api/stream', {
           headers: { Authorization: `Bearer ${getToken()}`, Accept: 'text/event-stream' },
@@ -100,11 +110,21 @@ export function createApi(getToken) {
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          vigiar();
           feed(value);
         }
         throw new Error('o Mac fechou a conexão');
-      })().catch((error) => { if (!controller.signal.aborted) onError(error); });
-      return { close: () => controller.abort() };
+      })().catch((error) => {
+        clearTimeout(silencio);
+        if (calado) onError(new Error('o Mac parou de responder'));
+        else if (!controller.signal.aborted) onError(error);
+      });
+      return {
+        close: () => {
+          clearTimeout(silencio);
+          controller.abort();
+        },
+      };
     },
   };
 }

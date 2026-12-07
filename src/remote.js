@@ -127,6 +127,8 @@ export function createRemoteRoutes({
     await Promise.race([entry.done, new Promise((resolve) => { timer = setTimeout(resolve, waitMs); })]);
     clearTimeout(timer);
     entry.lastPollAt = Date.now();
+    // A conexão caiu enquanto esperava: a decisão fica guardada para a próxima pergunta da VPS.
+    if (res.destroyed) return;
     if (!entry.settled) {
       res.writeHead(204, { 'Cache-Control': 'no-store' });
       res.end();

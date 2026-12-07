@@ -77,7 +77,7 @@ async function startRemote({ tunnel = true, limits, poll } = {}) {
     headers: { 'content-type': 'application/json', ...headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
-  const get = (path, headers = bearer(TOKEN)) => fetch(`${base}${path}`, { headers });
+  const get = (path, headers = bearer(TOKEN), signal) => fetch(`${base}${path}`, { headers, signal });
   const close = () => {
     server.closeAllConnections();
     server.close();
@@ -211,6 +211,22 @@ test('permissão em fatias: start devolve um id na hora; a fatia espera e devolv
     hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: 'Negado pelo painel de bancada.' } },
   });
   assert.equal((await remote.get(`/remote/permission/${id}?wait=1`)).status, 410, 'decidido uma vez só');
+});
+
+test('permissão em fatias: decisão que chega com a conexão da fatia já caída fica para a próxima fatia', async (t) => {
+  const remote = await startRemote({ poll: { maxWaitMs: 300 } });
+  t.after(remote.close);
+  const { data: { id } } = await (await remote.post('/remote/permission/start', permissionEvent())).json();
+  const queda = new AbortController();
+  const slice = remote.get(`/remote/permission/${id}?wait=55`, bearer(TOKEN), queda.signal).catch(() => null);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  queda.abort();
+  await slice;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  remote.permissions.decide(remote.permissions.forSession('vps-s1')[0].id, 'allow');
+  const res = await remote.get(`/remote/permission/${id}?wait=1`);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).hookSpecificOutput.decision.behavior, 'allow');
 });
 
 test('permissão em fatias: decisão que chegou entre duas fatias não se perde', async (t) => {
