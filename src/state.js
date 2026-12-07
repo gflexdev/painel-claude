@@ -53,7 +53,11 @@ function notificationPatch(previous, event) {
     if (previous?.status === STATUS.WAITING) return {};
     return { status: STATUS.WAITING, detail: translateNotice(message) || 'esperando você' };
   }
-  if (type === 'idle_prompt') return { status: STATUS.IDLE, detail: 'esperando novo pedido' };
+  if (type === 'idle_prompt') {
+    // O turno acabou, mas o segundo plano segue rodando: o aviso de ociosidade não o apaga.
+    if (previous?.awaiting) return { awaiting: true };
+    return { status: STATUS.IDLE, detail: 'esperando novo pedido' };
+  }
   return {};
 }
 

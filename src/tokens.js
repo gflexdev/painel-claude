@@ -24,14 +24,10 @@ export function tokenMatches(given, expected) {
 }
 
 /**
- * Token das Telas: GET aceita também `?t=` (EventSource não manda cabeçalho); ações só pelo cabeçalho.
+ * Token das Telas: só no cabeçalho `Authorization`. Na URL ele ficaria em logs e no histórico.
  * @param {string} token
- * @returns {(req: import('node:http').IncomingMessage, url: URL, opts?: { headerOnly?: boolean }) => boolean}
+ * @returns {(req: import('node:http').IncomingMessage) => boolean}
  */
 export function createScreenTokenCheck(token) {
-  return (req, url, { headerOnly = false } = {}) => {
-    const fromHeader = bearerOf(req);
-    const given = fromHeader || (headerOnly ? '' : url.searchParams.get('t') ?? '');
-    return tokenMatches(given, token);
-  };
+  return (req) => tokenMatches(bearerOf(req), token);
 }

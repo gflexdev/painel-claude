@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CHAT_SCRIPT, HOOK_EVENTS, HOOK_SCRIPT, PERMISSION_SCRIPT, withPainelHooks, withoutPainelHooks } from '../scripts/mac.js';
 
 const other = { hooks: [{ type: 'command', command: '/outro/hook' }] };
@@ -55,4 +59,19 @@ test('hooks do painel instalados de outra pasta (um worktree) são trocados, nã
   const reinstalado = withPainelHooks(deOutraPasta);
   assert.deepEqual(reinstalado, antigo);
   assert.deepEqual(withoutPainelHooks(deOutraPasta).hooks, { Stop: [other] });
+});
+
+test('writeSettings mantém a permissão do settings.json, e o backup também', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'painel-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const claudeDir = join(home, '.claude');
+  mkdirSync(claudeDir);
+  writeFileSync(join(claudeDir, 'settings.json'), '{"env":{"SEGREDO":"x"}}', { mode: 0o600 });
+  const script = new URL('../scripts/mac.js', import.meta.url).href;
+  execFileSync(process.execPath, ['--input-type=module', '-e', `(await import(${JSON.stringify(script)})).writeSettings({ a: 1 })`], {
+    env: { ...process.env, HOME: home },
+  });
+  assert.equal(statSync(join(claudeDir, 'settings.json')).mode & 0o777, 0o600);
+  const backup = readdirSync(claudeDir).find((name) => name.startsWith('settings.json.bak-painel-'));
+  assert.equal(statSync(join(claudeDir, backup)).mode & 0o777, 0o600);
 });
