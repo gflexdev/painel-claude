@@ -48,11 +48,27 @@ O trabalho que o dono pede ao painel, com título e projeto. Vive além das sess
 _Evitar_: tarefa, ticket
 
 **Modo**:
-Como uma sessão trabalha numa demanda. Hoje só **Livre**; Investigação, Análise e planejamento, Implementação e
-Revisão chegam depois.
+Como uma sessão trabalha numa demanda: **Livre**, **Investigação** ou **Análise**. Implementação e Revisão chegam
+depois. Investigação e Análise trocam entre si na mesma sessão; de um deles para o Livre, numa sessão nova da demanda.
 
 **Livre**:
 O modo em que o dono conduz a sessão pelo painel, na pasta do projeto, sem worktree.
+
+**Investigação**:
+Modo de só leitura que procura a causa e entrega achados e uma proposta de correção ou de receita.
+
+**Análise**:
+Modo de só leitura que entrega plano, spec ou decisões.
+
+**Trava de leitura**:
+O hook do painel nas sessões de Investigação e Análise: recusa `Write`, `Edit`, `NotebookEdit` e `EnterWorktree`,
+deixa passar a lista de leitura e pede o cartão Permitir/Negar para o resto.
+_Evitar_: modo plan
+
+**Entrega**:
+O que uma sessão de leitura entrega à demanda pela ferramenta `entregar`: achados, proposta, plano, spec ou
+decisões. A mais nova sem resposta pede "Concluir a demanda?".
+_Evitar_: relatório
 
 **Sessão do motor**:
 Sessão aberta e conduzida pelo próprio painel (pelo Agent SDK), com a conversa no detalhe.
