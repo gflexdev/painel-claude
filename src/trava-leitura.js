@@ -59,11 +59,13 @@ function partesDoComando(texto) {
   let palavras = [];
   let palavra = '';
   let comecou = false;
+  let citada = false; // a palavra teve aspas: o shell só lê como fd (`2>`) um número sem aspas
   let aspa = null;
   const fecharPalavra = () => {
     if (comecou) palavras.push(palavra);
     palavra = '';
     comecou = false;
+    citada = false;
   };
   const fecharParte = () => {
     fecharPalavra();
@@ -86,6 +88,7 @@ function partesDoComando(texto) {
     if (c === "'" || c === '"') {
       aspa = c;
       comecou = true;
+      citada = true;
     } else if (c === '#' && !comecou) {
       return { motivo: 'o comando tem # (comentário)' };
     } else if (c === '\n' || c === ';') {
@@ -99,12 +102,16 @@ function partesDoComando(texto) {
       fecharParte();
     } else if (c === '<') {
       if (texto[i + 1] === '<' || texto[i + 1] === '>') return { motivo: `o comando tem <${texto[i + 1]}` };
+      // `2<f`: o shell tira o número dos argumentos, e o parser os veria deslocados.
+      if (comecou && !citada && /^\d+$/.test(palavra)) return { motivo: 'o comando redireciona um fd com <' };
       fecharPalavra();
     } else if (c === '>') {
-      const tamanho = redirecaoAceita(texto, i, comecou ? palavra : '');
+      // Palavra com aspas colada no `>` ("2">f) é argumento, não fd: nunca é aceita como redireção.
+      const tamanho = redirecaoAceita(texto, i, comecou ? (citada ? null : palavra) : '');
       if (!tamanho) return { motivo: 'o comando grava a saída num arquivo (>)' };
       palavra = '';
       comecou = false;
+      citada = false;
       i += tamanho - 1;
     } else if (/\s/.test(c)) {
       fecharPalavra();

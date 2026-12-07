@@ -13,7 +13,7 @@ function montar(modoInicial = 'investigacao') {
 }
 const permissao = (saida) => saida.hookSpecificOutput?.permissionDecision ?? null;
 
-test('matchers com tempo longo e onFailure block, nos dois eventos', () => {
+test('matchers com tempo e onFailure block, nos dois eventos', () => {
   const { ganchos } = montar();
   for (const evento of ['PreToolUse', 'PreSkillShellCommand']) {
     assert.equal(ganchos[evento].length, 1);
@@ -49,6 +49,16 @@ test('a troca de modo vale na hora: Análise continua travada; Livre (defensivo)
   assert.match((await ferramenta('Write', { file_path: '/u/a' })).hookSpecificOutput.permissionDecisionReason, /^modo Análise:/);
   trocar('livre');
   assert.deepEqual(await ferramenta('Write', { file_path: '/u/a' }), {});
+});
+
+test('modo ausente ou desconhecido: a trava fecha (deny), não passa', async () => {
+  for (const modo of [null, undefined, 'investigação']) {
+    const { ferramenta, skill, trocar } = montar();
+    trocar(modo);
+    assert.equal(permissao(await ferramenta('Edit', { file_path: '/u/a' })), 'deny');
+    assert.equal(permissao(await ferramenta('Read', { file_path: '/u/a' })), 'deny');
+    assert.equal((await skill('git status')).hookSpecificOutput.permissionDecision, 'deny');
+  }
 });
 
 test('comando de skill: o que passa no Bash passa; o resto é recusado (não há cartão)', async () => {

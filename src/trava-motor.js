@@ -7,10 +7,15 @@
 import { classificar } from './trava-leitura.js';
 import { ehLeitura, nomeDoModo } from './modos.js';
 
-/** Tempo do hook (s): o cartão pode esperar o dono; conferido na Task 1 do plano. */
-export const TEMPO_DO_GANCHO_S = 86_400;
+/**
+ * Tempo do hook (s). Na variante A (Task 1) o cartão espera no `canUseTool`, não aqui: o hook só lê o banco e
+ * classifica. Com `onFailure: 'block'`, um hook travado recusa a ação depois desse tempo.
+ */
+export const TEMPO_DO_GANCHO_S = 60;
 /** As ferramentas do próprio painel: nunca pedem cartão (o settings poderia pedir para todo MCP). */
 const DO_PAINEL = new Set(['mcp__painel__entregar', 'mcp__painel__propor_modo']);
+
+const MODO_DESCONHECIDO = 'modo da sessão desconhecido; a trava recusa';
 
 const decisao = (permissionDecision, permissionDecisionReason) => ({
   hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason },
@@ -24,7 +29,9 @@ const decisao = (permissionDecision, permissionDecisionReason) => ({
 export function ganchosDaTrava({ modoDe, aoRecusar }) {
   async function antesDaFerramenta(entrada) {
     const modo = modoDe();
-    if (!ehLeitura(modo)) return {};
+    if (modo === 'livre') return {};
+    // O hook só existe em sessão de leitura: modo ausente ou estranho é anomalia, e a trava fecha.
+    if (!ehLeitura(modo)) return decisao('deny', MODO_DESCONHECIDO);
     const { tool_name: nome, tool_input: input } = entrada;
     if (DO_PAINEL.has(nome)) return decisao('allow', 'ferramenta do painel');
     const { decisao: qual, motivo } = classificar(nome, input);
@@ -37,8 +44,9 @@ export function ganchosDaTrava({ modoDe, aoRecusar }) {
   }
 
   async function antesDoComandoDeSkill(entrada) {
-    if (!ehLeitura(modoDe())) return {};
-    const { decisao: qual, motivo } = classificar('Bash', entrada.tool_input);
+    const modo = modoDe();
+    if (modo === 'livre') return {};
+    const { decisao: qual, motivo } = ehLeitura(modo) ? classificar('Bash', entrada.tool_input) : { motivo: MODO_DESCONHECIDO };
     if (qual === 'passa') return {};
     return {
       hookSpecificOutput: {
