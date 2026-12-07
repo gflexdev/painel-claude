@@ -45,6 +45,8 @@ export function createTesteDeRede({ maquinas, run, testes, agora = Date.now, onE
   const caidas = new Set();
   let testadoEm = null;
   let rodando = null;
+  /** Pedido durante uma rodada: mais uma depois dela (os testes podem ter mudado), nunca mais de uma na fila. */
+  let pendente = null;
   let timer = null;
 
   function estado(maquinaId, rede) {
@@ -67,14 +69,24 @@ export function createTesteDeRede({ maquinas, run, testes, agora = Date.now, onE
     }
   }
 
+  async function umaRodada() {
+    const alvos = testes();
+    if (Object.keys(alvos).length) await Promise.all(maquinas.map((maquina) => testar(maquina, alvos)));
+    else resultados = new Map();
+    testadoEm = agora();
+  }
+
   function rodada() {
-    rodando ??= (async () => {
-      const alvos = testes();
-      if (Object.keys(alvos).length) await Promise.all(maquinas.map((maquina) => testar(maquina, alvos)));
-      else resultados = new Map();
-      testadoEm = agora();
-    })().finally(() => { rodando = null; });
-    return rodando;
+    if (!rodando) {
+      rodando = umaRodada().finally(() => { rodando = null; });
+      return rodando;
+    }
+    // A rejeição da rodada de agora fica com quem a pediu; a da fila, com quem pediu a fila.
+    pendente ??= rodando.catch(() => {}).then(() => {
+      pendente = null;
+      return rodada();
+    });
+    return pendente;
   }
 
   return {

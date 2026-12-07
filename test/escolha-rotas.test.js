@@ -29,11 +29,12 @@ async function montar({ launch = true, loopback = true } = {}) {
   });
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const pedir = async (caminho, { method = 'GET', body, token = TOKEN } = {}) => {
+  const pedir = async (caminho, { method = 'GET', body, cru, token = TOKEN } = {}) => {
     const resposta = await fetch(base + caminho, {
       method,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       ...(body !== undefined && { body: JSON.stringify(body) }),
+      ...(cru !== undefined && { body: cru }),
     });
     return { status: resposta.status, body: await resposta.json().catch(() => null) };
   };
@@ -80,12 +81,19 @@ test('POST /api/ajustes/escolha: só do próprio Mac; grava, testa a rede de nov
   const deFora = await montar({ loopback: false });
   try {
     assert.equal((await deFora.pedir('/api/ajustes/escolha', { method: 'POST', body: { limiteDeSessoes: { mac: 2 } } })).status, 403);
+    assert.equal(deFora.rodadas.length, 0);
   } finally {
     await deFora.close();
   }
   const app = await montar();
   try {
     assert.equal((await app.pedir('/api/ajustes/escolha', { method: 'POST', body: { outra: 1 } })).status, 400);
+    const quebrado = await app.pedir('/api/ajustes/escolha', { method: 'POST', cru: '{"limiteDeSessoes":' });
+    assert.deepEqual([quebrado.status, quebrado.body.error], [400, 'JSON inválido']);
+    for (const errado of [{ padroesDeRede: {} }, { testesDeRede: [] }, { limiteDeSessoes: 'mac' }, { testesDeRede: null }]) {
+      assert.equal((await app.pedir('/api/ajustes/escolha', { method: 'POST', body: errado })).status, 400, JSON.stringify(errado));
+    }
+    assert.equal(app.rodadas.length, 0);
     const { status, body } = await app.pedir('/api/ajustes/escolha', { method: 'POST', body: { limiteDeSessoes: { mac: 2, 'vps-dev': 0 }, testesDeRede: { 'oab-vpn': 'db.oab:3306' } } });
     assert.equal(status, 200);
     assert.deepEqual(body.data.limiteDeSessoes, { mac: 2 });

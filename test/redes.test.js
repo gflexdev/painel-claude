@@ -95,3 +95,28 @@ test('start: rodada que lança vai ao onErro, sem rejeição solta, e start repe
   assert.deepEqual(erros, ['teste de rede: config quebrada']);
   assert.equal(chamadas, 1);
 });
+
+test('rodada pedida durante outra: roda mais uma depois dela, com os testes de agora; vários pedidos viram uma só', async () => {
+  const scripts = [];
+  const respostas = [];
+  const run = (maquina, script) => {
+    scripts.push(script);
+    return new Promise((resolve) => { respostas.push(resolve); });
+  };
+  let testes = { 'oab-vpn': 'db.velho:3306' };
+  const redes = createTesteDeRede({ maquinas: [MAC], run, testes: () => testes });
+  const primeira = redes.rodada();
+  testes = { 'oab-vpn': 'db.novo:3306' };
+  const segunda = redes.rodada();
+  assert.equal(redes.rodada(), segunda);
+  assert.equal(scripts.length, 1);
+  respostas[0]('oab-vpn falha');
+  await primeira;
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.equal(scripts.length, 2);
+  assert.match(scripts[1], /db\.novo/);
+  respostas[1]('oab-vpn ok');
+  await segunda;
+  assert.equal(scripts.length, 2);
+  assert.equal(redes.estado('mac', 'oab-vpn'), 'alcanca');
+});

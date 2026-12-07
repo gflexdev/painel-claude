@@ -7,6 +7,7 @@ import { readBody, sendJson } from './http.js';
 
 const MAX_BODY = 16 * 1024;
 const CHAVES = Object.freeze(['padroesDeRede', 'testesDeRede', 'limiteDeSessoes']);
+const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Array.isArray(valor);
 
 /**
  * @param {object} deps projetos() (src/actions.js, knownProjects), maquinas() (maquinasDaEscolha), sessoes()
@@ -46,15 +47,18 @@ export function createEscolhaRoutes(deps) {
       req.resume();
       return sendJson(res, 403, { success: false, error: 'para mudar os Ajustes, abra o painel no Mac' });
     }
-    let corpo = null;
+    let corpo;
     try {
       corpo = JSON.parse((await readBody(req, MAX_BODY)) || '{}');
     } catch (error) {
       if (error.status) throw error;
+      return sendJson(res, 400, { success: false, error: 'JSON inválido' });
     }
-    const valido = corpo && typeof corpo === 'object' && !Array.isArray(corpo);
-    const mudancas = valido ? Object.fromEntries(CHAVES.filter((chave) => chave in corpo).map((chave) => [chave, corpo[chave]])) : {};
+    const mudancas = ehObjeto(corpo) ? Object.fromEntries(CHAVES.filter((chave) => chave in corpo).map((chave) => [chave, corpo[chave]])) : {};
     if (!Object.keys(mudancas).length) return sendJson(res, 400, { success: false, error: 'nada para mudar' });
+    // Chave com o tipo errado é recusada: o normalize a zeraria sem avisar.
+    const errada = Object.keys(mudancas).find((chave) => (chave === 'padroesDeRede' ? !Array.isArray(mudancas[chave]) : !ehObjeto(mudancas[chave])));
+    if (errada) return sendJson(res, 400, { success: false, error: `${errada} com formato inválido` });
     const salvo = ajustes.set(mudancas);
     redes.rodada().catch((erro) => log(`teste de rede depois dos Ajustes: ${erro?.message ?? erro}`));
     log(`escolha da máquina mudada pelo Mac: ${salvo.padroesDeRede.length} padrões, ${Object.keys(salvo.testesDeRede).length} testes de rede`);
