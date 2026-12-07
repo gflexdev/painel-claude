@@ -151,7 +151,7 @@ export function createCargaRoutes({ carga, run, isOn, hasToken, log, ownUid = pr
         sendJson(res, 405, { success: false, error: 'método não permitido' });
         return true;
       }
-      if (!hasToken(req, url, { headerOnly: isPost })) {
+      if (!hasToken(req, url)) {
         req.resume();
         sendJson(res, 401, { success: false, error: 'token inválido' });
         return true;

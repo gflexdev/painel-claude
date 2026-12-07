@@ -264,7 +264,7 @@ export function createActionRoutes(deps) {
       const isProjects = req.method === 'GET' && pathname === '/api/projects';
       const isSettingsRead = req.method === 'GET' && pathname === '/api/settings';
       if (!isPost && !isProjects && !isSettingsRead) return false;
-      if (!hasToken(req, url, { headerOnly: true })) {
+      if (!hasToken(req, url)) {
         req.resume();
         sendJson(res, 401, { success: false, error: 'token inválido' });
         return true;

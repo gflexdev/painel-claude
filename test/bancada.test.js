@@ -16,7 +16,7 @@ test('o token do display vale nas rotas que a Guition usa', async () => {
     ['GET', '/api/stream'], ['GET', '/api/sessions'], ['GET', '/api/sessions/abc-123'],
     ['POST', '/api/permissions/req-1'], ['POST', '/api/sessions/abc/seen'], ['POST', '/api/sessions/abc/watch'],
     ['POST', '/api/sessions/abc/unwatch'], ['POST', '/api/sessions/abc/archive'],
-  ]) assert.equal(allowed(req(method, BANCADA), url(path), { headerOnly: true }), true, `${method} ${path}`);
+  ]) assert.equal(allowed(req(method, BANCADA), url(path)), true, `${method} ${path}`);
 });
 
 test('fora delas, o token do display não vale (nem mandar mensagem, nem Ajustes, nem parear)', async () => {
@@ -27,30 +27,30 @@ test('fora delas, o token do display não vale (nem mandar mensagem, nem Ajustes
     ['GET', '/api/projects'], ['POST', '/api/parear/novo'], ['GET', '/api/push/key'], ['POST', '/api/sessions/abc'],
     ['GET', '/api/sessions/abc/seen'],
     ['GET', '/api/escolha'], ['GET', '/api/ajustes/escolha'], ['POST', '/api/ajustes/escolha'],
-  ]) assert.equal(allowed(req(method, BANCADA), url(path), { headerOnly: true }), false, `${method} ${path}`);
+  ]) assert.equal(allowed(req(method, BANCADA), url(path)), false, `${method} ${path}`);
 });
 
 test('o token do display lê a Carga e continua recusado nas rotas de agir nas Máquinas', async () => {
   const allowed = await check();
-  assert.equal(allowed(req('GET', BANCADA), url('/api/carga'), {}), true, 'GET /api/carga');
+  assert.equal(allowed(req('GET', BANCADA), url('/api/carga')), true, 'GET /api/carga');
   for (const [method, path] of [
     ['POST', '/api/carga/mac/acao'], ['POST', '/api/carga/vps-dev/acao'], ['GET', '/api/carga/mac'],
     ['POST', '/api/carga'], ['GET', '/api/carga/mac/acao'],
-  ]) assert.equal(allowed(req(method, BANCADA), url(path), { headerOnly: true }), false, `${method} ${path}`);
+  ]) assert.equal(allowed(req(method, BANCADA), url(path)), false, `${method} ${path}`);
 });
 
 test('o token do display só vale no cabeçalho, e o das Telas continua valendo em tudo', async () => {
   const allowed = await check();
-  assert.equal(allowed({ method: 'GET', headers: {} }, url(`/api/stream?t=${BANCADA}`), {}), false);
-  assert.equal(allowed(req('GET', 'outro-token-qualquer-123456'), url('/api/stream'), {}), false);
+  assert.equal(allowed({ method: 'GET', headers: {} }, url(`/api/stream?t=${BANCADA}`)), false);
+  assert.equal(allowed(req('GET', 'outro-token-qualquer-123456'), url('/api/stream')), false);
   const screen = await check({ screen: true });
-  assert.equal(screen(req('POST', 'qualquer'), url('/api/settings'), { headerOnly: true }), true);
+  assert.equal(screen(req('POST', 'qualquer'), url('/api/settings')), true);
 });
 
 test('sem token do display configurado, nada passa por ele', async () => {
   const { createDisplayCheck } = await import('../src/bancada.js');
   const allowed = createDisplayCheck({ hasScreenToken: () => false, bancadaToken: () => null });
-  assert.equal(allowed(req('GET', ''), url('/api/stream'), {}), false);
+  assert.equal(allowed(req('GET', ''), url('/api/stream')), false);
 });
 
 test('acesso.h da placa: endereço do túnel por TLS, token do display e Chave de aparelho', async () => {

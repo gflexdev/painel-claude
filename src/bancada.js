@@ -20,9 +20,9 @@ export const isDisplayRoute = (method, pathname) => DISPLAY_ROUTES.some(([m, re]
 
 /**
  * Troca o `hasToken` das Telas por um que aceita também o token do display nas rotas dele.
- * @param {{ hasScreenToken: (req: object, url: URL, opts?: object) => boolean, bancadaToken: () => string | null }} deps
+ * @param {{ hasScreenToken: (req: object, url: URL) => boolean, bancadaToken: () => string | null }} deps
  */
 export function createDisplayCheck({ hasScreenToken, bancadaToken }) {
-  return (req, url, opts = {}) => hasScreenToken(req, url, opts)
+  return (req, url) => hasScreenToken(req, url)
     || (isDisplayRoute(req.method, url.pathname) && tokenMatches(bearerOf(req), bancadaToken()));
 }

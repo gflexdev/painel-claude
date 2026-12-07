@@ -12,7 +12,7 @@ const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Arra
 /**
  * @param {object} deps projetos() (src/actions.js, knownProjects), maquinas() (maquinasDaEscolha), sessoes()
  *   (store.all()), niveis() ({ id: { nivel, puxou } } da Carga), redes (src/redes.js), ajustes ({ get, set }),
- *   isOn(chave), isLoopback(req), hasToken(req, url, opts) e log(linha)
+ *   isOn(chave), isLoopback(req), hasToken(req, url) e log(linha)
  */
 export function createEscolhaRoutes(deps) {
   const { projetos, maquinas, sessoes, niveis, redes, ajustes, isOn, isLoopback, hasToken, log = () => {} } = deps;
@@ -72,7 +72,7 @@ export function createEscolhaRoutes(deps) {
       const ehEscolha = req.method === 'GET' && pathname === '/api/escolha';
       const ehAjustes = pathname === '/api/ajustes/escolha' && (req.method === 'GET' || req.method === 'POST');
       if (!ehEscolha && !ehAjustes) return false;
-      if (!hasToken(req, url, { headerOnly: true })) {
+      if (!hasToken(req, url)) {
         req.resume();
         sendJson(res, 401, { success: false, error: 'token inválido' });
         return true;
