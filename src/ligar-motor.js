@@ -6,7 +6,6 @@ export const MOTOR_DESLIGADO = Object.freeze({
   disponivel: () => false,
   conhece: () => false,
   modo: () => undefined,
-  estadoDaSessao: () => null,
   seq: () => 0,
   titulo: () => undefined,
   semear() {},

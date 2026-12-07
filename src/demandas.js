@@ -2,6 +2,7 @@
 // Demanda: o trabalho que você pede ao painel, com título e projeto; vive além das sessões que trabalham nela.
 // Aqui ficam a validação do pedido de Nova demanda e o registro novo. Puro (o banco guarda; src/banco.js).
 // O estado calculado (spec 3.8) vem do banco e do store, nunca marcado à mão: sobrevive ao painel reiniciar.
+// criarEstadoDe recebe o banco e o status de cada sessão por injeção; não faz I/O próprio.
 import { randomUUID } from 'node:crypto';
 import { MODOS } from './modos.js';
 import { projectOf } from './state.js';
@@ -57,6 +58,28 @@ export function estadoDaDemanda({ demanda, sessoes, entregas }) {
   const trabalhando = vivas.find((sessao) => sessao.status === 'working');
   if (trabalhando) return { estado: 'em-andamento', modo: trabalhando.modo };
   return { estado: entregas.length ? 'entregue' : 'parada' };
+}
+
+/** Status de sessão ligada que não conta para o estado: ela já acabou. */
+const ACABOU = new Set(['ended', 'error']);
+
+/**
+ * O estado de uma demanda pelo id (spec 3.7 do PR 4): junta as sessões do motor (do banco) e as de fora ligadas,
+ * cada uma com `statusAtual(id)` (o pedido aberto conta como esperando). Ligada que o store esqueceu, encerrada ou com
+ * erro entra como encerrada e não conta. Devolve null para demanda que não existe.
+ * @param {{ banco: object, statusAtual: (sessaoId: string) => string | undefined }} deps
+ */
+export function criarEstadoDe({ banco, statusAtual }) {
+  return (demandaId) => {
+    const demanda = demandaId ? banco.demanda(demandaId) : null;
+    if (!demanda) return null;
+    const doMotor = banco.sessoesDaDemanda(demandaId).map((sessao) => ({ ...sessao, status: statusAtual(sessao.id) }));
+    const ligadas = banco.ligacoesDaDemanda(demandaId).map(({ sessaoId }) => {
+      const status = statusAtual(sessaoId);
+      return { id: sessaoId, status, encerradaEm: !status || ACABOU.has(status) ? 1 : null };
+    });
+    return estadoDaDemanda({ demanda, sessoes: [...doMotor, ...ligadas], entregas: [banco.ultimaEntrega(demandaId)].filter(Boolean) });
+  };
 }
 
 /** O registro da demanda nova (o modo é da sessão; a demanda só tem título e projeto). */

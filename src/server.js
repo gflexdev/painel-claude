@@ -38,6 +38,7 @@ import { createCarga, listaDeMaquinas } from './carga.js';
 import { createCargaRoutes, createRunner } from './carga-rotas.js';
 import { createCoresDeProjeto, projetosAtivos } from './cores-projeto.js';
 import { ligarMotor } from './ligar-motor.js';
+import { criarEstadoDe } from './demandas.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -120,6 +121,13 @@ const coresDosProjetos = createCoresDeProjeto({
 });
 const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProjetos.corDe(session.project) });
 /**
+ * O status de agora de uma sessão: esperando se há pedido aberto (a mesma correção do withPermission, sem passar pelo
+ * decorate, que chamaria a si mesmo), senão o do store. Vale para as do motor e as de fora ligadas.
+ */
+const statusAtual = (id) => (permissions.forSession(id).length ? STATUS.WAITING : store.get(id)?.status);
+/** O estado de uma demanda pelo id (src/demandas.js#criarEstadoDe); null sem banco. Ligado depois do ligarMotor. */
+let estadoDe = () => null;
+/**
  * Sessão do motor: aceita mensagem sempre (é a entrada dela), leva `conversaSeq` (o detalhe relê a conversa quando
  * muda) e tem o título da Demanda como nome.
  */
@@ -131,7 +139,7 @@ const withMotor = (session) => (session.motor
     conversaSeq: motor.seq(session.id),
     // O modo e o estado da demanda (src/demandas.js) vão ao cartão; do banco e do store, a cada snapshot.
     modo: motor.modo(session.id),
-    estadoDemanda: motor.estadoDaSessao(session.id)?.estado ?? null,
+    estadoDemanda: estadoDe(banco?.sessao(session.id)?.demandaId)?.estado ?? null,
   }
   : session);
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
@@ -220,6 +228,7 @@ const { banco, motor } = await ligarMotor({
   onErro: logError,
 });
 if (banco) {
+  estadoDe = criarEstadoDe({ banco, statusAtual });
   // Um erro do verPasta cai no try/catch do report do store, que o leva ao log.
   guardarPasta = (antes, depois, quando = Date.now()) => {
     const vista = pastaVistaDe(antes, depois, quando);
@@ -445,7 +454,7 @@ async function detalheDoMotor(id) {
   return {
     conversa: await motor.conversa(id),
     demanda,
-    estado: motor.estadoDaSessao(id),
+    estado: estadoDe(demanda.id),
     entrega: banco.ultimaEntrega(demanda.id),
     entregas: banco.contarEntregas(demanda.id),
     sessoesDaDemanda: banco.sessoesDaDemanda(demanda.id).length,
