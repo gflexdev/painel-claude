@@ -1,10 +1,12 @@
 // test/motor.test.js
+import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBanco } from '../src/banco.js';
 import { createMotor, criarFila } from '../src/motor.js';
 import { createPermissions } from '../src/permissions.js';
 import { SEM_RESPOSTA } from '../src/permissao-motor.js';
+import { scriptDoPkill } from '../src/remoto.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 };
 const PLANO = { apiKeySource: 'none', apiProvider: 'firstParty' };
@@ -50,16 +52,27 @@ const SITUACAO = { UserPromptSubmit: 'working', PreToolUse: 'working', PostToolU
 
 function criarStoreFalso() {
   const eventos = [];
+  const origens = [];
   const marcas = [];
+  const aplicados = [];
   const sessoes = {};
   return {
     eventos,
+    origens,
     marcas,
-    ingest: (evento) => {
+    aplicados,
+    ingest: (evento, { machine = null } = {}) => {
       eventos.push(evento);
+      origens.push(machine);
       sessoes[evento.session_id] ??= { id: evento.session_id };
       const status = SITUACAO[evento.hook_event_name];
       if (status) sessoes[evento.session_id].status = status;
+      // Como o store de verdade: a sessão de outra máquina pede o fim do transcript no começo e no fim do turno.
+      return { wantsTranscript: Boolean(machine) && ['SessionStart', 'UserPromptSubmit', 'Stop'].includes(evento.hook_event_name) };
+    },
+    applyTranscript: (id, machine, resumo) => {
+      aplicados.push({ id, machine, resumo });
+      return true;
     },
     sessoes,
     marcarMotor: (id, { desligada }) => { marcas.push([id, desligada]); if (sessoes[id]) sessoes[id].motor = true; },
@@ -70,12 +83,40 @@ function criarStoreFalso() {
   };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta } = {}) {
+const VPS = Object.freeze({ id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', ssh: 'vps-dev' });
+const DEMANDA_VPS = { ...DEMANDA, pasta: '/home/dev/projects/loja' };
+
+/** Runner falso da Carga: responde pelo trecho do script (texto ou Error) e guarda o que rodou. */
+function criarRunFalso(respostas) {
+  const chamadas = [];
+  const run = async (maquina, script) => {
+    chamadas.push({ maquina: maquina.id, script });
+    const [, resposta] = respostas.find(([trecho]) => script.includes(trecho)) ?? [];
+    if (resposta instanceof Error) throw resposta;
+    return resposta ?? '';
+  };
+  return { run, chamadas };
+}
+
+/** spawn falso do ssh: guarda o comando e devolve um processo que o teste faz sair. */
+function criarSpawnFalso() {
+  const chamadas = [];
+  const spawnar = (bin, argv, opcoes) => {
+    const filho = new EventEmitter();
+    chamadas.push({ bin, argv, opcoes, filho });
+    return filho;
+  };
+  return { spawnar, chamadas };
+}
+
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, maquinas = [VPS], respostas = [] } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
   if (!banco) db.criarDemanda(DEMANDA);
   const permissions = createPermissions({ timeoutMs: 570_000, onChange: () => {} });
+  const run = criarRunFalso(respostas);
+  const spawn = criarSpawnFalso();
   let n = 0;
   const motor = createMotor({
     query,
@@ -89,10 +130,15 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     limiteConta,
     agora: () => 1000,
     gerarId: () => { n += 1; return `sessao-${n}`; },
+    maquinas,
+    run: run.run,
+    spawnar: spawn.spawnar,
+    pastaLocal: '/u/painel',
   });
-  return { motor, abertas, store, banco: db, permissions };
+  return { motor, abertas, store, banco: db, permissions, run, spawn };
 }
 const abrir = (motor, pedido = 'Investigue a consulta') => motor.abrir({ demanda: DEMANDA, modelo: 'haiku', pedido });
+const abrirNaVps = (motor, pedido = 'Investigue a consulta') => motor.abrir({ demanda: DEMANDA_VPS, modelo: 'haiku', pedido, maquina: 'vps-dev' });
 
 test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente limpo e o primeiro pedido na fila', async () => {
   const antes = process.env.ANTHROPIC_API_KEY;
@@ -111,6 +157,8 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.equal('settingSources' in options, false);
     assert.equal('ANTHROPIC_API_KEY' in options.env, false);
     assert.equal(options.env.PAINEL_MOTOR, '1');
+    assert.equal('spawnClaudeCodeProcess' in options, false);
+    assert.ok(store.origens.every((origem) => origem === null), 'no Mac, os eventos vão sem máquina');
     assert.deepEqual(recebidas, ['Investigue a consulta']);
     assert.deepEqual(banco.sessao(id), { id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null });
     assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit']);
@@ -450,4 +498,157 @@ test('retomada recusada pela garantia do plano encerra a sessão em vez de deix�
   assert.equal(depois.banco.sessao(id).encerradaEm, 1000);
   assert.deepEqual(nomes(depois.store), ['SessionStart', 'StopFailure', 'SessionEnd']);
   assert.match((await depois.motor.conversa(id)).at(-1).texto, /bedrock/);
+});
+
+const USO = { duration_ms: 900, total_cost_usd: 0.01, modelUsage: { 'claude-haiku-5-5': { inputTokens: 10, outputTokens: 5, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.01 } } };
+
+test('abrir na VPS: o claude do Mac como executável, uma pasta do Mac no cwd e o ssh com a pasta de lá', async () => {
+  const { motor, abertas, banco, spawn } = montar();
+  const id = await abrirNaVps(motor);
+  const { options } = abertas[0];
+  assert.equal(options.pathToClaudeCodeExecutable, '/u/.local/bin/claude');
+  assert.equal(options.cwd, '/u/painel');
+  assert.equal(options.sessionId, id);
+  assert.equal(banco.sessao(id).maquina, 'vps-dev');
+  assert.equal(banco.sessao(id).cwd, '/home/dev/projects/loja');
+  const sinal = new AbortController().signal;
+  options.spawnClaudeCodeProcess({ command: '/u/.local/bin/claude', args: ['--output-format', 'stream-json'], cwd: '/u/painel', env: options.env, signal: sinal });
+  const [{ bin, argv, opcoes }] = spawn.chamadas;
+  assert.equal(bin, 'ssh');
+  assert.deepEqual(argv.slice(-3, -1), ['--', 'vps-dev']);
+  assert.match(argv.at(-1), /^cd '\/home\/dev\/projects\/loja' && exec env /);
+  assert.match(argv.at(-1), / PAINEL_MOTOR='1' /);
+  assert.match(argv.at(-1), / claude '--output-format' 'stream-json'$/);
+  assert.equal(opcoes.signal, sinal);
+});
+
+test('ssh da VPS: o CLAUDE_CODE_* herdado do processo do painel fica fora da linha de comando; o que o motor e o SDK somam vai', async () => {
+  const antes = process.env.CLAUDE_CODE_TESTE_HERDADO;
+  process.env.CLAUDE_CODE_TESTE_HERDADO = 'segredo-herdado';
+  try {
+    const { motor, abertas, spawn } = montar();
+    await abrirNaVps(motor);
+    const { options } = abertas[0];
+    assert.equal(options.env.CLAUDE_CODE_TESTE_HERDADO, 'segredo-herdado');
+    options.spawnClaudeCodeProcess({ command: 'claude', args: [], env: { ...options.env, CLAUDE_CODE_ENTRYPOINT: 'sdk-teste' }, signal: undefined });
+    const comando = spawn.chamadas[0].argv.at(-1);
+    assert.equal(comando.includes('segredo-herdado'), false);
+    assert.match(comando, / CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS='1' /);
+    assert.match(comando, / CLAUDE_CODE_ENTRYPOINT='sdk-teste' /);
+  } finally {
+    if (antes === undefined) delete process.env.CLAUDE_CODE_TESTE_HERDADO;
+    else process.env.CLAUDE_CODE_TESTE_HERDADO = antes;
+  }
+});
+
+test('sessão da VPS: todo evento vai ao store com a máquina, e o fim do turno lê o transcript de lá com os turnos do banco', async () => {
+  const { motor, abertas, store, run } = montar({ respostas: [['custom-title', '{"type":"custom-title","customTitle":"Loja na VPS"}\n']] });
+  const id = await abrirNaVps(motor);
+  abertas[0].empurrar(fim(USO));
+  await assentar();
+  assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit', 'Stop']);
+  assert.ok(store.origens.every((origem) => origem === 'vps-dev'));
+  assert.ok(run.chamadas.length > 0 && run.chamadas.every((c) => c.maquina === 'vps-dev'));
+  assert.match(run.chamadas[0].script, /"\$HOME\/\.claude\/projects\/-home-dev-projects-loja\/sessao-1\.jsonl"/);
+  const ultimo = store.aplicados.at(-1);
+  assert.equal(ultimo.id, id);
+  assert.equal(ultimo.machine, 'vps-dev');
+  assert.equal(ultimo.resumo.meta.title, 'Loja na VPS');
+  assert.equal(ultimo.resumo.meta.turns, 1);
+});
+
+test('pedido de permissão da sessão da VPS entra no store com a máquina', async () => {
+  const { motor, abertas, store } = montar();
+  await abrirNaVps(motor);
+  const parar = new AbortController();
+  const decisao = abertas[0].options.canUseTool('Bash', { command: 'ls' }, { signal: parar.signal });
+  await assentar();
+  assert.equal(store.eventos.at(-1).hook_event_name, 'PermissionRequest');
+  assert.equal(store.origens.at(-1), 'vps-dev');
+  parar.abort();
+  await decisao;
+});
+
+test('retomar na VPS: lê o histórico de lá, encerra o claude que sobrou e retoma na máquina do banco', async () => {
+  const primeiro = montar();
+  const id = await abrirNaVps(primeiro.motor, 'primeiro');
+  primeiro.motor.fecharTudo();
+  const historico = [
+    '{"type":"user","message":{"role":"user","content":"primeiro"}}',
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"Feito."}]}}',
+  ].join('\n');
+  const depois = montar({ banco: primeiro.banco, respostas: [['tail -c 3000000', historico]] });
+  depois.motor.semear();
+  assert.equal(await depois.motor.enviar(id, 'continua'), 'delivered');
+  await assentar();
+  const scripts = depois.run.chamadas.map((c) => c.script);
+  const leuHistorico = scripts.findIndex((s) => s.includes('tail -c 3000000'));
+  const encerrou = scripts.findIndex((s) => s === scriptDoPkill(id));
+  assert.ok(leuHistorico >= 0 && encerrou > leuHistorico, 'histórico, depois o pkill, depois o processo novo');
+  assert.equal(depois.abertas[0].options.resume, id);
+  assert.equal(typeof depois.abertas[0].options.spawnClaudeCodeProcess, 'function');
+  assert.ok(depois.store.origens.every((origem) => origem === 'vps-dev'));
+  assert.deepEqual(tipos(await depois.motor.conversa(id)), ['voce', 'claude', 'voce']);
+});
+
+test('máquina que saiu dos Ajustes: a retomada falha com o motivo e nenhum processo abre', async () => {
+  const primeiro = montar();
+  const id = await abrirNaVps(primeiro.motor);
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco, maquinas: [] });
+  depois.motor.semear();
+  await assert.rejects(depois.motor.enviar(id, 'continua'), /a máquina vps-dev não está mais nos Ajustes/);
+  assert.equal(depois.abertas.length, 0);
+  assert.match(depois.store.eventos.at(-1).error, /não consegui retomar a sessão: a máquina vps-dev não está mais nos Ajustes/);
+});
+
+test('histórico da VPS que não vem: a conversa mostra o aviso e a sessão segue', async () => {
+  const primeiro = montar();
+  const id = await abrirNaVps(primeiro.motor);
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco, respostas: [['tail -c 3000000', new Error('demorou demais para responder')]] });
+  depois.motor.semear();
+  assert.equal(await depois.motor.enviar(id, 'continua'), 'delivered');
+  const [primeiroItem] = await depois.motor.conversa(id);
+  assert.deepEqual([primeiroItem.tipo, primeiroItem.texto], ['aviso', 'histórico indisponível']);
+});
+
+test('ssh que sai com 127: a sessão fica Desligada com o motivo dito na tela', async () => {
+  const { motor, abertas, store, spawn } = montar();
+  const id = await abrirNaVps(motor);
+  const { options } = abertas[0];
+  options.spawnClaudeCodeProcess({ command: 'claude', args: [], env: options.env, signal: undefined });
+  spawn.chamadas[0].filho.emit('exit', 127, null);
+  abertas[0].quebrar(new Error('Claude Code process exited with code 127'));
+  await assentar();
+  assert.equal(store.eventos.find((e) => e.hook_event_name === 'StopFailure').error, 'o claude parou: o claude não foi encontrado na vps-dev (PATH do ssh sem login)');
+  assert.deepEqual(store.marcas.at(-1), [id, true]);
+});
+
+for (const [como, fecharSessao] of [['Encerrar', (motor, id) => motor.encerrar(id)], ['desligar o painel', (motor) => motor.fecharTudo()]]) {
+  test(`${como} numa sessão da VPS: o ssh que sai com 255 depois do close não vira erro na tela`, async () => {
+    const erros = [];
+    const { motor, abertas, store, spawn } = montar({ onErro: (contexto, erro) => erros.push(`${contexto}: ${erro.message}`) });
+    const id = await abrirNaVps(motor);
+    const { options } = abertas[0];
+    options.spawnClaudeCodeProcess({ command: 'claude', args: [], env: options.env, signal: undefined });
+    fecharSessao(motor, id);
+    spawn.chamadas[0].filho.emit('exit', 255, null);
+    abertas[0].quebrar(new Error('Claude Code process exited with code 255'));
+    await assentar();
+    assert.equal(store.eventos.some((e) => e.hook_event_name === 'StopFailure'), false);
+    assert.deepEqual(erros, []);
+    assert.equal(store.marcas.some(([, desligada]) => desligada), false);
+  });
+}
+
+test('claude da VPS com versão diferente da do Mac vai ao log', async () => {
+  const erros = [];
+  const { motor, abertas } = montar({ onErro: (contexto, erro) => erros.push(`${contexto}: ${erro.message}`) });
+  await abrir(motor);
+  abertas[0].empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none', claude_code_version: '2.1.340' });
+  await abrirNaVps(motor);
+  abertas[1].empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none', claude_code_version: '2.1.300' });
+  await assentar();
+  assert.deepEqual(erros, ['claude da vps-dev: versão 2.1.300, diferente da do Mac (2.1.340)']);
 });

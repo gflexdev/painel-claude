@@ -19,9 +19,9 @@ export const aspas = (valor) => `'${String(valor).replace(/'/g, "'\\''")}'`;
 
 /**
  * O comando que o ssh roda na VPS. A pasta é a absoluta vista lá; os args são os do SDK (o `command`, o claude do
- * Mac, não vai). Vão o PAINEL_MOTOR e só os CLAUDE_CODE_* / CLAUDE_AGENT_SDK_* que o SDK somou ou mudou no spawn
- * (valor diferente do de `base`, o env que o motor passou ao `query`): o herdado do processo pai (token, id de sessão,
- * e-mail) não pode aparecer em texto puro na linha de comando do ssh.
+ * Mac, não vai). Vão o PAINEL_MOTOR e só os CLAUDE_CODE_* / CLAUDE_AGENT_SDK_* que o motor ou o SDK somaram ou mudaram
+ * (valor diferente do de `base`, o process.env do painel): o herdado do processo pai (token, id de sessão, e-mail) não
+ * pode aparecer em texto puro na linha de comando do ssh.
  * @param {{ pasta: string, args: string[], env: Record<string, string|undefined>, base?: Record<string, string|undefined> }} entrada
  */
 export function comandoRemoto({ pasta, args, env, base = {} }) {
@@ -42,7 +42,7 @@ export function motivoDaSaida(codigo, nome) {
 
 /**
  * O `spawnClaudeCodeProcess` do SDK para uma Máquina (src/carga.js, listaDeMaquinas). Devolve o ChildProcess do ssh,
- * que já é um SpawnedProcess. `base` é o env que o motor passou ao `query`; `aoSair(motivo)` recebe o texto de uma
+ * que já é um SpawnedProcess. `base` é o process.env do painel; `aoSair(motivo)` recebe o texto de uma
  * saída conhecida (ou null).
  */
 export function criarSpawnRemoto({ maquina, pasta, base = {}, spawnar = spawn, aoSair = () => {} }) {
