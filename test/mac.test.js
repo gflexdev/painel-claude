@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CHAT_SCRIPT, HOOK_EVENTS, HOOK_SCRIPT, PERMISSION_SCRIPT, withPainelHooks, withoutPainelHooks } from '../scripts/mac.js';
+import {
+  AVISO_SEM_LOG_JOB, CHAT_SCRIPT, HOOK_EVENTS, HOOK_SCRIPT, PERMISSION_SCRIPT, gravarPlist, plistXml, variaveisDoLogJob, withPainelHooks,
+  withoutPainelHooks,
+} from '../scripts/mac.js';
 
 const other = { hooks: [{ type: 'command', command: '/outro/hook' }] };
 
@@ -74,4 +77,38 @@ test('writeSettings mantém a permissão do settings.json, e o backup também', 
   assert.equal(statSync(join(claudeDir, 'settings.json')).mode & 0o777, 0o600);
   const backup = readdirSync(claudeDir).find((name) => name.startsWith('settings.json.bak-painel-'));
   assert.equal(statSync(join(claudeDir, backup)).mode & 0o777, 0o600);
+});
+
+const PLIST = Object.freeze({ nodePath: '/opt/node', serverPath: '/u/painel/src/server.js', logDir: '/u/.config/painel-claude' });
+
+test('plist: as variáveis do log-job vão em EnvironmentVariables, escapadas para o XML; sem elas, nada', () => {
+  const xml = plistXml({ ...PLIST, ambiente: { LOG_JOB_URL: 'https://x.exemplo/?a=1&b=<2>', LOG_JOB_API_KEY: 'k"\'1' } });
+  assert.match(xml, /<key>EnvironmentVariables<\/key>\n  <dict>\n    <key>LOG_JOB_URL<\/key><string>https:\/\/x\.exemplo\/\?a=1&amp;b=&lt;2&gt;<\/string>/);
+  assert.match(xml, /<key>LOG_JOB_API_KEY<\/key><string>k&quot;&apos;1<\/string>/);
+  assert.doesNotMatch(plistXml(PLIST), /EnvironmentVariables/);
+  assert.doesNotMatch(plistXml({ ...PLIST, ambiente: {} }), /EnvironmentVariables/);
+});
+
+test('variaveisDoLogJob: do ambiente de quem instala, senão do env do settings.json; faltando uma, nenhuma vai', () => {
+  const settings = { env: { LOG_JOB_URL: 'https://do-settings', LOG_JOB_API_KEY: 'chave-do-settings' } };
+  assert.deepEqual(variaveisDoLogJob({ LOG_JOB_URL: 'https://do-ambiente' }, settings), {
+    variaveis: { LOG_JOB_URL: 'https://do-ambiente', LOG_JOB_API_KEY: 'chave-do-settings' }, faltando: [],
+  });
+  assert.deepEqual(variaveisDoLogJob({}, { env: { LOG_JOB_URL: 'https://so-url' } }), { variaveis: {}, faltando: ['LOG_JOB_API_KEY'] });
+  assert.deepEqual(variaveisDoLogJob({}, {}), { variaveis: {}, faltando: ['LOG_JOB_URL', 'LOG_JOB_API_KEY'] });
+  assert.doesNotMatch(AVISO_SEM_LOG_JOB, /chave-do-settings/);
+  assert.match(AVISO_SEM_LOG_JOB, /log-job: sem LOG_JOB_URL\/LOG_JOB_API_KEY/);
+});
+
+test('gravarPlist: grava com permissão 600, também quando o plist já existia com 644, e diz se mudou', (t) => {
+  const pasta = mkdtempSync(join(tmpdir(), 'painel-plist-'));
+  t.after(() => rmSync(pasta, { recursive: true, force: true }));
+  const arquivo = join(pasta, 'LaunchAgents', 'x.plist');
+  assert.equal(gravarPlist({ arquivo, xml: '<a/>' }), true);
+  assert.equal(statSync(arquivo).mode & 0o777, 0o600);
+  writeFileSync(arquivo, '<a/>', { mode: 0o644 });
+  chmodSync(arquivo, 0o644);
+  assert.equal(gravarPlist({ arquivo, xml: '<a/>' }), false);
+  assert.equal(statSync(arquivo).mode & 0o777, 0o600);
+  assert.equal(gravarPlist({ arquivo, xml: '<b/>' }), true);
 });

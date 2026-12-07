@@ -1,12 +1,12 @@
 // Instala o painel no Mac: hooks do Claude Code + serviço launchd sempre ligado.
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync } from 'node:fs';
+import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { loadConfig, DATA_DIR, rememberClaudeBin } from '../src/config.js';
 import { findClaude } from '../src/usage-probe.js';
 import {
-  HOOK_SCRIPT, PERMISSION_SCRIPT, CHAT_SCRIPT, LABEL, PLIST_FILE, ROOT, SETTINGS_FILE,
-  plistXml, reachableAddresses, readSettings, startService, withPainelHooks, writeSettings,
+  AVISO_SEM_LOG_JOB, HOOK_SCRIPT, PERMISSION_SCRIPT, CHAT_SCRIPT, LABEL, ROOT, SETTINGS_FILE,
+  gravarPlist, plistXml, reachableAddresses, readSettings, startService, variaveisDoLogJob, withPainelHooks, writeSettings,
 } from './mac.js';
 import { STATUSLINE_SCRIPT, saveOriginal, withPainelStatusLine } from './statusline.js';
 import { TUNNEL_LABEL, ensureTunnelService } from './tunel.js';
@@ -57,12 +57,11 @@ if (wrapped.original !== undefined) {
 if (process.argv.includes('--sem-servico')) {
   out('• serviço não instalado (--sem-servico); para subir na mão: npm start');
 } else {
-  const plist = plistXml({ nodePath: process.execPath, serverPath: join(ROOT, 'src', 'server.js'), logDir: DATA_DIR });
-  const plistChanged = !existsSync(PLIST_FILE) || readFileSync(PLIST_FILE, 'utf8') !== plist;
-  if (plistChanged) {
-    mkdirSync(dirname(PLIST_FILE), { recursive: true });
-    writeFileSync(PLIST_FILE, plist);
-  }
+  // O log-job da página de projetos: a chave vai só para o plist (600); daqui sai o aviso, nunca o valor.
+  const logJob = variaveisDoLogJob(process.env, settings);
+  const plist = plistXml({ nodePath: process.execPath, serverPath: join(ROOT, 'src', 'server.js'), logDir: DATA_DIR, ambiente: logJob.variaveis });
+  const plistChanged = gravarPlist({ xml: plist });
+  out(logJob.faltando.length ? `• ${AVISO_SEM_LOG_JOB}` : '✔ log-job: LOG_JOB_URL e LOG_JOB_API_KEY passados ao serviço');
   const action = startService({ uid, plistChanged });
   out(`✔ serviço ${LABEL} ${action} (log em ${join(DATA_DIR, 'servidor.log')})`);
   // Túnel da Cloudflare (ADR 0004): só se já foi ligado uma vez com `node scripts/tunel.js ligar`.
