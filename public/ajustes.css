@@ -324,9 +324,10 @@
   font: 400 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
   transition: border-color var(--cb-rapido);
 }
-#settings .escolha-campo:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
+#settings .escolha-campo:hover:read-write { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
 #settings .escolha-campo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
-#settings .escolha-campo:disabled { opacity: 0.6; }
+#settings .escolha-campo:read-only { opacity: 0.6; }
+#settings .escolha [inert] { opacity: 0.7; }
 #settings .escolha-codigo { font-family: var(--cb-fonte-codigo); }
 #settings .escolha-host { font-size: var(--cb-letra); }
 #settings .escolha-numero { width: 72px; padding: 0 10px; }
@@ -342,7 +343,6 @@
 #settings .escolha-mais { align-self: flex-start; height: 40px; padding: 0 14px; border-style: dashed; border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); border-radius: var(--cb-raio-pilula); font-size: var(--cb-letra); }
 #settings :is(.escolha-remover, .escolha-mais):hover:not(:disabled) { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
 #settings .escolha-remover:disabled { opacity: 0.5; cursor: default; }
-#settings .escolha-mais[hidden], #settings .escolha-salvar[hidden] { display: none; }
 #settings .escolha-estado { display: flex; align-items: center; gap: 6px; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
 #settings .escolha-estado::before { content: ''; flex: none; width: 7px; height: 7px; box-sizing: border-box; border: 1.5px dashed currentColor; border-radius: 999px; }
 #settings .escolha-estado[data-estado='alcanca'] { color: var(--cb-tinta-suave); }

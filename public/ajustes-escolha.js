@@ -52,6 +52,8 @@ export function createAjustesEscolha({ api }) {
   let padroes = [];
   let testes = {};
   let limites = {};
+  /** Cada leitura e cada gravação ganha um número: a resposta de uma mais velha que a última é ignorada. */
+  let seq = 0;
   /** A seção do teste é trocada sozinha quando muda o nome de uma rede: o foco fica no campo que se digita. */
   let teste = null;
 
@@ -59,7 +61,7 @@ export function createAjustesEscolha({ api }) {
     const input = el('input', `escolha-campo ${classe}`.trim());
     input.value = valor;
     input.setAttribute('aria-label', rotulo);
-    input.disabled = !dados.canChange;
+    input.readOnly = !dados.canChange;
     input.addEventListener('input', () => aoMudar(input.value));
     return input;
   };
@@ -78,11 +80,14 @@ export function createAjustesEscolha({ api }) {
       const remover = el('button', 'escolha-remover');
       remover.type = 'button';
       remover.append(iconeRemover());
-      remover.setAttribute('aria-label', `Remover o padrão ${p.padrao || i + 1}`);
+      remover.setAttribute('aria-label', `Remover o padrão ${i + 1}`);
       remover.disabled = !dados.canChange;
       remover.addEventListener('click', () => {
         padroes = padroes.filter((_, j) => j !== i);
         pintar();
+        // O foco vai ao Padrão da linha vizinha (ou ao "+ Padrão"), não ao body.
+        const vizinho = raiz.querySelectorAll('.escolha-padroes input')[2 * Math.min(i, padroes.length - 1)];
+        (vizinho ?? raiz.querySelector('.escolha-mais'))?.focus();
       });
       grade.append(
         campo('escolha-codigo', p.padrao, `Padrão ${i + 1}`, (valor) => trocarPadrao(i, { padrao: valor })),
@@ -116,7 +121,7 @@ export function createAjustesEscolha({ api }) {
       host.placeholder = 'host:porta';
       grade.append(el('span', 'escolha-rede', rede), host, ...dados.maquinas.map((m) => {
         const estado = dados.teste.redes[rede]?.[m.id] ?? 'nao-testada';
-        const node = el('span', 'escolha-estado', TEXTO_DO_ESTADO[estado]);
+        const node = el('span', 'escolha-estado', TEXTO_DO_ESTADO[estado] ?? TEXTO_DO_ESTADO['nao-testada']);
         node.dataset.estado = estado;
         return node;
       }));
@@ -136,7 +141,8 @@ export function createAjustesEscolha({ api }) {
     dados.maquinas.forEach((m) => {
       const rotulo = el('label', 'escolha-limite', m.nome);
       const numero = el('input', 'escolha-campo escolha-numero');
-      Object.assign(numero, { type: 'number', min: '1', max: '50', placeholder: String(LIMITE_PADRAO), value: String(limites[m.id] ?? ''), disabled: !dados.canChange });
+      Object.assign(numero, { type: 'number', min: '1', max: '50', placeholder: String(LIMITE_PADRAO), value: String(limites[m.id] ?? ''), readOnly: !dados.canChange });
+      numero.setAttribute('aria-label', `Limite de sessões do ${m.nome}`);
       numero.addEventListener('input', () => { limites = { ...limites, [m.id]: numero.value }; });
       rotulo.append(numero);
       linha.append(rotulo);
@@ -167,27 +173,39 @@ export function createAjustesEscolha({ api }) {
     pintar();
   }
 
+  /** Enquanto salva, as seções ficam inertes: o que se digitasse nelas seria trocado pela resposta. */
+  const travar = (sim) => [...raiz.children].filter((node) => node !== feedback).forEach((node) => { node.inert = sim; });
+
   async function gravar(botao) {
+    const minha = ++seq;
     const corpo = corpoDosAjustes({ padroes, testes, limites });
     botao.disabled = true;
+    travar(true);
     feedback.textContent = 'salvando…';
     try {
       const salvo = await api.post('/api/ajustes/escolha', corpo);
+      if (minha !== seq) return;
       aplicar(salvo);
       const fora = descartadas(corpo, salvo);
       feedback.textContent = fora > 0 ? `Salvo. ${fora === 1 ? 'Uma entrada inválida ficou' : `${fora} entradas inválidas ficaram`} de fora.` : 'Salvo.';
     } catch (error) {
+      if (minha !== seq) return;
       feedback.textContent = `Não salvou: ${error.message}`;
+      travar(false);
       botao.disabled = false;
     }
   }
 
   return {
     async carregar() {
+      const minha = ++seq;
       feedback.textContent = '';
       try {
-        aplicar(await api.get('/api/ajustes/escolha'));
+        const lidos = await api.get('/api/ajustes/escolha');
+        if (minha !== seq) return;
+        aplicar(lidos);
       } catch (error) {
+        if (minha !== seq) return;
         raiz.replaceChildren(feedback);
         feedback.textContent = `Não consegui ler a escolha da máquina (${error.message}).`;
       }
