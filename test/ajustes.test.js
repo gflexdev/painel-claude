@@ -17,7 +17,7 @@ test('no painel aberto no próprio Mac: Ajustes completos, chaves que mudam e Pa
   assert.equal(janela.titulo, 'Ajustes');
   assert.equal(janela.subtitulo, 'Valem para todas as Telas e só mudam aqui no Mac. Desligado, o botão some das Telas.');
   assert.equal(janela.chavesMudam, true);
-  assert.deepEqual(janela.blocos, ['chaves', 'aparelho', 'aviso', 'parear', 'sobre']);
+  assert.deepEqual(janela.blocos, ['chaves', 'aparelho', 'aviso', 'escolha', 'parear', 'sobre']);
 });
 
 test('no Mac, como no quadro: chaves e Avisos deste aparelho numa lista só, sem título de seção entre elas', () => {
@@ -32,7 +32,7 @@ test('pelo Endereço do painel: a aba Este aparelho, com os Avisos dele primeiro
   assert.equal(janela.titulo, 'Este aparelho');
   assert.equal(janela.subtitulo, 'Os Avisos valem só para este aparelho.');
   assert.equal(janela.chavesMudam, false);
-  assert.deepEqual(janela.blocos, ['aparelho', 'chaves', 'aviso', 'sobre']);
+  assert.deepEqual(janela.blocos, ['aparelho', 'chaves', 'aviso', 'escolha', 'sobre']);
   assert.equal(janela.tituloDasChaves, 'Ajustes do Mac');
   assert.equal(janela.tituloDoAparelho, 'Avisos');
   assert.match(janela.notaDasChaves, /só mudam no painel aberto no próprio Mac/i);

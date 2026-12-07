@@ -3,6 +3,7 @@
 // ler. Quem decide é o servidor (`canChange`); o que cada forma mostra está em ajustes.js.
 import { el } from './format.js';
 import { CHAVES, janelaDosAjustes } from './ajustes.js';
+import { createAjustesEscolha } from './ajustes-escolha.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,6 +15,7 @@ export function createSettingsDialog({ api }) {
   const list = $('settings-list');
   const readonly = $('settings-readonly');
   const feedback = $('settings-feedback');
+  const escolha = createAjustesEscolha({ api });
   let features = {};
   let noMac;
   let busy = false;
@@ -87,6 +89,7 @@ export function createSettingsDialog({ api }) {
     feedback.textContent = '';
     render();
     if (!dialog.open) dialog.showModal();
+    escolha.carregar();
     try {
       await ler();
     } catch (error) {
