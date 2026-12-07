@@ -147,6 +147,7 @@ export function createMotor(deps) {
   const versoes = new Map();
   function conferirVersao(id, versao) {
     if (!versao) return;
+    // shortcut: só avisa depois que uma sessão do Mac mostrou a versão; sem ela, a da VPS passa calada até o próximo init.
     const onde = machineDe(id) ?? MAC_ID;
     versoes.set(onde, versao);
     const doMac = versoes.get(MAC_ID);
@@ -156,7 +157,7 @@ export function createMotor(deps) {
   function anotar(id, novos) {
     if (!novos.length) return;
     const atual = conversas.get(id) ?? { itens: [], seq: 0 };
-    conversas.set(id, { itens: [...atual.itens, ...novos].slice(-MAX_ITENS), seq: atual.seq + 1 });
+    conversas.set(id, { ...atual, itens: [...atual.itens, ...novos].slice(-MAX_ITENS), seq: atual.seq + 1 });
     store.notify();
   }
 
@@ -332,17 +333,34 @@ export function createMotor(deps) {
     return itensDoHistorico(mensagensDoJsonl(await run(maquina, scriptDoHistorico(sessao.cwd, id), { timeout: LEITURA_MS })));
   }
 
-  /** A conversa guardada entra na memória uma vez (ao reabrir ou ao ler o detalhe). Se falhar, a sessão segue. */
-  async function carregarHistorico(id) {
-    if (conversas.has(id)) return;
+  /** id → leitura do histórico em andamento: quem pede a conversa nesse meio espera a mesma. */
+  const lendoHistorico = new Map();
+  /**
+   * A conversa guardada entra na memória ao reabrir ou ao ler o detalhe. Se a leitura falhar, a sessão segue com o
+   * aviso (parcial) e a próxima chamada tenta de novo; depois de dar certo, não lê mais.
+   */
+  function carregarHistorico(id) {
+    if (conversas.has(id) && !conversas.get(id).parcial) return Promise.resolve();
+    if (!lendoHistorico.has(id)) lendoHistorico.set(id, lerConversa(id).finally(() => lendoHistorico.delete(id)));
+    return lendoHistorico.get(id);
+  }
+
+  async function lerConversa(id) {
     let itens;
     try {
       itens = (await lerHistorico(id, banco.sessao(id))).slice(-MAX_ITENS);
     } catch (erro) {
       onErro('conversa guardada', erro);
-      itens = [{ tipo: 'aviso', texto: HISTORICO_INDISPONIVEL, em: agora() }];
+      if (!conversas.has(id)) conversas.set(id, { itens: [{ tipo: 'aviso', texto: HISTORICO_INDISPONIVEL, em: agora() }], seq: 0, parcial: true });
+      return;
     }
-    if (!conversas.has(id)) conversas.set(id, { itens, seq: 0 });
+    const atual = conversas.get(id);
+    if (!atual) conversas.set(id, { itens, seq: 0 });
+    else if (atual.parcial) {
+      // O transcript já tem o que entrou depois do aviso: a leitura nova substitui tudo.
+      conversas.set(id, { itens, seq: atual.seq + 1 });
+      store.notify();
+    }
   }
 
   /**
@@ -358,8 +376,8 @@ export function createMotor(deps) {
   function retomar(id) {
     if (!abrindo.has(id)) {
       const sessao = banco.sessao(id);
-      const pronta = carregarHistorico(id)
-        .then(() => encerrarOrfao(id))
+      // Juntos: uma VPS fora do ar custa um tempo-limite, não dois.
+      const pronta = Promise.all([carregarHistorico(id), encerrarOrfao(id)])
         .then(() => iniciar(id, { cwd: sessao.cwd, modelo: sessao.modelo, retomar: true }))
         .catch((erro) => {
           // A garantia do plano recusou: a sessão encerra, não fica Desligada tentando de novo.

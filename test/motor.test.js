@@ -86,14 +86,15 @@ function criarStoreFalso() {
 const VPS = Object.freeze({ id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', ssh: 'vps-dev' });
 const DEMANDA_VPS = { ...DEMANDA, pasta: '/home/dev/projects/loja' };
 
-/** Runner falso da Carga: responde pelo trecho do script (texto ou Error) e guarda o que rodou. */
+/** Runner falso da Carga: responde pelo trecho do script (texto, Error ou função que devolve um deles ou uma promessa) e guarda o que rodou. */
 function criarRunFalso(respostas) {
   const chamadas = [];
   const run = async (maquina, script) => {
     chamadas.push({ maquina: maquina.id, script });
     const [, resposta] = respostas.find(([trecho]) => script.includes(trecho)) ?? [];
-    if (resposta instanceof Error) throw resposta;
-    return resposta ?? '';
+    const valor = typeof resposta === 'function' ? await resposta() : resposta;
+    if (valor instanceof Error) throw valor;
+    return valor ?? '';
   };
   return { run, chamadas };
 }
@@ -569,7 +570,14 @@ test('pedido de permissão da sessão da VPS entra no store com a máquina', asy
   await decisao;
 });
 
-test('retomar na VPS: lê o histórico de lá, encerra o claude que sobrou e retoma na máquina do banco', async () => {
+/** Promessa que o teste resolve quando quer. */
+function adiada() {
+  let resolver;
+  const promessa = new Promise((resolve) => { resolver = resolve; });
+  return { promessa, resolver };
+}
+
+test('retomar na VPS: lê o histórico de lá e encerra o claude que sobrou, juntos, antes de retomar na máquina do banco', async () => {
   const primeiro = montar();
   const id = await abrirNaVps(primeiro.motor, 'primeiro');
   primeiro.motor.fecharTudo();
@@ -577,18 +585,41 @@ test('retomar na VPS: lê o histórico de lá, encerra o claude que sobrou e ret
     '{"type":"user","message":{"role":"user","content":"primeiro"}}',
     '{"type":"assistant","message":{"content":[{"type":"text","text":"Feito."}]}}',
   ].join('\n');
-  const depois = montar({ banco: primeiro.banco, respostas: [['tail -c 3000000', historico]] });
+  const leitura = adiada();
+  const pkill = adiada();
+  const depois = montar({ banco: primeiro.banco, respostas: [['tail -c 3000000', () => leitura.promessa], ['pkill', () => pkill.promessa]] });
   depois.motor.semear();
-  assert.equal(await depois.motor.enviar(id, 'continua'), 'delivered');
+  const enviada = depois.motor.enviar(id, 'continua');
   await assentar();
-  const scripts = depois.run.chamadas.map((c) => c.script);
-  const leuHistorico = scripts.findIndex((s) => s.includes('tail -c 3000000'));
-  const encerrou = scripts.findIndex((s) => s === scriptDoPkill(id));
-  assert.ok(leuHistorico >= 0 && encerrou > leuHistorico, 'histórico, depois o pkill, depois o processo novo');
+  const scripts = () => depois.run.chamadas.map((c) => c.script);
+  assert.ok(scripts().some((s) => s.includes('tail -c 3000000')), 'leu o histórico');
+  assert.ok(scripts().includes(scriptDoPkill(id)), 'mandou o pkill sem esperar o histórico');
+  pkill.resolver('');
+  await assentar();
+  assert.equal(depois.abertas.length, 0, 'o processo novo espera o histórico');
+  leitura.resolver(historico);
+  assert.equal(await enviada, 'delivered');
+  await assentar();
+  assert.equal(depois.abertas.length, 1);
   assert.equal(depois.abertas[0].options.resume, id);
   assert.equal(typeof depois.abertas[0].options.spawnClaudeCodeProcess, 'function');
   assert.ok(depois.store.origens.every((origem) => origem === 'vps-dev'));
   assert.deepEqual(tipos(await depois.motor.conversa(id)), ['voce', 'claude', 'voce']);
+});
+
+test('retomar na VPS: o processo novo também espera o pkill', async () => {
+  const primeiro = montar();
+  const id = await abrirNaVps(primeiro.motor);
+  primeiro.motor.fecharTudo();
+  const pkill = adiada();
+  const depois = montar({ banco: primeiro.banco, respostas: [['pkill', () => pkill.promessa]] });
+  depois.motor.semear();
+  const enviada = depois.motor.enviar(id, 'continua');
+  await assentar();
+  assert.equal(depois.abertas.length, 0);
+  pkill.resolver('');
+  assert.equal(await enviada, 'delivered');
+  assert.equal(depois.abertas.length, 1);
 });
 
 test('máquina que saiu dos Ajustes: a retomada falha com o motivo e nenhum processo abre', async () => {
@@ -611,6 +642,29 @@ test('histórico da VPS que não vem: a conversa mostra o aviso e a sessão segu
   assert.equal(await depois.motor.enviar(id, 'continua'), 'delivered');
   const [primeiroItem] = await depois.motor.conversa(id);
   assert.deepEqual([primeiroItem.tipo, primeiroItem.texto], ['aviso', 'histórico indisponível']);
+});
+
+test('histórico que falhou: o aviso fica até a próxima leitura dar certo, e aí a conversa de lá o substitui', async () => {
+  const primeiro = montar();
+  const id = await abrirNaVps(primeiro.motor);
+  primeiro.motor.fecharTudo();
+  const historico = [
+    '{"type":"user","message":{"role":"user","content":"primeiro"}}',
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"Feito."}]}}',
+  ].join('\n');
+  let falhar = true;
+  const depois = montar({ banco: primeiro.banco, respostas: [['tail -c 3000000', () => (falhar ? new Error('demorou demais para responder') : historico)]] });
+  depois.motor.semear();
+  await depois.motor.enviar(id, 'continua');
+  assert.deepEqual(tipos(await depois.motor.conversa(id)), ['aviso', 'voce']);
+  const seqAntes = depois.motor.seq(id);
+  falhar = false;
+  assert.deepEqual(tipos(await depois.motor.conversa(id)), ['voce', 'claude']);
+  assert.ok(depois.motor.seq(id) > seqAntes, 'o detalhe relê');
+  const leituras = () => depois.run.chamadas.filter((c) => c.script.includes('tail -c 3000000')).length;
+  const feitas = leituras();
+  await depois.motor.conversa(id);
+  assert.equal(leituras(), feitas, 'depois de dar certo, não lê de novo');
 });
 
 test('ssh que sai com 127: a sessão fica Desligada com o motivo dito na tela', async () => {
@@ -651,4 +705,32 @@ test('claude da VPS com versão diferente da do Mac vai ao log', async () => {
   abertas[1].empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none', claude_code_version: '2.1.300' });
   await assentar();
   assert.deepEqual(erros, ['claude da vps-dev: versão 2.1.300, diferente da do Mac (2.1.340)']);
+});
+
+test('transcript da VPS: pedidos durante uma leitura viram uma releitura só, e a leitura que falha vai ao log sem travar as seguintes', async () => {
+  const pendentes = [];
+  const erros = [];
+  const { motor, abertas, store, run } = montar({
+    onErro: (contexto, erro) => erros.push(`${contexto}: ${erro.message}`),
+    respostas: [['custom-title', () => new Promise((resolve, reject) => { pendentes.push({ resolve, reject }); })]],
+  });
+  const id = await abrirNaVps(motor); // SessionStart abre a leitura; o UserPromptSubmit chega no meio dela
+  abertas[0].empurrar(fim(USO)); // o Stop também
+  await assentar();
+  const leituras = () => run.chamadas.filter((c) => c.script.includes('custom-title')).length;
+  assert.equal(leituras(), 1);
+  pendentes[0].reject(new Error('a conexão caiu'));
+  await assentar();
+  assert.deepEqual(erros, ['transcript da vps-dev: a conexão caiu']);
+  assert.equal(leituras(), 2, 'uma releitura só pelos dois pedidos');
+  pendentes[1].resolve('{"type":"custom-title","customTitle":"Loja na VPS"}\n');
+  await assentar();
+  assert.equal(leituras(), 2);
+  assert.equal(store.aplicados.at(-1).resumo.meta.title, 'Loja na VPS');
+  await motor.enviar(id, 'mais uma');
+  await assentar();
+  assert.equal(leituras(), 3, 'a leitura seguinte abre normalmente');
+  pendentes[2].resolve('{"type":"custom-title","customTitle":"Outro"}\n');
+  await assentar();
+  assert.equal(store.aplicados.at(-1).resumo.meta.title, 'Outro');
 });
