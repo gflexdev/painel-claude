@@ -79,3 +79,24 @@ test('sinal já abortado: nega na hora, sem PermissionRequest no store nem pedid
   assert.deepEqual(pedidos, []);
   assert.equal(permissions.size(), 0);
 });
+
+test('o motivo do pedido (decisionReason, a trava de leitura) vai ao evento e ao cartão', async () => {
+  const { permissions, pedidos, canUseTool } = montar();
+  const decisao = canUseTool('Bash', { command: 'docker ps' }, { signal: sinal(), decisionReason: 'docker não está na lista de leitura' });
+  await esperar();
+  assert.equal(pedidos[0].painel_motivo, 'docker não está na lista de leitura');
+  const [cartao] = permissions.forSession('s1');
+  assert.equal(cartao.motivo, 'docker não está na lista de leitura');
+  permissions.decide(cartao.id, 'deny');
+  await decisao;
+});
+
+test('sem decisionReason o cartão vem sem motivo', async () => {
+  const { permissions, pedidos, canUseTool } = montar();
+  const decisao = canUseTool('Bash', { command: 'ls' }, { signal: sinal() });
+  await esperar();
+  assert.equal('painel_motivo' in pedidos[0], false);
+  assert.equal(permissions.forSession('s1')[0].motivo, null);
+  permissions.decide(permissions.forSession('s1')[0].id, 'deny');
+  await decisao;
+});
