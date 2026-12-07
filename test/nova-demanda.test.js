@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
-  textoDaRede, textoDaRedeDoProjeto, textoDoAbrir,
+  partesDaRedeDoProjeto, textoDaRede, textoDoAbrir,
 } from '../public/nova-demanda.js';
 
 test('Nova demanda abre com Vigiar ligado e Opus escolhido', () => {
@@ -42,15 +42,25 @@ test('a rede no cartão e debaixo do Projeto', () => {
   assert.equal(textoDaRede('nao-alcanca', 'oab-vpn'), 'sem oab-vpn agora');
   assert.equal(textoDaRede('nao-testada', 'oab-vpn'), 'oab-vpn não testada');
   assert.equal(textoDaRede(null, 'internet'), null);
-  assert.equal(textoDaRedeDoProjeto({ rede: 'oab-vpn', padrao: 'oabrj' }), 'Rede do projeto: oab-vpn (padrão "oabrj")');
-  assert.equal(textoDaRedeDoProjeto({ rede: 'internet', padrao: null }), 'Rede do projeto: internet');
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'oab-vpn', padrao: 'oabrj' }), [
+    { texto: 'Rede do projeto: ' }, { texto: 'oab-vpn', forte: true }, { texto: ' (padrão "oabrj")' },
+  ]);
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'internet', padrao: null }), [{ texto: 'Rede do projeto: ' }, { texto: 'internet', forte: true }]);
 });
 
 test('a linha da Carga no cartão: a ocupação, ou o motivo em alerta quando o filtro é o limite ou a Carga', () => {
   const resumo = '6 de 6 sessões · carga normal';
-  assert.deepEqual(linhaDaCarga({ elegivel: false, filtro: 'limite', motivo: '6 de 6 sessões', resumo }), { texto: '6 de 6 sessões', alerta: true });
-  assert.deepEqual(linhaDaCarga({ elegivel: false, filtro: 'rede', motivo: 'sem oab-vpn agora', resumo }), { texto: resumo, alerta: false });
-  assert.deepEqual(linhaDaCarga({ elegivel: true, filtro: null, motivo: null, resumo }), { texto: resumo, alerta: false });
+  assert.deepEqual(linhaDaCarga({ elegivel: false, filtro: 'limite', motivo: '6 de 6 sessões', resumo }), { partes: [{ texto: '6 de 6 sessões' }], alerta: true });
+  assert.deepEqual(linhaDaCarga({ elegivel: false, filtro: 'rede', motivo: 'sem oab-vpn agora', resumo }), { partes: [{ texto: resumo }], alerta: false });
+  assert.deepEqual(linhaDaCarga({ elegivel: true, filtro: null, motivo: null, resumo }), { partes: [{ texto: resumo }], alerta: false });
+});
+
+test('a Carga alta fica em destaque na ocupação (a palavra do nível, como no layout)', () => {
+  assert.deepEqual(linhaDaCarga({ filtro: null, motivo: null, resumo: '3 de 4 sessões · memória alta' }), {
+    partes: [{ texto: '3 de 4 sessões · memória ' }, { texto: 'alta', forte: true }], alerta: false,
+  });
+  assert.deepEqual(linhaDaCarga({ filtro: null, motivo: null, resumo: '1 de 4 sessões · disco alto' }).partes.at(-1), { texto: 'alto', forte: true });
+  assert.deepEqual(linhaDaCarga({ filtro: 'carga', motivo: 'CPU crítica', resumo: '1 de 4 sessões · CPU crítica' }).partes, [{ texto: 'CPU crítica' }]);
 });
 
 test('a máquina que abre marcada: a sugerida; sem sugestão, o Mac, senão a primeira', () => {

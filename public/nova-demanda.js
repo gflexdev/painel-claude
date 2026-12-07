@@ -40,12 +40,23 @@ const TEXTO_DA_REDE = Object.freeze({
 /** A linha da rede no cartão; null para internet (o estado vem null e o cartão não mostra a linha). */
 export const textoDaRede = (estado, rede) => TEXTO_DA_REDE[estado]?.(rede) ?? null;
 
-/** A linha debaixo do Projeto. */
-export const textoDaRedeDoProjeto = ({ rede, padrao }) => (padrao ? `Rede do projeto: ${rede} (padrão "${padrao}")` : `Rede do projeto: ${rede}`);
+// Os textos com destaque vão em partes ({ texto, forte? }); a tela monta os nós (o texto nunca vira HTML).
 
-/** A segunda linha do cartão: a ocupação; o motivo, em alerta, quando o limite ou a Carga tiraram a máquina. */
+/** A linha debaixo do Projeto, com o nome da rede em destaque. */
+export const partesDaRedeDoProjeto = ({ rede, padrao }) => [
+  { texto: 'Rede do projeto: ' },
+  { texto: rede, forte: true },
+  ...(padrao ? [{ texto: ` (padrão "${padrao}")` }] : []),
+];
+
+// "memória alta", "disco alto": a palavra do nível da Carga (src/escolha-maquina.js, textoDaCarga) no fim do resumo.
+const NIVEL_ALTO = /^(.* )(alt[ao])$/;
+
+/** A segunda linha do cartão: a ocupação (Carga alta em destaque); o motivo, em alerta, quando o limite ou a Carga tiraram a máquina. */
 export function linhaDaCarga({ filtro, motivo, resumo }) {
-  return filtro === 'limite' || filtro === 'carga' ? { texto: motivo, alerta: true } : { texto: resumo, alerta: false };
+  if (filtro === 'limite' || filtro === 'carga') return { partes: [{ texto: motivo }], alerta: true };
+  const [, antes, nivel] = NIVEL_ALTO.exec(resumo) ?? [];
+  return { partes: nivel ? [{ texto: antes }, { texto: nivel, forte: true }] : [{ texto: resumo }], alerta: false };
 }
 
 /** A máquina marcada ao abrir: a sugerida; sem sugestão, o Mac (se tem a pasta), senão a primeira. */

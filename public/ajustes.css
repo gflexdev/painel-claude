@@ -126,16 +126,16 @@
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent);
   border-radius: var(--cb-raio-g);
-  background: transparent;
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 35%, transparent);
   color: var(--cb-tinta-suave);
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition: background var(--cb-rapido), border-color var(--cb-rapido);
 }
+#launch .launch-maquina[data-filtrada="true"] { border-style: dashed; background: transparent; }
 #launch .launch-maquina:hover { background: var(--cb-fosco-fundo); }
 #launch .launch-maquina:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
-#launch .launch-maquina[data-filtrada="true"] { border-style: dashed; }
 #launch .launch-maquina[aria-pressed="true"] { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
 #launch .launch-maquina[aria-pressed="true"][data-filtrada="true"] { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
 #launch .launch-maquina-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -143,6 +143,7 @@
 #launch .launch-maquina-selo { padding: 3px 9px; border-radius: var(--cb-raio-pilula); background: var(--cb-marca); color: var(--cb-tinta-sobre-claro); font-size: var(--cb-letra-mini); font-weight: 700; }
 #launch .launch-maquina-carga { font-size: var(--cb-letra); color: var(--cb-tinta-suave); }
 #launch .launch-maquina-carga[data-alerta="true"] { color: var(--cb-erro-texto); }
+#launch .launch-maquina-carga b { font-weight: 600; color: var(--cb-carga-alta); }
 #launch .launch-maquina-rede { display: flex; align-items: center; gap: 6px; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
 #launch .launch-maquina-rede::before { content: ''; flex: none; width: 7px; height: 7px; box-sizing: border-box; border: 1.5px dashed currentColor; border-radius: 999px; }
 #launch .launch-maquina-rede[data-estado="alcanca"]::before { border: 0; background: var(--cb-parada-texto); }
@@ -159,6 +160,8 @@
 }
 #launch .launch-rede { font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
 #launch .launch-rede:empty { display: none; }
+#launch .launch-rede b { font-weight: 600; color: var(--cb-tinta-suave); }
+#launch .picker-sub b { color: var(--cb-tinta); }
 
 /* Vigiar: azul de terminou, porque o Aviso chega quando ela termina. */
 .launch-vigiar { display: flex; align-items: center; gap: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-dim); cursor: pointer; }

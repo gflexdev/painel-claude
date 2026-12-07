@@ -6,10 +6,15 @@ import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
 import {
   MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
-  textoDaRede, textoDaRedeDoProjeto, textoDoAbrir,
+  partesDaRedeDoProjeto, textoDaRede, textoDoAbrir,
 } from './nova-demanda.js';
 
 const $ = (id) => document.getElementById(id);
+/** Texto em partes ({ texto, forte? }, nova-demanda.js) → nós; o forte vira <b>. Sem HTML. */
+const pintar = (node, partes) => node.replaceChildren(...partes.map(({ texto, forte }) => (forte ? el('b', '', texto) : texto)));
+const SUB_NOVA = Object.freeze([
+  { texto: 'Abre uma sessão no modo ' }, { texto: 'Livre', forte: true }, { texto: ', você conduz. Investigação e Análise chegam no PR 3.' },
+]);
 
 /**
  * Janela "Nova demanda": título, projeto, máquina (um cartão por máquina com a pasta do projeto, a sugerida já
@@ -39,13 +44,17 @@ export function createLauncher({ api, onOpened = () => {} }) {
   /** A resposta de GET /api/escolha do projeto escolhido, e o id da máquina marcada. */
   let escolha = null;
   let maquina = null;
-  /** Só a última leitura da escolha vale (trocar de projeto ou reabrir a janela no meio de uma leitura). */
+  /** Só a última leitura vale: da escolha (trocar de projeto ou reabrir no meio) e dos projetos (reabrir no meio). */
   let leitura = 0;
+  let abertura = 0;
 
   const marcada = () => escolha?.maquinas.find((m) => m.id === maquina) ?? null;
   const sync = () => {
     submit.disabled = busy || !titulo.value.trim() || !prompt.value.trim() || (!parent && !marcada());
     cancelar.disabled = busy;
+    // Durante o envio, a máquina e o projeto não mudam: o pedido já saiu com eles.
+    project.disabled = busy;
+    cartoes.inert = busy;
   };
   const pintarModelos = () => {
     modelos.querySelectorAll('button').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.modelo === modelo)));
@@ -59,8 +68,9 @@ export function createLauncher({ api, onOpened = () => {} }) {
     const topo = el('span', 'launch-maquina-topo');
     topo.append(el('span', 'launch-maquina-nome', m.nome));
     if (m.id === escolha.sugerida) topo.append(el('span', 'launch-maquina-selo', 'Sugerida'));
-    const { texto, alerta } = linhaDaCarga(m);
-    const carga = el('span', 'launch-maquina-carga', texto);
+    const { partes, alerta } = linhaDaCarga(m);
+    const carga = el('span', 'launch-maquina-carga');
+    pintar(carga, partes);
     carga.dataset.alerta = String(alerta);
     botao.append(topo, carga);
     const rede = textoDaRede(m.estadoRede, escolha.rede.rede);
@@ -70,6 +80,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
       botao.append(linha);
     }
     botao.addEventListener('click', () => {
+      if (busy) return;
       maquina = m.id;
       marcar();
     });
@@ -82,11 +93,14 @@ export function createLauncher({ api, onOpened = () => {} }) {
     cartoes.querySelectorAll('.launch-maquina').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.maquina === maquina)));
     caminho.textContent = escolhida ? caminhoCurto(escolhida.pasta) : '';
     submit.textContent = parent ? 'Abrir demanda' : textoDoAbrir(escolhida);
+    // Forçando uma máquina filtrada: o leitor de tela lê, no botão, o porquê (que traz o motivo de cada máquina).
+    if (escolhida && !escolhida.elegivel) submit.setAttribute('aria-describedby', 'launch-porque');
+    else submit.removeAttribute('aria-describedby');
     sync();
   }
 
   function montarMaquinas() {
-    projectRede.textContent = escolha ? textoDaRedeDoProjeto(escolha.rede) : '';
+    pintar(projectRede, escolha ? partesDaRedeDoProjeto(escolha.rede) : []);
     cartoes.replaceChildren(...(escolha?.maquinas ?? []).map(cartao));
     porque.textContent = escolha?.porque ?? '';
     porque.dataset.alerta = String(Boolean(escolha) && !escolha.sugerida);
@@ -108,7 +122,9 @@ export function createLauncher({ api, onOpened = () => {} }) {
       maquina = maquinaDePartida(lida);
       montarMaquinas();
     } catch (error) {
-      if (vez === leitura) porque.textContent = `Não consegui ler as máquinas (${error.message}).`;
+      if (vez !== leitura) return;
+      porque.textContent = `Não consegui ler as máquinas (${error.message}).`;
+      porque.dataset.alerta = 'true';
     }
   }
   modelos.replaceChildren(...MODELOS.map(({ valor, texto }) => {
@@ -125,15 +141,17 @@ export function createLauncher({ api, onOpened = () => {} }) {
   async function open(options = {}) {
     parent = options.parent ?? null;
     $('launch-title').textContent = parent ? 'Nova demanda filha' : 'Nova demanda';
-    $('launch-sub').textContent = parent
-      ? `Abre no modo Livre na máquina e na pasta de "${parent.name}" e fica ligada a ela no painel.`
-      : 'Abre uma sessão no modo Livre: você conduz pelo painel.';
+    pintar($('launch-sub'), parent
+      ? [{ texto: 'Abre no modo ' }, { texto: 'Livre', forte: true }, { texto: ` na máquina e na pasta de "${parent.name}" e fica ligada a ela no painel.` }]
+      : SUB_NOVA);
     projectRow.hidden = Boolean(parent);
     maquinaRow.hidden = Boolean(parent);
     watch.checked = VIGIAR_DE_PARTIDA;
     modelo = MODELO_DE_PARTIDA;
     pintarModelos();
     feedback.textContent = '';
+    abertura += 1;
+    const vez = abertura;
     leitura += 1;
     escolha = null;
     maquina = null;
@@ -143,15 +161,20 @@ export function createLauncher({ api, onOpened = () => {} }) {
     if (!parent) {
       try {
         const { projects, canLaunch } = await api.get('/api/projects');
+        if (vez !== abertura) return;
+        // O projeto já escolhido (a lista da abertura anterior fica no select até a resposta) continua escolhido.
+        const antes = project.value;
         project.replaceChildren(...projects.map(({ nome }) => {
           const option = el('option', '', nome);
           option.value = nome;
           return option;
         }));
+        if (projects.some(({ nome }) => nome === antes)) project.value = antes;
         if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
         else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão numa máquina primeiro.';
         carregarEscolha();
       } catch (error) {
+        if (vez !== abertura) return;
         feedback.textContent = `Não consegui ler os projetos (${error.message}).`;
       }
     }
