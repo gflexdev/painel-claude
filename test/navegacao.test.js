@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { VISOES, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla } from '../public/navegacao.js';
 
-test('o menu lista Quadros, Agora, Mapa e Famílias, nessa ordem', () => {
-  assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias']);
+test('o menu lista Quadros, Agora, Mapa, Famílias e Projetos, nessa ordem', () => {
+  assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias', 'Projetos']);
 });
 
 test('cada visão abre a tela dela; valor estranho cai em Quadros', () => {
@@ -11,6 +11,7 @@ test('cada visão abre a tela dela; valor estranho cai em Quadros', () => {
   assert.equal(telaDaVisao('mapa'), 'mapa');
   assert.equal(telaDaVisao('agora'), 'agora');
   assert.equal(telaDaVisao('familias'), 'familias');
+  assert.equal(telaDaVisao('projetos'), 'projetos');
   assert.equal(telaDaVisao('outra'), 'quadros');
 });
 
@@ -26,14 +27,15 @@ test('a visão guardada no aparelho: quem tinha a Grade cai na Agora; valor estr
 
 test('teclado no menu: setas andam e dão a volta, Home e End vão às pontas, outra tecla não faz nada', () => {
   assert.equal(visaoPelaTecla('quadros', 'ArrowDown'), 'agora');
-  assert.equal(visaoPelaTecla('familias', 'ArrowDown'), 'quadros');
-  assert.equal(visaoPelaTecla('quadros', 'ArrowUp'), 'familias');
+  assert.equal(visaoPelaTecla('familias', 'ArrowDown'), 'projetos');
+  assert.equal(visaoPelaTecla('projetos', 'ArrowDown'), 'quadros');
+  assert.equal(visaoPelaTecla('quadros', 'ArrowUp'), 'projetos');
   assert.equal(visaoPelaTecla('mapa', 'ArrowUp'), 'agora');
   // Menu deitado (tela estreita): as setas de lado também andam.
   assert.equal(visaoPelaTecla('agora', 'ArrowRight'), 'mapa');
   assert.equal(visaoPelaTecla('agora', 'ArrowLeft'), 'quadros');
   assert.equal(visaoPelaTecla('mapa', 'Home'), 'quadros');
-  assert.equal(visaoPelaTecla('agora', 'End'), 'familias');
+  assert.equal(visaoPelaTecla('agora', 'End'), 'projetos');
   assert.equal(visaoPelaTecla('agora', 'a'), null);
   assert.equal(visaoPelaTecla('agora', 'Enter'), null);
 });
