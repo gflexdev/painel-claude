@@ -271,6 +271,8 @@ export function createActionRoutes(deps) {
     if (!banco.demanda(demandaId)) return sendJson(res, 404, { success: false, error: 'demanda não encontrada' });
     const changed = action === 'concluir' ? motor.concluir(demandaId) : motor.continuar(demandaId);
     if (changed) log(`demanda ${action === 'concluir' ? 'concluída' : 'continuada'} pelo painel: ${demandaId.slice(0, 8)}`);
+    // Demanda só com sessões de fora ligadas: nada muda no store, mas o estado dela no cartão muda.
+    if (changed) store.notify();
     return sendJson(res, 200, { success: true, data: { changed } });
   }
 

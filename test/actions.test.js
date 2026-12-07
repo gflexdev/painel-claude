@@ -39,6 +39,7 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     all: () => Object.values(sessions),
     noteChat: () => {},
     end: (id) => ended.push(id),
+    notify: () => calls.push(['notify']),
   };
   const chat = createChat({ enabled: current.chat });
   const panel = createPanelData({ file: join(mkdtempSync(join(tmpdir(), 'painel-acoes-dados-')), 'painel.json') });
@@ -520,13 +521,14 @@ test('Concluir e Continuar com o motor desligado (sem banco): 409, não erro', a
   }
 });
 
-test('Concluir e Continuar a demanda: 404 sem a demanda; o resultado diz se mudou', async () => {
+test('Concluir e Continuar a demanda: 404 sem a demanda; o resultado diz se mudou; mudou avisa o store', async () => {
   const app = await setup();
   try {
     assert.equal((await app.post('/api/demandas/zz/concluir')).status, 404);
     assert.equal((await app.post('/api/demandas/d1/concluir')).body.data.changed, true);
     assert.equal((await app.post('/api/demandas/d1/continuar')).body.data.changed, false);
-    assert.deepEqual(app.calls, [['concluir', 'd1'], ['continuar', 'd1']]);
+    // O cartão de uma sessão de fora ligada muda de estado sem evento no store: o aviso manda o snapshot de novo.
+    assert.deepEqual(app.calls, [['concluir', 'd1'], ['notify'], ['continuar', 'd1']]);
   } finally {
     await app.close();
   }

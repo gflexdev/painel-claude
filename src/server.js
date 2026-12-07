@@ -39,6 +39,9 @@ import { createCargaRoutes, createRunner } from './carga-rotas.js';
 import { createCoresDeProjeto, projetosAtivos } from './cores-projeto.js';
 import { ligarMotor } from './ligar-motor.js';
 import { criarEstadoDe } from './demandas.js';
+import { createLogJob } from './log-job.js';
+import { sincronizarProjetos } from './projetos.js';
+import { createProjetosRoutes } from './projetos-rotas.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -127,6 +130,8 @@ const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProje
 const statusAtual = (id) => (permissions.forSession(id).length ? STATUS.WAITING : store.get(id)?.status);
 /** O estado de uma demanda pelo id (src/demandas.js#criarEstadoDe); null sem banco. Ligado depois do ligarMotor. */
 let estadoDe = () => null;
+/** A demanda a que uma sessão de fora está ligada ({ id, titulo }) ou null. Ligado depois do ligarMotor. */
+let demandaLigada = () => null;
 /**
  * Sessão do motor: aceita mensagem sempre (é a entrada dela), leva `conversaSeq` (o detalhe relê a conversa quando
  * muda) e tem o título da Demanda como nome.
@@ -142,8 +147,13 @@ const withMotor = (session) => (session.motor
     estadoDemanda: estadoDe(banco?.sessao(session.id)?.demandaId)?.estado ?? null,
   }
   : session);
+/** Sessão de fora ligada a uma demanda: leva a demanda e o estado dela, como a do motor. */
+const withLigacao = (session) => {
+  const demanda = session.motor ? null : demandaLigada(session.id);
+  return demanda ? { ...session, demanda, estadoDemanda: estadoDe(demanda.id)?.estado ?? null } : session;
+};
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
-const decorate = (session) => withProjectColor(vigia.decorate(withMotor(withPanelFlags(withPermission(withParent(session))))));
+const decorate = (session) => withProjectColor(vigia.decorate(withLigacao(withMotor(withPanelFlags(withPermission(withParent(session)))))));
 /** Vigia: cada Aviso vai ao log e, por Web Push, a todos os aparelhos inscritos (sem esperar o envio). */
 const vigia = createVigia({
   file: join(DATA_DIR, 'vigia.json'),
@@ -229,10 +239,18 @@ const { banco, motor } = await ligarMotor({
 });
 if (banco) {
   estadoDe = criarEstadoDe({ banco, statusAtual });
+  demandaLigada = (id) => {
+    const ligacao = banco.ligacaoDe(id);
+    const demanda = ligacao && banco.demanda(ligacao.demandaId);
+    return demanda ? { id: demanda.id, titulo: demanda.titulo } : null;
+  };
   // Um erro do verPasta cai no try/catch do report do store, que o leva ao log.
   guardarPasta = (antes, depois, quando = Date.now()) => {
     const vista = pastaVistaDe(antes, depois, quando);
-    if (vista) banco.verPasta(vista);
+    if (!vista) return;
+    banco.verPasta(vista);
+    // A pasta vista vira projeto (sem cliente) se ainda não é um.
+    banco.acrescentarProjeto(vista.nome, null, vista.vistaEm);
   };
   // A semente usa a última atividade de cada sessão: com Date.now() todas empatariam depois de reiniciar.
   try {
@@ -351,6 +369,34 @@ const actions = createActionRoutes({
   logError,
   log,
 });
+
+/**
+ * Log-job (src/log-job.js): LOG_JOB_URL e LOG_JOB_API_KEY vêm do plist (scripts/mac.js). Sem elas, a página de
+ * projetos fica sem os registros e a sincronização não roda; o resto segue igual.
+ */
+const logJob = createLogJob({ url: process.env.LOG_JOB_URL, chave: process.env.LOG_JOB_API_KEY });
+const projetosRoutes = createProjetosRoutes({
+  banco,
+  logJob,
+  store,
+  motor,
+  sessoes: () => store.view().sessions,
+  estadoDe: (id) => estadoDe(id),
+  maquinas: () => maquinasEscolha.map((m) => m.id),
+  isOn: (chave) => features[chave] === true,
+  hasToken,
+  log,
+});
+/** Traz do log-job os projetos que faltam (e o cliente vazio); falha vai ao log só com o motivo e tenta na próxima hora. */
+const SINCRONIZAR_MS = 60 * 60_000;
+async function sincronizarComLogJob() {
+  try {
+    const { novos, completados } = await sincronizarProjetos({ logJob, banco });
+    if (novos || completados) log(`projetos do log-job: ${novos} novos, ${completados} com o cliente completado`);
+  } catch (erro) {
+    logError('projetos do log-job', erro);
+  }
+}
 
 async function readLocalEvent(req, res) {
   if (!isHookCaller(req)) {
@@ -524,6 +570,7 @@ async function route(req, res) {
   if (await pairingRoutes.handle(req, res, url)) return undefined;
   if (await escolhaRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
+  if (await projetosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
   const seenRoute = pathname.match(/^\/api\/sessions\/([\w-]{1,80})\/seen$/);
@@ -569,6 +616,10 @@ if (process.env.PAINEL_CARGA !== '0') {
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.
 motor.semear();
+if (banco && logJob.ligado) {
+  sincronizarComLogJob();
+  setInterval(sincronizarComLogJob, SINCRONIZAR_MS).unref();
+}
 if (!usageProbe.available) process.stderr.write('[painel] não achei o `claude`: o uso do plano vem só da status line e do app do Claude\n');
 
 const shutdown = () => {
