@@ -83,10 +83,10 @@ export function scriptDoHistorico(cwd, id) {
   return [`F=${arquivoDoTranscript(cwd, id)}`, '[ -f "$F" ] || exit 0', `tail -c ${BYTES_DO_HISTORICO} "$F"`].join('\n');
 }
 
-/** Encerra o claude da sessão que sobrou na VPS. O colchete impede que o shell deste pkill case com o padrão. */
+/** Encerra o claude da sessão que sobrou na VPS. O colchete impede que o shell deste pkill case com o padrão; casa só `claude … --resume|--session-id <id>`, não quem lê o transcript. */
 export function scriptDoPkill(id) {
   if (typeof id !== 'string' || !SESSION_ID.test(id)) throw new Error('id de sessão inválido');
-  return `pkill -f '[c]laude.*${id}' || true`;
+  return `pkill -f -- '[c]laude .*--(resume|session-id) ${id}' || true`;
 }
 
 /**

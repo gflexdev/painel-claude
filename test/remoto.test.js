@@ -147,18 +147,31 @@ test('scripts recusam id de sessão que não é [\\w-] (ele vai para o shell)', 
   });
 });
 
-test('scriptDoPkill encerra o claude daquela sessão e não o próprio shell do pkill', async () => {
+test('scriptDoPkill encerra o claude daquela sessão, não o próprio shell do pkill nem quem lê o transcript', async () => {
   const id = `prova-${process.pid}-${Date.now()}`;
   const pasta = mkdtempSync(join(tmpdir(), 'painel-pkill-'));
   writeFileSync(join(pasta, 'claude'), '#!/bin/sh\nsleep 30\n');
   chmodSync(join(pasta, 'claude'), 0o755);
-  const orfao = spawn(join(pasta, 'claude'), ['--resume', id], { stdio: 'ignore' });
-  const saiu = new Promise((resolve) => { orfao.on('exit', (codigo, sinal) => resolve(sinal)); });
-  await new Promise((resolve) => { setTimeout(resolve, 200); });
-  assert.equal(scriptDoPkill(id), `pkill -f '[c]laude.*${id}' || true`);
-  await rodar('/bin/sh', ['-c', scriptDoPkill(id)]);
-  assert.equal(await saiu, 'SIGTERM');
-  await rodar('/bin/sh', ['-c', scriptDoPkill(id)]); // sem ninguém para encerrar, sai 0
+  const orfao = spawn(join(pasta, 'claude'), ['--resume', id], { stdio: 'ignore', argv0: 'claude' });
+  // O isca tem o transcript da sessão na linha de comando (como o tail dos scripts de leitura).
+  const isca = spawn('/bin/sh', ['-c', 'sleep 30', join(pasta, '.claude', 'projects', 'x', `${id}.jsonl`)], { stdio: 'ignore' });
+  try {
+    const saiu = new Promise((resolve) => { orfao.on('exit', (codigo, sinal) => resolve(sinal)); });
+    for (let i = 0; i < 30; i += 1) {
+      const achou = await rodar('pgrep', ['-f', `--resume ${id}`]).then(() => true, () => false);
+      if (achou) break;
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    }
+    assert.equal(scriptDoPkill(id), `pkill -f -- '[c]laude .*--(resume|session-id) ${id}' || true`);
+    await rodar('/bin/sh', ['-c', scriptDoPkill(id)]);
+    assert.equal(await saiu, 'SIGTERM');
+    assert.equal(isca.exitCode, null, 'quem só tem o transcript na linha de comando sobrevive');
+    assert.equal(isca.signalCode, null);
+    await rodar('/bin/sh', ['-c', scriptDoPkill(id)]); // sem ninguém para encerrar, sai 0
+  } finally {
+    orfao.kill('SIGKILL');
+    isca.kill('SIGKILL');
+  }
 });
 
 test('mensagensDoJsonl: depois da última compactação, sem subagente, sem meta e sem o resumo da compactação', () => {
