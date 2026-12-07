@@ -152,24 +152,28 @@ test('scriptDoPkill encerra o claude daquela sessão, não o próprio shell do p
   const pasta = mkdtempSync(join(tmpdir(), 'painel-pkill-'));
   writeFileSync(join(pasta, 'claude'), '#!/bin/sh\nsleep 30\n');
   chmodSync(join(pasta, 'claude'), 0o755);
-  const orfao = spawn(join(pasta, 'claude'), ['--resume', id], { stdio: 'ignore', argv0: 'claude' });
+  // Como o SDK passa o id: `--session-id=<id>` na abertura e `--resume=<id>` na retomada.
+  const orfao = spawn(join(pasta, 'claude'), [`--session-id=${id}`], { stdio: 'ignore', argv0: 'claude' });
+  const retomado = spawn(join(pasta, 'claude'), [`--resume=${id}`], { stdio: 'ignore', argv0: 'claude' });
   // O isca tem o transcript da sessão na linha de comando (como o tail dos scripts de leitura).
   const isca = spawn('/bin/sh', ['-c', 'sleep 30', join(pasta, '.claude', 'projects', 'x', `${id}.jsonl`)], { stdio: 'ignore' });
   try {
     const saiu = new Promise((resolve) => { orfao.on('exit', (codigo, sinal) => resolve(sinal)); });
+    const saiuRetomado = new Promise((resolve) => { retomado.on('exit', (codigo, sinal) => resolve(sinal)); });
     for (let i = 0; i < 30; i += 1) {
-      const achou = await rodar('pgrep', ['-f', `--resume ${id}`]).then(() => true, () => false);
+      const achou = await rodar('pgrep', ['-f', `--resume=${id}`]).then(() => true, () => false);
       if (achou) break;
       await new Promise((resolve) => { setTimeout(resolve, 100); });
     }
-    assert.equal(scriptDoPkill(id), `pkill -f -- '[c]laude .*--(resume|session-id) ${id}' || true`);
     await rodar('/bin/sh', ['-c', scriptDoPkill(id)]);
     assert.equal(await saiu, 'SIGTERM');
+    assert.equal(await saiuRetomado, 'SIGTERM');
     assert.equal(isca.exitCode, null, 'quem só tem o transcript na linha de comando sobrevive');
     assert.equal(isca.signalCode, null);
     await rodar('/bin/sh', ['-c', scriptDoPkill(id)]); // sem ninguém para encerrar, sai 0
   } finally {
     orfao.kill('SIGKILL');
+    retomado.kill('SIGKILL');
     isca.kill('SIGKILL');
   }
 });
