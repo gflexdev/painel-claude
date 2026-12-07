@@ -34,18 +34,21 @@ const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|mess
 const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar)$/;
 
 /**
- * Pastas vistas (tabela pasta_vista, da mais nova para a mais velha) → projetos casados pelo nome da pasta:
+ * Pastas vistas (tabela pasta_vista, da mais nova para a mais velha) → projetos casados pelo nome da pasta, sem
+ * diferença de maiúsculas (Loja e loja são um só, com a grafia vista por último):
  * [{ nome, pastas: { mac: '/u/dev/loja', 'vps-dev': '/home/dev/projects/loja' } }]. Vale a pasta vista por último
- * em cada máquina; máquina fora de `maquinas` (saiu dos Ajustes) não entra.
+ * em cada máquina; máquina fora de `maquinas` (saiu dos Ajustes) e projeto escondido (tabela projeto) não entram.
  */
-export function knownProjects(linhas, maquinas) {
+export function knownProjects(linhas, maquinas, escondidos = []) {
+  const fora = new Set(escondidos.map((nome) => nome.toLowerCase()));
   const projetos = new Map();
-  linhas.filter((linha) => maquinas.includes(linha.maquina)).forEach(({ maquina, caminho, nome }) => {
-    const pastas = projetos.get(nome) ?? {};
+  linhas.filter((linha) => maquinas.includes(linha.maquina) && !fora.has(linha.nome.toLowerCase())).forEach(({ maquina, caminho, nome }) => {
+    const chave = nome.toLowerCase();
+    const projeto = projetos.get(chave) ?? { nome, pastas: {} };
     // Duas pastas de mesmo nome na mesma máquina: só a vista por último é oferecida.
-    if (!pastas[maquina]) projetos.set(nome, { ...pastas, [maquina]: caminho });
+    if (!projeto.pastas[maquina]) projetos.set(chave, { ...projeto, pastas: { ...projeto.pastas, [maquina]: caminho } });
   });
-  return [...projetos].map(([nome, pastas]) => ({ nome, pastas })).sort((a, b) => a.nome.localeCompare(b.nome));
+  return [...projetos.values()].sort((a, b) => a.nome.localeCompare(b.nome));
 }
 
 /** Sessão que ganhou pasta agora (nova, ou o cwd mudou) → a raiz do projeto naquela máquina; senão null. */
@@ -72,14 +75,15 @@ const wantsWatch = (body) => body.vigiar === true;
 /**
  * @param {object} deps store, chat, panel, control, discovery, motor (src/motor.js), banco (src/banco.js),
  *   pastasVistas() (as linhas de pasta_vista), maquinas() (os ids da escolha, src/escolha-maquina.js),
+ *   escondidos() (os nomes dos projetos escondidos, que saem da Nova demanda),
  *   features ({ get, set }), vigia ({ watch, isWatched }), isLoopback(req), isHookCaller(req) (loopback e sem
  *   cabeçalho de navegador), hasToken(req, url, opts), logError(context, error) e log(line)
  */
 export function createActionRoutes(deps) {
-  const { store, chat, panel, control, discovery, motor, banco, pastasVistas, maquinas, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
+  const { store, chat, panel, control, discovery, motor, banco, pastasVistas, maquinas, escondidos, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
-  const projetos = () => knownProjects(pastasVistas(), maquinas());
+  const projetos = () => knownProjects(pastasVistas(), maquinas(), escondidos());
 
   /** Id curto de uma sessão de segundo plano: aberta pelo painel ou listada como "background" pelo `claude agents`. */
   const jobOf = (id) => panel.jobOf(id)

@@ -294,8 +294,10 @@ const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
 /** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */
 let ajustesDaEscolha = config.escolha;
 const redes = createTesteDeRede({ maquinas: maquinasEscolha, run: cargaRun, testes: () => ajustesDaEscolha.testesDeRede, onErro: logError });
+/** Projetos escondidos (tabela projeto) saem da Nova demanda e da escolha da máquina. */
+const escondidos = () => banco?.projetos().filter((p) => p.escondido).map((p) => p.nome) ?? [];
 const escolhaRoutes = createEscolhaRoutes({
-  projetos: () => knownProjects(banco?.pastasVistas() ?? [], maquinasEscolha.map((m) => m.id)),
+  projetos: () => knownProjects(banco?.pastasVistas() ?? [], maquinasEscolha.map((m) => m.id), escondidos()),
   maquinas: () => maquinasEscolha,
   sessoes: () => store.all(),
   niveis: () => Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
@@ -323,6 +325,7 @@ const actions = createActionRoutes({
   banco,
   pastasVistas: () => banco?.pastasVistas() ?? [],
   maquinas: () => maquinasEscolha.map((m) => m.id),
+  escondidos,
   features: {
     get: () => features,
     set(next) {
