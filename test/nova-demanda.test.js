@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaDemanda } from '../public/nova-demanda.js';
+import {
+  MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
+  textoDaRede, textoDaRedeDoProjeto, textoDoAbrir,
+} from '../public/nova-demanda.js';
 
 test('Nova demanda abre com Vigiar ligado e Opus escolhido', () => {
   assert.equal(VIGIAR_DE_PARTIDA, true);
@@ -9,10 +12,10 @@ test('Nova demanda abre com Vigiar ligado e Opus escolhido', () => {
   assert.deepEqual(MODELOS.map((m) => m.texto), ['Opus', 'Sonnet', 'Haiku']);
 });
 
-test('o pedido leva título, primeiro pedido, modelo e a pasta; vigiar só quando ligado', () => {
+test('o pedido leva título, primeiro pedido, modelo, a pasta e a máquina; vigiar só quando ligado', () => {
   assert.deepEqual(
-    pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/dev/loja', modelo: 'sonnet', vigiar: true }),
-    { titulo: 'Filtro', pedido: 'Investigue', modelo: 'sonnet', pasta: '/dev/loja', vigiar: true },
+    pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/home/dev/projects/loja', maquina: 'vps-dev', modelo: 'sonnet', vigiar: true }),
+    { titulo: 'Filtro', pedido: 'Investigue', modelo: 'sonnet', pasta: '/home/dev/projects/loja', maquina: 'vps-dev', vigiar: true },
   );
   assert.deepEqual(
     pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/dev/loja', modelo: 'opus', vigiar: false }),
@@ -22,18 +25,46 @@ test('o pedido leva título, primeiro pedido, modelo e a pasta; vigiar só quand
 
 test('a demanda filha vai com a mãe (parentId) em vez da pasta', () => {
   assert.deepEqual(
-    pedidoDaNovaDemanda({ titulo: 'Testes', pedido: 'Escreva', pasta: '/dev/loja', modelo: 'haiku', pai: 'sessao-1', vigiar: true }),
+    pedidoDaNovaDemanda({ titulo: 'Testes', pedido: 'Escreva', pasta: '/dev/loja', maquina: 'vps-dev', modelo: 'haiku', pai: 'sessao-1', vigiar: true }),
     { titulo: 'Testes', pedido: 'Escreva', modelo: 'haiku', parentId: 'sessao-1', vigiar: true },
   );
 });
 
-test('a pasta aparece pelo nome do projeto, com o caminho curto como ajuda, e o valor continua o caminho inteiro', () => {
-  const opcao = opcaoDaPasta({ path: '/Users/gui/dev/loja-web', name: 'loja-web' });
-  assert.deepEqual(opcao, { texto: 'loja-web', valor: '/Users/gui/dev/loja-web', ajuda: '~/dev/loja-web' });
+test('caminhoCurto: a pasta de casa (macOS ou Linux) vira "~"; fora de casa fica como está', () => {
+  assert.equal(caminhoCurto('/Users/gui/dev/loja-web'), '~/dev/loja-web');
+  assert.equal(caminhoCurto('/home/gui/api'), '~/api');
+  assert.equal(caminhoCurto('/Users/Shared/infra'), '/Users/Shared/infra');
+  assert.equal(caminhoCurto('/opt/sites/blog'), '/opt/sites/blog');
 });
 
-test('a ajuda encurta a pasta de casa no Linux também, e deixa como está o caminho fora de casa', () => {
-  assert.equal(opcaoDaPasta({ path: '/home/gui/api', name: 'api' }).ajuda, '~/api');
-  assert.equal(opcaoDaPasta({ path: '/Users/Shared/infra', name: 'infra' }).ajuda, '/Users/Shared/infra');
-  assert.equal(opcaoDaPasta({ path: '/opt/sites/blog', name: 'blog' }).ajuda, '/opt/sites/blog');
+test('a rede no cartão e debaixo do Projeto', () => {
+  assert.equal(textoDaRede('alcanca', 'oab-vpn'), 'oab-vpn alcançável');
+  assert.equal(textoDaRede('nao-alcanca', 'oab-vpn'), 'sem oab-vpn agora');
+  assert.equal(textoDaRede('nao-testada', 'oab-vpn'), 'oab-vpn não testada');
+  assert.equal(textoDaRede(null, 'internet'), null);
+  assert.equal(textoDaRedeDoProjeto({ rede: 'oab-vpn', padrao: 'oabrj' }), 'Rede do projeto: oab-vpn (padrão "oabrj")');
+  assert.equal(textoDaRedeDoProjeto({ rede: 'internet', padrao: null }), 'Rede do projeto: internet');
+});
+
+test('a linha da Carga no cartão: a ocupação, ou o motivo em alerta quando o filtro é o limite ou a Carga', () => {
+  const resumo = '6 de 6 sessões · carga normal';
+  assert.deepEqual(linhaDaCarga({ elegivel: false, filtro: 'limite', motivo: '6 de 6 sessões', resumo }), { texto: '6 de 6 sessões', alerta: true });
+  assert.deepEqual(linhaDaCarga({ elegivel: false, filtro: 'rede', motivo: 'sem oab-vpn agora', resumo }), { texto: resumo, alerta: false });
+  assert.deepEqual(linhaDaCarga({ elegivel: true, filtro: null, motivo: null, resumo }), { texto: resumo, alerta: false });
+});
+
+test('a máquina que abre marcada: a sugerida; sem sugestão, o Mac, senão a primeira', () => {
+  const mac = { id: 'mac' };
+  const vps = { id: 'vps-dev' };
+  assert.equal(maquinaDePartida({ sugerida: 'vps-dev', maquinas: [mac, vps] }), 'vps-dev');
+  assert.equal(maquinaDePartida({ sugerida: null, maquinas: [vps, mac] }), 'mac');
+  assert.equal(maquinaDePartida({ sugerida: null, maquinas: [vps] }), 'vps-dev');
+  assert.equal(maquinaDePartida({ sugerida: null, maquinas: [] }), null);
+});
+
+test('o botão diz onde abre, e "mesmo assim" na máquina filtrada', () => {
+  assert.equal(textoDoAbrir({ id: 'mac', nome: 'Mac', elegivel: true }), 'Abrir no Mac');
+  assert.equal(textoDoAbrir({ id: 'vps-dev', nome: 'vps-dev', elegivel: true }), 'Abrir na vps-dev');
+  assert.equal(textoDoAbrir({ id: 'mac', nome: 'Mac', elegivel: false }), 'Abrir no Mac mesmo assim');
+  assert.equal(textoDoAbrir(null), 'Abrir demanda');
 });

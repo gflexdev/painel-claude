@@ -1,5 +1,5 @@
-// Nova demanda (e a demanda filha de uma sessão): o pedido que vai para POST /api/demandas. Puro, sem DOM.
-// A sessão nasce no modo Livre e, com Vigiar ligado, já vigiada (src/actions.js).
+// Nova demanda (e a demanda filha de uma sessão): o pedido que vai para POST /api/demandas e os textos dos cartões
+// de máquina (GET /api/escolha). Puro, sem DOM. A sessão nasce no modo Livre e, com Vigiar ligado, já vigiada.
 
 /** A chave Vigiar começa ligada a cada vez que a janela abre. */
 export const VIGIAR_DE_PARTIDA = true;
@@ -12,15 +12,15 @@ export const MODELOS = Object.freeze([
 ]);
 
 /**
- * @param {{ titulo: string, pedido: string, pasta?: string, modelo: string, pai?: string|null, vigiar: boolean }} campos
- * @returns {{ titulo: string, pedido: string, modelo: string, pasta?: string, parentId?: string, vigiar?: true }}
+ * @param {{ titulo: string, pedido: string, pasta?: string, maquina?: string, modelo: string, pai?: string|null, vigiar: boolean }} campos
+ * @returns {{ titulo, pedido, modelo, pasta?, maquina?, parentId?, vigiar?: true }} a filha vai na máquina e na pasta da mãe
  */
-export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, pai = null, vigiar }) {
+export function pedidoDaNovaDemanda({ titulo, pedido, pasta, maquina, modelo, pai = null, vigiar }) {
   return {
     titulo,
     pedido,
     modelo,
-    ...(pai ? { parentId: pai } : { pasta }),
+    ...(pai ? { parentId: pai } : { pasta, ...(maquina && { maquina }) }),
     ...(vigiar === true && { vigiar: true }),
   };
 }
@@ -28,12 +28,31 @@ export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, pai = null,
 // A pasta de casa (macOS ou Linux) vira "~"; /Users/Shared não é casa de ninguém.
 const CASA = /^\/(?:Users\/(?!Shared\/)|home\/)[^/]+(?=\/|$)/;
 
-/**
- * Uma opção de "Pasta do projeto": aparece pelo nome do projeto, com o caminho curto (~/dev/loja-web) como ajuda.
- * O valor é o caminho inteiro, que é o que vai ao servidor como `pasta`.
- * @param {{ path: string, name: string }} projeto um item de GET /api/projects
- * @returns {{ texto: string, valor: string, ajuda: string }}
- */
-export function opcaoDaPasta({ path, name }) {
-  return { texto: name, valor: path, ajuda: path.replace(CASA, '~') };
+/** O caminho mostrado debaixo dos cartões: a pasta de casa vira "~". */
+export const caminhoCurto = (caminho) => caminho.replace(CASA, '~');
+
+const TEXTO_DA_REDE = Object.freeze({
+  alcanca: (rede) => `${rede} alcançável`,
+  'nao-alcanca': (rede) => `sem ${rede} agora`,
+  'nao-testada': (rede) => `${rede} não testada`,
+});
+
+/** A linha da rede no cartão; null para internet (o estado vem null e o cartão não mostra a linha). */
+export const textoDaRede = (estado, rede) => TEXTO_DA_REDE[estado]?.(rede) ?? null;
+
+/** A linha debaixo do Projeto. */
+export const textoDaRedeDoProjeto = ({ rede, padrao }) => (padrao ? `Rede do projeto: ${rede} (padrão "${padrao}")` : `Rede do projeto: ${rede}`);
+
+/** A segunda linha do cartão: a ocupação; o motivo, em alerta, quando o limite ou a Carga tiraram a máquina. */
+export function linhaDaCarga({ filtro, motivo, resumo }) {
+  return filtro === 'limite' || filtro === 'carga' ? { texto: motivo, alerta: true } : { texto: resumo, alerta: false };
+}
+
+/** A máquina marcada ao abrir: a sugerida; sem sugestão, o Mac (se tem a pasta), senão a primeira. */
+export const maquinaDePartida = ({ sugerida, maquinas }) => sugerida ?? maquinas.find((m) => m.id === 'mac')?.id ?? maquinas[0]?.id ?? null;
+
+/** O botão de abrir diz onde: "Abrir no Mac", "Abrir na vps-dev", com "mesmo assim" na filtrada. */
+export function textoDoAbrir(maquina) {
+  if (!maquina) return 'Abrir demanda';
+  return `Abrir ${maquina.id === 'mac' ? 'no' : 'na'} ${maquina.nome}${maquina.elegivel ? '' : ' mesmo assim'}`;
 }

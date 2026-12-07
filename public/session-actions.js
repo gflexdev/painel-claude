@@ -4,13 +4,17 @@
 import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito, verboDe } from './acoes.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
-import { MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, opcaoDaPasta, pedidoDaNovaDemanda } from './nova-demanda.js';
+import {
+  MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
+  textoDaRede, textoDaRedeDoProjeto, textoDoAbrir,
+} from './nova-demanda.js';
 
 const $ = (id) => document.getElementById(id);
 
 /**
- * Janela "Nova demanda": título, projeto, máquina (só o Mac por enquanto), modelo, primeiro pedido e Vigiar. Com
- * `parent`, abre como filha na pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`).
+ * Janela "Nova demanda": título, projeto, máquina (um cartão por máquina com a pasta do projeto, a sugerida já
+ * marcada; GET /api/escolha), modelo, primeiro pedido e Vigiar. Com `parent`, abre como filha na máquina e na
+ * pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`).
  */
 export function createLauncher({ api, onOpened = () => {} }) {
   const dialog = $('launch');
@@ -18,7 +22,11 @@ export function createLauncher({ api, onOpened = () => {} }) {
   const titulo = $('launch-titulo');
   const project = $('launch-project');
   const projectRow = $('launch-project-row');
-  const projectHint = $('launch-project-ajuda');
+  const projectRede = $('launch-project-ajuda');
+  const maquinaRow = $('launch-maquina-row');
+  const cartoes = $('launch-maquinas');
+  const porque = $('launch-porque');
+  const caminho = $('launch-caminho');
   const modelos = $('launch-modelos');
   const prompt = $('launch-prompt');
   const watch = $('launch-watch');
@@ -28,16 +36,81 @@ export function createLauncher({ api, onOpened = () => {} }) {
   let parent = null;
   let busy = false;
   let modelo = MODELO_DE_PARTIDA;
+  /** A resposta de GET /api/escolha do projeto escolhido, e o id da máquina marcada. */
+  let escolha = null;
+  let maquina = null;
+  /** Só a última leitura da escolha vale (trocar de projeto ou reabrir a janela no meio de uma leitura). */
+  let leitura = 0;
 
+  const marcada = () => escolha?.maquinas.find((m) => m.id === maquina) ?? null;
   const sync = () => {
-    submit.disabled = busy || !titulo.value.trim() || !prompt.value.trim() || (!parent && !project.value);
+    submit.disabled = busy || !titulo.value.trim() || !prompt.value.trim() || (!parent && !marcada());
     cancelar.disabled = busy;
   };
-  // A ajuda debaixo da pasta segue a opção escolhida (o leitor de tela a lê por aria-describedby).
-  const showPath = () => { projectHint.textContent = project.selectedOptions[0]?.dataset.ajuda ?? ''; };
   const pintarModelos = () => {
     modelos.querySelectorAll('button').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.modelo === modelo)));
   };
+
+  function cartao(m) {
+    const botao = el('button', 'launch-maquina');
+    botao.type = 'button';
+    botao.dataset.maquina = m.id;
+    botao.dataset.filtrada = String(!m.elegivel);
+    const topo = el('span', 'launch-maquina-topo');
+    topo.append(el('span', 'launch-maquina-nome', m.nome));
+    if (m.id === escolha.sugerida) topo.append(el('span', 'launch-maquina-selo', 'Sugerida'));
+    const { texto, alerta } = linhaDaCarga(m);
+    const carga = el('span', 'launch-maquina-carga', texto);
+    carga.dataset.alerta = String(alerta);
+    botao.append(topo, carga);
+    const rede = textoDaRede(m.estadoRede, escolha.rede.rede);
+    if (rede) {
+      const linha = el('span', 'launch-maquina-rede', rede);
+      linha.dataset.estado = m.estadoRede;
+      botao.append(linha);
+    }
+    botao.addEventListener('click', () => {
+      maquina = m.id;
+      marcar();
+    });
+    return botao;
+  }
+
+  /** Só troca a marcação (o foco fica no cartão tocado), o caminho da máquina marcada e o texto do botão. */
+  function marcar() {
+    const escolhida = marcada();
+    cartoes.querySelectorAll('.launch-maquina').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.maquina === maquina)));
+    caminho.textContent = escolhida ? caminhoCurto(escolhida.pasta) : '';
+    submit.textContent = parent ? 'Abrir demanda' : textoDoAbrir(escolhida);
+    sync();
+  }
+
+  function montarMaquinas() {
+    projectRede.textContent = escolha ? textoDaRedeDoProjeto(escolha.rede) : '';
+    cartoes.replaceChildren(...(escolha?.maquinas ?? []).map(cartao));
+    porque.textContent = escolha?.porque ?? '';
+    porque.dataset.alerta = String(Boolean(escolha) && !escolha.sugerida);
+    marcar();
+  }
+
+  async function carregarEscolha() {
+    leitura += 1;
+    const vez = leitura;
+    escolha = null;
+    maquina = null;
+    montarMaquinas();
+    if (!project.value) return;
+    porque.textContent = 'lendo as máquinas…';
+    try {
+      const lida = await api.get(`/api/escolha?projeto=${encodeURIComponent(project.value)}`);
+      if (vez !== leitura) return;
+      escolha = lida;
+      maquina = maquinaDePartida(lida);
+      montarMaquinas();
+    } catch (error) {
+      if (vez === leitura) porque.textContent = `Não consegui ler as máquinas (${error.message}).`;
+    }
+  }
   modelos.replaceChildren(...MODELOS.map(({ valor, texto }) => {
     const botao = el('button', 'launch-pilula', texto);
     botao.type = 'button';
@@ -53,29 +126,31 @@ export function createLauncher({ api, onOpened = () => {} }) {
     parent = options.parent ?? null;
     $('launch-title').textContent = parent ? 'Nova demanda filha' : 'Nova demanda';
     $('launch-sub').textContent = parent
-      ? `Abre no modo Livre na pasta de "${parent.name}" e fica ligada a ela no painel.`
+      ? `Abre no modo Livre na máquina e na pasta de "${parent.name}" e fica ligada a ela no painel.`
       : 'Abre uma sessão no modo Livre: você conduz pelo painel.';
     projectRow.hidden = Boolean(parent);
+    maquinaRow.hidden = Boolean(parent);
     watch.checked = VIGIAR_DE_PARTIDA;
     modelo = MODELO_DE_PARTIDA;
     pintarModelos();
     feedback.textContent = '';
+    leitura += 1;
+    escolha = null;
+    maquina = null;
+    montarMaquinas();
     if (!dialog.open) dialog.showModal();
     sync();
     if (!parent) {
       try {
         const { projects, canLaunch } = await api.get('/api/projects');
-        project.replaceChildren(...projects.map((p) => {
-          const { texto, valor, ajuda } = opcaoDaPasta(p);
-          const option = el('option', '', texto);
-          option.value = valor;
-          option.title = ajuda;
-          option.dataset.ajuda = ajuda;
+        project.replaceChildren(...projects.map(({ nome }) => {
+          const option = el('option', '', nome);
+          option.value = nome;
           return option;
         }));
-        showPath();
         if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
-        else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão no Mac primeiro.';
+        else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão numa máquina primeiro.';
+        carregarEscolha();
       } catch (error) {
         feedback.textContent = `Não consegui ler os projetos (${error.message}).`;
       }
@@ -96,10 +171,12 @@ export function createLauncher({ api, onOpened = () => {} }) {
     feedback.textContent = 'abrindo a demanda…';
     sync();
     try {
+      const escolhida = marcada();
       const { sessionId } = await api.post('/api/demandas', pedidoDaNovaDemanda({
         titulo: titulo.value,
         pedido: prompt.value,
-        pasta: project.value,
+        pasta: escolhida?.pasta,
+        maquina: escolhida?.id,
         modelo,
         pai: parent?.id ?? null,
         vigiar: watch.checked,
@@ -116,8 +193,8 @@ export function createLauncher({ api, onOpened = () => {} }) {
     busy = false;
     sync();
   });
-  [titulo, prompt, project].forEach((node) => node.addEventListener('input', sync));
-  project.addEventListener('change', showPath);
+  [titulo, prompt].forEach((node) => node.addEventListener('input', sync));
+  project.addEventListener('change', carregarEscolha);
   cancelar.addEventListener('click', () => dialog.close());
   // Durante o envio a janela não fecha (Esc, Cancelar ou o fundo): o retorno, até o erro, aparece nela.
   dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });

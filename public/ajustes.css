@@ -94,7 +94,7 @@
 #launch textarea.launch-input { resize: none; min-height: 113px; padding: 12px; }
 #launch select.launch-input { height: 46px; padding-block: 0; }
 
-/* Máquina e Modelo: pílulas de escolha única (Nova demanda). A VPS desativada fica tracejada. */
+/* Modelo: pílulas de escolha única (Nova demanda). */
 .launch-pilulas { display: flex; gap: var(--cb-esp-2); }
 #launch .launch-pilula {
   flex: 1;
@@ -107,13 +107,58 @@
   cursor: pointer;
   transition: background var(--cb-rapido), color var(--cb-rapido);
 }
-#launch .launch-pilula:not(:disabled):hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+#launch .launch-pilula:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
 #launch .launch-pilula[aria-pressed="true"] { border-color: transparent; background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
-#launch .launch-pilula:disabled { border-style: dashed; opacity: 0.5; cursor: not-allowed; }
 #launch .launch-pilula:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
-/* #77: o caminho da pasta escolhida, debaixo do select (a opção mostra só o nome do projeto). */
+/* O caminho da pasta na máquina marcada, debaixo dos cartões. */
 #launch .launch-ajuda { margin-top: calc(var(--cb-esp-1) * -1); font: 400 var(--cb-letra-p) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta-dim); overflow-wrap: anywhere; }
 #launch .launch-ajuda:empty { display: none; }
+
+/* Máquina: um cartão por máquina que tem a pasta. Laranja = marcada; tracejado = filtrada; rosa = forçada. */
+#launch .launch-maquinas-campo { min-width: 0; margin: 0; padding: 0; border: 0; }
+#launch .launch-maquinas-campo legend { padding: 0; margin-bottom: var(--cb-esp-2); }
+#launch .launch-maquinas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+#launch .launch-maquina {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent);
+  border-radius: var(--cb-raio-g);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--cb-rapido), border-color var(--cb-rapido);
+}
+#launch .launch-maquina:hover { background: var(--cb-fosco-fundo); }
+#launch .launch-maquina:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+#launch .launch-maquina[data-filtrada="true"] { border-style: dashed; }
+#launch .launch-maquina[aria-pressed="true"] { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
+#launch .launch-maquina[aria-pressed="true"][data-filtrada="true"] { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
+#launch .launch-maquina-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#launch .launch-maquina-nome { font-size: var(--cb-letra-nome); font-weight: 600; }
+#launch .launch-maquina-selo { padding: 3px 9px; border-radius: var(--cb-raio-pilula); background: var(--cb-marca); color: var(--cb-tinta-sobre-claro); font-size: var(--cb-letra-mini); font-weight: 700; }
+#launch .launch-maquina-carga { font-size: var(--cb-letra); color: var(--cb-tinta-suave); }
+#launch .launch-maquina-carga[data-alerta="true"] { color: var(--cb-erro-texto); }
+#launch .launch-maquina-rede { display: flex; align-items: center; gap: 6px; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
+#launch .launch-maquina-rede::before { content: ''; flex: none; width: 7px; height: 7px; box-sizing: border-box; border: 1.5px dashed currentColor; border-radius: 999px; }
+#launch .launch-maquina-rede[data-estado="alcanca"]::before { border: 0; background: var(--cb-parada-texto); }
+#launch .launch-maquina-rede[data-estado="nao-alcanca"] { color: var(--cb-erro-texto); }
+#launch .launch-maquina-rede[data-estado="nao-alcanca"]::before { border-style: solid; }
+#launch .launch-porque { margin: 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-suave); }
+#launch .launch-porque:empty { display: none; }
+#launch .launch-porque[data-alerta="true"] {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--cb-erro) 45%, transparent);
+  border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-erro) 10%, transparent);
+  color: var(--cb-tinta-forte);
+}
+#launch .launch-rede { font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
+#launch .launch-rede:empty { display: none; }
 
 /* Vigiar: azul de terminou, porque o Aviso chega quando ela termina. */
 .launch-vigiar { display: flex; align-items: center; gap: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-dim); cursor: pointer; }

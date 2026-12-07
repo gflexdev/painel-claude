@@ -254,8 +254,8 @@
     <footer id="detail-pe" class="folha-pe" hidden></footer>
   </dialog>
 
-  <!-- Nova demanda (PR 1 do motor): abre uma sessão no modo Livre pelo painel. Vigiar e Opus já vêm escolhidos
-       (nova-demanda.js). A VPS chega no PR 2. -->
+  <!-- Nova demanda: abre uma sessão no modo Livre pelo painel, no Mac ou numa VPS (um cartão por máquina que tem a
+       pasta, a sugerida já marcada). Vigiar e Opus já vêm escolhidos (nova-demanda.js). -->
   <dialog id="launch" class="picker launch" aria-labelledby="launch-title">
     <div class="picker-card">
       <header class="picker-head">
@@ -268,19 +268,18 @@
         <label class="launch-field">Título
           <input id="launch-titulo" class="launch-input" type="text" maxlength="120" autocomplete="off">
         </label>
-        <!-- #77: a pasta aparece pelo nome do projeto; o caminho dela (~/dev/loja-web) é a ajuda debaixo, que segue a opção escolhida. -->
+        <!-- O projeto aparece pelo nome; debaixo, a rede dele. O caminho da pasta fica debaixo dos cartões e segue a máquina marcada. -->
         <div id="launch-project-row" class="launch-field">
           <label for="launch-project">Projeto</label>
           <select id="launch-project" class="launch-input" aria-describedby="launch-project-ajuda"></select>
-          <span id="launch-project-ajuda" class="launch-ajuda"></span>
+          <span id="launch-project-ajuda" class="launch-rede"></span>
         </div>
-        <div class="launch-field">
-          <span id="launch-maquina-rotulo">Máquina</span>
-          <div class="launch-pilulas" role="group" aria-labelledby="launch-maquina-rotulo">
-            <button class="launch-pilula" type="button" aria-pressed="true">Mac</button>
-            <button class="launch-pilula" type="button" disabled title="A VPS chega na próxima entrega">VPS</button>
-          </div>
-        </div>
+        <fieldset id="launch-maquina-row" class="launch-field launch-maquinas-campo">
+          <legend>Máquina</legend>
+          <div id="launch-maquinas" class="launch-maquinas"></div>
+          <p id="launch-porque" class="launch-porque" aria-live="polite"></p>
+          <span id="launch-caminho" class="launch-ajuda"></span>
+        </fieldset>
         <div class="launch-field">
           <span id="launch-modelo-rotulo">Modelo</span>
           <div id="launch-modelos" class="launch-pilulas" role="group" aria-labelledby="launch-modelo-rotulo"></div>
