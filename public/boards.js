@@ -1,10 +1,11 @@
 // Um quadro de projeto nos Quadros (quadro "Web · Quadros"): o ponto na cor do projeto, o nome, "2 sessões" (ou
-// "1 família, 3 sessões") e, à direita, os contadores na cor de cada Situação; embaixo, os cartões. Tocar no nome
-// recolhe o quadro (fica só uma barrinha por Sessão); o pino o fixa no começo. Seta e pino só aparecem ao passar o
+// "1 família, 3 sessões") e, à direita, os contadores na cor de cada Situação; embaixo, os cartões. O nome leva à
+// página do projeto (PR 4); tocar no ponto recolhe o quadro (fica só uma barrinha por Sessão); o pino o fixa no começo. Seta e pino só aparecem ao passar o
 // ponteiro ou com foco, e sempre quando estão ligados.
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { el, pintarSituacao } from './format.js';
 import { totalDoQuadro } from './groups.js';
+import { rotaDoProjeto } from './projetos.js';
 
 const MAX_BARS = 10;
 
@@ -20,11 +21,11 @@ export function createBoard(key, { onToggle, onPin }) {
   head.type = 'button';
   const ponto = el('span', 'group-ponto');
   ponto.setAttribute('aria-hidden', 'true');
-  const nome = el('span', 'group-name');
+  const nome = el('a', 'group-name');
   const chevron = el('span', 'group-chevron');
   chevron.setAttribute('aria-hidden', 'true');
-  head.append(ponto, nome, chevron);
-  title.append(head);
+  head.append(ponto, chevron);
+  title.append(head, nome);
   const machine = el('span', 'machine');
   const total = el('span', 'group-total');
   const bars = el('span', 'group-bars');
@@ -55,10 +56,15 @@ export function createBoard(key, { onToggle, onPin }) {
       section.setAttribute('aria-label', `Quadro ${group.label}${collapsed ? ', recolhido' : ''}`);
       head.setAttribute('aria-expanded', String(!collapsed));
       head.title = collapsed ? 'Mostrar as sessões' : 'Recolher o quadro';
+      head.setAttribute('aria-label', collapsed ? `Mostrar as sessões de ${group.label}` : `Recolher ${group.label}`);
       pin.setAttribute('aria-pressed', String(pinned));
       pin.setAttribute('aria-label', pinned ? `Soltar ${group.label} do começo` : `Fixar ${group.label} no começo`);
       pin.title = pinned ? 'Soltar do começo' : 'Fixar no começo';
       nome.textContent = group.label;
+      // Sem projeto não há página: o <a> sem href é só texto.
+      const projeto = group.sessions[0]?.project;
+      if (projeto) nome.href = rotaDoProjeto(projeto);
+      else nome.removeAttribute('href');
       machine.hidden = !group.machine;
       machine.textContent = group.machine;
       total.textContent = totalDoQuadro({ familias: group.items.filter((i) => i.familia).length, sessoes: group.sessions.length });

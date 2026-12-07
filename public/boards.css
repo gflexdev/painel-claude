@@ -38,11 +38,14 @@
 /* Cabeçalho numa linha: ponto, nome, máquina e "2 sessões"; os contadores à direita; o pino no fim. */
 .group-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2) var(--cb-esp-3); min-width: 0; }
 /* Sem espaço, os contadores descem para a linha de baixo (à direita) antes de cortar o nome ou o total. */
-.group-titulo { display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; font: inherit; }
+.group-titulo { display: flex; flex: 0 1 auto; align-items: center; gap: var(--cb-esp-3); min-width: 0; max-width: 100%; margin: 0; font: inherit; }
 .group-head {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   gap: var(--cb-esp-3);
   min-width: 0;
   padding: 0;
@@ -56,7 +59,12 @@
 }
 .group-head:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 4px; }
 .group-ponto { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--projeto); }
-.group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-name {
+  min-width: 0; overflow: hidden; color: var(--cb-tinta-forte); font: 600 18px / 1.25 var(--cb-fonte-texto);
+  text-decoration: none; text-overflow: ellipsis; white-space: nowrap;
+}
+.group-name[href]:hover { text-decoration: underline; }
+.group-name:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 4px; border-radius: var(--cb-raio-p); }
 /* A seta de recolher só aparece ao passar o ponteiro, com foco ou com o quadro recolhido. */
 /* Fora do fluxo, à esquerda do ponto: escondida, não abre espaço entre o nome e "2 sessões". */
 .group-chevron {

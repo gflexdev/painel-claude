@@ -234,6 +234,14 @@
       </section>
       <!-- A conversa: o seu último pedido (à direita), os passos que ela deu e a última resposta (à esquerda).
            No painel os rótulos são só para leitor de tela; na folha do pedido aparecem (Cel-Pedido). -->
+      <!-- Sessão de fora ligada a uma demanda (PR 4): detail-ligada.js. -->
+      <section id="ligada" class="detail-block motor-demanda" aria-labelledby="ligada-titulo" hidden>
+        <h3 id="ligada-titulo" class="detalhe-rotulo">Demanda</h3>
+        <p id="ligada-nome" class="motor-demanda-nome"></p>
+        <p id="ligada-linha" class="detail-meta"></p>
+        <button id="ligada-concluir" class="act-btn" type="button">Concluir demanda</button>
+        <p id="ligada-retorno" class="act-note" role="status"></p>
+      </section>
       <section id="detail-resumo" class="detalhe-conversa" aria-label="Conversa">
         <div class="detail-block detalhe-pedido">
           <h3 id="detail-prompt-title" class="detalhe-rotulo">Último pedido seu</h3>
