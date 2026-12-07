@@ -22,7 +22,7 @@ function novo(arquivo = ':memory:') {
 test('guarda e lê a demanda e a sessão', () => {
   const banco = novo();
   assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
-  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null });
+  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null });
   assert.equal(banco.sessao('nao-existe'), null);
 });
 
@@ -42,7 +42,7 @@ test('o turno grava a diferença do acumulado; a soma dos turnos bate com o últ
   const { turnos, total, ultimo } = banco.medicao('s1');
   assert.equal(turnos, 2);
   assert.deepEqual(total, medida(0.5, 160, 45));
-  assert.deepEqual(ultimo, { duracaoMs: 900, ...medida(0.2, 60, 25) });
+  assert.deepEqual(ultimo, { duracaoMs: 900, modo: 'livre', ...medida(0.2, 60, 25) });
 });
 
 test('sem turno, a medição vem zerada', () => {
@@ -98,4 +98,50 @@ test('pastas vistas: uma linha por máquina e caminho, a vista mais nova primeir
     { maquina: 'mac', caminho: '/u/dev/loja', nome: 'loja', vistaEm: 30 },
     { maquina: 'vps-dev', caminho: '/home/dev/projects/loja', nome: 'loja', vistaEm: 20 },
   ]);
+});
+
+test('o turno grava o modo da sessão; sem modo, Livre (os turnos de antes da migração também)', () => {
+  const banco = novo();
+  banco.gravarTurno({ sessaoId: 's1', fim: 1, duracaoMs: 900, resultado: 'success', modo: 'investigacao', retrato: retrato(0.3, 100, 20) });
+  assert.equal(banco.medicao('s1').ultimo.modo, 'investigacao');
+  turno(banco, retrato(0.5, 160, 45));
+  assert.equal(banco.medicao('s1').ultimo.modo, 'livre');
+});
+
+test('proposta de modo: a nova substitui a anterior; trocar de modo e encerrar a limpam', () => {
+  const banco = novo();
+  banco.proporModo('s1', { modo: 'analise', motivo: 'virou plano' });
+  banco.proporModo('s1', { modo: 'livre', motivo: 'precisa editar' });
+  assert.deepEqual([banco.sessao('s1').propostaModo, banco.sessao('s1').propostaMotivo], ['livre', 'precisa editar']);
+  banco.mudarModo('s1', 'analise');
+  assert.deepEqual([banco.sessao('s1').modo, banco.sessao('s1').propostaModo], ['analise', null]);
+  banco.proporModo('s1', { modo: 'livre', motivo: 'x' });
+  banco.descartarProposta('s1');
+  assert.equal(banco.sessao('s1').propostaModo, null);
+  banco.proporModo('s1', { modo: 'livre', motivo: 'x' });
+  banco.encerrarSessao('s1', 3000);
+  assert.equal(banco.sessao('s1').propostaModo, null);
+});
+
+test('entrega: a mais nova vale; Concluir ou Continuar marca só ela, uma vez', () => {
+  const banco = novo();
+  assert.equal(banco.ultimaEntrega('d1'), null);
+  const entrega = { demandaId: 'd1', sessaoId: 's1', modo: 'investigacao', tipo: 'achados', texto: '## Causa' };
+  banco.gravarEntrega({ ...entrega, criadaEm: 10 });
+  const id = banco.gravarEntrega({ ...entrega, tipo: 'proposta', texto: 'Trave pela competência.', criadaEm: 20 });
+  assert.deepEqual(banco.ultimaEntrega('d1'), { id, ...entrega, tipo: 'proposta', texto: 'Trave pela competência.', criadaEm: 20, respondidaEm: null });
+  assert.equal(banco.contarEntregas('d1'), 2);
+  assert.equal(banco.responderEntrega('d1', 30), true);
+  assert.equal(banco.responderEntrega('d1', 40), false);
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, 30);
+});
+
+test('concluir a demanda, uma vez; as sessões da demanda, abertas e encerradas', () => {
+  const banco = novo();
+  banco.criarSessao({ ...SESSAO, id: 's2', abertaEm: 2500 });
+  banco.encerrarSessao('s1', 3000);
+  assert.deepEqual(banco.sessoesDaDemanda('d1').map((s) => [s.id, s.encerradaEm]), [['s1', 3000], ['s2', null]]);
+  assert.equal(banco.concluirDemanda('d1', 4000), true);
+  assert.equal(banco.concluirDemanda('d1', 5000), false);
+  assert.equal(banco.demanda('d1').concluidaEm, 4000);
 });

@@ -162,7 +162,12 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.equal('spawnClaudeCodeProcess' in options, false);
     assert.ok(store.origens.every((origem) => origem === null), 'no Mac, os eventos vão sem máquina');
     assert.deepEqual(recebidas, ['Investigue a consulta']);
-    assert.deepEqual(banco.sessao(id), { id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null });
+    assert.deepEqual(banco.sessao(id), {
+      id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
+      propostaModo: null, propostaMotivo: null,
+    });
+    assert.equal('hooks' in options, false, 'Livre abre como antes, sem a trava');
+    assert.equal('mcpServers' in options, false, 'e sem as ferramentas do painel');
     assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit']);
     assert.deepEqual(store.marcas, [[id, false]]);
     assert.equal(motor.conhece(id), true);
