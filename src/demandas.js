@@ -1,8 +1,9 @@
 // src/demandas.js
 // Demanda: o trabalho que você pede ao painel, com título e projeto; vive além das sessões que trabalham nela.
 // Aqui ficam a validação do pedido de Nova demanda e o registro novo. Puro (o banco guarda; src/banco.js).
-// O estado calculado (em andamento, sua vez, entregue, concluída) chega com os modos (PR 3) e o log-job (PR 4).
+// O estado calculado (spec 3.8) vem do banco e do store, nunca marcado à mão: sobrevive ao painel reiniciar.
 import { randomUUID } from 'node:crypto';
+import { MODOS } from './modos.js';
 import { projectOf } from './state.js';
 
 /** Lista fixa: o motor passa o apelido ao `claude`, que escolhe a versão mais nova de cada um. */
@@ -27,7 +28,35 @@ export function pedidoDeDemanda(corpo, pastas) {
   if (!pastas.includes(corpo.pasta)) throw new Error('escolha uma pasta de projeto da lista');
   const modelo = corpo.modelo ?? 'opus';
   if (!MODELOS.includes(modelo)) throw new Error('o modelo deve ser opus, sonnet ou haiku');
-  return { titulo, pasta: corpo.pasta, modelo, pedido, vigiar: corpo.vigiar === true };
+  const modo = corpo.modo ?? 'livre';
+  if (!Object.hasOwn(MODOS, modo)) throw new Error('o modo deve ser livre, investigacao ou analise');
+  return { titulo, pasta: corpo.pasta, modelo, modo, pedido, vigiar: corpo.vigiar === true };
+}
+
+/** Corpo de POST /api/sessions/:id/livre → { pedido, comEntrega }. Lança Error com a mensagem para a pessoa. */
+export function pedidoDeLivre(corpo) {
+  const pedido = texto(corpo.pedido);
+  if (!pedido) throw new Error('escreva o pedido da sessão Livre');
+  if (pedido.length > MAX_PEDIDO) throw new Error(`o pedido passa de ${MAX_PEDIDO} caracteres`);
+  return { pedido, comEntrega: corpo.comEntrega === true };
+}
+
+/**
+ * O estado da demanda, o primeiro que valer (spec 3.8). "Viva" é a sessão não encerrada, Desligada inclusive.
+ * @param {{ demanda: object, sessoes: object[], entregas: object[] }} dados as sessões do banco com o `status` do
+ *   store; as entregas da mais nova para a mais velha (basta a mais nova)
+ * @returns {{ estado: 'concluida' | 'sua-vez' | 'em-andamento' | 'entregue' | 'parada', modo?: string }}
+ */
+export function estadoDaDemanda({ demanda, sessoes, entregas }) {
+  if (demanda.concluidaEm) return { estado: 'concluida' };
+  const vivas = sessoes.filter((sessao) => !sessao.encerradaEm);
+  const [maisNova] = entregas;
+  if (vivas.some((sessao) => sessao.status === 'waiting' || sessao.propostaModo) || (maisNova && !maisNova.respondidaEm)) {
+    return { estado: 'sua-vez' };
+  }
+  const trabalhando = vivas.find((sessao) => sessao.status === 'working');
+  if (trabalhando) return { estado: 'em-andamento', modo: trabalhando.modo };
+  return { estado: entregas.length ? 'entregue' : 'parada' };
 }
 
 /** O registro da demanda nova (o modo é da sessão; a demanda só tem título e projeto). */
