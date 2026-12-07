@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { erroDoResult, eventosDaMensagem, itensDaMensagem, itensDoHistorico } from '../src/motor-eventos.js';
+import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 import { describeTool } from '../src/tools.js';
 
 const assistente = (blocos, pai = null) => ({ type: 'assistant', parent_tool_use_id: pai, message: { content: blocos } });
@@ -68,4 +69,14 @@ test('recusa do modo automático sem checagem vira o erro, no lugar do texto fin
     ],
   };
   assert.equal(erroDoResult(result), 'o modo automático recusou sem checar: Bash, WebFetch');
+});
+
+test('histórico: a instrução do modo sai do pedido e vira um item próprio, também na troca', () => {
+  const pedido = (content) => ({ type: 'user', parent_tool_use_id: null, message: { role: 'user', content } });
+  const itens = itensDoHistorico([pedido(primeiroPedido('investigacao', 'Ache a duplicidade')), pedido(mensagemDeTroca('analise'))]);
+  assert.deepEqual(itens, [
+    { tipo: 'instrucao', titulo: 'Instrução do modo Investigação', texto: instrucaoDoModo('investigacao'), em: null },
+    { tipo: 'voce', texto: 'Ache a duplicidade', em: null },
+    { tipo: 'instrucao', titulo: 'Modo agora: Análise.', texto: instrucaoDoModo('analise'), em: null },
+  ]);
 });
