@@ -29,7 +29,8 @@ function criarQueryFalso(conta) {
       empurrar: (msg) => saida.por(msg),
       cair: () => saida.fechar(),
       quebrar: (erro) => { q.falha = erro; saida.fechar(); },
-      accountInfo: async () => conta,
+      // `conta` pode ser uma função: o teste controla quando (e se) a conta responde.
+      accountInfo: typeof conta === 'function' ? conta : async () => conta,
       interrupt: async () => { q.interrupcoes += 1; return { still_queued: q.naFila }; },
       close: () => { q.fechada = true; saida.fechar(); },
       async *[Symbol.asyncIterator]() {
@@ -44,6 +45,9 @@ function criarQueryFalso(conta) {
   return { query, abertas };
 }
 
+/** O pedaço do state.js que o motor consulta: trabalhando ou não. */
+const SITUACAO = { UserPromptSubmit: 'working', PreToolUse: 'working', PostToolUse: 'working', Stop: 'idle', StopFailure: 'error' };
+
 function criarStoreFalso() {
   const eventos = [];
   const marcas = [];
@@ -51,7 +55,12 @@ function criarStoreFalso() {
   return {
     eventos,
     marcas,
-    ingest: (evento) => { eventos.push(evento); sessoes[evento.session_id] ??= { id: evento.session_id }; },
+    ingest: (evento) => {
+      eventos.push(evento);
+      sessoes[evento.session_id] ??= { id: evento.session_id };
+      const status = SITUACAO[evento.hook_event_name];
+      if (status) sessoes[evento.session_id].status = status;
+    },
     sessoes,
     marcarMotor: (id, { desligada }) => { marcas.push([id, desligada]); if (sessoes[id]) sessoes[id].motor = true; },
     end: (id) => eventos.push({ hook_event_name: 'SessionEnd', session_id: id }),
@@ -61,7 +70,7 @@ function criarStoreFalso() {
   };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -77,6 +86,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro } = {}) {
     banco: db,
     transcriptOf: () => null,
     onErro,
+    limiteConta,
     agora: () => 1000,
     gerarId: () => { n += 1; return `sessao-${n}`; },
   });
@@ -331,4 +341,91 @@ test('o título da demanda fica guardado por sessão: ao abrir e ao semear depoi
   assert.equal(depois.motor.titulo(id), undefined);
   depois.motor.semear();
   assert.equal(depois.motor.titulo(id), 'Filtro de período');
+});
+
+const estado = (state) => ({ type: 'system', subtype: 'session_state_changed', state });
+/** accountInfo que só responde quando o teste manda. */
+function contaAdiada() {
+  let responder;
+  const conta = () => new Promise((resolve) => { responder = () => resolve(PLANO); });
+  return { conta, responder: () => responder() };
+}
+
+test('mensagem na fila vira o segundo turno: ele conta como ocupado, volta a trabalhando e Interromper o para', async () => {
+  const { motor, abertas, store } = montar();
+  const id = await abrir(motor, 'primeiro');
+  const [q] = abertas;
+  q.empurrar(estado('running'));
+  await assentar();
+  assert.equal(await motor.enviar(id, 'segundo'), 'queued');
+  q.empurrar(fim());
+  q.empurrar(estado('running'));
+  await assentar();
+  assert.deepEqual(nomes(store).slice(-2), ['Stop', 'UserPromptSubmit']);
+  assert.equal(store.eventos.at(-1).prompt, 'segundo');
+  assert.equal(store.get(id).status, 'working');
+  assert.equal(await motor.enviar(id, 'terceiro'), 'queued');
+  assert.equal((await motor.interromper(id)).interrompida, true);
+  assert.equal(q.interrupcoes, 1);
+});
+
+test('running com a sessão já trabalhando não repete o começo de turno; idle libera a sessão', async () => {
+  const { motor, abertas, store } = montar();
+  const id = await abrir(motor, 'primeiro');
+  abertas[0].empurrar(estado('running'));
+  await assentar();
+  assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit']);
+  abertas[0].empurrar(estado('idle'));
+  await assentar();
+  assert.equal(await motor.enviar(id, 'segundo'), 'delivered');
+});
+
+test('mensagem de outra tela durante o abrir espera o mesmo processo: nada de segundo processo', async () => {
+  const { conta, responder } = contaAdiada();
+  const { motor, abertas } = montar({ conta });
+  const aberta = abrir(motor, 'primeiro');
+  const envio = motor.enviar('sessao-1', 'da outra tela');
+  await assentar();
+  responder();
+  assert.equal(await aberta, 'sessao-1');
+  assert.equal(await envio, 'queued');
+  await assentar();
+  assert.equal(abertas.length, 1);
+  assert.deepEqual(abertas[0].recebidas, ['primeiro', 'da outra tela']);
+});
+
+test('processo que cai enquanto a conta é conferida: o abrir recusa e não fica sessão viva', async () => {
+  const { conta, responder } = contaAdiada();
+  const { motor, abertas, banco } = montar({ conta });
+  const aberta = abrir(motor);
+  await assentar();
+  abertas[0].cair();
+  await assentar();
+  responder();
+  await assert.rejects(aberta, /parou/);
+  assert.equal(banco.sessao('sessao-1').encerradaEm, 1000);
+  assert.deepEqual(await motor.interromper('sessao-1'), { interrompida: false, naFila: 0 });
+});
+
+test('a conta que não responde conta como recusa', async () => {
+  const { motor, abertas, banco } = montar({ conta: () => new Promise(() => {}), limiteConta: 5 });
+  await assert.rejects(abrir(motor), /a conta não respondeu/);
+  assert.equal(abertas[0].fechada, true);
+  assert.deepEqual(abertas[0].recebidas, []);
+  assert.equal(banco.sessao('sessao-1').encerradaEm, 1000);
+});
+
+test('retomada recusada pela garantia do plano encerra a sessão em vez de deixá-la Desligada', async () => {
+  const primeiro = montar();
+  const id = await abrir(primeiro.motor);
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco, conta: { apiKeySource: 'none', apiProvider: 'bedrock' } });
+  depois.motor.semear();
+  await assert.rejects(depois.motor.enviar(id, 'continua'), /bedrock/);
+  await assentar();
+  assert.equal(depois.abertas[0].fechada, true);
+  assert.deepEqual(depois.abertas[0].recebidas, []);
+  assert.equal(depois.banco.sessao(id).encerradaEm, 1000);
+  assert.deepEqual(nomes(depois.store), ['SessionStart', 'StopFailure', 'SessionEnd']);
+  assert.match((await depois.motor.conversa(id)).at(-1).texto, /bedrock/);
 });

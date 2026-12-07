@@ -14,6 +14,9 @@ import { criarCanUseTool } from './permissao-motor.js';
 
 /** Itens da conversa guardados em memória por sessão (o resto continua no transcript). */
 export const MAX_ITENS = 200;
+/** Quanto o motor espera o accountInfo; sem resposta, a conta não foi conferida e a sessão é recusada. */
+export const LIMITE_CONTA_MS = 30_000;
+const TRABALHANDO = new Set(['working', 'waiting']);
 const INTERROMPIDO = 'Turno interrompido pelo painel.';
 const textoDaFila = (n) => (n === 1
   ? 'A mensagem que estava na fila vai no próximo turno.'
@@ -49,16 +52,23 @@ export function criarFila() {
   };
 }
 
+/** A promessa ou null depois de `ms`. */
+function comLimite(promessa, ms) {
+  let timer;
+  const limite = new Promise((resolve) => { timer = setTimeout(resolve, ms, null); });
+  return Promise.race([promessa, limite]).finally(() => clearTimeout(timer));
+}
+
 /**
  * @param {object} deps query e getSessionMessages (do SDK; falsos nos testes), claudePath, permissions, store,
- *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId() e onErro(contexto, erro)
+ *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro) e limiteConta (ms)
  */
 export function createMotor(deps) {
   const { query, getSessionMessages, claudePath, permissions, store, banco, transcriptOf } = deps;
-  const { agora = Date.now, gerarId = randomUUID, onErro = () => {} } = deps;
+  const { agora = Date.now, gerarId = randomUUID, onErro = () => {}, limiteConta = LIMITE_CONTA_MS } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
-  /** id → retomada em andamento: duas mensagens seguidas esperam a mesma. */
+  /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
   const abrindo = new Map();
   /** id → { itens, seq }: seq muda a cada item novo, para o detalhe saber que deve reler. */
   const conversas = new Map();
@@ -96,15 +106,31 @@ export function createMotor(deps) {
     }
   }
 
-  /** Fora do plano: fecha na hora, encerra no banco e mostra o motivo. Nunca roda pela API. */
-  function recusar(id, viva, motivo) {
-    fechar(viva);
-    if (vivas.get(id) === viva) vivas.delete(id);
+  /** Fora do plano: encerra no banco e no painel e mostra o motivo. Nunca roda pela API. */
+  function encerrarRecusada(id, motivo) {
     permissions.cancelSession(id);
-    banco.encerrarSessao(id, agora());
+    if (!banco.encerrarSessao(id, agora())) return;
     emitir(id, { hook_event_name: 'StopFailure', error: motivo });
     anotar(id, [{ tipo: 'aviso', texto: motivo, em: agora() }]);
     store.end(id);
+  }
+
+  function recusar(id, viva, motivo) {
+    fechar(viva);
+    if (vivas.get(id) === viva) vivas.delete(id);
+    encerrarRecusada(id, motivo);
+  }
+
+  /**
+   * Cada turno começa com `running` (antes até do init) e acaba no result, às vezes seguido de `idle`. A mensagem da
+   * fila que abre um segundo turno só aparece assim: ele volta a contar como ocupado e a sessão, a trabalhando.
+   */
+  function aoMudarEstado(id, viva, estado) {
+    if (estado === 'idle') viva.ocupada = false;
+    if (estado !== 'running') return;
+    viva.ocupada = true;
+    // Sem pedido ainda (o running que vem com a abertura do processo), o mandar já marca o começo do turno.
+    if (viva.ultimoPedido && !TRABALHANDO.has(store.get(id)?.status)) emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: viva.ultimoPedido });
   }
 
   /** Sem processo: o painel continua mostrando a sessão, Desligada; a próxima mensagem a retoma. */
@@ -120,6 +146,10 @@ export function createMotor(deps) {
   }
 
   function aoReceber(id, viva, msg) {
+    if (msg.type === 'system' && msg.subtype === 'session_state_changed') {
+      aoMudarEstado(id, viva, msg.state);
+      return;
+    }
     if (msg.type === 'system' && msg.subtype === 'init') {
       const motivo = motivoDaChave(msg.apiKeySource);
       if (motivo) {
@@ -170,17 +200,22 @@ export function createMotor(deps) {
         ...(retomar ? { resume: id } : { sessionId: id }),
       },
     });
-    const viva = { q, fila, ocupada: false, interrompendo: false, encerrando: false };
+    const viva = { q, fila, ocupada: false, interrompendo: false, encerrando: false, ultimoPedido: '' };
     consumir(id, viva).catch((erro) => onErro(`sessão do motor ${id.slice(0, 8)}`, erro));
     let motivo;
+    let recusa = false;
     try {
-      motivo = motivoForaDoPlano(await q.accountInfo());
+      const conta = await comLimite(q.accountInfo(), limiteConta);
+      motivo = conta ? motivoForaDoPlano(conta) : 'a conta não respondeu; o painel só usa o plano';
+      recusa = Boolean(motivo);
     } catch (erro) {
       motivo = `o claude não abriu: ${erro.message}`;
     }
+    // O processo caiu enquanto a conta era conferida (o consumir já o desligou).
+    if (!motivo && viva.encerrando) motivo = 'o claude parou ao abrir';
     if (motivo) {
       fechar(viva);
-      throw new Error(motivo);
+      throw Object.assign(new Error(motivo), recusa && { code: 'fora-do-plano' });
     }
     // Encerrada enquanto o processo abria (Encerrar durante o abrir ou a retomada): não fica um processo órfão.
     if (banco.sessao(id)?.encerradaEm) {
@@ -195,6 +230,7 @@ export function createMotor(deps) {
   function mandar(id, viva, texto) {
     const status = viva.ocupada ? 'queued' : 'delivered';
     viva.ocupada = true;
+    viva.ultimoPedido = texto;
     // Com uuid: o SDK só lista em still_queued (Interromper) as mensagens que têm um.
     viva.fila.por({ type: 'user', message: { role: 'user', content: texto }, parent_tool_use_id: null, session_id: '', uuid: randomUUID() });
     emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: texto });
@@ -221,8 +257,10 @@ export function createMotor(deps) {
       const pronta = carregarHistorico(id)
         .then(() => iniciar(id, { cwd: sessao.cwd, modelo: sessao.modelo, retomar: true }))
         .catch((erro) => {
+          // A garantia do plano recusou: a sessão encerra, não fica Desligada tentando de novo.
+          if (erro.code === 'fora-do-plano') encerrarRecusada(id, erro.message);
           // Encerrada no meio da retomada: um StopFailure agora a traria de volta ao painel como erro.
-          if (!banco.sessao(id)?.encerradaEm) emitir(id, { hook_event_name: 'StopFailure', error: `não consegui retomar a sessão: ${erro.message}` });
+          else if (!banco.sessao(id)?.encerradaEm) emitir(id, { hook_event_name: 'StopFailure', error: `não consegui retomar a sessão: ${erro.message}` });
           throw erro;
         })
         .finally(() => abrindo.delete(id));
@@ -242,8 +280,11 @@ export function createMotor(deps) {
       titulos.set(id, demanda.titulo);
       conversas.set(id, { itens: [], seq: 0 });
       emitir(id, { hook_event_name: 'SessionStart' });
+      // Em `abrindo`: uma mensagem de outra tela enquanto a conta é conferida espera este processo, não abre outro.
+      const pronto = iniciar(id, { cwd: demanda.pasta, modelo, retomar: false });
+      abrindo.set(id, pronto);
       try {
-        mandar(id, await iniciar(id, { cwd: demanda.pasta, modelo, retomar: false }), pedido);
+        mandar(id, await pronto, pedido);
       } catch (erro) {
         // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
         if (banco.encerrarSessao(id, agora())) {
@@ -251,6 +292,8 @@ export function createMotor(deps) {
           store.end(id);
         }
         throw erro;
+      } finally {
+        abrindo.delete(id);
       }
       return id;
     },
