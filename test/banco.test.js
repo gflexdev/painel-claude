@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { createBanco } from '../src/banco.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1000 };
@@ -144,4 +145,59 @@ test('concluir a demanda, uma vez; as sessões da demanda, abertas e encerradas'
   assert.equal(banco.concluirDemanda('d1', 4000), true);
   assert.equal(banco.concluirDemanda('d1', 5000), false);
   assert.equal(banco.demanda('d1').concluidaEm, 4000);
+});
+
+// O SQL das migrações 1 e 2 como era no PR 2 (src/banco.js em 4623b8f), com as colunas de medição escritas por extenso.
+const MEDIDAS = ['custo_api_usd REAL', 'entrada INTEGER', 'cache_lido INTEGER', 'cache_gravado INTEGER', 'saida INTEGER']
+  .flatMap((coluna) => [`${coluna} NOT NULL`, `${coluna.replace(' ', '_turno ')} NOT NULL`]).join(', ');
+const BANCO_DO_PR2 = `
+  CREATE TABLE demanda (id TEXT PRIMARY KEY, titulo TEXT NOT NULL, pasta TEXT NOT NULL, projeto TEXT NOT NULL,
+    criada_em INTEGER NOT NULL, concluida_em INTEGER);
+  CREATE TABLE sessao (id TEXT PRIMARY KEY, demanda_id TEXT NOT NULL REFERENCES demanda(id), modo TEXT NOT NULL,
+    maquina TEXT NOT NULL, modelo TEXT NOT NULL, cwd TEXT NOT NULL, aberta_em INTEGER NOT NULL, encerrada_em INTEGER);
+  CREATE TABLE turno (id INTEGER PRIMARY KEY AUTOINCREMENT, sessao_id TEXT NOT NULL REFERENCES sessao(id), fim INTEGER NOT NULL,
+    duracao_ms INTEGER NOT NULL, resultado TEXT NOT NULL, ${MEDIDAS});
+  CREATE INDEX turno_por_sessao ON turno(sessao_id, id);
+  CREATE TABLE turno_modelo (turno_id INTEGER NOT NULL REFERENCES turno(id), modelo TEXT NOT NULL, ${MEDIDAS}, PRIMARY KEY (turno_id, modelo));
+  CREATE TABLE pasta_vista (maquina TEXT NOT NULL, caminho TEXT NOT NULL, nome TEXT NOT NULL, vista_em INTEGER NOT NULL,
+    PRIMARY KEY (maquina, caminho));
+  PRAGMA user_version = 2;`;
+
+test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao turno antigo; reabrir não muda nada', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v2-'));
+  const arquivo = join(dir, 'painel.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    antigo.exec(BANCO_DO_PR2);
+    antigo.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)')
+      .run(DEMANDA.id, DEMANDA.titulo, DEMANDA.pasta, DEMANDA.projeto, DEMANDA.criadaEm);
+    antigo.prepare('INSERT INTO sessao (id, demanda_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(SESSAO.id, SESSAO.demandaId, SESSAO.modo, SESSAO.maquina, SESSAO.modelo, SESSAO.cwd, SESSAO.abertaEm);
+    antigo.prepare(`INSERT INTO turno (sessao_id, fim, duracao_ms, resultado, custo_api_usd, custo_api_usd_turno, entrada, entrada_turno,
+      cache_lido, cache_lido_turno, cache_gravado, cache_gravado_turno, saida, saida_turno) VALUES ('s1', 1, 900, 'success', 0.3, 0.3, 100, 100, 0, 0, 0, 0, 20, 20)`).run();
+    antigo.close();
+
+    const verifica = (banco) => {
+      assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
+      assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null });
+      const { ultimo } = banco.medicao('s1');
+      assert.equal(ultimo.modo, 'livre');
+      assert.equal(ultimo.duracaoMs, 900);
+      assert.equal(ultimo.custo, 0.3);
+      assert.equal(ultimo.entrada, 100);
+      assert.equal(ultimo.saida, 20);
+    };
+    const versao = () => {
+      const db = new DatabaseSync(arquivo);
+      const { user_version: v } = db.prepare('PRAGMA user_version').get();
+      db.close();
+      return v;
+    };
+    createBanco({ arquivo });
+    assert.equal(versao(), 3);
+    verifica(createBanco({ arquivo }));
+    assert.equal(versao(), 3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
