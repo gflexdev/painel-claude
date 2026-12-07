@@ -119,10 +119,11 @@ function partesDoComando(texto) {
 }
 
 /** As opções do rg e do find: cada uma da lista; as com valor levam a palavra seguinte junto. */
-function opcoesPermitidas(argumentos, soltas, comValor, ehOpcao) {
+function opcoesPermitidas(argumentos, soltas, comValor, ehOpcao, { fimComDoisTracos = false } = {}) {
   for (let i = 0; i < argumentos.length; i += 1) {
     const arg = argumentos[i];
-    if (arg === '--') return null;
+    // Só o rg para de ler opções no `--`; no find o `--` vem antes dos caminhos e o que segue ainda é expressão.
+    if (arg === '--' && fimComDoisTracos) return null;
     if (!ehOpcao(arg)) continue;
     if (comValor.has(arg)) i += 1;
     else if (!soltas.has(arg) && !comValor.has(arg.split('=')[0])) return arg;
@@ -156,7 +157,7 @@ function decidirParte(palavras, profundidade) {
   if (primeira === 'cd') return palavras.length <= 2 ? passa() : pergunta('cd com mais de uma pasta');
   if (LEITURA.has(primeira)) return passa();
   if (primeira === 'rg') {
-    const fora = opcoesPermitidas(palavras.slice(1), RG_SOLTAS, RG_COM_VALOR, opcaoDoRg);
+    const fora = opcoesPermitidas(palavras.slice(1), RG_SOLTAS, RG_COM_VALOR, opcaoDoRg, { fimComDoisTracos: true });
     return fora ? pergunta(`rg ${fora} não está na lista de leitura`) : passa();
   }
   if (primeira === 'find') {
