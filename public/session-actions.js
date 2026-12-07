@@ -8,17 +8,19 @@ import {
   MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
   partesDaRedeDoProjeto, textoDaRede, textoDoAbrir,
 } from './nova-demanda.js';
+import { AJUDA_DA_LEITURA, MODELO_DO_MODO, MODOS_DA_TELA, MODO_DE_PARTIDA, ehLeitura } from './modos.js';
 
 const $ = (id) => document.getElementById(id);
 /** Texto em partes ({ texto, forte? }, nova-demanda.js) → nós; o forte vira <b>. Sem HTML. */
 const pintar = (node, partes) => node.replaceChildren(...partes.map(({ texto, forte }) => (forte ? el('b', '', texto) : texto)));
 const SUB_NOVA = Object.freeze([
-  { texto: 'Abre uma sessão no modo ' }, { texto: 'Livre', forte: true }, { texto: ', você conduz. Investigação e Análise chegam no PR 3.' },
+  { texto: 'Abre uma sessão no modo que você escolher. ' }, { texto: 'Livre', forte: true }, { texto: ', você conduz; ' },
+  { texto: 'Investigação', forte: true }, { texto: ' e ' }, { texto: 'Análise', forte: true }, { texto: ' só leem e entregam à demanda.' },
 ]);
 
 /**
  * Janela "Nova demanda": título, projeto, máquina (um cartão por máquina com a pasta do projeto, a sugerida já
- * marcada; GET /api/escolha), modelo, primeiro pedido e Vigiar. Com `parent`, abre como filha na máquina e na
+ * marcada; GET /api/escolha), modo (os de leitura marcam Opus), modelo, primeiro pedido e Vigiar. Com `parent`, abre como filha na máquina e na
  * pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`).
  */
 export function createLauncher({ api, onOpened = () => {} }) {
@@ -32,6 +34,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
   const cartoes = $('launch-maquinas');
   const porque = $('launch-porque');
   const caminho = $('launch-caminho');
+  const modos = $('launch-modos');
   const modelos = $('launch-modelos');
   const prompt = $('launch-prompt');
   const watch = $('launch-watch');
@@ -41,6 +44,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
   let parent = null;
   let busy = false;
   let modelo = MODELO_DE_PARTIDA;
+  let modo = MODO_DE_PARTIDA;
   /** A resposta de GET /api/escolha do projeto escolhido, e o id da máquina marcada. */
   let escolha = null;
   let maquina = null;
@@ -138,17 +142,44 @@ export function createLauncher({ api, onOpened = () => {} }) {
     return botao;
   }));
 
+  const pintarModos = () => {
+    modos.querySelectorAll('input').forEach((radio) => { radio.checked = radio.value === modo; });
+    $('launch-modo-ajuda').hidden = !ehLeitura(modo);
+    $('launch-modelo-ajuda').hidden = !ehLeitura(modo);
+  };
+  $('launch-modo-ajuda').textContent = AJUDA_DA_LEITURA;
+  // Quadro NovaDemanda: um cartão por modo (rádio de verdade, as setas trocam); o de leitura marca Opus.
+  modos.replaceChildren(...MODOS_DA_TELA.map(({ valor, nome, linha }) => {
+    const cartao = el('label', `launch-modo modo-${valor}`);
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = 'launch-modo';
+    radio.value = valor;
+    radio.addEventListener('change', () => {
+      modo = valor;
+      if (MODELO_DO_MODO[valor]) {
+        modelo = MODELO_DO_MODO[valor];
+        pintarModelos();
+      }
+      pintarModos();
+    });
+    cartao.append(radio, el('span', 'launch-modo-nome', nome), el('span', 'launch-modo-linha', linha));
+    return cartao;
+  }));
+
   async function open(options = {}) {
     parent = options.parent ?? null;
     $('launch-title').textContent = parent ? 'Nova demanda filha' : 'Nova demanda';
     pintar($('launch-sub'), parent
-      ? [{ texto: 'Abre no modo ' }, { texto: 'Livre', forte: true }, { texto: ` na máquina e na pasta de "${parent.name}" e fica ligada a ela no painel.` }]
+      ? [{ texto: 'Abre na máquina e na pasta de ' }, { texto: `"${parent.name}"`, forte: true }, { texto: ' e fica ligada a ela no painel.' }]
       : SUB_NOVA);
     projectRow.hidden = Boolean(parent);
     maquinaRow.hidden = Boolean(parent);
     watch.checked = VIGIAR_DE_PARTIDA;
     modelo = MODELO_DE_PARTIDA;
     pintarModelos();
+    modo = MODO_DE_PARTIDA;
+    pintarModos();
     feedback.textContent = '';
     abertura += 1;
     const vez = abertura;
@@ -201,6 +232,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
         pasta: escolhida?.pasta,
         maquina: escolhida?.id,
         modelo,
+        modo,
         pai: parent?.id ?? null,
         vigiar: watch.checked,
       }));

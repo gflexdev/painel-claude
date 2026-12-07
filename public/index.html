@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="vazio.css">
   <link rel="stylesheet" href="comando.css">
   <link rel="stylesheet" href="detail.css">
+  <link rel="stylesheet" href="modos.css">
   <link rel="stylesheet" href="celular.css">
   <link rel="stylesheet" href="folhas.css">
   <link rel="stylesheet" href="mobile.css">
@@ -261,7 +262,7 @@
       <header class="picker-head">
         <div>
           <h2 id="launch-title">Nova demanda</h2>
-          <p id="launch-sub" class="picker-sub">Abre uma sessão no modo <b>Livre</b>, você conduz. Investigação e Análise chegam no PR 3.</p>
+          <p id="launch-sub" class="picker-sub">Abre uma sessão no modo que você escolher. <b>Livre</b>, você conduz; <b>Investigação</b> e <b>Análise</b> só leem e entregam à demanda.</p>
         </div>
       </header>
       <form id="launch-form" class="launch-form">
@@ -280,9 +281,16 @@
           <p id="launch-porque" class="launch-porque" aria-live="polite"></p>
           <span id="launch-caminho" class="launch-ajuda"></span>
         </fieldset>
+        <!-- Quadro NovaDemanda: um cartão por modo; os de leitura marcam Opus e mostram a ajuda da trava. -->
+        <fieldset id="launch-modo-row" class="launch-field launch-modos-campo">
+          <legend>Modo</legend>
+          <div id="launch-modos" class="launch-modos"></div>
+          <p id="launch-modo-ajuda" class="launch-modo-ajuda" hidden></p>
+        </fieldset>
         <div class="launch-field">
           <span id="launch-modelo-rotulo">Modelo</span>
           <div id="launch-modelos" class="launch-pilulas" role="group" aria-labelledby="launch-modelo-rotulo"></div>
+          <p id="launch-modelo-ajuda" class="launch-modo-ajuda" hidden>Investigação e Análise começam com Opus; você pode trocar.</p>
         </div>
         <label class="launch-field">Primeiro pedido
           <textarea id="launch-prompt" class="launch-input" rows="4" maxlength="4000"></textarea>

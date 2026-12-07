@@ -61,6 +61,12 @@
   --cb-marca: #F0844C;
   --cb-marca-claro: #F59A68;
 
+  /* Modos de leitura (quadros do PR 3): ciano na Investigação, lilás na Análise. -texto é a letra pequena. */
+  --cb-investigacao: #5BD6E0;
+  --cb-investigacao-texto: #8FE6EE;
+  --cb-analise: #B79CFF;
+  --cb-analise-texto: #CDB9FF;
+
   /* Céu: fundo de toda Tela, com brilho índigo no alto. */
   --cb-ceu-alto: #1B1F4A;
   --cb-ceu: #0E1024;
