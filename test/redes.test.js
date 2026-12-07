@@ -24,7 +24,7 @@ test('redeDoProjeto: a palavra casa com um trecho inteiro de qualquer pasta do p
 test('scriptDoTeste: nc -G no Mac, /dev/tcp no Linux, todas as redes ao mesmo tempo; lerTeste lê o que ele imprime', () => {
   const testes = { 'oab-vpn': 'db.oab:3306', 'onebeat-vpn': '10.0.0.5:5432' };
   const doMac = scriptDoTeste('mac', testes);
-  assert.match(doMac, /^\( nc -z -G 2 db\.oab 3306 >\/dev\/null 2>&1 && echo 'oab-vpn ok' \|\| echo 'oab-vpn falha' \) &$/m);
+  assert.match(doMac, /^\( nc -z -G 2 -w 2 db\.oab 3306 >\/dev\/null 2>&1 && echo 'oab-vpn ok' \|\| echo 'oab-vpn falha' \) &$/m);
   assert.match(scriptDoTeste('linux', testes), /^\( timeout 2 bash -c '<\/dev\/tcp\/10\.0\.0\.5\/5432' >\/dev\/null 2>&1 && echo 'onebeat-vpn ok'/m);
   assert.equal(doMac.split('\n').at(-1), 'wait');
   assert.equal(scriptDoTeste('mac', { ruim: '$(id):22' }), 'wait', 'host inválido não chega ao shell');
@@ -59,7 +59,7 @@ test('createTesteDeRede: estado por máquina e rede; internet alcança; sem host
   const redes = createTesteDeRede({ maquinas: [MAC, VPS], run, testes: () => testes, agora: () => 99, onErro: (contexto, erro) => erros.push(`${contexto}: ${erro.message}`) });
   assert.equal(redes.estado('mac', 'oab-vpn'), 'nao-testada');
   await redes.rodada();
-  assert.match(scripts.find(([id]) => id === 'mac')[1], /nc -z -G 2 db\.oab 3306/);
+  assert.match(scripts.find(([id]) => id === 'mac')[1], /nc -z -G 2 -w 2 db\.oab 3306/);
   assert.match(scripts.find(([id]) => id === 'vps-dev')[1], /\/dev\/tcp\/db\.oab\/3306/);
   assert.equal(redes.estado('mac', 'oab-vpn'), 'nao-alcanca');
   assert.equal(redes.estado('vps-dev', 'oab-vpn'), 'alcanca');
@@ -79,4 +79,19 @@ test('createTesteDeRede: sem nenhum host, não roda nada', async () => {
   await redes.rodada();
   assert.equal(rodou, false);
   assert.deepEqual(redes.view().redes, {});
+});
+
+test('start: rodada que lança vai ao onErro, sem rejeição solta, e start repetido não cria outro ciclo', async () => {
+  const erros = [];
+  let chamadas = 0;
+  const redes = createTesteDeRede({
+    maquinas: [MAC], run: async () => '', intervaloMs: 3_600_000,
+    testes: () => { chamadas += 1; throw new Error('config quebrada'); },
+    onErro: (contexto, erro) => erros.push(`${contexto}: ${erro.message}`),
+  });
+  redes.start();
+  redes.start();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.deepEqual(erros, ['teste de rede: config quebrada']);
+  assert.equal(chamadas, 1);
 });

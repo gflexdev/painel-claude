@@ -233,7 +233,7 @@ export function saveFeatures(features) {
   return next;
 }
 
-/** Grava os Ajustes da escolha da máquina (só as três chaves, validadas) e devolve o que ficou valendo. */
+/** Substitui as três chaves da escolha da máquina, validadas (chave omitida volta ao padrão), e devolve o que ficou valendo. */
 export function saveEscolha(escolha) {
   const next = normalizeEscolha(escolha);
   const stored = readStored();

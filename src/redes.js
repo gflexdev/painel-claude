@@ -23,7 +23,8 @@ export function scriptDoTeste(tipo, testes) {
     // Os Ajustes já vêm validados; a validação se repete aqui porque o valor vai para o shell.
     const alvo = LINHA.test(`${rede} ok`) ? hostDeTeste(valor) : null;
     if (!alvo) return [];
-    const tentar = tipo === 'mac' ? `nc -z -G 2 ${alvo.host} ${alvo.porta}` : `timeout 2 bash -c '</dev/tcp/${alvo.host}/${alvo.porta}'`;
+    // shortcut: um DNS lento no Mac não tem limite de 2 s (o getaddrinfo vem antes do -G/-w); o runner corta em 15 s e a rodada da máquina vira nao-testada.
+    const tentar = tipo === 'mac' ? `nc -z -G 2 -w 2 ${alvo.host} ${alvo.porta}` : `timeout 2 bash -c '</dev/tcp/${alvo.host}/${alvo.porta}'`;
     return [`( ${tentar} >/dev/null 2>&1 && echo '${rede} ok' || echo '${rede} falha' ) &`];
   });
   return [...linhas, 'wait'].join('\n');
@@ -44,6 +45,7 @@ export function createTesteDeRede({ maquinas, run, testes, agora = Date.now, onE
   const caidas = new Set();
   let testadoEm = null;
   let rodando = null;
+  let timer = null;
 
   function estado(maquinaId, rede) {
     if (rede === INTERNET) return 'alcanca';
@@ -83,8 +85,10 @@ export function createTesteDeRede({ maquinas, run, testes, agora = Date.now, onE
       redes: Object.fromEntries(Object.keys(testes()).map((rede) => [rede, Object.fromEntries(maquinas.map((m) => [m.id, estado(m.id, rede)]))])),
     }),
     start() {
-      rodada();
-      setInterval(rodada, intervaloMs).unref();
+      if (timer) return;
+      const tick = () => rodada().catch((erro) => onErro('teste de rede', erro));
+      tick();
+      timer = setInterval(tick, intervaloMs).unref();
     },
   };
 }
