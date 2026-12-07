@@ -5,6 +5,8 @@ import { createMotor } from './motor.js';
 export const MOTOR_DESLIGADO = Object.freeze({
   disponivel: () => false,
   conhece: () => false,
+  modo: () => undefined,
+  estadoDaSessao: () => null,
   seq: () => 0,
   titulo: () => undefined,
   semear() {},
@@ -22,9 +24,10 @@ export const MOTOR_DESLIGADO = Object.freeze({
 export async function ligarMotor({ arquivo, carregarSdk = () => import('@anthropic-ai/claude-agent-sdk'), onErro, ...deps }) {
   let banco = null;
   try {
-    const { query, getSessionMessages } = await carregarSdk();
+    const { query, getSessionMessages, createSdkMcpServer, tool } = await carregarSdk();
     banco = createBanco({ arquivo });
-    return { banco, motor: createMotor({ ...deps, query, getSessionMessages, banco, onErro }) };
+    // createSdkMcpServer e tool: o servidor `painel` das sessões de leitura (src/ferramentas-painel.js).
+    return { banco, motor: createMotor({ ...deps, query, getSessionMessages, ferramentas: { createSdkMcpServer, tool }, banco, onErro }) };
   } catch (erro) {
     onErro('motor desligado', erro);
     try {
