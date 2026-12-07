@@ -29,6 +29,13 @@ function itemDaLinha(linha) {
     item.append(detalhes);
     return item;
   }
+  // A instrução do modo que o painel mandou junto do pedido: recolhida, com o título à vista.
+  if (linha.tipo === 'instrucao') {
+    const detalhes = el('details', 'motor-instrucao');
+    detalhes.append(el('summary', '', linha.titulo), el('p', 'motor-instrucao-texto', linha.texto));
+    item.append(detalhes);
+    return item;
+  }
   if (linha.tipo === 'claude') {
     const resposta = el('div', 'answer md');
     resposta.replaceChildren(renderMarkdown(linha.texto));
@@ -38,6 +45,9 @@ function itemDaLinha(linha) {
     // Na conversa o pedido vai inteiro (o resumo de cima corta em 4 linhas).
     pedido.dataset.open = '';
     item.append(pedido);
+  } else if (linha.tipo === 'trava' || linha.tipo === 'nota') {
+    // A recusa da trava e as notas do painel (entregou, propôs): uma linha discreta na conversa.
+    item.append(el('p', `motor-${linha.tipo}-texto`, linha.texto));
   } else {
     item.append(el('p', 'motor-aviso', linha.texto));
   }

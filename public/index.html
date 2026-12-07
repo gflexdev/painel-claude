@@ -171,6 +171,7 @@
       <section id="detail-request" class="request" hidden aria-labelledby="req-title">
         <span id="req-title" class="req-rotulo">Pedido de permissão</span>
         <h3 id="req-tool" class="req-tool"></h3>
+        <p id="req-motivo" class="req-motivo" hidden></p>
         <pre id="req-preview" class="req-preview"></pre>
         <div id="req-questions" class="req-questions"></div>
         <div id="req-actions" class="req-actions">
@@ -183,7 +184,41 @@
       <!-- Sessão do motor: a conversa inteira (pedidos, respostas e passos recolhidos). O resumo de baixo some. -->
       <section id="motor-conversa" class="motor-conversa" aria-label="Conversa" hidden>
         <p id="motor-desligada" class="motor-aviso" hidden>Desligada: o processo desta sessão parou (o painel reiniciou ou o claude caiu). A conversa está guardada; mande uma mensagem para continuar de onde parou. O turno que estava rodando não volta.</p>
+        <p id="motor-pilulas" class="motor-pilulas"></p>
+        <!-- Quadro Entrega: a faixa de concluir aparece com a entrega mais nova sem resposta. -->
+        <section id="motor-faixa" class="motor-faixa" aria-labelledby="motor-faixa-titulo" hidden>
+          <div>
+            <h3 id="motor-faixa-titulo" class="motor-faixa-titulo">Concluir a demanda?</h3>
+            <p id="motor-faixa-frase" class="motor-faixa-frase"></p>
+          </div>
+          <div class="motor-faixa-botoes">
+            <button id="motor-continuar" class="act-btn" type="button">Continuar</button>
+            <button id="motor-concluir" class="act-btn motor-concluir" type="button">Concluir</button>
+          </div>
+        </section>
+        <details id="motor-entrega" class="motor-entrega" hidden>
+          <summary><span id="motor-entrega-rotulo" class="motor-entrega-rotulo"></span> <b id="motor-entrega-titulo"></b> <span id="motor-entrega-quando" class="motor-entrega-quando"></span></summary>
+          <div id="motor-entrega-texto" class="answer md"></div>
+        </details>
         <ol id="motor-lista" class="motor-lista"></ol>
+        <section id="motor-proposta" class="motor-proposta" aria-label="Proposta do Claude" hidden>
+          <p id="motor-proposta-texto" class="motor-proposta-texto"></p>
+          <div class="motor-proposta-botoes">
+            <button id="motor-proposta-nao" class="act-btn" type="button">Agora não</button>
+            <button id="motor-proposta-sim" class="act-btn motor-proposta-sim" type="button"></button>
+          </div>
+        </section>
+      </section>
+      <!-- Quadro Investigacao: o bloco Modo, só nas sessões de leitura ainda abertas. -->
+      <section id="motor-modo" class="detail-block motor-modo" aria-labelledby="motor-modo-titulo" hidden>
+        <h3 id="motor-modo-titulo" class="detalhe-rotulo">Modo</h3>
+        <p id="motor-modo-nome" class="motor-modo-nome"></p>
+        <p id="motor-modo-descricao" class="detail-meta"></p>
+        <div class="act-row">
+          <button id="motor-trocar" class="act-btn" type="button"></button>
+          <button id="motor-livre" class="act-btn" type="button">Passar para Livre…</button>
+        </div>
+        <p id="motor-modo-nota" class="detail-meta"></p>
       </section>
       <section id="motor-demanda" class="detail-block motor-demanda" aria-labelledby="motor-demanda-titulo" hidden>
         <h3 id="motor-demanda-titulo" class="detalhe-rotulo">Demanda</h3>
@@ -191,6 +226,9 @@
         <p id="motor-demanda-modo" class="detail-meta"></p>
         <p id="motor-medicao" class="detail-meta"></p>
         <p id="motor-medicao-turno" class="detail-meta"></p>
+        <p id="motor-demanda-linha" class="detail-meta"></p>
+        <button id="motor-demanda-concluir" class="act-btn" type="button">Concluir demanda</button>
+        <p id="motor-demanda-retorno" class="act-note" role="status"></p>
       </section>
       <!-- A conversa: o seu último pedido (à direita), os passos que ela deu e a última resposta (à esquerda).
            No painel os rótulos são só para leitor de tela; na folha do pedido aparecem (Cel-Pedido). -->
@@ -301,6 +339,34 @@
           <button id="launch-submit" class="launch-submit" type="submit" disabled>Abrir demanda</button>
         </div>
         <p id="launch-feedback" class="act-note" role="status"></p>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Passar para Livre (quadro Livre): abre uma sessão Livre na demanda e encerra a de leitura. -->
+  <dialog id="livre" class="picker livre" aria-labelledby="livre-title">
+    <div class="picker-card">
+      <header class="picker-head">
+        <div>
+          <h2 id="livre-title">Passar para Livre</h2>
+          <p id="livre-sub" class="picker-sub"></p>
+        </div>
+      </header>
+      <form id="livre-form" class="livre-form">
+        <label class="livre-campo">Pedido da sessão Livre
+          <textarea id="livre-pedido" class="livre-input" rows="4" maxlength="4000" aria-describedby="livre-dica"></textarea>
+        </label>
+        <span id="livre-dica" class="livre-dica"></span>
+        <label id="livre-anexar-linha" class="livre-anexar"><input id="livre-anexar" type="checkbox" checked> <span id="livre-anexar-texto"></span></label>
+        <details id="livre-previa" class="motor-entrega livre-previa">
+          <summary>Ver a entrega que vai junto</summary>
+          <div id="livre-previa-texto" class="answer md"></div>
+        </details>
+        <p id="livre-erro" class="livre-erro" role="alert" hidden></p>
+        <div class="livre-botoes">
+          <button id="livre-cancelar" class="launch-cancelar" type="button">Cancelar</button>
+          <button id="livre-abrir" class="launch-submit" type="submit" disabled>Abrir a sessão Livre</button>
+        </div>
       </form>
     </div>
   </dialog>
