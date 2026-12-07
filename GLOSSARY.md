@@ -138,6 +138,22 @@ _Evitar_: status, situação, saúde
 **Sem leitura**:
 Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como normal.
 
+**Escolha da máquina**:
+A sugestão de onde abrir uma demanda nova: entre as **Máquinas** que têm a pasta do projeto, alcançam a rede dele
+e não estão no limite de sessões nem com **Carga** crítica, a de menor **Ocupação**; no empate, o Mac. Dá para abrir
+em outra; o painel diz por que não a sugeriu.
+_Evitar_: balanceamento, roteamento
+
+**Ocupação**:
+O quanto uma **Máquina** está tomada, para a **Escolha da máquina**: o maior entre as sessões vivas sobre o limite
+dela e o peso da **Carga** (normal 0; alta e sem leitura, meio).
+_Evitar_: uso, lotação
+
+**Teste de rede**:
+Uma conexão TCP de 2 s, a cada 30 s, de cada **Máquina** ao host de uma rede (a VPN de um cliente): alcança, não
+alcança ou não testada. A rede de um projeto vem de um padrão do caminho dele; internet não é testada.
+_Evitar_: ping, health check
+
 ## Relações
 
 - Um **Aviso** sai sempre de uma **Sessão vigiada**; sessão que não é vigiada nunca gera **Aviso**
@@ -167,6 +183,8 @@ Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como norm
 - **Carga** alta ou crítica não gera **Aviso**: **Aviso** continua nascendo só de **Sessão vigiada**
 - Ver a **Carga** e o que pesa numa **Máquina** é sempre livre; agir nela (limpar, encerrar processo, reiniciar
   container) só com o ajuste ligado no Mac, e só pelo painel web
+- Uma **Máquina** sem a rede do projeto, no limite ou com **Carga** crítica não é sugerida na **Escolha da
+  máquina**, mas pode ser escolhida assim mesmo
 
 ## Exemplo de conversa
 
