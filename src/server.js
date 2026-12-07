@@ -120,7 +120,15 @@ const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProje
  * muda) e tem o título da Demanda como nome.
  */
 const withMotor = (session) => (session.motor
-  ? { ...session, name: motor.titulo(session.id) ?? session.name, chat: 'ready', conversaSeq: motor.seq(session.id) }
+  ? {
+    ...session,
+    name: motor.titulo(session.id) ?? session.name,
+    chat: 'ready',
+    conversaSeq: motor.seq(session.id),
+    // O modo e o estado da demanda (src/demandas.js) vão ao cartão; do banco e do store, a cada snapshot.
+    modo: motor.modo(session.id),
+    estadoDemanda: motor.estadoDaSessao(session.id)?.estado ?? null,
+  }
   : session);
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
 const decorate = (session) => withProjectColor(vigia.decorate(withMotor(withPanelFlags(withPermission(withParent(session))))));
@@ -416,13 +424,22 @@ function handleStream(req, res) {
   });
 }
 
-/** Detalhe de uma sessão do motor: a conversa, a demanda, o modo e a medição (src/banco.js). */
+/**
+ * Detalhe de uma sessão do motor: a conversa, a demanda com o estado e a entrega mais nova, a proposta de modo, o
+ * modo e a medição (src/banco.js).
+ */
 async function detalheDoMotor(id) {
   const sessao = banco?.sessao(id);
   if (!sessao) return {};
+  const demanda = banco.demanda(sessao.demandaId);
   return {
     conversa: await motor.conversa(id),
-    demanda: banco.demanda(sessao.demandaId),
+    demanda,
+    estado: motor.estadoDaSessao(id),
+    entrega: banco.ultimaEntrega(demanda.id),
+    entregas: banco.contarEntregas(demanda.id),
+    sessoesDaDemanda: banco.sessoesDaDemanda(demanda.id).length,
+    proposta: sessao.propostaModo ? { modo: sessao.propostaModo, motivo: sessao.propostaMotivo } : null,
     medicao: banco.medicao(id),
     motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina },
   };

@@ -3,11 +3,12 @@
 // `vigiar: true`: a vigia liga junto, sem um segundo toque. Todas pedem o token no cabeçalho;
 // mudar os Ajustes pede também que o pedido venha do próprio Mac. /chat/wait é a entrada do hook do chat:
 // só do próprio Mac e sem token, como /hook e /permission.
-// As sessões do motor (src/motor.js) recebem mensagem e Encerrar sem depender dos Ajustes de chat e de fechar.
+// As sessões do motor (src/motor.js) recebem mensagem e Encerrar sem depender dos Ajustes de chat e de fechar, e
+// também a troca de modo, Passar para Livre, a resposta à proposta e Concluir ou Continuar a demanda.
 import { projectOf, projectRoot } from './state.js';
 import { cleanMessage, wrapMessage } from './chat.js';
 import { FEATURE_KEYS, MAC_ID } from './config.js';
-import { novaDemanda, pedidoDeDemanda } from './demandas.js';
+import { novaDemanda, pedidoDeDemanda, pedidoDeLivre } from './demandas.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
 
 const MAX_API_BODY = 16 * 1024;
@@ -24,10 +25,12 @@ const MAX_ERROR = 300;
 const sendMotorError = (res, error) => {
   if (error.code === 'encerrada') return sendJson(res, 409, { success: false, error: 'a sessão foi encerrada antes de terminar de abrir' });
   if (error.code === 'nao-encontrada') return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
+  if (error.code === 'modo-invalido') return sendJson(res, 400, { success: false, error: error.message });
   return sendJson(res, 502, { success: false, error: String(error.message).slice(0, MAX_ERROR) });
 };
 
-const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove)$/;
+const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove|modo|livre|proposta)$/;
+const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar)$/;
 
 /**
  * Pastas vistas (tabela pasta_vista, da mais nova para a mais velha) → projetos casados pelo nome da pasta:
@@ -193,16 +196,78 @@ export function createActionRoutes(deps) {
     const demanda = novaDemanda(pedido);
     try {
       banco.criarDemanda(demanda);
-      const sessionId = await motor.abrir({ demanda, modelo: pedido.modelo, pedido: pedido.pedido, maquina });
+      const sessionId = await motor.abrir({ demanda, modelo: pedido.modelo, pedido: pedido.pedido, maquina, modo: pedido.modo });
       if (parentId) panel.adopt(sessionId, { parentId });
       if (pedido.vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
-      log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${pedido.modelo}, ${maquina})`);
+      log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${pedido.modo}, ${pedido.modelo}, ${maquina})`);
       return sendJson(res, 200, { success: true, data: { demandaId: demanda.id, sessionId, vigiar: pedido.vigiar } });
     } catch (error) {
       if (error.code !== 'encerrada') logError('nova demanda', error);
       return sendMotorError(res, error);
     }
   }
+
+  /** Trocar Investigação ↔ Análise na mesma sessão (o cartão da proposta ou o bloco Modo do detalhe). */
+  async function handleModo(req, res, id) {
+    const body = await readJson(req, res);
+    if (!body) return undefined;
+    try {
+      const status = await motor.trocarModo(id, body.modo);
+      log(`modo trocado pelo painel: ${id.slice(0, 8)} → ${body.modo}`);
+      return sendJson(res, 200, { success: true, data: { status } });
+    } catch (error) {
+      return sendMotorError(res, error);
+    }
+  }
+
+  /** Passar para Livre: abre a sessão Livre da demanda e só então encerra a de leitura. Devolve o id novo. */
+  async function handleLivre(req, res, id) {
+    const body = await readJson(req, res);
+    if (!body) return undefined;
+    let pedido;
+    try {
+      pedido = pedidoDeLivre(body);
+    } catch (error) {
+      return sendJson(res, 400, { success: false, error: error.message });
+    }
+    try {
+      const sessionId = await motor.passarParaLivre(id, pedido);
+      // A Livre herda a mãe no painel e a vigia da de leitura.
+      const pai = panel.parentOf(id);
+      if (pai) panel.adopt(sessionId, { parentId: pai });
+      if (vigia.isWatched(id)) vigia.watch(sessionId);
+      log(`passou para Livre pelo painel: ${id.slice(0, 8)} → ${sessionId.slice(0, 8)}`);
+      return sendJson(res, 200, { success: true, data: { sessionId } });
+    } catch (error) {
+      if (!['encerrada', 'nao-encontrada', 'modo-invalido'].includes(error.code)) logError('passar para Livre', error);
+      return sendMotorError(res, error);
+    }
+  }
+
+  /** "Agora não" na proposta de modo. Aceitar é a troca de modo ou o Passar para Livre. */
+  async function handleProposta(req, res, id) {
+    const body = await readJson(req, res);
+    if (!body) return undefined;
+    if (body.aceitar !== false) return sendJson(res, 400, { success: false, error: 'para aceitar, troque o modo ou passe para Livre' });
+    try {
+      motor.descartarProposta(id);
+    } catch (error) {
+      return sendMotorError(res, error);
+    }
+    return sendJson(res, 200, { success: true, data: { id } });
+  }
+
+  /** Concluir (encerra as sessões vivas) ou Continuar (a entrega fica respondida) a demanda. */
+  async function handleDemandaAcao(req, res, demandaId, action) {
+    req.resume();
+    if (!banco.demanda(demandaId)) return sendJson(res, 404, { success: false, error: 'demanda não encontrada' });
+    const changed = action === 'concluir' ? motor.concluir(demandaId) : motor.continuar(demandaId);
+    if (changed) log(`demanda ${action === 'concluir' ? 'concluída' : 'continuada'} pelo painel: ${demandaId.slice(0, 8)}`);
+    return sendJson(res, 200, { success: true, data: { changed } });
+  }
+
+  /** As ações de modo só valem para sessões do motor. */
+  const SO_DO_MOTOR = { modo: handleModo, livre: handleLivre, proposta: handleProposta };
 
   /** Interromper o turno de uma sessão do motor: ela segue viva. */
   async function handleInterrupt(req, res, id) {
@@ -260,7 +325,8 @@ export function createActionRoutes(deps) {
         return true;
       }
       const sessionRoute = pathname.match(SESSION_ACTION);
-      const isPost = req.method === 'POST' && (sessionRoute || pathname === '/api/demandas' || pathname === '/api/settings');
+      const demandaRoute = pathname.match(DEMANDA_ACTION);
+      const isPost = req.method === 'POST' && (sessionRoute || demandaRoute || pathname === '/api/demandas' || pathname === '/api/settings');
       const isProjects = req.method === 'GET' && pathname === '/api/projects';
       const isSettingsRead = req.method === 'GET' && pathname === '/api/settings';
       if (!isPost && !isProjects && !isSettingsRead) return false;
@@ -281,9 +347,14 @@ export function createActionRoutes(deps) {
       }
       if (pathname === '/api/settings') await handleSettings(req, res);
       else if (pathname === '/api/demandas') await handleDemanda(req, res);
+      else if (demandaRoute) await handleDemandaAcao(req, res, demandaRoute[1], demandaRoute[2]);
       else {
         const [, id, action] = sessionRoute;
-        if (action === 'message') await handleMessage(req, res, id);
+        if (SO_DO_MOTOR[action] && !motor.conhece(id)) {
+          req.resume();
+          sendJson(res, 409, { success: false, error: 'só sessões abertas pelo painel têm modo' });
+        } else if (SO_DO_MOTOR[action]) await SO_DO_MOTOR[action](req, res, id);
+        else if (action === 'message') await handleMessage(req, res, id);
         else if (action === 'interrupt') await handleInterrupt(req, res, id);
         else if (action === 'archive' || action === 'unarchive') await handleArchive(req, res, id, action === 'archive');
         else await handleStop(req, res, id, action);

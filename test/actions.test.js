@@ -50,9 +50,9 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
   const motor = {
     disponivel: () => !semClaude,
     conhece: (id) => doMotor.has(id),
-    abrir: async ({ demanda, modelo, pedido, maquina }) => {
+    abrir: async ({ demanda, modelo, pedido, maquina, modo }) => {
       if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
-      calls.push(['abrir', { pasta: demanda.pasta, titulo: demanda.titulo, modelo, pedido, maquina }]);
+      calls.push(['abrir', { pasta: demanda.pasta, titulo: demanda.titulo, modelo, pedido, maquina, modo }]);
       doMotor.add('nova-1');
       return 'nova-1';
     },
@@ -63,8 +63,22 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
     },
     interromper: async (id) => { calls.push(['interromper', id]); return { interrompida: true, naFila: 0 }; },
     encerrar: (id) => { calls.push(['encerrar', id]); return true; },
+    trocarModo: async (id, modo) => {
+      if (modo !== 'analise') throw Object.assign(new Error('a troca na mesma sessão é só entre Investigação e Análise'), { code: 'modo-invalido' });
+      calls.push(['trocarModo', id, modo]);
+      return 'queued';
+    },
+    passarParaLivre: async (id, pedido) => {
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
+      calls.push(['passarParaLivre', id, pedido]);
+      doMotor.add('livre-1');
+      return 'livre-1';
+    },
+    descartarProposta: (id) => calls.push(['descartarProposta', id]),
+    concluir: (id) => { calls.push(['concluir', id]); return true; },
+    continuar: (id) => { calls.push(['continuar', id]); return false; },
   };
-  const banco = { criarDemanda: (demanda) => demandas.push(demanda) };
+  const banco = { criarDemanda: (demanda) => demandas.push(demanda), demanda: (id) => (id === 'd1' ? { id } : null) };
   const discovery = { latest: () => agents, refresh: async () => agents };
   const vigia = createVigia({ file: join(mkdtempSync(join(tmpdir(), 'painel-acoes-vigia-')), 'vigia.json') });
   const errors = [];
@@ -220,7 +234,7 @@ test('Nova demanda: só em pasta de projeto conhecida e com modelo da lista; fil
     assert.equal(app.demandas[0].titulo, 'Filtro');
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'testes' })).status, 200);
     assert.equal((await app.post('/api/demandas', { titulo: 'X', parentId: 'remota', pedido: 'x' })).status, 404);
-    assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido]), [[PROJECT, 'haiku', 'investigue'], [PROJECT, 'opus', 'testes']]);
+    assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido, args.modo]), [[PROJECT, 'haiku', 'investigue', 'livre'], [PROJECT, 'opus', 'testes', 'livre']]);
     assert.equal(app.panel.parentOf('nova-1'), 's1');
   } finally {
     await app.close();
@@ -411,6 +425,67 @@ test('sem o claude, Nova demanda dá 502 e nada é criado', async () => {
     assert.match(demanda.body.error, /não achei o comando claude/);
     assert.deepEqual(app.demandas, []);
     assert.deepEqual(app.calls, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Nova demanda com modo: Investigação vai ao motor; modo fora da lista dá 400', async () => {
+  const app = await setup({ features: { launch: true } });
+  try {
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', modo: 'implementacao' })).status, 400);
+    assert.equal((await app.post('/api/demandas', { titulo: 'Boletos', pasta: PROJECT, pedido: 'ache', modo: 'investigacao' })).status, 200);
+    assert.equal(app.calls[0][1].modo, 'investigacao');
+  } finally {
+    await app.close();
+  }
+});
+
+test('troca de modo e proposta: só em sessão do motor; modo inválido dá 400; aceitar pela proposta dá 400', async () => {
+  const app = await setup();
+  try {
+    assert.equal((await app.post('/api/sessions/m1/modo', { modo: 'analise' })).body.data.status, 'queued');
+    assert.equal((await app.post('/api/sessions/m1/modo', { modo: 'livre' })).status, 400);
+    assert.equal((await app.post('/api/sessions/s1/modo', { modo: 'analise' })).status, 409);
+    assert.equal((await app.post('/api/sessions/m1/proposta', { aceitar: true })).status, 400);
+    assert.equal((await app.post('/api/sessions/m1/proposta', { aceitar: false })).status, 200);
+    assert.equal((await app.post('/api/sessions/m1/modo', { modo: 'analise' }, { Authorization: 'Bearer outro' })).status, 401);
+    assert.deepEqual(app.calls, [['trocarModo', 'm1', 'analise'], ['descartarProposta', 'm1']]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Passar para Livre: pedido validado; a nova herda a vigia; a falha volta com o motivo e a de leitura fica', async () => {
+  const app = await setup();
+  try {
+    app.vigia.watch('m1');
+    assert.equal((await app.post('/api/sessions/m1/livre', { pedido: ' ' })).status, 400);
+    const aberta = await app.post('/api/sessions/m1/livre', { pedido: 'Siga a entrega abaixo.', comEntrega: true });
+    assert.equal(aberta.status, 200);
+    assert.equal(aberta.body.data.sessionId, 'livre-1');
+    assert.deepEqual(app.calls, [['passarParaLivre', 'm1', { pedido: 'Siga a entrega abaixo.', comEntrega: true }]]);
+    assert.equal(app.vigia.isWatched('livre-1'), true);
+  } finally {
+    await app.close();
+  }
+  const falha = await setup({ falhaDoMotor: { message: 'o claude não abriu: x' } });
+  try {
+    const resposta = await falha.post('/api/sessions/m1/livre', { pedido: 'Siga.' });
+    assert.equal(resposta.status, 502);
+    assert.equal(resposta.body.error, 'o claude não abriu: x');
+  } finally {
+    await falha.close();
+  }
+});
+
+test('Concluir e Continuar a demanda: 404 sem a demanda; o resultado diz se mudou', async () => {
+  const app = await setup();
+  try {
+    assert.equal((await app.post('/api/demandas/zz/concluir')).status, 404);
+    assert.equal((await app.post('/api/demandas/d1/concluir')).body.data.changed, true);
+    assert.equal((await app.post('/api/demandas/d1/continuar')).body.data.changed, false);
+    assert.deepEqual(app.calls, [['concluir', 'd1'], ['continuar', 'd1']]);
   } finally {
     await app.close();
   }
