@@ -561,6 +561,8 @@ export function createMotor(deps) {
           throw Object.assign(new Error('demanda concluída'), { code: 'encerrada' });
         }
         encerrar(id);
+        // A entrega foi junto para a Livre: ela já é a resposta (spec 3.6).
+        if (entrega && banco.responderEntregaPorId(entrega.id, agora())) tocar(nova);
         return nova;
       } finally {
         passandoParaLivre.delete(id);

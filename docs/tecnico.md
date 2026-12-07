@@ -180,7 +180,7 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `GET /api/projects` | `{ projects: [{ path, name }], canLaunch }`: pastas de projeto vistas nas sessões. Ajuste `launch` |
 | `POST /api/demandas` | `{ titulo, pasta, modelo?, modo?, pedido, vigiar? }` ou `{ titulo, parentId, modelo?, modo?, pedido, vigiar? }`. Ajuste `launch`. Modelo `opus`, `sonnet` ou `haiku` (padrão `opus`); modo `livre`, `investigacao` ou `analise` (padrão `livre`). Cria a demanda e abre a sessão no modo pedido pelo motor. 200 `{ demandaId, sessionId, vigiar }`; 400 com o motivo; 409 se a sessão foi encerrada ao abrir; 502 se o `claude` não abriu, a conta não é do plano ou o motor está desligado |
 | `POST /api/sessions/:id/modo` | `{ modo }`: troca Investigação ↔ Análise na mesma sessão. 200 `{ status }`; 400 se não for de leitura para leitura; 409 nas sessões de fora |
-| `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada, e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
+| `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
 | `POST /api/sessions/:id/interrupt` | só sessão do motor: para o turno, a sessão segue viva. 200 `{ interrompida, naFila }`; 409 nas outras |
@@ -330,7 +330,8 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
 - **Instrução do modo:** vai como prefixo do primeiro pedido, entre `[Instrução do modo X]` e `[Fim da instrução]`,
   e na troca como "Modo agora: X." mais a instrução. A conversa separa o prefixo num item recolhível.
 - **Trocar, passar para Livre e concluir:** `trocarModo` grava o modo (a trava muda na hora) e manda a instrução
-  pelo `enviar`; `passarParaLivre` abre a sessão Livre (herda a mãe e a vigia) e só então encerra a de leitura; um segundo
+  pelo `enviar`; `passarParaLivre` abre a sessão Livre (herda a mãe e a vigia) e só então encerra a de leitura e, se a
+  entrega foi anexada, a marca como respondida; um segundo
   Passar para Livre da mesma sessão enquanto o primeiro corre dá 409 (`em-andamento`). `trocarModo` só grava o modo
   novo depois de a sessão estar viva: uma retomada que falha mantém o modo antigo. `concluir` grava
   `demanda.concluida_em`, responde a entrega mais nova e encerra cada sessão viva por conta própria. O estado da

@@ -137,6 +137,9 @@ export function createBanco({ arquivo }) {
     /** Marca a entrega mais nova como respondida (Concluir ou Continuar); true se mudou. */
     responderEntrega: (demandaId, quando) => db.prepare(`UPDATE entrega SET respondida_em = ?
       WHERE id = (SELECT MAX(id) FROM entrega WHERE demanda_id = ?) AND respondida_em IS NULL`).run(quando, demandaId).changes > 0,
+    /** Marca uma entrega pelo id (a anexada ao passar para Livre); true se mudou. */
+    responderEntregaPorId: (id, quando) => db.prepare('UPDATE entrega SET respondida_em = ? WHERE id = ? AND respondida_em IS NULL')
+      .run(quando, id).changes > 0,
     /** true se mudou (a demanda não estava concluída). */
     concluirDemanda: (id, quando) => db.prepare('UPDATE demanda SET concluida_em = ? WHERE id = ? AND concluida_em IS NULL').run(quando, id).changes > 0,
     /** Grava o acumulado do `result` e a diferença para o turno anterior; devolve a diferença (o turno). */

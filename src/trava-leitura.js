@@ -141,7 +141,11 @@ function opcoesPermitidas(argumentos, soltas, comValor, ehOpcao, { fimComDoisTra
 const opcaoDoRg = (arg) => arg.startsWith('-') && arg !== '-';
 const opcaoDoFind = (arg) => arg.startsWith('-') || ['!', '(', ')'].includes(arg);
 
-function decidirGit([, sub, ...resto]) {
+function decidirGit(palavras) {
+  // `-C <pasta>` uma vez só muda a pasta; o subcomando que vem depois segue as mesmas regras.
+  const [, opcao, pasta] = palavras;
+  const comPasta = opcao === '-C' && pasta && !pasta.startsWith('-');
+  const [sub, ...resto] = palavras.slice(comPasta ? 3 : 1);
   if (!sub || sub.startsWith('-')) return pergunta('git com opção antes do subcomando');
   if (GIT_LEITURA.has(sub)) {
     const grava = resto.find((arg) => GIT_GRAVA.test(arg));

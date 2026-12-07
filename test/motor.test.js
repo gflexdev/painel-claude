@@ -942,6 +942,27 @@ test('passar para Livre: sessão nova na mesma demanda, máquina e modelo, com o
   assert.equal(banco.sessao(id).encerradaEm, 1000);
   assert.equal(banco.sessao(id).propostaModo, null);
   assert.ok(store.eventos.some((e) => e.hook_event_name === 'SessionEnd' && e.session_id === id));
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, 1000, 'a entrega anexada fica respondida');
+});
+
+test('passar para Livre sem anexar a entrega a deixa sem resposta', async () => {
+  const { motor, banco } = montar();
+  const id = await abrirLeitura(motor);
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: '## Causa', criadaEm: 5 });
+  await motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false });
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, null);
+});
+
+test('passar para Livre responde só a entrega anexada, não uma que chegou durante a abertura', async () => {
+  const { motor, banco } = montar();
+  const id = await abrirLeitura(motor);
+  const anexada = banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: 'a', criadaEm: 5 });
+  const passando = motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: true });
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'plano', texto: 'b', criadaEm: 6 });
+  await passando;
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, null, 'a mais nova não foi anexada');
+  assert.equal(banco.contarEntregas('d1'), 2);
+  assert.notEqual(anexada, banco.ultimaEntrega('d1').id);
 });
 
 test('passar para Livre que falha deixa a de leitura aberta, com a proposta, e devolve o motivo', async () => {
@@ -949,7 +970,9 @@ test('passar para Livre que falha deixa a de leitura aberta, com a proposta, e d
   const { motor, banco } = montar({ conta: async () => { chamadas += 1; return chamadas === 1 ? PLANO : { apiKeySource: 'none', apiProvider: 'bedrock' }; } });
   const id = await abrirLeitura(motor);
   banco.proporModo(id, { modo: 'livre', motivo: 'precisa editar' });
-  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false }), /bedrock/);
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: 'x', criadaEm: 5 });
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: true }), /bedrock/);
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, null, 'a entrega só fica respondida se a Livre abrir');
   assert.equal(banco.sessao(id).encerradaEm, null);
   assert.equal(banco.sessao(id).propostaModo, 'livre');
   await assert.rejects(motor.passarParaLivre('sessao-2', { pedido: 'x' }), { code: 'nao-encontrada' });
