@@ -67,6 +67,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   let ultimo = 0;
   let espera = null;
   const pode = () => Boolean(features().launch);
+  // A primeira pintura pode sair antes do snapshot (sem as features): quando o pode muda, pinta de novo.
+  let pintadoCom = null;
 
   async function carregar() {
     espera = null;
@@ -214,7 +216,9 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     if (pode()) {
       const acoes = el('div', 'projeto-acoes');
       const esconder = botao(projeto.escondido ? 'Mostrar na lista' : 'Esconder', '', (e) => agir(e.currentTarget, rotaDoProjetoNaApi(projeto.nome), { escondido: !projeto.escondido }));
-      acoes.append(esconder, botao('Nova demanda', 'laranja', () => aoNova(projeto.nome)));
+      acoes.append(esconder);
+      // Escondido não está na escolha da Nova demanda: o botão abriria com outro projeto marcado.
+      if (!projeto.escondido) acoes.append(botao('Nova demanda', 'laranja', () => aoNova(projeto.nome)));
       cabeca.append(acoes);
     }
     return cabeca;
@@ -324,6 +328,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   }
 
   function pintar() {
+    pintadoCom = pode();
     raiz.dataset.pagina = nome ? 'projeto' : 'lista';
     if (falha) return pintarFalha();
     if (!dados) return raiz.replaceChildren(el('p', 'projetos-vazio', 'Carregando…'));
@@ -333,7 +338,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   return {
     /** Cada render (snapshot novo): pede os dados de novo, sem pressa. */
     desenhar() {
-      if (!dados && !falha) pintar();
+      if ((!dados && !falha) || (dados && !editando && pintadoCom !== pode())) pintar();
       pedir();
     },
     /** null abre a lista; um nome abre a página (e os registros dela). */
