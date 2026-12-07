@@ -85,9 +85,10 @@ O shell é o do usuário (zsh no Mac, bash na VPS); as regras valem para os dois
 
 - Primeira palavra com `=` (atribuição `A=b`, inclusive `GIT_*`, `LESSOPEN`): pergunta.
 - `cd <dir>` passa.
-- Comandos sem argumento perigoso: `ls cat head tail wc grep pwd echo printf which whoami uname stat du df jq cut tr diff cmp basename dirname realpath`.
+- Comandos sem argumento perigoso: `ls cat head tail wc grep pwd echo printf which whoami uname stat du df cut tr diff cmp basename dirname realpath`.
 - `rg`: só com estas opções além do padrão e de caminhos: `-i -s -S -w -v -n -N -l -c -o -F -x -U -L -u -uu -uuu --hidden --no-ignore --files --follow --json --multiline`, e com valor `-e -g --glob -t --type -T --type-not -A -B -C -m --max-count --max-depth`. Qualquer outra (`--pre`, `--hostname-bin`…): pergunta.
 - `find`: só com estes argumentos além de caminhos: `-name -iname -path -ipath -type -maxdepth -mindepth -mtime -mmin -newer -size -empty -print -print0 -prune -not ! -o -a -or -and ( ) -L -H`. Qualquer outro (`-exec`, `-execdir`, `-ok`, `-delete`, `-fprint*`, `-fls`…): pergunta.
+- `jq`: passa, salvo quando lê o ambiente (`env` ou `$ENV` num argumento): pergunta. Achado na revisão final do PR #87.
 - `git <sub>`: o subcomando tem de ser a **segunda** palavra, ou a quarta depois de um `-C <pasta>` (uma vez só; a pasta não pode começar por `-`). Qualquer outra opção antes do subcomando (`-c`, um segundo `-C`, `--git-dir`, `--exec-path`…) pergunta. **Decisão do dono (07/12, revisão do PR #87):** `git -C` muda só a pasta, e o subcomando segue as regras abaixo.
   - `log`, `show`, `diff`, `status`, `blame`, `rev-parse`, `ls-files`: passam se nenhum argumento for `--output`, `--output=…`, `-O…`, `--open-files-in-pager…` ou `--ext-diff`.
   - `branch`: só sem argumentos ou com `-a -r -v -vv --list --show-current --all --remotes`.

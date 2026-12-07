@@ -15,7 +15,7 @@ const LIVRES = new Set([
 
 /** Comandos que só leem, com qualquer argumento (redireção e expansão já foram barradas antes). */
 const LEITURA = new Set(['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'pwd', 'echo', 'printf', 'which', 'whoami', 'uname',
-  'stat', 'du', 'df', 'jq', 'cut', 'tr', 'diff', 'cmp', 'basename', 'dirname', 'realpath']);
+  'stat', 'du', 'df', 'cut', 'tr', 'diff', 'cmp', 'basename', 'dirname', 'realpath']);
 const RG_SOLTAS = new Set(['-i', '-s', '-S', '-w', '-v', '-n', '-N', '-l', '-c', '-o', '-F', '-x', '-U', '-L', '-u', '-uu',
   '-uuu', '--hidden', '--no-ignore', '--files', '--follow', '--json', '--multiline']);
 const RG_COM_VALOR = new Set(['-e', '-g', '--glob', '-t', '--type', '-T', '--type-not', '-A', '-B', '-C', '-m',
@@ -30,6 +30,8 @@ const GIT_BRANCH = new Set(['-a', '-r', '-v', '-vv', '--list', '--show-current',
 const GH_GRUPOS = new Set(['pr', 'issue', 'run', 'repo', 'release']);
 const GH_ACOES = new Set(['view', 'list', 'diff', 'checks', 'status']);
 const DB_ACOES = new Set(['query', 'ls', 'show', 'test']);
+/** O `env` e o `$ENV` do jq leem o ambiente do processo (do painel): isso pergunta. */
+const JQ_AMBIENTE = /\$ENV|\benv\b/;
 
 /** As únicas redireções aceitas: jogar fora a saída. */
 const DESCARTE = '/dev/null';
@@ -167,6 +169,7 @@ function decidirParte(palavras, profundidade) {
   if (primeira.includes('=')) return pergunta('variável antes do comando');
   if (primeira === 'cd') return palavras.length <= 2 ? passa() : pergunta('cd com mais de uma pasta');
   if (LEITURA.has(primeira)) return passa();
+  if (primeira === 'jq') return palavras.some((arg) => JQ_AMBIENTE.test(arg)) ? pergunta('jq lendo o ambiente (env)') : passa();
   if (primeira === 'rg') {
     const fora = opcoesPermitidas(palavras.slice(1), RG_SOLTAS, RG_COM_VALOR, opcaoDoRg, { fimComDoisTracos: true });
     return fora ? pergunta(`rg ${fora} não está na lista de leitura`) : passa();

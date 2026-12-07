@@ -456,8 +456,19 @@ test('troca de modo e proposta: só em sessão do motor; modo inválido dá 400;
   }
 });
 
-test('Passar para Livre: pedido validado; a nova herda a vigia; a falha volta com o motivo e a de leitura fica', async () => {
+test('Passar para Livre com o Abrir sessões desligado: 403, nada abre', async () => {
   const app = await setup();
+  try {
+    const resposta = await app.post('/api/sessions/m1/livre', { pedido: 'Siga.' });
+    assert.equal(resposta.status, 403);
+    assert.deepEqual(app.calls, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Passar para Livre: pedido validado; a nova herda a vigia; a falha volta com o motivo e a de leitura fica', async () => {
+  const app = await setup({ features: { launch: true } });
   try {
     app.vigia.watch('m1');
     assert.equal((await app.post('/api/sessions/m1/livre', { pedido: ' ' })).status, 400);
@@ -469,7 +480,7 @@ test('Passar para Livre: pedido validado; a nova herda a vigia; a falha volta co
   } finally {
     await app.close();
   }
-  const falha = await setup({ falhaDoMotor: { message: 'o claude não abriu: x' } });
+  const falha = await setup({ features: { launch: true }, falhaDoMotor: { message: 'o claude não abriu: x' } });
   try {
     const resposta = await falha.post('/api/sessions/m1/livre', { pedido: 'Siga.' });
     assert.equal(resposta.status, 502);

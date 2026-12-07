@@ -223,6 +223,8 @@ export function createActionRoutes(deps) {
 
   /** Passar para Livre: abre a sessão Livre da demanda e só então encerra a de leitura. Devolve o id novo. */
   async function handleLivre(req, res, id) {
+    // Abre uma sessão nova (com escrita): o mesmo Ajuste da Nova demanda.
+    if (!isOn('launch')) return forbidden(res);
     const body = await readJson(req, res);
     if (!body) return undefined;
     let pedido;

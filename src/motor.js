@@ -536,6 +536,7 @@ export function createMotor(deps) {
       try {
         // Primeiro o processo vivo: uma retomada que falha deixa o modo como estava.
         const viva = vivas.get(id) ?? await retomar(id);
+        sessaoAberta(id); // encerrada durante a retomada: não grava nem manda
         banco.mudarModo(id, modo);
         return mandar(id, viva, mensagemDeTroca(modo));
       } finally {
