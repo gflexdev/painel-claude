@@ -24,6 +24,7 @@ const MAX_ERROR = 300;
 /** Erro do motor para o navegador: Encerrar durante a abertura ou a retomada é do próprio dono, não falha do claude. */
 const sendMotorError = (res, error) => {
   if (error.code === 'encerrada') return sendJson(res, 409, { success: false, error: 'a sessão foi encerrada antes de terminar de abrir' });
+  if (error.code === 'em-andamento') return sendJson(res, 409, { success: false, error: error.message });
   if (error.code === 'nao-encontrada') return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
   if (error.code === 'modo-invalido') return sendJson(res, 400, { success: false, error: error.message });
   return sendJson(res, 502, { success: false, error: String(error.message).slice(0, MAX_ERROR) });
@@ -239,7 +240,7 @@ export function createActionRoutes(deps) {
       log(`passou para Livre pelo painel: ${id.slice(0, 8)} → ${sessionId.slice(0, 8)}`);
       return sendJson(res, 200, { success: true, data: { sessionId } });
     } catch (error) {
-      if (!['encerrada', 'nao-encontrada', 'modo-invalido'].includes(error.code)) logError('passar para Livre', error);
+      if (!['encerrada', 'em-andamento', 'nao-encontrada', 'modo-invalido'].includes(error.code)) logError('passar para Livre', error);
       return sendMotorError(res, error);
     }
   }
@@ -260,6 +261,7 @@ export function createActionRoutes(deps) {
   /** Concluir (encerra as sessões vivas) ou Continuar (a entrega fica respondida) a demanda. */
   async function handleDemandaAcao(req, res, demandaId, action) {
     req.resume();
+    if (!banco) return sendJson(res, 409, { success: false, error: 'o motor está desligado' });
     if (!banco.demanda(demandaId)) return sendJson(res, 404, { success: false, error: 'demanda não encontrada' });
     const changed = action === 'concluir' ? motor.concluir(demandaId) : motor.continuar(demandaId);
     if (changed) log(`demanda ${action === 'concluir' ? 'concluída' : 'continuada'} pelo painel: ${demandaId.slice(0, 8)}`);

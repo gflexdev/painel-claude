@@ -103,6 +103,7 @@ export function createMotor(deps) {
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
   const abrindo = new Map();
+  const passandoParaLivre = new Set();
   /** id → { itens, seq }: seq muda a cada item novo, para o detalhe saber que deve reler. */
   const conversas = new Map();
   /** id → título da Demanda: o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
@@ -204,7 +205,8 @@ export function createMotor(deps) {
 
   /** Só nas sessões de leitura: a trava (hooks) e o servidor `painel` (entregar, propor_modo). */
   const opcoesDeLeitura = (id) => ({
-    hooks: ganchosDaTrava({ modoDe: () => modoDe(id), aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
+    hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
+       aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
     mcpServers: { painel: servidorDoPainel(ferramentas, acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue) })) },
   });
 
@@ -527,8 +529,10 @@ export function createMotor(deps) {
       if (!ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
         throw modoInvalido('a troca na mesma sessão é só entre Investigação e Análise');
       }
+      // Primeiro o processo vivo: uma retomada que falha deixa o modo como estava.
+      const viva = vivas.get(id) ?? await retomar(id);
       banco.mudarModo(id, modo);
-      return enviar(id, mensagemDeTroca(modo));
+      return mandar(id, viva, mensagemDeTroca(modo));
     },
     /**
      * Leitura → Livre: abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com o pedido e, se pedida,
@@ -537,11 +541,17 @@ export function createMotor(deps) {
     async passarParaLivre(id, { pedido, comEntrega }) {
       const sessao = sessaoAberta(id);
       if (!ehLeitura(sessao.modo)) throw modoInvalido('a sessão já é Livre');
-      const demanda = banco.demanda(sessao.demandaId);
-      const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
-      const nova = await abrir({ demanda, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
-      encerrar(id);
-      return nova;
+      if (passandoParaLivre.has(id)) throw Object.assign(new Error('já está passando para Livre'), { code: 'em-andamento' });
+      passandoParaLivre.add(id);
+      try {
+        const demanda = banco.demanda(sessao.demandaId);
+        const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
+        const nova = await abrir({ demanda, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
+        encerrar(id);
+        return nova;
+      } finally {
+        passandoParaLivre.delete(id);
+      }
     },
     /** "Agora não": a proposta sai; nada é mandado à sessão. */
     descartarProposta(id) {
@@ -553,7 +563,13 @@ export function createMotor(deps) {
     concluir(demandaId) {
       if (!banco.concluirDemanda(demandaId, agora())) return false;
       banco.responderEntrega(demandaId, agora());
-      banco.sessoesDaDemanda(demandaId).filter((s) => !s.encerradaEm).forEach((s) => encerrar(s.id));
+      for (const s of banco.sessoesDaDemanda(demandaId).filter((x) => !x.encerradaEm)) {
+        try {
+          encerrar(s.id);
+        } catch (erro) {
+          onErro(`encerrar a sessão ${s.id.slice(0, 8)} ao concluir`, erro);
+        }
+      }
       return true;
     },
     /** Continuar (a faixa de concluir): a entrega mais nova fica respondida; a conversa segue aberta. */

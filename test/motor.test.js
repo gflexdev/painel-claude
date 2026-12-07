@@ -815,6 +815,14 @@ test('a trava recusa Edit e anota a linha na conversa; Bash fora da lista pergun
   assert.equal(perguntada.hookSpecificOutput.permissionDecision, 'ask');
 });
 
+test('a trava nega quando a linha da sessão some do banco (não vira Livre)', async () => {
+  const { motor, abertas, banco } = montar();
+  await abrirLeitura(motor);
+  banco.sessao = () => undefined;
+  const negada = await gancho(abertas[0])({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: '/u/a' } }, 't', sinal());
+  assert.equal(negada.hookSpecificOutput.permissionDecision, 'deny');
+});
+
 test('entregar pelo servidor do painel grava a entrega e vira uma linha na conversa; propor_modo também', async () => {
   const { motor, banco, ferramentas } = montar();
   const id = await abrirLeitura(motor);
@@ -865,6 +873,26 @@ test('trocar de modo numa sessão Desligada retoma no modo novo', async () => {
   assert.ok(abertas[1].options.hooks, 'a retomada de uma sessão de leitura leva a trava');
   assert.equal(abertas[1].recebidas[0], mensagemDeTroca('analise'));
   assert.equal(banco.sessao(id).modo, 'analise');
+});
+
+test('trocar de modo numa sessão Desligada cuja retomada falha mantém o modo antigo', async () => {
+  let chamadas = 0;
+  const { motor, abertas, banco } = montar({ conta: async () => { chamadas += 1; return chamadas === 1 ? PLANO : { apiKeySource: 'none', apiProvider: 'bedrock' }; } });
+  const id = await abrirLeitura(motor);
+  abertas[0].cair();
+  await assentar();
+  await assert.rejects(motor.trocarModo(id, 'analise'), /bedrock/);
+  assert.equal(banco.sessao(id).modo, 'investigacao');
+});
+
+test('passar para Livre duas vezes ao mesmo tempo abre uma só sessão; a segunda recebe em-andamento', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  const primeira = motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false });
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false }), { code: 'em-andamento' });
+  await primeira;
+  assert.equal(abertas.length, 2);
+  assert.equal(banco.sessoesDaDemanda('d1').length, 2);
 });
 
 test('passar para Livre: sessão nova na mesma demanda, máquina e modelo, com o pedido e a entrega; a de leitura encerra', async () => {
@@ -922,10 +950,21 @@ test('concluir encerra as sessões vivas e responde a entrega, uma vez; continua
   assert.equal(motor.estadoDaSessao(id).estado, 'concluida');
 });
 
+test('concluir encerra as outras sessões mesmo se encerrar uma delas falhar', async () => {
+  const { motor, abertas, banco } = montar();
+  const a = await abrirLeitura(motor);
+  const b = await abrirLeitura(motor);
+  abertas[0].close = () => { throw new Error('boom'); };
+  assert.equal(motor.concluir('d1'), true);
+  assert.equal(banco.sessao(b).encerradaEm, 1000);
+  assert.ok(a);
+});
+
 test('Livre não tem trava nem ferramentas do painel; o modo da sessão sai por motor.modo', async () => {
   const { motor, abertas } = montar();
   const id = await abrir(motor);
   assert.equal(abertas[0].options.hooks, undefined);
+  assert.equal(abertas[0].options.mcpServers, undefined);
   assert.equal(motor.modo(id), 'livre');
   assert.equal(motor.modo('outra'), undefined);
   assert.equal(instrucaoDoModo('livre'), '');

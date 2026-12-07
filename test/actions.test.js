@@ -22,7 +22,7 @@ const VISTAS = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaude = false, vistas = VISTAS } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, vistas = VISTAS } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -89,7 +89,7 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
     control,
     discovery,
     motor,
-    banco,
+    banco: semBanco ? null : banco,
     pastasVistas: () => vistas,
     maquinas: () => ['mac', 'vps-dev'],
     features: { get: () => current, set: (next) => { current = normalizeFeatures(next); chat.setEnabled(current.chat); return current; } },
@@ -476,6 +476,16 @@ test('Passar para Livre: pedido validado; a nova herda a vigia; a falha volta co
     assert.equal(resposta.body.error, 'o claude não abriu: x');
   } finally {
     await falha.close();
+  }
+});
+
+test('Concluir e Continuar com o motor desligado (sem banco): 409, não erro', async () => {
+  const app = await setup({ semBanco: true });
+  try {
+    assert.equal((await app.post('/api/demandas/d1/concluir')).status, 409);
+    assert.equal((await app.post('/api/demandas/d1/continuar')).status, 409);
+  } finally {
+    await app.close();
   }
 });
 
