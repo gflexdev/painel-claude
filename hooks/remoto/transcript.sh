@@ -1,6 +1,8 @@
 #!/bin/sh
 # Manda ao painel o fim do transcript de uma sessão desta máquina (o Mac não lê o disco daqui).
 # Chamado em segundo plano por evento.sh com: <session_id> <transcript_path>. Só lê sob ~/.claude/projects.
+# Sessão aberta pelo motor do painel (pelo ssh): ele já manda os eventos e os pedidos dela; aqui sai na hora.
+[ -n "$PAINEL_MOTOR" ] && exit 0
 SID="$1"
 CAMINHO="$2"
 CONF="${PAINEL_REMOTO_DIR:-$HOME/.config/painel-claude}"

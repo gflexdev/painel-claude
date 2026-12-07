@@ -2,6 +2,8 @@
 # Hook do Claude Code numa máquina remota (ex.: vps-dev): repassa o evento ao painel no Mac pelo Túnel da Cloudflare.
 # Nunca falha nem segura o Claude: grava o evento numa fila local e sai na hora; o enviar-fila.sh manda em segundo
 # plano, na ordem (pelo Túnel, cada envio leva ~0,7 s). Saída sempre 0.
+# Sessão aberta pelo motor do painel (pelo ssh): ele já manda os eventos e os pedidos dela; aqui sai na hora.
+[ -n "$PAINEL_MOTOR" ] && exit 0
 CONF="${PAINEL_REMOTO_DIR:-$HOME/.config/painel-claude}"
 URL=$(sed -n 's/^PAINEL_URL=//p' "$CONF/remoto.conf" 2>/dev/null)
 [ -n "$URL" ] && [ -r "$CONF/remoto.header" ] || { cat >/dev/null; exit 0; }
