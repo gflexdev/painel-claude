@@ -64,7 +64,7 @@ MODOS = {
 
 - **Recusa**: `Write`, `Edit`, `NotebookEdit`, `EnterWorktree`. Motivo: "modo ‹nome›: só leitura".
 - **Recusa também**: `Agent` (ou `Task`) com `isolation` (`worktree` cria um worktree; `remote` roda na nuvem, onde o hook não alcança).
-- **Passa**: `Read`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `TodoWrite`, `Agent` (e o nome antigo `Task`) sem `isolation`, `AskUserQuestion`, `Skill`, `ToolSearch`, `mcp__painel__entregar`, `mcp__painel__propor_modo` (nomes exatos).
+- **Passa**: `Read`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `TodoWrite`, `Agent` (e o nome antigo `Task`) sem `isolation`, `AskUserQuestion`, `Skill`, `ToolSearch`, `SubagentHandback` (a devolução do resultado do subagente; decisão do dono em 07/12, depois da Task 1), `mcp__painel__entregar`, `mcp__painel__propor_modo` (nomes exatos).
 - **Bash**: as regras abaixo, sobre `toolInput.command`.
 - **Qualquer outra** (MCP de outro servidor, ferramenta desconhecida): pergunta.
 
@@ -217,7 +217,7 @@ Conferido na Task 1 do plano, nas duas máquinas, com o `permissionMode` `auto` 
 - O `PreSkillShellCommand` chega ao callback do host com o comando da skill (`echo skill-prova-rodou`), e o `deny` impede o comando (só no Mac).
 - O shell do Bash é o zsh nas duas máquinas (`/bin/zsh` no Mac, `/usr/bin/zsh` na vps-dev).
 - O hook vale dentro do subagente: o `ls` do `Agent` chega com `agent_id` e é negado (nas duas, numa sessão à parte, porque o haiku se recusou a delegar um comando já negado no mesmo turno).
-- **Não previsto:** ao terminar, o subagente chama a ferramenta `SubagentHandback` (no `BUILTIN_TOOL_NAMES` do SDK 0.3.337), que passa pelo `PreToolUse` com o `agent_id` do subagente. Pela regra "qualquer outra: pergunta", todo subagente terminaria num cartão.
+- **Não previsto:** ao terminar, o subagente chama a ferramenta `SubagentHandback` (no `BUILTIN_TOOL_NAMES` do SDK 0.3.337), que passa pelo `PreToolUse` com o `agent_id` do subagente. Pela regra "qualquer outra: pergunta", todo subagente terminaria num cartão. **Decisão do dono (07/12):** `SubagentHandback` passa (entrou na lista da 3.3).
 
 ## Revisão
 
