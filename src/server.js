@@ -11,7 +11,8 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createActionRoutes } from './actions.js';
+import { createActionRoutes, pastaVistaDe } from './actions.js';
+import { maquinasDaEscolha } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
 import { toView } from './state.js';
@@ -135,6 +136,11 @@ const vigia = createVigia({
 const PESADOS = lerPesados(join(PUBLIC_DIR, 'pesados'));
 const ASSET_VERSION = assetVersion(PUBLIC_DIR, PESADOS);
 const pesadosRoutes = createPesadosRoutes({ pesados: PESADOS });
+/**
+ * Pastas de projeto vistas (src/actions.js, pastaVistaDe). O store relata as sessões carregadas num microtask,
+ * antes de o banco existir (durante o await do ligarMotor): até lá não guarda; depois semeia com store.all().
+ */
+let guardarPasta = () => {};
 const store = createStore({
   stateFile: STATE_FILE,
   eventsLog: EVENTS_LOG,
@@ -143,7 +149,10 @@ const store = createStore({
   decorate,
   version: ASSET_VERSION,
   extras: () => ({ usage: usage.view(), features }),
-  onSessionChange: (before, after, event) => vigia.observe(before, after, event),
+  onSessionChange: (before, after, event) => {
+    vigia.observe(before, after, event);
+    guardarPasta(before, after);
+  },
 });
 const usage = createUsage({ file: USAGE_FILE, onChange: () => store.notify(), onError: logError });
 const appLinks = createAppLinks({ onChange: () => store.notify(), onError: logError });
@@ -194,6 +203,14 @@ const { banco, motor } = await ligarMotor({
   pastaLocal: DATA_DIR,
   onErro: logError,
 });
+if (banco) {
+  // Um erro do verPasta cai no try/catch do report do store, que o leva ao log.
+  guardarPasta = (antes, depois) => {
+    const vista = pastaVistaDe(antes, depois, Date.now());
+    if (vista) banco.verPasta(vista);
+  };
+  store.all().forEach((sessao) => guardarPasta(undefined, sessao));
+}
 const remoteGate = createRemoteGate(config.remotes);
 const remoteRoutes = createRemoteRoutes({
   gate: remoteGate,
@@ -262,6 +279,8 @@ const actions = createActionRoutes({
   discovery,
   motor,
   banco,
+  pastasVistas: () => banco?.pastasVistas() ?? [],
+  maquinas: () => maquinasDaEscolha(carga.maquinas).map((m) => m.id),
   features: {
     get: () => features,
     set(next) {

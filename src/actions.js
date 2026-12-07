@@ -6,7 +6,7 @@
 // As sessões do motor (src/motor.js) recebem mensagem e Encerrar sem depender dos Ajustes de chat e de fechar.
 import { projectOf, projectRoot } from './state.js';
 import { cleanMessage, wrapMessage } from './chat.js';
-import { FEATURE_KEYS } from './config.js';
+import { FEATURE_KEYS, MAC_ID } from './config.js';
 import { novaDemanda, pedidoDeDemanda } from './demandas.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
 
@@ -29,14 +29,25 @@ const sendMotorError = (res, error) => {
 
 const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove)$/;
 
-/** Pastas de projeto das sessões deste Mac: só nelas o painel abre uma sessão nova. */
-export function knownProjects(sessions) {
-  const roots = new Map();
-  sessions.filter((s) => !s.machine && s.cwd).forEach((s) => {
-    const path = projectRoot(s.cwd);
-    if (path && !roots.has(path)) roots.set(path, { path, name: projectOf(s.cwd) || path });
+/**
+ * Pastas vistas (tabela pasta_vista, da mais nova para a mais velha) → projetos casados pelo nome da pasta:
+ * [{ nome, pastas: { mac: '/u/dev/loja', 'vps-dev': '/home/dev/projects/loja' } }]. Vale a pasta vista por último
+ * em cada máquina; máquina fora de `maquinas` (saiu dos Ajustes) não entra.
+ */
+export function knownProjects(linhas, maquinas) {
+  const projetos = new Map();
+  linhas.filter((linha) => maquinas.includes(linha.maquina)).forEach(({ maquina, caminho, nome }) => {
+    const pastas = projetos.get(nome) ?? {};
+    if (!pastas[maquina]) projetos.set(nome, { ...pastas, [maquina]: caminho });
   });
-  return [...roots.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...projetos].map(([nome, pastas]) => ({ nome, pastas })).sort((a, b) => a.nome.localeCompare(b.nome));
+}
+
+/** Sessão que ganhou pasta agora (nova, ou o cwd mudou) → a raiz do projeto naquela máquina; senão null. */
+export function pastaVistaDe(antes, depois, agora) {
+  if (!depois?.cwd || antes?.cwd === depois.cwd) return null;
+  const caminho = projectRoot(depois.cwd);
+  return caminho ? { maquina: depois.machine ?? MAC_ID, caminho, nome: projectOf(caminho), vistaEm: agora } : null;
 }
 
 async function readJson(req, res) {
@@ -55,13 +66,15 @@ const wantsWatch = (body) => body.vigiar === true;
 
 /**
  * @param {object} deps store, chat, panel, control, discovery, motor (src/motor.js), banco (src/banco.js),
+ *   pastasVistas() (as linhas de pasta_vista), maquinas() (os ids da escolha, src/escolha-maquina.js),
  *   features ({ get, set }), vigia ({ watch, isWatched }), isLoopback(req), isHookCaller(req) (loopback e sem
  *   cabeçalho de navegador), hasToken(req, url, opts), logError(context, error) e log(line)
  */
 export function createActionRoutes(deps) {
-  const { store, chat, panel, control, discovery, motor, banco, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
+  const { store, chat, panel, control, discovery, motor, banco, pastasVistas, maquinas, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
+  const projetos = () => knownProjects(pastasVistas(), maquinas());
 
   /** Id curto de uma sessão de segundo plano: aberta pelo painel ou listada como "background" pelo `claude agents`. */
   const jobOf = (id) => panel.jobOf(id)
@@ -149,18 +162,27 @@ export function createActionRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { status, watched: vigia.isWatched(id) } });
   }
 
-  /** Nova demanda: cria a demanda (modo Livre) e abre a sessão pelo motor. A vigia liga na hora: o id já existe. */
+  /**
+   * Nova demanda: cria a demanda (modo Livre) e abre a sessão pelo motor, na máquina pedida (sem `maquina`, o Mac).
+   * A pasta tem de ser uma das vistas naquela máquina. A filha abre na máquina e na pasta da mãe.
+   * A vigia liga na hora: o id já existe.
+   */
   async function handleDemanda(req, res) {
     if (!isOn('launch')) return forbidden(res);
     const body = await readJson(req, res);
     if (!body) return undefined;
     const parentId = typeof body.parentId === 'string' && SESSION_ID.test(body.parentId) ? body.parentId : null;
     const parent = parentId ? store.get(parentId) : null;
-    if (body.parentId && (!parent || parent.machine)) return sendJson(res, 404, { success: false, error: 'sessão mãe não encontrada' });
+    // Mãe de outra máquina vinda pelos hooks o painel só olha; a do motor numa VPS pode ter filha.
+    if (body.parentId && (!parent || (parent.machine && !parent.motor))) return sendJson(res, 404, { success: false, error: 'sessão mãe não encontrada' });
+    const maquina = parent ? (parent.machine ?? MAC_ID) : (body.maquina ?? MAC_ID);
+    // includes recusa também o que não for texto.
+    if (!maquinas().includes(maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma máquina da lista' });
     let pedido;
     try {
       const pasta = parent ? projectRoot(parent.cwd) : body.pasta;
-      pedido = pedidoDeDemanda({ ...body, pasta }, knownProjects(store.all()).map((project) => project.path));
+      const pastas = pastasVistas().filter((linha) => linha.maquina === maquina).map((linha) => linha.caminho);
+      pedido = pedidoDeDemanda({ ...body, pasta }, pastas);
     } catch (error) {
       return sendJson(res, 400, { success: false, error: error.message });
     }
@@ -170,10 +192,10 @@ export function createActionRoutes(deps) {
     const demanda = novaDemanda(pedido);
     try {
       banco.criarDemanda(demanda);
-      const sessionId = await motor.abrir({ demanda, modelo: pedido.modelo, pedido: pedido.pedido });
+      const sessionId = await motor.abrir({ demanda, modelo: pedido.modelo, pedido: pedido.pedido, maquina });
       if (parentId) panel.adopt(sessionId, { parentId });
       if (pedido.vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
-      log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${pedido.modelo})`);
+      log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${pedido.modelo}, ${maquina})`);
       return sendJson(res, 200, { success: true, data: { demandaId: demanda.id, sessionId, vigiar: pedido.vigiar } });
     } catch (error) {
       if (error.code !== 'encerrada') logError('nova demanda', error);
@@ -253,7 +275,7 @@ export function createActionRoutes(deps) {
       }
       if (isProjects) {
         if (!isOn('launch')) forbidden(res);
-        else sendJson(res, 200, { success: true, data: { projects: knownProjects(store.all()), canLaunch: motor.disponivel() } });
+        else sendJson(res, 200, { success: true, data: { projects: projetos(), canLaunch: motor.disponivel() } });
         return true;
       }
       if (pathname === '/api/settings') await handleSettings(req, res);

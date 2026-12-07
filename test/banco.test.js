@@ -87,3 +87,15 @@ test('a soma dos custos dos turnos não carrega ruído de ponto flutuante', () =
   assert.equal(total.custo, 0.3);
   assert.equal(modelos[0].custo, 0.3);
 });
+
+test('pastas vistas: uma linha por máquina e caminho, a vista mais nova primeiro (uma vista velha não volta a data)', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.verPasta({ maquina: 'mac', caminho: '/u/dev/loja', nome: 'loja', vistaEm: 10 });
+  banco.verPasta({ maquina: 'vps-dev', caminho: '/home/dev/projects/loja', nome: 'loja', vistaEm: 20 });
+  banco.verPasta({ maquina: 'mac', caminho: '/u/dev/loja', nome: 'loja', vistaEm: 30 });
+  banco.verPasta({ maquina: 'mac', caminho: '/u/dev/loja', nome: 'loja', vistaEm: 5 });
+  assert.deepEqual(banco.pastasVistas(), [
+    { maquina: 'mac', caminho: '/u/dev/loja', nome: 'loja', vistaEm: 30 },
+    { maquina: 'vps-dev', caminho: '/home/dev/projects/loja', nome: 'loja', vistaEm: 20 },
+  ]);
+});
