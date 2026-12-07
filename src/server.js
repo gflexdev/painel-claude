@@ -70,7 +70,8 @@ const logError = (context, error) => process.stderr.write(`[painel] ${context}: 
 
 /** Sessão aberta por outra (no app do Claude, ou pelo "+ sessão filha" do painel): leva a mãe e a profundidade. */
 const withParent = (session) => {
-  if (session.machine) return session;
+  // Sessão de fora de outra máquina: o painel só olha. A do motor numa VPS tem mãe e arquivar como as do Mac.
+  if (session.machine && !session.motor) return session;
   const link = appLinks.linkOf(session.id);
   if (link && link.parentId !== session.id) return { ...session, parentId: link.parentId, depth: link.depth };
   const parentId = panel.parentOf(session.id);
@@ -83,7 +84,8 @@ const withParent = (session) => {
  * fechar e apagar) e chat ('ready' | 'busy', com o ajuste de mensagens ligado).
  */
 const withPanelFlags = (session) => {
-  if (session.machine) return session;
+  // Sessão de fora de outra máquina: o painel só olha. A do motor numa VPS tem mãe e arquivar como as do Mac.
+  if (session.machine && !session.motor) return session;
   const chatState = chat.stateOf(session.id);
   const flags = {
     ...(appLinks.isScheduled(session.id) && { scheduled: true }),
@@ -172,15 +174,33 @@ const discovery = createDiscovery({
 });
 const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange: () => store.notify() });
 /**
+ * Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Sobe antes do motor: o runner
+ * também lê o transcript e encerra o claude que sobrou das sessões do motor nas VPSs.
+ */
+const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
+const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
+/**
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
  */
-const { banco, motor } = await ligarMotor({ arquivo: join(DATA_DIR, 'painel.db'), claudePath: claudeBin, permissions, store, transcriptOf, onErro: logError });
+const { banco, motor } = await ligarMotor({
+  arquivo: join(DATA_DIR, 'painel.db'),
+  claudePath: claudeBin,
+  permissions,
+  store,
+  transcriptOf,
+  maquinas: carga.maquinas,
+  run: cargaRun,
+  // O cwd do query das sessões de VPS: uma pasta do Mac (a de lá vai no comando do ssh).
+  pastaLocal: DATA_DIR,
+  onErro: logError,
+});
 const remoteGate = createRemoteGate(config.remotes);
 const remoteRoutes = createRemoteRoutes({
   gate: remoteGate,
   store,
   permissions,
+  motor,
   // Pelo Túnel, o JWT do Access (a Chave de aparelho da máquina) já foi conferido: vale o token da máquina.
   isTunnel: (req) => Boolean(tunnel?.entry.isTunnel(req)),
   log: (line) => process.stderr.write(`[painel] ${new Date().toISOString()} ${line}\n`),
@@ -233,8 +253,6 @@ const pairingRoutes = createPairingRoutes({
 });
 
 /** Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Agir pede o ajuste "machines". */
-const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
-const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
 const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
 
 const actions = createActionRoutes({

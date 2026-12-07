@@ -66,13 +66,15 @@ test('ações pela Situação: encerrada não se vigia; plano se aprova; pergunt
   assert.equal(acoesDaSessao(edicao, {})[0].rotulo, 'Permitir Edit');
 });
 
-test('ações pelas chaves dos Ajustes: Nova demanda filha só com "abrir sessões", numa Sessão viva deste Mac', () => {
+test('ações pelas chaves dos Ajustes: Nova demanda filha só com "abrir sessões", numa Sessão viva deste Mac ou do motor', () => {
   const viva = sessao('m', { status: 'working' });
   assert.deepEqual(rotulos(acoesDaSessao(viva, {})), ['Vigiar', 'Arquivar no painel']);
   assert.deepEqual(rotulos(acoesDaSessao(viva, { launch: false })), ['Vigiar', 'Arquivar no painel']);
   assert.deepEqual(resumo(acoesDaSessao(viva, { launch: true })).at(-1), ['Nova demanda filha', { tipo: 'nova', paiId: 'm' }]);
   assert.ok(!rotulos(acoesDaSessao({ ...viva, machine: 'vps' }, { launch: true })).includes('Nova demanda filha'));
   assert.ok(!rotulos(acoesDaSessao({ ...viva, status: 'ended' }, { launch: true })).includes('Nova demanda filha'));
+  const doMotorNaVps = { ...viva, machine: 'vps-dev', motor: true };
+  assert.deepEqual(resumo(acoesDaSessao(doMotorNaVps, { launch: true })).at(-1), ['Nova demanda filha', { tipo: 'nova', paiId: 'm' }]);
 });
 
 /** Grupos como o dono lê: título e os textos dos itens. */

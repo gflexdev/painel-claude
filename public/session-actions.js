@@ -194,7 +194,8 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       // `watched` e `archived` só vêm quando verdadeiros: sem eles, a sessão não é vigiada nem arquivada.
       current = { ...current, ...data, watched: data.watched === true, archived: data.archived === true };
       const flags = features() ?? {};
-      const local = !current.machine;
+      // A sessão de fora de outra máquina o painel só olha; a do motor ele conduz em qualquer máquina.
+      const local = !current.machine || current.motor === true;
       const alive = current.status !== 'ended';
       watch.hidden = !alive;
       // Quadro Web-Detalhe: "◉ Vigiada" apertado; tocar de novo para de vigiar.

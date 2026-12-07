@@ -90,8 +90,8 @@ export function acoesDaSessao(sessao, features = {}) {
         ? { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'unarchive'), feito: textoFeito('unarchive', sessao) }
         : { tipo: 'post', caminho: rotaDaSessao(sessao.id, 'archive'), feito: textoFeito('archive', sessao) },
     },
-    // Como o "+ Demanda filha" do detalhe: chave "abrir sessões", Sessão viva e deste Mac.
-    features.launch === true && viva && !sessao.machine && {
+    // Como o "+ Demanda filha" do detalhe: chave "abrir sessões", Sessão viva, deste Mac ou do motor (em qualquer máquina).
+    features.launch === true && viva && (!sessao.machine || sessao.motor) && {
       id: 'filha', rotulo: 'Nova demanda filha', icone: '+', acao: { tipo: 'nova', paiId: sessao.id },
     },
   ].filter(Boolean);
