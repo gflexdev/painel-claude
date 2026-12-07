@@ -245,6 +245,9 @@ test('permissão em fatias: a VPS parou de perguntar (respondeu no diálogo de l
 test('sessão do motor na VPS: /remote/hook, /remote/permission/start e /remote/transcript não contam de novo', async (t) => {
   const remote = await startRemote({ motor: { conhece: (id) => id === 'vps-s1' } });
   t.after(remote.close);
+  // O token vem antes: sem ele, nem a sessão do motor recebe o "ignorado".
+  assert.equal((await remote.post('/remote/hook', event('UserPromptSubmit'), bearer('errado'.repeat(6)))).status, 401);
+  assert.equal((await remote.post('/remote/hook', event('UserPromptSubmit'), {})).status, 401);
   const hook = await remote.post('/remote/hook', event('UserPromptSubmit', { prompt: 'oi' }));
   assert.equal(hook.status, 200);
   assert.deepEqual((await hook.json()).data, { ignorado: true });

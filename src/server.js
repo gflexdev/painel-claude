@@ -84,8 +84,7 @@ const withParent = (session) => {
  * fechar e apagar) e chat ('ready' | 'busy', com o ajuste de mensagens ligado).
  */
 const withPanelFlags = (session) => {
-  // Sessão de fora de outra máquina: o painel só olha. A do motor numa VPS tem mãe e arquivar como as do Mac.
-  if (session.machine && !session.motor) return session;
+  if (session.machine && !session.motor) return session; // como em withParent
   const chatState = chat.stateOf(session.id);
   const flags = {
     ...(appLinks.isScheduled(session.id) && { scheduled: true }),
@@ -252,7 +251,7 @@ const pairingRoutes = createPairingRoutes({
   log,
 });
 
-/** Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Agir pede o ajuste "machines". */
+/** Rotas da Carga das Máquinas: agir pede o ajuste "machines". */
 const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
 
 const actions = createActionRoutes({
