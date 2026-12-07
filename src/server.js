@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, saveFeatures, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
+import { loadConfig, saveEscolha, saveFeatures, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
 import { createUsage } from './usage.js';
 import { createAppLinks } from './app-links.js';
 import { createAppUsage } from './app-usage.js';
@@ -11,7 +11,9 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createActionRoutes, pastaVistaDe } from './actions.js';
+import { createActionRoutes, knownProjects, pastaVistaDe } from './actions.js';
+import { createEscolhaRoutes } from './escolha-rotas.js';
+import { createTesteDeRede } from './redes.js';
 import { maquinasDaEscolha } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
@@ -275,6 +277,29 @@ const pairingRoutes = createPairingRoutes({
 
 /** Rotas da Carga das Máquinas: agir pede o ajuste "machines". */
 const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
+/** Máquinas da escolha (src/escolha-maquina.js): a lista da Carga é fixa até o painel reiniciar. */
+const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
+/** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */
+let ajustesDaEscolha = config.escolha;
+const redes = createTesteDeRede({ maquinas: maquinasEscolha, run: cargaRun, testes: () => ajustesDaEscolha.testesDeRede, onErro: logError });
+const escolhaRoutes = createEscolhaRoutes({
+  projetos: () => knownProjects(banco?.pastasVistas() ?? [], maquinasEscolha.map((m) => m.id)),
+  maquinas: () => maquinasEscolha,
+  sessoes: () => store.all(),
+  niveis: () => Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
+  redes,
+  ajustes: {
+    get: () => ajustesDaEscolha,
+    set(corpo) {
+      ajustesDaEscolha = saveEscolha({ ...ajustesDaEscolha, ...corpo });
+      return ajustesDaEscolha;
+    },
+  },
+  isOn: (chave) => features[chave] === true,
+  isLoopback,
+  hasToken: hasDisplayToken,
+  log,
+});
 
 const actions = createActionRoutes({
   store,
@@ -285,7 +310,7 @@ const actions = createActionRoutes({
   motor,
   banco,
   pastasVistas: () => banco?.pastasVistas() ?? [],
-  maquinas: () => maquinasDaEscolha(carga.maquinas).map((m) => m.id),
+  maquinas: () => maquinasEscolha.map((m) => m.id),
   features: {
     get: () => features,
     set(next) {
@@ -461,6 +486,7 @@ async function route(req, res) {
   if (vigiaRoutes.handle(req, res, url)) return undefined;
   if (await pushRoutes.handle(req, res, url)) return undefined;
   if (await pairingRoutes.handle(req, res, url)) return undefined;
+  if (await escolhaRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -498,8 +524,11 @@ const refreshApp = () => Promise.all([appLinks.refresh(), appUsage.refresh()]);
 refreshApp();
 setInterval(refreshApp, APP_REFRESH_MS).unref();
 usageProbe.start();
-// PAINEL_CARGA=0 desliga a leitura das Máquinas, útil em testes.
-if (process.env.PAINEL_CARGA !== '0') carga.start();
+// PAINEL_CARGA=0 desliga a leitura das Máquinas e o teste de rede, útil em testes.
+if (process.env.PAINEL_CARGA !== '0') {
+  carga.start();
+  redes.start();
+}
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.

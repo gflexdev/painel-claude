@@ -1,0 +1,98 @@
+// test/escolha-rotas.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { PADROES_DE_PARTIDA, normalizeEscolha } from '../src/config.js';
+import { createEscolhaRoutes } from '../src/escolha-rotas.js';
+import { sendJson } from '../src/http.js';
+
+const TOKEN = 'token-de-teste';
+const PROJETO = Object.freeze({ nome: 'oabrj-convenios', pastas: { mac: '/u/oabrj-convenios', 'vps-dev': '/home/dev/projects/oabrj-convenios' } });
+
+async function montar({ launch = true, loopback = true } = {}) {
+  let ajustes = normalizeEscolha({});
+  const rodadas = [];
+  const routes = createEscolhaRoutes({
+    projetos: () => [PROJETO],
+    maquinas: () => [{ id: 'mac', nome: 'Mac', tipo: 'mac' }, { id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', ssh: 'vps-dev' }],
+    // O Mac no limite (4 de 4).
+    sessoes: () => [{ status: 'working' }, { status: 'idle' }, { status: 'idle' }, { status: 'waiting' }],
+    niveis: () => ({ mac: { nivel: 'normal', puxou: 'cpu' }, 'vps-dev': { nivel: 'normal', puxou: 'cpu' } }),
+    redes: { estado: () => 'alcanca', view: () => ({ testadoEm: 5, redes: {} }), rodada: async () => { rodadas.push(1); } },
+    ajustes: { get: () => ajustes, set: (corpo) => { ajustes = normalizeEscolha({ ...ajustes, ...corpo }); return ajustes; } },
+    isOn: (chave) => chave === 'launch' && launch,
+    isLoopback: () => loopback,
+    hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
+  });
+  const server = createServer((req, res) => {
+    routes.handle(req, res, new URL(req.url, 'http://x')).then((tratou) => { if (!tratou) sendJson(res, 404, { success: false }); });
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const pedir = async (caminho, { method = 'GET', body, token = TOKEN } = {}) => {
+    const resposta = await fetch(base + caminho, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+    return { status: resposta.status, body: await resposta.json().catch(() => null) };
+  };
+  const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
+  return { pedir, rodadas, close };
+}
+
+test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac no limite manda para a vps-dev', async () => {
+  const app = await montar();
+  try {
+    assert.equal((await app.pedir('/api/escolha?projeto=oabrj-convenios', { token: 'errado' })).status, 401);
+    assert.equal((await app.pedir('/api/escolha?projeto=nao-existe')).status, 404);
+    const { status, body } = await app.pedir('/api/escolha?projeto=oabrj-convenios');
+    assert.equal(status, 200);
+    assert.equal(body.data.sugerida, 'vps-dev');
+    assert.deepEqual(body.data.rede, { rede: 'oab-vpn', padrao: 'oabrj' });
+    assert.equal(body.data.maquinas.find((m) => m.id === 'mac').motivo, '4 de 4 sessões');
+  } finally {
+    await app.close();
+  }
+  const desligada = await montar({ launch: false });
+  try {
+    assert.equal((await desligada.pedir('/api/escolha?projeto=oabrj-convenios')).status, 403);
+  } finally {
+    await desligada.close();
+  }
+});
+
+test('GET /api/ajustes/escolha: as três chaves, as máquinas, o último teste e se muda daqui', async () => {
+  const app = await montar({ loopback: false });
+  try {
+    const { status, body } = await app.pedir('/api/ajustes/escolha');
+    assert.equal(status, 200);
+    assert.deepEqual(body.data.padroesDeRede, PADROES_DE_PARTIDA);
+    assert.deepEqual(body.data.maquinas, [{ id: 'mac', nome: 'Mac' }, { id: 'vps-dev', nome: 'vps-dev' }]);
+    assert.deepEqual(body.data.teste, { testadoEm: 5, redes: {} });
+    assert.equal(body.data.canChange, false);
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /api/ajustes/escolha: só do próprio Mac; grava, testa a rede de novo e devolve o que ficou valendo', async () => {
+  const deFora = await montar({ loopback: false });
+  try {
+    assert.equal((await deFora.pedir('/api/ajustes/escolha', { method: 'POST', body: { limiteDeSessoes: { mac: 2 } } })).status, 403);
+  } finally {
+    await deFora.close();
+  }
+  const app = await montar();
+  try {
+    assert.equal((await app.pedir('/api/ajustes/escolha', { method: 'POST', body: { outra: 1 } })).status, 400);
+    const { status, body } = await app.pedir('/api/ajustes/escolha', { method: 'POST', body: { limiteDeSessoes: { mac: 2, 'vps-dev': 0 }, testesDeRede: { 'oab-vpn': 'db.oab:3306' } } });
+    assert.equal(status, 200);
+    assert.deepEqual(body.data.limiteDeSessoes, { mac: 2 });
+    assert.deepEqual(body.data.testesDeRede, { 'oab-vpn': 'db.oab:3306' });
+    assert.deepEqual(body.data.padroesDeRede, PADROES_DE_PARTIDA);
+    assert.equal(app.rodadas.length, 1);
+  } finally {
+    await app.close();
+  }
+});

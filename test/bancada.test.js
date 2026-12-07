@@ -26,6 +26,7 @@ test('fora delas, o token do display não vale (nem mandar mensagem, nem Ajustes
     ['POST', '/api/sessions/abc/unarchive'], ['POST', '/api/sessions'], ['POST', '/api/settings'], ['GET', '/api/settings'],
     ['GET', '/api/projects'], ['POST', '/api/parear/novo'], ['GET', '/api/push/key'], ['POST', '/api/sessions/abc'],
     ['GET', '/api/sessions/abc/seen'],
+    ['GET', '/api/escolha'], ['GET', '/api/ajustes/escolha'], ['POST', '/api/ajustes/escolha'],
   ]) assert.equal(allowed(req(method, BANCADA), url(path), { headerOnly: true }), false, `${method} ${path}`);
 });
 
