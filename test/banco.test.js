@@ -194,10 +194,90 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
       return v;
     };
     createBanco({ arquivo });
-    assert.equal(versao(), 3);
+    assert.equal(versao(), 4);
     verifica(createBanco({ arquivo }));
-    assert.equal(versao(), 3);
+    assert.equal(versao(), 4);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a migração 4 semeia um projeto por nome visto (pasta ou demanda), sem diferença de maiúsculas e sem cliente', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v4-'));
+  const arquivo = join(dir, 'painel.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    antigo.exec(BANCO_DO_PR2);
+    const vePasta = antigo.prepare('INSERT INTO pasta_vista (maquina, caminho, nome, vista_em) VALUES (?, ?, ?, ?)');
+    vePasta.run('mac', '/u/dev/Loja', 'Loja', 10);
+    vePasta.run('vps-dev', '/home/dev/projects/loja', 'loja', 20);
+    antigo.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)').run('d9', 'x', '/u/dev/api', 'api', 30);
+    antigo.close();
+    const banco = createBanco({ arquivo });
+    assert.deepEqual(banco.projetos().map((p) => [p.nome.toLowerCase(), p.cliente, p.escondido, p.mudadoEm]), [
+      ['api', null, false, null],
+      ['loja', null, false, null],
+    ]);
+    banco.fechar();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('projeto: o nome não diferencia maiúsculas; acrescentar não sobrescreve; completar só o cliente vazio e não mudado', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  assert.equal(banco.acrescentarProjeto('Loja', null, 10), true);
+  assert.equal(banco.acrescentarProjeto('loja', 'Gflex', 20), false, 'loja e Loja são o mesmo projeto');
+  assert.deepEqual(banco.projeto('LOJA'), { nome: 'Loja', cliente: null, escondido: false, criadoEm: 10, mudadoEm: null });
+  assert.equal(banco.completarCliente('loja', 'Gflex'), true);
+  assert.equal(banco.completarCliente('loja', 'Outro'), false, 'já tem cliente');
+  assert.equal(banco.projeto('loja').cliente, 'Gflex');
+  assert.equal(banco.projeto('nao-existe'), null);
+});
+
+test('mudarProjeto: mudar o cliente grava mudado_em (e a sincronização não o completa mais); esconder não grava', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.acrescentarProjeto('site', null, 10);
+  assert.equal(banco.mudarProjeto('SITE', { escondido: true }, 50), true);
+  assert.deepEqual([banco.projeto('site').escondido, banco.projeto('site').mudadoEm], [true, null]);
+  assert.equal(banco.mudarProjeto('site', { cliente: null }, 60), true);
+  assert.equal(banco.projeto('site').mudadoEm, 60);
+  assert.equal(banco.completarCliente('site', 'Gflex'), false, 'você escolheu "sem cliente"');
+  assert.equal(banco.mudarProjeto('site', { cliente: 'OAB-RJ', escondido: false }, 70), true);
+  assert.deepEqual(banco.projeto('site'), { nome: 'site', cliente: 'OAB-RJ', escondido: false, criadoEm: 10, mudadoEm: 70 });
+  assert.equal(banco.mudarProjeto('nao-existe', { escondido: true }, 80), false);
+  assert.deepEqual(banco.projetos().map((p) => p.nome), ['site']);
+});
+
+test('demandas do projeto sem diferença de maiúsculas; abertas de todos; a última atividade por projeto', () => {
+  const banco = novo();
+  banco.criarDemanda({ id: 'd2', titulo: 'Outra', pasta: '/u/dev/Loja', projeto: 'Loja', criadaEm: 1500 });
+  banco.criarDemanda({ id: 'd3', titulo: 'Site', pasta: '/u/dev/site', projeto: 'site', criadaEm: 1200 });
+  banco.concluirDemanda('d3', 1300);
+  assert.deepEqual(banco.demandasDoProjeto('LOJA').map((d) => d.id), ['d2', 'd1'], 'da mais nova para a mais velha');
+  assert.deepEqual(banco.demandasAbertas().map((d) => d.id).sort(), ['d1', 'd2']);
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: 's1', modo: 'investigacao', tipo: 'achados', texto: 'x', criadaEm: 4000 });
+  banco.ligar({ sessaoId: 'fora-1', demandaId: 'd3', maquina: 'mac', titulo: 'Sessão do app', ligadaEm: 5000 });
+  assert.deepEqual(banco.ultimaAtividadePorProjeto(), { loja: 4000, site: 5000 });
+});
+
+test('ligação: ligar, ler, listar da demanda, desligar; a demanda nova com a ligação numa transação só', () => {
+  const banco = novo();
+  const ligacao = { sessaoId: 'fora-1', demandaId: 'd1', maquina: 'mac', titulo: 'ajusta o relatório', ligadaEm: 3000 };
+  banco.ligar(ligacao);
+  assert.deepEqual(banco.ligacaoDe('fora-1'), ligacao);
+  assert.throws(() => banco.ligar({ ...ligacao, ligadaEm: 3100 }), /UNIQUE|PRIMARY/);
+  assert.throws(() => banco.ligar({ ...ligacao, sessaoId: 'fora-2', demandaId: 'nao-existe' }), /FOREIGN KEY/);
+  assert.deepEqual(banco.ligacoesDaDemanda('d1'), [ligacao]);
+  assert.equal(banco.desligar('fora-1'), true);
+  assert.equal(banco.desligar('fora-1'), false);
+  assert.equal(banco.ligacaoDe('fora-1'), null);
+
+  const demanda = { id: 'd2', titulo: 'Da sessão', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 3500 };
+  banco.criarDemandaLigada(demanda, { ...ligacao, demandaId: 'd2', ligadaEm: 3500 });
+  assert.equal(banco.demanda('d2').titulo, 'Da sessão');
+  assert.equal(banco.ligacaoDe('fora-1').demandaId, 'd2');
+  banco.ligar({ ...ligacao, sessaoId: 'fora-2', demandaId: 'd2' });
+  assert.throws(() => banco.criarDemandaLigada({ ...demanda, id: 'd3' }, { ...ligacao, sessaoId: 'fora-2', demandaId: 'd3' }), /UNIQUE|PRIMARY/);
+  assert.equal(banco.demanda('d3'), null, 'a ligação falhou: a demanda não fica');
 });

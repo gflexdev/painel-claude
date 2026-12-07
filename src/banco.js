@@ -40,6 +40,18 @@ const MIGRACOES = Object.freeze([
    ALTER TABLE sessao ADD COLUMN proposta_modo TEXT;
    ALTER TABLE sessao ADD COLUMN proposta_motivo TEXT;
    ALTER TABLE turno ADD COLUMN modo TEXT NOT NULL DEFAULT 'livre';`,
+  // 4: os projetos (PR 4), sem diferença de maiúsculas (a pasta Loja e o loja do log-job são um só), e as sessões de
+  // fora ligadas a uma demanda. A semente usa OR IGNORE: Loja e loja na pasta_vista não podem derrubar a migração.
+  `CREATE TABLE projeto (
+     nome TEXT PRIMARY KEY COLLATE NOCASE, cliente TEXT, escondido INTEGER NOT NULL DEFAULT 0,
+     criado_em INTEGER NOT NULL, mudado_em INTEGER);
+   CREATE TABLE ligacao (
+     sessao_id TEXT PRIMARY KEY, demanda_id TEXT NOT NULL REFERENCES demanda(id),
+     maquina TEXT NOT NULL, titulo TEXT NOT NULL, ligada_em INTEGER NOT NULL);
+   CREATE INDEX ligacao_por_demanda ON ligacao(demanda_id);
+   INSERT OR IGNORE INTO projeto (nome, criado_em)
+     SELECT nome, MIN(vista_em) FROM pasta_vista WHERE nome <> '' GROUP BY nome
+     UNION ALL SELECT projeto, MIN(criada_em) FROM demanda WHERE projeto <> '' GROUP BY projeto;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -55,6 +67,9 @@ const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, 
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
   respondida_em AS respondidaEm FROM entrega`;
 const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
+const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
+const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
+const projetoDaLinha = (linha) => (linha ? { ...linha, escondido: linha.escondido === 1 } : null);
 
 function transacao(db, fazer) {
   db.exec('BEGIN');
@@ -99,10 +114,16 @@ export function createBanco({ arquivo }) {
     return { ...soMedicao(linha), porModelo: Object.fromEntries(modelos.map((m) => [m.modelo, soMedicao(m)])) };
   }
 
+  function criarDemanda({ id, titulo, pasta, projeto, criadaEm }) {
+    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm);
+  }
+  function ligar({ sessaoId, demandaId, maquina, titulo, ligadaEm }) {
+    db.prepare('INSERT INTO ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em) VALUES (?, ?, ?, ?, ?)')
+      .run(sessaoId, demandaId, maquina, titulo, ligadaEm);
+  }
+
   return {
-    criarDemanda({ id, titulo, pasta, projeto, criadaEm }) {
-      db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm);
-    },
+    criarDemanda,
     demanda: (id) => plano(db.prepare(`${DEMANDA} WHERE id = ?`).get(id)),
     criarSessao({ id, demandaId, modo, maquina, modelo, cwd, abertaEm }) {
       db.prepare('INSERT INTO sessao (id, demanda_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -169,6 +190,50 @@ export function createBanco({ arquivo }) {
     },
     /** As pastas vistas, da mais nova para a mais velha. */
     pastasVistas: () => listaPastas.all().map(plano),
+    projetos: () => db.prepare(`${PROJETO} ORDER BY nome`).all().map(projetoDaLinha),
+    /** O projeto pelo nome, sem diferença de maiúsculas; null se não existe. */
+    projeto: (nome) => projetoDaLinha(db.prepare(`${PROJETO} WHERE nome = ?`).get(nome)),
+    /** true se entrou; um nome que já existe (em qualquer grafia) fica como está. */
+    acrescentarProjeto: (nome, cliente, criadoEm = Date.now()) => db.prepare(`INSERT INTO projeto (nome, cliente, criado_em) VALUES (?, ?, ?)
+      ON CONFLICT (nome) DO NOTHING`).run(nome, cliente, criadoEm).changes > 0,
+    /** O cliente do log-job só entra onde está vazio e você não escolheu (mudado_em). true se mudou. */
+    completarCliente: (nome, cliente) => db.prepare('UPDATE projeto SET cliente = ? WHERE nome = ? AND cliente IS NULL AND mudado_em IS NULL')
+      .run(cliente, nome).changes > 0,
+    /** { cliente } e/ou { escondido }: mudado_em só quando o cliente veio. true se o projeto existe. */
+    mudarProjeto(nome, mudanca, agora = Date.now()) {
+      const temCliente = Object.hasOwn(mudanca, 'cliente');
+      const temEscondido = Object.hasOwn(mudanca, 'escondido');
+      return db.prepare(`UPDATE projeto SET
+        cliente = CASE WHEN ? THEN ? ELSE cliente END,
+        mudado_em = CASE WHEN ? THEN ? ELSE mudado_em END,
+        escondido = CASE WHEN ? THEN ? ELSE escondido END WHERE nome = ?`)
+        .run(temCliente ? 1 : 0, temCliente ? mudanca.cliente : null, temCliente ? 1 : 0, agora, temEscondido ? 1 : 0,
+          mudanca.escondido ? 1 : 0, nome).changes > 0;
+    },
+    /** As demandas do projeto, da mais nova para a mais velha (demanda.projeto guarda o nome como a pasta o tinha). */
+    demandasDoProjeto: (nome) => db.prepare(`${DEMANDA} WHERE lower(projeto) = lower(?) ORDER BY criada_em DESC, id`).all(nome).map(plano),
+    demandasAbertas: () => db.prepare(`${DEMANDA} WHERE concluida_em IS NULL ORDER BY criada_em DESC, id`).all().map(plano),
+    /** { projeto em minúsculas: a marca mais nova entre a criação das demandas, as entregas e as ligações }. */
+    ultimaAtividadePorProjeto() {
+      const linhas = db.prepare(`SELECT lower(d.projeto) AS chave, MAX(x.em) AS em FROM (
+          SELECT id, criada_em AS em FROM demanda
+          UNION ALL SELECT demanda_id, criada_em FROM entrega
+          UNION ALL SELECT demanda_id, ligada_em FROM ligacao) x
+        JOIN demanda d ON d.id = x.id GROUP BY chave`).all();
+      return Object.fromEntries(linhas.map(({ chave, em }) => [chave, em]));
+    },
+    ligar,
+    /** true se a sessão estava ligada. */
+    desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
+    ligacaoDe: (sessaoId) => plano(db.prepare(`${LIGACAO} WHERE sessao_id = ?`).get(sessaoId)),
+    ligacoesDaDemanda: (demandaId) => db.prepare(`${LIGACAO} WHERE demanda_id = ? ORDER BY ligada_em, sessao_id`).all(demandaId).map(plano),
+    /** "Nova demanda com esta sessão": a demanda e a ligação entram juntas, ou nenhuma. */
+    criarDemandaLigada(demanda, ligacao) {
+      transacao(db, () => {
+        criarDemanda(demanda);
+        ligar(ligacao);
+      });
+    },
     fechar: () => db.close(),
   };
 }
