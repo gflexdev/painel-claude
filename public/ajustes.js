@@ -4,7 +4,7 @@
 
 export const CHAVES = Object.freeze([
   { key: 'chat', titulo: 'Mandar mensagens às sessões', dica: 'Campo de mensagem no detalhe. Chega marcada como vinda do painel.' },
-  { key: 'launch', titulo: 'Abrir sessões pelo painel', dica: 'Botão Nova sessão e Nova filha no detalhe.' },
+  { key: 'launch', titulo: 'Abrir sessões pelo painel', dica: 'Botão Nova demanda e Demanda filha no detalhe.' },
   {
     key: 'closeRemove',
     titulo: 'Fechar e apagar sessões',

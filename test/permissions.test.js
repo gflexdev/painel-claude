@@ -149,3 +149,16 @@ test('previewInput mostra arquivo, url ou JSON', () => {
   assert.equal(previewInput('WebFetch', { url: 'https://x.dev' }), 'https://x.dev');
   assert.equal(previewInput('mcp__x__y', { a: 1 }), '{"a":1}');
 });
+
+test('wait com timeoutMs null não expira; cancelSession resolve null só os pedidos daquela sessão', async () => {
+  const permissions = createPermissions({ timeoutMs: 5, onChange: () => {} });
+  const semLimite = permissions.wait({ session_id: 'a', tool_name: 'Bash', tool_input: { command: 'ls' } }, undefined, { timeoutMs: null });
+  const outra = permissions.wait({ session_id: 'b', tool_name: 'Bash', tool_input: {} }, undefined, { timeoutMs: null });
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  assert.equal(permissions.size(), 2);
+  assert.equal(permissions.cancelSession('a'), 1);
+  assert.equal(await semLimite, null);
+  assert.equal(permissions.size(), 1);
+  permissions.decide(permissions.forSession('b')[0].id, 'deny');
+  assert.equal((await outra).behavior, 'deny');
+});

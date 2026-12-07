@@ -35,7 +35,7 @@
   /* O detalhe vai do alto ao pé, como no quadro Web-Detalhe: o topo encolhe junto com a visão. */
   body[data-sheet] :is(main, .offline, .topbar) { margin-right: calc(var(--sheet) + var(--cb-esp-5)); }
   .detail { inset: var(--cb-esp-5) var(--cb-esp-5) var(--cb-esp-5) auto; }
-  /* Com o detalhe aberto o topo fica numa linha só (a Máquina e Nova sessão voltam ao fechar; Nova sessão segue no ⌘K e
+  /* Com o detalhe aberto o topo fica numa linha só (a Máquina e Nova demanda voltam ao fechar; Nova demanda segue no ⌘K e
      na tecla N) e o trilho mostra só as visões, como no quadro. */
   body[data-sheet] :is(.topo-carga, .topo-nova) { display: none; }
   body[data-trilho][data-sheet] .menu :is(.menu-filas, .uso) { display: none; }
@@ -557,3 +557,20 @@
 .md table { border-collapse: collapse; font-size: 13px; }
 .md th, .md td { padding: 5px 10px; border-bottom: 1px solid var(--cb-linha); text-align: left; vertical-align: top; }
 .md th { color: var(--cb-tinta-dim); font-weight: 600; }
+
+/* Sessão do motor: a conversa inteira, rolando sozinha quando você está no fim. */
+.motor-conversa { display: flex; flex-direction: column; gap: var(--cb-esp-3); }
+.motor-lista {
+  display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none;
+  max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
+}
+.motor-item { display: flex; flex-direction: column; gap: 4px; }
+.motor-voce { align-items: flex-end; }
+.motor-passos summary { cursor: pointer; font: 400 var(--cb-letra-p) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta-dim); }
+.motor-passos .tools { margin-top: var(--cb-esp-2); }
+.motor-aviso {
+  margin: 0; padding: 10px 12px; border-radius: var(--cb-raio-m);
+  border: 1px dashed color-mix(in srgb, var(--cb-vidro-tinta) 32%, transparent);
+  color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45;
+}
+.motor-demanda-nome { margin: 0; font-weight: 600; color: var(--cb-tinta-forte); }

@@ -57,3 +57,12 @@ test('guarda no máximo 500 de cada', () => {
   assert.equal(panel.isArchived('s0'), false, 'os mais antigos saem primeiro');
   assert.equal(panel.isArchived(`s${MAX_KEPT + 19}`), true);
 });
+
+test('filha aberta pelo motor: guarda só a mãe, sem id curto', () => {
+  const panel = createPanelData({ file: join(mkdtempSync(join(tmpdir(), 'painel-dados-')), 'painel.json') });
+  assert.equal(panel.adopt('filha-1', { parentId: 'mae-1' }), true);
+  assert.equal(panel.parentOf('filha-1'), 'mae-1');
+  assert.equal(panel.jobOf('filha-1'), null);
+  assert.equal(panel.adopt('filha-2', {}), false);
+  assert.equal(panel.adopt('filha-3', { jobId: 'x y' }), false);
+});

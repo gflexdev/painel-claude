@@ -6,12 +6,13 @@ import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el, pintarSituacao } from './format.js';
 import {
-  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, rotuloDoResponder, tipoDaFolha,
+  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tipoDaFolha,
 } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondidas } from './pergunta.js';
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
+import { createConversa, itemDoPasso } from './detail-conversa.js';
 import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
@@ -24,7 +25,7 @@ const FOLHA = '(max-width: 899px)';
 
 /**
  * @param {object} options api, serverNow, sessions (lista do snapshot), features (Ajustes do snapshot),
- *   launcher (janela "Nova sessão") e onOpenChange(id | null), avisado quando abre ou fecha.
+ *   launcher (janela "Nova demanda") e onOpenChange(id | null), avisado quando abre ou fecha.
  */
 export function createDetail({
   api, serverNow, sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},
@@ -47,6 +48,13 @@ export function createDetail({
   let requestClock = null;
   /** A Sessão pintada por último no cabeçalho: virar folha (ou painel) repinta a linha curta (ou a longa). */
   let lastHeader = null;
+  /** Sessão do motor aberta: o pedido não está também no Mac, e a caixa de mensagem vale sempre. */
+  let sessaoDoMotor = false;
+  /** `conversaSeq` mostrado por último: mudou no snapshot, o detalhe relê a conversa. */
+  let shownSeq = null;
+  /** Conta os GET do detalhe: a resposta de um pedido que já tem outro mais novo é descartada. */
+  let ultimoGet = 0;
+  const conversa = createConversa();
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
     api,
@@ -57,7 +65,7 @@ export function createDetail({
     onDone: (action) => { if (action === 'close' || action === 'remove') setTimeout(close, 900); else open(openId); },
   });
   const fillControls = (data) => {
-    chatBox.fill(data, features()?.chat === true);
+    chatBox.fill(data, features()?.chat === true || data.motor === true);
     actions.fill(data);
     syncMensagem();
   };
@@ -173,13 +181,7 @@ export function createDetail({
     answer.classList.toggle('md', Boolean(summary.answer));
     // Passos como no quadro: ícone, verbo e o alvo em letra de código. Sem passo, o bloco some.
     const recent = summary.recentTools ?? [];
-    $('detail-tools').replaceChildren(...recent.map((texto) => {
-      const { icone, verbo, alvo } = passoDaFerramenta(texto);
-      const item = el('li', 'passo');
-      item.title = texto;
-      item.append(el('span', 'passo-icone', icone), el('span', 'passo-verbo', verbo), el('span', 'passo-alvo', alvo));
-      return item;
-    }));
+    $('detail-tools').replaceChildren(...recent.map(itemDoPasso));
     $('detail-tools').closest('.detalhe-passos').hidden = recent.length === 0;
   }
 
@@ -247,7 +249,10 @@ export function createDetail({
     if (shown && !deciding) $('req-feedback').textContent = avisoDoMac(shown);
   }
 
-  const avisoDoMac = (pedido) => (comoFolha.matches ? textosDoPedido(pedido).macNaFolha : textosDoPedido(pedido).mac);
+  const avisoDoMac = (pedido) => {
+    if (sessaoDoMotor) return '';
+    return comoFolha.matches ? textosDoPedido(pedido).macNaFolha : textosDoPedido(pedido).mac;
+  };
 
   /**
    * Uma pergunta: as opções (rádio ou quadradinho) e, embaixo, o campo "Ou escreva a sua resposta" (#75). Na escolha
@@ -369,11 +374,14 @@ export function createDetail({
     if (openId !== id) {
       chatBox.reset();
       actions.reset();
+      conversa.reset();
+      shownSeq = null;
       delete dialog.dataset.escrevendo;
       // O pedido da Sessão anterior sai já: até o GET responder, Permitir não pode aprovar o dela.
       fillRequest(null);
     }
     openId = id;
+    if (session) sessaoDoMotor = session.motor === true;
     if (session) {
       shownStatus = session.status;
       fillControls(session);
@@ -384,9 +392,13 @@ export function createDetail({
     show(tipoDaFolha(session?.permission ?? shown));
     onOpenChange(id);
     if (session?.unseen) api.post(rotaDaSessao(id, 'seen')).catch(() => {});
+    const esteGet = ++ultimoGet;
     try {
       const data = await api.get(`/api/sessions/${encodeURIComponent(id)}`);
-      if (openId !== id) return;
+      if (openId !== id || esteGet !== ultimoGet) return;
+      sessaoDoMotor = data.motor === true;
+      conversa.fill(data);
+      shownSeq = data.conversaSeq ?? null;
       fillHeader(data);
       fillSummary(data);
       fillRequest(data.permissions?.[0] ?? null);
@@ -395,6 +407,12 @@ export function createDetail({
       shownStatus = data.status;
       fillControls(data);
     } catch (error) {
+      if (openId !== id || esteGet !== ultimoGet) return;
+      // Sessão do motor: o resumo está escondido; o aviso vai na conversa.
+      if (sessaoDoMotor) {
+        conversa.erro(`Não consegui ler a conversa (${error.message}).`);
+        return;
+      }
       $('detail-answer').textContent = `não consegui ler o resumo (${error.message})`;
       $('detail-answer').classList.remove('md');
     }
@@ -431,6 +449,11 @@ export function createDetail({
     if (!session) return;
     const current = session.permission?.id ?? null;
     if (current !== (shown?.id ?? null)) open(openId, session);
+    // Sessão do motor com item novo na conversa: relê.
+    else if (session.conversaSeq !== undefined && session.conversaSeq !== shownSeq) {
+      shownSeq = session.conversaSeq;
+      open(openId);
+    }
     // Mudou de situação (ex.: terminou o turno depois da sua mensagem): relê a resposta.
     else if (session.status !== shownStatus) {
       shownStatus = session.status;

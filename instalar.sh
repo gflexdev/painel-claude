@@ -22,18 +22,18 @@ ask() { # ask "pergunta" padrão(s|n) → 0 se sim
 
 say "== Painel Claude =="
 
-# 1. Node 20 ou mais novo
+# 1. Node 22.13 ou mais novo
 if ! command -v node >/dev/null 2>&1; then
   if command -v brew >/dev/null 2>&1 && ask "Falta o Node.js. Instalar com o Homebrew agora? [S/n]" s; then
     brew install node
   else
-    say "Instale o Node.js 20 ou mais novo (https://nodejs.org, versão LTS) e rode este script de novo."
+    say "Instale o Node.js 22.13 ou mais novo (https://nodejs.org, versão LTS) e rode este script de novo."
     exit 1
   fi
 fi
-NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
-if (( NODE_MAJOR < 20 )); then
-  say "O Node.js daqui é a versão $(node -v); o painel precisa da 20 ou mais nova. Atualize e rode de novo."
+# Node 22.13 ou mais novo: o banco usa o node:sqlite, que existe sem flag a partir dele.
+if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)'; then
+  say "O Node.js daqui é a versão $(node -v); o painel precisa da 22.13 ou mais nova. Atualize e rode de novo."
   exit 1
 fi
 say "✔ Node.js $(node -v)"
@@ -54,6 +54,12 @@ if [[ "$DEST" != "$SRC" ]]; then
     "$SRC/" "$DEST/"
   say "✔ app copiado para $DEST"
 fi
+
+# 3b. Dependências: só o Agent SDK (o motor de sessões). Sem os binários opcionais (~390 MB): o painel usa o
+#     claude instalado.
+( cd "$DEST" && npm ci --omit=dev --omit=optional --no-audit --no-fund >/dev/null ) \
+  || { say "Não consegui instalar as dependências em $DEST (npm ci). Confira a internet e rode de novo."; exit 1; }
+say "✔ dependências instaladas"
 
 # 4. Hooks, status line e serviço (sobe com o Mac e reinicia se cair)
 cd "$DEST"

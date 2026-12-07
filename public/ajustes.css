@@ -1,5 +1,5 @@
 /*
- * Nova sessão, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro de 420 sobre o céu, chaves
+ * Nova demanda, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro de 420 sobre o céu, chaves
  * de 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale só para #launch e #settings; a janela de
  * Arquivadas segue com a moldura de panel.css até o ticket dela.
  */
@@ -23,7 +23,7 @@
   -webkit-backdrop-filter: blur(6px);
 }
 :is(#launch, #settings) .picker-card { padding: 26px; }
-/* O quadro empilha tudo com um passo só: 18 na Nova sessão, 14 nos Ajustes (título, subtítulo e cada linha). */
+/* O quadro empilha tudo com um passo só: 18 na Nova demanda, 14 nos Ajustes (título, subtítulo e cada linha). */
 #launch { --passo: 18px; }
 #settings { --passo: 14px; }
 :is(#launch, #settings) .picker-head { margin-bottom: var(--passo); }
@@ -75,7 +75,7 @@
 :is(#launch, #settings) .setting-switch:checked::after { transform: translateX(18px); }
 :is(#launch, #settings) .setting-switch:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-/* ---------- Nova sessão ---------- */
+/* ---------- Nova demanda ---------- */
 #launch .launch-form { gap: var(--passo); }
 #launch .launch-field { gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
 #launch .launch-input {
@@ -93,6 +93,24 @@
 /* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
 #launch textarea.launch-input { resize: none; min-height: 113px; padding: 12px; }
 #launch select.launch-input { height: 46px; padding-block: 0; }
+
+/* Máquina e Modelo: pílulas de escolha única (Nova demanda). A VPS desativada fica tracejada. */
+.launch-pilulas { display: flex; gap: var(--cb-esp-2); }
+#launch .launch-pilula {
+  flex: 1;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent);
+  background: transparent;
+  color: var(--cb-tinta-suave);
+  font: 500 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
+  cursor: pointer;
+  transition: background var(--cb-rapido), color var(--cb-rapido);
+}
+#launch .launch-pilula:not(:disabled):hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+#launch .launch-pilula[aria-pressed="true"] { border-color: transparent; background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
+#launch .launch-pilula:disabled { border-style: dashed; opacity: 0.5; cursor: not-allowed; }
+#launch .launch-pilula:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 /* #77: o caminho da pasta escolhida, debaixo do select (a opção mostra só o nome do projeto). */
 #launch .launch-ajuda { margin-top: calc(var(--cb-esp-1) * -1); font: 400 var(--cb-letra-p) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta-dim); overflow-wrap: anywhere; }
 #launch .launch-ajuda:empty { display: none; }
@@ -112,7 +130,8 @@
   transition: background var(--cb-rapido), transform var(--cb-rapido), opacity var(--cb-rapido);
 }
 .launch-cancelar { flex: 1; border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent); background: transparent; color: var(--cb-tinta-suave); }
-.launch-cancelar:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+.launch-cancelar:not(:disabled):hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+.launch-cancelar:disabled { opacity: 0.4; cursor: default; }
 #launch .launch-submit {
   flex: 2;
   min-height: 0;
@@ -122,7 +141,7 @@
 }
 #launch .launch-submit:not(:disabled):hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
 #launch .launch-submit:disabled { opacity: 0.4; }
-.launch-cancelar:active, #launch .launch-submit:not(:disabled):active { transform: translateY(0) scale(0.98); }
+.launch-cancelar:not(:disabled):active, #launch .launch-submit:not(:disabled):active { transform: translateY(0) scale(0.98); }
 .launch-cancelar:focus-visible, #launch .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- Ajustes / Este aparelho ---------- */

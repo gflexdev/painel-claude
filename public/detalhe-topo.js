@@ -39,6 +39,8 @@ const haQuanto = (desde, agora) => {
  * @param {number} agora relógio do servidor, em ms
  */
 export function linhaDaSituacao(sessao, agora) {
+  // Sessão do motor sem processo: a próxima mensagem a retoma (src/motor.js).
+  if (sessao.desligada) return `Desligada ${haQuanto(sessao.since, agora)}`;
   const { situacao, nome } = aparenciaDe(sessao);
   const fazendo = situacao === 'rodando' && palavraDaAtividade(sessao) ? `, ${palavraDaAtividade(sessao)}` : '';
   return `${maiuscula(nome)}${fazendo} ${haQuanto(sessao.since, agora)}`;

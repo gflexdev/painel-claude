@@ -1,6 +1,6 @@
 /*
  * Celular (#57, quadro "Celular, lista"): até 720 px o menu de vidro sai e a barra de baixo entra, com Agora, Mapa,
- * Nova sessão, Famílias e Este aparelho. O topo vira o cabeçalho da lista (marca, nome da visão, Carga) com os
+ * Nova demanda, Famílias e Este aparelho. O topo vira o cabeçalho da lista (marca, nome da visão, Carga) com os
  * contadores em quatro colunas embaixo, e o cartão Uso do plano (#55) desce do menu para logo depois dele.
  * O corte de 720 px é o de navegacao.js#MIDIA_DO_CELULAR. Só tokens de tokens.css; alvos de toque de 44 px ou mais.
  */
@@ -77,7 +77,7 @@
   .topbar .topo-marca { display: block; width: 30px; height: 27px; margin-bottom: 14px; }
   .topo-titulo { flex: 1 0 auto; margin: 0; font-size: var(--cb-letra-titulo); font-weight: 600; }
   .topo-espaco { display: none; }
-  /* Nova sessão mora na barra. */
+  /* Nova demanda mora na barra. */
   .topbar .topo-nova { display: none; }
   .topbar .top-btn, .topbar #carga-button { height: 44px; min-height: 44px; min-width: 44px; }
   .topbar .top-btn { padding: 0 var(--cb-esp-3); }
@@ -192,7 +192,7 @@
   .barra-item:active .barra-pilula { transform: scale(0.92); }
   .barra-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-  /* Nova sessão: o botão claro no meio, só com o +. */
+  /* Nova demanda: o botão claro no meio, só com o +. */
   .barra-nova {
     display: grid;
     place-items: center;

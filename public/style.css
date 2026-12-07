@@ -152,7 +152,7 @@ main { padding: clamp(14px, 2vw, 24px); }
 .detail[open] { animation: sheet-in 240ms var(--cb-ease-saida); }
 .detail article { display: flex; flex-direction: column; min-height: 100%; }
 .detail-title { flex: 1; min-width: 0; }
-/* O ✕ das Arquivadas (Nova sessão e Ajustes têm o deles em ajustes.css). */
+/* O ✕ das Arquivadas (Nova demanda e Ajustes têm o deles em ajustes.css). */
 .close {
   width: 48px; height: 48px;
   border-radius: 12px;

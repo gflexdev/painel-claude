@@ -1,4 +1,4 @@
-// Barra de baixo do celular (quadro "Celular, lista"): Agora, Mapa, Nova sessão, Famílias e Este aparelho.
+// Barra de baixo do celular (quadro "Celular, lista"): Agora, Mapa, Nova demanda, Famílias e Este aparelho.
 // Camada fina de DOM sobre navegacao.js, que diz os itens e quais aparecem. No celular ela substitui o menu de vidro.
 import { ITENS_DA_BARRA, itensDaBarra } from './navegacao.js';
 
@@ -29,7 +29,7 @@ function icone(nome) {
   return svg;
 }
 
-/** Um botão da barra: a visão (ícone na pílula e nome embaixo) ou a ação (Nova sessão só com o +). */
+/** Um botão da barra: a visão (ícone na pílula e nome embaixo) ou a ação (Nova demanda só com o +). */
 function botaoDoItem(item) {
   const botao = document.createElement('button');
   botao.type = 'button';
@@ -95,7 +95,7 @@ export function createBarra({ raiz, inicial, aoEscolher, aoNova, aoAparelho }) {
   marcar(inicial);
   return {
     marcar,
-    /** Novo snapshot: Nova sessão aparece só com o ajuste de abrir ligado (navegacao.js#itensDaBarra). */
+    /** Novo snapshot: Nova demanda aparece só com o ajuste de abrir ligado (navegacao.js#itensDaBarra). */
     atualizar(features) {
       const visiveis = new Set(itensDaBarra(features).map((item) => item.id));
       botoes.forEach((li, item) => { li.hidden = !visiveis.has(item); });

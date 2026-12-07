@@ -5,6 +5,8 @@
 # hook sai com 2, e o Claude Code acorda a sessão com ele, mesmo parada. Sem mensagem (204, outro hook tomou o
 # lugar, sessão encerrada), sai com 0. Painel fora do ar: tenta de novo algumas vezes (ex.: reinício do
 # serviço) e desiste em ~1 min.
+# Sessão aberta pelo motor do painel: ele já manda os eventos, os pedidos e as mensagens dela.
+[ -n "$PAINEL_MOTOR" ] && exit 0
 EVENTO=$(cat)
 RESPOSTA=$(mktemp "${TMPDIR:-/tmp}/painel-chat.XXXXXX") || exit 0
 trap 'rm -f "$RESPOSTA"' EXIT

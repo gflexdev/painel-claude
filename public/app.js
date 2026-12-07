@@ -86,9 +86,10 @@ ligarClawd();
 document.querySelectorAll('.brand-mark').forEach((marca) => { marca.innerHTML = cbSvg({ animado: true }); });
 $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
-const launcher = createLauncher({ api });
+// A sessão da demanda nova abre no detalhe: a conversa começa a aparecer ali.
+const launcher = createLauncher({ api, onOpened: (id) => openSession(id) });
 const settings = createSettingsDialog({ api });
-/** Palco sem sessão (#56): abertura, vazio (com Nova sessão) e sem conexão, com os loops. */
+/** Palco sem sessão (#56): abertura, vazio (com Nova demanda) e sem conexão, com os loops. */
 const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
 const detail = createDetail({
   api,

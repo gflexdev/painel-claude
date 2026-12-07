@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEvent, applyMeta, markSeen, projectOf, prune, sessionName, toView, STATUS } from '../src/state.js';
+import { applyEvent, applyMeta, marcarMotor, markSeen, projectOf, prune, sessionName, toView, STATUS } from '../src/state.js';
 
 const T0 = 1_000_000;
 const ev = (hook_event_name, extra = {}) => ({
@@ -221,4 +221,34 @@ test('primeiro pedido fica guardado; os seguintes não trocam o nome', () => {
   const [view] = toView(sessions, t0 + 20);
   assert.equal(view.name, 'arruma a fila');
   assert.equal(view.project, 'app');
+});
+
+test('sessão do motor: marca, Desligada para o turno e não é esquecida em 12 h', () => {
+  const agora = 1_000_000;
+  let sessions = applyEvent({}, { hook_event_name: 'UserPromptSubmit', session_id: 'm1', cwd: '/u/dev/loja', prompt: 'oi' }, agora);
+  sessions = marcarMotor(sessions, 'm1', { desligada: false }, agora);
+  assert.equal(sessions.m1.motor, true);
+  assert.equal(sessions.m1.status, STATUS.WORKING);
+  const desligada = marcarMotor(sessions, 'm1', { desligada: true }, agora + 5);
+  assert.equal(desligada.m1.status, STATUS.IDLE);
+  assert.equal(desligada.m1.detail, 'desligada');
+  assert.equal(desligada.m1.statusSince, agora + 5);
+  assert.equal(marcarMotor(desligada, 'm1', { desligada: true }, agora + 9), desligada);
+  assert.equal(marcarMotor(desligada, 'outra', { desligada: true }, agora), desligada);
+  assert.ok(prune(desligada, agora + 13 * 60 * 60_000).m1);
+  const [view] = toView(desligada, agora + 5);
+  assert.equal(view.motor, true);
+  assert.equal(view.desligada, true);
+});
+
+test('sessão do motor encerrada sai em 10 min como as outras; sessão comum não leva os campos novos', () => {
+  const agora = 1_000_000;
+  let sessions = applyEvent({}, { hook_event_name: 'SessionStart', session_id: 'm1', cwd: '/u/dev/loja' }, agora);
+  sessions = marcarMotor(sessions, 'm1', { desligada: false }, agora);
+  sessions = applyEvent(sessions, { hook_event_name: 'SessionEnd', session_id: 'm1' }, agora);
+  assert.equal(prune(sessions, agora + 11 * 60_000).m1, undefined);
+  const comum = applyEvent({}, { hook_event_name: 'SessionStart', session_id: 'c1', cwd: '/u/dev/loja' }, agora);
+  const [view] = toView(comum, agora);
+  assert.equal('motor' in view, false);
+  assert.equal('desligada' in view, false);
 });

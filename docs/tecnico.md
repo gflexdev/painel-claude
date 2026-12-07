@@ -12,7 +12,7 @@ Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) �
 
 | Pasta | O que é |
 |---|---|
-| `src/` | Servidor Node sem dependências: recebe os hooks, guarda o estado e serve a API e o painel. |
+| `src/` | Servidor Node com uma dependência (o Agent SDK, [ADR 0006](adr/0006-motor-de-sessoes-pelo-agent-sdk-e-dados-em-sqlite.md)): recebe os hooks, conduz as sessões do motor, guarda o estado e serve a API e o painel. |
 | `src/state.js` | Reducer puro: evento do hook → estado da sessão (rodando, esperando, parada, erro). |
 | `src/transcript.js` | Lê o transcript (`~/.claude/projects/*.jsonl`): título, modelo, contexto, último pedido e resposta. |
 | `src/permissions.js`, `src/questions.js` | Fila de pedidos de permissão, pergunta e plano, e validação das respostas. |
@@ -23,8 +23,10 @@ Sessões do Claude Code ──hooks──▶ servidor no Mac (127.0.0.1:7777) �
 | `src/panel-data.js` | O que é só do painel: arquivadas e sessões abertas por ele (`painel.json`). |
 | `src/vigia.js` | Sessões vigiadas (`vigia.json`), as regras que fazem nascer um Aviso e as rotas de vigiar. |
 | `src/cores-projeto.js` | A cor de cada projeto (1 a 6), dada pelo servidor e guardada em `cores-dos-projetos.json`. |
-| `src/actions.js` | Rotas de ação: arquivar, Ajustes, mensagem, abrir, fechar e apagar. |
-| `src/chat.js`, `src/control.js` | Fila das mensagens para as sessões; `claude --bg`, `stop` e `rm`. |
+| `src/actions.js` | Rotas de ação: arquivar, Ajustes, mensagem, Nova demanda, interromper, fechar e apagar. |
+| `src/chat.js`, `src/control.js` | Fila das mensagens para as sessões de fora; `claude stop` e `rm`. |
+| `src/motor.js`, `src/motor-eventos.js`, `src/permissao-motor.js`, `src/ambiente.js`, `src/ligar-motor.js` | O motor de sessões: abre e conduz pelo Agent SDK, traduz o stream em eventos e conversa, aprova pelo `canUseTool`, garante o plano e liga só o motor se o banco ou o SDK falharem. |
+| `src/banco.js`, `src/medicao.js`, `src/demandas.js` | O banco (`painel.db`): demandas, sessões do motor e a medição de cada turno; a diferença do acumulado; a validação da Nova demanda. |
 | `src/carga*.js` | Carga das Máquinas ([ADR 0003](adr/0003-carga-lida-pelo-mac-por-ssh.md)): scripts de leitura e seus leitores (`carga-ler`), níveis (`carga-nivel`), leitura periódica e histórico (`carga`), o que pesa e as ações fechadas (`carga-acoes`), rotas e o ssh (`carga-rotas`). |
 | `src/webpush.js`, `src/push.js` | Avisos por Web Push: VAPID e criptografia do payload com `node:crypto`; inscrições dos aparelhos e envio. |
 | `hooks/` | Scripts que o Claude Code chama: `enviar-evento.sh`, `permissao.sh`, `esperar-mensagem.sh`, `statusline.sh`, `enviar-uso.sh`. |
@@ -167,17 +169,18 @@ porque o `EventSource` não manda cabeçalho.
 |---|---|
 | `GET /api/stream` | SSE: evento `snapshot` a cada mudança e ping a cada 25 s |
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
-| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro |
+| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro. Sessão do motor: também `conversa`, `demanda`, `motorInfo` e `medicao` |
 | `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
 | `POST /api/sessions/:id/seen` | tira o "terminou, ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
 | `POST /api/sessions/:id/watch`, `/unwatch` | vigia ou para de vigiar. 200 `{ id, watched }`; 404 se a sessão não existe ou foi encerrada (só em `watch`). Token das Telas **ou** do relógio, **só no cabeçalho** |
 | `GET /api/settings` | `{ features, canChange }`: `canChange` é `true` só no próprio Mac (loopback sem proxy) |
 | `POST /api/settings` | `{ chat?, launch?, closeRemove?, machines? }` (booleanos). Token no cabeçalho **e** do próprio Mac; senão 403 |
-| `POST /api/sessions/:id/message` | `{ text, vigiar? }` (até 4000). Ajuste `chat`. 200 `{ status: delivered \| queued, watched }`; 409 se a sessão ainda não ouve o painel. `vigiar: true` liga a vigia quando a mensagem é aceita |
+| `POST /api/sessions/:id/message` | `{ text, vigiar? }` (até 4000). Ajuste `chat`. 200 `{ status: delivered \| queued, watched }`; 409 se a sessão ainda não ouve o painel. `vigiar: true` liga a vigia quando a mensagem é aceita. Sessão do motor: não depende do ajuste, e uma sessão Desligada é retomada; 409 se foi encerrada, 404 se não existe |
 | `GET /api/projects` | `{ projects: [{ path, name }], canLaunch }`: pastas de projeto vistas nas sessões. Ajuste `launch` |
-| `POST /api/sessions` | `{ cwd, prompt, name?, vigiar? }` ou `{ parentId, prompt, name?, vigiar? }`. Ajuste `launch`. Roda `claude --bg`. 200 `{ jobId, vigiar }`; com `vigiar: true`, a vigia liga quando o id da sessão nova aparece |
-| `POST /api/sessions/:id/close`, `/remove` | `claude stop` / `claude rm`, só sessões em segundo plano. Ajuste `closeRemove` |
+| `POST /api/demandas` | `{ titulo, pasta, modelo?, pedido, vigiar? }` ou `{ titulo, parentId, modelo?, pedido, vigiar? }`. Ajuste `launch`. Modelo `opus`, `sonnet` ou `haiku` (padrão `opus`). Cria a demanda e abre a sessão no modo Livre pelo motor. 200 `{ demandaId, sessionId, vigiar }`; 400 com o motivo; 409 se a sessão foi encerrada ao abrir; 502 se o `claude` não abriu, a conta não é do plano ou o motor está desligado |
+| `POST /api/sessions/:id/interrupt` | só sessão do motor: para o turno, a sessão segue viva. 200 `{ interrompida, naFila }`; 409 nas outras |
+| `POST /api/sessions/:id/close`, `/remove` | `claude stop` / `claude rm`, só sessões em segundo plano. Ajuste `closeRemove`. Sessão do motor: `close` encerra (sem depender do ajuste); `remove` dá 409 |
 | `GET /api/carga` | `{ maquinas: [resumo], pior: { id, nivel }, acoes }`: a Carga de cada Máquina (veja "Carga das Máquinas") |
 | `GET /api/carga/:id` | resumo + `historico` (`[at, cpu, memLivre%]`, a última hora), `pesa { grupos, containers, totalContainers }` e `limpezas` (`null` enquanto mede) |
 | `POST /api/carga/:id/acao` | `{ acao: limpar \| encerrar \| reiniciar, alvo }`. Ajuste `machines`. Token **só no cabeçalho**. 409 se o alvo não estava na última leitura ou já há uma ação rodando na Máquina |
@@ -261,15 +264,51 @@ O texto que o Claude lê diz que a mensagem foi digitada pelo usuário no Painel
 não vale como resposta a pedido de permissão. Não há outro caminho de entrega (o painel não usa o socket de
 mensagens entre sessões nem lê arquivos internos do Claude Code).
 
-## Abrir, fechar e apagar sessões
+## Motor de sessões (Nova demanda)
 
-- **Abrir:** `claude --bg [--name <nome>] <pedido>` por `execFile`, sem shell, na pasta escolhida, que precisa ser
-  uma das pastas de projeto vistas nas sessões deste Mac. Pedido que começa com `-` ganha um espaço na frente para
-  não virar opção. O id curto que o `claude` imprime ("backgrounded · <id> · …") é ligado à sessão quando ela
-  aparece no `claude agents`; "+ sessão filha" grava também a mãe, e a filha entra na família.
-- **Fechar e apagar:** `claude stop <id>` e `claude rm <id>`, só para sessões abertas pelo painel ou listadas
-  como `kind: "background"` pelo `claude agents --json`. O painel nunca manda sinal a processo nenhum, então
-  sessões do app e do terminal não são fechadas por ele. `rm` apaga também o worktree da sessão.
+- **Abrir:** Nova demanda cria a demanda e abre a sessão pelo Agent SDK (`query()` com fila de entrada), com o
+  `claude` instalado (`pathToClaudeCodeExecutable`), na pasta do projeto, sem worktree (modo Livre). O id da
+  sessão é escolhido antes (`sessionId`), então ela entra no store e no banco antes do processo. Sem
+  `settingSources`: valem hooks, plugins, skills e o modo de permissão do `~/.claude/settings.json`, como no
+  terminal.
+- **Só pelo plano:** o ambiente do processo nasce de uma cópia do `process.env` sem as variáveis de
+  `VARIAVEIS_PROIBIDAS` (`src/ambiente.js`): `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
+  `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_BASE_URL`, os `CLAUDE_CODE_USE_*`
+  (Bedrock, Vertex, Foundry e afins), `ANTHROPIC_PROFILE`, `ANTHROPIC_IDENTITY_TOKEN*`,
+  `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_UNIX_SOCKET` e os descritores `*_FILE_DESCRIPTOR`. Antes do primeiro
+  pedido o motor confere o `accountInfo()` e recusa a sessão, fechando-a e mostrando o motivo, se houver chave de
+  API (`apiKeySource` diferente de `none`), provedor diferente de `firstParty` ou `tokenSource` presente e
+  diferente de `claude.ai` (o login do plano vem sem `tokenSource`).
+- **Limites conhecidos:** `ANTHROPIC_AUTH_TOKEN` e `ANTHROPIC_BASE_URL` recolocados pelo bloco `env` do
+  `~/.claude/settings.json` não aparecem no `accountInfo` (conferido com o `claude` real). A defesa é a limpeza
+  do ambiente; este PR não verifica o `settings.json`.
+- **Estado:** cada mensagem do stream vira o evento de hook equivalente (`SessionStart`, `UserPromptSubmit`,
+  `PreToolUse`, `PostToolUse`, `Stop`, `StopFailure`, `PermissionRequest`), com `cwd` e `transcript_path`. Os
+  hooks do painel saem na hora com `PAINEL_MOTOR=1`, e o servidor ignora `/hook`, `/permission` e `/chat/wait`
+  dos ids do motor: a sessão conta uma vez. `PAINEL_MOTOR` herda para os processos filhos (qualquer valor não
+  vazio cala os hooks): um `claude` aberto de dentro de uma sessão do motor, como um `claude -p` no Bash, também
+  fica invisível ao painel.
+- **Aprovar e perguntar:** o `canUseTool` cai nos mesmos cartões (`src/permissions.js`), sem tempo-limite. Negar
+  manda a mensagem que o SDK exige; pedido sem resposta (sinal abortado, sessão encerrada) vira negado.
+- **Mensagem, Interromper, Encerrar:** a mensagem entra na fila (no turno em andamento ou no seguinte), com
+  `uuid`. Interromper para o turno; o que estava na fila vai no turno seguinte (o SDK não descarta) e a conversa
+  ganha um aviso com a contagem. Esse aviso depende do `uuid` na mensagem: o SDK só lista em `still_queued` as que
+  têm um. Encerrar fecha o processo, nega o pedido pendente e marca `encerrada_em`.
+- **Erros das rotas:** o motor lança erros com `code`; `encerrada` (o usuário encerrou durante a abertura ou a
+  retomada) vira 409 e `nao-encontrada` vira 404; o resto é 502 com a mensagem curta.
+- **Desligada:** sessão do banco sem `encerrada_em` e sem processo (o painel reiniciou ou o `claude` caiu). Ao
+  subir, o servidor põe cada uma no store assim, imune à limpeza das 12 h; a próxima mensagem retoma com `resume`
+  e o mesmo id, uma retomada por vez.
+- **Falha do banco ou do SDK:** `src/ligar-motor.js` registra o erro e desliga só o motor (`MOTOR_DESLIGADO`:
+  nenhuma sessão é dele, Nova demanda dá 502). O servidor sobe e o painel segue mostrando as sessões de terminal.
+- **Medição:** o `total_cost_usd` e o `modelUsage` do `result` são acumulados na sessão; o banco grava o acumulado
+  e a diferença por turno, e por modelo em `turno_modelo`. Diferença negativa (um `/clear`) conta como zeragem.
+
+## Fechar e apagar sessões de fora
+
+- `claude stop <id>` e `claude rm <id>`, só para sessões listadas como `kind: "background"` pelo
+  `claude agents --json` (ou abertas pelo painel antes do motor). O painel nunca manda sinal a processo nenhum,
+  então sessões do app e do terminal não são fechadas por ele. `rm` apaga também o worktree da sessão.
 
 ## Uso do plano
 
@@ -506,6 +545,8 @@ npm test
 PAINEL_DIR=/tmp/painel-teste PAINEL_PORT=7788 PAINEL_DEBUG=1 npm start
 ```
 
+- O banco fica em `$PAINEL_DIR/painel.db` (SQLite). Para olhar: `sqlite3 "$PAINEL_DIR/painel.db" '.tables'`.
+- `npm ci --omit=dev --omit=optional` instala só o Agent SDK, sem os binários opcionais.
 - `PAINEL_DESCOBRIR=0` desliga a descoberta pelo `claude agents` (útil num painel de teste, para não trazer as
   suas sessões reais).
 - Com `PAINEL_DEBUG=1`, os eventos vão para `eventos.log`. Nesse log, prompt, `tool_input` e mensagens aparecem

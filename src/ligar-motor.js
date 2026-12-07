@@ -1,0 +1,37 @@
+import { createBanco } from './banco.js';
+import { createMotor } from './motor.js';
+
+/** Motor desligado: nenhuma sessão é dele e não abre nenhuma; o resto do painel segue igual. */
+export const MOTOR_DESLIGADO = Object.freeze({
+  disponivel: () => false,
+  conhece: () => false,
+  seq: () => 0,
+  titulo: () => undefined,
+  semear() {},
+  fecharTudo() {},
+});
+
+/**
+ * Liga o banco e o motor (ADR 0006). Banco corrompido, disco cheio ou SDK faltando desligam só o motor: o servidor
+ * sobe mesmo assim (senão o KeepAlive do launchd entra num ciclo de queda e o painel some também para as sessões
+ * de terminal).
+ * @param {{ arquivo: string, carregarSdk?: () => Promise<object>, onErro: (contexto: string, erro: Error) => void }} deps
+ *   e o resto das dependências do createMotor (claudePath, permissions, store, transcriptOf)
+ * @returns {Promise<{ banco: object | null, motor: object }>}
+ */
+export async function ligarMotor({ arquivo, carregarSdk = () => import('@anthropic-ai/claude-agent-sdk'), onErro, ...deps }) {
+  let banco = null;
+  try {
+    const { query, getSessionMessages } = await carregarSdk();
+    banco = createBanco({ arquivo });
+    return { banco, motor: createMotor({ ...deps, query, getSessionMessages, banco, onErro }) };
+  } catch (erro) {
+    onErro('motor desligado', erro);
+    try {
+      banco?.fechar();
+    } catch {
+      // Já está desligando: o erro que importa foi registrado acima.
+    }
+    return { banco: null, motor: MOTOR_DESLIGADO };
+  }
+}

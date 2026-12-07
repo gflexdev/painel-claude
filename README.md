@@ -98,10 +98,12 @@ só pelo painel aberto no próprio Mac:
 
 - **Mandar mensagens às sessões:** um campo "Mensagem para esta sessão" no detalhe. A sessão recebe a mensagem
   marcada como vinda do painel, mesmo parada, e o detalhe mostra a conversa pelo painel.
-- **Abrir sessões pelo painel:** **Nova sessão** abre uma sessão em segundo plano numa pasta que o painel já
-  conhece; "+ Sessão filha" no detalhe abre uma na mesma pasta, ligada à sessão de origem. Com "Vigiar" marcado,
-  ela já nasce vigiada.
-- **Fechar e apagar sessões:** só as sessões em segundo plano (abertas pelo painel ou com `claude --bg`).
+- **Abrir sessões pelo painel:** **Nova demanda** abre uma sessão pelo motor do painel (Agent SDK, sempre pelo
+  plano) numa pasta que o painel já conhece; "+ Demanda filha" no detalhe abre uma na mesma pasta, ligada à de
+  origem. Com "Vigiar" marcado, ela já nasce vigiada. A conversa aparece ao vivo no detalhe, com Interromper e
+  Encerrar.
+- **Fechar e apagar sessões:** só as sessões em segundo plano abertas com `claude --bg`. Encerrar uma sessão do
+  motor não depende deste ajuste.
   Fechar e apagar pedem confirmação numa janela; apagar remove também o worktree da sessão. Arquivar não pede:
   o retorno traz um **Desfazer**.
 
@@ -117,7 +119,7 @@ só pelo painel aberto no próprio Mac:
 |---|---|
 | Um Mac com macOS (testado no macOS 26) | O painel roda como um serviço do macOS. |
 | [Claude Code](https://claude.com/claude-code) instalado e aberto pelo menos uma vez | O painel lê os eventos dele. |
-| [Node.js](https://nodejs.org) 20 ou mais novo | O servidor do painel é em Node. Se faltar, o instalador oferece instalar pelo Homebrew. |
+| [Node.js](https://nodejs.org) 22.13 ou mais novo | O servidor do painel é em Node (o banco usa o SQLite que vem nele). Se faltar, o instalador oferece instalar pelo Homebrew. |
 | Conta na [Cloudflare](https://cloudflare.com) com um domínio e o `cloudflared` (opcional) | Abrir o painel de qualquer lugar e instalar como app no celular, com login e passkey. |
 
 ## Instalar no Mac
@@ -232,9 +234,9 @@ relógio, o display e a VPS entram com uma Chave de aparelho cada um. Detalhes e
 - **Detalhe ao lado:** no computador, o detalhe abre à direita e as sessões viram uma lista compacta ao lado (com o
   menu aberto, a partir de 1280 px de largura; com o trilho, de 1100 px). Em janela menor o detalhe ocupa a área
   toda. Esc fecha.
-- **Teclado:** ⌘K abre a busca; G e a letra da visão trocam de visão; N abre uma Nova sessão.
+- **Teclado:** ⌘K abre a busca; G e a letra da visão trocam de visão; N abre uma Nova demanda.
 - **No celular:** a visão Agora é o início, com os contadores, o uso do plano e a barra de baixo (Agora, Mapa,
-  Nova sessão, Famílias e Este aparelho). O detalhe sobe de baixo, com Negar e Permitir presos embaixo.
+  Nova demanda, Famílias e Este aparelho). O detalhe sobe de baixo, com Negar e Permitir presos embaixo.
 - **Pedido pendente:** o detalhe mostra o comando inteiro (ou a pergunta, ou o plano) e os botões. Depois de
   responder, o Claude segue na hora.
 - **Ajustes:** o botão ⚙. No celular as chaves só mostram como estão, com o aviso "Para mudar, abra o painel no
@@ -330,8 +332,9 @@ Os três ajustes deixam o painel agir nas sessões, não só aprovar, e por isso
 
 - **Mandar mensagens:** a mensagem chega à sessão como um aviso marcado "digitado no Painel Claude, fora desta
   janela". Ela não conta como aprovação de permissão: a sessão continua pedindo permissão como sempre.
-- **Abrir sessões:** roda `claude --bg` numa pasta de projeto que o painel já viu numa sessão sua. Não dá para
-  escolher outra pasta.
+- **Abrir sessões:** o motor do painel abre o `claude` instalado pelo Agent SDK, numa pasta de projeto que o
+  painel já viu numa sessão sua, sempre pelo login do plano: o ambiente vai sem chaves de API e a sessão que abrir
+  por outra conta é recusada. Não dá para escolher outra pasta.
 - **Fechar e apagar:** usa `claude stop` e `claude rm`, só em sessões em segundo plano. O painel nunca encerra
   uma sessão do app ou do terminal. Apagar remove também o worktree da sessão.
 

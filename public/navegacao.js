@@ -21,12 +21,12 @@ export const VISAO_INICIAL = 'quadros';
  * A barra de baixo do celular (quadro "Celular, lista"), na ordem em que aparece. Os Quadros não cabem no celular;
  * no lugar deles a barra leva as duas ações que no painel largo moram no topo e no rodapé do menu.
  * - tipo 'visao': troca a visão (o id é o de VISOES);
- * - tipo 'acao': abre uma janela (Nova sessão, Este aparelho) sem trocar a visão.
+ * - tipo 'acao': abre uma janela (Nova demanda, Este aparelho) sem trocar a visão.
  */
 export const ITENS_DA_BARRA = Object.freeze([
   Object.freeze({ id: 'agora', nome: 'Agora', tipo: 'visao' }),
   Object.freeze({ id: 'mapa', nome: 'Mapa', tipo: 'visao' }),
-  Object.freeze({ id: 'nova', nome: 'Nova sessão', tipo: 'acao' }),
+  Object.freeze({ id: 'nova', nome: 'Nova demanda', tipo: 'acao' }),
   Object.freeze({ id: 'familias', nome: 'Famílias', tipo: 'visao' }),
   Object.freeze({ id: 'aparelho', nome: 'Este aparelho', tipo: 'acao' }),
 ]);
@@ -42,7 +42,7 @@ export function visaoGuardada(valor) {
   return visao(id) ? id : VISAO_INICIAL;
 }
 
-/** Os itens que a barra mostra agora: Nova sessão some com o ajuste desligado, como o botão do topo. */
+/** Os itens que a barra mostra agora: Nova demanda some com o ajuste desligado, como o botão do topo. */
 export function itensDaBarra(features) {
   return ITENS_DA_BARRA.filter((item) => item.id !== 'nova' || features?.launch === true);
 }

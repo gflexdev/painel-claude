@@ -46,13 +46,13 @@ function textoSemConexao({ agora, jaConectou, semConexaoDesde, proximaTentativaE
  * Título, texto e ação do palco (Textos do canvas: o que é o lugar, por que está vazio e como começar).
  * @param {'abertura' | 'vazio' | 'sem-conexao'} estado
  * @param {{ podeAbrir?: boolean, agora?: number, jaConectou?: boolean, semConexaoDesde?: number | null,
- *   proximaTentativaEm?: number | null }} contexto podeAbrir = o Mac deixa abrir sessão por aqui (Nova sessão)
+ *   proximaTentativaEm?: number | null }} contexto podeAbrir = o Mac deixa abrir sessão por aqui (Nova demanda)
  */
 export function textoDoPalco(estado, contexto) {
   if (estado === 'sem-conexao') return textoSemConexao(contexto);
   if (estado === 'abertura') return { titulo: 'Conectando ao Mac', texto: 'As sessões aparecem aqui em seguida.', acao: null };
   return contexto.podeAbrir
-    ? { titulo: 'Nenhuma sessão aberta.', texto: 'Abra o Claude Code no Mac ou comece uma por aqui.', acao: 'Nova sessão' }
+    ? { titulo: 'Nenhuma sessão aberta.', texto: 'Abra o Claude Code no Mac ou comece uma por aqui.', acao: 'Nova demanda' }
     : { titulo: 'Nenhuma sessão aberta.', texto: 'Abra o Claude Code no Mac e ela aparece aqui.', acao: null };
 }
 

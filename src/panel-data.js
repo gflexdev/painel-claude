@@ -42,11 +42,19 @@ export function createPanelData({ file, onChange = () => {}, onError = () => {} 
   };
 
   return {
-    /** Sessão aberta pelo painel: guarda o id curto (para parar e apagar) e a mãe, se houver. */
-    adopt(sessionId, { jobId, parentId = null }) {
-      if (!isId(sessionId) || !isJob(jobId)) return false;
-      const parents = isId(parentId) && parentId !== sessionId ? { ...data.parents, [sessionId]: parentId } : data.parents;
-      commit({ ...data, jobs: { ...data.jobs, [sessionId]: jobId }, parents });
+    /**
+     * Sessão aberta pelo painel: guarda o id curto de `claude --bg` (para parar e apagar) e/ou a mãe. A sessão do
+     * motor não tem id curto: só a mãe, quando é filha.
+     */
+    adopt(sessionId, { jobId = null, parentId = null }) {
+      if (!isId(sessionId) || (jobId !== null && !isJob(jobId))) return false;
+      const hasParent = isId(parentId) && parentId !== sessionId;
+      if (!jobId && !hasParent) return false;
+      commit({
+        ...data,
+        jobs: jobId ? { ...data.jobs, [sessionId]: jobId } : data.jobs,
+        parents: hasParent ? { ...data.parents, [sessionId]: parentId } : data.parents,
+      });
       return true;
     },
     /** A sessão foi apagada: esquece o id curto, a mãe e o arquivamento. */
