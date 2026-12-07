@@ -38,6 +38,7 @@ export function knownProjects(linhas, maquinas) {
   const projetos = new Map();
   linhas.filter((linha) => maquinas.includes(linha.maquina)).forEach(({ maquina, caminho, nome }) => {
     const pastas = projetos.get(nome) ?? {};
+    // Duas pastas de mesmo nome na mesma máquina: só a vista por último é oferecida.
     if (!pastas[maquina]) projetos.set(nome, { ...pastas, [maquina]: caminho });
   });
   return [...projetos].map(([nome, pastas]) => ({ nome, pastas })).sort((a, b) => a.nome.localeCompare(b.nome));

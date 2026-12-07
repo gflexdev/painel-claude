@@ -150,8 +150,8 @@ const store = createStore({
   version: ASSET_VERSION,
   extras: () => ({ usage: usage.view(), features }),
   onSessionChange: (before, after, event) => {
-    vigia.observe(before, after, event);
     guardarPasta(before, after);
+    vigia.observe(before, after, event);
   },
 });
 const usage = createUsage({ file: USAGE_FILE, onChange: () => store.notify(), onError: logError });
@@ -205,11 +205,16 @@ const { banco, motor } = await ligarMotor({
 });
 if (banco) {
   // Um erro do verPasta cai no try/catch do report do store, que o leva ao log.
-  guardarPasta = (antes, depois) => {
-    const vista = pastaVistaDe(antes, depois, Date.now());
+  guardarPasta = (antes, depois, quando = Date.now()) => {
+    const vista = pastaVistaDe(antes, depois, quando);
     if (vista) banco.verPasta(vista);
   };
-  store.all().forEach((sessao) => guardarPasta(undefined, sessao));
+  // A semente usa a última atividade de cada sessão: com Date.now() todas empatariam depois de reiniciar.
+  try {
+    store.all().forEach((sessao) => guardarPasta(undefined, sessao, sessao.lastEventAt ?? 0));
+  } catch (erro) {
+    logError('pastas vistas', erro);
+  }
 }
 const remoteGate = createRemoteGate(config.remotes);
 const remoteRoutes = createRemoteRoutes({
