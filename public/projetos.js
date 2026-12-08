@@ -142,8 +142,12 @@ export function avisoDosRegistros(motivo) {
 /** O topo da janela Ligar: "Sessão de fora · app · Mac · oabrj-convenios". */
 export const cabecaDeLigar = ({ origem, maquina }, projeto) => ['Sessão de fora', ORIGEM[origem], maquinaDe(maquina), projeto].filter(Boolean).join(' · ');
 
-/** O projeto a marcar na Nova demanda: o pedido (sem diferença de maiúsculas), senão o que já estava, se ainda existe. */
+/**
+ * O projeto a marcar na Nova demanda: o pedido (sem diferença de maiúsculas); sem pedido, o que já estava, se ainda
+ * existe. Pedido sem pasta conhecida dá null: cair noutro projeto abriria a demanda no lugar errado.
+ */
 export function projetoDePartida(projetos, pedido, antes) {
   const achar = (nome) => (nome ? projetos.find((p) => p.nome.toLowerCase() === nome.toLowerCase())?.nome : undefined);
-  return achar(pedido) ?? achar(antes) ?? null;
+  if (pedido) return achar(pedido) ?? null;
+  return achar(antes) ?? null;
 }

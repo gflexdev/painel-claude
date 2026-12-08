@@ -200,6 +200,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
     modo = MODO_DE_PARTIDA;
     pintarModos();
     feedback.textContent = '';
+    delete feedback.dataset.semPasta;
     abertura += 1;
     const vez = abertura;
     leitura += 1;
@@ -220,9 +221,14 @@ export function createLauncher({ api, onOpened = () => {} }) {
           return option;
         }));
         const marcado = projetoDePartida(projects, options.projeto, antes);
-        if (marcado) project.value = marcado;
+        // Sem o projeto pedido na lista, nenhum fica marcado: Abrir só volta quando você escolher um.
+        if (marcado || options.projeto) project.value = marcado ?? '';
         if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
         else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão numa máquina primeiro.';
+        else if (options.projeto && !marcado) {
+          feedback.dataset.semPasta = 'true';
+          feedback.textContent = `O projeto "${options.projeto}" ainda não tem pasta conhecida em nenhuma máquina. Escolha outro na lista ou abra uma sessão na pasta dele primeiro.`;
+        }
         carregarEscolha();
       } catch (error) {
         if (vez !== abertura) return;
@@ -269,7 +275,11 @@ export function createLauncher({ api, onOpened = () => {} }) {
     sync();
   });
   [titulo, prompt].forEach((node) => node.addEventListener('input', sync));
-  project.addEventListener('change', carregarEscolha);
+  project.addEventListener('change', () => {
+    if (feedback.dataset.semPasta) feedback.textContent = '';
+    delete feedback.dataset.semPasta;
+    carregarEscolha();
+  });
   cancelar.addEventListener('click', () => dialog.close());
   // Durante o envio a janela não fecha (Esc, Cancelar ou o fundo): o retorno, até o erro, aparece nela.
   fecharAoTocarFora(dialog, { podeFechar: () => !busy });

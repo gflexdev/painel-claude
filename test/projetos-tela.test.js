@@ -97,10 +97,11 @@ test('Ligar: a linha da sessão no topo da janela', () => {
   assert.equal(cabecaDeLigar({ origem: 'cli', maquina: 'vps-dev' }, 'loja'), 'Sessão de fora · terminal · vps-dev · loja');
 });
 
-test('Nova demanda pela página: o projeto pedido, sem diferença de maiúsculas; senão o que já estava', () => {
+test('Nova demanda pela página: o projeto pedido, sem diferença de maiúsculas; sem pedido, o que já estava', () => {
   const projetos = [{ nome: 'Loja' }, { nome: 'site' }];
   assert.equal(projetoDePartida(projetos, 'loja', 'site'), 'Loja');
   assert.equal(projetoDePartida(projetos, null, 'site'), 'site');
-  assert.equal(projetoDePartida(projetos, 'nao-existe', 'site'), 'site');
+  // Pedido sem pasta conhecida não cai em outro projeto: a demanda abriria no lugar errado.
+  assert.equal(projetoDePartida(projetos, 'nao-existe', 'site'), null);
   assert.equal(projetoDePartida(projetos, null, 'sumiu'), null);
 });
