@@ -180,7 +180,7 @@ São três quadros:
 2. A Nova demanda com a linha "Buscando skills da vps-dev…".
 3. O celular, com a lista acima do campo e do teclado.
 
-Os três seguem os tokens de `public/tokens.css`.
+Os três seguem os tokens de `public/tokens.css`. Estão no canvas [Layout — Autocomplete de skills e comandos (PR 5)](https://claude.ai/artifact/9augQtHg9pN7zDdUjZK9qK).
 
 ## 5. Critérios de aceite (verificáveis)
 
