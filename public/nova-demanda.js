@@ -1,5 +1,6 @@
 // Nova demanda (e a demanda filha de uma sessão): o pedido que vai para POST /api/demandas e os textos dos cartões
-// de máquina (GET /api/escolha). Puro, sem DOM. A sessão nasce no modo Livre e, com Vigiar ligado, já vigiada.
+// de máquina (GET /api/escolha). Puro, sem DOM. A sessão nasce no modo escolhido (Livre de partida, public/modos.js)
+// e, com Vigiar ligado, já vigiada.
 
 /** A chave Vigiar começa ligada a cada vez que a janela abre. */
 export const VIGIAR_DE_PARTIDA = true;
@@ -12,14 +13,15 @@ export const MODELOS = Object.freeze([
 ]);
 
 /**
- * @param {{ titulo: string, pedido: string, pasta?: string, maquina?: string, modelo: string, pai?: string|null, vigiar: boolean }} campos
- * @returns {{ titulo, pedido, modelo, pasta?, maquina?, parentId?, vigiar?: true }} a filha vai na máquina e na pasta da mãe
+ * @param {{ titulo: string, pedido: string, pasta?: string, maquina?: string, modelo: string, modo: string, pai?: string|null, vigiar: boolean }} campos
+ * @returns {{ titulo, pedido, modelo, modo, pasta?, maquina?, parentId?, vigiar?: true }} a filha vai na máquina e na pasta da mãe
  */
-export function pedidoDaNovaDemanda({ titulo, pedido, pasta, maquina, modelo, pai = null, vigiar }) {
+export function pedidoDaNovaDemanda({ titulo, pedido, pasta, maquina, modelo, modo, pai = null, vigiar }) {
   return {
     titulo,
     pedido,
     modelo,
+    modo,
     ...(pai ? { parentId: pai } : { pasta, ...(maquina && { maquina }) }),
     ...(vigiar === true && { vigiar: true }),
   };

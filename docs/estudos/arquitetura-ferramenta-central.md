@@ -157,19 +157,19 @@ autonomia: { abrir_pr: sim, publicar_hml: sim, publicar_prod: nunca }
 
 ### 4.9 Máquinas: Mac e VPS desde o começo (Decidido)
 
-**Como a sessão roda na VPS (Feito no PR 2)**: o servidor continua um só, no Mac. Para a VPS, o motor passa ao `query` do Agent SDK a opção `spawnClaudeCodeProcess`, que abre `ssh vps-dev 'cd <pasta> && exec env -u … claude …'` com o `claude` do Mac como executável e uma pasta do Mac como `cwd` local (`src/remoto.js`). A conversa (stream-json), as aprovações e as perguntas passam pelo mesmo cano do ssh. Título, contexto e histórico vêm do transcript de lá, lido pelo runner da Carga. Nada novo é instalado ou aberto na VPS; o `claude` de lá já está logado no plano, e os hooks remotos saem na hora numa sessão do motor (`PAINEL_MOTOR`). Se o ssh cair, a sessão fica Desligada e volta com `resume` na mesma máquina, depois de encerrar o `claude` que sobrou lá.
+**Como a sessão roda na VPS (Testado em 06/12/2026, ver `teste-caminho-b.md`)**: o servidor continua um só, no Mac. Para a VPS, o `pathToClaudeCodeExecutable` aponta para um script curto que roda `ssh vps-dev 'cd <pasta> && exec claude …'`. A conversa (stream-json), as aprovações e as perguntas passam pelo mesmo cano do ssh. Nada novo é instalado ou aberto na VPS; o `claude` de lá já está logado no plano. Se o ssh cair, a sessão volta com `resume`, como no Mac.
 
 **Onde rodar cada coisa**: decidido por código, com regras; o agente só entra quando há empate ou dúvida.
 
 | Sinal | De onde vem |
 |---|---|
-| Onde o repositório existe | as pastas que o painel já viu em cada máquina (tabela `pasta_vista`), casadas pelo nome da pasta |
-| Que rede a tarefa precisa (VPN da OAB, da Onebeat, internet) | um padrão de palavras do caminho do projeto (`padroesDeRede`) e o teste TCP de 2 s em cada máquina (`testesDeRede`) |
+| Onde o repositório existe | `repositorios[].caminhos` da configuração |
+| Que rede a tarefa precisa (VPN da OAB, da Onebeat, Tailscale, internet) | `rede` da configuração e a coluna REDE do `db ls` |
 | Quanto cada máquina aguenta agora | Carga das Máquinas (processador, memória, disco) |
-| Quantas sessões já rodam em cada uma | as sessões vivas que o painel vê, do motor e de fora; limite por máquina nos Ajustes (`limiteDeSessoes`, 4 sem valor) |
-| Dependências entre etapas | a esteira (depois): o que depende do resultado de outro vai para onde o outro rodou |
+| Quantas sessões já rodam em cada uma | o próprio motor; limite por máquina na configuração |
+| Dependências entre etapas | a esteira: o que depende do resultado de outro vai para onde o outro rodou |
 
-A escolha aparece na Nova demanda: a máquina sugerida vem marcada, com a linha do porquê ("Sugerida a vps-dev: é a menos ocupada. O Mac está com 3 de 4 sessões e memória alta."), e você pode trocar antes de abrir.
+A escolha aparece no cartão da sessão ("na VPS: Mac com 3 sessões e memória alta") e você pode trocar antes de começar.
 
 ### 4.10 Demandas e modos (Decidido em 06/12/2026)
 
@@ -185,7 +185,7 @@ A escolha aparece na Nova demanda: a máquina sugerida vem marcada, com a linha 
 | **Revisão** | sem worktree; code review do DevFlow | rascunho de review; publica só com o seu OK |
 | **Livre** | o que você pedir, como no app hoje | — |
 
-- **A trava é código**: nos modos de só leitura, a política de aprovação do painel recusa arquivo, git, `db write` e comando que altere servidor, mesmo que o agente peça.
+- **A trava é código** (mudou em 07/12/2026, PR 3): nos modos de só leitura, um hook do painel recusa as ferramentas que gravam arquivo (`Write`, `Edit`, `NotebookEdit`, `EnterWorktree`) e deixa passar uma lista de leitura; todo o resto, inclusive git que grava, `db write` e comando que altere servidor, vira o **cartão** Permitir/Negar em vez de recusa. Quem decide é você, no cartão.
 - **Trocar de modo**: fronteira leve (investigação ↔ análise) troca **na mesma sessão**: o painel muda a política e manda uma mensagem curta, sem perder o cache. Cruzou para Implementação ou Revisão: **sessão nova** da mesma demanda, a partir do que a anterior produziu; se precisar de mais que o resumo, `forkSession` copia a conversa.
 - **Quem decide**: o agente propõe a troca ("isso virou correção: abrir a implementação?"), você confirma no painel e o código executa. Nunca automático.
 - **Nascer**: "Nova demanda" na página do projeto, com título e modo inicial; o painel cria a demanda e abre a primeira sessão. Depois, um aviso ou receita que falhou pode **propor** uma Investigação; só nasce com o seu toque.

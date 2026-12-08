@@ -1,0 +1,65 @@
+// test/modos.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MODOS, ehLeitura, instrucaoDoModo, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido,
+} from '../src/modos.js';
+
+test('três modos: Livre sem trava; Investigação e Análise de leitura, com Opus de partida', () => {
+  assert.deepEqual(Object.keys(MODOS), ['livre', 'investigacao', 'analise']);
+  assert.equal(ehLeitura('livre'), false);
+  assert.equal(ehLeitura('investigacao'), true);
+  assert.equal(ehLeitura('analise'), true);
+  assert.equal(ehLeitura('inventado'), false);
+  assert.equal(MODOS.investigacao.modelo, 'opus');
+  assert.equal(nomeDoModo('analise'), 'Análise');
+});
+
+test('a instrução diz o que entregar, por qual ferramenta, e que propor encerra o turno', () => {
+  const texto = instrucaoDoModo('investigacao');
+  assert.match(texto, /modo Investigação do painel: só leitura/);
+  assert.match(texto, /achados e uma proposta de correção ou de receita/);
+  assert.match(texto, /mcp__painel__entregar \(tipo achados, proposta\)/);
+  assert.match(texto, /mcp__painel__propor_modo com modo livre/);
+  assert.match(texto, /com modo analise/);
+  assert.match(texto, /encerre o turno/);
+  assert.match(instrucaoDoModo('analise'), /tipo plano, spec, decisoes/);
+  assert.equal(instrucaoDoModo('livre'), '');
+});
+
+test('primeiro pedido: na leitura, a instrução na frente, numa mensagem só; no Livre, o pedido como veio', () => {
+  assert.equal(primeiroPedido('livre', 'Investigue'), 'Investigue');
+  const texto = primeiroPedido('investigacao', 'Investigue');
+  assert.ok(texto.startsWith('[Instrução do modo Investigação]\n'), 'não pode começar com "<": o histórico descartaria');
+  assert.ok(texto.endsWith('[Fim da instrução]\n\nInvestigue'));
+});
+
+test('a conversa separa a instrução do pedido; o último pedido visível é só o seu', () => {
+  const { itens, visivel } = itensDoPedido(primeiroPedido('investigacao', 'Ache a duplicidade\n\ncom calma'), 5);
+  assert.deepEqual(itens.map((i) => i.tipo), ['instrucao', 'voce']);
+  assert.equal(itens[0].titulo, 'Instrução do modo Investigação');
+  assert.equal(itens[0].texto, instrucaoDoModo('investigacao'));
+  assert.equal(itens[1].texto, 'Ache a duplicidade\n\ncom calma');
+  assert.equal(itens[1].em, 5);
+  assert.equal(visivel, 'Ache a duplicidade\n\ncom calma');
+});
+
+test('a troca vira um item "Modo agora" com a instrução dentro', () => {
+  const texto = mensagemDeTroca('analise');
+  assert.ok(texto.startsWith('Modo agora: Análise.\n\n[Instrução do modo Análise]'));
+  const { itens, visivel } = itensDoPedido(texto, null);
+  assert.deepEqual(itens, [{ tipo: 'instrucao', titulo: 'Modo agora: Análise.', texto: instrucaoDoModo('analise'), em: null }]);
+  assert.equal(visivel, 'Modo agora: Análise.');
+});
+
+test('mensagem comum fica como está', () => {
+  assert.deepEqual(itensDoPedido('[nota] olha isso', 1), { itens: [{ tipo: 'voce', texto: '[nota] olha isso', em: 1 }], visivel: '[nota] olha isso' });
+});
+
+test('passar para Livre: o pedido e, se pedida, a entrega anexada ao fim', () => {
+  assert.equal(pedidoComEntrega('Siga a entrega abaixo.', null), 'Siga a entrega abaixo.');
+  assert.equal(
+    pedidoComEntrega('Siga a entrega abaixo.', { modo: 'investigacao', texto: '## Causa\nA trava.' }),
+    'Siga a entrega abaixo.\n\nEntrega da Investigação:\n\n## Causa\nA trava.',
+  );
+});

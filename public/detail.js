@@ -13,6 +13,7 @@ import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondid
 import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
 import { createConversa, itemDoPasso } from './detail-conversa.js';
+import { createModo } from './detail-modo.js';
 import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
@@ -55,6 +56,7 @@ export function createDetail({
   /** Conta os GET do detalhe: a resposta de um pedido que já tem outro mais novo é descartada. */
   let ultimoGet = 0;
   const conversa = createConversa();
+  const modo = createModo({ api, sessionId: () => openId, onDone: () => open(openId), onOpened: (id) => open(id) });
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
     api,
@@ -343,6 +345,9 @@ export function createDetail({
     section.dataset.kind = request.kind;
     const { titulo } = cabecaDoPedido(request, serverNow());
     $('req-tool').textContent = titulo;
+    // Sessão de leitura: o porquê de a trava pedir o cartão ("rm não está na lista de leitura").
+    $('req-motivo').hidden = !request.motivo;
+    $('req-motivo').textContent = request.motivo ?? '';
     paintRequestHead();
     const preview = $('req-preview');
     preview.hidden = !request.preview;
@@ -375,6 +380,7 @@ export function createDetail({
       chatBox.reset();
       actions.reset();
       conversa.reset();
+      modo.reset();
       shownSeq = null;
       delete dialog.dataset.escrevendo;
       // O pedido da Sessão anterior sai já: até o GET responder, Permitir não pode aprovar o dela.
@@ -398,6 +404,7 @@ export function createDetail({
       if (openId !== id || esteGet !== ultimoGet) return;
       sessaoDoMotor = data.motor === true;
       conversa.fill(data);
+      modo.fill(data);
       shownSeq = data.conversaSeq ?? null;
       fillHeader(data);
       fillSummary(data);

@@ -6,6 +6,7 @@ const MAX_PREVIEW = 600;
 const MAX_PLAN = 2500;
 /** O comando vai inteiro: só um gigante (um heredoc) perde o meio, nunca o fim, que roda junto quando você aprova. */
 const MAX_COMMAND = 20_000;
+const MAX_MOTIVO = 300;
 const DENY_MESSAGE = 'Negado pelo painel de bancada.';
 
 const truncate = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -47,8 +48,8 @@ export function hookOutput(decision) {
 }
 
 /** O que vai para a tela (sem o tool_input original, que fica só no servidor). */
-const publicView = ({ id, kind, tool, toolName, preview, questions, createdAt, agentType }) => (
-  { id, kind, tool, toolName, preview, questions, createdAt, agentType }
+const publicView = ({ id, kind, tool, toolName, preview, questions, createdAt, agentType, motivo }) => (
+  { id, kind, tool, toolName, preview, questions, createdAt, agentType, motivo }
 );
 
 /**
@@ -92,6 +93,8 @@ export function createPermissions({ timeoutMs, onChange }) {
           createdAt: Date.now(),
           // Pedido feito de dentro de um subagente: a tela diz qual.
           agentType: event.agent_id ? String(event.agent_type || 'subagente') : null,
+          // Por que a sessão do motor pediu (a trava de leitura, src/trava-motor.js); null nos hooks de fora.
+          motivo: typeof event.painel_motivo === 'string' ? truncate(event.painel_motivo, MAX_MOTIVO) : null,
           timer,
           resolve,
         });

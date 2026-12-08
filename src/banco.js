@@ -31,6 +31,15 @@ const MIGRACOES = Object.freeze([
   `CREATE TABLE pasta_vista (
      maquina TEXT NOT NULL, caminho TEXT NOT NULL, nome TEXT NOT NULL, vista_em INTEGER NOT NULL,
      PRIMARY KEY (maquina, caminho));`,
+  // 3: os modos (PR 3): a entrega da demanda, a proposta de troca de modo da sessão e o modo de cada turno.
+  `CREATE TABLE entrega (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, demanda_id TEXT NOT NULL REFERENCES demanda(id),
+     sessao_id TEXT NOT NULL REFERENCES sessao(id), modo TEXT NOT NULL, tipo TEXT NOT NULL, texto TEXT NOT NULL,
+     criada_em INTEGER NOT NULL, respondida_em INTEGER);
+   CREATE INDEX entrega_por_demanda ON entrega(demanda_id, id);
+   ALTER TABLE sessao ADD COLUMN proposta_modo TEXT;
+   ALTER TABLE sessao ADD COLUMN proposta_motivo TEXT;
+   ALTER TABLE turno ADD COLUMN modo TEXT NOT NULL DEFAULT 'livre';`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -41,7 +50,10 @@ const somar = (prefixo = '') => CAMPOS.map((campo) => `COALESCE(SUM(${prefixo}${
 const COLUNAS_GRAVADAS = CAMPOS.flatMap((campo) => [COLUNA[campo], `${COLUNA[campo]}_turno`]);
 const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo], turno[campo]]);
 
-const SESSAO = 'SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm FROM sessao';
+const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
+  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo FROM sessao`;
+const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
+  respondida_em AS respondidaEm FROM entrega`;
 const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
 
 function transacao(db, fazer) {
@@ -71,8 +83,8 @@ export function createBanco({ arquivo }) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   migrar(db);
 
-  const insereTurno = db.prepare(`INSERT INTO turno (sessao_id, fim, duracao_ms, resultado, ${COLUNAS_GRAVADAS.join(', ')})
-    VALUES (?, ?, ?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
+  const insereTurno = db.prepare(`INSERT INTO turno (sessao_id, fim, duracao_ms, resultado, modo, ${COLUNAS_GRAVADAS.join(', ')})
+    VALUES (?, ?, ?, ?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
   const insereModelo = db.prepare(`INSERT INTO turno_modelo (turno_id, modelo, ${COLUNAS_GRAVADAS.join(', ')})
     VALUES (?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
   const vePasta = db.prepare(`INSERT INTO pasta_vista (maquina, caminho, nome, vista_em) VALUES (?, ?, ?, ?)
@@ -98,14 +110,44 @@ export function createBanco({ arquivo }) {
     },
     sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
     sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),
-    /** true se mudou (a sessão estava aberta). */
-    encerrarSessao: (id, quando) => db.prepare('UPDATE sessao SET encerrada_em = ? WHERE id = ? AND encerrada_em IS NULL').run(quando, id).changes > 0,
+    /** Todas as sessões da demanda, abertas e encerradas, da mais velha para a mais nova. */
+    sessoesDaDemanda: (demandaId) => db.prepare(`${SESSAO} WHERE demanda_id = ? ORDER BY aberta_em, id`).all(demandaId).map(plano),
+    /** true se mudou (a sessão estava aberta). Encerrar limpa a proposta de modo: ela só vale em sessão viva. */
+    encerrarSessao: (id, quando) => db.prepare(`UPDATE sessao SET encerrada_em = ?, proposta_modo = NULL, proposta_motivo = NULL
+      WHERE id = ? AND encerrada_em IS NULL`).run(quando, id).changes > 0,
+    /** Troca o modo da sessão (leitura ↔ leitura) e limpa a proposta. */
+    mudarModo(id, modo) {
+      db.prepare('UPDATE sessao SET modo = ?, proposta_modo = NULL, proposta_motivo = NULL WHERE id = ?').run(modo, id);
+    },
+    /** A proposta de troca de modo do agente; a nova substitui a anterior. */
+    proporModo(id, { modo, motivo }) {
+      db.prepare('UPDATE sessao SET proposta_modo = ?, proposta_motivo = ? WHERE id = ?').run(modo, motivo, id);
+    },
+    descartarProposta(id) {
+      db.prepare('UPDATE sessao SET proposta_modo = NULL, proposta_motivo = NULL WHERE id = ?').run(id);
+    },
+    /** Devolve o id da entrega nova. */
+    gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm }) {
+      return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(demandaId, sessaoId, modo, tipo, texto, criadaEm).lastInsertRowid);
+    },
+    /** A entrega mais nova da demanda, ou null. */
+    ultimaEntrega: (demandaId) => plano(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
+    contarEntregas: (demandaId) => db.prepare('SELECT COUNT(*) AS n FROM entrega WHERE demanda_id = ?').get(demandaId).n,
+    /** Marca a entrega mais nova como respondida (Concluir ou Continuar); true se mudou. */
+    responderEntrega: (demandaId, quando) => db.prepare(`UPDATE entrega SET respondida_em = ?
+      WHERE id = (SELECT MAX(id) FROM entrega WHERE demanda_id = ?) AND respondida_em IS NULL`).run(quando, demandaId).changes > 0,
+    /** Marca uma entrega pelo id (a anexada ao passar para Livre); true se mudou. */
+    responderEntregaPorId: (id, quando) => db.prepare('UPDATE entrega SET respondida_em = ? WHERE id = ? AND respondida_em IS NULL')
+      .run(quando, id).changes > 0,
+    /** true se mudou (a demanda não estava concluída). */
+    concluirDemanda: (id, quando) => db.prepare('UPDATE demanda SET concluida_em = ? WHERE id = ? AND concluida_em IS NULL').run(quando, id).changes > 0,
     /** Grava o acumulado do `result` e a diferença para o turno anterior; devolve a diferença (o turno). */
-    gravarTurno({ sessaoId, fim, duracaoMs, resultado, retrato }) {
+    gravarTurno({ sessaoId, fim, duracaoMs, resultado, modo = 'livre', retrato }) {
       const anterior = ultimoRetrato(sessaoId);
       const turno = diferenca(retrato, anterior);
       transacao(db, () => {
-        const { lastInsertRowid } = insereTurno.run(sessaoId, fim, duracaoMs, resultado, ...valores(retrato, turno));
+        const { lastInsertRowid } = insereTurno.run(sessaoId, fim, duracaoMs, resultado, modo, ...valores(retrato, turno));
         Object.entries(retrato.porModelo ?? {}).forEach(([modelo, acumulado]) => {
           insereModelo.run(lastInsertRowid, modelo, ...valores(acumulado, diferenca(acumulado, anterior?.porModelo?.[modelo] ?? null)));
         });
@@ -115,7 +157,7 @@ export function createBanco({ arquivo }) {
     /** Soma dos turnos da sessão, o último turno e o total por modelo. */
     medicao(sessaoId) {
       const total = db.prepare(`SELECT COUNT(*) AS turnos, ${somar()} FROM turno WHERE sessao_id = ?`).get(sessaoId);
-      const ultimo = db.prepare(`SELECT duracao_ms AS duracaoMs, ${selecionar('_turno')} FROM turno WHERE sessao_id = ? ORDER BY id DESC LIMIT 1`).get(sessaoId);
+      const ultimo = db.prepare(`SELECT duracao_ms AS duracaoMs, modo, ${selecionar('_turno')} FROM turno WHERE sessao_id = ? ORDER BY id DESC LIMIT 1`).get(sessaoId);
       const modelos = db.prepare(`SELECT m.modelo AS modelo, ${somar('m.')} FROM turno_modelo m JOIN turno t ON t.id = m.turno_id
         WHERE t.sessao_id = ? GROUP BY m.modelo ORDER BY m.modelo`).all(sessaoId);
       const semRuido = (linha) => ({ ...linha, custo: arredondar(linha.custo) });

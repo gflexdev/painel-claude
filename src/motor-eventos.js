@@ -1,6 +1,7 @@
 // Tradução do stream do Agent SDK (src/motor.js) para o que o painel já entende: eventos de hook para o store
 // (src/state.js) e itens da conversa do detalhe. Mensagens de dentro de subagentes (com parent_tool_use_id) ficam
 // de fora dos dois. Puro. Cada mensagem `assistant` do stream costuma trazer um bloco só (texto ou tool_use).
+import { itensDoPedido } from './modos.js';
 import { describeTool } from './tools.js';
 
 const MAX_TEXTO = 20_000;
@@ -63,6 +64,7 @@ export function itensDoHistorico(mensagens) {
     if (msg.type === 'assistant') return itensDaMensagem(msg, null);
     if (msg.type !== 'user') return [];
     const texto = textoDoPedido(msg.message);
-    return texto ? [{ tipo: 'voce', texto: cortar(texto), em: null }] : [];
+    // A instrução do modo, na frente do pedido ou na troca, vira um item próprio (src/modos.js).
+    return texto ? itensDoPedido(cortar(texto), null).itens : [];
   });
 }

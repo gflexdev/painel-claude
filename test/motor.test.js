@@ -7,6 +7,7 @@ import { createMotor, criarFila, LIMITE_CONTA_MS, LIMITE_CONTA_VPS_MS } from '..
 import { createPermissions } from '../src/permissions.js';
 import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
+import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 };
 const PLANO = { apiKeySource: 'none', apiProvider: 'firstParty' };
@@ -99,6 +100,16 @@ function criarRunFalso(respostas) {
   return { run, chamadas };
 }
 
+/** As duas funções do SDK para o servidor do painel: guardam as ferramentas registradas. */
+function criarFerramentasFalsas() {
+  const registradas = {};
+  return {
+    registradas,
+    createSdkMcpServer: ({ name, tools }) => ({ type: 'sdk', name, tools }),
+    tool: (nome, descricao, esquema, handler) => { registradas[nome] = handler; return { nome }; },
+  };
+}
+
 /** spawn falso do ssh: guarda o comando e devolve um processo que o teste faz sair. */
 function criarSpawnFalso() {
   const chamadas = [];
@@ -118,6 +129,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
   const permissions = createPermissions({ timeoutMs: 570_000, onChange: () => {} });
   const run = criarRunFalso(respostas);
   const spawn = criarSpawnFalso();
+  const ferramentas = criarFerramentasFalsas();
   let n = 0;
   const motor = createMotor({
     query,
@@ -136,10 +148,12 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     run: run.run,
     spawnar: spawn.spawnar,
     pastaLocal: '/u/painel',
+    ferramentas,
   });
-  return { motor, abertas, store, banco: db, permissions, run, spawn };
+  return { motor, abertas, store, banco: db, permissions, run, spawn, ferramentas };
 }
 const abrir = (motor, pedido = 'Investigue a consulta') => motor.abrir({ demanda: DEMANDA, modelo: 'haiku', pedido });
+const abrirLeitura = (motor, modo = 'investigacao', pedido = 'Ache a duplicidade') => motor.abrir({ demanda: DEMANDA, modelo: 'opus', pedido, modo });
 const abrirNaVps = (motor, pedido = 'Investigue a consulta') => motor.abrir({ demanda: DEMANDA_VPS, modelo: 'haiku', pedido, maquina: 'vps-dev' });
 
 test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente limpo e o primeiro pedido na fila', async () => {
@@ -162,7 +176,12 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.equal('spawnClaudeCodeProcess' in options, false);
     assert.ok(store.origens.every((origem) => origem === null), 'no Mac, os eventos vão sem máquina');
     assert.deepEqual(recebidas, ['Investigue a consulta']);
-    assert.deepEqual(banco.sessao(id), { id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null });
+    assert.deepEqual(banco.sessao(id), {
+      id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
+      propostaModo: null, propostaMotivo: null,
+    });
+    assert.equal('hooks' in options, false, 'Livre abre como antes, sem a trava');
+    assert.equal('mcpServers' in options, false, 'e sem as ferramentas do painel');
     assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit']);
     assert.deepEqual(store.marcas, [[id, false]]);
     assert.equal(motor.conhece(id), true);
@@ -762,4 +781,247 @@ test('transcript da VPS: pedidos durante uma leitura viram uma releitura só, e 
   pendentes[2].resolve('{"type":"custom-title","customTitle":"Outro"}\n');
   await assentar();
   assert.equal(store.aplicados.at(-1).resumo.meta.title, 'Outro');
+});
+
+const gancho = (q, evento = 'PreToolUse') => q.options.hooks[evento][0].hooks[0];
+const sinal = () => ({ signal: new AbortController().signal });
+const usou = { modelUsage: { 'claude-opus-5-5': { inputTokens: 10, outputTokens: 5, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.01 } } };
+
+test('Investigação: a trava e o servidor do painel no query; a instrução na frente do primeiro pedido, num turno só', async () => {
+  const { motor, abertas, store, banco } = montar();
+  const id = await abrirLeitura(motor);
+  await assentar();
+  const [q] = abertas;
+  assert.equal(banco.sessao(id).modo, 'investigacao');
+  assert.equal(q.options.hooks.PreToolUse[0].onFailure, 'block');
+  assert.equal(q.options.hooks.PreSkillShellCommand.length, 1);
+  assert.equal(q.options.mcpServers.painel.name, 'painel');
+  assert.deepEqual(q.recebidas, [primeiroPedido('investigacao', 'Ache a duplicidade')]);
+  assert.equal(store.eventos.find((e) => e.hook_event_name === 'UserPromptSubmit').prompt, 'Ache a duplicidade');
+  const conversa = await motor.conversa(id);
+  assert.deepEqual(tipos(conversa), ['instrucao', 'voce']);
+  assert.equal(conversa[0].titulo, 'Instrução do modo Investigação');
+});
+
+test('a trava recusa Edit e anota a linha na conversa; Bash fora da lista pergunta', async () => {
+  const { motor, abertas } = montar();
+  const id = await abrirLeitura(motor);
+  const negada = await gancho(abertas[0])({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: '/u/dev/loja/a.js' } }, 't1', sinal());
+  assert.equal(negada.hookSpecificOutput.permissionDecision, 'deny');
+  const ultima = (await motor.conversa(id)).at(-1);
+  assert.equal(ultima.tipo, 'trava');
+  assert.match(ultima.texto, /^Recusado pela trava: Edit.*\(modo Investigação, só leitura\)$/);
+  const perguntada = await gancho(abertas[0])({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 't2', sinal());
+  assert.equal(perguntada.hookSpecificOutput.permissionDecision, 'ask');
+});
+
+test('a trava nega quando a linha da sessão some do banco (não vira Livre)', async () => {
+  const { motor, abertas, banco } = montar();
+  await abrirLeitura(motor);
+  banco.sessao = () => undefined;
+  const negada = await gancho(abertas[0])({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: '/u/a' } }, 't', sinal());
+  assert.equal(negada.hookSpecificOutput.permissionDecision, 'deny');
+});
+
+test('entregar pelo servidor do painel grava a entrega e vira uma linha na conversa; propor_modo também', async () => {
+  const { motor, banco, ferramentas } = montar();
+  const id = await abrirLeitura(motor);
+  await ferramentas.registradas.entregar({ tipo: 'achados', texto: '## Causa' });
+  assert.equal(banco.ultimaEntrega('d1').tipo, 'achados');
+  assert.equal((await motor.conversa(id)).at(-1).texto, 'Entregou achados à demanda');
+  await ferramentas.registradas.propor_modo({ modo: 'livre', motivo: 'precisa editar' });
+  assert.equal(banco.sessao(id).propostaModo, 'livre');
+  assert.equal((await motor.conversa(id)).at(-1).texto, 'Propôs passar para Livre');
+  assert.equal(motor.estadoDaSessao(id).estado, 'sua-vez');
+});
+
+test('cada turno grava o modo da sessão', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  abertas[0].empurrar(fim(usou));
+  await assentar();
+  assert.equal(banco.medicao(id).ultimo.modo, 'investigacao');
+});
+
+test('Investigação → Análise: mesmo id, a trava muda na hora e a instrução nova vai como uma mensagem', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  banco.proporModo(id, { modo: 'analise', motivo: 'virou plano' });
+  abertas[0].empurrar(fim());
+  await assentar();
+  assert.equal(await motor.trocarModo(id, 'analise'), 'delivered');
+  await assentar();
+  assert.equal(banco.sessao(id).modo, 'analise');
+  assert.equal(banco.sessao(id).propostaModo, null);
+  assert.equal(abertas.length, 1, 'a mesma sessão, o mesmo processo');
+  assert.equal(abertas[0].recebidas.at(-1), mensagemDeTroca('analise'));
+  const negada = await gancho(abertas[0])({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: '/u/a' } }, 't', sinal());
+  assert.match(negada.hookSpecificOutput.permissionDecisionReason, /^modo Análise:/);
+  await assert.rejects(motor.trocarModo(id, 'analise'), { code: 'modo-invalido' });
+  await assert.rejects(motor.trocarModo(id, 'livre'), { code: 'modo-invalido' });
+});
+
+test('trocar de modo numa sessão Desligada retoma no modo novo', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  abertas[0].cair();
+  await assentar();
+  await motor.trocarModo(id, 'analise');
+  await assentar();
+  assert.equal(abertas.length, 2);
+  assert.equal(abertas[1].options.resume, id);
+  assert.ok(abertas[1].options.hooks, 'a retomada de uma sessão de leitura leva a trava');
+  assert.equal(abertas[1].recebidas[0], mensagemDeTroca('analise'));
+  assert.equal(banco.sessao(id).modo, 'analise');
+});
+
+test('trocar de modo numa sessão Desligada cuja retomada falha mantém o modo antigo', async () => {
+  let chamadas = 0;
+  const { motor, abertas, banco } = montar({ conta: async () => { chamadas += 1; return chamadas === 1 ? PLANO : { apiKeySource: 'none', apiProvider: 'bedrock' }; } });
+  const id = await abrirLeitura(motor);
+  abertas[0].cair();
+  await assentar();
+  await assert.rejects(motor.trocarModo(id, 'analise'), /bedrock/);
+  assert.equal(banco.sessao(id).modo, 'investigacao');
+});
+
+test('trocar de modo duas vezes ao mesmo tempo numa Desligada manda uma só instrução; a segunda recebe em-andamento', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  abertas[0].cair();
+  await assentar();
+  const primeira = motor.trocarModo(id, 'analise');
+  await assert.rejects(motor.trocarModo(id, 'analise'), { code: 'em-andamento' });
+  await primeira;
+  await assentar();
+  assert.equal(abertas.length, 2);
+  assert.deepEqual(abertas[1].recebidas, [mensagemDeTroca('analise')]);
+  assert.equal(banco.sessao(id).modo, 'analise');
+});
+
+test('trocar de modo com modo que não é texto é inválido, sem retomar nada', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  abertas[0].cair();
+  await assentar();
+  await assert.rejects(motor.trocarModo(id, ['analise']), { code: 'modo-invalido' });
+  assert.equal(abertas.length, 1);
+  assert.equal(banco.sessao(id).modo, 'investigacao');
+});
+
+test('passar para Livre com a demanda concluída durante a abertura encerra a Livre nova e devolve encerrada', async () => {
+  const { motor, banco } = montar();
+  const id = await abrirLeitura(motor);
+  const passando = motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false });
+  motor.concluir('d1');
+  await assert.rejects(passando, { code: 'encerrada' });
+  assert.ok(banco.sessoesDaDemanda('d1').every((s) => s.encerradaEm));
+});
+
+test('passar para Livre duas vezes ao mesmo tempo abre uma só sessão; a segunda recebe em-andamento', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  const primeira = motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false });
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false }), { code: 'em-andamento' });
+  await primeira;
+  assert.equal(abertas.length, 2);
+  assert.equal(banco.sessoesDaDemanda('d1').length, 2);
+});
+
+test('passar para Livre: sessão nova na mesma demanda, máquina e modelo, com o pedido e a entrega; a de leitura encerra', async () => {
+  const { motor, abertas, banco, store } = montar();
+  const id = await abrirLeitura(motor);
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: '## Causa', criadaEm: 5 });
+  banco.proporModo(id, { modo: 'livre', motivo: 'precisa editar' });
+  const nova = await motor.passarParaLivre(id, { pedido: 'Siga a entrega abaixo.', comEntrega: true });
+  await assentar();
+  assert.equal(nova, 'sessao-2');
+  assert.deepEqual([banco.sessao(nova).modo, banco.sessao(nova).demandaId, banco.sessao(nova).modelo, banco.sessao(nova).maquina], ['livre', 'd1', 'opus', 'mac']);
+  assert.deepEqual(abertas[1].recebidas, ['Siga a entrega abaixo.\n\nEntrega da Investigação:\n\n## Causa']);
+  assert.equal('hooks' in abertas[1].options, false, 'na Livre, Edit passa como hoje');
+  assert.equal(banco.sessao(id).encerradaEm, 1000);
+  assert.equal(banco.sessao(id).propostaModo, null);
+  assert.ok(store.eventos.some((e) => e.hook_event_name === 'SessionEnd' && e.session_id === id));
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, 1000, 'a entrega anexada fica respondida');
+});
+
+test('passar para Livre sem anexar a entrega a deixa sem resposta', async () => {
+  const { motor, banco } = montar();
+  const id = await abrirLeitura(motor);
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: '## Causa', criadaEm: 5 });
+  await motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: false });
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, null);
+});
+
+test('passar para Livre responde só a entrega anexada, não uma que chegou durante a abertura', async () => {
+  const { motor, banco } = montar();
+  const id = await abrirLeitura(motor);
+  const anexada = banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: 'a', criadaEm: 5 });
+  const passando = motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: true });
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'plano', texto: 'b', criadaEm: 6 });
+  await passando;
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, null, 'a mais nova não foi anexada');
+  assert.equal(banco.contarEntregas('d1'), 2);
+  assert.notEqual(anexada, banco.ultimaEntrega('d1').id);
+});
+
+test('passar para Livre que falha deixa a de leitura aberta, com a proposta, e devolve o motivo', async () => {
+  let chamadas = 0;
+  const { motor, banco } = montar({ conta: async () => { chamadas += 1; return chamadas === 1 ? PLANO : { apiKeySource: 'none', apiProvider: 'bedrock' }; } });
+  const id = await abrirLeitura(motor);
+  banco.proporModo(id, { modo: 'livre', motivo: 'precisa editar' });
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: 'x', criadaEm: 5 });
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: true }), /bedrock/);
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, null, 'a entrega só fica respondida se a Livre abrir');
+  assert.equal(banco.sessao(id).encerradaEm, null);
+  assert.equal(banco.sessao(id).propostaModo, 'livre');
+  await assert.rejects(motor.passarParaLivre('sessao-2', { pedido: 'x' }), { code: 'nao-encontrada' });
+});
+
+test('Agora não limpa a proposta sem mandar nada; o detalhe relê', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await abrirLeitura(motor);
+  await assentar();
+  banco.proporModo(id, { modo: 'livre', motivo: 'x' });
+  const antes = motor.seq(id);
+  motor.descartarProposta(id);
+  assert.equal(banco.sessao(id).propostaModo, null);
+  assert.equal(abertas[0].recebidas.length, 1);
+  assert.ok(motor.seq(id) > antes);
+});
+
+test('concluir encerra as sessões vivas e responde a entrega, uma vez; continuar só responde a entrega', async () => {
+  const { motor, banco } = montar();
+  const id = await abrirLeitura(motor);
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'achados', texto: 'x', criadaEm: 5 });
+  assert.equal(motor.continuar('d1'), true);
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, 1000);
+  assert.equal(banco.sessao(id).encerradaEm, null);
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: id, modo: 'investigacao', tipo: 'proposta', texto: 'y', criadaEm: 6 });
+  assert.equal(motor.concluir('d1'), true);
+  assert.equal(banco.demanda('d1').concluidaEm, 1000);
+  assert.equal(banco.ultimaEntrega('d1').respondidaEm, 1000);
+  assert.equal(banco.sessao(id).encerradaEm, 1000);
+  assert.equal(motor.concluir('d1'), false);
+  assert.equal(motor.estadoDaSessao(id).estado, 'concluida');
+});
+
+test('concluir encerra as outras sessões mesmo se encerrar uma delas falhar', async () => {
+  const { motor, abertas, banco } = montar();
+  const a = await abrirLeitura(motor);
+  const b = await abrirLeitura(motor);
+  abertas[0].close = () => { throw new Error('boom'); };
+  assert.equal(motor.concluir('d1'), true);
+  assert.equal(banco.sessao(b).encerradaEm, 1000);
+  assert.ok(a);
+});
+
+test('Livre não tem trava nem ferramentas do painel; o modo da sessão sai por motor.modo', async () => {
+  const { motor, abertas } = montar();
+  const id = await abrir(motor);
+  assert.equal(abertas[0].options.hooks, undefined);
+  assert.equal(abertas[0].options.mcpServers, undefined);
+  assert.equal(motor.modo(id), 'livre');
+  assert.equal(motor.modo('outra'), undefined);
+  assert.equal(instrucaoDoModo('livre'), '');
 });

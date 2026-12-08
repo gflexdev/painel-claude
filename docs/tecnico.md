@@ -169,7 +169,7 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 |---|---|
 | `GET /api/stream` | SSE: evento `snapshot` a cada mudança e ping a cada 25 s |
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
-| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro. Sessão do motor: também `conversa`, `demanda`, `motorInfo` e `medicao` |
+| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro. Sessão do motor: também `conversa`, `demanda`, `motorInfo` (com o `modo`), `medicao`, `estado` (o da demanda), `entrega` (a mais nova), `entregas`, `sessoesDaDemanda` e `proposta` (`{ modo, motivo }` ou `null`) |
 | `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
 | `POST /api/sessions/:id/seen` | tira o "terminou, ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
@@ -178,7 +178,11 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/settings` | `{ chat?, launch?, closeRemove?, machines? }` (booleanos). Token no cabeçalho **e** do próprio Mac; senão 403 |
 | `POST /api/sessions/:id/message` | `{ text, vigiar? }` (até 4000). Ajuste `chat`. 200 `{ status: delivered \| queued, watched }`; 409 se a sessão ainda não ouve o painel. `vigiar: true` liga a vigia quando a mensagem é aceita. Sessão do motor: não depende do ajuste, e uma sessão Desligada é retomada; 409 se foi encerrada, 404 se não existe |
 | `GET /api/projects` | `{ projects: [{ path, name }], canLaunch }`: pastas de projeto vistas nas sessões. Ajuste `launch` |
-| `POST /api/demandas` | `{ titulo, pasta, modelo?, pedido, vigiar? }` ou `{ titulo, parentId, modelo?, pedido, vigiar? }`. Ajuste `launch`. Modelo `opus`, `sonnet` ou `haiku` (padrão `opus`). Cria a demanda e abre a sessão no modo Livre pelo motor. 200 `{ demandaId, sessionId, vigiar }`; 400 com o motivo; 409 se a sessão foi encerrada ao abrir; 502 se o `claude` não abriu, a conta não é do plano ou o motor está desligado |
+| `POST /api/demandas` | `{ titulo, pasta, modelo?, modo?, pedido, vigiar? }` ou `{ titulo, parentId, modelo?, modo?, pedido, vigiar? }`. Ajuste `launch`. Modelo `opus`, `sonnet` ou `haiku` (padrão `opus`); modo `livre`, `investigacao` ou `analise` (padrão `livre`). Cria a demanda e abre a sessão no modo pedido pelo motor. 200 `{ demandaId, sessionId, vigiar }`; 400 com o motivo; 409 se a sessão foi encerrada ao abrir; 502 se o `claude` não abriu, a conta não é do plano ou o motor está desligado |
+| `POST /api/sessions/:id/modo` | `{ modo }`: troca Investigação ↔ Análise na mesma sessão. 200 `{ status }`; 400 se não for de leitura para leitura; 409 nas sessões de fora |
+| `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 403 com o Ajuste "Abrir sessões" (`launch`) desligado; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
+| `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
+| `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
 | `POST /api/sessions/:id/interrupt` | só sessão do motor: para o turno, a sessão segue viva. 200 `{ interrompida, naFila }`; 409 nas outras |
 | `POST /api/sessions/:id/close`, `/remove` | `claude stop` / `claude rm`, só sessões em segundo plano. Ajuste `closeRemove`. Sessão do motor: `close` encerra (sem depender do ajuste); `remove` dá 409 |
 | `GET /api/carga` | `{ maquinas: [resumo], pior: { id, nivel }, acoes }`: a Carga de cada Máquina (veja "Carga das Máquinas") |
@@ -305,6 +309,33 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   nenhuma sessão é dele, Nova demanda dá 502). O servidor sobe e o painel segue mostrando as sessões de terminal.
 - **Medição:** o `total_cost_usd` e o `modelUsage` do `result` são acumulados na sessão; o banco grava o acumulado
   e a diferença por turno, e por modelo em `turno_modelo`. Diferença negativa (um `/clear`) conta como zeragem.
+  Cada turno grava também o modo da sessão no fim dele (`turno.modo`).
+- **Modos de leitura (Investigação e Análise):** só nessas sessões o `query` ganha `hooks` e `mcpServers`; o Livre
+  abre como antes. O hook `PreToolUse` (`src/trava-motor.js`) lê o modo do banco a cada chamada, inclusive dentro
+  dos subagentes, e pergunta à `classificar` (`src/trava-leitura.js`, pura): `passa` não decide nada (`{}`: regras
+  do settings, modo auto e `AskUserQuestion` seguem como sempre), `recusa` nega com o motivo e anota "Recusado
+  pela trava" na conversa, `pergunta` devolve `ask`, que chega ao `canUseTool` mesmo no modo auto (variante A da
+  verificação, no Mac e na VPS): o cartão Permitir/Negar mostra o motivo. Recusados: `Write`, `Edit`,
+  `NotebookEdit`, `EnterWorktree` e `Agent` com `isolation`. Se o modo da sessão não for `livre` nem de leitura, o
+  hook falha fechado (nega com "modo da sessão desconhecido; a trava recusa"). `SubagentHandback` (o subagente
+  devolvendo o resultado) passa. O Bash passa só com a lista de leitura (um léxico
+  próprio: aspas, `\`, `$`, crases, parênteses, chaves, `#`, `&` e redireção que não seja `>/dev/null`, `2>/dev/null`
+  ou `2>&1` perguntam; palavra entre aspas colada ao `>`, como `"2">/dev/null`, nunca vale como fd, e dígito solto
+  antes de `<`, como `2<f`, também pergunta), o `find` confere as opções mesmo depois de `--` (só o `rg` para no
+  `--`), e o `ssh` passa se o comando remoto passar. O `PreSkillShellCommand` (os `` !`…` `` das
+  skills) recusa o que não passa, porque não tem cartão. Os matchers têm `timeout` de 60 s (o cartão espera no `canUseTool`, não no hook) e `onFailure: 'block'`.
+- **Ferramentas do painel:** um servidor `createSdkMcpServer({ name: 'painel' })` por sessão de leitura
+  (`src/ferramentas-painel.js`): `mcp__painel__entregar({ tipo, texto })` grava a entrega na demanda e
+  `mcp__painel__propor_modo({ modo, motivo })` guarda a proposta em `sessao.proposta_*`. O hook as libera sem cartão.
+- **Instrução do modo:** vai como prefixo do primeiro pedido, entre `[Instrução do modo X]` e `[Fim da instrução]`,
+  e na troca como "Modo agora: X." mais a instrução. A conversa separa o prefixo num item recolhível.
+- **Trocar, passar para Livre e concluir:** `trocarModo` grava o modo (a trava muda na hora) e manda a instrução
+  pelo `enviar`; `passarParaLivre` abre a sessão Livre (herda a mãe e a vigia) e só então encerra a de leitura e, se a
+  entrega foi anexada, a marca como respondida; um segundo
+  Passar para Livre da mesma sessão enquanto o primeiro corre dá 409 (`em-andamento`). `trocarModo` só grava o modo
+  novo depois de a sessão estar viva: uma retomada que falha mantém o modo antigo. `concluir` grava
+  `demanda.concluida_em`, responde a entrega mais nova e encerra cada sessão viva por conta própria. O estado da
+  demanda (`estadoDaDemanda`, `src/demandas.js`) vem do banco e do store, e sobrevive a reiniciar o painel.
 
 ## Fechar e apagar sessões de fora
 

@@ -5,18 +5,25 @@
 // (grade, Filas, vigia e Avisos seguem iguais) e itens da conversa do detalhe (src/motor-eventos.js). A sessão fica
 // no banco até ser encerrada; sem processo (o painel reiniciou, o claude caiu ou o ssh caiu) ela fica Desligada, e a
 // próxima mensagem a retoma com o mesmo id, na mesma máquina. Numa VPS o claude roda pelo ssh (src/remoto.js) e o
-// título, o contexto e o histórico vêm do transcript de lá, lido pelo runner da Carga.
+// título, o contexto e o histórico vêm do transcript de lá, lido pelo runner da Carga. Nas sessões de leitura
+// (Investigação e Análise, src/modos.js) o query leva a trava (src/trava-motor.js) e as ferramentas do painel
+// (src/ferramentas-painel.js); a sessão Livre abre sem nenhum dos dois.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
 import { MAC_ID } from './config.js';
+import { estadoDaDemanda } from './demandas.js';
+import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
+import { ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico } from './motor-eventos.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
+import { describeTool } from './tools.js';
+import { ganchosDaTrava } from './trava-motor.js';
 
 /** Itens da conversa guardados em memória por sessão (o resto continua no transcript). */
 export const MAX_ITENS = 200;
@@ -29,6 +36,8 @@ const INTERROMPIDO = 'Turno interrompido pelo painel.';
 const HISTORICO_INDISPONIVEL = 'histórico indisponível';
 /** Leituras pelo runner da Carga (ssh com ControlMaster): o fim do transcript, o histórico e o pkill. */
 const LEITURA_MS = 20_000;
+/** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
+const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
 const textoDaFila = (n) => (n === 1
   ? 'A mensagem que estava na fila vai no próximo turno.'
   : `As ${n} mensagens que estavam na fila vão no próximo turno.`);
@@ -81,18 +90,22 @@ function comLimite(promessa, ms) {
 /**
  * @param {object} deps query e getSessionMessages (do SDK; falsos nos testes), claudePath, permissions, store,
  *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro), limiteConta e limiteContaVps (ms),
- *   maquinas (as da Carga, src/carga.js), run (o runner da Carga), spawnar (o spawn do ssh) e pastaLocal (o cwd do
- *   query das sessões de VPS: uma pasta do Mac)
+ *   maquinas (as da Carga, src/carga.js), run (o runner da Carga), spawnar (o spawn do ssh), pastaLocal (o cwd do
+ *   query das sessões de VPS: uma pasta do Mac) e ferramentas ({ createSdkMcpServer, tool } do SDK, para o servidor
+ *   do painel nas sessões de leitura)
  */
 export function createMotor(deps) {
   const { query, getSessionMessages, claudePath, permissions, store, banco, transcriptOf } = deps;
   const { agora = Date.now, gerarId = randomUUID, onErro = () => {}, limiteConta = LIMITE_CONTA_MS } = deps;
   const { limiteContaVps = LIMITE_CONTA_VPS_MS } = deps;
-  const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir() } = deps;
+  const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir(), ferramentas = null } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
   const abrindo = new Map();
+  const passandoParaLivre = new Set();
+  /** Sessões com uma troca de modo em curso: duas trocas ao mesmo tempo mandariam a instrução duas vezes. */
+  const trocandoModo = new Set();
   /** id → { itens, seq }: seq muda a cada item novo, para o detalhe saber que deve reler. */
   const conversas = new Map();
   /** id → título da Demanda: o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
@@ -172,6 +185,33 @@ export function createMotor(deps) {
     store.notify();
   }
 
+  /** Mudou algo do detalhe fora da conversa (proposta, entrega respondida): o seq muda e o detalhe relê. */
+  function tocar(id) {
+    const atual = conversas.get(id) ?? { itens: [], seq: 0 };
+    conversas.set(id, { ...atual, seq: atual.seq + 1 });
+    store.notify();
+  }
+
+  /** O modo atual da sessão, do banco: a troca vale na hora para a trava e para a medição. */
+  const modoDe = (id) => banco.sessao(id)?.modo ?? 'livre';
+
+  function anotarRecusa(id, nome, input) {
+    anotar(id, [{ tipo: 'trava', texto: `Recusado pela trava: ${describeTool(nome, input)} (modo ${nomeDoModo(modoDe(id))}, só leitura)`, em: agora() }]);
+  }
+
+  /** O que as ferramentas do painel mudaram vira uma linha na conversa (e o detalhe relê a entrega ou a proposta). */
+  function aoMudarPeloPainel(id, { entrega, proposta }) {
+    const texto = entrega ? `Entregou ${ENTREGOU[entrega]} à demanda` : `Propôs passar para ${nomeDoModo(proposta)}`;
+    anotar(id, [{ tipo: 'nota', texto, em: agora() }]);
+  }
+
+  /** Só nas sessões de leitura: a trava (hooks) e o servidor `painel` (entregar, propor_modo). */
+  const opcoesDeLeitura = (id) => ({
+    hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
+       aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
+    mcpServers: { painel: servidorDoPainel(ferramentas, acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue) })) },
+  });
+
   function fechar(viva) {
     viva.encerrando = true;
     viva.fila.fechar();
@@ -183,7 +223,7 @@ export function createMotor(deps) {
     // Um result de crash vem zerado: gravado, ele viraria o acumulado anterior e o turno seguinte contaria a sessão inteira.
     if (CAMPOS.every((campo) => retrato[campo] === 0)) return;
     try {
-      banco.gravarTurno({ sessaoId: id, fim: agora(), duracaoMs: result.duration_ms ?? 0, resultado: result.subtype ?? '', retrato });
+      banco.gravarTurno({ sessaoId: id, fim: agora(), duracaoMs: result.duration_ms ?? 0, resultado: result.subtype ?? '', modo: modoDe(id), retrato });
     } catch (erro) {
       onErro('medição do turno', erro);
     }
@@ -296,6 +336,7 @@ export function createMotor(deps) {
         // Sem settingSources: valem as configurações do usuário, do projeto e locais, como no terminal.
         env: ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }),
         canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => ingerir(id, evento) }),
+        ...(ehLeitura(modoDe(id)) && opcoesDeLeitura(id)),
         ...(retomar ? { resume: id } : { sessionId: id }),
       },
     });
@@ -330,12 +371,14 @@ export function createMotor(deps) {
 
   function mandar(id, viva, texto) {
     const status = viva.ocupada ? 'queued' : 'delivered';
+    // A instrução do modo vai ao claude, mas na tela vira um item próprio e não conta como o seu pedido.
+    const { itens, visivel } = itensDoPedido(texto, agora());
     viva.ocupada = true;
-    viva.ultimoPedido = texto;
+    viva.ultimoPedido = visivel;
     // Com uuid: o SDK só lista em still_queued (Interromper) as mensagens que têm um.
     viva.fila.por({ type: 'user', message: { role: 'user', content: texto }, parent_tool_use_id: null, session_id: '', uuid: randomUUID() });
-    emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: texto });
-    anotar(id, [{ tipo: 'voce', texto, em: agora() }]);
+    emitir(id, { hook_event_name: 'UserPromptSubmit', prompt: visivel });
+    anotar(id, itens);
     return status;
   }
 
@@ -405,39 +448,151 @@ export function createMotor(deps) {
     return abrindo.get(id);
   }
 
+  /**
+   * Abre a sessão da demanda no modo pedido, na máquina pedida, e manda o primeiro pedido (com a instrução do modo
+   * na frente, se for de leitura). Devolve o id; lança com o motivo.
+   */
+  async function abrir({ demanda, modelo, pedido, maquina = MAC_ID, modo = 'livre' }) {
+    const id = gerarId();
+    banco.criarSessao({ id, demandaId: demanda.id, modo, maquina, modelo, cwd: demanda.pasta, abertaEm: agora() });
+    titulos.set(id, demanda.titulo);
+    conversas.set(id, { itens: [], seq: 0 });
+    emitir(id, { hook_event_name: 'SessionStart' });
+    // Em `abrindo`: uma mensagem de outra tela enquanto a conta é conferida espera este processo, não abre outro.
+    const pronto = iniciar(id, { cwd: demanda.pasta, modelo, retomar: false });
+    abrindo.set(id, pronto);
+    try {
+      mandar(id, await pronto, primeiroPedido(modo, pedido));
+    } catch (erro) {
+      // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
+      if (banco.encerrarSessao(id, agora())) {
+        emitir(id, { hook_event_name: 'StopFailure', error: erro.message });
+        store.end(id);
+      }
+      throw erro;
+    } finally {
+      abrindo.delete(id);
+    }
+    return id;
+  }
+
+  /** 'delivered' (abre um turno) ou 'queued' (entra no turno em andamento ou no seguinte). Retoma se Desligada. */
+  async function enviar(id, texto) {
+    const sessao = banco.sessao(id);
+    if (!sessao || sessao.encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
+    return mandar(id, vivas.get(id) ?? await retomar(id), texto);
+  }
+
+  /** Fecha o processo, nega o pedido pendente e encerra no banco (a proposta sai junto). true se ela estava aberta. */
+  function encerrar(id) {
+    const viva = vivas.get(id);
+    if (viva) {
+      fechar(viva);
+      vivas.delete(id);
+    }
+    permissions.cancelSession(id);
+    const mudou = banco.encerrarSessao(id, agora());
+    store.end(id);
+    return mudou;
+  }
+
+  /** A sessão aberta no banco, ou o erro que a rota traduz (404). */
+  function sessaoAberta(id) {
+    const sessao = banco.sessao(id);
+    if (!sessao || sessao.encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
+    return sessao;
+  }
+  const modoInvalido = (texto) => Object.assign(new Error(texto), { code: 'modo-invalido' });
+
+  /** O estado da demanda da sessão (src/demandas.js), com o status de cada sessão no store. */
+  function estadoDaSessao(id) {
+    const sessao = banco.sessao(id);
+    const demanda = sessao && banco.demanda(sessao.demandaId);
+    if (!demanda) return null;
+    const sessoes = banco.sessoesDaDemanda(demanda.id).map((s) => ({ ...s, status: store.get(s.id)?.status }));
+    return estadoDaDemanda({ demanda, sessoes, entregas: [banco.ultimaEntrega(demanda.id)].filter(Boolean) });
+  }
+
   return {
     disponivel: () => Boolean(claudePath),
     /** A sessão é do motor (aberta pelo painel, viva, Desligada ou encerrada)? */
     conhece: (id) => typeof id === 'string' && Boolean(banco.sessao(id)),
-    /** Abre a sessão da demanda no modo Livre, na máquina pedida, e manda o primeiro pedido. Devolve o id; lança com o motivo. */
-    async abrir({ demanda, modelo, pedido, maquina = MAC_ID }) {
-      const id = gerarId();
-      banco.criarSessao({ id, demandaId: demanda.id, modo: 'livre', maquina, modelo, cwd: demanda.pasta, abertaEm: agora() });
-      titulos.set(id, demanda.titulo);
-      conversas.set(id, { itens: [], seq: 0 });
-      emitir(id, { hook_event_name: 'SessionStart' });
-      // Em `abrindo`: uma mensagem de outra tela enquanto a conta é conferida espera este processo, não abre outro.
-      const pronto = iniciar(id, { cwd: demanda.pasta, modelo, retomar: false });
-      abrindo.set(id, pronto);
-      try {
-        mandar(id, await pronto, pedido);
-      } catch (erro) {
-        // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
-        if (banco.encerrarSessao(id, agora())) {
-          emitir(id, { hook_event_name: 'StopFailure', error: erro.message });
-          store.end(id);
-        }
-        throw erro;
-      } finally {
-        abrindo.delete(id);
+    abrir,
+    enviar,
+    /** O modo da sessão do motor; undefined se não for do motor. */
+    modo: (id) => banco.sessao(id)?.modo,
+    estadoDaSessao,
+    /**
+     * Investigação ↔ Análise na mesma sessão: grava o modo, limpa a proposta (a trava muda na hora) e manda a
+     * instrução do modo novo (entra na fila se houver turno; retoma se Desligada). Devolve o status do enviar.
+     */
+    async trocarModo(id, modo) {
+      const sessao = sessaoAberta(id);
+      if (typeof modo !== 'string' || !ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
+        throw modoInvalido('a troca na mesma sessão é só entre Investigação e Análise');
       }
-      return id;
+      if (trocandoModo.has(id)) throw Object.assign(new Error('já está trocando de modo'), { code: 'em-andamento' });
+      trocandoModo.add(id);
+      try {
+        // Primeiro o processo vivo: uma retomada que falha deixa o modo como estava.
+        const viva = vivas.get(id) ?? await retomar(id);
+        sessaoAberta(id); // encerrada durante a retomada: não grava nem manda
+        banco.mudarModo(id, modo);
+        return mandar(id, viva, mensagemDeTroca(modo));
+      } finally {
+        trocandoModo.delete(id);
+      }
     },
-    /** 'delivered' (abre um turno) ou 'queued' (entra no turno em andamento ou no seguinte). Retoma se Desligada. */
-    async enviar(id, texto) {
-      const sessao = banco.sessao(id);
-      if (!sessao || sessao.encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
-      return mandar(id, vivas.get(id) ?? await retomar(id), texto);
+    /**
+     * Leitura → Livre: abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com o pedido e, se pedida,
+     * a entrega mais nova anexada. Só depois de ela abrir encerra a de leitura; se falhar, a de leitura continua.
+     */
+    async passarParaLivre(id, { pedido, comEntrega }) {
+      const sessao = sessaoAberta(id);
+      if (!ehLeitura(sessao.modo)) throw modoInvalido('a sessão já é Livre');
+      if (passandoParaLivre.has(id)) throw Object.assign(new Error('já está passando para Livre'), { code: 'em-andamento' });
+      passandoParaLivre.add(id);
+      try {
+        const demanda = banco.demanda(sessao.demandaId);
+        const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
+        const nova = await abrir({ demanda, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
+        // Concluída enquanto a Livre abria: a nova não fica órfã numa demanda concluída.
+        if (banco.demanda(demanda.id)?.concluidaEm) {
+          encerrar(nova);
+          throw Object.assign(new Error('demanda concluída'), { code: 'encerrada' });
+        }
+        encerrar(id);
+        // A entrega foi junto para a Livre: ela já é a resposta (spec 3.6).
+        if (entrega && banco.responderEntregaPorId(entrega.id, agora())) tocar(nova);
+        return nova;
+      } finally {
+        passandoParaLivre.delete(id);
+      }
+    },
+    /** "Agora não": a proposta sai; nada é mandado à sessão. */
+    descartarProposta(id) {
+      sessaoAberta(id);
+      banco.descartarProposta(id);
+      tocar(id);
+    },
+    /** Grava a conclusão, responde a entrega mais nova e encerra as sessões vivas. false se já estava concluída. */
+    concluir(demandaId) {
+      if (!banco.concluirDemanda(demandaId, agora())) return false;
+      banco.responderEntrega(demandaId, agora());
+      for (const s of banco.sessoesDaDemanda(demandaId).filter((x) => !x.encerradaEm)) {
+        try {
+          encerrar(s.id);
+        } catch (erro) {
+          onErro(`encerrar a sessão ${s.id.slice(0, 8)} ao concluir`, erro);
+        }
+      }
+      return true;
+    },
+    /** Continuar (a faixa de concluir): a entrega mais nova fica respondida; a conversa segue aberta. */
+    continuar(demandaId) {
+      const mudou = banco.responderEntrega(demandaId, agora());
+      banco.sessoesDaDemanda(demandaId).filter((s) => !s.encerradaEm).forEach((s) => tocar(s.id));
+      return mudou;
     },
     async interromper(id) {
       const viva = vivas.get(id);
@@ -450,18 +605,7 @@ export function createMotor(deps) {
       if (naFila) anotar(id, [{ tipo: 'aviso', texto: textoDaFila(naFila), em: agora() }]);
       return { interrompida: true, naFila };
     },
-    /** Fecha o processo, nega o pedido pendente e encerra no banco. true se ela estava aberta. */
-    encerrar(id) {
-      const viva = vivas.get(id);
-      if (viva) {
-        fechar(viva);
-        vivas.delete(id);
-      }
-      permissions.cancelSession(id);
-      const mudou = banco.encerrarSessao(id, agora());
-      store.end(id);
-      return mudou;
-    },
+    encerrar,
     async conversa(id) {
       await carregarHistorico(id);
       return conversas.get(id).itens;
