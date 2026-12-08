@@ -1,6 +1,7 @@
 // Abrir demanda nova (janela "Nova demanda") e a linha de ações do detalhe: vigiar, + demanda filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
 // Fechar e apagar não têm volta: passam por uma janela de confirmação. Arquivar desfaz com um toque.
+import { ligarComandos } from './comandos-view.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito, verboDe } from './acoes.js';
 import { confirmar } from './confirmacao.js';
@@ -93,7 +94,22 @@ export function createLauncher({ api, onOpened = () => {} }) {
     return botao;
   }
 
-  /** Só troca a marcação (o foco fica no cartão tocado), o caminho da máquina marcada e o texto do botão. */
+  /** O GET da lista de comandos do pedido: a filha pela mãe, a demanda nova pela máquina e pela pasta marcadas. */
+  function rotaDosComandos() {
+    if (parent) return `/api/comandos?mae=${encodeURIComponent(parent.id)}`;
+    const escolhida = marcada();
+    return escolhida ? `/api/comandos?maquina=${encodeURIComponent(escolhida.id)}&pasta=${encodeURIComponent(escolhida.pasta)}` : null;
+  }
+  const comandos = ligarComandos(prompt, {
+    api,
+    rota: rotaDosComandos,
+    maquina: () => (parent ? parent.machine ?? null : marcada()?.id ?? null),
+  });
+
+  /**
+   * Só troca a marcação (o foco fica no cartão tocado), o caminho da máquina marcada e o texto do botão. A lista de
+   * comandos vem de novo: a máquina ou a pasta mudou.
+   */
   function marcar() {
     const escolhida = marcada();
     cartoes.querySelectorAll('.launch-maquina').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.maquina === maquina)));
@@ -103,6 +119,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
     if (escolhida && !escolhida.elegivel) submit.setAttribute('aria-describedby', 'launch-porque');
     else submit.removeAttribute('aria-describedby');
     sync();
+    comandos.atualizar();
   }
 
   function montarMaquinas() {

@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="ajustes.css">
   <link rel="stylesheet" href="vazio.css">
   <link rel="stylesheet" href="comando.css">
+  <link rel="stylesheet" href="comandos.css">
   <link rel="stylesheet" href="detail.css">
   <link rel="stylesheet" href="modos.css">
   <link rel="stylesheet" href="projetos.css">
@@ -340,9 +341,11 @@
           <div id="launch-modelos" class="launch-pilulas" role="group" aria-labelledby="launch-modelo-rotulo"></div>
           <p id="launch-modelo-ajuda" class="launch-modo-ajuda" hidden>Investigação e Análise começam com Opus; você pode trocar.</p>
         </div>
-        <label class="launch-field">Primeiro pedido
-          <textarea id="launch-prompt" class="launch-input" rows="4" maxlength="4000"></textarea>
-        </label>
+        <!-- A lista de comandos (comandos-view.js) abre acima do campo, fora do <label>: o nome do campo fica só o rótulo. -->
+        <div class="launch-field">
+          <label for="launch-prompt">Primeiro pedido</label>
+          <div class="comandos-ancora"><textarea id="launch-prompt" class="launch-input" rows="4" maxlength="4000"></textarea></div>
+        </div>
         <label class="launch-vigiar"><input id="launch-watch" class="setting-switch" type="checkbox" role="switch" checked> <span>Vigiar (avisar quando precisar de você)</span></label>
         <div class="launch-botoes">
           <button id="launch-cancel" class="launch-cancelar" type="button">Cancelar</button>
@@ -363,9 +366,10 @@
         </div>
       </header>
       <form id="livre-form" class="livre-form">
-        <label class="livre-campo">Pedido da sessão Livre
-          <textarea id="livre-pedido" class="livre-input" rows="4" maxlength="4000" aria-describedby="livre-dica"></textarea>
-        </label>
+        <div class="livre-campo">
+          <label for="livre-pedido">Pedido da sessão Livre</label>
+          <div class="comandos-ancora"><textarea id="livre-pedido" class="livre-input" rows="4" maxlength="4000" aria-describedby="livre-dica"></textarea></div>
+        </div>
         <span id="livre-dica" class="livre-dica"></span>
         <label id="livre-anexar-linha" class="livre-anexar"><input id="livre-anexar" type="checkbox" checked> <span id="livre-anexar-texto"></span></label>
         <details id="livre-previa" class="motor-entrega livre-previa">
