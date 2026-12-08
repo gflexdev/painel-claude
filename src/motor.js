@@ -30,6 +30,8 @@ export const MAX_ITENS = 200;
 export const LIMITE_CONTA_MS = 30_000;
 /** Na VPS o claude sobe pelo ssh e numa máquina que pode estar carregada: com load 51 em 2 CPUs passou dos 30 s. */
 export const LIMITE_CONTA_VPS_MS = 90_000;
+/** Quanto a lista de comandos espera a sessão viva (ou a retomada em curso) responder. */
+export const LIMITE_COMANDOS_MS = 5_000;
 const TRABALHANDO = new Set(['working', 'waiting']);
 const INTERROMPIDO = 'Turno interrompido pelo painel.';
 const HISTORICO_INDISPONIVEL = 'histórico indisponível';
@@ -90,13 +92,13 @@ export function comLimite(promessa, ms) {
  * @param {object} deps query e getSessionMessages (do SDK; falsos nos testes), claudePath, permissions, store,
  *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro), limiteConta e limiteContaVps (ms),
  *   maquinas (as da Carga, src/carga.js), run (o runner da Carga), spawnar (o spawn do ssh), pastaLocal (o cwd do
- *   query das sessões de VPS: uma pasta do Mac) e ferramentas ({ createSdkMcpServer, tool } do SDK, para o servidor
- *   do painel nas sessões de leitura)
+ *   query das sessões de VPS: uma pasta do Mac), ferramentas ({ createSdkMcpServer, tool } do SDK, para o servidor
+ *   do painel nas sessões de leitura) e limiteComandos (ms)
  */
 export function createMotor(deps) {
   const { query, getSessionMessages, claudePath, permissions, store, banco, transcriptOf } = deps;
   const { agora = Date.now, gerarId = randomUUID, onErro = () => {}, limiteConta = LIMITE_CONTA_MS } = deps;
-  const { limiteContaVps = LIMITE_CONTA_VPS_MS } = deps;
+  const { limiteContaVps = LIMITE_CONTA_VPS_MS, limiteComandos = LIMITE_COMANDOS_MS } = deps;
   const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir(), ferramentas = null } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
@@ -600,6 +602,24 @@ export function createMotor(deps) {
       return conversas.get(id).itens;
     },
     seq: (id) => conversas.get(id)?.seq ?? 0,
+    /**
+     * De onde vem a lista de comandos da sessão (spec 4.2), sem abrir processo: viva → { itens } (a lista do SDK, do
+     * próprio processo), Desligada → { maquina, pasta } (src/comandos.js lista), encerrada ou desconhecida → null.
+     * Lança se a viva não responde, ou a retomada em curso não termina, em `limiteComandos`.
+     */
+    async fonteDeComandos(id) {
+      const sessao = banco.sessao(id);
+      if (!sessao || sessao.encerradaEm) return null;
+      let viva = vivas.get(id);
+      if (!viva && abrindo.has(id)) {
+        viva = await comLimite(abrindo.get(id).catch(() => null), limiteComandos);
+        if (!viva) throw new Error('a sessão ainda está abrindo');
+      }
+      if (!viva) return { maquina: sessao.maquina, pasta: sessao.cwd };
+      const itens = await comLimite(viva.q.supportedCommands(), limiteComandos);
+      if (!itens) throw new Error('a sessão não respondeu a tempo');
+      return { itens };
+    },
     /** Título da Demanda da sessão (aberta ou semeada por este processo); undefined se não for do motor. */
     titulo: (id) => titulos.get(id),
     /**

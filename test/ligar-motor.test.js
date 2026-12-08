@@ -18,24 +18,27 @@ test('painel.db corrompido desliga só o motor e registra o motivo', async (t) =
   assert.equal(motor, MOTOR_DESLIGADO);
   assert.equal(motor.disponivel(), false);
   assert.equal(motor.conhece('qualquer'), false);
+  assert.equal(await motor.fonteDeComandos('qualquer'), null);
   assert.deepEqual(erros, ['motor desligado']);
 });
 
 test('SDK que não carrega desliga só o motor', async () => {
   const erros = [];
-  const { banco, motor } = await ligarMotor({
+  const { banco, motor, query } = await ligarMotor({
     arquivo: ':memory:',
     carregarSdk: async () => { throw new Error('Cannot find package'); },
     onErro: (contexto, erro) => erros.push(`${contexto}: ${erro.message}`),
   });
   assert.equal(banco, null);
+  assert.equal(query, null);
   assert.equal(motor, MOTOR_DESLIGADO);
   assert.deepEqual(erros, ['motor desligado: Cannot find package']);
 });
 
 test('com banco e SDK bons, liga o motor de verdade', async () => {
-  const { banco, motor } = await ligarMotor({ arquivo: ':memory:', carregarSdk: sdkFalso, onErro: () => {}, claudePath: '/bin/claude' });
+  const { banco, motor, query } = await ligarMotor({ arquivo: ':memory:', carregarSdk: sdkFalso, onErro: () => {}, claudePath: '/bin/claude' });
   assert.notEqual(motor, MOTOR_DESLIGADO);
+  assert.equal(typeof query, 'function');
   assert.equal(motor.disponivel(), true);
   banco.fechar();
 });

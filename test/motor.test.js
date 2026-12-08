@@ -35,6 +35,9 @@ function criarQueryFalso(conta) {
       // `conta` pode ser uma função: o teste controla quando (e se) a conta responde.
       accountInfo: typeof conta === 'function' ? conta : async () => conta,
       interrupt: async () => { q.interrupcoes += 1; return { still_queued: q.naFila }; },
+      // A lista de comandos do processo; o teste troca por uma função (que não responde, por exemplo).
+      comandos: [{ name: 'revisar', description: 'Revisa', argumentHint: '' }],
+      supportedCommands: () => (typeof q.comandos === 'function' ? q.comandos() : Promise.resolve(q.comandos)),
       close: () => { q.fechada = true; saida.fechar(); },
       async *[Symbol.asyncIterator]() {
         for await (const msg of saida) yield msg;
@@ -121,7 +124,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, maquinas = [VPS], respostas = [] } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [] } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -142,6 +145,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     onErro,
     limiteConta,
     limiteContaVps,
+    limiteComandos,
     agora: () => 1000,
     gerarId: () => { n += 1; return `sessao-${n}`; },
     maquinas,
@@ -1022,4 +1026,41 @@ test('Livre não tem trava nem ferramentas do painel; o modo da sessão sai por 
   assert.equal(motor.modo(id), 'livre');
   assert.equal(motor.modo('outra'), undefined);
   assert.equal(instrucaoDoModo('livre'), '');
+});
+
+test('fonteDeComandos: a viva responde do próprio processo; a Desligada dá a máquina e a pasta; encerrada e desconhecida, null', async () => {
+  const { motor, abertas } = montar();
+  const id = await abrir(motor);
+  assert.deepEqual(await motor.fonteDeComandos(id), { itens: [{ name: 'revisar', description: 'Revisa', argumentHint: '' }] });
+  assert.equal(abertas.length, 1);
+  motor.fecharTudo();
+  assert.deepEqual(await motor.fonteDeComandos(id), { maquina: 'mac', pasta: '/u/dev/loja' });
+  assert.equal(abertas.length, 1);
+  motor.encerrar(id);
+  assert.equal(await motor.fonteDeComandos(id), null);
+  assert.equal(await motor.fonteDeComandos('nao-existe'), null);
+});
+
+test('fonteDeComandos: a viva que não responde em 5 s lança', async () => {
+  const { motor, abertas } = montar({ limiteComandos: 20 });
+  const id = await abrir(motor);
+  abertas[0].comandos = () => new Promise(() => {});
+  await assert.rejects(motor.fonteDeComandos(id), /não respondeu a tempo/);
+});
+
+test('fonteDeComandos: com a sessão abrindo, espera o mesmo processo; se ela não termina a tempo, lança', async () => {
+  const { conta, responder } = contaAdiada();
+  const { motor, abertas } = montar({ conta, limiteComandos: 50 });
+  const abrindo = abrir(motor);
+  await assentar();
+  const fonte = motor.fonteDeComandos('sessao-1');
+  responder();
+  assert.deepEqual(await fonte, { itens: [{ name: 'revisar', description: 'Revisa', argumentHint: '' }] });
+  await abrindo;
+  assert.equal(abertas.length, 1);
+
+  const lento = montar({ conta: () => new Promise(() => {}), limiteConta: 40, limiteComandos: 20 });
+  abrir(lento.motor).catch(() => {});
+  await assentar();
+  await assert.rejects(lento.motor.fonteDeComandos('sessao-1'), /ainda está abrindo/);
 });
