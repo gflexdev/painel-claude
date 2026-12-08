@@ -8,6 +8,7 @@ export const MOTOR_DESLIGADO = Object.freeze({
   modo: () => undefined,
   seq: () => 0,
   titulo: () => undefined,
+  fonteDeComandos: async () => null,
   semear() {},
   fecharTudo() {},
 });
@@ -18,7 +19,8 @@ export const MOTOR_DESLIGADO = Object.freeze({
  * de terminal).
  * @param {{ arquivo: string, carregarSdk?: () => Promise<object>, onErro: (contexto: string, erro: Error) => void }} deps
  *   e o resto das dependências do createMotor (claudePath, permissions, store, transcriptOf)
- * @returns {Promise<{ banco: object | null, motor: object }>}
+ * @returns {Promise<{ banco: object | null, motor: object, query: Function | null }>} o `query` do SDK carregado, para
+ *   a lista de comandos (src/comandos.js); null com o motor desligado
  */
 export async function ligarMotor({ arquivo, carregarSdk = () => import('@anthropic-ai/claude-agent-sdk'), onErro, ...deps }) {
   let banco = null;
@@ -26,7 +28,8 @@ export async function ligarMotor({ arquivo, carregarSdk = () => import('@anthrop
     const { query, getSessionMessages, createSdkMcpServer, tool } = await carregarSdk();
     banco = createBanco({ arquivo });
     // createSdkMcpServer e tool: o servidor `painel` das sessões de leitura (src/ferramentas-painel.js).
-    return { banco, motor: createMotor({ ...deps, query, getSessionMessages, ferramentas: { createSdkMcpServer, tool }, banco, onErro }) };
+    const motor = createMotor({ ...deps, query, getSessionMessages, ferramentas: { createSdkMcpServer, tool }, banco, onErro });
+    return { banco, motor, query };
   } catch (erro) {
     onErro('motor desligado', erro);
     try {
@@ -34,6 +37,6 @@ export async function ligarMotor({ arquivo, carregarSdk = () => import('@anthrop
     } catch {
       // Já está desligando: o erro que importa foi registrado acima.
     }
-    return { banco: null, motor: MOTOR_DESLIGADO };
+    return { banco: null, motor: MOTOR_DESLIGADO, query: null };
   }
 }

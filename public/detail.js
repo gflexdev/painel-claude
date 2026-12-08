@@ -514,7 +514,8 @@ export function createDetail({
   });
   // Painel lateral (não modal): Esc fecha, a não ser que haja uma janela por cima (ela trata o próprio Esc).
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !dialog.open || dialog.matches(':modal') || !podeFechar()) return;
+    // defaultPrevented: o Esc já fechou a lista de comandos do campo (comandos-view.js).
+    if (event.key !== 'Escape' || event.defaultPrevented || !dialog.open || dialog.matches(':modal') || !podeFechar()) return;
     if (document.querySelector('dialog:modal:not(#detail)')) return;
     event.preventDefault();
     close();

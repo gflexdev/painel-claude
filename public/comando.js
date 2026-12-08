@@ -7,7 +7,7 @@ import { maiuscula } from './format.js';
 import { VISOES } from './navegacao.js';
 
 /** Texto para comparar: sem acento e em minúsculas, com o índice de cada letra no original (para marcar o trecho). */
-function dobrar(texto) {
+export function dobrar(texto) {
   let dobrado = '';
   const origem = [];
   Array.from(String(texto ?? '')).reduce((indice, letra) => {
@@ -19,8 +19,8 @@ function dobrar(texto) {
   return { dobrado, origem, tamanho: String(texto ?? '').length };
 }
 
-/** [início, fim) do trecho achado no texto original, ou null. */
-function trechoDe(texto, busca) {
+/** [início, fim) do trecho achado no texto original, ou null. `busca` já dobrada. */
+export function trechoDe(texto, busca) {
   const { dobrado, origem, tamanho } = dobrar(texto);
   const onde = dobrado.indexOf(busca);
   if (onde < 0) return null;
@@ -211,6 +211,12 @@ export function atalhoDoPainel(evento, { depoisDoG }) {
   return letra === TECLA_DA_NOVA ? { tipo: 'nova' } : null;
 }
 
+/** O índice depois de uma seta (passo 1 ou -1), com volta; sem nenhum marcado, ↓ vai ao primeiro e ↑ ao último. */
+export function moverNaLista(indice, total, passo) {
+  const de = indice < 0 ? (passo > 0 ? -1 : 0) : indice;
+  return (de + passo + total) % total;
+}
+
 /**
  * O que uma tecla faz no campo de busca do comando (o Esc fecha pelo próprio <dialog>).
  * @param {{ indice: number, total: number, mac?: boolean }} lista indice: o item escolhido (-1: nenhum)
@@ -224,6 +230,5 @@ export function teclaDoComando(evento, { indice, total, mac = false }) {
   }
   const passo = { ArrowDown: 1, ArrowUp: -1 }[evento.key];
   if (!passo || total === 0) return null;
-  const de = indice < 0 ? (passo > 0 ? -1 : 0) : indice;
-  return { tipo: 'mover', indice: (de + passo + total) % total };
+  return { tipo: 'mover', indice: moverNaLista(indice, total, passo) };
 }

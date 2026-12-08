@@ -48,19 +48,38 @@ export function itensDaMensagem(msg, em) {
   });
 }
 
-/** Texto de um pedido seu no transcript; '' se não for pedido (resultado de ferramenta, lembrete, comando). */
+// O CLI grava o comando abrindo o texto com <command-message> ou <command-name>; em outro lugar é só citação.
+const ABRE_COMANDO = /^<command-(?:message|name)>/;
+const COMANDO = /<command-name>(\/[^<\s]+)<\/command-name>/;
+const ARGUMENTOS = /<command-args>([\s\S]*?)<\/command-args>/;
+
+/** `/nome args` de um comando ou skill que o CLI expandiu; '' se o texto não traz <command-name>. */
+function textoDoComando(texto) {
+  if (!ABRE_COMANDO.test(texto.trimStart())) return '';
+  const nome = COMANDO.exec(texto)?.[1];
+  if (!nome) return '';
+  const args = ARGUMENTOS.exec(texto)?.[1].trim();
+  return args ? `${nome} ${args}` : nome;
+}
+
+/**
+ * Texto de um pedido seu no transcript; '' se não for pedido (resultado de ferramenta, lembrete). Um comando
+ * (`/nome args`) o CLI grava como <command-name> e <command-args>: volta a ser o que você digitou.
+ */
 function textoDoPedido(mensagem) {
   const conteudo = mensagem?.content;
   const texto = typeof conteudo === 'string'
     ? conteudo
     : blocosDe(mensagem).filter((bloco) => bloco.type === 'text').map((bloco) => bloco.text).join('\n');
-  // Lembretes do sistema e comandos chegam como texto que começa com "<".
-  return texto.trimStart().startsWith('<') ? '' : texto.trim();
+  // Lembretes do sistema chegam como texto que começa com "<"; o corpo da skill vem numa linha isMeta.
+  if (texto.trimStart().startsWith('<')) return textoDoComando(texto);
+  return texto.trim();
 }
 
 /** Conversa guardada no transcript (getSessionMessages) → os mesmos itens, sem hora. */
 export function itensDoHistorico(mensagens) {
-  return (mensagens ?? []).filter(doTopo).flatMap((msg) => {
+  // isMeta: o corpo da skill que o CLI injeta depois do comando. O getSessionMessages e o remoto já tiram; fica por garantia.
+  return (mensagens ?? []).filter((msg) => doTopo(msg) && msg.isMeta !== true).flatMap((msg) => {
     if (msg.type === 'assistant') return itensDaMensagem(msg, null);
     if (msg.type !== 'user') return [];
     const texto = textoDoPedido(msg.message);

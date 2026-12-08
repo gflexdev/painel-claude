@@ -12,8 +12,8 @@ const FECHA_DEPOIS_MS = 1200;
 /** Quanto tempo o G espera a letra da visão. */
 const ESPERA_DO_G_MS = 1500;
 
-/** O texto com o trecho achado em negrito (só nós de texto, nada de innerHTML). */
-function comTrecho(texto, trecho) {
+/** O texto com o trecho achado em negrito (só nós de texto, nada de innerHTML). Também na lista de comandos. */
+export function comTrecho(texto, trecho) {
   const caixa = el('span', 'comando-texto');
   if (!trecho) {
     caixa.textContent = texto;

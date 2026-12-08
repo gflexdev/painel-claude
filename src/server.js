@@ -42,6 +42,8 @@ import { criarEstadoDe } from './demandas.js';
 import { createLogJob } from './log-job.js';
 import { sincronizarProjetos } from './projetos.js';
 import { createProjetosRoutes } from './projetos-rotas.js';
+import { createComandos } from './comandos.js';
+import { createComandosRoutes } from './comandos-rotas.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -210,8 +212,12 @@ const control = createControl({ bin: claudeBin });
 const discovery = createDiscovery({
   bin: claudeBin,
   ignoreCwd: join(DATA_DIR, 'sonda-uso'),
-  // Sessão do motor que o `claude agents` também lista fica com o motor: ele já manda o estado dela.
-  onList: (found) => store.adopt(found.filter((f) => !motor.conhece(f.sessionId)), { transcriptFor: (cwd, id) => transcriptOf(cwd, id) }),
+  // Sessão do motor que o `claude agents` também lista fica com o motor: ele já manda o estado dela. O processo que
+  // lista os comandos de uma pasta (src/comandos.js) não é sessão: não vira cartão.
+  onList: (found) => store.adopt(
+    found.filter((f) => !motor.conhece(f.sessionId) && !comandos?.listando(f.sessionId)),
+    { transcriptFor: (cwd, id) => transcriptOf(cwd, id) },
+  ),
   onError: logError,
 });
 const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange: () => store.notify() });
@@ -225,7 +231,7 @@ const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: car
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
  */
-const { banco, motor } = await ligarMotor({
+const { banco, motor, query } = await ligarMotor({
   arquivo: join(DATA_DIR, 'painel.db'),
   claudePath: claudeBin,
   permissions,
@@ -367,6 +373,32 @@ const actions = createActionRoutes({
   isHookCaller,
   hasToken: hasDisplayToken,
   logError,
+  log,
+});
+
+/**
+ * Lista do autocomplete (src/comandos.js): abre o claude na pasta só para pedir os comandos. Sem o SDK ou sem o
+ * claude, `comandos` é null e a rota responde a lista vazia.
+ */
+const comandos = query && claudeBin ? createComandos({
+  query,
+  claudePath: claudeBin,
+  // Como no motor: o cwd do query das listagens de VPS é uma pasta do Mac.
+  pastaLocal: DATA_DIR,
+  maquinaPorId(id) {
+    const maquina = carga.maquinas.find((m) => m.id === id);
+    if (!maquina) throw new Error(`a máquina ${id} não está mais nos Ajustes`);
+    return maquina.ssh ? maquina : null;
+  },
+  log,
+}) : null;
+const comandosRoutes = createComandosRoutes({
+  comandos,
+  motor,
+  store,
+  maquinas: () => maquinasEscolha.map((m) => m.id),
+  pastasVistas: () => banco?.pastasVistas() ?? [],
+  hasToken,
   log,
 });
 
@@ -571,6 +603,7 @@ async function route(req, res) {
   if (await escolhaRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   if (await projetosRoutes.handle(req, res, url)) return undefined;
+  if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
   const seenRoute = pathname.match(/^\/api\/sessions\/([\w-]{1,80})\/seen$/);

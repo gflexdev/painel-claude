@@ -255,3 +255,9 @@
   /* A lista fica apagada enquanto o detalhe é o foco; volta inteira sob o ponteiro ou com o foco do teclado dentro. */
   --cb-compacta-apagada: 0.55;
 }
+
+/* Lista de skills e comandos (quadros do PR 5): o vidro quase opaco por cima da conversa e a sombra que a solta dela. */
+:root {
+  --cb-comandos-fundo: linear-gradient(170deg, rgba(42, 45, 92, 0.97), rgba(20, 22, 52, 0.98));
+  --cb-comandos-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.5);
+}

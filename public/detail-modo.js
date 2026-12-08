@@ -1,6 +1,7 @@
 // O modo e a demanda no detalhe de uma sessão do motor (spec 3.9; quadros Investigacao, Entrega, Livre e Celular):
 // as pílulas, o bloco Modo, a faixa de concluir, a entrega mais nova, a proposta do Claude e a janela Passar para
 // Livre. Os textos vêm de modos.js; aqui só o DOM e as rotas. Todo texto vai por textContent (o markdown também).
+import { ligarComandos } from './comandos-view.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { rotaDaSessao } from './acoes.js';
@@ -99,6 +100,12 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
     }
   });
   pedido.addEventListener('input', syncLivre);
+  // A sessão Livre nasce na máquina e na pasta da de leitura: a lista vem dela.
+  ligarComandos(pedido, {
+    api,
+    rota: () => (idDoLivre ? `/api/comandos?sessao=${encodeURIComponent(idDoLivre)}` : null),
+    maquina: () => atual?.motorInfo?.maquina ?? null,
+  });
   anexar.addEventListener('change', syncLivre);
   $('livre-cancelar').addEventListener('click', () => livre.close());
   // Durante o envio a janela não fecha: o erro, se vier, aparece nela.

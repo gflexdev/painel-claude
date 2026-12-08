@@ -2,6 +2,7 @@
 // painel: as últimas mensagens mandadas daqui, com a situação de cada uma (entregue, na fila, descartada). A caixa
 // "Vigiar também" liga a vigia junto com a mensagem; some quando a sessão já é vigiada ou não dá para mandar.
 import { rotaDaSessao } from './acoes.js';
+import { ligarComandos } from './comandos-view.js';
 import { el } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,6 +54,8 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
   let feedback = '';
   let vigiada = false;
   let nome = '';
+  /** A máquina da sessão aberta (null no Mac), para a linha "Buscando skills da …". */
+  let maquina = null;
 
   const sync = () => {
     const usable = state === 'ready' || state === 'busy';
@@ -96,6 +99,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     // `watched` só vem quando verdadeiro.
     vigiada = data.watched === true;
     if (data.name) nome = data.name;
+    maquina = data.machine ?? null;
     if (Array.isArray(data.chatHistory)) fillHistory(data.chatHistory);
     sync();
   }
@@ -107,6 +111,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     state = 'none';
     vigiada = false;
     nome = '';
+    maquina = null;
     fillHistory([]);
     sync();
   }
@@ -136,12 +141,19 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
 
   form.addEventListener('submit', (event) => { event.preventDefault(); send(); });
   input.addEventListener('input', () => { feedback = ''; sync(); });
-  // Enter manda; Shift+Enter quebra a linha.
+  // Enter manda; Shift+Enter quebra a linha. Com a lista de comandos aberta, o Enter completa (ela o marca antes).
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.defaultPrevented) {
       event.preventDefault();
       send();
     }
+  });
+
+  // Em sessão remota o campo fica desabilitado e não recebe foco: a lista nem é pedida.
+  ligarComandos(input, {
+    api,
+    rota: () => (sessionId() ? `/api/comandos?sessao=${encodeURIComponent(sessionId())}` : null),
+    maquina: () => maquina,
   });
 
   return { fill, reset, focar, disponivel: () => !section.hidden, temTexto: () => sending || input.value.trim() !== '' };
