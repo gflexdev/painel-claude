@@ -71,10 +71,10 @@ const POLL_ID = /^[\w-]{16,64}$/;
 /**
  * Rotas /remote/hook, /remote/permission/start e /remote/permission/:id (a permissão em fatias) e /remote/transcript.
  * `handle` devolve false quando o caminho não é dela.
- * isTunnel(req): o pedido entrou pela porta do Túnel.
+ * isTunnel(req): o pedido entrou pela porta do Túnel. motor.conhece(id): a sessão é do motor (ignorada aqui).
  */
 export function createRemoteRoutes({
-  gate, store, permissions, limits = REMOTE_LIMITS, log = () => {}, isTunnel = () => false, poll = {},
+  gate, store, permissions, limits = REMOTE_LIMITS, log = () => {}, isTunnel = () => false, poll = {}, motor = { conhece: () => false },
 }) {
   const pollSettings = { ...REMOTE_POLL, ...poll };
   /** id → { machine, controller, settled, result, lastPollAt, done (Promise) } */
@@ -90,6 +90,9 @@ export function createRemoteRoutes({
   }, pollSettings.sweepMs);
   sweep.unref();
 
+  /** Sessão do motor (src/motor.js): ele manda os eventos dela; um hook antigo na VPS não conta de novo (como /hook). */
+  const ignorar = (res) => sendJson(res, 200, { success: true, data: { ignorado: true } });
+
   async function startPermission(req, res, machine) {
     const event = await readHookEvent(req, res, limits.hook);
     if (!event) return;
@@ -97,6 +100,7 @@ export function createRemoteRoutes({
       sendJson(res, 400, { success: false, error: 'session_id inválido' });
       return;
     }
+    if (motor.conhece(event.session_id)) return ignorar(res);
     const result = store.ingest(event, { machine });
     if (result?.conflict) {
       sendJson(res, 409, { success: false, error: 'sessão pertence a outra máquina' });
@@ -150,6 +154,7 @@ export function createRemoteRoutes({
       sendJson(res, 400, { success: false, error: 'session_id inválido' });
       return;
     }
+    if (motor.conhece(event.session_id)) return ignorar(res);
     const result = store.ingest(event, { machine });
     if (result?.conflict) {
       sendJson(res, 409, { success: false, error: 'sessão pertence a outra máquina' });
@@ -164,6 +169,10 @@ export function createRemoteRoutes({
       req.resume();
       sendJson(res, 400, { success: false, error: 'X-Painel-Session inválido' });
       return;
+    }
+    if (motor.conhece(id)) {
+      req.resume();
+      return ignorar(res);
     }
     const text = await readBody(req, limits.transcript);
     const applied = store.applyTranscript(id, machine, summarizeTranscript(text, parseTurns(req.headers['x-painel-turns'])));

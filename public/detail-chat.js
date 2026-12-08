@@ -90,7 +90,8 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
       historyBox.hidden = true;
       return;
     }
-    state = data.machine ? 'remote' : data.chat ?? 'none';
+    // Sessão de outra máquina vinda pelos hooks não recebe mensagem; a do motor recebe em qualquer máquina.
+    state = data.machine && !data.motor ? 'remote' : data.chat ?? 'none';
     // `watched` só vem quando verdadeiro.
     vigiada = data.watched === true;
     if (data.name) nome = data.name;

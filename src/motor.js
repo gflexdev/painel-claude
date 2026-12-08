@@ -3,21 +3,32 @@
 // login do plano, nunca pela API (src/ambiente.js). Cada sessão viva é uma consulta (`query`) com uma fila de
 // entrada: o que você manda entra no turno em andamento ou abre o seguinte. O stream vira eventos de hook no store
 // (grade, Filas, vigia e Avisos seguem iguais) e itens da conversa do detalhe (src/motor-eventos.js). A sessão fica
-// no banco até ser encerrada; sem processo (o painel reiniciou ou o claude caiu) ela fica Desligada, e a próxima
-// mensagem a retoma com o mesmo id.
+// no banco até ser encerrada; sem processo (o painel reiniciou, o claude caiu ou o ssh caiu) ela fica Desligada, e a
+// próxima mensagem a retoma com o mesmo id, na mesma máquina. Numa VPS o claude roda pelo ssh (src/remoto.js) e o
+// título, o contexto e o histórico vêm do transcript de lá, lido pelo runner da Carga.
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
+import { MAC_ID } from './config.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico } from './motor-eventos.js';
 import { criarCanUseTool } from './permissao-motor.js';
+import { summarizeTranscript } from './remote.js';
+import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
 
 /** Itens da conversa guardados em memória por sessão (o resto continua no transcript). */
 export const MAX_ITENS = 200;
 /** Quanto o motor espera o accountInfo; sem resposta, a conta não foi conferida e a sessão é recusada. */
 export const LIMITE_CONTA_MS = 30_000;
+/** Na VPS o claude sobe pelo ssh e numa máquina que pode estar carregada: com load 51 em 2 CPUs passou dos 30 s. */
+export const LIMITE_CONTA_VPS_MS = 90_000;
 const TRABALHANDO = new Set(['working', 'waiting']);
 const INTERROMPIDO = 'Turno interrompido pelo painel.';
+const HISTORICO_INDISPONIVEL = 'histórico indisponível';
+/** Leituras pelo runner da Carga (ssh com ControlMaster): o fim do transcript, o histórico e o pkill. */
+const LEITURA_MS = 20_000;
 const textoDaFila = (n) => (n === 1
   ? 'A mensagem que estava na fila vai no próximo turno.'
   : `As ${n} mensagens que estavam na fila vão no próximo turno.`);
@@ -52,6 +63,14 @@ export function criarFila() {
   };
 }
 
+/** Sem o accountInfo no prazo: quem demorou foi o claude (ou a máquina), não a conta. */
+function motivoDaDemora(maquina, ms) {
+  const prazo = `(mais de ${Math.round(ms / 1000)} s)`;
+  return maquina
+    ? `o claude da ${maquina.nome} demorou demais para abrir ${prazo}; a máquina pode estar carregada, tente de novo`
+    : `o claude demorou demais para abrir ${prazo}; tente de novo`;
+}
+
 /** A promessa ou null depois de `ms`. */
 function comLimite(promessa, ms) {
   let timer;
@@ -61,11 +80,15 @@ function comLimite(promessa, ms) {
 
 /**
  * @param {object} deps query e getSessionMessages (do SDK; falsos nos testes), claudePath, permissions, store,
- *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro) e limiteConta (ms)
+ *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro), limiteConta e limiteContaVps (ms),
+ *   maquinas (as da Carga, src/carga.js), run (o runner da Carga), spawnar (o spawn do ssh) e pastaLocal (o cwd do
+ *   query das sessões de VPS: uma pasta do Mac)
  */
 export function createMotor(deps) {
   const { query, getSessionMessages, claudePath, permissions, store, banco, transcriptOf } = deps;
   const { agora = Date.now, gerarId = randomUUID, onErro = () => {}, limiteConta = LIMITE_CONTA_MS } = deps;
+  const { limiteContaVps = LIMITE_CONTA_VPS_MS } = deps;
+  const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir() } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
@@ -80,12 +103,72 @@ export function createMotor(deps) {
     const transcript = sessao ? transcriptOf(sessao.cwd, id) : null;
     return { session_id: id, ...(sessao && { cwd: sessao.cwd }), ...(transcript && { transcript_path: transcript }) };
   };
-  const emitir = (id, parcial) => store.ingest({ ...eventoBase(id), ...parcial });
+  /** Nome da máquina da sessão no store: null no Mac (como os hooks locais), o nome dela numa VPS. */
+  const machineDe = (id) => {
+    const maquina = banco.sessao(id)?.maquina;
+    return maquina && maquina !== MAC_ID ? maquina : null;
+  };
+
+  /** A Máquina da sessão (src/carga.js, listaDeMaquinas); null no Mac. Lança se ela saiu dos Ajustes. */
+  function maquinaDe(id) {
+    const nome = machineDe(id);
+    if (!nome) return null;
+    const maquina = maquinas.find((m) => m.id === nome);
+    if (!maquina) throw Object.assign(new Error(`a máquina ${nome} não está mais nos Ajustes`), { code: 'sem-maquina' });
+    return maquina;
+  }
+
+  /** O evento vai ao store com a máquina (sem ela o store o recusa como conflito); na VPS, lê o transcript quando ele pede. */
+  function ingerir(id, evento) {
+    const machine = machineDe(id);
+    const resultado = store.ingest(evento, { machine });
+    if (machine && resultado?.wantsTranscript) lerMetaRemota(id);
+    return resultado;
+  }
+  const emitir = (id, parcial) => ingerir(id, { ...eventoBase(id), ...parcial });
+
+  /** id → pediram de novo durante a leitura: uma leitura por sessão de cada vez, e a última vale. */
+  const lendoMeta = new Map();
+  /** Título, modelo, contexto e resumo da sessão da VPS, do fim do transcript de lá (como /remote/transcript). */
+  function lerMetaRemota(id) {
+    if (lendoMeta.has(id)) {
+      lendoMeta.set(id, true);
+      return;
+    }
+    let maquina;
+    try {
+      maquina = maquinaDe(id);
+    } catch {
+      return; // saiu dos Ajustes: a retomada é que diz por quê
+    }
+    const sessao = banco.sessao(id);
+    if (!maquina || !sessao) return;
+    lendoMeta.set(id, false);
+    run(maquina, scriptDoTranscript(sessao.cwd, id), { timeout: LEITURA_MS })
+      .then((texto) => store.applyTranscript(id, maquina.id, summarizeTranscript(texto, banco.medicao(id).turnos)))
+      .catch((erro) => onErro(`transcript da ${maquina.nome}`, erro))
+      .finally(() => {
+        const deNovo = lendoMeta.get(id);
+        lendoMeta.delete(id);
+        if (deNovo) lerMetaRemota(id);
+      });
+  }
+
+  /** Versão do claude vista no init de cada máquina: a da VPS diferente da do Mac vai ao log (o stream-json muda). */
+  const versoes = new Map();
+  function conferirVersao(id, versao) {
+    if (!versao) return;
+    // shortcut: só avisa depois que uma sessão do Mac mostrou a versão; sem ela, a da VPS passa calada até o próximo init.
+    const onde = machineDe(id) ?? MAC_ID;
+    versoes.set(onde, versao);
+    const doMac = versoes.get(MAC_ID);
+    if (onde !== MAC_ID && doMac && doMac !== versao) onErro(`claude da ${onde}`, new Error(`versão ${versao}, diferente da do Mac (${doMac})`));
+  }
 
   function anotar(id, novos) {
     if (!novos.length) return;
     const atual = conversas.get(id) ?? { itens: [], seq: 0 };
-    conversas.set(id, { itens: [...atual.itens, ...novos].slice(-MAX_ITENS), seq: atual.seq + 1 });
+    conversas.set(id, { ...atual, itens: [...atual.itens, ...novos].slice(-MAX_ITENS), seq: atual.seq + 1 });
     store.notify();
   }
 
@@ -145,7 +228,8 @@ export function createMotor(deps) {
     permissions.cancelSession(id);
     if (erro) {
       onErro(`sessão do motor ${id.slice(0, 8)}`, erro);
-      emitir(id, { hook_event_name: 'StopFailure', error: `o claude parou: ${erro.message}` });
+      // Saída conhecida do ssh (127, 255) no lugar do "exited with code" do SDK.
+      emitir(id, { hook_event_name: 'StopFailure', error: `o claude parou: ${viva.remoto?.motivo ?? erro.message}` });
     }
     store.marcarMotor(id, { desligada: true });
   }
@@ -161,6 +245,7 @@ export function createMotor(deps) {
         recusar(id, viva, motivo);
         return;
       }
+      conferirVersao(id, msg.claude_code_version);
       comecarTurno(id, viva);
     }
     if (msg.type === 'result') {
@@ -191,34 +276,44 @@ export function createMotor(deps) {
     if (!viva.encerrando) desligar(id, viva, falha);
   }
 
-  /** Abre o processo (nova ou retomada) e confere a conta antes de qualquer pedido. */
+  /** Abre o processo (nova ou retomada) e confere a conta antes de qualquer pedido. Numa VPS, pelo ssh. */
   async function iniciar(id, { cwd, modelo, retomar }) {
+    const maquina = maquinaDe(id);
+    // A saída conhecida do ssh vira o motivo na tela (src/remoto.js, motivoDaSaida).
+    const remoto = { motivo: null };
     const fila = criarFila();
     const q = query({
       prompt: fila,
       options: {
         pathToClaudeCodeExecutable: claudePath,
-        cwd,
+        // Na VPS o cwd só serve ao spawn local (uma pasta de lá daria ENOENT no Mac); a pasta de lá vai no comando.
+        cwd: maquina ? pastaLocal : cwd,
+        ...(maquina && {
+          // base: o herdado do processo do painel (tokens, ids) fica fora da linha do ssh; o que o motor e o SDK somam vai.
+          spawnClaudeCodeProcess: criarSpawnRemoto({ maquina, pasta: cwd, base: process.env, spawnar, aoSair: (motivo) => { remoto.motivo = motivo; } }),
+        }),
         model: modelo,
         // Sem settingSources: valem as configurações do usuário, do projeto e locais, como no terminal.
         env: ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }),
-        canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => store.ingest(evento) }),
+        canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => ingerir(id, evento) }),
         ...(retomar ? { resume: id } : { sessionId: id }),
       },
     });
-    const viva = { q, fila, ocupada: false, interrompendo: false, encerrando: false, ultimoPedido: '' };
+    const viva = { q, fila, ocupada: false, interrompendo: false, encerrando: false, ultimoPedido: '', remoto };
     consumir(id, viva).catch((erro) => onErro(`sessão do motor ${id.slice(0, 8)}`, erro));
     let motivo;
     let recusa = false;
     try {
-      const conta = await comLimite(q.accountInfo(), limiteConta);
-      motivo = conta ? motivoForaDoPlano(conta) : 'a conta não respondeu; o painel só usa o plano';
-      recusa = Boolean(motivo);
+      const limite = maquina ? limiteContaVps : limiteConta;
+      const conta = await comLimite(q.accountInfo(), limite);
+      motivo = conta ? motivoForaDoPlano(conta) : motivoDaDemora(maquina, limite);
+      // Só a garantia do plano recusa (e encerra na retomada); a demora deixa a sessão Desligada para tentar de novo.
+      recusa = Boolean(conta && motivo);
     } catch (erro) {
-      motivo = `o claude não abriu: ${erro.message}`;
+      motivo = `o claude não abriu: ${remoto.motivo ?? erro.message}`;
     }
     // O processo caiu enquanto a conta era conferida (o consumir já o desligou).
-    if (!motivo && viva.encerrando) motivo = 'o claude parou ao abrir';
+    if (!motivo && viva.encerrando) motivo = remoto.motivo ?? 'o claude parou ao abrir';
     if (motivo) {
       fechar(viva);
       throw Object.assign(new Error(motivo), recusa && { code: 'fora-do-plano' });
@@ -244,23 +339,58 @@ export function createMotor(deps) {
     return status;
   }
 
-  /** A conversa guardada no transcript entra na memória uma vez (ao reabrir ou ao ler o detalhe). */
-  async function carregarHistorico(id) {
-    if (conversas.has(id)) return;
-    const sessao = banco.sessao(id);
-    let itens = [];
+  /** A conversa guardada → itens: no Mac pelo SDK; na VPS, o fim do transcript de lá pelo runner. Lança se falhar. */
+  async function lerHistorico(id, sessao) {
+    const maquina = maquinaDe(id);
+    if (!maquina) return itensDoHistorico(await getSessionMessages(id, { dir: sessao?.cwd }));
+    return itensDoHistorico(mensagensDoJsonl(await run(maquina, scriptDoHistorico(sessao.cwd, id), { timeout: LEITURA_MS })));
+  }
+
+  /** id → leitura do histórico em andamento: quem pede a conversa nesse meio espera a mesma. */
+  const lendoHistorico = new Map();
+  /**
+   * A conversa guardada entra na memória ao reabrir ou ao ler o detalhe. Se a leitura falhar, a sessão segue com o
+   * aviso (parcial) e a próxima chamada tenta de novo; depois de dar certo, não lê mais.
+   */
+  function carregarHistorico(id) {
+    if (conversas.has(id) && !conversas.get(id).parcial) return Promise.resolve();
+    if (!lendoHistorico.has(id)) lendoHistorico.set(id, lerConversa(id).finally(() => lendoHistorico.delete(id)));
+    return lendoHistorico.get(id);
+  }
+
+  async function lerConversa(id) {
+    let itens;
     try {
-      itens = itensDoHistorico(await getSessionMessages(id, { dir: sessao?.cwd })).slice(-MAX_ITENS);
+      itens = (await lerHistorico(id, banco.sessao(id))).slice(-MAX_ITENS);
     } catch (erro) {
       onErro('conversa guardada', erro);
+      if (!conversas.has(id)) conversas.set(id, { itens: [{ tipo: 'aviso', texto: HISTORICO_INDISPONIVEL, em: agora() }], seq: 0, parcial: true });
+      return;
     }
-    if (!conversas.has(id)) conversas.set(id, { itens, seq: 0 });
+    const atual = conversas.get(id);
+    if (!atual) conversas.set(id, { itens, seq: 0 });
+    else if (atual.parcial) {
+      // O transcript já tem o que entrou depois do aviso: a leitura nova substitui tudo.
+      conversas.set(id, { itens, seq: atual.seq + 1 });
+      store.notify();
+    }
+  }
+
+  /**
+   * Sem tty, o claude da VPS pode seguir vivo depois de o ssh cair (no meio de uma ferramenta). Antes de retomar,
+   * encerra o que sobrou dessa sessão, para não haver dois processos no mesmo transcript.
+   */
+  async function encerrarOrfao(id) {
+    const maquina = maquinaDe(id);
+    if (!maquina) return;
+    await run(maquina, scriptDoPkill(id), { timeout: LEITURA_MS }).catch((erro) => onErro(`claude antigo na ${maquina.nome}`, erro));
   }
 
   function retomar(id) {
     if (!abrindo.has(id)) {
       const sessao = banco.sessao(id);
-      const pronta = carregarHistorico(id)
+      // Juntos: uma VPS fora do ar custa um tempo-limite, não dois.
+      const pronta = Promise.all([carregarHistorico(id), encerrarOrfao(id)])
         .then(() => iniciar(id, { cwd: sessao.cwd, modelo: sessao.modelo, retomar: true }))
         .catch((erro) => {
           // A garantia do plano recusou: a sessão encerra, não fica Desligada tentando de novo.
@@ -279,10 +409,10 @@ export function createMotor(deps) {
     disponivel: () => Boolean(claudePath),
     /** A sessão é do motor (aberta pelo painel, viva, Desligada ou encerrada)? */
     conhece: (id) => typeof id === 'string' && Boolean(banco.sessao(id)),
-    /** Abre a sessão da demanda no modo Livre e manda o primeiro pedido. Devolve o id; lança com o motivo. */
-    async abrir({ demanda, modelo, pedido }) {
+    /** Abre a sessão da demanda no modo Livre, na máquina pedida, e manda o primeiro pedido. Devolve o id; lança com o motivo. */
+    async abrir({ demanda, modelo, pedido, maquina = MAC_ID }) {
       const id = gerarId();
-      banco.criarSessao({ id, demandaId: demanda.id, modo: 'livre', maquina: 'mac', modelo, cwd: demanda.pasta, abertaEm: agora() });
+      banco.criarSessao({ id, demandaId: demanda.id, modo: 'livre', maquina, modelo, cwd: demanda.pasta, abertaEm: agora() });
       titulos.set(id, demanda.titulo);
       conversas.set(id, { itens: [], seq: 0 });
       emitir(id, { hook_event_name: 'SessionStart' });

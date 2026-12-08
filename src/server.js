@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, saveFeatures, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
+import { loadConfig, saveEscolha, saveFeatures, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
 import { createUsage } from './usage.js';
 import { createAppLinks } from './app-links.js';
 import { createAppUsage } from './app-usage.js';
@@ -11,7 +11,10 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createActionRoutes } from './actions.js';
+import { createActionRoutes, knownProjects, pastaVistaDe } from './actions.js';
+import { createEscolhaRoutes } from './escolha-rotas.js';
+import { createTesteDeRede } from './redes.js';
+import { maquinasDaEscolha } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
 import { STATUS, toView } from './state.js';
@@ -71,7 +74,8 @@ const logError = (context, error) => process.stderr.write(`[painel] ${context}: 
 
 /** Sessão aberta por outra (no app do Claude, ou pelo "+ sessão filha" do painel): leva a mãe e a profundidade. */
 const withParent = (session) => {
-  if (session.machine) return session;
+  // Sessão de fora de outra máquina: o painel só olha. A do motor numa VPS tem mãe e arquivar como as do Mac.
+  if (session.machine && !session.motor) return session;
   const link = appLinks.linkOf(session.id);
   if (link && link.parentId !== session.id) return { ...session, parentId: link.parentId, depth: link.depth };
   const parentId = panel.parentOf(session.id);
@@ -84,7 +88,7 @@ const withParent = (session) => {
  * fechar e apagar) e chat ('ready' | 'busy', com o ajuste de mensagens ligado).
  */
 const withPanelFlags = (session) => {
-  if (session.machine) return session;
+  if (session.machine && !session.motor) return session; // como em withParent
   const chatState = chat.stateOf(session.id);
   const flags = {
     ...(appLinks.isScheduled(session.id) && { scheduled: true }),
@@ -138,6 +142,11 @@ const vigia = createVigia({
 const PESADOS = lerPesados(join(PUBLIC_DIR, 'pesados'));
 const ASSET_VERSION = assetVersion(PUBLIC_DIR, PESADOS);
 const pesadosRoutes = createPesadosRoutes({ pesados: PESADOS });
+/**
+ * Pastas de projeto vistas (src/actions.js, pastaVistaDe). O store relata as sessões carregadas num microtask,
+ * antes de o banco existir (durante o await do ligarMotor): até lá não guarda; depois semeia com store.all().
+ */
+let guardarPasta = () => {};
 const store = createStore({
   stateFile: STATE_FILE,
   eventsLog: EVENTS_LOG,
@@ -147,6 +156,7 @@ const store = createStore({
   version: ASSET_VERSION,
   extras: () => ({ usage: usage.view(), features }),
   onSessionChange: (before, after, event) => {
+    guardarPasta(before, after);
     vigia.observe(before, after, event);
     // Sessão encerrada ou esquecida (inclusive a que morreu sem SessionEnd): solta o hook do chat e descarta a fila.
     if (!after || after.status === STATUS.ENDED) chat.drop((after ?? before).id);
@@ -180,15 +190,46 @@ const discovery = createDiscovery({
 });
 const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange: () => store.notify() });
 /**
+ * Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Sobe antes do motor: o runner
+ * também lê o transcript e encerra o claude que sobrou das sessões do motor nas VPSs.
+ */
+const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
+const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
+/**
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
  */
-const { banco, motor } = await ligarMotor({ arquivo: join(DATA_DIR, 'painel.db'), claudePath: claudeBin, permissions, store, transcriptOf, onErro: logError });
+const { banco, motor } = await ligarMotor({
+  arquivo: join(DATA_DIR, 'painel.db'),
+  claudePath: claudeBin,
+  permissions,
+  store,
+  transcriptOf,
+  maquinas: carga.maquinas,
+  run: cargaRun,
+  // O cwd do query das sessões de VPS: uma pasta do Mac (a de lá vai no comando do ssh).
+  pastaLocal: DATA_DIR,
+  onErro: logError,
+});
+if (banco) {
+  // Um erro do verPasta cai no try/catch do report do store, que o leva ao log.
+  guardarPasta = (antes, depois, quando = Date.now()) => {
+    const vista = pastaVistaDe(antes, depois, quando);
+    if (vista) banco.verPasta(vista);
+  };
+  // A semente usa a última atividade de cada sessão: com Date.now() todas empatariam depois de reiniciar.
+  try {
+    store.all().forEach((sessao) => guardarPasta(undefined, sessao, sessao.lastEventAt ?? 0));
+  } catch (erro) {
+    logError('pastas vistas', erro);
+  }
+}
 const remoteGate = createRemoteGate(config.remotes);
 const remoteRoutes = createRemoteRoutes({
   gate: remoteGate,
   store,
   permissions,
+  motor,
   // Pelo Túnel, o JWT do Access (a Chave de aparelho da máquina) já foi conferido: vale o token da máquina.
   isTunnel: (req) => Boolean(tunnel?.entry.isTunnel(req)),
   log: (line) => process.stderr.write(`[painel] ${new Date().toISOString()} ${line}\n`),
@@ -238,10 +279,31 @@ const pairingRoutes = createPairingRoutes({
   log,
 });
 
-/** Carga das Máquinas (ADR 0003): o Mac e as VPSs da lista `maquinas`, lidos por SSH. Agir pede o ajuste "machines". */
-const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
-const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
+/** Rotas da Carga das Máquinas: agir pede o ajuste "machines". */
 const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
+/** Máquinas da escolha (src/escolha-maquina.js): a lista da Carga é fixa até o painel reiniciar. */
+const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
+/** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */
+let ajustesDaEscolha = config.escolha;
+const redes = createTesteDeRede({ maquinas: maquinasEscolha, run: cargaRun, testes: () => ajustesDaEscolha.testesDeRede, onErro: logError });
+const escolhaRoutes = createEscolhaRoutes({
+  projetos: () => knownProjects(banco?.pastasVistas() ?? [], maquinasEscolha.map((m) => m.id)),
+  maquinas: () => maquinasEscolha,
+  sessoes: () => store.all(),
+  niveis: () => Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
+  redes,
+  ajustes: {
+    get: () => ajustesDaEscolha,
+    set(corpo) {
+      ajustesDaEscolha = saveEscolha({ ...ajustesDaEscolha, ...corpo });
+      return ajustesDaEscolha;
+    },
+  },
+  isOn: (chave) => features[chave] === true,
+  isLoopback,
+  hasToken: hasDisplayToken,
+  log,
+});
 
 const actions = createActionRoutes({
   store,
@@ -251,6 +313,8 @@ const actions = createActionRoutes({
   discovery,
   motor,
   banco,
+  pastasVistas: () => banco?.pastasVistas() ?? [],
+  maquinas: () => maquinasEscolha.map((m) => m.id),
   features: {
     get: () => features,
     set(next) {
@@ -429,6 +493,7 @@ async function route(req, res) {
   if (vigiaRoutes.handle(req, res, url)) return undefined;
   if (await pushRoutes.handle(req, res, url)) return undefined;
   if (await pairingRoutes.handle(req, res, url)) return undefined;
+  if (await escolhaRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -466,8 +531,11 @@ const refreshApp = () => Promise.all([appLinks.refresh(), appUsage.refresh()]);
 refreshApp();
 setInterval(refreshApp, APP_REFRESH_MS).unref();
 usageProbe.start();
-// PAINEL_CARGA=0 desliga a leitura das Máquinas, útil em testes.
-if (process.env.PAINEL_CARGA !== '0') carga.start();
+// PAINEL_CARGA=0 desliga a leitura das Máquinas e o teste de rede, útil em testes.
+if (process.env.PAINEL_CARGA !== '0') {
+  carga.start();
+  redes.start();
+}
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.

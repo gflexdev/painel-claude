@@ -58,13 +58,13 @@ test('summarizeTranscript tira meta e resumo do fim do arquivo', () => {
 });
 
 /** Servidor de teste com as rotas remotas; `from` faz de conta que o pedido veio daquele IP. */
-async function startRemote({ tunnel = true, limits, poll } = {}) {
+async function startRemote({ tunnel = true, limits, poll, motor } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'painel-remoto-'));
   const store = createStore({ stateFile: join(dir, 'state.json'), eventsLog: join(dir, 'e.log'), debug: false, onError: () => {} });
   const permissions = createPermissions({ timeoutMs: 5000, onChange: () => {} });
   const real = createRemoteGate(remotes);
   const gate = { check: (headers) => real.check(headers, { viaTunnel: tunnel }) };
-  const routes = createRemoteRoutes({ gate, store, permissions, ...(limits && { limits }), ...(poll && { poll }) });
+  const routes = createRemoteRoutes({ gate, store, permissions, ...(limits && { limits }), ...(poll && { poll }), ...(motor && { motor }) });
   const server = createServer((req, res) => {
     routes.handle(req, res, new URL(req.url, 'http://x').pathname)
       .then((handled) => { if (!handled) sendJson(res, 404, {}); })
@@ -256,4 +256,22 @@ test('permissão em fatias: a VPS parou de perguntar (respondeu no diálogo de l
   assert.equal(remote.permissions.forSession('vps-s1').length, 1);
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(remote.permissions.forSession('vps-s1').length, 0);
+});
+
+test('sessão do motor na VPS: /remote/hook, /remote/permission/start e /remote/transcript não contam de novo', async (t) => {
+  const remote = await startRemote({ motor: { conhece: (id) => id === 'vps-s1' } });
+  t.after(remote.close);
+  // O token vem antes: sem ele, nem a sessão do motor recebe o "ignorado".
+  assert.equal((await remote.post('/remote/hook', event('UserPromptSubmit'), bearer('errado'.repeat(6)))).status, 401);
+  assert.equal((await remote.post('/remote/hook', event('UserPromptSubmit'), {})).status, 401);
+  const hook = await remote.post('/remote/hook', event('UserPromptSubmit', { prompt: 'oi' }));
+  assert.equal(hook.status, 200);
+  assert.deepEqual((await hook.json()).data, { ignorado: true });
+  const pedido = await remote.post('/remote/permission/start', event('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'ls' } }));
+  assert.equal(pedido.status, 200);
+  assert.equal((await pedido.json()).data.id, undefined, 'sem id, o permissao.sh sai sem decidir');
+  const transcript = await remote.post('/remote/transcript', '{"type":"custom-title","customTitle":"x"}', { ...bearer(TOKEN), 'x-painel-session': 'vps-s1' });
+  assert.equal(transcript.status, 200);
+  assert.deepEqual(remote.store.view().sessions, []);
+  assert.deepEqual(remote.permissions.forSession('vps-s1'), []);
 });

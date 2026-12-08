@@ -27,6 +27,10 @@ const MIGRACOES = Object.freeze([
    CREATE TABLE turno_modelo (
      turno_id INTEGER NOT NULL REFERENCES turno(id), modelo TEXT NOT NULL, ${COLUNAS_DE_MEDICAO},
      PRIMARY KEY (turno_id, modelo));`,
+  // 2: pastas de projeto que o painel viu em cada máquina (Nova demanda; o store esquece as sessões encerradas).
+  `CREATE TABLE pasta_vista (
+     maquina TEXT NOT NULL, caminho TEXT NOT NULL, nome TEXT NOT NULL, vista_em INTEGER NOT NULL,
+     PRIMARY KEY (maquina, caminho));`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -71,6 +75,9 @@ export function createBanco({ arquivo }) {
     VALUES (?, ?, ?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
   const insereModelo = db.prepare(`INSERT INTO turno_modelo (turno_id, modelo, ${COLUNAS_GRAVADAS.join(', ')})
     VALUES (?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
+  const vePasta = db.prepare(`INSERT INTO pasta_vista (maquina, caminho, nome, vista_em) VALUES (?, ?, ?, ?)
+    ON CONFLICT (maquina, caminho) DO UPDATE SET nome = excluded.nome, vista_em = MAX(vista_em, excluded.vista_em)`);
+  const listaPastas = db.prepare('SELECT maquina, caminho, nome, vista_em AS vistaEm FROM pasta_vista ORDER BY vista_em DESC, caminho');
 
   /** O último acumulado gravado da sessão, com o de cada modelo; null se ela ainda não teve turno. */
   function ultimoRetrato(sessaoId) {
@@ -114,6 +121,12 @@ export function createBanco({ arquivo }) {
       const semRuido = (linha) => ({ ...linha, custo: arredondar(linha.custo) });
       return { turnos: total.turnos, total: semRuido(soMedicao(total)), ultimo: plano(ultimo), modelos: modelos.map((m) => semRuido(plano(m))) };
     },
+    /** Uma pasta de projeto vista numa máquina; a vista mais nova vale. */
+    verPasta({ maquina, caminho, nome, vistaEm }) {
+      vePasta.run(maquina, caminho, nome, vistaEm);
+    },
+    /** As pastas vistas, da mais nova para a mais velha. */
+    pastasVistas: () => listaPastas.all().map(plano),
     fechar: () => db.close(),
   };
 }

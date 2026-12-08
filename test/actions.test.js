@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createActionRoutes, knownProjects } from '../src/actions.js';
+import { basename, join } from 'node:path';
+import { createActionRoutes, knownProjects, pastaVistaDe } from '../src/actions.js';
 import { createChat } from '../src/chat.js';
 import { createPanelData } from '../src/panel-data.js';
 import { normalizeFeatures } from '../src/config.js';
@@ -14,9 +14,15 @@ import { createVigia } from '../src/vigia.js';
 
 const TOKEN = 'token-de-teste';
 const PROJECT = mkdtempSync(join(tmpdir(), 'painel-acoes-'));
+const NOME = basename(PROJECT);
+const NA_VPS = `/home/dev/projects/${NOME}`;
+const VISTAS = Object.freeze([
+  { maquina: 'mac', caminho: PROJECT, nome: NOME, vistaEm: 2 },
+  { maquina: 'vps-dev', caminho: NA_VPS, nome: NOME, vistaEm: 1 },
+]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaude = false } = {}) {
+async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaude = false, vistas = VISTAS } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -26,6 +32,7 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
     bg: { id: 'bg', cwd: PROJECT, status: 'working' },
     m1: { id: 'm1', cwd: PROJECT, status: 'working', motor: true },
     remota: { id: 'remota', cwd: '/srv/x', status: 'idle', machine: 'vps' },
+    mv: { id: 'mv', cwd: NA_VPS, status: 'idle', machine: 'vps-dev', motor: true },
   };
   const store = {
     get: (id) => sessions[id],
@@ -43,9 +50,9 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
   const motor = {
     disponivel: () => !semClaude,
     conhece: (id) => doMotor.has(id),
-    abrir: async ({ demanda, modelo, pedido }) => {
+    abrir: async ({ demanda, modelo, pedido, maquina }) => {
       if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
-      calls.push(['abrir', { pasta: demanda.pasta, titulo: demanda.titulo, modelo, pedido }]);
+      calls.push(['abrir', { pasta: demanda.pasta, titulo: demanda.titulo, modelo, pedido, maquina }]);
       doMotor.add('nova-1');
       return 'nova-1';
     },
@@ -69,6 +76,8 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
     discovery,
     motor,
     banco,
+    pastasVistas: () => vistas,
+    maquinas: () => ['mac', 'vps-dev'],
     features: { get: () => current, set: (next) => { current = normalizeFeatures(next); chat.setEnabled(current.chat); return current; } },
     isLoopback: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers),
     isHookCaller: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers) && !fromBrowser(req.headers),
@@ -92,7 +101,11 @@ async function setup({ features = {}, agents = [], falhaDoMotor = null, semClaud
     return { status: response.status, body: response.status === 204 ? null : await response.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); });
-  return { post, close, calls, ended, demandas, errors, panel, chat, vigia, base, features: () => current };
+  const get = async (path) => {
+    const response = await fetch(base + path, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    return { status: response.status, body: await response.json().catch(() => null) };
+  };
+  return { post, get, close, calls, ended, demandas, errors, panel, chat, vigia, base, features: () => current };
 }
 
 test('Ajustes: só muda do próprio Mac e com token; pelo proxy (celular) é recusado', async () => {
@@ -229,14 +242,52 @@ test('fechar e apagar: só sessões de segundo plano, pelo id curto; interativa 
   }
 });
 
-test('knownProjects: pastas das sessões deste Mac, worktree vira o repositório', () => {
+test('knownProjects: casa as máquinas pelo nome da pasta; vale a vista mais nova de cada máquina; máquina fora da escolha sai', () => {
   const projects = knownProjects([
-    { cwd: '/u/dev/site/.claude/worktrees/x' },
-    { cwd: '/u/dev/site' },
-    { cwd: '/u/dev/api' },
-    { cwd: '/srv/x', machine: 'vps' },
+    { maquina: 'vps-dev', caminho: '/home/dev/projects/site', nome: 'site', vistaEm: 40 },
+    { maquina: 'mac', caminho: '/u/dev/site', nome: 'site', vistaEm: 30 },
+    { maquina: 'mac', caminho: '/u/velho/site', nome: 'site', vistaEm: 20 },
+    { maquina: 'mac', caminho: '/u/dev/api', nome: 'api', vistaEm: 10 },
+    { maquina: 'vps-antiga', caminho: '/srv/x', nome: 'x', vistaEm: 5 },
+  ], ['mac', 'vps-dev']);
+  assert.deepEqual(projects, [
+    { nome: 'api', pastas: { mac: '/u/dev/api' } },
+    { nome: 'site', pastas: { mac: '/u/dev/site', 'vps-dev': '/home/dev/projects/site' } },
   ]);
-  assert.deepEqual(projects, [{ path: '/u/dev/api', name: 'api' }, { path: '/u/dev/site', name: 'site' }]);
+});
+
+test('pastaVistaDe: a sessão que ganhou pasta agora vira a raiz do projeto naquela máquina', () => {
+  assert.deepEqual(pastaVistaDe(undefined, { cwd: '/u/dev/site/.claude/worktrees/x' }, 7), { maquina: 'mac', caminho: '/u/dev/site', nome: 'site', vistaEm: 7 });
+  assert.equal(pastaVistaDe(undefined, { cwd: '/home/dev/projects/site', machine: 'vps-dev' }, 7).maquina, 'vps-dev');
+  assert.equal(pastaVistaDe({ cwd: '/u/dev/site' }, { cwd: '/u/dev/site', status: 'idle' }, 7), null);
+  assert.equal(pastaVistaDe({ cwd: '/u/dev/site' }, undefined, 7), null);
+  assert.equal(pastaVistaDe(undefined, { id: 'sem-pasta' }, 7), null);
+});
+
+test('GET /api/projects: os projetos por nome, com a pasta de cada máquina', async () => {
+  const app = await setup({ features: { launch: true } });
+  try {
+    const { status, body } = await app.get('/api/projects');
+    assert.equal(status, 200);
+    assert.deepEqual(body.data.projects, [{ nome: NOME, pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Nova demanda numa VPS: a pasta tem de ser uma das vistas naquela máquina; a filha abre na máquina da mãe', async () => {
+  const app = await setup({ features: { launch: true } });
+  try {
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', maquina: 'vps-dev' })).status, 400);
+    const semMaquina = await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-x' });
+    assert.deepEqual([semMaquina.status, semMaquina.body.error], [400, 'escolha uma máquina da lista']);
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' })).status, 200);
+    assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 'mv', pedido: 'x' })).status, 200);
+    assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'x', maquina: 'vps-dev' })).status, 200);
+    assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta]), [['vps-dev', NA_VPS], ['vps-dev', NA_VPS], ['mac', PROJECT]]);
+  } finally {
+    await app.close();
+  }
 });
 
 /** Deixa o hook do chat de s1 esperando, para a próxima mensagem ser entregue. */

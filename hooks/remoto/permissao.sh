@@ -4,6 +4,8 @@
 # Mac fora do ar: desiste logo, sem imprimir nada (fica valendo o diálogo).
 # Pelo Túnel da Cloudflare (ADR 0004), que corta uma resposta que fica ~125 s sem dado: registra o pedido e pergunta
 # em fatias de até 55 s. Sem perguntas por 90 s, o painel tira o pedido da tela.
+# Sessão aberta pelo motor do painel (pelo ssh): ele já manda os eventos e os pedidos dela; aqui sai na hora.
+[ -n "$PAINEL_MOTOR" ] && exit 0
 CONF="${PAINEL_REMOTO_DIR:-$HOME/.config/painel-claude}"
 URL=$(sed -n 's/^PAINEL_URL=//p' "$CONF/remoto.conf" 2>/dev/null)
 [ -n "$URL" ] && [ -r "$CONF/remoto.header" ] || { cat >/dev/null; exit 0; }
