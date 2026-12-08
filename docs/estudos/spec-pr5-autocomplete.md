@@ -1,6 +1,6 @@
 # Spec — PR 5: autocomplete de skills e comandos
 
-Status: **revisada (duas rodadas), para a sua aprovação** (08/12/2026). Origem: o estudo `autocomplete-skills.md` (mesmo PR) e o brainstorming de 08/12. Depende do que já está na `main` (PRs 1 a 4 e #90). O layout da lista precisa da sua validação no Claude Design antes do plano.
+Status: **aprovada** (08/12/2026), com o layout aprovado no Claude Design. Plano: `docs/superpowers/plans/2026-12-08-pr5-autocomplete.md`. Origem: o estudo `autocomplete-skills.md` (mesmo PR) e o brainstorming de 08/12. Depende do que já está na `main` (PRs 1 a 4 e #90).
 
 ## 1. O que o PR entrega
 
