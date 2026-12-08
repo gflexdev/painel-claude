@@ -59,6 +59,14 @@ export function ligarComandos(campo, { api, rota, maquina }) {
     if (modo !== 'lista') campo.removeAttribute('aria-activedescendant');
   }
 
+  /** A lista abre acima do campo: não passa do topo da tela nem da janela (<dialog>) em que ele está; o resto rola. */
+  function caber() {
+    lista.style.maxHeight = '';
+    const teto = Math.max(campo.closest('dialog')?.getBoundingClientRect().top ?? 0, 0);
+    const sobra = caixa.getBoundingClientRect().top - teto - 8;
+    if (sobra < 0) lista.style.maxHeight = `${Math.max(96, lista.offsetHeight + sobra)}px`;
+  }
+
   function linha(item, i) {
     const li = el('li', 'comandos-item');
     li.id = `${idLista}-${i}`;
@@ -110,6 +118,7 @@ export function ligarComandos(campo, { api, rota, maquina }) {
     conta.textContent = contagem(achados.length);
     nota.textContent = resposta.chamaOClaude ? NOTA_DE_FORA : '';
     mostrar('lista');
+    caber();
     marcar(0);
   }
 
@@ -166,7 +175,7 @@ export function ligarComandos(campo, { api, rota, maquina }) {
     if (passo) {
       event.preventDefault();
       marcar(moverNaLista(indice, achados.length, passo));
-    } else if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
+    } else if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey) {
       event.preventDefault();
       escolher(indice);
     }
@@ -181,6 +190,7 @@ export function ligarComandos(campo, { api, rota, maquina }) {
   campo.addEventListener('focus', buscar);
   campo.addEventListener('blur', () => {
     dica = null;
+    fechadaPeloEsc = false;
     mostrar(null);
   });
   // O ponteiro escolhe sem tirar o foco do campo; rolar a lista não escolhe (o click só vem do toque parado).
