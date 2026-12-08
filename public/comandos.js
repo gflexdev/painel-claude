@@ -43,7 +43,7 @@ export function filtrar(itens, busca) {
 /** O campo com o token trocado por "/nome " e o cursor logo depois do espaço. */
 export function completar(texto, token, item) {
   const inicio = `/${item.nome} `;
-  return { texto: inicio + texto.slice(token.fim).trimStart(), cursor: inicio.length };
+  return { texto: inicio + texto.slice(token.fim).replace(/^[ \t]+/, ''), cursor: inicio.length };
 }
 
 /** "Buscando skills do Mac…" ou "…da vps-dev…" (o id da máquina; null é o Mac). */

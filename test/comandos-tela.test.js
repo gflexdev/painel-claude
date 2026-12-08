@@ -47,6 +47,7 @@ test('filtrar: o trecho achado no nome (para o negrito) e no máximo 50 itens', 
 test('completar: troca o token por "/nome " e põe o cursor depois do espaço, sem dobrar o espaço', () => {
   assert.deepEqual(completar('/co', { fim: 3 }, { nome: 'code-review' }), { texto: '/code-review ', cursor: 13 });
   assert.deepEqual(completar('/co o PR 88', { fim: 3 }, { nome: 'code-review' }), { texto: '/code-review o PR 88', cursor: 13 });
+  assert.deepEqual(completar('/co\nlinha 2', { fim: 3 }, { nome: 'code-review' }), { texto: '/code-review \nlinha 2', cursor: 13 });
 });
 
 test('textos: de onde busca e a contagem', () => {

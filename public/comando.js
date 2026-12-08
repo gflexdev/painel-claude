@@ -211,17 +211,17 @@ export function atalhoDoPainel(evento, { depoisDoG }) {
   return letra === TECLA_DA_NOVA ? { tipo: 'nova' } : null;
 }
 
-/**
- * O que uma tecla faz no campo de busca do comando (o Esc fecha pelo próprio <dialog>).
- * @param {{ indice: number, total: number, mac?: boolean }} lista indice: o item escolhido (-1: nenhum)
- * @returns {{ tipo: 'mover', indice: number } | { tipo: 'agir' | 'principal' | 'prender' } | null}
- */
 /** O índice depois de uma seta (passo 1 ou -1), com volta; sem nenhum marcado, ↓ vai ao primeiro e ↑ ao último. */
 export function moverNaLista(indice, total, passo) {
   const de = indice < 0 ? (passo > 0 ? -1 : 0) : indice;
   return (de + passo + total) % total;
 }
 
+/**
+ * O que uma tecla faz no campo de busca do comando (o Esc fecha pelo próprio <dialog>).
+ * @param {{ indice: number, total: number, mac?: boolean }} lista indice: o item escolhido (-1: nenhum)
+ * @returns {{ tipo: 'mover', indice: number } | { tipo: 'agir' | 'principal' | 'prender' } | null}
+ */
 export function teclaDoComando(evento, { indice, total, mac = false }) {
   if (evento.key === 'Tab') return { tipo: 'prender' };
   if (evento.key === 'Enter') {
