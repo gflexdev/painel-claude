@@ -113,6 +113,8 @@
 .projeto-item-texto { min-width: 0; }
 .projeto-item-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 a.projeto-item-titulo:hover { text-decoration: underline; }
+/* O link do título é texto de uma linha: a área de toque cresce para 44 px sem mudar o desenho. */
+a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block: -13px; }
 .projeto-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--cb-esp-2); margin-top: 4px; color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
 .projeto-meta b { color: var(--cb-tinta); font-weight: 500; }
 .projeto-concluidas { border: 1px solid var(--cb-linha); border-radius: var(--cb-raio-g); }

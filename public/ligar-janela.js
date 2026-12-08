@@ -1,5 +1,6 @@
 // A janela Ligar (quadro Ligar do PR 4): liga uma sessão aberta fora do painel a uma demanda aberta do projeto, ou
 // cria a demanda com ela (sem abrir sessão nova). O servidor confere tudo de novo (src/projetos-rotas.js).
+import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { cabecaDeLigar, chipDoEstado } from './projetos.js';
 
@@ -32,6 +33,8 @@ export function createLigar({ api }) {
   const mostrarErro = (texto) => { erro.textContent = texto; erro.hidden = !texto; };
   titulo.addEventListener('input', () => { nova.checked = true; });
   $('ligar-cancelar').addEventListener('click', () => dialog.close());
+  // O título da demanda nova mexido (ou ligando): o fundo e o Esc não fecham; abrir de novo voltaria ao nome da sessão.
+  fecharAoTocarFora(dialog, { podeFechar: () => !ok.disabled && titulo.value === (atual?.sessao.nome ?? titulo.value) });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

@@ -407,6 +407,11 @@ body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
   body[data-visao='mapa'] .orbit { position: fixed; inset: 0; z-index: 0; height: auto !important; border-radius: 0; }
   /* "Caber na tela" enquadra o mapa fora do trilho e das pílulas do alto (orbit-view.js#fit lê estas folgas). */
   body[data-visao='mapa'] .orbit { --mapa-folga-esquerda: calc(var(--menu-largura) + 32px); --mapa-folga-cima: 72px; }
+  /* Os controles no meio do que sobra à direita do menu, não da janela: senão o começo deles fica atrás do menu. */
+  body[data-visao='mapa'] .orbit-tools {
+    left: calc(50% + var(--mapa-folga-esquerda) / 2);
+    max-width: calc(100% - var(--mapa-folga-esquerda) - 32px);
+  }
   /* No Mapa o trilho fica só com a marca e as visões, como no quadro: as Filas e o uso saem. Aberto, o menu é o inteiro. */
   body[data-trilho][data-visao='mapa'] .menu :is(.menu-filas, .uso) { display: none; }
   body[data-visao='mapa'] .menu { z-index: 2; }
