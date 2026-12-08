@@ -48,11 +48,14 @@ export function itensDaMensagem(msg, em) {
   });
 }
 
+// O CLI grava o comando abrindo o texto com <command-message> ou <command-name>; em outro lugar é só citação.
+const ABRE_COMANDO = /^<command-(?:message|name)>/;
 const COMANDO = /<command-name>(\/[^<\s]+)<\/command-name>/;
 const ARGUMENTOS = /<command-args>([\s\S]*?)<\/command-args>/;
 
 /** `/nome args` de um comando ou skill que o CLI expandiu; '' se o texto não traz <command-name>. */
 function textoDoComando(texto) {
+  if (!ABRE_COMANDO.test(texto.trimStart())) return '';
   const nome = COMANDO.exec(texto)?.[1];
   if (!nome) return '';
   const args = ARGUMENTOS.exec(texto)?.[1].trim();
@@ -75,7 +78,7 @@ function textoDoPedido(mensagem) {
 
 /** Conversa guardada no transcript (getSessionMessages) → os mesmos itens, sem hora. */
 export function itensDoHistorico(mensagens) {
-  // isMeta: o corpo da skill que o CLI injeta depois do comando (o remoto já tira; aqui, se o SDK trouxer).
+  // isMeta: o corpo da skill que o CLI injeta depois do comando. O getSessionMessages e o remoto já tiram; fica por garantia.
   return (mensagens ?? []).filter((msg) => doTopo(msg) && msg.isMeta !== true).flatMap((msg) => {
     if (msg.type === 'assistant') return itensDaMensagem(msg, null);
     if (msg.type !== 'user') return [];

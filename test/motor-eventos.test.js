@@ -56,6 +56,7 @@ test('histórico: o comando expandido volta a ser /nome args; o corpo da skill (
     usuario([{ type: 'text', text: 'Base directory for this skill: /u/.claude/skills/revisar' }], { isMeta: true }),
     usuario('<command-name>/context</command-name>\n<command-args></command-args>'),
     usuario('<local-command-stdout>Context Usage</local-command-stdout>'),
+    usuario('<system-reminder>o dono rodou <command-name>/foo</command-name> antes</system-reminder>'),
   ]);
   assert.deepEqual(itens, [{ tipo: 'voce', texto: '/revisar o PR 88', em: null }, { tipo: 'voce', texto: '/context', em: null }]);
 });
