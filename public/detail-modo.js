@@ -1,6 +1,7 @@
 // O modo e a demanda no detalhe de uma sessão do motor (spec 3.9; quadros Investigacao, Entrega, Livre e Celular):
 // as pílulas, o bloco Modo, a faixa de concluir, a entrega mais nova, a proposta do Claude e a janela Passar para
 // Livre. Os textos vêm de modos.js; aqui só o DOM e as rotas. Todo texto vai por textContent (o markdown também).
+import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { rotaDaSessao } from './acoes.js';
 import { renderMarkdown } from './markdown.js';
@@ -101,8 +102,7 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
   anexar.addEventListener('change', syncLivre);
   $('livre-cancelar').addEventListener('click', () => livre.close());
   // Durante o envio a janela não fecha: o erro, se vier, aparece nela.
-  livre.addEventListener('cancel', (event) => { if (ocupado) event.preventDefault(); });
-  livre.addEventListener('click', (event) => { if (event.target === livre && !ocupado) livre.close(); });
+  fecharAoTocarFora(livre, { podeFechar: () => !ocupado });
 
   $('motor-trocar').addEventListener('click', (e) => trocar(outroModo(atual?.motorInfo?.modo), e.currentTarget));
   $('motor-livre').addEventListener('click', abrirLivre);

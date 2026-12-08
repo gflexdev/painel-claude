@@ -2,6 +2,7 @@
 // Na tela larga a janela abre pela fila Arquivadas do menu (filas-menu.js); no celular, sem o menu, pelo botão
 // "arq. N" do topo. A troca de visão é do menu (menu.js, navegacao.js); os contadores, do app.js (contadores.js).
 // O antigo "⏱ N" (esconder as agendadas) virou a fila Agendadas.
+import { fecharAoTocarFora } from './fechar-fora.js';
 import { rotaDaSessao } from './acoes.js';
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { el } from './format.js';
@@ -51,7 +52,7 @@ export function createTopbar({ api, openDetail, onLaunch }) {
     if (!archivedDialog.open) archivedDialog.showModal();
   }
   archivedButton.addEventListener('click', abrirArquivadas);
-  archivedDialog.addEventListener('click', (event) => { if (event.target === archivedDialog) archivedDialog.close(); });
+  fecharAoTocarFora(archivedDialog);
   launchButton.addEventListener('click', onLaunch);
 
   return {

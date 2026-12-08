@@ -1,6 +1,7 @@
 // Carga das Máquinas (GLOSSARY: Máquina, Carga): o medidor no topo (uma barra por Máquina e o número que puxou a
 // pior) e o modal com o detalhe. O medidor relê a cada 10 s; com o modal aberto, a Máquina aberta também.
 // Agir (limpar, encerrar, reiniciar) passa por uma confirmação e só aparece com "Agir nas máquinas" ligado.
+import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { bytes, confirmarEncerrar, confirmarLimpar, confirmarReiniciar, ha, medidorDe, ordemFixa } from './carga-format.js';
 import { maquinaAberta, maquinaFechada } from './carga-view.js';
@@ -219,9 +220,9 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     if (aberta) lerDetalhe(aberta);
   });
   dialog.addEventListener('close', () => button.setAttribute('aria-expanded', 'false'));
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  fecharAoTocarFora(dialog);
   $('carga-close').addEventListener('click', () => dialog.close());
-  confirmDialog.addEventListener('click', (event) => { if (event.target === confirmDialog) confirmDialog.close(); });
+  fecharAoTocarFora(confirmDialog);
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
 
   return { start, stop };
