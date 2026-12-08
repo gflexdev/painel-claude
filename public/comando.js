@@ -107,10 +107,10 @@ function palavraNoComando(sessao) {
 }
 
 /** Ícones de texto das visões no "Ir para" (o desenho do menu fica no menu.js). */
-const ICONE_DA_VISAO = Object.freeze({ quadros: '▦', agora: '≡', mapa: '○', familias: '⑂' });
+const ICONE_DA_VISAO = Object.freeze({ quadros: '▦', agora: '≡', mapa: '○', familias: '⑂', projetos: '▤' });
 
 /** Fora do comando, G e esta letra levam à visão (o "Ir para" mostra "G M"); N abre a Nova demanda. */
-const LETRA_DA_VISAO = Object.freeze({ quadros: 'q', agora: 'a', mapa: 'm', familias: 'f' });
+const LETRA_DA_VISAO = Object.freeze({ quadros: 'q', agora: 'a', mapa: 'm', familias: 'f', projetos: 'p' });
 const VISAO_DA_LETRA = Object.freeze(Object.fromEntries(Object.entries(LETRA_DA_VISAO).map(([visao, letra]) => [letra, visao])));
 const TECLA_DA_NOVA = 'n';
 const teclaDaVisao = (visao) => (LETRA_DA_VISAO[visao] ? `G ${LETRA_DA_VISAO[visao].toUpperCase()}` : undefined);

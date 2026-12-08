@@ -1,4 +1,4 @@
-// Barra de baixo do celular (quadro "Celular, lista"): Agora, Mapa, Nova demanda, Famílias e Este aparelho.
+// Barra de baixo do celular (quadros "Celular, lista" e CelularLista): Agora, Mapa, Nova, Famílias, Projetos e Aparelho.
 // Camada fina de DOM sobre navegacao.js, que diz os itens e quais aparecem. No celular ela substitui o menu de vidro.
 import { ITENS_DA_BARRA, itensDaBarra } from './navegacao.js';
 
@@ -11,15 +11,14 @@ const ICONES = Object.freeze({
   nova: [['path', { d: 'M12 5v14M5 12h14' }]],
   familias: [['circle', { cx: 5, cy: 12, r: 2.5 }], ['circle', { cx: 19, cy: 6, r: 2.5 }], ['circle', { cx: 19, cy: 18, r: 2.5 }],
     ['path', { d: 'M7.5 12h4l5-5M11.5 12l5 5' }]],
+  projetos: [['path', { d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' }]],
   aparelho: [['circle', { cx: 12, cy: 12, r: 3 }],
     ['path', { d: 'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1' }]],
 });
 
 function icone(nome) {
   const svg = document.createElementNS(SVG, 'svg');
-  const traco = nome === 'nova' ? 2.6 : 2;
-  const lado = nome === 'nova' ? 20 : 19;
-  Object.entries({ width: lado, height: lado, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': traco, 'aria-hidden': 'true' })
+  Object.entries({ width: 19, height: 19, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'aria-hidden': 'true' })
     .forEach(([k, v]) => svg.setAttribute(k, String(v)));
   ICONES[nome].forEach(([tag, attrs]) => {
     const forma = document.createElementNS(SVG, tag);
@@ -29,18 +28,15 @@ function icone(nome) {
   return svg;
 }
 
-/** Um botão da barra: a visão (ícone na pílula e nome embaixo) ou a ação (Nova demanda só com o +). */
+/** Um botão da barra: ícone na pílula e nome curto embaixo; o nome inteiro (titulo) vai ao leitor de tela e à dica. */
 function botaoDoItem(item) {
   const botao = document.createElement('button');
   botao.type = 'button';
   botao.className = 'barra-item';
   botao.dataset.item = item.id;
-  if (item.id === 'nova') {
-    botao.classList.add('barra-nova');
-    botao.setAttribute('aria-label', item.nome);
-    botao.title = item.nome;
-    botao.append(icone(item.id));
-    return botao;
+  if (item.titulo) {
+    botao.setAttribute('aria-label', item.titulo);
+    botao.title = item.titulo;
   }
   if (item.tipo === 'acao') botao.setAttribute('aria-haspopup', 'dialog');
   const pilula = document.createElement('span');

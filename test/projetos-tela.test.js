@@ -1,0 +1,106 @@
+// test/projetos-tela.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  avisoDosRegistros, cabecaDeLigar, chipDoEstado, chipsDaSessao, contaDoProjeto, linhaCurtaDoProjeto, metaDaDemanda,
+  metaDaSessao, nomeDoGrupo, projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaLista, resumoDasSessoes, rotaDoProjeto,
+  subtituloDoGrupo,
+} from '../public/projetos.js';
+
+const MIN = 60_000;
+const AGORA = Date.UTC(2026, 11, 7, 15, 0);
+
+test('o endereço da página: #/projeto/<nome> codificado, e de volta; outro endereço dá null', () => {
+  assert.equal(rotaDoProjeto('meu projeto'), '#/projeto/meu%20projeto');
+  assert.equal(projetoDoEndereco('#/projeto/meu%20projeto'), 'meu projeto');
+  assert.equal(projetoDoEndereco('#/projeto/%E0%A4%A'), null);
+  assert.equal(projetoDoEndereco('#/projeto/'), null);
+  assert.equal(projetoDoEndereco('#sessao=abc'), null);
+  assert.equal(projetoDoEndereco(''), null);
+});
+
+test('quandoFoi: agora, minutos, horas, ontem, dias e semanas; sem marca, nada', () => {
+  assert.equal(quandoFoi(AGORA - 20_000, AGORA), 'agora');
+  assert.equal(quandoFoi(AGORA - 4 * MIN, AGORA), 'há 4 min');
+  assert.equal(quandoFoi(AGORA - 60 * MIN, AGORA), 'há 1 h');
+  assert.equal(quandoFoi(AGORA - 30 * 60 * MIN, AGORA), 'ontem');
+  assert.equal(quandoFoi(AGORA - 3 * 24 * 60 * MIN, AGORA), 'há 3 dias');
+  assert.equal(quandoFoi(AGORA - 21 * 24 * 60 * MIN, AGORA), 'há 3 semanas');
+  assert.equal(quandoFoi('2026-12-07T14:20:00Z', AGORA), 'há 40 min');
+  assert.equal(quandoFoi(null, AGORA), '');
+});
+
+test('lista: o resumo do topo, o nome e o subtítulo do grupo', () => {
+  const grupos = [
+    { cliente: 'OAB-RJ', projetos: [{ suaVez: true, rodando: 1 }, { suaVez: false, rodando: 2 }] },
+    { cliente: null, projetos: [{ suaVez: true, rodando: 1 }] },
+  ];
+  assert.deepEqual(resumoDaLista(grupos), [{ texto: '3 projetos' }, { texto: '2 esperando você', forte: true }, { texto: '4 sessões rodando' }]);
+  assert.deepEqual(resumoDaLista([{ cliente: null, projetos: [{ suaVez: false, rodando: 0 }] }]), [{ texto: '1 projeto' }]);
+  assert.equal(nomeDoGrupo('OAB-RJ'), 'OAB-RJ');
+  assert.equal(nomeDoGrupo(null), 'Sem cliente');
+  assert.equal(subtituloDoGrupo(grupos[0]), '2 projetos');
+  assert.equal(subtituloDoGrupo(grupos[1]), '1 projeto · o cliente se escolhe na página do projeto');
+});
+
+test('a conta de cada projeto, larga e curta (celular)', () => {
+  assert.deepEqual(contaDoProjeto({ demandasAbertas: 2, rodando: 1 }), {
+    demandas: [{ texto: '2', forte: true }, { texto: ' demandas abertas' }], rodando: [{ texto: '1', forte: true }, { texto: ' rodando' }],
+  });
+  assert.deepEqual(contaDoProjeto({ demandasAbertas: 1, rodando: 0 }), {
+    demandas: [{ texto: '1', forte: true }, { texto: ' demanda aberta' }], rodando: [{ texto: 'nenhuma rodando' }],
+  });
+  assert.deepEqual(contaDoProjeto({ demandasAbertas: 0, rodando: 0 }), { demandas: [{ texto: 'nenhuma demanda aberta' }], rodando: null });
+  assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 2, rodando: 1, ultimaAtividade: AGORA - 4 * MIN }, AGORA), '2 demandas · 1 rodando · há 4 min');
+  assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 1, rodando: 0, ultimaAtividade: AGORA - 60 * MIN }, AGORA), '1 demanda · há 1 h');
+  assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 0, rodando: 0, ultimaAtividade: null }, AGORA), 'sem atividade');
+});
+
+test('página: os chips e a linha de cada sessão aberta', () => {
+  const doMotor = { deFora: false, modo: 'investigacao', status: 'working', maquina: null, desligada: false, demanda: null };
+  assert.deepEqual(chipsDaSessao(doMotor), [{ classe: 'anda', texto: 'Investigação · rodando' }]);
+  assert.deepEqual(chipsDaSessao({ ...doMotor, desligada: true, status: 'idle' }), [{ classe: 'parada', texto: 'Investigação · desligada' }]);
+  assert.equal(metaDaSessao(doMotor), 'Mac · pelo painel');
+  const deFora = { deFora: true, modo: null, status: 'waiting', maquina: null, origem: 'app', demanda: null };
+  assert.deepEqual(chipsDaSessao(deFora), [{ classe: 'fora', texto: 'fora do painel · app' }, { classe: 'vez', texto: 'esperando você' }]);
+  assert.deepEqual(chipsDaSessao({ ...deFora, origem: 'cli', status: 'idle' }), [{ classe: 'fora', texto: 'fora do painel · terminal' }]);
+  assert.deepEqual(chipsDaSessao({ ...deFora, origem: null, status: 'working' }), [{ classe: 'fora', texto: 'fora do painel' }, { classe: 'anda', texto: 'rodando' }]);
+  assert.equal(metaDaSessao(deFora), 'Mac · sem demanda');
+  assert.equal(metaDaSessao({ ...deFora, maquina: 'vps-dev', demanda: { id: 'd1', titulo: 'Boletos' } }), 'vps-dev · ligada a');
+  assert.equal(resumoDasSessoes([{ status: 'working' }, { status: 'waiting' }, { status: 'idle' }]), '3 · 2 rodando');
+  assert.equal(resumoDasSessoes([]), 'nenhuma');
+});
+
+test('página: o chip do estado da demanda e a linha dela', () => {
+  assert.deepEqual(chipDoEstado({ estado: 'sua-vez' }, true), { classe: 'vez', texto: 'Sua vez · entrega nova' });
+  assert.deepEqual(chipDoEstado({ estado: 'em-andamento' }, false), { classe: 'anda', texto: 'Em andamento' });
+  assert.deepEqual(chipDoEstado({ estado: 'entregue' }, false), { classe: 'entregue', texto: 'Entregue' });
+  assert.deepEqual(chipDoEstado({ estado: 'parada' }, false), { classe: 'parada', texto: 'Parada' });
+  const sessoes = [{ deFora: false, viva: true }, { deFora: true, viva: true }];
+  assert.equal(metaDaDemanda({ sessoes, entregas: 1, criadaEm: AGORA - 120 * MIN }, AGORA), '2 sessões (1 de fora) · 1 entrega · aberta há 2 h');
+  assert.equal(metaDaDemanda({ sessoes: [{ deFora: false, viva: false }], entregas: 0, criadaEm: AGORA - 30 * 60 * MIN }, AGORA), '1 sessão · encerrada · aberta ontem');
+  assert.equal(metaDaDemanda({ sessoes: [], entregas: 0, criadaEm: AGORA }, AGORA), 'sem sessão · aberta agora');
+});
+
+test('os avisos do bloco de registros, por motivo', () => {
+  assert.deepEqual(avisoDosRegistros('fora do ar'), { partes: [{ texto: 'O log-job não respondeu. O resto da página não depende dele.' }], tentar: true });
+  assert.deepEqual(avisoDosRegistros('chave recusada'), {
+    partes: [{ texto: 'O log-job recusou a chave. Confira ' }, { codigo: 'LOG_JOB_API_KEY' }, { texto: ' e reinstale o painel.' }], tentar: false,
+  });
+  assert.deepEqual(avisoDosRegistros('desligado').partes.filter((p) => p.codigo).map((p) => p.codigo), ['LOG_JOB_URL', 'LOG_JOB_API_KEY']);
+  assert.match(avisoDosRegistros('desligado').partes[0].texto, /^Log-job não configurado\./);
+  assert.deepEqual(avisoDosRegistros('resposta inválida'), { partes: [{ texto: 'O log-job respondeu algo que o painel não entende.' }], tentar: true });
+});
+
+test('Ligar: a linha da sessão no topo da janela', () => {
+  assert.equal(cabecaDeLigar({ origem: 'app', maquina: null }, 'oabrj'), 'Sessão de fora · app · Mac · oabrj');
+  assert.equal(cabecaDeLigar({ origem: 'cli', maquina: 'vps-dev' }, 'loja'), 'Sessão de fora · terminal · vps-dev · loja');
+});
+
+test('Nova demanda pela página: o projeto pedido, sem diferença de maiúsculas; senão o que já estava', () => {
+  const projetos = [{ nome: 'Loja' }, { nome: 'site' }];
+  assert.equal(projetoDePartida(projetos, 'loja', 'site'), 'Loja');
+  assert.equal(projetoDePartida(projetos, null, 'site'), 'site');
+  assert.equal(projetoDePartida(projetos, 'nao-existe', 'site'), 'site');
+  assert.equal(projetoDePartida(projetos, null, 'sumiu'), null);
+});

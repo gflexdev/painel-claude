@@ -1,6 +1,6 @@
 /*
- * Celular (#57, quadro "Celular, lista"): até 720 px o menu de vidro sai e a barra de baixo entra, com Agora, Mapa,
- * Nova demanda, Famílias e Este aparelho. O topo vira o cabeçalho da lista (marca, nome da visão, Carga) com os
+ * Celular (#57, quadro "Celular, lista"; PR 4, CelularLista): até 720 px o menu de vidro sai e a barra de baixo entra,
+ * com Agora, Mapa, Nova, Famílias, Projetos e Aparelho. O topo vira o cabeçalho da lista (marca, nome da visão, Carga) com os
  * contadores em quatro colunas embaixo, e o cartão Uso do plano (#55) desce do menu para logo depois dele.
  * O corte de 720 px é o de navegacao.js#MIDIA_DO_CELULAR. Só tokens de tokens.css; alvos de toque de 44 px ou mais.
  */
@@ -152,8 +152,8 @@
     padding: 0 6px;
     list-style: none;
   }
-  /* Os itens têm a largura do nome; em tela muito estreita encolhem e o nome quebra em duas linhas. */
-  .barra-lista > li { flex: 0 1 auto; min-width: 0; }
+  /* Seis itens dividem a barra por igual; o nome curto (navegacao.js#ITENS_DA_BARRA) cabe em 10 px a 375 px. */
+  .barra-lista > li { flex: 1 1 0; min-width: 0; }
   .barra-lista > li[hidden] { display: none; }
 
   .barra-item {
@@ -176,7 +176,6 @@
     -webkit-tap-highlight-color: transparent;
     transition: color var(--cb-rapido) ease;
   }
-  .barra-item:not(.barra-nova) { min-width: 60px; }
   .barra-pilula {
     display: grid;
     place-items: center;
@@ -185,32 +184,16 @@
     border-radius: var(--cb-raio-m);
     transition: background-color var(--cb-rapido) ease, transform var(--cb-rapido) var(--cb-ease-saida);
   }
-  .barra-nome { overflow-wrap: anywhere; }
+  .barra-nome { overflow-wrap: anywhere; font-size: var(--cb-letra-mini); }
   .barra-item[aria-current='page'] { color: var(--cb-tinta-forte); font-weight: 600; }
   .barra-item[aria-current='page'] .barra-pilula { background: color-mix(in srgb, var(--cb-tinta) 90%, transparent); color: var(--cb-ceu); }
   .barra-item:hover { color: var(--cb-tinta-forte); }
   .barra-item:active .barra-pilula { transform: scale(0.92); }
   .barra-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-  /* Nova demanda: o botão claro no meio, só com o +. */
-  .barra-nova {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    min-height: 0;
-    height: 52px;
-    padding: 0;
-    border-radius: var(--cb-raio-g);
-    background: var(--cb-tinta);
-    color: var(--cb-ceu);
-    box-shadow: 0 8px 20px color-mix(in srgb, var(--cb-tinta) 25%, transparent);
-    transition: transform var(--cb-rapido) var(--cb-ease-saida), background-color var(--cb-rapido) ease;
-  }
-  .barra-nova:hover { background: var(--cb-tinta-forte); color: var(--cb-ceu); }
-  .barra-nova:active { transform: scale(0.94); }
 }
 
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
-  .barra-item, .barra-pilula, .barra-nova { transition: none; }
-  .barra-item:active .barra-pilula, .barra-nova:active { transform: none; }
+  .barra-item, .barra-pilula { transition: none; }
+  .barra-item:active .barra-pilula { transform: none; }
 }

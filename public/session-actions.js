@@ -4,6 +4,7 @@
 import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito, verboDe } from './acoes.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
+import { projetoDePartida } from './projetos.js';
 import {
   MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
   partesDaRedeDoProjeto, textoDaRede, textoDoAbrir,
@@ -200,7 +201,8 @@ export function createLauncher({ api, onOpened = () => {} }) {
           option.value = nome;
           return option;
         }));
-        if (projects.some(({ nome }) => nome === antes)) project.value = antes;
+        const marcado = projetoDePartida(projects, options.projeto, antes);
+        if (marcado) project.value = marcado;
         if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
         else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão numa máquina primeiro.';
         carregarEscolha();

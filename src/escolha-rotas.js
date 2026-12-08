@@ -18,7 +18,7 @@ export function createEscolhaRoutes(deps) {
   const { projetos, maquinas, sessoes, niveis, redes, ajustes, isOn, isLoopback, hasToken, log = () => {} } = deps;
 
   function escolha(res, nome) {
-    const projeto = projetos().find((p) => p.nome === nome);
+    const projeto = projetos().find((p) => p.nome.toLowerCase() === nome.toLowerCase());
     if (!projeto) return sendJson(res, 404, { success: false, error: 'projeto não encontrado' });
     const { padroesDeRede, limiteDeSessoes } = ajustes.get();
     return sendJson(res, 200, {

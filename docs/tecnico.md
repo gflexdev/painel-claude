@@ -183,6 +183,12 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 403 com o Ajuste "Abrir sessões" (`launch`) desligado; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
+| `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: por cliente (sem cliente por último), sua vez primeiro. 409 "o motor está desligado" sem o banco |
+| `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto, sessoes, demandas: { abertas, concluidas, totalConcluidas }, pastas }`; 400 nome inválido; 404 sem o projeto |
+| `GET /api/projetos/:nome/registros` | os 20 registros mais novos do projeto no log-job: `{ registros: [{ description, status, machine, branch, loggedAt }] }` ou `{ erro }` (`desligado`, `chave recusada`, `fora do ar`, `resposta inválida`), sempre 200 |
+| `POST /api/projetos/:nome` | `{ cliente?: texto até 60 \| null, escondido?: bool }`. Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo; 404 sem o projeto |
+| `POST /api/ligacoes/:sessaoId` | `{ demandaId }` ou `{ nova: { titulo? } }`: liga uma sessão aberta fora do painel a uma demanda aberta do mesmo projeto, ou cria a demanda com ela (sem abrir sessão). Ajuste `launch`. 200 `{ demandaId }`; 400 pedido inválido; 404 sem a sessão ou a demanda; 409 sessão do motor, já ligada, demanda concluída ou de outro projeto |
+| `POST /api/ligacoes/:sessaoId/desligar` | Ajuste `launch`. 200 `{ changed }` |
 | `POST /api/sessions/:id/interrupt` | só sessão do motor: para o turno, a sessão segue viva. 200 `{ interrompida, naFila }`; 409 nas outras |
 | `POST /api/sessions/:id/close`, `/remove` | `claude stop` / `claude rm`, só sessões em segundo plano. Ajuste `closeRemove`. Sessão do motor: `close` encerra (sem depender do ajuste); `remove` dá 409 |
 | `GET /api/carga` | `{ maquinas: [resumo], pior: { id, nivel }, acoes }`: a Carga de cada Máquina (veja "Carga das Máquinas") |
@@ -240,6 +246,27 @@ Item de `sessions` (enxuto de propósito, para caber num ESP32):
 
 O HTML leva a versão dos arquivos de `public/` (um hash), e cada snapshot também. Quando as duas diferem, a página
 recarrega sozinha, uma vez por versão.
+
+## Projetos e log-job
+
+A visão Projetos (menu e barra do celular) lista os projetos por cliente; `#/projeto/<nome>` abre a página de um
+projeto: sessões abertas nele (do painel e de fora), demandas abertas e as 20 concluídas mais novas, pastas por
+máquina e os últimos registros do log-job. O nome do quadro nos Quadros leva à página.
+
+- **Tabelas** (migração 4): `projeto (nome COLLATE NOCASE, cliente, escondido, criado_em, mudado_em)` e
+  `ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em)`. A migração semeia `projeto` com as pastas vistas e
+  os projetos das demandas. Pasta vista nova também cria o projeto.
+- **log-job** (`src/log-job.js`): `GET /projects` e `GET /logs?project=<nome em minúsculas>&limit=20` com a chave no
+  cabeçalho `x-api-key`, tempo-limite de 5 s e cache de 60 s dos registros. Ao subir e a cada hora o painel traz os
+  projetos de lá: projeto novo entra com o cliente; projeto que já existia só ganha o cliente se está vazio e você não
+  o escolheu (`mudado_em` nulo).
+- **Configuração**: `LOG_JOB_URL` e `LOG_JOB_API_KEY` vêm do ambiente do serviço. O instalador do Mac as lê do
+  ambiente ou de `env` em `~/.claude/settings.json` e as grava no plist do launchd (`EnvironmentVariables`, arquivo
+  em 600). Sem as duas, o instalador avisa e o painel funciona sem os registros. A chave nunca vai ao navegador, ao
+  log nem à saída do instalador.
+- **Sessão de fora ligada**: entra no estado da demanda (rodando conta como em andamento; esperando você ou com
+  pedido aberto, como sua vez) e o detalhe dela mostra a demanda com Concluir. Concluir não encerra a sessão de fora.
+- **Escondidos** saem da lista, da escolha da Nova demanda e de `/api/projects`.
 
 ## Ajustes (grupo 2)
 

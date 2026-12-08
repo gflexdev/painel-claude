@@ -22,7 +22,7 @@ const VISTAS = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, vistas = VISTAS } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, vistas = VISTAS, escondidos = [] } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -39,6 +39,7 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     all: () => Object.values(sessions),
     noteChat: () => {},
     end: (id) => ended.push(id),
+    notify: () => calls.push(['notify']),
   };
   const chat = createChat({ enabled: current.chat });
   const panel = createPanelData({ file: join(mkdtempSync(join(tmpdir(), 'painel-acoes-dados-')), 'painel.json') });
@@ -92,6 +93,7 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     banco: semBanco ? null : banco,
     pastasVistas: () => vistas,
     maquinas: () => ['mac', 'vps-dev'],
+    escondidos: () => escondidos,
     features: { get: () => current, set: (next) => { current = normalizeFeatures(next); chat.setEnabled(current.chat); return current; } },
     isLoopback: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers),
     isHookCaller: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers) && !fromBrowser(req.headers),
@@ -270,6 +272,19 @@ test('knownProjects: casa as máquinas pelo nome da pasta; vale a vista mais nov
   ]);
 });
 
+test('knownProjects: Loja e loja são um projeto só, com a grafia vista por último; os escondidos saem, em qualquer grafia', () => {
+  const linhas = [
+    { maquina: 'vps-dev', caminho: '/home/dev/projects/loja', nome: 'loja', vistaEm: 40 },
+    { maquina: 'mac', caminho: '/u/dev/Loja', nome: 'Loja', vistaEm: 30 },
+    { maquina: 'mac', caminho: '/u/dev/backend', nome: 'backend', vistaEm: 20 },
+  ];
+  assert.deepEqual(knownProjects(linhas, ['mac', 'vps-dev']), [
+    { nome: 'backend', pastas: { mac: '/u/dev/backend' } },
+    { nome: 'loja', pastas: { 'vps-dev': '/home/dev/projects/loja', mac: '/u/dev/Loja' } },
+  ]);
+  assert.deepEqual(knownProjects(linhas, ['mac', 'vps-dev'], ['BACKEND']).map((p) => p.nome), ['loja']);
+});
+
 test('pastaVistaDe: a sessão que ganhou pasta agora vira a raiz do projeto naquela máquina', () => {
   assert.deepEqual(pastaVistaDe(undefined, { cwd: '/u/dev/site/.claude/worktrees/x' }, 7), { maquina: 'mac', caminho: '/u/dev/site', nome: 'site', vistaEm: 7 });
   assert.equal(pastaVistaDe(undefined, { cwd: '/home/dev/projects/site', machine: 'vps-dev' }, 7).maquina, 'vps-dev');
@@ -286,6 +301,12 @@ test('GET /api/projects: os projetos por nome, com a pasta de cada máquina', as
     assert.deepEqual(body.data.projects, [{ nome: NOME, pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
   } finally {
     await app.close();
+  }
+  const escondido = await setup({ features: { launch: true }, escondidos: [NOME.toUpperCase()] });
+  try {
+    assert.deepEqual((await escondido.get('/api/projects')).body.data.projects, [], 'projeto escondido sai da Nova demanda');
+  } finally {
+    await escondido.close();
   }
 });
 
@@ -500,13 +521,14 @@ test('Concluir e Continuar com o motor desligado (sem banco): 409, não erro', a
   }
 });
 
-test('Concluir e Continuar a demanda: 404 sem a demanda; o resultado diz se mudou', async () => {
+test('Concluir e Continuar a demanda: 404 sem a demanda; o resultado diz se mudou; mudou avisa o store', async () => {
   const app = await setup();
   try {
     assert.equal((await app.post('/api/demandas/zz/concluir')).status, 404);
     assert.equal((await app.post('/api/demandas/d1/concluir')).body.data.changed, true);
     assert.equal((await app.post('/api/demandas/d1/continuar')).body.data.changed, false);
-    assert.deepEqual(app.calls, [['concluir', 'd1'], ['continuar', 'd1']]);
+    // O cartão de uma sessão de fora ligada muda de estado sem evento no store: o aviso manda o snapshot de novo.
+    assert.deepEqual(app.calls, [['concluir', 'd1'], ['notify'], ['continuar', 'd1']]);
   } finally {
     await app.close();
   }

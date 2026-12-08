@@ -14,7 +14,6 @@ import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
 import { MAC_ID } from './config.js';
-import { estadoDaDemanda } from './demandas.js';
 import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
 import { ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
@@ -504,15 +503,6 @@ export function createMotor(deps) {
   }
   const modoInvalido = (texto) => Object.assign(new Error(texto), { code: 'modo-invalido' });
 
-  /** O estado da demanda da sessão (src/demandas.js), com o status de cada sessão no store. */
-  function estadoDaSessao(id) {
-    const sessao = banco.sessao(id);
-    const demanda = sessao && banco.demanda(sessao.demandaId);
-    if (!demanda) return null;
-    const sessoes = banco.sessoesDaDemanda(demanda.id).map((s) => ({ ...s, status: store.get(s.id)?.status }));
-    return estadoDaDemanda({ demanda, sessoes, entregas: [banco.ultimaEntrega(demanda.id)].filter(Boolean) });
-  }
-
   return {
     disponivel: () => Boolean(claudePath),
     /** A sessão é do motor (aberta pelo painel, viva, Desligada ou encerrada)? */
@@ -521,7 +511,6 @@ export function createMotor(deps) {
     enviar,
     /** O modo da sessão do motor; undefined se não for do motor. */
     modo: (id) => banco.sessao(id)?.modo,
-    estadoDaSessao,
     /**
      * Investigação ↔ Análise na mesma sessão: grava o modo, limpa a proposta (a trava muda na hora) e manda a
      * instrução do modo novo (entra na fila se houver turno; retoma se Desligada). Devolve o status do enviar.

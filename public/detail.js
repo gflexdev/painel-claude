@@ -14,6 +14,7 @@ import { fillAgents, fillLinks } from './detail-links.js';
 import { createChatBox } from './detail-chat.js';
 import { createConversa, itemDoPasso } from './detail-conversa.js';
 import { createModo } from './detail-modo.js';
+import { createLigada } from './detail-ligada.js';
 import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
@@ -57,6 +58,7 @@ export function createDetail({
   let ultimoGet = 0;
   const conversa = createConversa();
   const modo = createModo({ api, sessionId: () => openId, onDone: () => open(openId), onOpened: (id) => open(id) });
+  const ligada = createLigada({ api, features, onDone: () => open(openId) });
   const chatBox = createChatBox({ api, sessionId: () => openId, onSent: () => open(openId) });
   const actions = createDetailActions({
     api,
@@ -381,6 +383,7 @@ export function createDetail({
       actions.reset();
       conversa.reset();
       modo.reset();
+      ligada.reset();
       shownSeq = null;
       delete dialog.dataset.escrevendo;
       // O pedido da Sessão anterior sai já: até o GET responder, Permitir não pode aprovar o dela.
@@ -405,6 +408,7 @@ export function createDetail({
       sessaoDoMotor = data.motor === true;
       conversa.fill(data);
       modo.fill(data);
+      ligada.fill(data);
       shownSeq = data.conversaSeq ?? null;
       fillHeader(data);
       fillSummary(data);

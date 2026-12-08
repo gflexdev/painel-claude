@@ -6,13 +6,12 @@ import { rotaDaSessao } from './acoes.js';
 import { renderMarkdown } from './markdown.js';
 import {
   DESCRICAO_DO_MODO, PEDIDO_DE_PARTIDA, cabecaDaEntrega, ehLeitura, erroDoLivre, fraseDaFaixa, linhaDaDemanda, mostraFaixa,
-  nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, textoDaProposta, textoDoLivre,
+  nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, rotaDaDemanda, textoDaProposta, textoDoLivre,
 } from './modos.js';
 
 const $ = (id) => document.getElementById(id);
 /** A mesma largura do detail.js: daqui para baixo o detalhe é a folha do celular (pílula curta, entrega fechada). */
 const LARGA = '(min-width: 900px)';
-const rotaDaDemanda = (id, acao) => `/api/demandas/${encodeURIComponent(id)}/${acao}`;
 const partesEmNos = (partes) => partes.map(({ texto, forte }) => (forte ? el('strong', '', texto) : document.createTextNode(texto)));
 
 /**

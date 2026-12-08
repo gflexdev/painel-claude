@@ -13,22 +13,25 @@ export const VISOES = Object.freeze([
   Object.freeze({ id: 'agora', nome: 'Agora', icone: 'agora', tela: 'agora' }),
   Object.freeze({ id: 'mapa', nome: 'Mapa', icone: 'mapa', tela: 'mapa' }),
   Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
+  Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos' }),
 ]);
 
 export const VISAO_INICIAL = 'quadros';
 
 /**
- * A barra de baixo do celular (quadro "Celular, lista"), na ordem em que aparece. Os Quadros não cabem no celular;
- * no lugar deles a barra leva as duas ações que no painel largo moram no topo e no rodapé do menu.
+ * A barra de baixo do celular (quadros "Celular, lista" e CelularLista do PR 4), na ordem em que aparece. Os Quadros
+ * não cabem no celular; no lugar deles a barra leva as duas ações que no painel largo moram no topo e no rodapé do menu.
+ * Seis itens a 375 px pedem rótulos curtos: `titulo` é o nome inteiro (leitor de tela e dica).
  * - tipo 'visao': troca a visão (o id é o de VISOES);
  * - tipo 'acao': abre uma janela (Nova demanda, Este aparelho) sem trocar a visão.
  */
 export const ITENS_DA_BARRA = Object.freeze([
   Object.freeze({ id: 'agora', nome: 'Agora', tipo: 'visao' }),
   Object.freeze({ id: 'mapa', nome: 'Mapa', tipo: 'visao' }),
-  Object.freeze({ id: 'nova', nome: 'Nova demanda', tipo: 'acao' }),
+  Object.freeze({ id: 'nova', nome: 'Nova', titulo: 'Nova demanda', tipo: 'acao' }),
   Object.freeze({ id: 'familias', nome: 'Famílias', tipo: 'visao' }),
-  Object.freeze({ id: 'aparelho', nome: 'Este aparelho', tipo: 'acao' }),
+  Object.freeze({ id: 'projetos', nome: 'Projetos', tipo: 'visao' }),
+  Object.freeze({ id: 'aparelho', nome: 'Aparelho', titulo: 'Este aparelho', tipo: 'acao' }),
 ]);
 
 /** Valores antigos da preferência que viraram outra visão (a Grade saiu; quem a tinha cai na Agora). */

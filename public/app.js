@@ -22,6 +22,9 @@ import { buildTree } from './orbit.js';
 import { createOrbit } from './orbit-view.js';
 import { createLinhaFamilia } from './linha-familia-view.js';
 import { createFamiliaFolha } from './familia-folha.js';
+import { createProjetosView } from './projetos-view.js';
+import { createLigar } from './ligar-janela.js';
+import { projetoDoEndereco } from './projetos.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
@@ -153,6 +156,9 @@ function escolherVisao(visao) {
   writePref(VISAO_KEY, visao);
   menu.marcar(visao);
   barra.marcar(visao);
+  // A página de um projeto é endereço (#/projeto/<nome>): sair da visão tira o endereço; entrar abre o que ele diz.
+  if (visao === 'projetos') projetos.abrir(projetoDoEndereco(location.hash));
+  else if (projetoDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   render();
 }
 const menu = createMenu({
@@ -279,11 +285,22 @@ function renderAgora() {
  * (opcional) roda quando outra tela entra. Para ligar uma visão nova: ponha a raiz no
  * index.html, a entrada aqui com o mesmo nome e troque o `tela` da visão em navegacao.js.
  */
+const ligar = createLigar({ api });
+const projetos = createProjetosView({
+  raiz: $('projetos'),
+  api,
+  features: () => snapshot.features ?? {},
+  agora: serverNow,
+  aoNova: (projeto) => launcher.open({ projeto }),
+  aoLigar: (pedido) => ligar.open(pedido),
+});
+
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },
   agora: { raiz: ui.agora, desenhar: renderAgora },
   mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
   familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
+  projetos: { raiz: $('projetos'), desenhar: () => projetos.desenhar() },
 };
 
 function render() {
@@ -421,6 +438,13 @@ function openFromHash() {
   detail.open(id, session);
 }
 
+/** #/projeto/<nome> (link do Quadro ou da lista) abre a página; outro endereço com a visão Projetos aberta, a lista. */
+function abrirProjetoDoEndereco() {
+  const nome = projetoDoEndereco(location.hash);
+  if (nome && menu.atual() !== 'projetos') escolherVisao('projetos');
+  else if (menu.atual() === 'projetos') projetos.abrir(nome);
+}
+
 /** Reconexão do SSE: começa em 1 s e dobra até 30 s; volta ao começo quando chega um snapshot. */
 const RETRY_START_MS = 1000;
 const RETRY_MAX_MS = 30_000;
@@ -519,6 +543,8 @@ observaTopo.observe(topbarEl);
 observaTopo.observe(document.documentElement);
 
 window.addEventListener('hashchange', openFromHash);
+window.addEventListener('hashchange', abrirProjetoDoEndereco);
+abrirProjetoDoEndereco();
 setInterval(tick, TICK_MS);
 tick();
 if (token) {

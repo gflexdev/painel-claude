@@ -1,0 +1,149 @@
+// A visão Projetos (spec do PR 4; quadros Projetos, Projeto, Ligar, Registros, CelularLista e CelularProjeto): o
+// endereço da página, os textos da lista, das sessões e demandas da página, os avisos dos registros e a janela Ligar.
+// Puro, sem DOM: projetos-view.js desenha. Nome de projeto nunca diferencia maiúsculas.
+import { nomeDoModo, pilulaDoEstado } from './modos.js';
+
+const PREFIXO = '#/projeto/';
+const MINUTO = 60_000;
+const HORA = 60 * MINUTO;
+const DIA = 24 * HORA;
+
+/** O endereço da página do projeto. */
+export const rotaDoProjeto = (nome) => `${PREFIXO}${encodeURIComponent(nome)}`;
+
+/** "#/projeto/<nome>" → o nome; outro endereço, ou malformado, → null. */
+export function projetoDoEndereco(hash) {
+  if (!String(hash ?? '').startsWith(PREFIXO)) return null;
+  try {
+    return decodeURIComponent(hash.slice(PREFIXO.length)) || null;
+  } catch {
+    return null;
+  }
+}
+
+const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+/** "agora", "há 4 min", "há 1 h", "ontem", "há 3 dias", "há 3 semanas"; sem marca, "". Aceita ms ou texto ISO. */
+export function quandoFoi(marca, agora) {
+  const em = typeof marca === 'string' ? Date.parse(marca) : marca;
+  if (typeof em !== 'number' || !Number.isFinite(em)) return '';
+  const ms = Math.max(0, agora - em);
+  if (ms < MINUTO) return 'agora';
+  if (ms < HORA) return `há ${Math.floor(ms / MINUTO)} min`;
+  if (ms < DIA) return `há ${Math.floor(ms / HORA)} h`;
+  if (ms < 2 * DIA) return 'ontem';
+  if (ms < 14 * DIA) return `há ${Math.floor(ms / DIA)} dias`;
+  return `há ${Math.floor(ms / (7 * DIA))} semanas`;
+}
+
+const todos = (grupos) => grupos.flatMap((g) => g.projetos);
+
+/** O topo da lista: "11 projetos · 2 esperando você · 4 sessões rodando" (o que é zero não aparece). */
+export function resumoDaLista(grupos) {
+  const projetos = todos(grupos);
+  const esperando = projetos.filter((p) => p.suaVez).length;
+  const rodando = projetos.reduce((soma, p) => soma + p.rodando, 0);
+  return [
+    { texto: contar(projetos.length, 'projeto', 'projetos') },
+    esperando && { texto: `${esperando} esperando você`, forte: true },
+    rodando && { texto: contar(rodando, 'sessão rodando', 'sessões rodando') },
+  ].filter(Boolean);
+}
+
+export const nomeDoGrupo = (cliente) => cliente ?? 'Sem cliente';
+
+export function subtituloDoGrupo({ cliente, projetos }) {
+  const quantos = contar(projetos.length, 'projeto', 'projetos');
+  return cliente ? quantos : `${quantos} · o cliente se escolhe na página do projeto`;
+}
+
+/** A conta de um projeto na lista larga, com os números em destaque. */
+export function contaDoProjeto({ demandasAbertas, rodando }) {
+  const demandas = demandasAbertas
+    ? [{ texto: String(demandasAbertas), forte: true }, { texto: demandasAbertas === 1 ? ' demanda aberta' : ' demandas abertas' }]
+    : [{ texto: 'nenhuma demanda aberta' }];
+  if (!demandasAbertas && !rodando) return { demandas, rodando: null };
+  return { demandas, rodando: rodando ? [{ texto: String(rodando), forte: true }, { texto: ' rodando' }] : [{ texto: 'nenhuma rodando' }] };
+}
+
+/** A linha do projeto no celular: "2 demandas · 1 rodando · há 4 min" (o que é zero não aparece). */
+export function linhaCurtaDoProjeto({ demandasAbertas, rodando, ultimaAtividade }, agora) {
+  const partes = [
+    demandasAbertas && contar(demandasAbertas, 'demanda', 'demandas'),
+    rodando && `${rodando} rodando`,
+    quandoFoi(ultimaAtividade, agora),
+  ].filter(Boolean);
+  return partes.length ? partes.join(' · ') : 'sem atividade';
+}
+
+const PALAVRA_DO_STATUS = Object.freeze({ working: 'rodando', waiting: 'esperando você', idle: 'parada', error: 'com erro' });
+const CLASSE_DO_STATUS = Object.freeze({ working: 'anda', waiting: 'vez' });
+const ORIGEM = Object.freeze({ app: 'app', cli: 'terminal' });
+const maquinaDe = (maquina) => maquina ?? 'Mac';
+const daOrigem = (origem) => (ORIGEM[origem] ? `fora do painel · ${ORIGEM[origem]}` : 'fora do painel');
+
+/** Os chips de uma sessão aberta: a do motor diz o modo e o status; a de fora diz de onde veio e se roda ou espera. */
+export function chipsDaSessao({ deFora, modo, status, desligada, origem }) {
+  if (!deFora) {
+    const palavra = desligada ? 'desligada' : PALAVRA_DO_STATUS[status] ?? status;
+    return [{ classe: (!desligada && CLASSE_DO_STATUS[status]) || 'parada', texto: `${nomeDoModo(modo)} · ${palavra}` }];
+  }
+  const fora = { classe: 'fora', texto: daOrigem(origem) };
+  return CLASSE_DO_STATUS[status] ? [fora, { classe: CLASSE_DO_STATUS[status], texto: PALAVRA_DO_STATUS[status] }] : [fora];
+}
+
+/** O resto da linha da sessão; "ligada a" é seguido do link da demanda (na view). */
+export function metaDaSessao({ deFora, maquina, demanda }) {
+  if (!deFora) return `${maquinaDe(maquina)} · pelo painel`;
+  return `${maquinaDe(maquina)} · ${demanda ? 'ligada a' : 'sem demanda'}`;
+}
+
+/** Ao lado do título "Sessões abertas": "3 · 2 rodando". */
+export function resumoDasSessoes(sessoes) {
+  if (!sessoes.length) return 'nenhuma';
+  const rodando = sessoes.filter((s) => s.status === 'working' || s.status === 'waiting').length;
+  return rodando ? `${sessoes.length} · ${rodando} rodando` : String(sessoes.length);
+}
+
+const CLASSE_DO_ESTADO = Object.freeze({ 'sua-vez': 'vez', 'em-andamento': 'anda', entregue: 'entregue', parada: 'parada' });
+
+/** O chip do estado da demanda: "Sua vez · entrega nova" quando a vez é pela entrega sem resposta. */
+export function chipDoEstado(estado, entregaNova) {
+  return { classe: CLASSE_DO_ESTADO[estado?.estado] ?? 'parada', texto: pilulaDoEstado(estado, entregaNova ? { respondidaEm: null } : null) };
+}
+
+/** A linha da demanda: "2 sessões (1 de fora) · 1 entrega · aberta há 2 h". */
+export function metaDaDemanda({ sessoes, entregas, criadaEm }, agora) {
+  const deFora = sessoes.filter((s) => s.deFora).length;
+  const quantas = sessoes.length ? `${contar(sessoes.length, 'sessão', 'sessões')}${deFora ? ` (${deFora} de fora)` : ''}` : 'sem sessão';
+  const encerrada = sessoes.length && !sessoes.some((s) => s.viva) ? 'encerrada' : '';
+  const aberta = quandoFoi(criadaEm, agora);
+  return [quantas, encerrada, entregas ? contar(entregas, 'entrega', 'entregas') : '', `aberta ${aberta}`].filter(Boolean).join(' · ');
+}
+
+/** O aviso do bloco de registros por motivo do servidor (src/log-job.js); `tentar` mostra "Tentar de novo". */
+export function avisoDosRegistros(motivo) {
+  if (motivo === 'desligado') {
+    return {
+      partes: [
+        { texto: 'Log-job não configurado. Os projetos funcionam com o que o painel vê; os registros aparecem quando o instalador encontrar ' },
+        { codigo: 'LOG_JOB_URL' }, { texto: ' e ' }, { codigo: 'LOG_JOB_API_KEY' }, { texto: '.' },
+      ],
+      tentar: false,
+    };
+  }
+  if (motivo === 'chave recusada') {
+    return { partes: [{ texto: 'O log-job recusou a chave. Confira ' }, { codigo: 'LOG_JOB_API_KEY' }, { texto: ' e reinstale o painel.' }], tentar: false };
+  }
+  if (motivo === 'fora do ar') return { partes: [{ texto: 'O log-job não respondeu. O resto da página não depende dele.' }], tentar: true };
+  return { partes: [{ texto: 'O log-job respondeu algo que o painel não entende.' }], tentar: true };
+}
+
+/** O topo da janela Ligar: "Sessão de fora · app · Mac · oabrj-convenios". */
+export const cabecaDeLigar = ({ origem, maquina }, projeto) => ['Sessão de fora', ORIGEM[origem], maquinaDe(maquina), projeto].filter(Boolean).join(' · ');
+
+/** O projeto a marcar na Nova demanda: o pedido (sem diferença de maiúsculas), senão o que já estava, se ainda existe. */
+export function projetoDePartida(projetos, pedido, antes) {
+  const achar = (nome) => (nome ? projetos.find((p) => p.nome.toLowerCase() === nome.toLowerCase())?.nome : undefined);
+  return achar(pedido) ?? achar(antes) ?? null;
+}

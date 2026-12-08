@@ -832,7 +832,6 @@ test('entregar pelo servidor do painel grava a entrega e vira uma linha na conve
   await ferramentas.registradas.propor_modo({ modo: 'livre', motivo: 'precisa editar' });
   assert.equal(banco.sessao(id).propostaModo, 'livre');
   assert.equal((await motor.conversa(id)).at(-1).texto, 'Propôs passar para Livre');
-  assert.equal(motor.estadoDaSessao(id).estado, 'sua-vez');
 });
 
 test('cada turno grava o modo da sessão', async () => {
@@ -1003,7 +1002,6 @@ test('concluir encerra as sessões vivas e responde a entrega, uma vez; continua
   assert.equal(banco.ultimaEntrega('d1').respondidaEm, 1000);
   assert.equal(banco.sessao(id).encerradaEm, 1000);
   assert.equal(motor.concluir('d1'), false);
-  assert.equal(motor.estadoDaSessao(id).estado, 'concluida');
 });
 
 test('concluir encerra as outras sessões mesmo se encerrar uma delas falhar', async () => {

@@ -47,6 +47,7 @@ test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac 
   try {
     assert.equal((await app.pedir('/api/escolha?projeto=oabrj-convenios', { token: 'errado' })).status, 401);
     assert.equal((await app.pedir('/api/escolha?projeto=nao-existe')).status, 404);
+    assert.equal((await app.pedir('/api/escolha?projeto=OABRJ-Convenios')).status, 200, 'o nome não diferencia maiúsculas');
     const { status, body } = await app.pedir('/api/escolha?projeto=oabrj-convenios');
     assert.equal(status, 200);
     assert.equal(body.data.sugerida, 'vps-dev');

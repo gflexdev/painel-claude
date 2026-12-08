@@ -81,6 +81,7 @@ flowchart LR
 
 - **O log-job dá a carga inicial** (projetos e clientes que ele já conhece); daí em diante **a gestão é no painel**: criar, renomear, juntar repositórios num projeto, mudar o cliente.
 - Página de cada projeto: sessões abertas e "nova sessão", histórico, configuração, receitas e decisões.
+- **Feito no PR 4**: a carga do log-job (ao subir e a cada hora), mudar o cliente, esconder, a página com as sessões abertas, as demandas, as pastas por máquina e os últimos registros, e ligar sessões de fora a uma demanda. **Ficou para depois**: criar projeto à mão, renomear, juntar repositórios num projeto, histórico, configuração, receitas e decisões. A chave é a `LOG_JOB_API_KEY` do `settings.json` (a mesma do plugin), passada ao serviço pelo instalador.
 
 ### 4.4 Histórico (Decidido)
 
@@ -234,7 +235,7 @@ A escolha aparece no cartão da sessão ("na VPS: Mac com 3 sessões e memória 
 1. **Base e motor**: SQLite (`node:sqlite`, sem dependência nova), demanda e modo (só o Livre), motor pelo SDK no Mac, "Nova demanda" com título e pasta, conversa ao vivo no detalhe que já existe (a fonte passa dos hooks para o SDK). As sessões carregam as suas configurações completas no modo `auto`. Cada turno grava tokens, modelo e tempo no SQLite, ligado à demanda.
 2. **VPS**: o mesmo na vps-dev pelo ssh.
 3. **Modos**: Investigação e Análise com a trava de só leitura em código, troca de modo e sugestão de concluir.
-4. **Página de projetos**: carga inicial do log-job (`GET /projects` e `GET /logs` já servem; o log-job não muda), demandas por projeto e "ligar a uma demanda" para sessões de fora. O painel usa uma chave própria do log-job.
+4. **Página de projetos** (feito no PR 4): carga inicial do log-job (`GET /projects` e `GET /logs` já servem; o log-job não muda), demandas por projeto e "ligar a uma demanda" para sessões de fora. O painel usa a mesma chave do plugin (decisão de 07/12: o log-job tem uma chave por usuário).
 
 O caminho do `claude --bg` sai; os hooks de aprovação e de mensagem ficam para as sessões abertas fora do painel.
 

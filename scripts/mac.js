@@ -1,8 +1,8 @@
 // Peças comuns do instalador e do desinstalador (macOS).
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -95,7 +95,29 @@ export const withPainelHooks = (settings) => mergeHooks(settings, HOOK_PLAN, isM
 /** Devolve settings novos sem o hook do painel. */
 export const withoutPainelHooks = (settings) => stripHooks(settings, isMacCommand);
 
-export function plistXml({ nodePath, serverPath, logDir }) {
+/** As variáveis do log-job que o serviço recebe (src/log-job.js). */
+const VARIAVEIS_DO_LOG_JOB = Object.freeze(['LOG_JOB_URL', 'LOG_JOB_API_KEY']);
+export const AVISO_SEM_LOG_JOB = 'log-job: sem LOG_JOB_URL/LOG_JOB_API_KEY; a página de projetos fica sem os registros';
+
+/**
+ * As variáveis do log-job para o plist: cada uma do ambiente de quem instala, senão do `env` do settings.json (onde o
+ * plugin do log-job as guarda). Faltando alguma, nenhuma vai: o servidor só liga o log-job com as duas.
+ */
+export function variaveisDoLogJob(ambiente, settings) {
+  const valores = VARIAVEIS_DO_LOG_JOB.map((nome) => [nome, ambiente[nome] || settings?.env?.[nome] || '']);
+  const faltando = valores.filter(([, valor]) => typeof valor !== 'string' || !valor).map(([nome]) => nome);
+  return { variaveis: faltando.length ? {} : Object.fromEntries(valores), faltando };
+}
+
+const XML = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' });
+export const escaparXml = (texto) => String(texto).replace(/[&<>"']/g, (c) => XML[c]);
+
+const blocoDoAmbiente = (ambiente) => {
+  const linhas = Object.entries(ambiente).map(([nome, valor]) => `    <key>${escaparXml(nome)}</key><string>${escaparXml(valor)}</string>`);
+  return linhas.length ? `  <key>EnvironmentVariables</key>\n  <dict>\n${linhas.join('\n')}\n  </dict>\n` : '';
+};
+
+export function plistXml({ nodePath, serverPath, logDir, ambiente = {} }) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -111,9 +133,23 @@ export function plistXml({ nodePath, serverPath, logDir }) {
   <key>KeepAlive</key><true/>
   <key>StandardOutPath</key><string>${join(logDir, 'servidor.log')}</string>
   <key>StandardErrorPath</key><string>${join(logDir, 'servidor.log')}</string>
-</dict>
+${blocoDoAmbiente(ambiente)}</dict>
 </plist>
 `;
+}
+
+/**
+ * Grava o plist só se mudou e deixa-o com permissão 600 sempre (também o que já existia com 644): ele pode levar a
+ * chave do log-job. Devolve se mudou (o serviço precisa ser recarregado).
+ */
+export function gravarPlist({ arquivo = PLIST_FILE, xml }) {
+  const mudou = !existsSync(arquivo) || readFileSync(arquivo, 'utf8') !== xml;
+  if (mudou) {
+    mkdirSync(dirname(arquivo), { recursive: true });
+    writeFileSync(arquivo, xml, { mode: 0o600 });
+  }
+  chmodSync(arquivo, 0o600);
+  return mudou;
 }
 
 const UNLOAD_WAIT_MS = 10_000;
