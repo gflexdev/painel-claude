@@ -12,7 +12,7 @@ const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Arra
 /**
  * @param {object} deps projetos() (src/actions.js, knownProjects), maquinas() (maquinasDaEscolha), sessoes()
  *   (store.all()), niveis() ({ id: { nivel, puxou } } da Carga), redes (src/redes.js), ajustes ({ get, set }),
- *   isOn(chave), isLoopback(req), hasToken(req, url, opts) e log(linha)
+ *   isOn(chave), isLoopback(req), hasToken(req, url) e log(linha)
  */
 export function createEscolhaRoutes(deps) {
   const { projetos, maquinas, sessoes, niveis, redes, ajustes, isOn, isLoopback, hasToken, log = () => {} } = deps;
