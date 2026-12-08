@@ -56,6 +56,9 @@ export function createAjustesEscolha({ api }) {
   let seq = 0;
   /** A seção do teste é trocada sozinha quando muda o nome de uma rede: o foco fica no campo que se digita. */
   let teste = null;
+  /** Os campos como o servidor os deu: diferente disso é mudança ainda não salva. */
+  let salvo = '';
+  const atual = () => JSON.stringify(corpoDosAjustes({ padroes, testes, limites }));
 
   const campo = (classe, valor, rotulo, aoMudar) => {
     const input = el('input', `escolha-campo ${classe}`.trim());
@@ -74,8 +77,9 @@ export function createAjustesEscolha({ api }) {
   const trocarPadrao = (i, mudanca) => { padroes = padroes.map((p, j) => (j === i ? { ...p, ...mudanca } : p)); };
 
   function secaoPadroes() {
+    // A janela tem 420 px: o padrão e a rede vão um embaixo do outro (lado a lado o padrão longo ficava cortado).
     const grade = el('div', 'escolha-grade escolha-padroes');
-    grade.append(el('span', 'escolha-rotulo', 'Padrão'), el('span', 'escolha-rotulo', 'Rede'), el('span'));
+    grade.append(el('span', 'escolha-rotulo', 'Padrão e, embaixo, a rede'), el('span'));
     padroes.forEach((p, i) => {
       const remover = el('button', 'escolha-remover');
       remover.type = 'button';
@@ -89,14 +93,14 @@ export function createAjustesEscolha({ api }) {
         const vizinho = raiz.querySelectorAll('.escolha-padroes input')[2 * Math.min(i, padroes.length - 1)];
         (vizinho ?? raiz.querySelector('.escolha-mais'))?.focus();
       });
-      grade.append(
-        campo('escolha-codigo', p.padrao, `Padrão ${i + 1}`, (valor) => trocarPadrao(i, { padrao: valor })),
-        campo('', p.rede, `Rede do padrão ${i + 1}`, (valor) => {
-          trocarPadrao(i, { rede: valor });
-          pintarTeste();
-        }),
-        remover,
-      );
+      const padrao = campo('escolha-codigo', p.padrao, `Padrão ${i + 1}`, (valor) => trocarPadrao(i, { padrao: valor }));
+      padrao.placeholder = 'padrão';
+      const rede = campo('escolha-rede-campo', p.rede, `Rede do padrão ${i + 1}`, (valor) => {
+        trocarPadrao(i, { rede: valor });
+        pintarTeste();
+      });
+      rede.placeholder = 'rede';
+      grade.append(padrao, rede, remover);
     });
     const mais = el('button', 'escolha-mais', '+ Padrão');
     mais.type = 'button';
@@ -110,21 +114,26 @@ export function createAjustesEscolha({ api }) {
     return secao('Rede de cada projeto', 'Palavras separadas por "|", comparadas com cada trecho do caminho. O primeiro que casar vale; sem nenhum, internet.', grade, mais);
   }
 
-  // Na janela de 420 px a tabela do layout não cabe: cada rede é uma linha (nome e o estado em cada máquina) com
-  // o host:porta na linha de baixo (ajustes.css); por isso não há rótulo "Host:porta" no cabeçalho.
+  // Na janela de 420 px a tabela do layout (uma coluna por máquina) não cabe: cada rede é um cartão, com o nome e o
+  // host:porta numa linha e o estado de cada máquina numa grade embaixo, que cresce com o número de máquinas.
   function secaoTeste() {
-    const grade = el('div', 'escolha-grade escolha-teste');
-    grade.style.setProperty('--colunas', String(dados.maquinas.length));
-    grade.append(el('span', 'escolha-rotulo', 'Rede'), ...dados.maquinas.map((m) => el('span', 'escolha-rotulo', m.nome)));
+    const grade = el('div', 'escolha-teste');
     redesDosPadroes(padroes).forEach((rede) => {
       const host = campo('escolha-codigo escolha-host', testes[rede] ?? '', `Host de teste da ${rede}`, (valor) => { testes = { ...testes, [rede]: valor }; });
       host.placeholder = 'host:porta';
-      grade.append(el('span', 'escolha-rede', rede), host, ...dados.maquinas.map((m) => {
+      const estados = el('ul', 'escolha-estados');
+      estados.setAttribute('aria-label', `Estado da ${rede} em cada máquina`);
+      estados.append(...dados.maquinas.map((m) => {
         const estado = dados.teste.redes[rede]?.[m.id] ?? 'nao-testada';
         const node = el('span', 'escolha-estado', TEXTO_DO_ESTADO[estado] ?? TEXTO_DO_ESTADO['nao-testada']);
         node.dataset.estado = estado;
-        return node;
+        const item = el('li', 'escolha-maquina');
+        item.append(el('span', 'escolha-maquina-nome', m.nome), node);
+        return item;
       }));
+      const cartao = el('div', 'escolha-rede-cartao');
+      cartao.append(el('span', 'escolha-rede', rede), host, estados);
+      grade.append(cartao);
     });
     const texto = 'A cada 30 s, cada máquina tenta uma conexão de 2 s com o host da rede. Internet não é testada.';
     return secao('Teste de rede', texto, grade, el('span', 'escolha-quando', textoDoUltimoTeste(dados.teste.testadoEm)));
@@ -170,6 +179,7 @@ export function createAjustesEscolha({ api }) {
     padroes = lidos.padroesDeRede.map((p) => ({ ...p }));
     testes = { ...lidos.testesDeRede };
     limites = { ...lidos.limiteDeSessoes };
+    salvo = atual();
     pintar();
   }
 
@@ -197,6 +207,7 @@ export function createAjustesEscolha({ api }) {
   }
 
   return {
+    temMudanca: () => dados !== null && atual() !== salvo,
     async carregar() {
       const minha = ++seq;
       feedback.textContent = '';

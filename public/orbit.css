@@ -299,12 +299,19 @@
 .mapa-pedido-aviso { margin: 0; font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
 .mapa-pedido-aviso:empty { display: none; }
 
+/* Celular: a barra de baixo (celular.css) cobre o pé do palco; os controles sobem para o alto dele, e "Caber na tela"
+   (orbit-view.js#fit) deixa a folga de cima para eles. */
+@media (max-width: 720px) {
+  .orbit { --mapa-folga-cima: 112px; }
+  .orbit-tools { top: var(--cb-esp-2); bottom: auto; }
+}
 @media (max-width: 520px) {
   .orbit { border-radius: var(--cb-raio-g); }
-  .orbit-tools { bottom: var(--cb-esp-2); max-width: calc(100% - 16px); padding: var(--cb-esp-1); }
+  .orbit-tools { max-width: calc(100% - 16px); padding: var(--cb-esp-1); }
   .orbit-tools-label, .orbit-tools-sep { display: none; }
-  .orbit-btn { min-width: 36px; height: 36px; padding: 0 10px; font-size: var(--cb-letra); }
+  .orbit-btn { min-width: 44px; height: 44px; padding: 0 10px; font-size: var(--cb-letra); }
   .mapa-pedido { width: 220px; }
+  .mapa-pedido-acoes button { height: 44px; }
 }
 /* Movimento reduzido: o núcleo fica num quadro parado (nucleo-view.js), sem respirar; os fios não correm e as
    estrelas não cintilam. */

@@ -3,6 +3,7 @@
 import { JA_RESPONDIDO, jaRespondido } from './acoes.js';
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { atalhoDoPainel, ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
+import { fecharAoTocarFora } from './fechar-fora.js';
 import { el, pintarSituacao } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -196,7 +197,7 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
     const linha = event.target.closest('.comando-item');
     if (linha) agir(itens.find((i) => i.id === linha.dataset.id));
   });
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) fechar(); });
+  fecharAoTocarFora(dialog, { fechar });
   dialog.addEventListener('close', () => clearTimeout(fechaTimer));
 
   document.addEventListener('keydown', (event) => {

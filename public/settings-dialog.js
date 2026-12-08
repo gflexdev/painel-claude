@@ -2,6 +2,7 @@
 // aparelho e os Avisos deste aparelho). Fora dele: a aba Este aparelho, com os Avisos primeiro e as chaves só para
 // ler. Quem decide é o servidor (`canChange`); o que cada forma mostra está em ajustes.js.
 import { el } from './format.js';
+import { fecharAoTocarFora } from './fechar-fora.js';
 import { CHAVES, janelaDosAjustes } from './ajustes.js';
 import { createAjustesEscolha } from './ajustes-escolha.js';
 
@@ -101,6 +102,7 @@ export function createSettingsDialog({ api }) {
 
   // Ao abrir o painel: o botão já diz se abre os Ajustes ou Este aparelho.
   ler().then(() => nomearBotao(janelaDosAjustes({ noMac })), () => {});
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  // Com a Escolha da máquina mexida e não salva, o fundo e o Esc não fecham (abrir de novo relê do servidor).
+  fecharAoTocarFora(dialog, { podeFechar: () => !escolha.temMudanca() });
   return { open };
 }

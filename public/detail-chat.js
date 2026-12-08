@@ -36,7 +36,8 @@ const STATE_WORD = Object.freeze({ delivered: 'entregue', pending: 'na fila', dr
 
 const timeOf = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** @returns {{ fill: (data: object, enabled: boolean) => void, reset: () => void, focar: () => void, disponivel: () => boolean }} */
+/** @returns {{ fill: (data: object, enabled: boolean) => void, reset: () => void, focar: () => void, disponivel: () => boolean,
+ *   temTexto: () => boolean }} */
 export function createChatBox({ api, sessionId, onSent = () => {} }) {
   const section = $('detail-chat');
   const form = $('chat-form');
@@ -143,5 +144,5 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     }
   });
 
-  return { fill, reset, focar, disponivel: () => !section.hidden };
+  return { fill, reset, focar, disponivel: () => !section.hidden, temTexto: () => sending || input.value.trim() !== '' };
 }

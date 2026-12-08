@@ -1,6 +1,7 @@
 // Abrir demanda nova (janela "Nova demanda") e a linha de ações do detalhe: vigiar, + demanda filha, arquivar no
 // painel, fechar e apagar. Cada botão aparece só com o ajuste dele ligado; vigiar e arquivar valem sempre.
 // Fechar e apagar não têm volta: passam por uma janela de confirmação. Arquivar desfaz com um toque.
+import { fecharAoTocarFora } from './fechar-fora.js';
 import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito, verboDe } from './acoes.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
@@ -254,8 +255,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
   project.addEventListener('change', carregarEscolha);
   cancelar.addEventListener('click', () => dialog.close());
   // Durante o envio a janela não fecha (Esc, Cancelar ou o fundo): o retorno, até o erro, aparece nela.
-  dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
-  dialog.addEventListener('click', (event) => { if (event.target === dialog && !busy) dialog.close(); });
+  fecharAoTocarFora(dialog, { podeFechar: () => !busy });
 
   return { open };
 }
@@ -316,7 +316,7 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   close.addEventListener('click', () => pedirConfirmacao('close'));
   interrupt.addEventListener('click', () => run('interrupt'));
   remove.addEventListener('click', () => pedirConfirmacao('remove'));
-  confirmDialog.addEventListener('click', (event) => { if (event.target === confirmDialog) confirmDialog.close(); });
+  fecharAoTocarFora(confirmDialog);
 
   return {
     /** `data` é o item do snapshot ou o detalhe da sessão. */

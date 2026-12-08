@@ -1,6 +1,7 @@
 // Detalhe de uma sessão: resumo, números, o cartão de pedido (permissão, plano ou pergunta), as ações e a
 // mensagem para a sessão. Em tela larga (≥ 900 px) abre como painel lateral, com a grade visível ao lado;
 // no celular, como folha de baixo.
+import { fecharAoTocarFora, fecharPainelAoClicarFora } from './fechar-fora.js';
 import { erroAoResponder, jaRespondido, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
@@ -497,8 +498,11 @@ export function createDetail({
   $('detail-prompt-more').addEventListener('click', togglePrompt);
   $('req-allow').addEventListener('click', () => decide('allow'));
   $('req-deny').addEventListener('click', () => decide('deny'));
-  // Folha de baixo (modal): tocar fora fecha.
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+  // Tocar fora fecha: no fundo da folha (celular) e na página ao lado do painel (largo). Com mensagem escrita, não:
+  // ela se perderia ao abrir de novo. O ✕ continua fechando.
+  const podeFechar = () => !chatBox.temTexto();
+  fecharAoTocarFora(dialog, { podeFechar, fechar: close });
+  fecharPainelAoClicarFora(dialog, { podeFechar, fechar: close });
   dialog.addEventListener('close', () => {
     openId = null;
     delete dialog.dataset.escrevendo;
@@ -510,7 +514,8 @@ export function createDetail({
   });
   // Painel lateral (não modal): Esc fecha, a não ser que haja uma janela por cima (ela trata o próprio Esc).
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !dialog.open || document.querySelector('dialog:modal:not(#detail)')) return;
+    if (event.key !== 'Escape' || !dialog.open || dialog.matches(':modal') || !podeFechar()) return;
+    if (document.querySelector('dialog:modal:not(#detail)')) return;
     event.preventDefault();
     close();
   });
