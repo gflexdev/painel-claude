@@ -36,6 +36,7 @@ async function montar({ semComandos = false, falha = null, fontes = {} } = {}) {
     app: { id: 'app', cwd: '/u/dev/loja/.claude/worktrees/x' },
     remota: { id: 'remota', cwd: '/home/dev/projects/loja', machine: 'vps-dev' },
     motorVps: { id: 'motorVps', cwd: '/home/dev/projects/loja', machine: 'vps-dev', motor: true },
+    solta: { id: 'solta', cwd: '/tmp/x' },
   };
   const linhas = [];
   const routes = createComandosRoutes({
@@ -114,7 +115,7 @@ test('?sessao= de fora: no Mac pela pasta, sem nativos e com chamaOClaude; remot
   assert.equal((await rota.pedir('?sessao=a%20b')).status, 404);
 });
 
-test('?mae=: a raiz do repositório da mãe (de fora numa worktree), com nativos; mãe remota de fora ou sem mãe, 404', async (t) => {
+test('?mae=: a raiz do repositório da mãe (de fora numa worktree), com nativos; mãe remota de fora ou sem mãe, 404; raiz fora das pastas vistas, 400', async (t) => {
   const rota = await montar();
   t.after(rota.fechar);
   const filha = await rota.pedir('?mae=app');
@@ -123,6 +124,9 @@ test('?mae=: a raiz do repositório da mãe (de fora numa worktree), com nativos
   assert.deepEqual(rota.chamadas, [{ maquina: 'mac', pasta: '/u/dev/loja' }]);
   await rota.pedir('?mae=motorVps');
   assert.deepEqual(rota.chamadas.at(-1), { maquina: 'vps-dev', pasta: '/home/dev/projects/loja' });
+  const chamadas = rota.chamadas.length;
+  assert.equal((await rota.pedir('?mae=solta')).status, 400);
+  assert.equal(rota.chamadas.length, chamadas);
   assert.equal((await rota.pedir('?mae=remota')).status, 404);
   assert.equal((await rota.pedir('?mae=sumiu')).status, 404);
 });

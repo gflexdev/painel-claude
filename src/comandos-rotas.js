@@ -52,7 +52,7 @@ export function createComandosRoutes({ comandos, motor, store, maquinas, pastasV
   function daFilha(res, id) {
     const mae = store.get(id);
     if (!mae || (mae.machine && !mae.motor)) return erro(res, 404, 'sessão mãe não encontrada');
-    return listar(res, { maquina: mae.machine ?? MAC_ID, pasta: projectRoot(mae.cwd) }, { nativos: true });
+    return daPasta(res, mae.machine ?? MAC_ID, projectRoot(mae.cwd));
   }
 
   function daPasta(res, maquina, pasta) {
