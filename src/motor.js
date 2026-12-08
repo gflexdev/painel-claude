@@ -80,7 +80,7 @@ function motivoDaDemora(maquina, ms) {
 }
 
 /** A promessa ou null depois de `ms`. */
-function comLimite(promessa, ms) {
+export function comLimite(promessa, ms) {
   let timer;
   const limite = new Promise((resolve) => { timer = setTimeout(resolve, ms, null); });
   return Promise.race([promessa, limite]).finally(() => clearTimeout(timer));
