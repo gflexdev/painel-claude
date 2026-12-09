@@ -241,9 +241,18 @@ As duas passam por `pastaUtil(caminho)` (3.6), a mesma função que a gaveta usa
 
 **Na tela:**
 - Sem nenhum projeto na lista, a janela mostra "Cadastre seu primeiro projeto", com o botão do formulário, no lugar do `<select>`.
-- O `<select>` ganha uma primeira opção vazia, "Escolha um projeto". Ela fica marcada quando a janela não é aberta da página de um projeto.
-- Aberta da página de um projeto, a janela vem com ele marcado.
-- Isso resolve o fallback silencioso do `projetoDePartida` dentro deste PR. Se a correção da outra sessão chegar antes ao `main`, o plano a reaproveita.
+- **Projeto marcado ao abrir.** Vale o que o #93 já pôs no `main` (`projetoDePartida` em `public/projetos.js`):
+  - Aberta da página de um projeto, a janela vem com ele marcado.
+  - Se esse projeto não está na lista, nada fica marcado e o Abrir fica desligado. Isso acontece quando ele não tem pasta em nenhuma máquina da escolha.
+  - Aberta de outro lugar, vale a escolha da vez anterior.
+  - Quando nada fica marcado, o `<select>` mostra a opção vazia "Escolha um projeto", em vez de marcar a primeira da lista.
+- **Aviso de projeto sem pasta, junto do campo Projeto.**
+  - Hoje o aviso do #93 sai no `launch-feedback`, no fim da janela, abaixo do Abrir. Quem olha o topo vê o campo vazio sem saber por quê.
+  - Ele passa para logo abaixo do campo Projeto: "O projeto "X" ainda não tem pasta em nenhuma máquina."
+  - Vem com o botão **Cadastrar a pasta**, que abre o formulário de Editar desse projeto (3.4). Salva a pasta, a janela recarrega a lista e marca o projeto.
+  - Sem o Ajuste Abrir sessões, o botão não aparece e o aviso diz só que falta a pasta.
+  - Some quando você escolhe outro projeto, como hoje.
+  - O `launch-feedback` volta a mostrar só o resultado do Abrir.
 
 ### 3.6 Caminhos (`src/cadastro.js`, puro)
 
@@ -325,7 +334,9 @@ Ficam os que **não** caem num projeto (3.3).
 
 **Página do projeto:** "Editar" no topo.
 
-**Nova demanda:** os estados de 3.5 (nenhum projeto e "Escolha um projeto").
+**Nova demanda:**
+- os estados de 3.5 (nenhum projeto e "Escolha um projeto");
+- o aviso de projeto sem pasta logo abaixo do campo Projeto, com o botão Cadastrar a pasta.
 
 **Em geral:**
 - As ações que mudam algo aparecem só com o Ajuste Abrir sessões ligado.
@@ -357,6 +368,10 @@ Ficam os que **não** caem num projeto (3.3).
     - A Nova demanda recusa, no servidor, uma pasta que não é a cadastrada.
     - A filha de uma sessão numa subpasta do projeto é aceita e grava o projeto.
     - "Nova demanda com esta sessão" grava o projeto cadastrado, e numa sessão sem projeto é recusada.
+    - Aberta pela página de um projeto sem pasta nas máquinas da escolha:
+      - o aviso aparece logo abaixo do campo Projeto, e não no fim da janela;
+      - Cadastrar a pasta abre o Editar desse projeto;
+      - depois de salvar, o projeto fica marcado e o Abrir liga.
 11. **Demanda antiga.** Cadastrar `painel-claude` faz a demanda antiga dele voltar à página.
 12. **Rotas.**
     - As rotas novas recusam o token fora do cabeçalho.
