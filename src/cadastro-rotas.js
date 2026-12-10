@@ -32,7 +32,7 @@ export const lerDoMac = Object.freeze({
     return {
       existe: true,
       repositorio: existsSync(join(caminho, '.git')),
-      repositorios: filhas.filter((d) => d.isDirectory() && !d.name.startsWith('.') && existsSync(join(caminho, d.name, '.git')))
+      repositorios: filhas.filter((d) => !d.name.startsWith('.') && existsSync(join(caminho, d.name, '.git')))
         .map((d) => d.name).sort((a, b) => a.localeCompare(b)),
     };
   },
@@ -48,21 +48,22 @@ export function createCadastroRoutes({ banco, cadastro, run, maquinas, lerLocal 
   /** id da máquina → { em, pastas } */
   const doClaudeJson = new Map();
 
-  /** As pastas do ~/.claude.json da máquina; falha (ssh, leitura ou parse) dá [] e vai ao log só com o motivo. */
+  /** As pastas do ~/.claude.json da máquina; falha (ssh ou leitura) dá [] e vai ao log só com o motivo. */
   async function pastasDoClaude(maquina) {
     const guardado = doClaudeJson.get(maquina.id);
     if (guardado && agora() - guardado.em < CACHE_DO_CLAUDE_JSON_MS) return guardado.pastas;
-    let pastas = [];
     try {
       const conteudo = maquina.tipo === 'mac'
         ? await lerLocal.claudeJson()
         : await run(maquina, SCRIPT_DO_CLAUDE_JSON, { timeout: TEMPO_LIMITE_MS });
-      pastas = pastasDoClaudeJson(conteudo);
+      const pastas = pastasDoClaudeJson(conteudo);
+      doClaudeJson.set(maquina.id, { em: agora(), pastas });
+      return pastas;
     } catch (error) {
+      // A falha não fica guardada: a VPS que voltou responde na próxima pergunta.
       log(`pastas do ~/.claude.json da ${maquina.id} não lidas: ${error.message}`);
+      return [];
     }
-    doClaudeJson.set(maquina.id, { em: agora(), pastas });
-    return pastas;
   }
 
   async function sugestoes(res, maquina, url) {

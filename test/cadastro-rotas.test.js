@@ -1,7 +1,7 @@
 // test/cadastro-rotas.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -95,6 +95,8 @@ test('pastas com a VPS fora: só a pasta vista, e o motivo vai ao log', async ()
     const { body } = await app.pedir('/api/cadastro/pastas?maquina=vps-dev');
     assert.deepEqual(body.data.sugestoes, [{ caminho: '/home/dev/projects/site', projeto: null }]);
     assert.deepEqual(app.linhas, ['pastas do ~/.claude.json da vps-dev não lidas: demorou demais para responder']);
+    await app.pedir('/api/cadastro/pastas?maquina=vps-dev');
+    assert.equal(app.linhas.length, 2, 'a falha não fica guardada: a próxima pergunta tenta de novo');
   } finally {
     await app.close();
   }
@@ -131,13 +133,14 @@ test('no Mac, sem shell: lerDoMac acha a pasta-mãe, o repositório e o worktree
     writeFileSync(join(dir, 'wellhub-key', '.git'), 'gitdir: ../intranet-backend/.git/worktrees/w\n');
     mkdirSync(join(dir, '.escondida', '.git'), { recursive: true });
     mkdirSync(join(dir, 'docs'));
-    assert.deepEqual(await lerDoMac.pasta(dir), { existe: true, repositorio: false, repositorios: ['intranet-backend', 'wellhub-key'] });
+    symlinkSync(join(dir, 'intranet-backend'), join(dir, 'atalho'));
+    assert.deepEqual(await lerDoMac.pasta(dir), { existe: true, repositorio: false, repositorios: ['atalho', 'intranet-backend', 'wellhub-key'] }, 'o link para um repositório conta, como no glob da VPS');
     assert.deepEqual(await lerDoMac.pasta(join(dir, 'wellhub-key')), { existe: true, repositorio: true, repositorios: [] });
     assert.deepEqual(await lerDoMac.pasta(join(dir, 'nao-existe')), { existe: false, repositorio: false, repositorios: [] });
     const app = await montar({ lerLocal: { claudeJson: async () => JSON.stringify({ projects: { '/u/dev/oabrj/intranet': {} } }), pasta: lerDoMac.pasta } });
     try {
       assert.deepEqual((await app.pedir('/api/cadastro/pastas?maquina=mac')).body.data.sugestoes.map((s) => s.caminho), ['/u/dev/mac-so', '/u/dev/oabrj/intranet']);
-      assert.equal((await app.pedir(`/api/cadastro/repositorios?maquina=mac&caminho=${encodeURIComponent(dir)}`)).body.data.repositorios.length, 2);
+      assert.equal((await app.pedir(`/api/cadastro/repositorios?maquina=mac&caminho=${encodeURIComponent(dir)}`)).body.data.repositorios.length, 3);
       assert.deepEqual(app.scripts, [], 'o Mac não usa o runner');
     } finally {
       await app.close();
