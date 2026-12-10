@@ -4,6 +4,7 @@
 import { chmodSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { CAMPOS, arredondar, diferenca } from './medicao.js';
+import { chave } from './projetos.js';
 
 /** Campo da medição → coluna do acumulado. A coluna do turno é a mesma com `_turno`. */
 const COLUNA = Object.freeze({ custo: 'custo_api_usd', entrada: 'entrada', cacheLido: 'cache_lido', cacheGravado: 'cache_gravado', saida: 'saida' });
@@ -240,7 +241,11 @@ export function createBanco({ arquivo }) {
           const { nome: antes } = db.prepare('SELECT nome FROM projeto WHERE nome = ?').get(nomeAtual);
           db.prepare('UPDATE projeto SET nome = ?, cliente = ?, escondido = ?, mudado_em = ? WHERE nome = ?')
             .run(nome, cliente, escondido ? 1 : 0, agora, antes);
-          if (antes !== nome) db.prepare('UPDATE demanda SET projeto = ? WHERE lower(projeto) = lower(?)').run(nome, antes);
+          // O lower() do SQLite só dobra ASCII (Órion ≠ órion): a chave é a do JS.
+          if (antes !== nome) {
+            const troca = db.prepare('UPDATE demanda SET projeto = ? WHERE id = ?');
+            db.prepare('SELECT id, projeto FROM demanda').all().filter((d) => chave(d.projeto) === chave(antes)).forEach((d) => troca.run(nome, d.id));
+          }
         }
         db.prepare('DELETE FROM projeto_pasta WHERE projeto = ?').run(nome);
         db.prepare('DELETE FROM projeto_nome WHERE projeto = ?').run(nome);
@@ -254,16 +259,18 @@ export function createBanco({ arquivo }) {
     /** Tira o projeto, as pastas e os nomes; as demandas guardam o texto. true se existia. */
     apagarProjeto: (nome) => db.prepare('DELETE FROM projeto WHERE nome = ?').run(nome).changes > 0,
     /** As demandas do projeto, da mais nova para a mais velha (demanda.projeto guarda o nome como a pasta o tinha). */
-    demandasDoProjeto: (nome) => db.prepare(`${DEMANDA} WHERE lower(projeto) = lower(?) ORDER BY criada_em DESC, id`).all(nome).map(plano),
+    demandasDoProjeto: (nome) => db.prepare(`${DEMANDA} ORDER BY criada_em DESC, id`).all().map(plano).filter((d) => chave(d.projeto) === chave(nome)),
     demandasAbertas: () => db.prepare(`${DEMANDA} WHERE concluida_em IS NULL ORDER BY criada_em DESC, id`).all().map(plano),
-    /** { projeto em minúsculas: a marca mais nova entre a criação das demandas, as entregas e as ligações }. */
+    /** { chave do projeto: a marca mais nova entre a criação das demandas, as entregas e as ligações }. */
     ultimaAtividadePorProjeto() {
-      const linhas = db.prepare(`SELECT lower(d.projeto) AS chave, MAX(x.em) AS em FROM (
+      const linhas = db.prepare(`SELECT d.projeto AS projeto, MAX(x.em) AS em FROM (
           SELECT id, criada_em AS em FROM demanda
           UNION ALL SELECT demanda_id, criada_em FROM entrega
           UNION ALL SELECT demanda_id, ligada_em FROM ligacao) x
-        JOIN demanda d ON d.id = x.id GROUP BY chave`).all();
-      return Object.fromEntries(linhas.map(({ chave, em }) => [chave, em]));
+        JOIN demanda d ON d.id = x.id GROUP BY d.projeto`).all();
+      const porChave = {};
+      linhas.forEach(({ projeto, em }) => { porChave[chave(projeto)] = Math.max(porChave[chave(projeto)] ?? em, em); });
+      return porChave;
     },
     ligar,
     /** true se a sessão estava ligada. */

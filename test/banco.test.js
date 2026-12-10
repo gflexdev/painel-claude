@@ -255,6 +255,16 @@ test('salvarProjeto troca as pastas e os nomes, e renomear leva as demandas (só
   assert.deepEqual(banco.demandasDoProjeto('MERCADO').map((d) => d.id), ['d1']);
 });
 
+test('maiúscula com acento: renomear leva a demanda gravada em minúscula, e a busca e a atividade a acham', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarProjeto(null, { ...LOJA, nome: 'Órion', pastas: { mac: '/u/dev/orion' }, repositorios: [], apelidos: [] }, 10);
+  banco.criarDemanda({ id: 'd1', titulo: 'x', pasta: '/u/dev/orion', projeto: 'órion', criadaEm: 5 });
+  assert.deepEqual(banco.demandasDoProjeto('ÓRION').map((d) => d.id), ['d1']);
+  assert.deepEqual(banco.ultimaAtividadePorProjeto(), { órion: 5 });
+  banco.salvarProjeto('Órion', { ...LOJA, nome: 'Vega', pastas: { mac: '/u/dev/orion' }, repositorios: [], apelidos: [] }, 20);
+  assert.equal(banco.demanda('d1').projeto, 'Vega');
+});
+
 test('salvarProjeto: o banco recusa a mesma pasta e o mesmo nome em dois projetos, e não grava nada', () => {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, LOJA, 10);

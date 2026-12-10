@@ -16,7 +16,7 @@ import { MAC_ID } from './config.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
 import {
-  gavetaSemProjeto, listaDeProjetos, nomeDaRota, nomesDoProjeto, paginaDoProjeto, pedidoDeLigar, projetoDe,
+  chave, gavetaSemProjeto, listaDeProjetos, nomeDaRota, nomesDoProjeto, paginaDoProjeto, pedidoDeLigar, projetoDe,
 } from './projetos.js';
 import { projectRoot, sessionName } from './state.js';
 
@@ -90,7 +90,7 @@ export function createProjetosRoutes(deps) {
     const falha = respostas.find((r) => r.status === 'rejected');
     const juntos = respostas.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value)
       .sort((a, b) => String(b.loggedAt).localeCompare(String(a.loggedAt))).slice(0, MAX_REGISTROS);
-    if (falha && !juntos.length) return sendJson(res, 200, { success: true, data: { erro: falha.reason.message } });
+    if (falha && respostas.every((r) => r.status === 'rejected')) return sendJson(res, 200, { success: true, data: { erro: falha.reason.message } });
     return sendJson(res, 200, { success: true, data: { registros: juntos, ...(falha ? { aviso: falha.reason.message } : {}) } });
   }
 
@@ -148,7 +148,8 @@ export function createProjetosRoutes(deps) {
     const demanda = banco.demanda(demandaId);
     if (!demanda) return [404, 'demanda não encontrada'];
     if (demanda.concluidaEm) return [409, 'a demanda já foi concluída'];
-    if (demanda.projeto.toLowerCase() !== String(projetoDaSessao(session)).toLowerCase()) return [409, 'a demanda é de outro projeto'];
+    const projeto = projetoDaSessao(session);
+    if (!projeto || chave(projeto) !== chave(demanda.projeto)) return [409, 'a demanda é de outro projeto'];
     return null;
   }
 

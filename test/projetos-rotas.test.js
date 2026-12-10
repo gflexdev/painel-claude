@@ -13,7 +13,7 @@ const TOKEN = 'token-de-teste';
 const CHAVE = 'chave-do-log-job';
 
 /** Servidor de verdade com as rotas, banco em memória e store, motor e log-job falsos. */
-async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null } = {}) {
+async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null, semRegistros = false } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'Loja', cliente: 'Gflex', pastas: { mac: '/u/dev/Loja', 'vps-dev': '/home/dev/projects/loja' }, repositorios: [], apelidos: ['loja-velha'] }, 1);
   banco.salvarProjeto(null, { nome: 'site', cliente: null, pastas: { mac: '/u/dev/site' }, repositorios: [], apelidos: [] }, 1);
@@ -44,6 +44,7 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     registros: async (nome, limite) => {
       chamadas.push([nome, limite]);
       if (falhaDoLogJob || nome === falhaNoNome) throw new Error(falhaDoLogJob ?? 'fora do ar');
+      if (semRegistros) return [];
       return [{ description: `Fez ${nome}`, status: 'done', machine: 'mac', branch: 'main', loggedAt: `2026-12-0${chamadas.length}T10:00:00Z` }];
     },
     projetos: async () => {
@@ -176,6 +177,13 @@ test('registros: junta os nomes do projeto, os mais novos primeiro; um nome que 
     assert.deepEqual([body.data.registros.map((r) => r.description), body.data.aviso], [['Fez Loja'], 'fora do ar']);
   } finally {
     await umFalha.close();
+  }
+  const soUmFalha = await montar({ falhaNoNome: 'loja-velha', semRegistros: true });
+  try {
+    const { body } = await soUmFalha.pedir('/api/projetos/loja/registros');
+    assert.deepEqual(body.data, { registros: [], aviso: 'fora do ar' }, 'um nome falhou e os outros vieram vazios: não é { erro }');
+  } finally {
+    await soUmFalha.close();
   }
   for (const motivo of ['fora do ar', 'chave recusada', 'desligado']) {
     const falha = await montar({ logJob: motivo });
@@ -335,6 +343,8 @@ test('ligar é recusado com o motivo: Ajuste desligado, sessão do motor, demand
     assert.deepEqual(await recusa('app', { demandaId: 'd3' }), [409, 'a demanda já foi concluída']);
     assert.deepEqual(await recusa('app', { demandaId: 'd2' }), [409, 'a demanda é de outro projeto']);
     assert.deepEqual(await recusa('app', { demandaId: 'nao-existe' }), [404, 'demanda não encontrada']);
+    app.banco.criarDemanda({ id: 'dn', titulo: 'De null', pasta: '/u/dev/null', projeto: 'null', criadaEm: 40 });
+    assert.deepEqual(await recusa('solta', { demandaId: 'dn' }), [409, 'a demanda é de outro projeto'], 'sessão sem projeto não vira "null"');
     assert.deepEqual(await recusa('nao-existe', { demandaId: 'd1' }), [404, 'sessão não encontrada']);
     assert.deepEqual(await recusa('fim', { demandaId: 'd1' }), [404, 'sessão não encontrada']);
     assert.equal((await recusa('app', {}))[0], 400);

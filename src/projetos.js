@@ -19,7 +19,7 @@ const ACABOU = new Set(['ended', 'error']);
 /** A ordem das demandas abertas na página. */
 const ORDEM_DO_ESTADO = Object.freeze(['sua-vez', 'em-andamento', 'entregue', 'parada']);
 
-const chave = (nome) => String(nome ?? '').normalize('NFC').toLowerCase();
+export const chave = (nome) => String(nome ?? '').normalize('NFC').toLowerCase();
 const doProjeto = (nome) => (item) => chave(item) === chave(nome);
 const texto = (valor) => (typeof valor === 'string' ? valor.trim().replace(/\s+/g, ' ') : '');
 
