@@ -99,10 +99,11 @@ function pastasDoCorpo(corpoPastas, atual, maquinas) {
   Object.entries(corpoPastas).forEach(([maquina, valor]) => {
     if (valor === null || valor === '') return;
     if (typeof valor !== 'string') throw new Error(`a pasta da ${maquina} deve ser um texto`);
-    const caminho = normalizar(valor.trim());
+    const bruto = valor.trim().normalize('NFC');
+    const caminho = normalizar(bruto);
     // A pasta já gravada de uma máquina que saiu dos Ajustes fica como está; pasta nova, só nas máquinas da escolha.
     if (!maquinas.includes(maquina) && atual?.pastas[maquina] !== caminho) throw new Error(`a máquina ${maquina} não está nos Ajustes`);
-    if (!caminhoValido(caminho)) throw new Error(`a pasta da ${maquina} não é um caminho válido (absoluto, sem .. e sem caracteres especiais)`);
+    if (!caminhoValido(bruto)) throw new Error(`a pasta da ${maquina} não é um caminho válido (absoluto, sem .. e sem caracteres especiais)`);
     pastas[maquina] = caminho;
   });
   if (!Object.keys(pastas).length) throw new Error('cadastre a pasta de ao menos uma máquina');

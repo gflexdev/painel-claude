@@ -103,6 +103,7 @@ test('cadastroDoProjeto: as recusas, cada uma com a mensagem para a pessoa', () 
   recusa({ pastas: { mac: '' } }, /ao menos uma máquina/);
   recusa({ pastas: { 'vps-qa': '/home/dev/x' } }, /vps-qa não está nos Ajustes/);
   recusa({ pastas: { mac: '/u/dev/a;b' } }, /não é um caminho válido/);
+  recusa({ pastas: { mac: '/u/dev/../etc' } }, /não é um caminho válido/);
   recusa({ pastas: { mac: '/u/dev/oabrj/intranet/' } }, /da mac já é do projeto "intranet"/);
   recusa({ repositorios: ['INTRANET-BACKEND'] }, /"INTRANET-BACKEND" já é do projeto "intranet"/);
   recusa({ apelidos: ['intranet'] }, /"intranet" já é do projeto "intranet"/);
