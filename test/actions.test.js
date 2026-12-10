@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { createActionRoutes, knownProjects, pastaVistaDe } from '../src/actions.js';
+import { createActionRoutes, pastaVistaDe } from '../src/actions.js';
 import { createChat } from '../src/chat.js';
 import { createPanelData } from '../src/panel-data.js';
 import { normalizeFeatures } from '../src/config.js';
@@ -16,13 +16,12 @@ const TOKEN = 'token-de-teste';
 const PROJECT = mkdtempSync(join(tmpdir(), 'painel-acoes-'));
 const NOME = basename(PROJECT);
 const NA_VPS = `/home/dev/projects/${NOME}`;
-const VISTAS = Object.freeze([
-  { maquina: 'mac', caminho: PROJECT, nome: NOME, vistaEm: 2 },
-  { maquina: 'vps-dev', caminho: NA_VPS, nome: NOME, vistaEm: 1 },
+const CADASTRO = Object.freeze([
+  { nome: 'Projeto', cliente: null, escondido: false, pastas: { mac: PROJECT, 'vps-dev': NA_VPS }, repositorios: [], apelidos: [] },
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, vistas = VISTAS, escondidos = [] } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -91,9 +90,12 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     discovery,
     motor,
     banco: semBanco ? null : banco,
-    pastasVistas: () => vistas,
+    cadastro: () => cadastro,
     maquinas: () => ['mac', 'vps-dev'],
-    escondidos: () => escondidos,
+    pastaExiste: async (maquina, caminho) => {
+      if (maquinaMuda) throw new Error('ssh: tempo esgotado');
+      return !pastasAusentes.includes(caminho);
+    },
     features: { get: () => current, set: (next) => { current = normalizeFeatures(next); chat.setEnabled(current.chat); return current; } },
     isLoopback: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers),
     isHookCaller: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers) && !fromBrowser(req.headers),
@@ -123,6 +125,27 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
   };
   return { post, get, close, calls, ended, demandas, errors, panel, chat, vigia, base, features: () => current };
 }
+
+test('Nova demanda: só abre na pasta que existe na máquina; a filha não confere', async () => {
+  const ausente = await setup({ features: { launch: true }, pastasAusentes: [NA_VPS] });
+  try {
+    const naVps = await ausente.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' });
+    assert.deepEqual([naVps.status, naVps.body.error], [400, `a pasta ${NA_VPS} não existe na vps-dev; clone antes ou escolha outra máquina`]);
+    assert.equal(ausente.demandas.length, 0, 'nada é criado');
+    assert.equal((await ausente.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' })).status, 200);
+  } finally {
+    await ausente.close();
+  }
+  const muda = await setup({ features: { launch: true }, maquinaMuda: true });
+  try {
+    const semResposta = await muda.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
+    assert.deepEqual([semResposta.status, semResposta.body.error], [502, 'não consegui falar com a máquina para conferir a pasta no Mac']);
+    assert.equal(muda.demandas.length, 0);
+    assert.equal((await muda.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'x' })).status, 200, 'a filha não pergunta à máquina');
+  } finally {
+    await muda.close();
+  }
+});
 
 test('Ajustes: só muda do próprio Mac e com token; pelo proxy (celular) é recusado', async () => {
   const app = await setup();
@@ -233,7 +256,7 @@ test('Nova demanda: só em pasta de projeto conhecida e com modelo da lista; fil
     assert.equal(aberta.status, 200);
     assert.equal(aberta.body.data.sessionId, 'nova-1');
     assert.equal(aberta.body.data.demandaId, app.demandas[0].id);
-    assert.equal(app.demandas[0].titulo, 'Filtro');
+    assert.deepEqual([app.demandas[0].titulo, app.demandas[0].projeto], ['Filtro', 'Projeto'], 'o nome é o do cadastro, não o da pasta');
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'testes' })).status, 200);
     assert.equal((await app.post('/api/demandas', { titulo: 'X', parentId: 'remota', pedido: 'x' })).status, 404);
     assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido, args.modo]), [[PROJECT, 'haiku', 'investigue', 'livre'], [PROJECT, 'opus', 'testes', 'livre']]);
@@ -258,33 +281,6 @@ test('fechar e apagar: só sessões de segundo plano, pelo id curto; interativa 
   }
 });
 
-test('knownProjects: casa as máquinas pelo nome da pasta; vale a vista mais nova de cada máquina; máquina fora da escolha sai', () => {
-  const projects = knownProjects([
-    { maquina: 'vps-dev', caminho: '/home/dev/projects/site', nome: 'site', vistaEm: 40 },
-    { maquina: 'mac', caminho: '/u/dev/site', nome: 'site', vistaEm: 30 },
-    { maquina: 'mac', caminho: '/u/velho/site', nome: 'site', vistaEm: 20 },
-    { maquina: 'mac', caminho: '/u/dev/api', nome: 'api', vistaEm: 10 },
-    { maquina: 'vps-antiga', caminho: '/srv/x', nome: 'x', vistaEm: 5 },
-  ], ['mac', 'vps-dev']);
-  assert.deepEqual(projects, [
-    { nome: 'api', pastas: { mac: '/u/dev/api' } },
-    { nome: 'site', pastas: { mac: '/u/dev/site', 'vps-dev': '/home/dev/projects/site' } },
-  ]);
-});
-
-test('knownProjects: Loja e loja são um projeto só, com a grafia vista por último; os escondidos saem, em qualquer grafia', () => {
-  const linhas = [
-    { maquina: 'vps-dev', caminho: '/home/dev/projects/loja', nome: 'loja', vistaEm: 40 },
-    { maquina: 'mac', caminho: '/u/dev/Loja', nome: 'Loja', vistaEm: 30 },
-    { maquina: 'mac', caminho: '/u/dev/backend', nome: 'backend', vistaEm: 20 },
-  ];
-  assert.deepEqual(knownProjects(linhas, ['mac', 'vps-dev']), [
-    { nome: 'backend', pastas: { mac: '/u/dev/backend' } },
-    { nome: 'loja', pastas: { 'vps-dev': '/home/dev/projects/loja', mac: '/u/dev/Loja' } },
-  ]);
-  assert.deepEqual(knownProjects(linhas, ['mac', 'vps-dev'], ['BACKEND']).map((p) => p.nome), ['loja']);
-});
-
 test('pastaVistaDe: a sessão que ganhou pasta agora vira a raiz do projeto naquela máquina', () => {
   assert.deepEqual(pastaVistaDe(undefined, { cwd: '/u/dev/site/.claude/worktrees/x' }, 7), { maquina: 'mac', caminho: '/u/dev/site', nome: 'site', vistaEm: 7 });
   assert.equal(pastaVistaDe(undefined, { cwd: '/home/dev/projects/site', machine: 'vps-dev' }, 7).maquina, 'vps-dev');
@@ -293,16 +289,16 @@ test('pastaVistaDe: a sessão que ganhou pasta agora vira a raiz do projeto naqu
   assert.equal(pastaVistaDe(undefined, { id: 'sem-pasta' }, 7), null);
 });
 
-test('GET /api/projects: os projetos por nome, com a pasta de cada máquina', async () => {
+test('GET /api/projects: os projetos cadastrados, com a pasta de cada máquina', async () => {
   const app = await setup({ features: { launch: true } });
   try {
     const { status, body } = await app.get('/api/projects');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.projects, [{ nome: NOME, pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
+    assert.deepEqual(body.data.projects, [{ nome: 'Projeto', pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
   } finally {
     await app.close();
   }
-  const escondido = await setup({ features: { launch: true }, escondidos: [NOME.toUpperCase()] });
+  const escondido = await setup({ features: { launch: true }, cadastro: [{ ...CADASTRO[0], escondido: true }] });
   try {
     assert.deepEqual((await escondido.get('/api/projects')).body.data.projects, [], 'projeto escondido sai da Nova demanda');
   } finally {
@@ -310,7 +306,7 @@ test('GET /api/projects: os projetos por nome, com a pasta de cada máquina', as
   }
 });
 
-test('Nova demanda numa VPS: a pasta tem de ser uma das vistas naquela máquina; a filha abre na máquina da mãe', async () => {
+test('Nova demanda numa VPS: a pasta tem de ser a cadastrada naquela máquina; a filha abre na máquina da mãe', async () => {
   const app = await setup({ features: { launch: true } });
   try {
     assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', maquina: 'vps-dev' })).status, 400);
@@ -322,6 +318,14 @@ test('Nova demanda numa VPS: a pasta tem de ser uma das vistas naquela máquina;
     assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta]), [['vps-dev', NA_VPS], ['vps-dev', NA_VPS], ['mac', PROJECT]]);
   } finally {
     await app.close();
+  }
+  const semPasta = await setup({ features: { launch: true }, cadastro: [{ ...CADASTRO[0], pastas: { 'vps-dev': NA_VPS } }] });
+  try {
+    const filha = await semPasta.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'x' });
+    assert.deepEqual([filha.status, filha.body.error], [400, 'a pasta da sessão mãe não é de nenhum projeto cadastrado']);
+    assert.equal((await semPasta.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' })).status, 400);
+  } finally {
+    await semPasta.close();
   }
 });
 

@@ -43,6 +43,21 @@ test('projetos: a chave só no cabeçalho x-api-key, com tempo-limite; devolve n
   assert.ok(!url.includes(CHAVE), 'a chave nunca vai na URL');
 });
 
+test('projetos: guardados por 10 minutos; a falha não fica guardada', async () => {
+  let relogio = 0;
+  const lista = [{ id: '1', name: 'loja', client: null, userId: 'u' }];
+  const { fetch, chamadas } = fetchFalso([new Error('rede'), resposta(200, lista), resposta(200, lista)]);
+  const logJob = createLogJob({ url: URL_BASE, chave: CHAVE, fetch, agora: () => relogio });
+  await assert.rejects(logJob.projetos(), { message: 'fora do ar' });
+  await logJob.projetos();
+  relogio = 10 * 60_000 - 1;
+  await logJob.projetos();
+  assert.equal(chamadas.length, 2);
+  relogio = 10 * 60_000;
+  await logJob.projetos();
+  assert.equal(chamadas.length, 3);
+});
+
 test('registros: o nome em minúsculas no filtro, o limite, só os campos da página; cache de 60 s por projeto', async () => {
   let agora = 1000;
   const registro = { id: 'r1', description: 'Fez X', status: 'done', machine: 'mac', branch: 'main', loggedAt: '2026-12-07T10:00:00Z', repo: 'git@x', tags: [] };

@@ -1,6 +1,6 @@
 # Spec — PR 6 e PR 7: projetos cadastrados à mão
 
-Status: **revisada (duas rodadas), para a sua revisão** (08/12/2026). Origem: o estudo `projetos-revisao.md` e o brainstorming de 08/12. O que mudou em relação ao estudo: o painel deixa de deduzir os projetos e passa a ter um **cadastro à mão**. A varredura de disco, clonar na VPS e levar o `.env` ficaram fora. Depende do PR 4 (#88). O layout do formulário, da gaveta e da lista precisa da sua validação no Claude Design antes do plano.
+Status: **revisada (duas rodadas), para a sua revisão** (08/12/2026). Origem: o estudo `projetos-revisao.md` e o brainstorming de 08/12. O que mudou em relação ao estudo: o painel deixa de deduzir os projetos e passa a ter um **cadastro à mão**. A varredura de disco, clonar na VPS e levar o `.env` ficaram fora. Depende do PR 4 (#88). O layout está no canvas "Layout — Cadastro de projetos (PR 6)" (10/12/2026, a validar), quadros em 3.9; cópia em `docs/redesign/projetos/`.
 
 ## 1. O que entra
 
@@ -318,6 +318,18 @@ Ficam os que **não** caem num projeto (3.3).
 **Ligar:** "do mesmo projeto" passa a ser `projetoCadastrado` igual a `demanda.projeto`, sem diferença de maiúsculas.
 
 ### 3.9 Telas (layout a validar no Claude Design)
+
+**Canvas:** "Layout — Cadastro de projetos (PR 6)", https://claude.ai/artifact/DFByCVL1sYdfUh77R6qLnu (10/12/2026). O canvas é o contrato do layout: o painel sai igual aos quadros. Cópia dos quadros em `docs/redesign/projetos/` (precisam do `support.js` do canvas, não abrem sozinhos).
+
+| Quadro | O que mostra |
+|---|---|
+| `ProjetosNovo` | Lista com "Novo projeto" no topo (laranja, ao lado de "Mostrar escondidos") e a gaveta "Sem projeto" aberta no pé: nome, cliente do log-job, máquina e pasta (o caminho quebra linha, sem reticências), última atividade, "Criar projeto" e "Ligar a…"; no fim, "Ver todos (N)". |
+| `NovoProjeto` | O formulário (moldura do `#launch`, 560 px): nome, cliente com sugestões em pílulas, um cartão por máquina com o caminho e a lista de sugestões aberta (a pasta que já é de outro projeto vem apagada, com o nome do dono), "A própria pasta é um repositório", máquina sem pasta tracejada, apelidos como etiquetas, Cancelar e Salvar. |
+| `EditarProjeto` | Editar: caixas dos repositórios de uma pasta-mãe (worktree marcado), "pasta não encontrada" (amarelo, deixa salvar), "sem resposta" com "↻ tentar de novo" (lilás, deixa salvar), uma recusa de unicidade, "Apagar projeto" no rodapé e a janela de confirmação. |
+| `NovaDemandaProjeto` | Nova demanda: "Cadastre seu primeiro projeto" no lugar do select; "Escolha um projeto" com Abrir desligado; o aviso de projeto sem pasta logo abaixo do campo, com "Cadastrar a pasta". |
+| `GavetaEditar` | "Editar" no topo da página do projeto (o cliente continua editável ali, como no PR 4); a gaveta fechada; a gaveta com o log-job fora do ar (só pastas, com o aviso); a janela "Ligar a um projeto". |
+| `CelProjetos`, `CelNovoProjeto` | Celular a 375 px: "Novo projeto" no cabeçalho, gaveta com os botões lado a lado; o formulário na largura da tela menos 20 px, rolando. |
+
 
 **Formulário do projeto:** é uma janela, como a da Nova demanda. De cima para baixo:
 - nome;

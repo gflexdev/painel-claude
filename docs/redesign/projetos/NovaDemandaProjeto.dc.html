@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Nova demanda: os estados do Projeto</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Unbounded:wght@500;600&amp;family=JetBrains+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input,button,select{font:inherit}
+.col{position:relative;z-index:2;display:flex;flex-direction:column;gap:14px;width:420px;min-width:0}
+.rot{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E8FB0}
+.janela{box-sizing:border-box;padding:26px;border-radius:26px;border:1px solid rgba(233,230,255,.18);background:linear-gradient(170deg,rgba(233,230,255,.12),rgba(233,230,255,.035)),#0E1024;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:18px}
+.janela h2{margin:0;font:500 22px/1.2 'Unbounded',system-ui,sans-serif;color:#F4F2FF}
+.sub{margin:18px 0 0;font-size:14px;line-height:1.45;color:#B9B7D6}
+.sub b{color:#EDEBFA}
+.campo{display:grid;gap:8px;min-width:0;font-size:14px;color:#C8C6E4}
+.inp{width:100%;min-height:46px;box-sizing:border-box;padding:11px 12px;border:1px solid rgba(233,230,255,.16);border-radius:14px;background:rgba(8,9,23,.5);color:#EDEBFA;font:400 15px/1.45 'Instrument Sans',sans-serif}
+.sel{height:46px;padding-block:0;display:flex;align-items:center;justify-content:space-between}
+.sel svg{flex:none}
+.vazio{color:#9C9BBC}
+.aviso{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(224,112,255,.45);background:rgba(224,112,255,.1);font-size:13px;line-height:1.45;color:#F4F2FF}
+.primeiro{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px;border-radius:18px;border:1px dashed rgba(233,230,255,.28);font-size:13px;line-height:1.45;color:#C8C6E4}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 18px;border-radius:999px;border:1px solid rgba(233,230,255,.2);background:transparent;color:#EDEBFA;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.btn.laranja{border:0;background:#F0844C;color:#14132B;font-weight:700}
+.btn:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.resto{display:flex;align-items:center;justify-content:center;min-height:120px;border-radius:18px;border:1px dashed rgba(233,230,255,.12);font-size:12px;color:#7A7A9C;text-align:center;padding:0 20px}
+.botoes{display:flex;gap:10px;margin-top:6px}
+.cancelar{flex:1;height:48px;border-radius:14px;border:1px solid rgba(233,230,255,.2);background:transparent;color:#C8C6E4;font:600 15px 'Instrument Sans',sans-serif}
+.abrir{flex:2;height:48px;border-radius:14px;border:0;background:#EDEBFA;color:#14132B;font:600 15px 'Instrument Sans',sans-serif}
+.abrir:disabled{opacity:.4}
+</style>
+</helmet>
+<div style="width:1440px;height:660px;box-sizing:border-box;position:relative;overflow:hidden;padding:48px 50px;display:flex;gap:40px;justify-content:center;align-items:flex-start;background:radial-gradient(70% 50% at 20% 0%,#1B1F4A 0%,#0E1024 60%,#080917 100%);font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <div aria-hidden="true" style="position:absolute;inset:0;background:rgba(8,9,23,.7)"></div>
+
+  <div class="col">
+    <span class="rot">1 · Nenhum projeto cadastrado</span>
+    <form class="janela" role="dialog" aria-labelledby="h-a">
+      <div><h2 id="h-a">Nova demanda</h2><p class="sub">Abre uma sessão no modo que você escolher. <b>Livre</b>, você conduz; <b>Investigação</b> e <b>Análise</b> só leem e entregam à demanda.</p></div>
+      <label class="campo">Título<input class="inp" value=""></label>
+      <div class="campo">
+        <span>Projeto</span>
+        <div class="primeiro">
+          <span>A Nova demanda abre na pasta de um projeto. Cadastre o primeiro: nome, cliente e a pasta em cada máquina.</span>
+          <button type="button" class="btn laranja">Cadastre seu primeiro projeto</button>
+        </div>
+      </div>
+      <div class="resto">Máquina, Modo, Modelo e Primeiro pedido, como hoje</div>
+      <div class="botoes"><button type="button" class="cancelar">Cancelar</button><button type="submit" class="abrir" disabled>Abrir demanda</button></div>
+    </form>
+  </div>
+
+  <div class="col">
+    <span class="rot">2 · Nada marcado ao abrir</span>
+    <form class="janela" role="dialog" aria-labelledby="h-b">
+      <div><h2 id="h-b">Nova demanda</h2><p class="sub">Abre uma sessão no modo que você escolher. <b>Livre</b>, você conduz; <b>Investigação</b> e <b>Análise</b> só leem e entregam à demanda.</p></div>
+      <label class="campo">Título<input class="inp" value="Revisar o relatório de convênios"></label>
+      <div class="campo">
+        <label>Projeto</label>
+        <div class="inp sel" role="combobox" aria-expanded="false"><span class="vazio">Escolha um projeto</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#C8C6E4" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5l4 4 4-4"></path></svg></div>
+      </div>
+      <div class="resto">Máquina, Modo, Modelo e Primeiro pedido, como hoje.<br>Sem projeto, os cartões de máquina não aparecem.</div>
+      <div class="botoes"><button type="button" class="cancelar">Cancelar</button><button type="submit" class="abrir" disabled>Abrir demanda</button></div>
+    </form>
+  </div>
+
+  <div class="col">
+    <span class="rot">3 · Projeto sem pasta</span>
+    <form class="janela" role="dialog" aria-labelledby="h-c">
+      <div><h2 id="h-c">Nova demanda</h2><p class="sub">Abre uma sessão no modo que você escolher. <b>Livre</b>, você conduz; <b>Investigação</b> e <b>Análise</b> só leem e entregam à demanda.</p></div>
+      <label class="campo">Título<input class="inp" value="Ajustar o login do jaguar"></label>
+      <div class="campo">
+        <label>Projeto</label>
+        <div class="inp sel" role="combobox" aria-expanded="false"><span class="vazio">Escolha um projeto</span><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#C8C6E4" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5l4 4 4-4"></path></svg></div>
+        <div class="aviso" role="status">
+          <span>O projeto “jaguar-beta” ainda não tem pasta em nenhuma máquina.</span>
+          <button type="button" class="btn" style="align-self:flex-start">Cadastrar a pasta</button>
+        </div>
+        <span style="font-size:12px;line-height:1.4;color:#9C9BBC">Sem o Ajuste Abrir sessões, o botão some e fica só a frase.</span>
+      </div>
+      <div class="resto">Máquina, Modo, Modelo e Primeiro pedido, como hoje</div>
+      <div class="botoes"><button type="button" class="cancelar">Cancelar</button><button type="submit" class="abrir" disabled>Abrir demanda</button></div>
+    </form>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":660}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

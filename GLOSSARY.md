@@ -170,6 +170,22 @@ Uma conexão TCP de 2 s, a cada 30 s, de cada **Máquina** ao host de uma rede (
 alcança ou não testada. A rede de um projeto vem de um padrão do caminho dele; internet não é testada.
 _Evitar_: ping, health check
 
+### Projetos
+
+**Projeto**:
+Um trabalho que você cadastrou no painel, com nome, cliente, uma pasta em cada máquina onde existe e os repositórios
+de dentro que fazem parte dele. A demanda abre na pasta dele.
+_Evitar_: repositório (um projeto pode ter vários).
+
+**Pasta do projeto**:
+Onde o Claude abre numa máquina. Pode ser um repositório ou uma pasta-mãe com vários.
+
+**Apelido**:
+Um nome do log-job que pertence a um projeto sem ser repositório dele. Exemplo: `oabrj-intranet`.
+
+**Sem projeto**:
+O que o painel ou o log-job viu e não cai em nenhum projeto cadastrado.
+
 ## Relações
 
 - Um **Aviso** sai sempre de uma **Sessão vigiada**; sessão que não é vigiada nunca gera **Aviso**

@@ -1,11 +1,13 @@
 /*
  * Nova demanda, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro de 420 sobre o céu, chaves
- * de 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale só para #launch e #settings; a janela de
- * Arquivadas segue com a moldura de panel.css até o ticket dela.
+ * de 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale para #launch, #settings e a janela de projeto do
+ * PR 6 (#projeto-janela, que usa os campos e os botões da Nova demanda); a de Arquivadas segue com a moldura de
+ * panel.css até o ticket dela.
  */
 
-:is(#launch, #settings).picker {
+:is(#launch, #settings, #projeto-janela).picker {
   width: min(420px, calc(100vw - 32px));
+  max-width: none; /* o showModal põe max-width: calc(100% - 38px), que come a largura do celular */
   max-height: calc(100dvh - 48px);
   border: var(--cb-vidro-borda);
   border-radius: var(--cb-raio-xg);
@@ -17,28 +19,28 @@
   scrollbar-width: thin;
   scrollbar-color: var(--cb-linha-forte) transparent;
 }
-:is(#launch, #settings).picker::backdrop {
+:is(#launch, #settings, #projeto-janela).picker::backdrop {
   background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-:is(#launch, #settings) .picker-card { padding: 26px; }
+:is(#launch, #settings, #projeto-janela) .picker-card { padding: 26px; }
 /* O quadro empilha tudo com um passo só: 18 na Nova demanda, 14 nos Ajustes (título, subtítulo e cada linha). */
-#launch { --passo: 18px; }
+:is(#launch, #projeto-janela) { --passo: 18px; }
 #settings { --passo: 14px; }
-:is(#launch, #settings) .picker-head { margin-bottom: var(--passo); }
-:is(#launch, #settings) .picker-head h2 {
+:is(#launch, #settings, #projeto-janela) .picker-head { margin-bottom: var(--passo); }
+:is(#launch, #settings, #projeto-janela) .picker-head h2 {
   font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo);
   color: var(--cb-tinta-forte);
 }
-:is(#launch, #settings) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
+:is(#launch, #settings, #projeto-janela) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
 /* O quadro não tem ✕: aqui ele fica (no toque é o jeito de fechar), pequeno ao lado do título, e o subtítulo
    corre a largura toda embaixo dos dois. */
 #settings .picker-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--cb-esp-3); }
 #settings .picker-head > div { display: contents; }
 #settings .picker-head .picker-sub { grid-column: 1 / -1; }
 #settings .picker-head form { grid-row: 1; grid-column: 2; margin: -6px -6px -6px 0; }
-:is(#launch, #settings) .close {
+:is(#launch, #settings, #projeto-janela) .close {
   flex: none;
   width: 36px;
   height: 36px;
@@ -49,11 +51,11 @@
   font-size: var(--cb-letra-m);
   transition: background var(--cb-rapido), color var(--cb-rapido);
 }
-:is(#launch, #settings) .close:hover { background: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
-:is(#launch, #settings) .close:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+:is(#launch, #settings, #projeto-janela) .close:hover { background: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
+:is(#launch, #settings, #projeto-janela) .close:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* Chave liga/desliga (checkbox com role="switch"): 46×28, bolinha branca de 22. */
-:is(#launch, #settings) .setting-switch {
+:is(#launch, #settings, #projeto-janela) .setting-switch {
   flex: none;
   width: 46px;
   height: 28px;
@@ -62,7 +64,7 @@
   background: var(--cb-chave-desligada);
   transition: background var(--cb-rapido);
 }
-:is(#launch, #settings) .setting-switch::after {
+:is(#launch, #settings, #projeto-janela) .setting-switch::after {
   top: 3px;
   left: 3px;
   width: 22px;
@@ -71,14 +73,14 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   transition: transform var(--cb-normal) var(--cb-ease-saida);
 }
-:is(#launch, #settings) .setting-switch:checked { background: var(--cb-parada); }
-:is(#launch, #settings) .setting-switch:checked::after { transform: translateX(18px); }
-:is(#launch, #settings) .setting-switch:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+:is(#launch, #settings, #projeto-janela) .setting-switch:checked { background: var(--cb-parada); }
+:is(#launch, #settings, #projeto-janela) .setting-switch:checked::after { transform: translateX(18px); }
+:is(#launch, #settings, #projeto-janela) .setting-switch:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- Nova demanda ---------- */
-#launch .launch-form { gap: var(--passo); }
-#launch .launch-field { gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
-#launch .launch-input {
+:is(#launch, #projeto-janela) .launch-form { gap: var(--passo); }
+:is(#launch, #projeto-janela) .launch-field { gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
+:is(#launch, #projeto-janela) .launch-input {
   min-height: 46px;
   padding: 11px 12px;
   border: 1px solid var(--cb-linha-forte);
@@ -88,8 +90,8 @@
   font: 400 var(--cb-letra-nome) / 1.45 var(--cb-fonte-texto);
   transition: border-color var(--cb-rapido);
 }
-#launch .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
-#launch .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
+:is(#launch, #projeto-janela) .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
+:is(#launch, #projeto-janela) .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
 /* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
 #launch textarea.launch-input { resize: none; min-height: 113px; padding: 12px; }
 #launch select.launch-input { height: 46px; padding-block: 0; }
@@ -170,7 +172,7 @@
 
 .launch-botoes { display: flex; gap: 10px; margin-top: 6px; }
 .launch-cancelar,
-#launch .launch-submit {
+:is(#launch, #projeto-janela) .launch-submit {
   height: 48px;
   border-radius: var(--cb-raio-m);
   font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto);
@@ -180,17 +182,17 @@
 .launch-cancelar { flex: 1; border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent); background: transparent; color: var(--cb-tinta-suave); }
 .launch-cancelar:not(:disabled):hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
 .launch-cancelar:disabled { opacity: 0.4; cursor: default; }
-#launch .launch-submit {
+:is(#launch, #projeto-janela) .launch-submit {
   flex: 2;
   min-height: 0;
   border: 0;
   background: var(--cb-tinta);
   color: var(--cb-tinta-sobre-claro);
 }
-#launch .launch-submit:not(:disabled):hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
-#launch .launch-submit:disabled { opacity: 0.4; }
-.launch-cancelar:not(:disabled):active, #launch .launch-submit:not(:disabled):active { transform: translateY(0) scale(0.98); }
-.launch-cancelar:focus-visible, #launch .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+:is(#launch, #projeto-janela) .launch-submit:not(:disabled):hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+:is(#launch, #projeto-janela) .launch-submit:disabled { opacity: 0.4; }
+.launch-cancelar:not(:disabled):active, :is(#launch, #projeto-janela) .launch-submit:not(:disabled):active { transform: translateY(0) scale(0.98); }
+.launch-cancelar:focus-visible, :is(#launch, #projeto-janela) .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- Ajustes / Este aparelho ---------- */
 /* No Mac, chaves e Avisos são uma lista só (sem título entre elas): blocos e linhas no mesmo passo. */
@@ -286,15 +288,15 @@
 #settings .sobre-texto .sobre-aviso { color: var(--cb-tinta-apagada); }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(#launch, #settings) * { transition: none !important; }
+  :is(#launch, #settings, #projeto-janela) * { transition: none !important; }
 }
 
 /* Celular: a janela ocupa quase a tela toda e o texto do campo fica em 16 px (sem zoom do iOS). */
 @media (max-width: 520px) {
-  :is(#launch, #settings).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 22px; }
-  :is(#launch, #settings) .picker-card { padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); }
-  #launch .launch-input { font-size: 16px; }
-  :is(#launch, #settings) .close { width: 44px; height: 44px; }
+  :is(#launch, #settings, #projeto-janela).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 22px; }
+  :is(#launch, #settings, #projeto-janela) .picker-card { padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); }
+  :is(#launch, #projeto-janela) .launch-input { font-size: 16px; }
+  :is(#launch, #settings, #projeto-janela) .close { width: 44px; height: 44px; }
   #settings .push-btn { height: 44px; }
   #settings .picker-head form { margin-block: -10px; }
 }

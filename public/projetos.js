@@ -151,3 +151,62 @@ export function projetoDePartida(projetos, pedido, antes) {
   if (pedido) return achar(pedido) ?? null;
   return achar(antes) ?? null;
 }
+
+// ---------- cadastro (PR 6) ----------
+
+const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+
+/**
+ * O estado do cartão de uma máquina no formulário de projeto, a partir da leitura da pasta (GET
+ * /api/cadastro/repositorios): { estado, texto, ajuda?, proprio?, tentar? }. `leitura` null = campo vazio; { lendo }
+ * = esperando; { invalido: motivo } = o 400 da rota.
+ */
+export function estadoDaPasta(leitura) {
+  if (!leitura) return { estado: 'vazia', texto: 'sem pasta' };
+  if (leitura.lendo) return { estado: 'lendo', texto: 'conferindo a pasta…' };
+  if (leitura.invalido) return { estado: 'erro', texto: 'caminho inválido', ajuda: `${maiuscula(leitura.invalido)}.` };
+  if (leitura.erro) return { estado: 'erro', texto: 'sem resposta', ajuda: `${maiuscula(leitura.erro)}. Dá para salvar mesmo assim.`, tentar: true };
+  if (!leitura.existe) {
+    return { estado: 'falta', texto: 'pasta não encontrada', ajuda: 'Dá para salvar assim e clonar depois. A Nova demanda só abre nela quando a pasta existir.' };
+  }
+  const n = leitura.repositorios.length;
+  return { estado: 'achou', texto: n ? `pasta encontrada · ${contar(n, 'repositório', 'repositórios')}` : 'pasta encontrada', proprio: leitura.repositorio };
+}
+
+/** Os clientes para os chips do Novo projeto: os da lista e os do log-job na gaveta, sem repetir (a grafia que veio primeiro). */
+export function clientesConhecidos(grupos, linhasDaGaveta) {
+  const todos = [...grupos.map((g) => g.cliente), ...linhasDaGaveta.map((l) => l.cliente)].filter(Boolean);
+  return todos.filter((c, i) => todos.findIndex((d) => d.toLowerCase() === c.toLowerCase()) === i);
+}
+
+/** Um apelido a mais: o texto limpo (sem a vírgula de quem digitou), sem repetir sem diferença de maiúsculas. */
+export function comApelido(apelidos, texto) {
+  const novo = String(texto).trim().replace(/,+$/, '').trim();
+  if (!novo || apelidos.some((a) => a.toLowerCase() === novo.toLowerCase())) return apelidos;
+  return [...apelidos, novo];
+}
+
+/** O resumo da gaveta "Sem projeto": nomes, ou só pastas quando o log-job não respondeu. */
+export function resumoDaGaveta({ linhas, aviso }) {
+  if (!linhas.length) return 'nada com atividade nos últimos 90 dias';
+  return `${contar(linhas.length, aviso ? 'pasta' : 'nome', aviso ? 'pastas' : 'nomes')} com atividade nos últimos 90 dias`;
+}
+
+/** O aviso da gaveta com o log-job fora ou desligado. */
+export const avisoDaGaveta = (aviso) => (aviso === 'desligado'
+  ? 'Só as pastas: o log-job não está ligado neste painel.'
+  : `Só as pastas: o log-job não respondeu (${aviso}). Os nomes dele voltam quando ele responder.`);
+
+/** A linha de baixo do nome na gaveta, em partes ({ texto, forte? }). */
+export function clienteDaGaveta(linha, aviso) {
+  if (aviso) return [{ texto: 'cliente do log-job indisponível' }];
+  return linha.cliente ? [{ texto: 'log-job: ' }, { texto: linha.cliente, forte: true }] : [{ texto: 'sem cliente no log-job' }];
+}
+
+/** O Novo projeto que "Criar projeto" abre, a partir de uma linha da gaveta. */
+export const projetoDaGaveta = (linha) => ({
+  nome: linha.nome, cliente: linha.cliente, pastas: Object.fromEntries(linha.pastas.map((p) => [p.maquina, p.caminho])), repositorios: [], apelidos: [],
+});
+
+/** O aviso da Nova demanda para o projeto pedido que não tem pasta em nenhuma máquina da escolha. */
+export const avisoSemPasta = (nome) => `O projeto "${nome}" ainda não tem pasta em nenhuma máquina.`;

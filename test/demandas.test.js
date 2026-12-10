@@ -28,9 +28,9 @@ test('recusa título e pedido vazios ou longos, pasta fora da lista e modelo for
   assert.throws(() => pedidoDeDemanda({ ...BOM, modelo: 'gpt' }, PASTAS), /opus, sonnet ou haiku/);
 });
 
-test('a demanda nova leva o projeto da pasta (worktree conta como o repositório)', () => {
-  assert.deepEqual(novaDemanda({ titulo: 'T', pasta: '/u/dev/loja/.claude/worktrees/x' }, { agora: 5, id: 'd1' }), {
-    id: 'd1', titulo: 'T', pasta: '/u/dev/loja/.claude/worktrees/x', projeto: 'loja', criadaEm: 5,
+test('a demanda nova leva o projeto cadastrado que vem de quem chama, não o nome da pasta', () => {
+  assert.deepEqual(novaDemanda({ titulo: 'T', pasta: '/u/dev/oabrj/intranet/intranet-backend', projeto: 'intranet' }, { agora: 5, id: 'd1' }), {
+    id: 'd1', titulo: 'T', pasta: '/u/dev/oabrj/intranet/intranet-backend', projeto: 'intranet', criadaEm: 5,
   });
   assert.deepEqual(MODELOS, ['opus', 'sonnet', 'haiku']);
 });

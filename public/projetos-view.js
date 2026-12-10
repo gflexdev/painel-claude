@@ -1,11 +1,14 @@
-// A visão Projetos (spec do PR 4): a lista por cliente e a página do projeto (#/projeto/<nome>). Camada de DOM sobre
-// projetos.js, que diz os textos. Os dados vêm de /api/projetos e chegam de novo a cada snapshot, no máximo um
-// pedido a cada 2 s; os registros do log-job vêm à parte, uma vez por abertura da página (ou em "Tentar de novo").
+// A visão Projetos (specs dos PRs 4 e 6): a lista por cliente, com Novo projeto e a gaveta "Sem projeto", e a página
+// do projeto (#/projeto/<nome>), com Editar. Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
+// projeto-form.js. Os dados vêm de /api/projetos e chegam de novo a cada snapshot, no máximo um pedido a cada 2 s; os
+// registros do log-job vêm à parte, uma vez por abertura da página (ou em "Tentar de novo"), e a gaveta uma vez por
+// abertura da lista (ou depois de salvar).
 import { el } from './format.js';
 import { rotaDaDemanda } from './modos.js';
 import {
-  avisoDosRegistros, chipDoEstado, chipsDaSessao, contaDoProjeto, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao,
-  nomeDoGrupo, quandoFoi, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
+  avisoDaGaveta, avisoDosRegistros, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, linhaCurtaDoProjeto,
+  metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes,
+  rotaDoProjeto, subtituloDoGrupo,
 } from './projetos.js';
 
 const ESPERA_MS = 2000;
@@ -52,10 +55,11 @@ function secao(classe, titulo, resumo) {
 
 /**
  * @param {{ raiz: HTMLElement, api: object, features: () => object, agora: () => number,
- *   aoNova: (projeto: string) => void, aoLigar: (pedido: object) => void }} opcoes
- *   aoNova abre a Nova demanda com o projeto marcado; aoLigar abre a janela Ligar (ligar-janela.js).
+ *   aoNova: (projeto: string) => void, aoLigar: (pedido: object) => void, form: object }} opcoes
+ *   aoNova abre a Nova demanda com o projeto marcado; aoLigar abre a janela Ligar (ligar-janela.js); form é o
+ *   formulário de projeto (projeto-form.js).
  */
-export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar }) {
+export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar, form }) {
   let nome = null;
   let dados = null;
   let falha = null;
@@ -66,6 +70,10 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   let pedido = 0;
   let ultimo = 0;
   let espera = null;
+  /** A gaveta "Sem projeto": a resposta, se está aberta e se mostra todos (ela fica como você deixou). */
+  let gaveta = null;
+  let gavetaAberta = false;
+  let gavetaTodos = false;
   const pode = () => Boolean(features().launch);
   // A primeira pintura pode sair antes do snapshot (sem as features): quando o pode muda, pinta de novo.
   let pintadoCom = null;
@@ -104,6 +112,28 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       if (alvo === nome) registros = { erro: 'fora do ar', detalhe: error.message };
     }
     if (alvo === nome && !editando) pintar();
+  }
+
+  async function carregarGaveta() {
+    try {
+      gaveta = await api.get(`/api/projetos/sem-projeto${gavetaTodos ? '?todos=1' : ''}`);
+    } catch (error) {
+      gaveta = { linhas: [], total: 0, aviso: null, falha: error.message };
+    }
+    if (!nome && !editando) pintar();
+  }
+
+  /** O formulário salvou ou apagou: a página segue o nome novo (ou volta à lista); a lista e a gaveta vêm de novo. */
+  function depoisDoFormulario(resultado) {
+    if (!resultado) return;
+    if (resultado.apagado) location.hash = VOLTAR;
+    else if (nome && resultado.projeto.nome !== nome) location.hash = rotaDoProjeto(resultado.projeto.nome);
+    else {
+      carregar();
+      // Apelidos e repositórios podem ter mudado: o bloco de registros lê de novo.
+      if (nome) carregarRegistros();
+    }
+    carregarGaveta();
   }
 
   /** Uma ação que muda algo: o erro aparece no alto da página; depois os dados vêm de novo. */
@@ -152,9 +182,60 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return no;
   }
 
+  function linhaDaGaveta(linha, todos) {
+    const no = el('div', 'gaveta-linha');
+    const nomes = el('div');
+    nomes.append(el('div', 'gaveta-nome', linha.nome), partes(el('div', 'gaveta-cliente'), clienteDaGaveta(linha, gaveta.aviso)));
+    const pastas = el('div', 'gaveta-pastas');
+    pastas.append(...linha.pastas.map((p) => {
+      const pasta = el('div', 'gaveta-pasta');
+      pasta.append(el('span', '', p.maquina), el('code', '', p.caminho));
+      return pasta;
+    }));
+    no.append(nomes, pastas, el('div', 'projeto-quando', quandoFoi(linha.ultimaAtividade, agora())));
+    if (pode()) {
+      const acoes = el('div', 'gaveta-acoes');
+      acoes.append(
+        botao('Criar projeto', '', async () => depoisDoFormulario(await form.abrir({ inicial: projetoDaGaveta(linha) }))),
+        botao('Ligar a…', '', async () => depoisDoFormulario(await form.ligar({ nome: linha.nome, projetos: todos }))),
+      );
+      no.append(acoes);
+    }
+    return no;
+  }
+
+  /** A gaveta "Sem projeto" no pé da lista. `todos`: os projetos da lista, para o "Ligar a…". */
+  function gavetaDaLista(todos) {
+    const caixa = el('details', 'gaveta');
+    caixa.open = gavetaAberta;
+    caixa.addEventListener('toggle', () => { gavetaAberta = caixa.open; });
+    const resumo = el('summary');
+    resumo.append(el('span', 'gaveta-titulo', 'Sem projeto'));
+    if (gaveta) resumo.append(el('span', 'gaveta-resumo', gaveta.falha ? `não consegui ler (${gaveta.falha})` : resumoDaGaveta(gaveta)));
+    resumo.append(el('span', 'gaveta-dica', 'o que o painel ou o log-job viu e não cai em nenhum projeto'));
+    caixa.append(resumo);
+    if (!gaveta) return caixa;
+    if (gaveta.aviso) {
+      const aviso = el('p', 'gaveta-aviso', avisoDaGaveta(gaveta.aviso));
+      aviso.setAttribute('role', 'status');
+      caixa.append(aviso);
+    }
+    caixa.append(...gaveta.linhas.map((linha) => linhaDaGaveta(linha, todos)));
+    if (!gavetaTodos && gaveta.total > gaveta.linhas.length) {
+      const pe = el('div', 'gaveta-pe');
+      pe.append(
+        el('span', 'projeto-resumo', 'Os mais antigos e os nomes do log-job sem atividade no painel ficam em “ver todos”.'),
+        botao(`Ver todos (${gaveta.total})`, '', () => { gavetaTodos = true; carregarGaveta(); }),
+      );
+      caixa.append(pe);
+    }
+    return caixa;
+  }
+
   function pintarLista({ grupos, escondidos }) {
     const cabeca = el('header', 'projetos-cabeca');
     cabeca.append(partes(el('p', 'projetos-resumo'), resumoDaLista(grupos).flatMap((p, i) => (i ? [{ texto: ' · ' }, p] : [p]))));
+    const direita = el('div', 'projetos-cabeca-acoes');
     if (escondidos || mostrarEscondidos) {
       const caixa = el('label', 'projetos-escondidos');
       const marca = el('input');
@@ -162,12 +243,17 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       marca.checked = mostrarEscondidos;
       marca.addEventListener('change', () => { mostrarEscondidos = marca.checked; carregar(); });
       caixa.append(marca, 'Mostrar escondidos ', el('span', '', `(${escondidos})`));
-      cabeca.append(caixa);
+      direita.append(caixa);
     }
+    if (pode()) direita.append(botao('Novo projeto', 'laranja', async () => depoisDoFormulario(await form.abrir())));
+    cabeca.append(direita);
     const corpo = grupos.length
       ? grupos.map(grupoDaLista)
-      : [el('p', 'projetos-vazio', 'Nenhum projeto ainda. Eles aparecem quando uma sessão abre numa pasta de projeto.')];
-    raiz.replaceChildren(cabeca, ...corpo);
+      : [el('p', 'projetos-vazio', pode()
+        ? 'Nenhum projeto ainda. Cadastre o primeiro em Novo projeto, ou a partir de um nome da gaveta Sem projeto.'
+        : 'Nenhum projeto ainda. Ligue o Ajuste Abrir sessões para cadastrar.')];
+    const todos = grupos.flatMap((g) => g.projetos.map(({ nome: n, cliente }) => ({ nome: n, cliente })));
+    raiz.replaceChildren(cabeca, ...corpo, gavetaDaLista(todos));
   }
 
   // ---------- página ----------
@@ -215,6 +301,10 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     cabeca.append(esquerda);
     if (pode()) {
       const acoes = el('div', 'projeto-acoes');
+      acoes.append(botao('Editar', 'projeto-editar', async () => depoisDoFormulario(await form.abrir({
+        projeto: { ...projeto, pastas: Object.fromEntries(dados.pastas.map((p) => [p.maquina, p.caminho])) },
+        demandas: dados.demandas.abertas.length + dados.demandas.totalConcluidas,
+      }))));
       const esconder = botao(projeto.escondido ? 'Mostrar na lista' : 'Esconder', '', (e) => agir(e.currentTarget, rotaDoProjetoNaApi(projeto.nome), { escondido: !projeto.escondido }));
       acoes.append(esconder);
       // Escondido não está na escolha da Nova demanda: o botão abriria com outro projeto marcado.
@@ -286,13 +376,15 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       meta.append(quandoFoi(r.loggedAt, agora()));
       linha.append(el('span', '', r.description), meta);
       return linha;
-    }), el('span', 'projeto-nota', 'Mostra os 20 mais novos.'));
+    }), el('span', 'projeto-nota', 'Mostra os 20 mais novos, de todos os nomes do projeto.'));
+    // Um dos nomes não respondeu: os dos outros ficam, e o motivo aparece uma vez.
+    if (registros.aviso) bloco.append(el('p', 'projeto-nota', `Faltam os registros de um dos nomes (${registros.aviso}).`));
     return bloco;
   }
 
   function blocoDasPastas(pastas) {
     const bloco = secao('projeto-lado', 'Pastas por máquina');
-    if (!pastas.length) bloco.append(el('p', 'projeto-resumo', 'Nenhuma pasta deste projeto numa máquina ligada.'));
+    if (!pastas.length) bloco.append(el('p', 'projeto-resumo', pode() ? 'Nenhuma pasta cadastrada: cadastre em Editar.' : 'Nenhuma pasta cadastrada.'));
     bloco.append(...pastas.map((p) => {
       const linha = el('div', 'projeto-pasta');
       linha.append(el('b', '', p.maquina), el('code', '', p.caminho));
@@ -352,6 +444,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       pintar();
       carregar();
       if (nome) carregarRegistros();
+      else carregarGaveta();
     },
     aberto: () => nome,
   };

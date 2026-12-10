@@ -44,7 +44,7 @@ async function montar({ semComandos = false, falha = null, fontes = {} } = {}) {
     motor,
     store: { get: (id) => sessoes[id] },
     maquinas: () => ['mac', 'vps-dev'],
-    pastasVistas: () => [{ maquina: 'mac', caminho: '/u/dev/loja' }, { maquina: 'vps-dev', caminho: '/home/dev/projects/loja' }],
+    pastas: () => [{ maquina: 'mac', caminho: '/u/dev/loja' }, { maquina: 'vps-dev', caminho: '/home/dev/projects/loja' }],
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
     log: (linha) => linhas.push(linha),
   });

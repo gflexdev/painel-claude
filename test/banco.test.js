@@ -194,59 +194,101 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
       return v;
     };
     createBanco({ arquivo });
-    assert.equal(versao(), 4);
+    assert.equal(versao(), 5);
     verifica(createBanco({ arquivo }));
-    assert.equal(versao(), 4);
+    assert.equal(versao(), 5);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('a migração 4 semeia um projeto por nome visto (pasta ou demanda), sem diferença de maiúsculas e sem cliente', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v4-'));
+test('a migração 5 começa o cadastro do zero: os projetos da semente saem, as demandas ficam', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v5-'));
   const arquivo = join(dir, 'painel.db');
   try {
     const antigo = new DatabaseSync(arquivo);
     antigo.exec(BANCO_DO_PR2);
-    const vePasta = antigo.prepare('INSERT INTO pasta_vista (maquina, caminho, nome, vista_em) VALUES (?, ?, ?, ?)');
-    vePasta.run('mac', '/u/dev/Loja', 'Loja', 10);
-    vePasta.run('vps-dev', '/home/dev/projects/loja', 'loja', 20);
+    antigo.prepare('INSERT INTO pasta_vista (maquina, caminho, nome, vista_em) VALUES (?, ?, ?, ?)').run('mac', '/u/dev/Loja', 'Loja', 10);
     antigo.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)').run('d9', 'x', '/u/dev/api', 'api', 30);
     antigo.close();
     const banco = createBanco({ arquivo });
-    assert.deepEqual(banco.projetos().map((p) => [p.nome.toLowerCase(), p.cliente, p.escondido, p.mudadoEm]), [
-      ['api', null, false, null],
-      ['loja', null, false, null],
-    ]);
+    assert.deepEqual(banco.cadastro(), []);
+    assert.equal(banco.demanda('d9').projeto, 'api');
+    assert.equal(banco.pastasVistas().length, 1);
     banco.fechar();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('projeto: o nome não diferencia maiúsculas; acrescentar não sobrescreve; completar só o cliente vazio e não mudado', () => {
-  const banco = createBanco({ arquivo: ':memory:' });
-  assert.equal(banco.acrescentarProjeto('Loja', null, 10), true);
-  assert.equal(banco.acrescentarProjeto('loja', 'Gflex', 20), false, 'loja e Loja são o mesmo projeto');
-  assert.deepEqual(banco.projeto('LOJA'), { nome: 'Loja', cliente: null, escondido: false, criadoEm: 10, mudadoEm: null });
-  assert.equal(banco.completarCliente('loja', 'Gflex'), true);
-  assert.equal(banco.completarCliente('loja', 'Outro'), false, 'já tem cliente');
-  assert.equal(banco.projeto('loja').cliente, 'Gflex');
-  assert.equal(banco.projeto('nao-existe'), null);
+const LOJA = Object.freeze({
+  nome: 'Loja', cliente: 'Gflex', pastas: { mac: '/u/dev/Loja', 'vps-dev': '/home/dev/projects/loja' },
+  repositorios: ['loja-api', 'loja-web'], apelidos: ['loja-hml'],
 });
 
-test('mudarProjeto: mudar o cliente grava mudado_em (e a sincronização não o completa mais); esconder não grava', () => {
+test('salvarProjeto cria com as pastas e os nomes; projeto(nome) não diferencia maiúsculas', () => {
   const banco = createBanco({ arquivo: ':memory:' });
-  banco.acrescentarProjeto('site', null, 10);
-  assert.equal(banco.mudarProjeto('SITE', { escondido: true }, 50), true);
-  assert.deepEqual([banco.projeto('site').escondido, banco.projeto('site').mudadoEm], [true, null]);
-  assert.equal(banco.mudarProjeto('site', { cliente: null }, 60), true);
-  assert.equal(banco.projeto('site').mudadoEm, 60);
-  assert.equal(banco.completarCliente('site', 'Gflex'), false, 'você escolheu "sem cliente"');
-  assert.equal(banco.mudarProjeto('site', { cliente: 'OAB-RJ', escondido: false }, 70), true);
-  assert.deepEqual(banco.projeto('site'), { nome: 'site', cliente: 'OAB-RJ', escondido: false, criadoEm: 10, mudadoEm: 70 });
-  assert.equal(banco.mudarProjeto('nao-existe', { escondido: true }, 80), false);
-  assert.deepEqual(banco.projetos().map((p) => p.nome), ['site']);
+  banco.salvarProjeto(null, LOJA, 10);
+  assert.deepEqual(banco.projeto('LOJA'), {
+    nome: 'Loja', cliente: 'Gflex', escondido: false, criadoEm: 10, mudadoEm: 10,
+    pastas: { mac: '/u/dev/Loja', 'vps-dev': '/home/dev/projects/loja' },
+    repositorios: ['loja-api', 'loja-web'], apelidos: ['loja-hml'],
+  });
+  assert.equal(banco.projeto('nao-existe'), null);
+  assert.deepEqual(banco.cadastro().map((p) => p.nome), ['Loja']);
+});
+
+test('salvarProjeto troca as pastas e os nomes, e renomear leva as demandas (só a grafia também)', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarProjeto(null, LOJA, 10);
+  banco.criarDemanda({ id: 'd1', titulo: 'Velha', pasta: '/u/dev/Loja', projeto: 'loja', criadaEm: 5 });
+  banco.salvarProjeto('loja', { ...LOJA, nome: 'loja', escondido: true, pastas: { mac: '/u/dev/Loja' }, apelidos: [] }, 20);
+  assert.deepEqual(banco.projeto('Loja'), {
+    nome: 'loja', cliente: 'Gflex', escondido: true, criadoEm: 10, mudadoEm: 20,
+    pastas: { mac: '/u/dev/Loja' }, repositorios: ['loja-api', 'loja-web'], apelidos: [],
+  });
+  banco.salvarProjeto('loja', { ...LOJA, nome: 'mercado', pastas: { mac: '/u/dev/Loja' } }, 30);
+  assert.equal(banco.projeto('loja'), null);
+  assert.deepEqual(banco.projeto('mercado').pastas, { mac: '/u/dev/Loja' });
+  assert.deepEqual(banco.projeto('mercado').repositorios, ['loja-api', 'loja-web']);
+  assert.equal(banco.demanda('d1').projeto, 'mercado');
+  assert.deepEqual(banco.demandasDoProjeto('MERCADO').map((d) => d.id), ['d1']);
+});
+
+test('maiúscula com acento: renomear leva a demanda gravada em minúscula, e a busca e a atividade a acham', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarProjeto(null, { ...LOJA, nome: 'Órion', pastas: { mac: '/u/dev/orion' }, repositorios: [], apelidos: [] }, 10);
+  banco.criarDemanda({ id: 'd1', titulo: 'x', pasta: '/u/dev/orion', projeto: 'órion', criadaEm: 5 });
+  assert.deepEqual(banco.demandasDoProjeto('ÓRION').map((d) => d.id), ['d1']);
+  assert.deepEqual(banco.ultimaAtividadePorProjeto(), { órion: 5 });
+  banco.salvarProjeto('Órion', { ...LOJA, nome: 'Vega', pastas: { mac: '/u/dev/orion' }, repositorios: [], apelidos: [] }, 20);
+  assert.equal(banco.demanda('d1').projeto, 'Vega');
+});
+
+test('salvarProjeto: o banco recusa a mesma pasta e o mesmo nome em dois projetos, e não grava nada', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarProjeto(null, LOJA, 10);
+  const site = { nome: 'site', cliente: null, pastas: { mac: '/u/dev/site' }, repositorios: [], apelidos: [] };
+  assert.throws(() => banco.salvarProjeto(null, { ...site, pastas: { mac: '/u/dev/Loja' } }, 20), /UNIQUE/);
+  assert.throws(() => banco.salvarProjeto(null, { ...site, apelidos: ['LOJA-API'] }, 20), /UNIQUE/);
+  assert.deepEqual(banco.cadastro().map((p) => p.nome), ['Loja']);
+  banco.salvarProjeto(null, { ...site, pastas: { 'vps-dev': '/u/dev/Loja' } }, 20);
+  assert.deepEqual(banco.cadastro().map((p) => p.nome), ['Loja', 'site'], 'a mesma pasta em outra máquina pode');
+  banco.criarDemanda({ id: 'd1', titulo: 'Velha', pasta: '/u/dev/Loja', projeto: 'Loja', criadaEm: 5 });
+  assert.throws(() => banco.salvarProjeto('Loja', { ...LOJA, nome: 'mercado', pastas: { 'vps-dev': '/u/dev/Loja' } }, 30), /UNIQUE/);
+  assert.equal(banco.demanda('d1').projeto, 'Loja', 'renomear que falha no meio volta tudo, a demanda também');
+});
+
+test('apagarProjeto tira as pastas e os nomes; as demandas guardam o texto e voltam com o mesmo nome', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarProjeto(null, LOJA, 10);
+  banco.criarDemanda({ id: 'd1', titulo: 'Velha', pasta: '/u/dev/Loja', projeto: 'Loja', criadaEm: 5 });
+  assert.equal(banco.apagarProjeto('LOJA'), true);
+  assert.equal(banco.apagarProjeto('loja'), false);
+  assert.deepEqual(banco.cadastro(), []);
+  banco.salvarProjeto(null, { ...LOJA, apelidos: [] }, 30);
+  assert.deepEqual(banco.projeto('loja').apelidos, [], 'os nomes de antes não sobraram');
+  assert.deepEqual(banco.demandasDoProjeto('loja').map((d) => d.id), ['d1']);
 });
 
 test('demandas do projeto sem diferença de maiúsculas; abertas de todos; a última atividade por projeto', () => {

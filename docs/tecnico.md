@@ -177,18 +177,24 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `GET /api/settings` | `{ features, canChange }`: `canChange` é `true` só no próprio Mac (loopback sem proxy) |
 | `POST /api/settings` | `{ chat?, launch?, closeRemove?, machines? }` (booleanos). Token no cabeçalho **e** do próprio Mac; senão 403 |
 | `POST /api/sessions/:id/message` | `{ text, vigiar? }` (até 4000). Ajuste `chat`. 200 `{ status: delivered \| queued, watched }`; 409 se a sessão ainda não ouve o painel. `vigiar: true` liga a vigia quando a mensagem é aceita. Sessão do motor: não depende do ajuste, e uma sessão Desligada é retomada; 409 se foi encerrada, 404 se não existe |
-| `GET /api/projects` | `{ projects: [{ path, name }], canLaunch }`: pastas de projeto vistas nas sessões. Ajuste `launch` |
-| `GET /api/comandos` | a lista do autocomplete: `?sessao=<id>` (do motor: da própria sessão viva ou, Desligada, da pasta; de fora no Mac: da pasta, sem nativos e com `chamaOClaude: true`), `?mae=<id>` (a filha da Nova demanda: máquina da mãe, raiz do repositório) ou `?maquina=<id>&pasta=<caminho>` (só máquina da escolha e pasta vista nela). `{ itens: [{ nome, descricao, dica, origem }], chamaOClaude? }`; origem `skill`, `plugin <x>` ou `nativo` (só `compact`, `context`, `usage`, `init`, `security-review`, `recap`). Sem processo novo para sessão viva; para pasta, um `claude` sem hooks e sem mensagem, com cache de 10 min por máquina e pasta. 400 máquina ou pasta fora da lista; 404 sem a sessão; 502 com o motivo se a lista não veio (15 s; 5 s na sessão viva); `{ itens: [] }` com o motor desligado, sessão encerrada ou de fora em outra máquina. Token **só no cabeçalho** |
-| `POST /api/demandas` | `{ titulo, pasta, modelo?, modo?, pedido, vigiar? }` ou `{ titulo, parentId, modelo?, modo?, pedido, vigiar? }`. Ajuste `launch`. Modelo `opus`, `sonnet` ou `haiku` (padrão `opus`); modo `livre`, `investigacao` ou `analise` (padrão `livre`). Cria a demanda e abre a sessão no modo pedido pelo motor. 200 `{ demandaId, sessionId, vigiar }`; 400 com o motivo; 409 se a sessão foi encerrada ao abrir; 502 se o `claude` não abriu, a conta não é do plano ou o motor está desligado |
+| `GET /api/projects` | `{ projects: [{ nome, pastas: { <máquina>: <caminho> } }], canLaunch }`: os projetos cadastrados, sem os escondidos, só com as máquinas da escolha e só os que têm pasta nelas. Ajuste `launch` |
+| `GET /api/comandos` | a lista do autocomplete: `?sessao=<id>` (do motor: da própria sessão viva ou, Desligada, da pasta; de fora no Mac: da pasta, sem nativos e com `chamaOClaude: true`), `?mae=<id>` (a filha da Nova demanda: máquina da mãe, raiz do repositório) ou `?maquina=<id>&pasta=<caminho>` (só máquina da escolha e pasta vista ou cadastrada nela). `{ itens: [{ nome, descricao, dica, origem }], chamaOClaude? }`; origem `skill`, `plugin <x>` ou `nativo` (só `compact`, `context`, `usage`, `init`, `security-review`, `recap`). Sem processo novo para sessão viva; para pasta, um `claude` sem hooks e sem mensagem, com cache de 10 min por máquina e pasta. 400 máquina ou pasta fora da lista; 404 sem a sessão; 502 com o motivo se a lista não veio (15 s; 5 s na sessão viva); `{ itens: [] }` com o motor desligado, sessão encerrada ou de fora em outra máquina. Token **só no cabeçalho** |
+| `POST /api/demandas` | `{ titulo, pasta, modelo?, modo?, pedido, vigiar? }` ou `{ titulo, parentId, modelo?, modo?, pedido, vigiar? }`. Ajuste `launch`. Modelo `opus`, `sonnet` ou `haiku` (padrão `opus`); modo `livre`, `investigacao` ou `analise` (padrão `livre`). Confere antes se a pasta existe na máquina (no Mac pelo fs, na VPS por ssh, 8 s; a filha não confere), cria a demanda e abre a sessão no modo pedido pelo motor. 200 `{ demandaId, sessionId, vigiar }`; 400 com o motivo (também a pasta que não existe); 409 se a sessão foi encerrada ao abrir; 502 se a máquina não respondeu à conferência, se o `claude` não abriu, a conta não é do plano ou o motor está desligado |
 | `POST /api/sessions/:id/modo` | `{ modo }`: troca Investigação ↔ Análise na mesma sessão. 200 `{ status }`; 400 se não for de leitura para leitura; 409 nas sessões de fora |
 | `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 403 com o Ajuste "Abrir sessões" (`launch`) desligado; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
 | `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: por cliente (sem cliente por último), sua vez primeiro. 409 "o motor está desligado" sem o banco |
-| `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto, sessoes, demandas: { abertas, concluidas, totalConcluidas }, pastas }`; 400 nome inválido; 404 sem o projeto |
-| `GET /api/projetos/:nome/registros` | os 20 registros mais novos do projeto no log-job: `{ registros: [{ description, status, machine, branch, loggedAt }] }` ou `{ erro }` (`desligado`, `chave recusada`, `fora do ar`, `resposta inválida`), sempre 200 |
-| `POST /api/projetos/:nome` | `{ cliente?: texto até 60 \| null, escondido?: bool }`. Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo; 404 sem o projeto |
-| `POST /api/ligacoes/:sessaoId` | `{ demandaId }` ou `{ nova: { titulo? } }`: liga uma sessão aberta fora do painel a uma demanda aberta do mesmo projeto, ou cria a demanda com ela (sem abrir sessão). Ajuste `launch`. 200 `{ demandaId }`; 400 pedido inválido; 404 sem a sessão ou a demanda; 409 sessão do motor, já ligada, demanda concluída ou de outro projeto |
+| `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, pastas }` (as pastas cadastradas, as da escolha primeiro); 400 nome inválido; 404 sem o projeto |
+| `GET /api/projetos/sem-projeto` | a gaveta: `?todos=1` traz também os sem atividade em 90 dias. `{ linhas: [{ nome, cliente, pastas: [{ maquina, caminho }], ultimaAtividade }], total, aviso }`; `aviso` é o motivo do log-job (`desligado`, `fora do ar`…) quando ele não respondeu, e aí vêm só as pastas. Só o token |
+| `GET /api/projetos/:nome/registros` | os 20 registros mais novos de todos os nomes do projeto (o dele, o das pastas, os repositórios e os apelidos, até 10) no log-job: `{ registros: [{ description, status, machine, branch, loggedAt }], aviso? }` (`aviso`: um dos nomes falhou) ou `{ erro }` (todos falharam: `desligado`, `chave recusada`, `fora do ar`, `resposta inválida`), sempre 200 |
+| `POST /api/projetos` | cria: `{ nome, cliente?, pastas: { <máquina>: <caminho> }, repositorios?, apelidos?, escondido? }`. Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo (nome em uso ou `sem-projeto`, pasta ou nome que já é de outro projeto, nenhuma pasta, máquina fora dos Ajustes, caminho inválido); 409 se outro pedido mudou os projetos no meio |
+| `POST /api/projetos/:nome` | edita só o que vem no corpo (os mesmos campos; `nome` diferente renomeia e leva as pastas, os nomes e as demandas). Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo; 404 sem o projeto; 409 como no criar |
+| `POST /api/projetos/:nome/apagar` | tira o projeto, as pastas e os nomes; as demandas guardam o nome e voltam se ele for cadastrado de novo. Ajuste `launch`. 200 `{ apagado }` |
+| `GET /api/cadastro/maquinas` | as máquinas da escolha: `{ maquinas: [{ id, nome }] }` |
+| `GET /api/cadastro/pastas` | `?maquina=<id>&q=<texto>`: até 20 sugestões de pasta (pastas vistas e `~/.claude.json` da máquina, 5 min de cache por máquina), `{ sugestoes: [{ caminho, projeto }] }` com o projeto que já é dono. O `q` só filtra, nunca entra num script |
+| `GET /api/cadastro/repositorios` | `?maquina=<id>&caminho=<caminho>`: `{ existe, repositorio, repositorios }` (as subpastas com `.git`, pasta ou arquivo) ou `{ erro }` quando a máquina não respondeu (8 s). 400 caminho inválido (relativo, com `..` ou caracteres de shell), sem chegar ao `ssh`. As três de `/api/cadastro` pedem o token no cabeçalho, o Ajuste `launch` e uma máquina da escolha |
+| `POST /api/ligacoes/:sessaoId` | `{ demandaId }` ou `{ nova: { titulo? } }`: liga uma sessão aberta fora do painel a uma demanda aberta do mesmo projeto cadastrado, ou cria a demanda com ela (sem abrir sessão; 409 se a pasta da sessão não é de nenhum projeto). Ajuste `launch`. 200 `{ demandaId }`; 400 pedido inválido; 404 sem a sessão ou a demanda; 409 sessão do motor, já ligada, demanda concluída ou de outro projeto |
 | `POST /api/ligacoes/:sessaoId/desligar` | Ajuste `launch`. 200 `{ changed }` |
 | `POST /api/sessions/:id/interrupt` | só sessão do motor: para o turno, a sessão segue viva. 200 `{ interrompida, naFila }`; 409 nas outras |
 | `POST /api/sessions/:id/close`, `/remove` | `claude stop` / `claude rm`, só sessões em segundo plano. Ajuste `closeRemove`. Sessão do motor: `close` encerra (sem depender do ajuste); `remove` dá 409 |
@@ -250,17 +256,30 @@ recarrega sozinha, uma vez por versão.
 
 ## Projetos e log-job
 
-A visão Projetos (menu e barra do celular) lista os projetos por cliente; `#/projeto/<nome>` abre a página de um
-projeto: sessões abertas nele (do painel e de fora), demandas abertas e as 20 concluídas mais novas, pastas por
-máquina e os últimos registros do log-job. O nome do quadro nos Quadros leva à página.
+A visão Projetos (menu e barra do celular) lista os projetos cadastrados por cliente, com Novo projeto e, no pé, a
+gaveta "Sem projeto"; `#/projeto/<nome>` abre a página de um projeto: sessões abertas nele (do painel e de fora),
+demandas abertas e as 20 concluídas mais novas, as pastas cadastradas e os últimos registros do log-job, com Editar.
+O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
 
-- **Tabelas** (migração 4): `projeto (nome COLLATE NOCASE, cliente, escondido, criado_em, mudado_em)` e
-  `ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em)`. A migração semeia `projeto` com as pastas vistas e
-  os projetos das demandas. Pasta vista nova também cria o projeto.
+- **Cadastro à mão** (PR 6): o painel não deduz mais os projetos. O formulário (Novo, Editar, "Criar projeto" e
+  "Ligar a…" da gaveta) grava nome, cliente, uma pasta por máquina, os repositórios de dentro e os apelidos
+  (`src/cadastro.js` valida; `src/cadastro-rotas.js` sugere as pastas e lê os repositórios).
+- **Tabelas**: `projeto (nome COLLATE NOCASE, cliente, escondido, criado_em, mudado_em)` e
+  `ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em)` (migração 4); `projeto_pasta (projeto, maquina,
+  caminho)`, uma por máquina e única por (máquina, caminho), e `projeto_nome (nome, projeto, tipo)`, com `tipo`
+  `repositorio` ou `apelido` e o nome único entre todos os projetos (migração 5). As filhas seguem o projeto por
+  `ON UPDATE CASCADE` e `ON DELETE CASCADE`. A migração 5 apaga os projetos criados sozinhos pela 4; as demandas
+  guardam o nome em texto e voltam à página quando o projeto é cadastrado com ele.
+- **Em que projeto uma sessão cai** (`projetoDe`, `src/projetos.js`): pela pasta (a cadastrada daquela máquina ou
+  dentro dela, a mais longa vence), depois pelo nome (o do projeto, os repositórios e apelidos, e o nome de pasta que
+  é de um projeto só). O servidor guarda o cadastro em memória e o relê ao salvar; cada sessão ganha
+  `projetoCadastrado` no snapshot. A Nova demanda só oferece projetos cadastrados e só abre na pasta cadastrada; a
+  filha só numa sessão cuja pasta é de um projeto.
+- **`sem-projeto`** é reservado: não pode ser nome de projeto (é a rota da gaveta).
 - **log-job** (`src/log-job.js`): `GET /projects` e `GET /logs?project=<nome em minúsculas>&limit=20` com a chave no
-  cabeçalho `x-api-key`, tempo-limite de 5 s e cache de 60 s dos registros. Ao subir e a cada hora o painel traz os
-  projetos de lá: projeto novo entra com o cliente; projeto que já existia só ganha o cliente se está vazio e você não
-  o escolheu (`mudado_em` nulo).
+  cabeçalho `x-api-key`, tempo-limite de 5 s, cache de 60 s dos registros e de 10 min da lista de projetos (a falha
+  não fica guardada). Ele não cria mais projeto nem cliente: a sincronização de hora em hora saiu; a lista dele só
+  alimenta a gaveta e os clientes sugeridos no Novo projeto.
 - **Configuração**: `LOG_JOB_URL` e `LOG_JOB_API_KEY` vêm do ambiente do serviço. O instalador do Mac as lê do
   ambiente ou de `env` em `~/.claude/settings.json` e as grava no plist do launchd (`EnvironmentVariables`, arquivo
   em 600). Sem as duas, o instalador avisa e o painel funciona sem os registros. A chave nunca vai ao navegador, ao

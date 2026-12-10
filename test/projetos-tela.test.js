@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  avisoDosRegistros, cabecaDeLigar, chipDoEstado, chipsDaSessao, contaDoProjeto, linhaCurtaDoProjeto, metaDaDemanda,
-  metaDaSessao, nomeDoGrupo, projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaLista, resumoDasSessoes, rotaDoProjeto,
-  subtituloDoGrupo,
+  avisoDaGaveta, avisoDosRegistros, avisoSemPasta, cabecaDeLigar, chipDoEstado, chipsDaSessao, clienteDaGaveta, clientesConhecidos,
+  comApelido, contaDoProjeto, estadoDaPasta, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
+  projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
 } from '../public/projetos.js';
 
 const MIN = 60_000;
@@ -104,4 +104,41 @@ test('Nova demanda pela página: o projeto pedido, sem diferença de maiúsculas
   // Pedido sem pasta conhecida não cai em outro projeto: a demanda abriria no lugar errado.
   assert.equal(projetoDePartida(projetos, 'nao-existe', 'site'), null);
   assert.equal(projetoDePartida(projetos, null, 'sumiu'), null);
+});
+
+test('estadoDaPasta: vazia, lendo, inválida, sem resposta, não encontrada e encontrada com os repositórios', () => {
+  assert.deepEqual(estadoDaPasta(null), { estado: 'vazia', texto: 'sem pasta' });
+  assert.equal(estadoDaPasta({ lendo: true }).texto, 'conferindo a pasta…');
+  assert.deepEqual(estadoDaPasta({ invalido: 'caminho inválido (absoluto, sem .. e sem caracteres especiais)' }), {
+    estado: 'erro', texto: 'caminho inválido', ajuda: 'Caminho inválido (absoluto, sem .. e sem caracteres especiais).',
+  });
+  assert.deepEqual(estadoDaPasta({ erro: 'não consegui falar com a vps-qa agora' }), {
+    estado: 'erro', texto: 'sem resposta', ajuda: 'Não consegui falar com a vps-qa agora. Dá para salvar mesmo assim.', tentar: true,
+  });
+  assert.equal(estadoDaPasta({ existe: false, repositorio: false, repositorios: [] }).estado, 'falta');
+  assert.deepEqual(estadoDaPasta({ existe: true, repositorio: true, repositorios: [] }), { estado: 'achou', texto: 'pasta encontrada', proprio: true });
+  assert.equal(estadoDaPasta({ existe: true, repositorio: false, repositorios: ['a', 'b', 'c'] }).texto, 'pasta encontrada · 3 repositórios');
+  assert.equal(estadoDaPasta({ existe: true, repositorio: false, repositorios: ['a'] }).texto, 'pasta encontrada · 1 repositório');
+});
+
+test('clientesConhecidos e comApelido: sem repetir, sem diferença de maiúsculas', () => {
+  assert.deepEqual(clientesConhecidos([{ cliente: 'OAB-RJ' }, { cliente: null }], [{ cliente: 'oab-rj' }, { cliente: 'Hering' }, { cliente: null }]), ['OAB-RJ', 'Hering']);
+  assert.deepEqual(comApelido(['loja-hml'], ' loja-velha, '), ['loja-hml', 'loja-velha']);
+  assert.deepEqual(comApelido(['loja-hml'], 'LOJA-HML'), ['loja-hml']);
+  assert.deepEqual(comApelido(['loja-hml'], ' , '), ['loja-hml']);
+});
+
+test('gaveta: o resumo, o aviso do log-job e a linha do cliente', () => {
+  assert.equal(resumoDaGaveta({ linhas: [{}, {}, {}, {}], aviso: null }), '4 nomes com atividade nos últimos 90 dias');
+  assert.equal(resumoDaGaveta({ linhas: [{}], aviso: 'fora do ar' }), '1 pasta com atividade nos últimos 90 dias');
+  assert.equal(resumoDaGaveta({ linhas: [], aviso: null }), 'nada com atividade nos últimos 90 dias');
+  assert.equal(avisoDaGaveta('fora do ar'), 'Só as pastas: o log-job não respondeu (fora do ar). Os nomes dele voltam quando ele responder.');
+  assert.equal(avisoDaGaveta('desligado'), 'Só as pastas: o log-job não está ligado neste painel.');
+  assert.deepEqual(clienteDaGaveta({ cliente: 'Onebeat' }, null), [{ texto: 'log-job: ' }, { texto: 'Onebeat', forte: true }]);
+  assert.deepEqual(clienteDaGaveta({ cliente: null }, null), [{ texto: 'sem cliente no log-job' }]);
+  assert.deepEqual(clienteDaGaveta({ cliente: 'Onebeat' }, 'fora do ar'), [{ texto: 'cliente do log-job indisponível' }]);
+  assert.deepEqual(projetoDaGaveta({ nome: 'jaguar-beta', cliente: 'Hering', pastas: [{ maquina: 'mac', caminho: '/u/dev/jaguar-beta' }] }), {
+    nome: 'jaguar-beta', cliente: 'Hering', pastas: { mac: '/u/dev/jaguar-beta' }, repositorios: [], apelidos: [],
+  });
+  assert.equal(avisoSemPasta('jaguar-beta'), 'O projeto "jaguar-beta" ainda não tem pasta em nenhuma máquina.');
 });

@@ -23,6 +23,7 @@ import { createOrbit } from './orbit-view.js';
 import { createLinhaFamilia } from './linha-familia-view.js';
 import { createFamiliaFolha } from './familia-folha.js';
 import { createProjetosView } from './projetos-view.js';
+import { createProjetoForm } from './projeto-form.js';
 import { createLigar } from './ligar-janela.js';
 import { projetoDoEndereco } from './projetos.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
@@ -89,8 +90,20 @@ ligarClawd();
 document.querySelectorAll('.brand-mark').forEach((marca) => { marca.innerHTML = cbSvg({ animado: true }); });
 $('sobre-marca').innerHTML = cbSvg();
 const api = createApi(() => token);
+/** O formulário de projeto (PR 6): a lista, a página e a Nova demanda abrem o mesmo. */
+const projetoForm = createProjetoForm({ api, dialog: $('projeto-janela'), confirmacao: $('projeto-confirm') });
+/** O Editar de um projeto pelo nome (a Nova demanda só tem o nome): as pastas e os nomes vêm da página dele. */
+async function editarProjeto(nome) {
+  const { projeto, pastas } = await api.get(`/api/projetos/${encodeURIComponent(nome)}`);
+  return projetoForm.abrir({ projeto: { ...projeto, pastas: Object.fromEntries(pastas.map((p) => [p.maquina, p.caminho])) } });
+}
 // A sessão da demanda nova abre no detalhe: a conversa começa a aparecer ali.
-const launcher = createLauncher({ api, onOpened: (id) => openSession(id) });
+const launcher = createLauncher({
+  api,
+  onOpened: (id) => openSession(id),
+  features: () => snapshot.features ?? {},
+  aoCadastrar: (nome) => (nome ? editarProjeto(nome) : projetoForm.abrir()),
+});
 const settings = createSettingsDialog({ api });
 /** Palco sem sessão (#56): abertura, vazio (com Nova demanda) e sem conexão, com os loops. */
 const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
@@ -293,6 +306,7 @@ const projetos = createProjetosView({
   agora: serverNow,
   aoNova: (projeto) => launcher.open({ projeto }),
   aoLigar: (pedido) => ligar.open(pedido),
+  form: projetoForm,
 });
 
 const TELAS = {

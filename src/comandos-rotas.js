@@ -11,9 +11,9 @@ import { projectRoot } from './state.js';
 
 /**
  * @param {object} deps comandos (src/comandos.js, ou null), motor, store, maquinas() (os ids da escolha),
- *   pastasVistas() (as linhas { maquina, caminho } do banco), hasToken(req, url) e log(linha)
+ *   pastas() (as linhas { maquina, caminho } das pastas cadastradas e das vistas), hasToken(req, url) e log(linha)
  */
-export function createComandosRoutes({ comandos, motor, store, maquinas, pastasVistas, hasToken, log = () => {} }) {
+export function createComandosRoutes({ comandos, motor, store, maquinas, pastas: pastasConhecidas, hasToken, log = () => {} }) {
   const erro = (res, status, texto) => sendJson(res, status, { success: false, error: texto });
   const responder = (res, itens, chamaOClaude = false) =>
     sendJson(res, 200, { success: true, data: { itens, ...(chamaOClaude && { chamaOClaude }) } });
@@ -48,7 +48,7 @@ export function createComandosRoutes({ comandos, motor, store, maquinas, pastasV
     return listar(res, { maquina: MAC_ID, pasta: sessao.cwd }, { nativos: false, chamaOClaude: true });
   }
 
-  /** A mesma conferência do POST /api/demandas: a filha abre na máquina da mãe, na raiz do repositório dela. */
+  /** A filha abre na máquina da mãe, na raiz do repositório dela (o POST /api/demandas ainda confere que a pasta é de um projeto). */
   function daFilha(res, id) {
     const mae = store.get(id);
     if (!mae || (mae.machine && !mae.motor)) return erro(res, 404, 'sessão mãe não encontrada');
@@ -57,7 +57,7 @@ export function createComandosRoutes({ comandos, motor, store, maquinas, pastasV
 
   function daPasta(res, maquina, pasta) {
     if (!maquinas().includes(maquina)) return erro(res, 400, 'escolha uma máquina da lista');
-    const pastas = pastasVistas().filter((linha) => linha.maquina === maquina).map((linha) => linha.caminho);
+    const pastas = pastasConhecidas().filter((linha) => linha.maquina === maquina).map((linha) => linha.caminho);
     if (!pastas.includes(pasta)) return erro(res, 400, 'escolha uma pasta de projeto da lista');
     return listar(res, { maquina, pasta }, { nativos: true });
   }

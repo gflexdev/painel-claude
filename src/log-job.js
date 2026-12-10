@@ -4,6 +4,8 @@
 // e LOG_JOB_API_KEY ele fica desligado e o resto do painel segue igual. Erro vira um motivo curto (a mensagem).
 export const TEMPO_LIMITE_MS = 5000;
 export const CACHE_MS = 60_000;
+/** A lista de projetos do log-job serve à gaveta "Sem projeto": muda pouco, e a gaveta não espera o Railway. */
+export const CACHE_DOS_PROJETOS_MS = 10 * 60_000;
 export const MOTIVOS = Object.freeze({
   desligado: 'desligado',
   chave: 'chave recusada',
@@ -24,6 +26,7 @@ export function createLogJob({ url, chave, fetch = globalThis.fetch, agora = Dat
   const base = String(url ?? '').replace(/\/+$/, '');
   /** nome em minúsculas → { em, valor }: a página do projeto não espera o Railway a cada visita. */
   const cache = new Map();
+  let projetosGuardados = null;
 
   async function pedir(caminho) {
     if (!ligado) throw falha(MOTIVOS.desligado);
@@ -45,11 +48,14 @@ export function createLogJob({ url, chave, fetch = globalThis.fetch, agora = Dat
 
   return {
     ligado,
-    /** Os projetos do usuário da chave: [{ nome, cliente }]. */
+    /** Os projetos do usuário da chave: [{ nome, cliente }], com cache de 10 minutos (a falha não fica guardada). */
     async projetos() {
+      if (projetosGuardados && agora() - projetosGuardados.em < CACHE_DOS_PROJETOS_MS) return projetosGuardados.valor;
       const lista = await pedir('/projects');
       if (!Array.isArray(lista) || lista.some((p) => typeof p?.name !== 'string')) throw falha(MOTIVOS.invalida);
-      return lista.map((p) => ({ nome: p.name, cliente: typeof p.client === 'string' && p.client ? p.client : null }));
+      const valor = lista.map((p) => ({ nome: p.name, cliente: typeof p.client === 'string' && p.client ? p.client : null }));
+      projetosGuardados = { em: agora(), valor };
+      return valor;
     },
     /** Os últimos `limite` registros do projeto (o log-job compara o nome em minúsculas), com cache de 60 s. */
     async registros(nome, limite) {

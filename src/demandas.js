@@ -5,7 +5,6 @@
 // criarEstadoDe recebe o banco e o status de cada sessão por injeção; não faz I/O próprio.
 import { randomUUID } from 'node:crypto';
 import { MODOS } from './modos.js';
-import { projectOf } from './state.js';
 
 /** Lista fixa: o motor passa o apelido ao `claude`, que escolhe a versão mais nova de cada um. */
 export const MODELOS = Object.freeze(['opus', 'sonnet', 'haiku']);
@@ -82,7 +81,7 @@ export function criarEstadoDe({ banco, statusAtual }) {
   };
 }
 
-/** O registro da demanda nova (o modo é da sessão; a demanda só tem título e projeto). */
-export function novaDemanda({ titulo, pasta }, { agora = Date.now(), id = randomUUID() } = {}) {
-  return { id, titulo, pasta, projeto: projectOf(pasta), criadaEm: agora };
+/** O registro da demanda nova (o modo é da sessão; a demanda só tem título e projeto, o cadastrado, de quem chama). */
+export function novaDemanda({ titulo, pasta, projeto }, { agora = Date.now(), id = randomUUID() } = {}) {
+  return { id, titulo, pasta, projeto, criadaEm: agora };
 }

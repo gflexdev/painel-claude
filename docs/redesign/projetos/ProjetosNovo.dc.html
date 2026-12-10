@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Projetos: Novo projeto e a gaveta Sem projeto</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Unbounded:wght@500;600&amp;family=JetBrains+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,summary{font:inherit}
+.linha{display:grid;grid-template-columns:minmax(0,1fr) auto auto 112px;align-items:center;gap:18px;min-height:64px;padding:12px 20px;border-radius:18px;text-decoration:none;color:#EDEBFA;border:1px solid transparent}
+.linha:hover{background:rgba(233,230,255,0.07);border-color:rgba(233,230,255,0.16)}
+.nome{font-size:16px;font-weight:600;color:#F4F2FF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conta{font-size:13px;color:#B9B7D6;white-space:nowrap}
+.conta b{color:#EDEBFA;font-weight:600}
+.quando{font-size:12px;color:#9C9BBC;text-align:right;white-space:nowrap}
+.vez{height:26px;padding:0 10px;border-radius:999px;background:rgba(255,107,122,0.16);border:1px solid rgba(255,107,122,0.55);color:#FF8A96;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.vez i{width:7px;height:7px;border-radius:999px;background:#FF6B7A}
+.vivo{display:inline-flex;align-items:center;gap:6px}
+.vivo i{width:7px;height:7px;border-radius:999px;background:#5BD6E0;box-shadow:0 0 0 3px rgba(91,214,224,0.18)}
+.grupo{border-radius:26px;padding:18px 8px 8px;background:linear-gradient(160deg,rgba(233,230,255,0.10),rgba(233,230,255,0.03));border:1px solid rgba(233,230,255,0.16);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14)}
+.grupo h2{margin:0 0 6px;padding:0 20px;display:flex;align-items:baseline;gap:10px;font-size:12px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#8E8FB0}
+.grupo h2 span{letter-spacing:0;text-transform:none;font-weight:400;color:#7A7A9C}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 16px;border-radius:999px;border:1px solid rgba(233,230,255,0.16);background:transparent;color:#EDEBFA;font-size:13px;white-space:nowrap;cursor:pointer}
+.btn:hover{background:rgba(233,230,255,0.08)}
+.btn:focus-visible{outline:2px solid #F0844C;outline-offset:2px}
+.btn.laranja{border:0;background:#F0844C;color:#14132B;font-weight:700;font-size:14px;padding:0 22px}
+.gaveta{border-radius:26px;border:1px dashed rgba(233,230,255,0.22)}
+.gaveta summary{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:56px;padding:0 20px;cursor:pointer;border-radius:26px}
+.gaveta summary::-webkit-details-marker{display:none}
+.gaveta summary:focus-visible{outline:2px solid #F0844C;outline-offset:2px}
+.sem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 96px auto;align-items:center;gap:16px;padding:14px 20px;border-top:1px solid rgba(233,230,255,0.08)}
+.sem-nome{font:600 15px 'JetBrains Mono',monospace;color:#F4F2FF;overflow-wrap:anywhere}
+.sem-cli{margin-top:3px;font-size:12px;color:#9C9BBC}
+.sem-cli b{color:#C8C6E4;font-weight:500}
+.pastas{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pasta{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:12px;color:#9C9BBC}
+.pasta span{color:#C8C6E4}
+.pasta code{min-width:0;font:12px/1.4 'JetBrains Mono',monospace;color:#B9B7D6;overflow-wrap:anywhere}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+</style>
+</helmet>
+<div style="width: 1280px; min-height: 1760px; box-sizing: border-box; padding: 32px 24px; background: radial-gradient(70% 50% at 20% 0%, #1B1F4A 0%, #0E1024 60%, #080917 100%); font-family: 'Instrument Sans', system-ui, sans-serif; color: #EDEBFA">
+<div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+    <div>
+      <h1 style="margin: 0; font-family: 'Unbounded', system-ui, sans-serif; font-weight: 600; font-size: 28px; color: #F4F2FF">Projetos</h1>
+      <p style="margin: 6px 0 0; font-size: 14px; color: #B9B7D6">9 projetos · <b style="color: #FF8A96; font-weight: 600">2 esperando você</b> · 4 sessões rodando</p>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(233,230,255,0.16); font-size: 14px; color: #C8C6E4; cursor: pointer">
+        <input type="checkbox" style="width: 16px; height: 16px; accent-color: #F0844C; margin: 0">
+        Mostrar escondidos <span style="color: #7A7A9C">(1)</span>
+      </label>
+      <button class="btn laranja" type="button"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"></path></svg>Novo projeto</button>
+    </div>
+  </header>
+
+  <section class="grupo" aria-labelledby="g-oab">
+    <h2 id="g-oab">OAB-RJ <span>3 projetos</span></h2>
+    <a class="linha" href="#"><span class="nome">oabrj-recuperacao-anuidades</span><span class="vez"><i></i>Sua vez</span><span class="conta"><b>2</b> demandas abertas · <span class="vivo"><i></i><b>1</b> rodando</span></span><span class="quando">há 4 min</span></a>
+    <a class="linha" href="#"><span class="nome">intranet</span><span></span><span class="conta"><b>1</b> demanda aberta · <span class="vivo"><i></i><b>2</b> rodando</span></span><span class="quando">há 18 min</span></a>
+    <a class="linha" href="#"><span class="nome">oabrj-convenios</span><span></span><span class="conta">nenhuma demanda aberta</span><span class="quando">ontem</span></a>
+  </section>
+
+  <section class="grupo" aria-labelledby="g-onebeat">
+    <h2 id="g-onebeat">Onebeat <span>2 projetos</span></h2>
+    <a class="linha" href="#"><span class="nome">jaguar-beta</span><span class="vez"><i></i>Sua vez</span><span class="conta"><b>1</b> demanda aberta · nenhuma rodando</span><span class="quando">há 1 h</span></a>
+    <a class="linha" href="#"><span class="nome">system-view-api</span><span></span><span class="conta">nenhuma demanda aberta</span><span class="quando">há 3 dias</span></a>
+  </section>
+
+  <section class="grupo" aria-labelledby="g-gflex">
+    <h2 id="g-gflex">gflex <span>3 projetos</span></h2>
+    <a class="linha" href="#"><span class="nome">painel-claude</span><span></span><span class="conta"><b>1</b> demanda aberta · <span class="vivo"><i></i><b>1</b> rodando</span></span><span class="quando">agora</span></a>
+    <a class="linha" href="#"><span class="nome">log-job</span><span></span><span class="conta">nenhuma demanda aberta</span><span class="quando">há 2 dias</span></a>
+    <a class="linha" href="#"><span class="nome">melibee</span><span></span><span class="conta">nenhuma demanda aberta</span><span class="quando">há 12 dias</span></a>
+  </section>
+
+  <section class="grupo" aria-labelledby="g-sc" style="background: transparent; box-shadow: none; border-style: dashed">
+    <h2 id="g-sc">Sem cliente <span>1 projeto · o cliente se escolhe na página do projeto</span></h2>
+    <a class="linha" href="#"><span class="nome">garmin-hevy</span><span></span><span class="conta">nenhuma demanda aberta</span><span class="quando">há 3 semanas</span></a>
+  </section>
+
+  <details class="gaveta" open>
+    <summary>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#C8C6E4" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5l4 4 4-4"></path></svg>
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #8E8FB0">Sem projeto</span>
+      <span style="font-size: 13px; color: #B9B7D6">4 nomes com atividade nos últimos 90 dias</span>
+      <span style="margin-left: auto; font-size: 12px; color: #9C9BBC">o que o painel ou o log-job viu e não cai em nenhum projeto</span>
+    </summary>
+
+    <div class="sem">
+      <div><div class="sem-nome">jaguar-plus-frontend</div><div class="sem-cli">log-job: <b>Onebeat</b></div></div>
+      <div class="pastas">
+        <div class="pasta"><span>Mac</span><code>~/development/workspace/gflex/onebeat/jaguar-plus-frontend</code></div>
+        <div class="pasta"><span>vps-dev</span><code>~/projects/jaguar-plus-frontend</code></div>
+      </div>
+      <div class="quando">há 2 h</div>
+      <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+    </div>
+    <div class="sem">
+      <div><div class="sem-nome">hering-jaguar-beta</div><div class="sem-cli">log-job: <b>Hering</b></div></div>
+      <div class="pastas"><div class="pasta"><span>vps-dev</span><code>~/projects/hering-jaguar-beta</code></div></div>
+      <div class="quando">ontem</div>
+      <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+    </div>
+    <div class="sem">
+      <div><div class="sem-nome">oabrj-intranet</div><div class="sem-cli">log-job: <b>OAB-RJ</b></div></div>
+      <div class="pastas"><div class="pasta"><span>Mac</span><code>~/development/workspace/gflex/oabrj/intranet</code></div></div>
+      <div class="quando">há 3 dias</div>
+      <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+    </div>
+    <div class="sem">
+      <div><div class="sem-nome">qa-auto-system</div><div class="sem-cli">sem cliente no log-job</div></div>
+      <div class="pastas"><div class="pasta"><span>vps-qa-auto-system</span><code>~/qa-auto-system</code></div></div>
+      <div class="quando">há 5 dias</div>
+      <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 20px 14px; border-top: 1px solid rgba(233,230,255,0.08)">
+      <span style="font-size: 12px; color: #9C9BBC">Os mais antigos e os nomes do log-job sem atividade no painel ficam em “ver todos”.</span>
+      <button class="btn" type="button" style="min-height: 40px">Ver todos (23)</button>
+    </div>
+  </details>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
