@@ -79,9 +79,10 @@ flowchart LR
 
 ### 4.3 Projetos e clientes (Decidido)
 
-- **O log-job dá a carga inicial** (projetos e clientes que ele já conhece); daí em diante **a gestão é no painel**: criar, renomear, juntar repositórios num projeto, mudar o cliente.
+- **A gestão é no painel, à mão** (PR 6): criar, renomear, juntar repositórios num projeto, mudar o cliente. O log-job só sugere: os nomes dele que não caem em nenhum projeto vão para a gaveta "Sem projeto".
 - Página de cada projeto: sessões abertas e "nova sessão", histórico, configuração, receitas e decisões.
 - **Feito no PR 4**: a carga do log-job (ao subir e a cada hora), mudar o cliente, esconder, a página com as sessões abertas, as demandas, as pastas por máquina e os últimos registros, e ligar sessões de fora a uma demanda. **Ficou para depois**: criar projeto à mão, renomear, juntar repositórios num projeto, histórico, configuração, receitas e decisões. A chave é a `LOG_JOB_API_KEY` do `settings.json` (a mesma do plugin), passada ao serviço pelo instalador.
+- **Feito no PR 6**: o cadastro à mão (nome, cliente, uma pasta por máquina, repositórios de dentro e apelidos), renomear e apagar, a gaveta "Sem projeto" com "Criar projeto" e "Ligar a…", e a Nova demanda só com os cadastrados. A carga do log-job saiu: a migração 5 começa do zero. **Juntar repositórios** num projeto ficou resolvido pelos repositórios e apelidos de cada projeto. **Ficou para depois**: histórico, configuração, receitas e decisões; a lista com busca e as máquinas na linha (PR 7).
 
 ### 4.4 Histórico (Decidido)
 
