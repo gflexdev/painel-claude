@@ -64,6 +64,8 @@ test('projetoDe pelo nome: o do projeto, depois repositórios e apelidos, depois
   assert.equal(de('garmin'), 'garmin');
   assert.equal(de('backend'), null, 'backend é nome de pasta de dois projetos');
   assert.equal(de('nao-existe'), null);
+  const convenios = [{ nome: 'Convênios', cliente: null, escondido: false, pastas: {}, repositorios: [], apelidos: [] }];
+  assert.equal(projetoDe({ nome: 'conve\u0302nios' }, convenios), 'Convênios', 'NFD (o macOS) e NFC são o mesmo nome');
   assert.equal(de(''), null);
   assert.equal(projetoDe({ maquina: 'vps-qa', cwd: '/srv/outra/intranet-frontend' }, CADASTRO), 'intranet', 'cwd fora: o nome da pasta');
   assert.equal(projetoDe({ cwd: '/u/dev/solto' }, []), null);
