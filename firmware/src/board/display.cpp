@@ -1,19 +1,19 @@
 #include "board/display.h"
 
 #include <Arduino.h>
-#include <esp_heap_caps.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_rgb.h>
+#include <freertos/semphr.h>
 
 #include "board/pins.h"
 
 namespace board {
 namespace {
 
-constexpr int kDrawLines = 40;  // buffer parcial do LVGL (2 × 480 × 40 × 2 B = 75 KB)
 constexpr uint8_t kDelay = 0xFF;  // marcador de pausa na tabela de init
 
 esp_lcd_panel_handle_t gPanel = nullptr;
+SemaphoreHandle_t gVsync = nullptr;
 
 // Sequência de init do ST7701 desta placa: o preset 1 do ESPHome (init_sequences.py, ST7701S_1_INIT)
 // mais o ajuste da página da Guition 4848S040 (CMD2 BK0 + 0xCD = 0x00, desliga o flag MDT).
@@ -115,7 +115,7 @@ esp_lcd_panel_handle_t createPanel() {
   cfg.timings.flags.pclk_active_neg = 0;
   cfg.data_width = 16;
   cfg.bits_per_pixel = 16;
-  cfg.num_fbs = 1;
+  cfg.num_fbs = 2;  // o LVGL desenha num, a tela mostra o outro: troca inteira no vsync, sem cortina
   cfg.bounce_buffer_size_px = kWidth * kBounceLines;
   cfg.dma_burst_size = 64;
   cfg.hsync_gpio_num = kLcdHsync;
@@ -133,16 +133,21 @@ esp_lcd_panel_handle_t createPanel() {
   return panel;
 }
 
-void flush(lv_display_t* display, const lv_area_t* area, uint8_t* pixels) {
-  // No painel RGB isto copia a área para o framebuffer (PSRAM); o DMA varre a tela sozinho.
-  esp_lcd_panel_draw_bitmap(gPanel, area->x1, area->y1, area->x2 + 1, area->y2 + 1, pixels);
-  lv_display_flush_ready(display);
+bool IRAM_ATTR onVsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void*) {
+  BaseType_t woken = pdFALSE;
+  xSemaphoreGiveFromISR(gVsync, &woken);
+  return woken == pdTRUE;
 }
 
-void* drawBuffer(size_t bytes) {
-  void* buf = heap_caps_aligned_alloc(64, bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  if (!buf) buf = heap_caps_aligned_alloc(64, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  return buf;
+void flush(lv_display_t* display, const lv_area_t*, uint8_t* pixels) {
+  // Modo DIRECT: pixels é um dos framebuffers do painel. Só no fim do quadro passamos ele ao driver,
+  // que troca o ponteiro no próximo vsync; esperamos o vsync para o LVGL não desenhar no que está na tela.
+  if (lv_display_flush_is_last(display)) {
+    xSemaphoreTake(gVsync, 0);
+    esp_lcd_panel_draw_bitmap(gPanel, 0, 0, kWidth, kHeight, pixels);
+    xSemaphoreTake(gVsync, portMAX_DELAY);
+  }
+  lv_display_flush_ready(display);
 }
 
 }  // namespace
@@ -150,17 +155,18 @@ void* drawBuffer(size_t bytes) {
 lv_display_t* startDisplay() {
   initController();
   gPanel = createPanel();
+  gVsync = xSemaphoreCreateBinary();
+  esp_lcd_rgb_panel_event_callbacks_t cbs = {};
+  cbs.on_vsync = onVsync;
+  ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(gPanel, &cbs, nullptr));
+
+  void* fb1 = nullptr;
+  void* fb2 = nullptr;
+  ESP_ERROR_CHECK(esp_lcd_rgb_panel_get_frame_buffer(gPanel, 2, &fb1, &fb2));
 
   lv_display_t* display = lv_display_create(kWidth, kHeight);
-  const size_t bytes = kWidth * kDrawLines * sizeof(uint16_t);
-  void* buf1 = drawBuffer(bytes);
-  void* buf2 = drawBuffer(bytes);
-  if (!buf1) {
-    Serial.println("[display] sem memória para o buffer do LVGL");
-    abort();  // reinicia a placa; sem buffer não há o que mostrar
-  }
   lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
-  lv_display_set_buffers(display, buf1, buf2, bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_buffers(display, fb1, fb2, kWidth * kHeight * sizeof(uint16_t), LV_DISPLAY_RENDER_MODE_DIRECT);
   lv_display_set_flush_cb(display, flush);
   return display;
 }
