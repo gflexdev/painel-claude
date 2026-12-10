@@ -18,7 +18,7 @@ import { createTesteDeRede } from './redes.js';
 import { maquinasDaEscolha } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
-import { STATUS, toView } from './state.js';
+import { STATUS, projectRoot, toView } from './state.js';
 import { recentSubagents, subagentView } from './subagents.js';
 import { createPermissions } from './permissions.js';
 import { assetVersion, textoServido } from './assets.js';
@@ -41,7 +41,7 @@ import { createCoresDeProjeto, projetosAtivos } from './cores-projeto.js';
 import { ligarMotor } from './ligar-motor.js';
 import { criarEstadoDe } from './demandas.js';
 import { createLogJob } from './log-job.js';
-import { projetoDe, projetosDaEscolha } from './projetos.js';
+import { projetoDe, projetoPelaPasta, projetosDaEscolha } from './projetos.js';
 import { createProjetosRoutes } from './projetos-rotas.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
@@ -143,7 +143,13 @@ let cadastroEmMemoria = [];
 /** O projeto cadastrado da sessão (src/projetos.js#projetoDe), pela pasta e pela máquina do store; a view não tem o cwd. */
 const withProjetoCadastrado = (session) => {
   const doStore = store.get(session.id);
-  return { ...session, projetoCadastrado: projetoDe({ maquina: doStore?.machine, cwd: doStore?.cwd }, cadastroEmMemoria) };
+  const maquina = doStore?.machine;
+  return {
+    ...session,
+    projetoCadastrado: projetoDe({ maquina, cwd: doStore?.cwd }, cadastroEmMemoria),
+    // A regra da filha no POST /api/demandas: só pela pasta (a raiz do repositório), nunca pelo nome.
+    filhaAceita: Boolean(doStore?.cwd && projetoPelaPasta({ maquina, cwd: projectRoot(doStore.cwd) }, cadastroEmMemoria)),
+  };
 };
 /**
  * Sessão do motor: aceita mensagem sempre (é a entrada dela), leva `conversaSeq` (o detalhe relê a conversa quando

@@ -48,7 +48,7 @@ export function createComandosRoutes({ comandos, motor, store, maquinas, pastas:
     return listar(res, { maquina: MAC_ID, pasta: sessao.cwd }, { nativos: false, chamaOClaude: true });
   }
 
-  /** A mesma conferência do POST /api/demandas: a filha abre na máquina da mãe, na raiz do repositório dela. */
+  /** A filha abre na máquina da mãe, na raiz do repositório dela (o POST /api/demandas ainda confere que a pasta é de um projeto). */
   function daFilha(res, id) {
     const mae = store.get(id);
     if (!mae || (mae.machine && !mae.motor)) return erro(res, 404, 'sessão mãe não encontrada');

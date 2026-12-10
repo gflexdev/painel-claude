@@ -247,7 +247,9 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
       feedback.textContent = `Não consegui abrir o projeto (${error.message}).`;
       return;
     }
-    if (resultado?.projeto && dialog.open) carregarProjetos(resultado.projeto.nome);
+    // Apagou o projeto pelo Editar: a lista vem de novo sem ele (e sem o aviso da pasta).
+    if (resultado?.apagado && dialog.open) carregarProjetos();
+    else if (resultado?.projeto && dialog.open) carregarProjetos(resultado.projeto.nome);
   }
   primeiroBotao.addEventListener('click', () => cadastrar(null));
   cadastrarPasta.addEventListener('click', () => cadastrar(pedidoSemPasta));
@@ -405,7 +407,7 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       watch.title = current.watched
         ? 'Para de mandar Aviso desta sessão'
         : 'Manda um Aviso quando a sessão terminar, der erro ou esperar você';
-      child.hidden = !(flags.launch && local && alive);
+      child.hidden = !(flags.launch && local && alive && current.filhaAceita);
       // Sessão do motor: Interromper durante o turno (também esperando aprovação) e Encerrar sempre (não depende do
       // ajuste de fechar).
       interrupt.hidden = !(current.motor && (current.status === 'working' || current.status === 'waiting'));
