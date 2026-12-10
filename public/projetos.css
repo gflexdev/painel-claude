@@ -125,6 +125,13 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 .projeto-pasta code, .projeto-registro code { color: var(--cb-tinta-suave); font: var(--cb-letra-p) var(--cb-fonte-codigo); word-break: break-all; }
 .projeto-registro { display: flex; flex-direction: column; gap: 3px; padding: var(--cb-esp-2) 0; border-top: 1px solid var(--cb-linha); }
 .projeto-registros-aviso { margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.45; }
+/* Bloco Dev-flow (PR 8, quadro Web-Mesa-Estados): uma raia por linha, com as três chaves (a chave é a dos Ajustes). */
+.projeto-raia { display: flex; flex-direction: column; gap: var(--cb-esp-3); padding-top: var(--cb-esp-2); }
+.projeto-raia + .projeto-raia { border-top: 1px solid var(--cb-linha); padding-top: var(--cb-esp-3); }
+.projeto-raia-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-2); }
+.projeto-raia-cabeca b { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; overflow-wrap: anywhere; }
+.projeto-chave { display: flex; align-items: center; gap: var(--cb-esp-3); min-height: 44px; color: var(--cb-tinta); font-size: var(--cb-letra); cursor: pointer; }
+.projeto-chave-texto { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* ---------- janela Ligar ---------- */
 .ligar-form { display: flex; flex-direction: column; gap: var(--cb-esp-4); font-family: var(--cb-fonte-texto); }

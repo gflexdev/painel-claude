@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   avisoDaGaveta, avisoDosRegistros, avisoSemPasta, cabecaDeLigar, chipDoEstado, chipsDaSessao, clienteDaGaveta, clientesConhecidos,
-  comApelido, contaDoProjeto, estadoDaPasta, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
+  comApelido, contaDoProjeto, estadoDaPasta, linhasDoDevflow, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
   projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
 } from '../public/projetos.js';
 
@@ -141,4 +141,21 @@ test('gaveta: o resumo, o aviso do log-job e a linha do cliente', () => {
     nome: 'jaguar-beta', cliente: 'Hering', pastas: { mac: '/u/dev/jaguar-beta' }, repositorios: [], apelidos: [],
   });
   assert.equal(avisoSemPasta('jaguar-beta'), 'O projeto "jaguar-beta" ainda não tem pasta em nenhuma máquina.');
+});
+
+test('bloco Dev-flow: só as raias com topologia deste projeto (sem diferença de maiúsculas), com as três chaves', () => {
+  const repositorios = [
+    { id: 'jaguar/beta', nome: 'jaguar-beta', projeto: 'Jaguar', repositorio: 'beta', topologia: true, naMesa: true, vigiado: false, auto: true, ordem: 1 },
+    { id: 'jaguar/alfa', nome: 'jaguar-alfa', projeto: 'Jaguar', repositorio: 'alfa', topologia: false, naMesa: false, vigiado: false, auto: true, ordem: null },
+    { id: 'outro', nome: 'outro', projeto: 'Outro', repositorio: '', topologia: true, naMesa: false, vigiado: false, auto: true, ordem: null },
+  ];
+  assert.deepEqual(linhasDoDevflow(repositorios, 'jaguar'), [{
+    nome: 'jaguar-beta',
+    chaves: [
+      { nome: 'Na Mesa', dica: 'cria a raia e mede agora', ligada: true, pedido: { projeto: 'Jaguar', repositorio: 'beta', na_mesa: false } },
+      { nome: 'Repositório vigiado', dica: 'um Aviso por medição com Change nova', ligada: false, pedido: { projeto: 'Jaguar', repositorio: 'beta', vigiado: true } },
+      { nome: 'Medição automática', dica: 'Fila a cada 20 min', ligada: true, pedido: { projeto: 'Jaguar', repositorio: 'beta', auto: false } },
+    ],
+  }]);
+  assert.deepEqual(linhasDoDevflow(repositorios, 'Sem raia'), []);
 });

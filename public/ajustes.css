@@ -55,7 +55,7 @@
 :is(#launch, #settings, #projeto-janela) .close:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* Chave liga/desliga (checkbox com role="switch"): 46×28, bolinha branca de 22. */
-:is(#launch, #settings, #projeto-janela) .setting-switch {
+:is(#launch, #settings, #projeto-janela, .projeto-devflow) .setting-switch {
   flex: none;
   width: 46px;
   height: 28px;
@@ -64,7 +64,7 @@
   background: var(--cb-chave-desligada);
   transition: background var(--cb-rapido);
 }
-:is(#launch, #settings, #projeto-janela) .setting-switch::after {
+:is(#launch, #settings, #projeto-janela, .projeto-devflow) .setting-switch::after {
   top: 3px;
   left: 3px;
   width: 22px;
@@ -73,9 +73,9 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   transition: transform var(--cb-normal) var(--cb-ease-saida);
 }
-:is(#launch, #settings, #projeto-janela) .setting-switch:checked { background: var(--cb-parada); }
-:is(#launch, #settings, #projeto-janela) .setting-switch:checked::after { transform: translateX(18px); }
-:is(#launch, #settings, #projeto-janela) .setting-switch:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+:is(#launch, #settings, #projeto-janela, .projeto-devflow) .setting-switch:checked { background: var(--cb-parada); }
+:is(#launch, #settings, #projeto-janela, .projeto-devflow) .setting-switch:checked::after { transform: translateX(18px); }
+:is(#launch, #settings, #projeto-janela, .projeto-devflow) .setting-switch:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- Nova demanda ---------- */
 :is(#launch, #projeto-janela) .launch-form { gap: var(--passo); }
