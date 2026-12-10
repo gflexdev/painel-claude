@@ -125,10 +125,12 @@
 .mesa-raia-nome[draggable='true'] { cursor: grab; }
 .mesa-raia-titulo { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mesa-raia-cor { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--raia-cor); }
-.mesa-raia-titulo h2 { min-width: 0; font-size: 18px; font-weight: 600; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.mesa-raia-titulo h2 { min-width: 0; font-size: 18px; font-weight: 600; line-height: 1.2; color: var(--cb-tinta-forte); overflow-wrap: break-word; }
+.mesa-raia-titulo h2[data-longo] { font-size: 15px; }
+.mesa-raia-linha { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mesa-raia-medir { flex: none; width: 26px; height: 26px; padding: 0; justify-content: center; border-color: transparent; border-radius: 8px; }
 .mesa-raia-medir:hover { border-color: rgba(233, 230, 255, .18); }
-.mesa-raia-repo { font: 12px var(--cb-fonte-codigo); color: var(--cb-tinta-apagada); overflow-wrap: anywhere; }
+.mesa-raia-repo { min-width: 0; font: 12px var(--cb-fonte-codigo); color: var(--cb-tinta-apagada); overflow-wrap: anywhere; }
 .mesa-raia-selos { display: flex; flex-wrap: wrap; gap: 6px; }
 .mesa-raia-selo {
   display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: var(--cb-raio-pilula); font-size: var(--cb-letra-p);
@@ -202,7 +204,23 @@
   --estado-fundo: rgba(233, 230, 255, .04); --estado-borda: rgba(233, 230, 255, .1); --estado-texto: var(--cb-tinta-suave);
 }
 .mesa-estado .mesa-raia-nome { gap: 4px; padding-right: 0; }
-.mesa-estado .mesa-raia-titulo h2 { font-size: 17px; }
+.mesa-estado .mesa-raia-titulo h2:not([data-longo]) { font-size: 17px; }
+/*
+ * No mapa, a linha de estado usa a grade das raias: as caixas pequenas ficam embaixo do nome de cada coluna e o aviso
+ * ocupa a segunda linha. O quadro Web-Mesa-Estados (230px, 4 caixas e 330px) mostra os estados sozinhos; misturado às
+ * raias, ele desalinhava as colunas.
+ */
+.mesa-mapa .mesa-estado {
+  grid-template-columns: var(--mesa-grade); gap: 10px 0; padding: 16px 18px; border-radius: 26px;
+  /* A mesma altura da raia com caixas (164 px da caixa, 32 de respiro e 2 de borda): a Mesa não pula quando a raia muda de estado. */
+  min-height: 198px; align-content: center;
+}
+.mesa-mapa .mesa-estado > .mesa-raia-nome { grid-row: 1 / 3; align-self: center; padding-right: 14px; }
+.mesa-mapa .mesa-estado > .mesa-estado-caixa:nth-child(2) { grid-column: 2; }
+.mesa-mapa .mesa-estado > .mesa-estado-caixa:nth-child(3) { grid-column: 4; }
+.mesa-mapa .mesa-estado > .mesa-estado-caixa:nth-child(4) { grid-column: 6; }
+.mesa-mapa .mesa-estado > .mesa-estado-caixa:nth-child(5) { grid-column: 8; }
+.mesa-mapa .mesa-estado > .mesa-estado-aviso { grid-column: 2 / -1; }
 .mesa-estado-caso { font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: .02em; color: var(--estado-caso); }
 .mesa-estado-caixa {
   height: 74px; box-sizing: border-box; padding: 10px 12px; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between;
