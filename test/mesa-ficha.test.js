@@ -43,6 +43,8 @@ test('ficha: o cabeçalho, o Par, os links e a volta para a gaveta', () => {
   assert.deepEqual(f.volta, { texto: '← Staging · BETA', href: '#/mesa/BETA/staging' });
   assert.deepEqual(foraDaMesa().volta, { texto: '← BETA', href: '#/mesa/BETA' });
   assert.equal(f.rodape, 'GitHub lido pelo Dev-flow até 10:02 · fonte: flow.sh --json --pr 1170');
+  const semEsquema = fichaDaChange({ ...DADOS, url: 'github.com/onebeatco/jaguar-beta' }, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: RAIA });
+  assert.equal(semEsquema.github, null, 'o url torto tira os links, não a ficha');
 });
 
 test('ficha: a situação, a Vez e os selos do canvas', () => {

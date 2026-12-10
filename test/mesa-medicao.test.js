@@ -96,6 +96,19 @@ test('o mesmo repositório pedido de novo durante a medição não roda duas vez
   solta();
   await mesa.ocioso();
   assert.equal(base.de('fila').length, 1);
+  // O ↻ (tudo) durante uma medição só dos passos entra na fila e mede a Fila logo depois.
+  let soltaPassos;
+  const seguraPassos = new Promise((r) => { soltaPassos = r; });
+  const base2 = falso();
+  const runner2 = { ...base2, run: async (m, s, o) => { if (s.includes('step-session')) await seguraPassos; return base2.run(m, s, o); } };
+  const { mesa: mesa2 } = montar(t, { runner: runner2 });
+  mesa2.pedir('BETA', 'passos');
+  await new Promise((r) => setTimeout(r, 10));
+  mesa2.pedir('BETA', 'tudo');
+  assert.equal(mesa2.estado('BETA').naFila, true, 'o tudo espera o passos acabar');
+  soltaPassos();
+  await mesa2.ocioso();
+  assert.equal(base2.de('fila').length, 1);
 });
 
 test('formato novo e Dev-flow fora: o erro fica ao lado e a última leitura boa continua, também depois de reiniciar', async (t) => {
@@ -161,12 +174,18 @@ test('sem o clone: a vps-dev sem a pasta fica sem passos; o Mac sem a pasta fica
 });
 
 test('o plugin: sem o jp no Mac não há Fila; PAINEL_JP_DIR troca o do Mac sem ler a lista', async (t) => {
-  const sem = montar(t, { respostas: { plugins: () => '{"plugins":{}}' } });
+  const respostas = { plugins: () => '{"plugins":{}}' };
+  const sem = montar(t, { respostas });
   sem.mesa.pedir('BETA');
   await sem.mesa.ocioso();
   assert.equal(sem.mesa.plugin(), null);
   assert.equal(sem.runner.de('fila').length, 0);
   assert.equal(sem.mesa.estado('BETA').erro.tipo, 'sem-plugin');
+  delete respostas.plugins;
+  sem.mesa.pedir('BETA');
+  await sem.mesa.ocioso();
+  assert.deepEqual(sem.mesa.plugin(), { versao: '0.49.2', serve: true }, 'a falta não fica guardada: o ↻ acha o jp instalado');
+  assert.equal(sem.mesa.estado('BETA').erro, null);
   const falsoJp = montar(t, { jpDir: '/repo/test/fixtures/jp-falso', respostas: { nomes: () => '== /repo/test/fixtures/jp-falso\n{"name":"jp","version":"0.49.2-falso"}\n' } });
   falsoJp.mesa.pedir('BETA');
   await falsoJp.mesa.ocioso();

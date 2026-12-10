@@ -92,10 +92,13 @@ export function createMedicao(deps) {
     }
   }
 
-  /** O jp da máquina: a lista de plugins instalados e o plugin.json de cada um. Fica guardado por 20 min. */
+  /**
+   * O jp da máquina: a lista de plugins instalados e o plugin.json de cada um. O achado fica guardado por 20 min; a
+   * falta, não: quem instala o jp e clica ↻ tem de vê-lo na hora.
+   */
   async function localizar(maquina) {
     const visto = plugins.get(maquina.id);
-    if (visto && agora() - visto.em < INTERVALOS.plugin) return visto.plugin;
+    if (visto?.plugin && agora() - visto.em < INTERVALOS.plugin) return visto.plugin;
     let plugin = null;
     try {
       const candidatos = maquina.tipo === 'mac' && jpDir
@@ -164,7 +167,7 @@ export function createMedicao(deps) {
     const onde = { clone: raia.clones[m.id], plugin: plugin.installPath, vps: m.tipo !== 'mac' };
     try {
       const saida = await run(m, scriptDaMesa('passos', onde), { timeout: TEMPOS.passos });
-      e.passos[m.id] = passosDaSaida(saida, e.leitura?.github).map((p) => ({ ...p, maquina: m.id }));
+      e.passos[m.id] = passosDaSaida(saida, e.leitura?.github ?? null).map((p) => ({ ...p, maquina: m.id }));
     } catch (error) {
       onError(`as Sessões de passo de ${raia.id} não vieram de ${m.nome}`, error);
     }
@@ -187,6 +190,7 @@ export function createMedicao(deps) {
     const mac = maquinas().find((m) => m.tipo === 'mac');
     const plugin = await localizar(mac);
     if (!plugin) throw falha({ tipo: 'sem-plugin', texto: 'o plugin jp não está no Mac' });
+    if (!versaoServe(plugin.versao)) throw falha({ tipo: 'sem-plugin', texto: `o jp ${plugin.versao} é velho para a Mesa, que pede a 0.49 ou mais nova` });
     let saida;
     try {
       saida = await run(mac, scriptDaMesa('ficha', { clone: raia.clones.mac, plugin: plugin.installPath, pr }), { timeout: TEMPOS.ficha });
@@ -252,7 +256,8 @@ export function createMedicao(deps) {
   function pedir(id = null, tipo = 'tudo') {
     const ids = id ? [raiaPeloId(raias(), id)?.id].filter(Boolean) : raias().map((r) => r.id);
     for (const i of ids) {
-      if (rodando?.id === i) continue;
+      // A que está medindo só entra de novo se ela mede os passos e o pedido é de tudo (o ↻ durante o tique de 5 min).
+      if (rodando?.id === i && (rodando.tipo === 'tudo' || tipo !== 'tudo')) continue;
       const ja = fila.find((f) => f.id === i);
       if (ja) {
         if (tipo === 'tudo') ja.tipo = 'tudo';

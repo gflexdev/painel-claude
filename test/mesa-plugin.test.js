@@ -130,6 +130,7 @@ test('as listas das Sessões de passo e dos rascunhos', () => {
     { id: 'a', passo: 'review', pr: 1175, ambiente: null, login: 'batista', host: 'vps-dev', desde: '2026-12-10T18:00:00Z', rascunhoPronto: false },
     { id: 'b', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', host: 'MacBook-Pro.local', desde: '2026-12-10T17:00:00Z', rascunhoPronto: false },
   ]);
+  assert.deepEqual(passosDaSaida(passos, null), [], 'sem o repositório (antes da primeira Fila), nenhuma');
   assert.throws(() => passosDaSaida('nada', 'x'), (e) => e.tipo === 'formato');
   const rascunhos = '[{"pr":525,"veredito":"review","achados":1,"at":"2026-10-13T19:08:23Z","velho":false},{"pr":"x"}]';
   assert.deepEqual(rascunhosDaSaida(rascunhos), [{ pr: 525, veredito: 'review', achados: 1, em: '2026-10-13T19:08:23Z' }]);

@@ -20,6 +20,8 @@ const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves)|\/ficha\/([^/]+)\/([^
 const PR = /^\d{1,7}$/;
 const OFF = 'desligado nos Ajustes';
 const STATUS_DO_ERRO = { 'sem-clone': 409, 'sem-plugin': 409, recusa: 404 };
+/** A busca no Dev-flow para de começar raias novas depois disto; as que ficaram voltam como falha `tempo`. */
+const TETO_DA_BUSCA_MS = 60_000;
 
 /** O clone do Mac tem a topologia do Dev-flow? É o que põe o repositório no bloco Dev-flow e no "+ repositório". */
 export const temTopologiaNoMac = (clone) => existsSync(join(clone, '.claude', 'flow', 'topology.json'));
@@ -97,7 +99,13 @@ export function createMesaRoutes(deps) {
   async function porPr(res, pr) {
     const achados = [];
     const falhas = [];
+    // shortcut: o teto só impede começar a próxima raia; uma lenta ainda leva o tempo dela (60 s). Se pesar, rodar em paralelo.
+    const fim = Date.now() + TETO_DA_BUSCA_MS;
     for (const raia of raias()) {
+      if (Date.now() > fim) {
+        falhas.push({ raia: raia.id, tipo: 'tempo' });
+        continue;
+      }
       try {
         achados.push({ raia: raia.id, nome: raia.nome, ficha: await medicao.ficha(raia.id, Number(pr)) });
       } catch (error) {
@@ -108,7 +116,7 @@ export function createMesaRoutes(deps) {
   }
 
   function repositorios(res) {
-    const chaves = banco.chavesDaMesa();
+    const chaves = banco?.chavesDaMesa() ?? [];
     const doPar = (r) => chaves.find((c) => chave(c.projeto) === chave(r.projeto) && chave(c.repositorio) === chave(r.repositorio));
     const lista = raiasCandidatas(cadastro()).filter((r) => r.clones.mac).map((r) => {
       const c = doPar(r);

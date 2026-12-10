@@ -158,11 +158,14 @@ export function leituraDaFila(texto, agora) {
   };
 }
 
-/** `step-session list --json` → as Sessões de passo vivas do repositório (o `machine` do Dev-flow é o hostname). */
+/**
+ * `step-session list --json` → as Sessões de passo vivas do repositório (o `machine` do Dev-flow é o hostname). Sem o
+ * repositório (antes da primeira Fila boa), nenhuma: não há como saber de qual repositório cada uma é.
+ */
 export function passosDaSaida(texto, github) {
   const dados = json(texto);
   if (!objeto(dados) || !Array.isArray(dados.sessions)) throw formato('as Sessões de passo vieram sem `sessions`');
-  return dados.sessions.filter((s) => objeto(s) && s.repo === github).map((s) => ({
+  return dados.sessions.filter((s) => objeto(s) && github && s.repo === github).map((s) => ({
     id: String(s.id),
     passo: s.step === 'train' ? 'train' : 'review',
     pr: Number.isInteger(s.pr) ? s.pr : null,

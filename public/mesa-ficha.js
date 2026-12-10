@@ -280,7 +280,7 @@ export function fichaDaChange(dados, { raia, pr, agora, mesa = null }) {
   const achada = linhaNaMesa(mesa, pr);
   const nomeDaRaia = mesa?.nome ?? raia;
   // Os links de PR saem do endereço do repositório que o Dev-flow manda (`url`), sem GitHub escrito aqui.
-  const origem = dados.url ? new URL(dados.url) : null;
+  const origem = URL.canParse(dados.url ?? '') ? new URL(dados.url) : null;
   const repo = origem ? origem.pathname.replace(/^\/|\/$/g, '') : mesa?.leitura?.github ?? '';
   const linkDoPr = (r, n) => (origem && r && n ? `${origem.origin}/${r}/pull/${n}` : null);
   const prodPr = (obs.prs ?? []).find((p) => p.number === pr) ?? prDaBase(obs, obs.production);
