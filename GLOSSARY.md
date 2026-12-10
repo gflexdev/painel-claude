@@ -64,6 +64,17 @@ O que a **Mesa** mostra de uma **Change** ao abri-la, pela busca por PR ou por u
 está, o Track, o tempo no passo, a Espera, o Bundle e o histórico, tudo como o Dev-flow responde.
 _Evitar_: detalhe, card do PR, página da demanda
 
+**Raia**:
+Uma linha da **Mesa**: um repositório do fluxo do Dev-flow, que no cadastro é o par (projeto, repositório). O
+projeto sem repositórios é uma raia só, com o nome dele; o com repositórios tem uma por repositório ligado, com o nome
+"projeto · repositório". Entra na Mesa pela chave Na Mesa da página do projeto.
+_Evitar_: trilha, faixa, linha do repositório
+
+**Caixa**:
+Um dos quatro passos que a **Mesa** desenha em cada **Raia**: Revisar, Staging, Validação e Production, com o
+número de **Changes** ali, os selos (sua vez, em Espera, rascunhos sem uso, alerta) e a gaveta que abre a lista.
+_Evitar_: coluna, etapa, grupo
+
 **Modo**:
 Como uma sessão trabalha numa demanda: **Livre**, **Investigação**, **Análise**, **Revisão** ou **Publicação**.
 Implementação chega depois. Investigação e Análise trocam entre si na mesma sessão; de um deles para o Livre, numa sessão nova da demanda.
