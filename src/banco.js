@@ -66,6 +66,14 @@ const MIGRACOES = Object.freeze([
      projeto TEXT NOT NULL COLLATE NOCASE REFERENCES projeto(nome) ON UPDATE CASCADE ON DELETE CASCADE,
      tipo TEXT NOT NULL CHECK (tipo IN ('repositorio', 'apelido')));
    DELETE FROM projeto;`,
+  // 6: as chaves de cada raia da Mesa (PR 8). repositorio '' é "a própria pasta é o repositório". NOCASE na chave do
+  // projeto pela mesma razão da 5: trocar só a grafia do nome tem de levar as chaves.
+  `CREATE TABLE mesa_repo (
+     projeto TEXT NOT NULL COLLATE NOCASE REFERENCES projeto(nome) ON UPDATE CASCADE ON DELETE CASCADE,
+     repositorio TEXT NOT NULL COLLATE NOCASE DEFAULT '',
+     na_mesa INTEGER NOT NULL DEFAULT 1, vigiado INTEGER NOT NULL DEFAULT 0, auto INTEGER NOT NULL DEFAULT 1,
+     ordem INTEGER NOT NULL,
+     PRIMARY KEY (projeto, repositorio));`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -86,6 +94,9 @@ const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina,
 const projetoDaLinha = (linha) => (linha ? { ...linha, escondido: linha.escondido === 1 } : null);
 const PASTAS = 'SELECT projeto, maquina, caminho FROM projeto_pasta';
 const NOMES = 'SELECT nome, projeto, tipo FROM projeto_nome ORDER BY nome';
+const CHAVES = `SELECT projeto, repositorio, na_mesa AS naMesa, vigiado, auto, ordem FROM mesa_repo`;
+const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
+const bit = (valor) => (valor ? 1 : 0);
 
 function transacao(db, fazer) {
   db.exec('BEGIN');
@@ -273,6 +284,33 @@ export function createBanco({ arquivo }) {
       return porChave;
     },
     ligar,
+    /** As chaves de todas as raias, na ordem gravada (depois projeto e repositório). */
+    chavesDaMesa: () => db.prepare(`${CHAVES} ORDER BY ordem, projeto, repositorio`).all().map(chavesDaLinha),
+    /**
+     * Grava as chaves de uma raia: a linha nova nasce fora da Mesa, sem vigia, com medição automática e na última
+     * ordem; a que existe muda só os campos que vieram. O projeto tem de existir (chave estrangeira).
+     */
+    salvarChavesDaMesa({ projeto, repositorio, naMesa, vigiado, auto, ordem }) {
+      transacao(db, () => {
+        const atual = db.prepare(`${CHAVES} WHERE projeto = ? AND repositorio = ?`).get(projeto, repositorio);
+        if (!atual) {
+          const { proxima } = db.prepare('SELECT COALESCE(MAX(ordem), 0) + 1 AS proxima FROM mesa_repo').get();
+          db.prepare('INSERT INTO mesa_repo (projeto, repositorio, na_mesa, vigiado, auto, ordem) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(projeto, repositorio, bit(naMesa), bit(vigiado), bit(auto ?? true), ordem ?? proxima);
+          return;
+        }
+        db.prepare('UPDATE mesa_repo SET na_mesa = ?, vigiado = ?, auto = ?, ordem = ? WHERE projeto = ? AND repositorio = ?').run(
+          bit(naMesa ?? atual.naMesa), bit(vigiado ?? atual.vigiado), bit(auto ?? atual.auto), ordem ?? atual.ordem, projeto, repositorio,
+        );
+      });
+    },
+    /** Tira as chaves do projeto cujo repositório não está em `validos` (o projeto editado não o tem mais). */
+    limparChavesDaMesa(projeto, validos) {
+      const fica = new Set(validos.map(chave));
+      const apagar = db.prepare('DELETE FROM mesa_repo WHERE projeto = ? AND repositorio = ?');
+      return db.prepare(`${CHAVES} WHERE projeto = ?`).all(projeto).filter((l) => !fica.has(chave(l.repositorio)))
+        .reduce((total, l) => total + apagar.run(projeto, l.repositorio).changes, 0);
+    },
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
     ligacaoDe: (sessaoId) => plano(db.prepare(`${LIGACAO} WHERE sessao_id = ?`).get(sessaoId)),
