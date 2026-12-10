@@ -1,0 +1,130 @@
+// test/mesa-jp-falso.test.js
+// A medição de verdade (createMedicao + createRunner, só o Mac) contra o plugin jp falso de test/fixtures/jp-falso:
+// as quatro raias com as contagens do canvas (spec do PR 8, 4.2 critérios 6 a 10).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRunner } from '../src/carga-rotas.js';
+import { createMedicao } from '../src/mesa-medicao.js';
+import { buscar, caixasDaRaia, estadoDaRaia, pulso } from '../public/mesa.js';
+
+const JP = fileURLToPath(new URL('./fixtures/jp-falso', import.meta.url));
+const MAQUINAS = [{ id: 'mac', nome: 'Mac', tipo: 'mac' }];
+const REPOS = [['BETA', 'jaguar-beta'], ['FRONTEND', 'jaguar-plus-frontend'], ['HER · BETA', 'hering-jaguar-beta'], ['HER · FRONTEND', 'hering-jaguar-plus-frontend']];
+/** O canvas (docs/redesign/mesa/Web-Mesa.dc.html): o número de cada caixa, sem as em Espera. */
+const CONTAGENS = { BETA: [14, 13, 6, 2], FRONTEND: [0, 4, 3, 0], 'HER · BETA': [3, 1, 0, 0], 'HER · FRONTEND': [1, 0, 1, 1] };
+
+function montar(t) {
+  const pasta = mkdtempSync(join(tmpdir(), 'mesa-jp-falso-'));
+  t.after(() => rmSync(pasta, { recursive: true, force: true }));
+  const raias = REPOS.map(([nome, repo], i) => {
+    const clone = join(pasta, 'clones', repo);
+    mkdirSync(clone, { recursive: true });
+    return { id: nome, nome, projeto: nome, repositorio: '', clones: { mac: clone }, vigiado: false, auto: false, ordem: i + 1 };
+  });
+  const erros = [];
+  const medicao = createMedicao({
+    raias: () => raias,
+    maquinas: () => MAQUINAS,
+    run: createRunner({ controlDir: join(pasta, 'ssh') }),
+    pastaExiste: async (maquina, caminho) => existsSync(caminho),
+    dir: join(pasta, 'mesa'),
+    jpDir: JP,
+    onError: (texto, erro) => erros.push(`${texto}: ${erro?.message}`),
+  });
+  const medir = async (id = null) => {
+    medicao.pedir(id);
+    await medicao.ocioso();
+  };
+  const raiasDaApi = () => raias.map((r) => ({ ...r, ...medicao.estado(r.id) }));
+  return { medicao, medir, raiasDaApi, erros };
+}
+
+/** O env do processo vale para o /bin/sh do runner: liga um botão do jp falso só neste teste. */
+function botao(t, nome) {
+  process.env[nome] = '1';
+  t.after(() => delete process.env[nome]);
+}
+
+test('o jp falso: as quatro raias medem com as contagens do canvas, passos, rascunhos e login', async (t) => {
+  const { medicao, medir, raiasDaApi, erros } = montar(t);
+  await medir();
+  assert.deepEqual(erros, []);
+  assert.deepEqual(medicao.plugin(), { versao: '0.49.2', serve: true });
+  const agora = Date.now();
+  const raias = raiasDaApi();
+  for (const raia of raias) {
+    assert.equal(raia.erro, null, raia.id);
+    assert.deepEqual(caixasDaRaia(raia, MAQUINAS, agora).map((c) => c.n), CONTAGENS[raia.id], raia.id);
+    assert.equal(estadoDaRaia(raia, medicao.logins(), MAQUINAS, agora), null, `${raia.id} mostra o mapa`);
+  }
+  assert.deepEqual(pulso(raias, MAQUINAS, agora).map((p) => p.n), [18, 18, 3]);
+
+  const [beta, frontend, herBeta] = raias;
+  assert.equal(beta.leitura.github, 'onebeatco/jaguar-beta');
+  assert.equal(beta.leitura.versao, '0.49.2');
+  const [revisar, staging, , production] = caixasDaRaia(beta, MAQUINAS, agora);
+  assert.equal(revisar.tipo, 'wait');
+  assert.equal(revisar.linha, '2 em review · 1 rascunho pronto para o seu OK');
+  assert.deepEqual(revisar.selos.map((s) => s.t), ['1 sua vez', '2 rascunhos sem uso']);
+  assert.equal(staging.tipo, 'run');
+  assert.deepEqual(staging.selos.map((s) => s.t), ['‖ 5']);
+  assert.deepEqual(production.selos.map((s) => s.t), ['‖ 1']);
+  assert.deepEqual(beta.passos.map((p) => [p.passo, p.pr, p.ambiente, p.rascunhoPronto]),
+    [['review', 1163, null, true], ['review', 1175, null, false], ['train', null, 'staging', false]]);
+  assert.deepEqual(beta.rascunhos.map((r) => r.pr), [1164, 525, 797]);
+  assert.deepEqual(caixasDaRaia(frontend, MAQUINAS, agora)[0].selos.map((s) => s.t), ['4 rascunhos sem uso']);
+  assert.equal(caixasDaRaia(herBeta, MAQUINAS, agora)[0].selos[0].t, '1 sua vez');
+  assert.equal(medicao.logins().mac.estado, 'ok');
+  assert.equal(medicao.logins().mac.login, 'eu');
+  assert.equal(medicao.resumo().suaVez, 2);
+});
+
+test('o jp falso: "117" acha 1175, 1172, 1170 e 117 e acende três caixas; "1102" vai ao Dev-flow', async (t) => {
+  const { medir, raiasDaApi } = montar(t);
+  await medir();
+  const achado = buscar(raiasDaApi(), '117', MAQUINAS, Date.now());
+  assert.deepEqual(achado.resultados.map((r) => [r.pr, r.raia, r.caixa]), [
+    [1175, 'BETA', 'revisar'], [1172, 'BETA', 'staging'], [1170, 'BETA', 'staging'], [117, 'HER · BETA', 'revisar'],
+  ]);
+  assert.deepEqual([...achado.acesas], ['BETA/revisar', 'BETA/staging', 'HER · BETA/revisar']);
+  assert.equal(achado.resultados[2].situacao, '‖ em Espera: espera jaguar-plus#3649');
+  assert.equal(buscar(raiasDaApi(), '1102', MAQUINAS, Date.now()).devflow, 1102);
+});
+
+test('o jp falso: a Ficha do #1170 volta inteira; PR que o Dev-flow não conhece é recusa', async (t) => {
+  const { medicao } = montar(t);
+  const ficha = await medicao.ficha('BETA', 1170);
+  assert.equal(ficha.state.state, '5');
+  assert.equal(ficha.state.trilha.passos.length, 8);
+  assert.equal(ficha.state.trilha.passos.find((p) => p.marca === 'current').id, 'release_staging');
+  assert.deepEqual(ficha.state.warnings.map((w) => w.code), ['approval_outdated', 'qa_outdated']);
+  assert.deepEqual(ficha.obs.prs.map((p) => p.number), [1170, 1171]);
+  assert.equal(ficha.obs.events.length, 6);
+  assert.equal(ficha.obs.bundle.membros.length, 2);
+  assert.equal(ficha.state.dependencias[0].ref.numero, 3649);
+  await assert.rejects(medicao.ficha('BETA', 1102), (e) => e.tipo === 'recusa' && /#1102/.test(e.message));
+});
+
+test('o jp falso com JP_FALSO_FORA=1: a raia fica no estado "Dev-flow fora do ar"', async (t) => {
+  const { medicao, medir, raiasDaApi } = montar(t);
+  botao(t, 'JP_FALSO_FORA');
+  await medir('BETA');
+  const beta = raiasDaApi()[0];
+  assert.equal(beta.erro.tipo, 'fora');
+  assert.equal(estadoDaRaia(beta, medicao.logins(), MAQUINAS, Date.now()).caso, 'DEV-FLOW FORA DO AR');
+});
+
+test('o jp falso com JP_FALSO_FORMATO=1: "formato novo do plugin", e a leitura anterior fica', async (t) => {
+  const { medicao, medir, raiasDaApi } = montar(t);
+  await medir('BETA');
+  botao(t, 'JP_FALSO_FORMATO');
+  await medir('BETA');
+  const beta = raiasDaApi()[0];
+  assert.equal(beta.erro.tipo, 'formato');
+  assert.equal(beta.leitura.grupos.revisar.length, 14);
+  assert.equal(estadoDaRaia(beta, medicao.logins(), MAQUINAS, Date.now()).caso, 'FORMATO NOVO DO PLUGIN');
+});

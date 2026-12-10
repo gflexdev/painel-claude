@@ -1,0 +1,7 @@
+[
+  { "id": "falso-review-1163", "repo": "onebeatco/jaguar-beta", "step": "review", "pr": 1163, "environment": null, "login": "eu", "machine": "MacBook-Pro.local", "ha": 25, "draft_ready": true },
+  { "id": "falso-review-1175", "repo": "onebeatco/jaguar-beta", "step": "review", "pr": 1175, "environment": null, "login": "eu", "machine": "vps-dev", "ha": 12, "draft_ready": false },
+  { "id": "falso-train-beta", "repo": "onebeatco/jaguar-beta", "step": "train", "pr": null, "environment": "staging", "login": "eu", "machine": "vps-dev", "ha": 40, "draft_ready": false },
+  { "id": "falso-train-frontend", "repo": "onebeatco/jaguar-plus-frontend", "step": "train", "pr": null, "environment": "staging", "login": "eu", "machine": "vps-dev", "ha": 15, "draft_ready": false },
+  { "id": "falso-review-117", "repo": "onebeatco/hering-jaguar-beta", "step": "review", "pr": 117, "environment": null, "login": "eu", "machine": "MacBook-Pro.local", "ha": 60, "draft_ready": true }
+]

@@ -1,0 +1,66 @@
+{
+  "fila": {
+    "revisar": [
+      { "prod": 1016, "hml": 1015, "titulo": "[SCREEN] fix(select): Root do Radix controlado pelo valor", "autor": "igormeloonebeat", "parada": "2d" },
+      { "prod": 1050, "hml": 1049, "titulo": "[SCREEN] fix(supply-flow): esconde PDF no export que o worker recusa", "autor": "igormeloonebeat", "parada": "2d" },
+      { "prod": 1061, "hml": 1148, "titulo": "[SCREEN] fix(date-picker): data do seletor segue o locale do cliente", "autor": "igormeloonebeat", "parada": "2d" },
+      { "prod": 1089, "hml": 1088, "titulo": "[SCREEN] fix(feature-management): abas editáveis sem coluna espremida", "autor": "igormeloonebeat", "parada": "2d" },
+      { "prod": 1091, "hml": 1090, "titulo": "[SCREEN] fix(allocation-general): textos em inglês nas telas em pt e es", "autor": "igormeloonebeat", "parada": "2d" },
+      { "prod": 1163, "hml": 1164, "titulo": "[SCREEN] fix(catalog-management): tooltip do First In Date sem hora", "autor": "igormeloonebeat", "parada": "40h" },
+      { "prod": 1175, "hml": 1176, "titulo": "feat(smart-replenishment): mínimo em valor por loja e dia no envio", "autor": "batistaonebeat", "parada": "<1h", "rotulo": "rodada 2", "rodadas": 1 },
+      { "prod": 1124, "hml": 1123, "titulo": "fix(exemplo): Change de exemplo A", "autor": "igormeloonebeat", "parada": "30h" },
+      { "prod": 1127, "hml": 1126, "titulo": "fix(exemplo): Change de exemplo B", "autor": "igormeloonebeat", "parada": "28h" },
+      { "prod": 1131, "hml": 1130, "titulo": "fix(exemplo): Change de exemplo C", "autor": "mariomendonca-1beat", "parada": "26h" },
+      { "prod": 1138, "hml": 1137, "titulo": "feat(exemplo): Change de exemplo D", "autor": "batistaonebeat", "parada": "20h" },
+      { "prod": 1142, "hml": 1141, "titulo": "feat(exemplo): Change de exemplo E", "autor": "wolmirmenitz-1beat", "parada": "8h" },
+      { "prod": 1145, "hml": 1144, "titulo": "fix(exemplo): Change de exemplo F", "autor": "igormeloonebeat", "parada": "5h" },
+      { "prod": 1150, "hml": 1149, "titulo": "fix(exemplo): Change de exemplo G", "autor": "mariomendonca-1beat", "parada": "2h" }
+    ],
+    "publicarHml": [
+      { "prod": 1042, "hml": 1135, "titulo": "fix(seasonal-event-tracking): sem decisões após a preparação", "autor": "wolmirmenitz-1beat", "parada": "46h", "bundle": true },
+      { "prod": 806, "hml": 1193, "titulo": "feat(supply-flow-approval): tela do gestor (2º portão) do Supply Flow", "autor": "mariomendonca-1beat", "parada": "20h" },
+      { "prod": 1052, "hml": 1195, "titulo": "Reposição Inteligente: escopo de coleção por perfil como parâmetro da tela", "autor": "batistaonebeat", "parada": "20h", "bundle": true },
+      { "prod": 1028, "hml": 1029, "titulo": "fix(supply-flow): ajuda do plano subido cita o rateio do mês corrente", "autor": "igormeloonebeat", "parada": "18h" },
+      { "prod": 1185, "hml": 1188, "titulo": "[SCREEN] fix(business-rules): lista mostra o valor 0 da condição", "autor": "igormeloonebeat", "parada": "12h", "state": "5c" },
+      { "prod": 1172, "hml": 1173, "titulo": "[SCREEN] fix(catalog-management): export leva o filtro rápido sozinho", "autor": "igormeloonebeat", "parada": "12h" },
+      { "prod": 1152, "hml": 1151, "titulo": "fix(exemplo): Change de exemplo H", "autor": "igormeloonebeat", "parada": "11h" },
+      { "prod": 1154, "hml": 1153, "titulo": "fix(exemplo): Change de exemplo I", "autor": "mariomendonca-1beat", "parada": "10h" },
+      { "prod": 1156, "hml": 1155, "titulo": "feat(exemplo): Change de exemplo J", "autor": "batistaonebeat", "parada": "9h" },
+      { "prod": 1158, "hml": 1157, "titulo": "fix(exemplo): Change de exemplo K", "autor": "wolmirmenitz-1beat", "parada": "8h" },
+      { "prod": 1160, "hml": 1159, "titulo": "fix(exemplo): Change de exemplo L", "autor": "igormeloonebeat", "parada": "6h" },
+      { "prod": 1182, "hml": 1181, "titulo": "feat(exemplo): Change de exemplo M", "autor": "batistaonebeat", "parada": "4h" },
+      { "prod": 1184, "hml": 1183, "titulo": "fix(exemplo): Change de exemplo N", "autor": "igormeloonebeat", "parada": "3h" },
+      { "prod": 955, "hml": 954, "titulo": "feat(pt_effective_assortment): página Planning - Effective Assortment", "autor": "batistaonebeat", "parada": "<1h",
+        "espera": { "repo": "onebeatco/jaguar-plus", "numero": 3110, "login": "batistaonebeat", "oque": "migração do jaguar-plus#3110 aplicada em Staging", "texto": "merged, but the migration over there hasn't been applied yet" } },
+      { "prod": 1170, "hml": 1171, "branch": "feat/npi-range-expansion-f1", "titulo": "feat(npi-range-expansion): tela NPI & Range Expansion, fase 1", "autor": "batistaonebeat", "parada": "12h", "bundle": true,
+        "espera": { "repo": "onebeatco/jaguar-plus", "numero": 3649, "login": "igormeloonebeat", "oque": "endpoints do NPI no jaguar-plus", "texto": "Staging PR in Draft (the Author over there hasn't called for review yet)" } },
+      { "prod": 1168, "hml": 1169, "titulo": "feat(shortage): tela Shortage Management, fase 1", "autor": "batistaonebeat", "parada": "27h",
+        "espera": { "repo": "onebeatco/jaguar-plus", "numero": 3645, "login": "batistaonebeat", "oque": "endpoints do Shortage no jaguar-plus", "texto": "Staging PR open" } },
+      { "prod": 1019, "hml": 1018, "titulo": "feat(ist-compliance): import simples grava aprovação no log_ist_list", "autor": "mariomendonca-1beat", "parada": "5d",
+        "espera": { "repo": "onebeatco/jaguar-plus", "numero": 3457, "login": "mariomendonca-1beat", "oque": "gravação do log no jaguar-plus", "texto": "Staging PR open" } },
+      { "prod": 542, "hml": 541, "titulo": "feat(stock-results): tela de Resultados de estoque", "autor": "batistaonebeat", "parada": "54d",
+        "espera": { "login": "outra-pessoa", "oque": "backend da tela no jaguar-plus, ainda sem PR" } }
+    ],
+    "comAutores": [
+      { "prod": 1120, "hml": 1121, "titulo": "fix(allocation): rateio respeita o mínimo da loja", "autor": "mariomendonca-1beat", "parada": "2d" },
+      { "prod": 910, "hml": 911, "titulo": "fix(exemplo): Change de exemplo O", "autor": "igormeloonebeat", "parada": "30h" },
+      { "prod": 912, "hml": 913, "titulo": "feat(exemplo): Change de exemplo P", "autor": "batistaonebeat", "parada": "26h" },
+      { "prod": 914, "hml": 915, "titulo": "fix(exemplo): Change de exemplo Q", "autor": "igormeloonebeat", "parada": "20h" },
+      { "prod": 916, "hml": 917, "titulo": "fix(exemplo): Change de exemplo R", "autor": "wolmirmenitz-1beat", "parada": "10h" },
+      { "prod": 918, "hml": 919, "titulo": "feat(exemplo): Change de exemplo S", "autor": "mariomendonca-1beat", "parada": "4h" },
+      { "prod": 930, "hml": 931, "titulo": "fix(exemplo): Change de exemplo T", "autor": "igormeloonebeat", "parada": "1d", "state": "4" },
+      { "prod": 932, "hml": 933, "titulo": "feat(exemplo): Change de exemplo U", "autor": "batistaonebeat", "parada": "1d", "state": "3" }
+    ],
+    "publicarProd": [
+      { "prod": 1101, "hml": 1100, "titulo": "feat(assortment): export do sortimento por cluster", "autor": "wolmirmenitz-1beat", "parada": "2d" },
+      { "prod": 1096, "hml": 1095, "titulo": "fix(exemplo): Change de exemplo V", "autor": "igormeloonebeat", "parada": "1d" },
+      { "prod": 1098, "hml": 1097, "titulo": "feat(exemplo): Change de exemplo W", "autor": "batistaonebeat", "parada": "3d",
+        "espera": { "repo": "onebeatco/jaguar-plus", "numero": 3502, "login": "batistaonebeat", "oque": "migração do jaguar-plus em Production", "texto": "Production PR open", "ambiente": "PROD" } }
+    ]
+  },
+  "rascunhos": [
+    { "pr": 1164, "veredito": "aprovado", "achados": 1, "at": "2026-12-10T12:20:00Z", "velho": false },
+    { "pr": 525, "veredito": "review", "achados": 1, "at": "2026-10-13T19:08:23Z", "velho": false },
+    { "pr": 797, "veredito": "aprovado", "achados": 0, "at": "2026-11-13T19:33:17Z", "velho": false }
+  ]
+}

@@ -1,0 +1,156 @@
+{
+  "obs": {
+    "branch": "feat/npi-range-expansion-f1",
+    "mainline": "main",
+    "staging": "staging",
+    "single_environment": false,
+    "production": "main",
+    "tip": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501",
+    "process_dir": "pages_review/",
+    "now": "2026-12-10T13:02:00Z",
+    "ahead_of_mainline": 6,
+    "behind_mainline": 0,
+    "time_limits": null,
+    "automatic_migration": true,
+    "merge_back": false,
+    "gh_available": true,
+    "mainline_ref_ok": true,
+    "collection_warnings": [],
+    "expected_merge_branch": "feat/npi-range-expansion-f1",
+    "has_migration": false,
+    "staging_delivery_pending": true,
+    "touched_services": ["web"],
+    "migration_cmd": null,
+    "extra_bases": [],
+    "viewer": "eu",
+    "maintainers": ["eu"],
+    "prs": [
+      { "number": 1170, "base": "main", "state": "OPEN", "headRefOid": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501", "mergedAt": null, "mergedBy": null, "title": "feat(npi-range-expansion): tela NPI & Range Expansion, fase 1", "head": "feat/npi-range-expansion-f1", "mergeCommit": null, "createdAt": "2026-12-03T13:00:00Z", "isDraft": false, "author": "batistaonebeat" },
+      { "number": 1171, "base": "staging", "state": "OPEN", "headRefOid": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501", "mergedAt": null, "mergedBy": null, "title": "feat(npi-range-expansion): tela NPI & Range Expansion, fase 1", "head": "feat/npi-range-expansion-f1", "mergeCommit": null, "createdAt": "2026-12-03T13:00:00Z", "isDraft": false, "author": "batistaonebeat" }
+    ],
+    "events": [
+      { "type": "selfreview", "at": "2026-12-03T19:42:00Z", "actor": "batistaonebeat", "note": "measured against origin/main × 1a2b3c4" },
+      { "type": "review", "at": "2026-12-04T14:18:00Z", "actor": "eu", "note": "measured against origin/staging × 1a2b3c4; rodada 1: 4 achados" },
+      { "type": "selfreview", "at": "2026-12-05T12:30:00Z", "actor": "batistaonebeat", "note": "rodada de review tratada" },
+      { "type": "review", "at": "2026-12-05T18:00:00Z", "actor": "eu", "note": "measured against origin/staging × 7d8e9f0; rodada 2: 1 achado" },
+      { "type": "selfreview", "at": "2026-12-08T13:12:00Z", "actor": "batistaonebeat", "note": "rodada de review tratada" },
+      { "type": "approved", "at": "2026-12-08T17:18:00Z", "actor": "eu", "note": "measured against origin/staging × 4e1c9a2" }
+    ],
+    "process_files": [],
+    "bundle": {
+      "membros": [
+        { "nome": "jaguar-beta", "repo": "onebeatco/jaguar-beta", "hml": 1171, "prod": 1170 },
+        { "nome": "jaguar-plus", "repo": "onebeatco/jaguar-plus", "hml": 3649, "prod": 3650 }
+      ],
+      "situacoes": [
+        { "nome": "jaguar-beta", "repo": "onebeatco/jaguar-beta", "hml": 1171, "prod": 1170, "situacao": "in_review", "desde": null, "validacao": null, "qa_pendente": false, "unico": false, "proprio": true },
+        { "nome": "jaguar-plus", "repo": "onebeatco/jaguar-plus", "hml": 3649, "prod": 3650, "situacao": "in_review", "desde": null, "validacao": null, "qa_pendente": false, "unico": false, "em_preparo": true }
+      ],
+      "resumo": { "membros": 2, "previstos": 0, "validados": 0, "sem_validado": [], "elegiveis": [] }
+    },
+    "parked": null,
+    "dependencies": [
+      {
+        "ref": { "repo": "onebeatco/jaguar-plus", "numero": 3649 },
+        "oque": "endpoints do NPI no jaguar-plus",
+        "refs": [{ "repo": "onebeatco/jaguar-plus", "numero": 3649 }],
+        "antes": "merge do PR de Staging deste par",
+        "ordem": 1,
+        "ambiente": "HML",
+        "citados": [
+          {
+            "repo": "onebeatco/jaguar-plus",
+            "numero": 3649,
+            "legivel": true,
+            "topo": {
+              "ambiente_unico": false, "hml": "staging", "prod": "production",
+              "pipeline": { "hml": ["pipeline-staging"], "prod": ["pipeline-production"], "provider": "woodpecker" },
+              "migracao_automatica": false
+            },
+            "prs": [
+              { "number": 3649, "state": "OPEN", "base": "staging", "head": "feat/npi-endpoints", "mergedAt": null, "createdAt": "2026-12-02T15:00:00Z", "mergeCommit": null, "isDraft": true }
+            ],
+            "events": [],
+            "tem_migracao": false
+          }
+        ]
+      }
+    ],
+    "pipeline": { "staging": ["staging-web"], "production": ["production-web"], "provider": "woodpecker" },
+    "qa": null
+  },
+  "state": {
+    "state": "5",
+    "label": "revisado e aprovado, aguardando o revisor merjar o PR de HML",
+    "next_command": "aguardar o merge do PR de HML pelo revisor",
+    "next_actor": "maintainer",
+    "blockers": [],
+    "warnings": [
+      { "code": "approval_outdated", "medido": "4e1c9a2", "head": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501", "msg": "The Approval by @eu (2026-12-08T17:18:00Z) was measured against `4e1c9a2`, and the PR's current head is `9b07d31`: there were commits after it. It still stands; if what came in afterwards calls for another look, review it before merging." },
+      { "code": "qa_outdated", "medido": "4e1c9a2", "head": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501", "msg": "The last local QA was on `4e1c9a2`, and the PR's current head is `9b07d31`. The Validation in Staging will ask for a QA of the environment." }
+    ],
+    "blocked": false,
+    "desde": { "at": "2026-12-08T17:18:00Z", "fato": "approved by @eu" },
+    "prazo": { "dias": 1, "passados": 2 },
+    "criticidade": "yellow",
+    "dormente": false,
+    "estacionada": null,
+    "em_preparo": false,
+    "salvaguarda_furada": false,
+    "entrou_em_homologacao": false,
+    "trilha": {
+      "modo": "two_environments",
+      "vazia": false,
+      "rodada_hml": 1,
+      "reaberta": null,
+      "passos": [
+        { "id": "implement", "titulo": "Implement", "marca": "done", "vez": "author", "nota": null, "subitens": [] },
+        { "id": "pair", "titulo": "Open the Pair", "marca": "done", "vez": "author", "nota": null, "subitens": [] },
+        { "id": "self_review", "titulo": "Self-review", "marca": "done", "vez": "author", "nota": null, "subitens": [] },
+        { "id": "review", "titulo": "Review until Approval", "marca": "done", "vez": "maintainer", "nota": "2 review rounds", "subitens": [] },
+        { "id": "release_staging", "titulo": "Release to Staging", "marca": "current", "vez": "maintainer", "nota": null, "subitens": [
+          { "tipo": "pipeline", "marca": "pending", "texto": "Pipeline: staging-web" },
+          { "tipo": "dependency", "marca": "pending", "texto": "onebeatco/jaguar-plus#3649 — endpoints do NPI no jaguar-plus: Staging PR in Draft (the Author over there hasn't called for review yet)" }
+        ] },
+        { "id": "validation_staging", "titulo": "Validation in Staging", "marca": "pending", "vez": "author", "nota": null, "subitens": [
+          { "tipo": "bundle", "marca": "pending", "texto": "Bundle: jaguar-plus#3650 · in review" }
+        ] },
+        { "id": "release_production", "titulo": "Release to Production", "marca": "pending", "vez": "maintainer", "nota": null, "subitens": [
+          { "tipo": "pipeline", "marca": "pending", "texto": "Pipeline: production-web" },
+          { "tipo": "bundle", "marca": "pending", "texto": "Bundle: jaguar-plus#3650 · in review" }
+        ] },
+        { "id": "close_cycle", "titulo": "Close the cycle", "marca": "pending", "vez": "maintainer", "nota": null, "subitens": [] }
+      ],
+      "atual": {
+        "passo": "release_staging",
+        "agora": "aguardar o merge do PR de HML pelo revisor",
+        "vez": "maintainer",
+        "quem": { "sua": true, "texto": "the Turn is yours" },
+        "destrava": "the merge of the Staging PR by a Maintainer",
+        "antes": ["confirm onebeatco/jaguar-plus#3649 — endpoints do NPI no jaguar-plus in HML (before merge do PR de Staging deste par)"],
+        "depois": [{ "texto": "Validation in Staging", "vez": "author" }, { "texto": "Release to Production", "vez": "maintainer" }]
+      },
+      "alerta": null,
+      "conjunto": { "membros": 2, "previstos": 0, "validados": 0, "sem_validado": [], "elegiveis": [] }
+    },
+    "dependencias": [
+      {
+        "ordem": 1,
+        "oque": "endpoints do NPI no jaguar-plus",
+        "ambiente": "HML",
+        "antes": "merge do PR de Staging deste par",
+        "ref": { "repo": "onebeatco/jaguar-plus", "numero": 3649 },
+        "refs": [{ "repo": "onebeatco/jaguar-plus", "numero": 3649 }],
+        "situacao": "pending",
+        "motivo": "Staging PR in Draft (the Author over there hasn't called for review yet)",
+        "prs": [{ "repo": "onebeatco/jaguar-plus", "numero": 3649, "situacao": "pending", "texto": "Staging PR in Draft (the Author over there hasn't called for review yet)", "aviso": false }],
+        "atendida_por": null
+      }
+    ],
+    "servicos": ["web"],
+    "rodada_hml": { "pr": 1171, "branch": "feat/npi-range-expansion-f1", "replica_de": null, "cobre_tip": true }
+  },
+  "comando": "/jp:flow train staging --only 1171",
+  "url": "https://github.com/onebeatco/jaguar-beta",
+  "github": { "read_until": "2026-12-10T13:02:00Z", "origin": "consulta", "partial": false }
+}

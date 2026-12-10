@@ -1,0 +1,15 @@
+{
+  "fila": {
+    "revisar": [
+      { "prod": 88, "hml": 87, "titulo": "fix(login): volta para a tela pedida depois do SSO", "autor": "heringdev", "parada": "5h" }
+    ],
+    "publicarHml": [],
+    "comAutores": [
+      { "prod": 84, "hml": 83, "titulo": "fix(exemplo): Change de exemplo da Hering C", "autor": "heringdev", "parada": "1d" }
+    ],
+    "publicarProd": [
+      { "prod": 80, "hml": 79, "titulo": "feat(exemplo): Change de exemplo da Hering D", "autor": "heringdev", "parada": "1d" }
+    ]
+  },
+  "rascunhos": []
+}
