@@ -164,14 +164,17 @@ botaoDoMenu.addEventListener('click', () => {
   writePref(MENU_KEY, menuEscolhido);
   render();
 });
-/** Uma visão escolhida no menu ou na barra: os dois marcam a mesma, e ela fica guardada no aparelho. */
-function escolherVisao(visao) {
+/**
+ * Uma visão escolhida no menu, na barra ou no ⌘K: os dois marcam a mesma, e ela fica guardada no aparelho. Projetos
+ * abre a lista; `projeto` (só o endereço #/projeto/<nome> passa) abre a página dele.
+ */
+function escolherVisao(visao, projeto = null) {
   writePref(VISAO_KEY, visao);
   menu.marcar(visao);
   barra.marcar(visao);
-  // A página de um projeto é endereço (#/projeto/<nome>): sair da visão tira o endereço; entrar abre o que ele diz.
-  if (visao === 'projetos') projetos.abrir(projetoDoEndereco(location.hash));
-  else if (projetoDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  // A página de um projeto é endereço: sem ela pedida, o endereço sai (e o menu na página volta à lista).
+  if (!projeto && projetoDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  if (visao === 'projetos') projetos.abrir(projeto);
   render();
 }
 const menu = createMenu({
@@ -455,7 +458,7 @@ function openFromHash() {
 /** #/projeto/<nome> (link do Quadro ou da lista) abre a página; outro endereço com a visão Projetos aberta, a lista. */
 function abrirProjetoDoEndereco() {
   const nome = projetoDoEndereco(location.hash);
-  if (nome && menu.atual() !== 'projetos') escolherVisao('projetos');
+  if (nome && menu.atual() !== 'projetos') escolherVisao('projetos', nome);
   else if (menu.atual() === 'projetos') projetos.abrir(nome);
 }
 
