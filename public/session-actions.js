@@ -6,7 +6,7 @@ import { fecharAoTocarFora } from './fechar-fora.js';
 import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito, verboDe } from './acoes.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
-import { projetoDePartida } from './projetos.js';
+import { avisoSemPasta, projetoDePartida } from './projetos.js';
 import {
   MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
   partesDaRedeDoProjeto, textoDaRede, textoDoAbrir,
@@ -24,15 +24,21 @@ const SUB_NOVA = Object.freeze([
 /**
  * Janela "Nova demanda": título, projeto, máquina (um cartão por máquina com a pasta do projeto, a sugerida já
  * marcada; GET /api/escolha), modo (os de leitura marcam Opus), modelo, primeiro pedido e Vigiar. Com `parent`, abre como filha na máquina e na
- * pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`).
+ * pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`). Sem projeto cadastrado, ou com o pedido sem pasta,
+ * `aoCadastrar(nome | null)` abre o formulário de projeto (Novo ou Editar) e resolve com { projeto } quando ele salva.
  */
-export function createLauncher({ api, onOpened = () => {} }) {
+export function createLauncher({ api, onOpened = () => {}, features = () => ({}), aoCadastrar = async () => null }) {
   const dialog = $('launch');
   const form = $('launch-form');
   const titulo = $('launch-titulo');
   const project = $('launch-project');
   const projectRow = $('launch-project-row');
   const projectRede = $('launch-project-ajuda');
+  const primeiro = $('launch-primeiro');
+  const primeiroBotao = $('launch-primeiro-botao');
+  const semPasta = $('launch-sem-pasta');
+  const semPastaTexto = $('launch-sem-pasta-texto');
+  const cadastrarPasta = $('launch-cadastrar');
   const maquinaRow = $('launch-maquina-row');
   const cartoes = $('launch-maquinas');
   const porque = $('launch-porque');
@@ -54,6 +60,8 @@ export function createLauncher({ api, onOpened = () => {} }) {
   /** Só a última leitura vale: da escolha (trocar de projeto ou reabrir no meio) e dos projetos (reabrir no meio). */
   let leitura = 0;
   let abertura = 0;
+  /** O projeto pedido que não tem pasta: o "Cadastrar a pasta" abre o Editar dele. */
+  let pedidoSemPasta = null;
 
   const marcada = () => escolha?.maquinas.find((m) => m.id === maquina) ?? null;
   const sync = () => {
@@ -136,6 +144,8 @@ export function createLauncher({ api, onOpened = () => {} }) {
     escolha = null;
     maquina = null;
     montarMaquinas();
+    // Sem projeto escolhido não há cartão de máquina: o campo inteiro some (só a abertura sem mãe chega aqui).
+    maquinaRow.hidden = !project.value;
     if (!project.value) return;
     porque.textContent = 'lendo as máquinas…';
     try {
@@ -186,6 +196,62 @@ export function createLauncher({ api, onOpened = () => {} }) {
     return cartao;
   }));
 
+  /** Sem projetos, o lugar do <select> é do "Cadastre seu primeiro projeto"; o aviso do pedido sem pasta fica logo abaixo. */
+  function mostrarProjeto({ semProjetos = false, nomeSemPasta = null } = {}) {
+    const pode = Boolean(features().launch);
+    project.hidden = semProjetos;
+    primeiro.hidden = !semProjetos;
+    primeiroBotao.hidden = !pode;
+    pedidoSemPasta = nomeSemPasta;
+    semPasta.hidden = !nomeSemPasta;
+    semPastaTexto.textContent = nomeSemPasta ? avisoSemPasta(nomeSemPasta) : '';
+    cadastrarPasta.hidden = !pode;
+  }
+
+  /** A lista de projetos e o marcado (o pedido; sem pedido, o de antes). Só a resposta da abertura de agora vale. */
+  async function carregarProjetos(pedido) {
+    const vez = abertura;
+    try {
+      const { projects, canLaunch } = await api.get('/api/projects');
+      if (vez !== abertura) return;
+      // O projeto já escolhido (a lista da abertura anterior fica no select até a resposta) continua escolhido.
+      const antes = project.value;
+      const vazio = el('option', '', 'Escolha um projeto');
+      vazio.value = '';
+      vazio.disabled = true;
+      vazio.hidden = true;
+      project.replaceChildren(vazio, ...projects.map(({ nome }) => {
+        const option = el('option', '', nome);
+        option.value = nome;
+        return option;
+      }));
+      const marcado = projetoDePartida(projects, pedido, antes);
+      // Nada marcado: a opção vazia "Escolha um projeto", e o Abrir só volta quando você escolher um.
+      project.value = marcado ?? '';
+      mostrarProjeto({ semProjetos: !projects.length, nomeSemPasta: pedido && !marcado ? pedido : null });
+      if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
+      carregarEscolha();
+    } catch (error) {
+      if (vez !== abertura) return;
+      feedback.textContent = `Não consegui ler os projetos (${error.message}).`;
+    }
+    sync();
+  }
+
+  /** Cadastrar o primeiro projeto, ou a pasta do pedido: salvo, a lista vem de novo com ele marcado. */
+  async function cadastrar(nome) {
+    let resultado;
+    try {
+      resultado = await aoCadastrar(nome);
+    } catch (error) {
+      feedback.textContent = `Não consegui abrir o projeto (${error.message}).`;
+      return;
+    }
+    if (resultado?.projeto && dialog.open) carregarProjetos(resultado.projeto.nome);
+  }
+  primeiroBotao.addEventListener('click', () => cadastrar(null));
+  cadastrarPasta.addEventListener('click', () => cadastrar(pedidoSemPasta));
+
   async function open(options = {}) {
     parent = options.parent ?? null;
     $('launch-title').textContent = parent ? 'Nova demanda filha' : 'Nova demanda';
@@ -200,41 +266,15 @@ export function createLauncher({ api, onOpened = () => {} }) {
     modo = MODO_DE_PARTIDA;
     pintarModos();
     feedback.textContent = '';
-    delete feedback.dataset.semPasta;
+    mostrarProjeto();
     abertura += 1;
-    const vez = abertura;
     leitura += 1;
     escolha = null;
     maquina = null;
     montarMaquinas();
     if (!dialog.open) dialog.showModal();
     sync();
-    if (!parent) {
-      try {
-        const { projects, canLaunch } = await api.get('/api/projects');
-        if (vez !== abertura) return;
-        // O projeto já escolhido (a lista da abertura anterior fica no select até a resposta) continua escolhido.
-        const antes = project.value;
-        project.replaceChildren(...projects.map(({ nome }) => {
-          const option = el('option', '', nome);
-          option.value = nome;
-          return option;
-        }));
-        const marcado = projetoDePartida(projects, options.projeto, antes);
-        // Sem o projeto pedido na lista, nenhum fica marcado: Abrir só volta quando você escolher um.
-        if (marcado || options.projeto) project.value = marcado ?? '';
-        if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
-        else if (!projects.length) feedback.textContent = 'Ainda não conheço nenhuma pasta de projeto: abra uma sessão numa máquina primeiro.';
-        else if (options.projeto && !marcado) {
-          feedback.dataset.semPasta = 'true';
-          feedback.textContent = `O projeto "${options.projeto}" ainda não tem pasta conhecida em nenhuma máquina. Escolha outro na lista ou abra uma sessão na pasta dele primeiro.`;
-        }
-        carregarEscolha();
-      } catch (error) {
-        if (vez !== abertura) return;
-        feedback.textContent = `Não consegui ler os projetos (${error.message}).`;
-      }
-    }
+    if (!parent) await carregarProjetos(options.projeto);
     sync();
     titulo.focus();
   }
@@ -276,8 +316,7 @@ export function createLauncher({ api, onOpened = () => {} }) {
   });
   [titulo, prompt].forEach((node) => node.addEventListener('input', sync));
   project.addEventListener('change', () => {
-    if (feedback.dataset.semPasta) feedback.textContent = '';
-    delete feedback.dataset.semPasta;
+    mostrarProjeto();
     carregarEscolha();
   });
   cancelar.addEventListener('click', () => dialog.close());

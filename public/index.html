@@ -322,6 +322,15 @@
         <div id="launch-project-row" class="launch-field">
           <label for="launch-project">Projeto</label>
           <select id="launch-project" class="launch-input" aria-describedby="launch-project-ajuda"></select>
+          <!-- PR 6: sem projeto cadastrado, o lugar do select; o pedido sem pasta, logo abaixo dele (session-actions.js). -->
+          <div id="launch-primeiro" class="launch-primeiro" hidden>
+            <span>A Nova demanda abre na pasta de um projeto. Cadastre o primeiro: nome, cliente e a pasta em cada máquina.</span>
+            <button id="launch-primeiro-botao" class="projeto-botao laranja" type="button">Cadastre seu primeiro projeto</button>
+          </div>
+          <div id="launch-sem-pasta" class="launch-sem-pasta" role="status" hidden>
+            <span id="launch-sem-pasta-texto"></span>
+            <button id="launch-cadastrar" class="projeto-botao" type="button">Cadastrar a pasta</button>
+          </div>
           <span id="launch-project-ajuda" class="launch-rede"></span>
         </div>
         <fieldset id="launch-maquina-row" class="launch-field launch-maquinas-campo">

@@ -285,3 +285,13 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 .projeto-apagar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .projeto-ligar-opcao { align-items: center; }
 .projeto-ligar-opcao small { margin-left: auto; }
+
+/* Nova demanda sem projeto cadastrado, e o aviso do projeto pedido sem pasta (logo abaixo do campo Projeto). */
+.launch-primeiro, .launch-sem-pasta {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--cb-raio-m);
+  font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-suave);
+}
+.launch-primeiro { border: 1px dashed var(--cb-linha-forte); }
+.launch-sem-pasta { border: 1px solid color-mix(in srgb, var(--cb-erro) 45%, transparent); background: color-mix(in srgb, var(--cb-erro) 10%, transparent); color: var(--cb-tinta-forte); }
+:is(.launch-primeiro, .launch-sem-pasta)[hidden] { display: none; }
+:is(.launch-primeiro, .launch-sem-pasta) .projeto-botao { align-self: flex-start; }
