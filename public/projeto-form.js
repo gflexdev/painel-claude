@@ -91,6 +91,8 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
     campo.setAttribute('aria-autocomplete', 'list');
     campo.setAttribute('aria-controls', lista.id);
     campo.setAttribute('aria-expanded', 'false');
+    // O mousedown na barra de rolagem da lista não tira o foco do campo (senão a lista fecha).
+    lista.addEventListener('mousedown', (event) => event.preventDefault());
     ancora.append(campo, lista);
     const detalhe = el('div', 'projeto-maquina-detalhe');
     cartao.append(topo, ancora, detalhe);
@@ -100,15 +102,20 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       estado.textContent = 'fora dos Ajustes';
       estado.dataset.estado = 'vazia';
       detalhe.append(el('span', 'projeto-ajuda', 'A máquina saiu dos Ajustes; a pasta fica gravada como está.'));
-      return { cartao, maquina: m.id, valor: () => campo.value };
+      // lido: false e sem caixas, para o envio manter os repositórios gravados.
+      return { cartao, maquina: m.id, valor: () => campo.value, lido: () => false, caixas: () => [] };
     }
 
     let leitura = 0;
     let espera = null;
     let marcado = -1;
     let itens = [];
+    let lidoComSucesso = false;
+    let marcas = [];
 
     function pintarEstado(lido) {
+      lidoComSucesso = !lido || !(lido.lendo || lido.invalido || lido.erro);
+      marcas = [];
       const { estado: tipo, texto, ajuda, proprio, tentar } = estadoDaPasta(lido);
       estado.textContent = texto;
       estado.dataset.estado = tipo;
@@ -126,6 +133,7 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
           marca.type = 'checkbox';
           marca.checked = contexto.repositorios.has(nome);
           marca.addEventListener('change', () => (marca.checked ? contexto.repositorios.add(nome) : contexto.repositorios.delete(nome)));
+          marcas.push({ nome, marca });
           caixa.append(marca, el('span', '', nome));
           caixas.append(caixa);
         });
@@ -169,6 +177,7 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       marcado = (indice + livres.length) % livres.length;
       lista.querySelectorAll('li').forEach((li) => li.setAttribute('aria-selected', String(li.id === livres[marcado].id)));
       campo.setAttribute('aria-activedescendant', livres[marcado].id);
+      document.getElementById(livres[marcado].id)?.scrollIntoView({ block: 'nearest' });
     }
 
     async function sugerir() {
@@ -215,7 +224,8 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       if (lista.hidden) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        marcar(marcado + (event.key === 'ArrowDown' ? 1 : -1));
+        // Sem nada marcado, a seta para cima vai à última (marcado -1 - 1 cairia na penúltima).
+        marcar(event.key === 'ArrowDown' ? marcado + 1 : (marcado < 0 ? -1 : marcado - 1));
       } else if (event.key === 'Enter' && marcado >= 0) {
         event.preventDefault();
         escolher(itens.filter((i) => !i.travado)[marcado]);
@@ -228,7 +238,13 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
     campo.addEventListener('blur', fecharLista);
     campo.addEventListener('change', conferir);
     conferir();
-    return { cartao, maquina: m.id, valor: () => campo.value.trim() };
+    return {
+      cartao,
+      maquina: m.id,
+      valor: () => campo.value.trim(),
+      lido: () => lidoComSucesso,
+      caixas: () => marcas.map(({ nome, marca }) => ({ nome, marcada: marca.checked })),
+    };
   }
 
   function campoDosApelidos(iniciais) {
@@ -301,8 +317,9 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
         maquinas.lastChild.textContent = `Não consegui ler as máquinas (${error.message}).`;
         return;
       }
-      // A pasta gravada de uma máquina que saiu dos Ajustes aparece, só para ler: o servidor a mantém.
-      const fora = Object.keys(base.pastas).filter((id) => !lidas.some((m) => m.id === id)).map((id) => ({ id, nome: id, fora: true }));
+      // A pasta gravada de uma máquina que saiu dos Ajustes aparece, só para ler: o servidor a mantém. No Novo (o servidor
+      // recusa máquina de fora dos Ajustes) só ficam as máquinas da escolha.
+      const fora = !projeto ? [] : Object.keys(base.pastas).filter((id) => !lidas.some((m) => m.id === id)).map((id) => ({ id, nome: id, fora: true }));
       cartoes = [...lidas, ...fora].map((m) => cartaoDaMaquina(m, base.pastas[m.id], contexto));
       maquinas.replaceChildren(legenda, ...cartoes.map((c) => c.cartao));
     })();
@@ -310,6 +327,20 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       Promise.all([api.get('/api/projetos?escondidos=1'), api.get('/api/projetos/sem-projeto?todos=1')]).then(([lista, gaveta]) => {
         chips.replaceChildren(...clientesConhecidos(lista.grupos, gaveta.linhas).map((c) => botao(c, 'projeto-chip-botao', () => { cliente.input.value = c; })));
       }).catch(() => {});
+    }
+
+    // Só o que está marcado na tela; os gravados que a tela não mostra ficam se alguma máquina não foi lida (fora dos
+    // Ajustes, sem resposta, ainda lendo, inválida). Ordem: os gravados primeiro, depois os novos.
+    function repositoriosDaTela() {
+      const caixas = cartoes.flatMap((c) => c.caixas());
+      const mostrados = new Set(caixas.map((c) => c.nome));
+      const marcados = new Set(caixas.filter((c) => c.marcada).map((c) => c.nome));
+      const preservar = cartoes.some((c) => !c.lido());
+      const gravados = new Set(base.repositorios);
+      return [
+        ...base.repositorios.filter((n) => marcados.has(n) || (preservar && !mostrados.has(n))),
+        ...[...marcados].filter((n) => !gravados.has(n)),
+      ];
     }
 
     const sync = () => {
@@ -326,10 +357,14 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       const corpo = {
         nome: nome.input.value,
         cliente: cliente.input.value.trim() || null,
-        pastas: Object.fromEntries(cartoes.map((c) => [c.maquina, c.valor()])),
-        repositorios: [...contexto.repositorios],
         apelidos: apelidos.valor(),
       };
+      // Sem os cartões (máquinas ainda não lidas, ou a leitura falhou) o Editar não manda pastas nem repositórios: o
+      // servidor mantém o que está gravado.
+      if (cartoes.length || !projeto) {
+        corpo.pastas = Object.fromEntries(cartoes.map((c) => [c.maquina, c.valor()]));
+        corpo.repositorios = repositoriosDaTela();
+      }
       try {
         const salvo = await api.post(projeto ? rotaNaApi(projeto.nome) : '/api/projetos', corpo);
         ocupado = false;

@@ -128,7 +128,11 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     if (!resultado) return;
     if (resultado.apagado) location.hash = VOLTAR;
     else if (nome && resultado.projeto.nome !== nome) location.hash = rotaDoProjeto(resultado.projeto.nome);
-    else carregar();
+    else {
+      carregar();
+      // Apelidos e repositórios podem ter mudado: o bloco de registros lê de novo.
+      if (nome) carregarRegistros();
+    }
     carregarGaveta();
   }
 
