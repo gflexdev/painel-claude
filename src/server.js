@@ -12,6 +12,7 @@ import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
 import { createActionRoutes, pastaVistaDe } from './actions.js';
+import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede } from './redes.js';
 import { maquinasDaEscolha } from './escolha-maquina.js';
@@ -436,6 +437,16 @@ const projetosRoutes = createProjetosRoutes({
   hasToken,
   log,
 });
+/** O formulário de projeto pergunta às máquinas da escolha (com o Mac) pelas pastas e pelos repositórios. */
+const cadastroRoutes = createCadastroRoutes({
+  banco,
+  cadastro: () => cadastroEmMemoria,
+  run: cargaRun,
+  maquinas: () => maquinasEscolha,
+  isOn: (chave) => features[chave] === true,
+  hasToken,
+  log,
+});
 
 async function readLocalEvent(req, res) {
   if (!isHookCaller(req)) {
@@ -610,6 +621,7 @@ async function route(req, res) {
   if (await escolhaRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   if (await projetosRoutes.handle(req, res, url)) return undefined;
+  if (await cadastroRoutes.handle(req, res, url)) return undefined;
   if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
