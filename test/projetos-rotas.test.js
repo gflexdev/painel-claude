@@ -178,7 +178,9 @@ test('POST /api/projetos/<nome>: só com Abrir sessões; muda o cliente e escond
   try {
     const { status, body } = await app.pedir('/api/projetos/SITE', { method: 'POST', body: { cliente: 'OAB-RJ' } });
     assert.equal(status, 200);
-    assert.deepEqual(body.data.projeto, { nome: 'site', cliente: 'OAB-RJ', escondido: false, criadoEm: 1, mudadoEm: 100 });
+    assert.deepEqual(body.data.projeto, {
+      nome: 'site', cliente: 'OAB-RJ', escondido: false, criadoEm: 1, mudadoEm: 100, pastas: {}, repositorios: [], apelidos: [],
+    });
     assert.equal((await app.pedir('/api/projetos/site', { method: 'POST', body: { escondido: true } })).body.data.projeto.escondido, true);
     assert.equal((await app.pedir('/api/projetos/site', { method: 'POST', body: { cliente: 'x'.repeat(61) } })).status, 400);
     assert.equal((await app.pedir('/api/projetos/site', { method: 'POST', body: {} })).status, 400);

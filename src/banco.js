@@ -52,6 +52,19 @@ const MIGRACOES = Object.freeze([
    INSERT OR IGNORE INTO projeto (nome, criado_em)
      SELECT nome, MIN(vista_em) FROM pasta_vista WHERE nome <> '' GROUP BY nome
      UNION ALL SELECT projeto, MIN(criada_em) FROM demanda WHERE projeto <> '' GROUP BY projeto;`,
+  // 5: o cadastro à mão (PR 6): a pasta de cada máquina e os nomes (repositórios e apelidos) de cada projeto. Começa do
+  // zero: os projetos criados sozinhos (semente da 4, pasta vista e log-job) saem. As demandas guardam o nome em texto.
+  // O projeto das filhas é NOCASE como o do pai: trocar só a grafia não dispara o CASCADE (para o SQLite a chave é a mesma).
+  `CREATE TABLE projeto_pasta (
+     projeto TEXT NOT NULL COLLATE NOCASE REFERENCES projeto(nome) ON UPDATE CASCADE ON DELETE CASCADE,
+     maquina TEXT NOT NULL, caminho TEXT NOT NULL,
+     PRIMARY KEY (projeto, maquina));
+   CREATE UNIQUE INDEX projeto_pasta_unica ON projeto_pasta(maquina, caminho);
+   CREATE TABLE projeto_nome (
+     nome TEXT PRIMARY KEY COLLATE NOCASE,
+     projeto TEXT NOT NULL COLLATE NOCASE REFERENCES projeto(nome) ON UPDATE CASCADE ON DELETE CASCADE,
+     tipo TEXT NOT NULL CHECK (tipo IN ('repositorio', 'apelido')));
+   DELETE FROM projeto;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -70,6 +83,8 @@ const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concl
 const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
 const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
 const projetoDaLinha = (linha) => (linha ? { ...linha, escondido: linha.escondido === 1 } : null);
+const PASTAS = 'SELECT projeto, maquina, caminho FROM projeto_pasta';
+const NOMES = 'SELECT nome, projeto, tipo FROM projeto_nome ORDER BY nome';
 
 function transacao(db, fazer) {
   db.exec('BEGIN');
@@ -112,6 +127,24 @@ export function createBanco({ arquivo }) {
     if (!linha) return null;
     const modelos = db.prepare(`SELECT modelo, ${selecionar('')} FROM turno_modelo WHERE turno_id = ?`).all(linha.id);
     return { ...soMedicao(linha), porModelo: Object.fromEntries(modelos.map((m) => [m.modelo, soMedicao(m)])) };
+  }
+
+  /**
+   * Os projetos cadastrados, por nome, com as pastas ({ maquina: caminho }) e os nomes de dentro (repositórios e
+   * apelidos, em ordem de nome): três leituras, sem uma por projeto.
+   */
+  function cadastro() {
+    const pastas = db.prepare(PASTAS).all();
+    const nomes = db.prepare(NOMES).all();
+    return db.prepare(`${PROJETO} ORDER BY nome`).all().map((linha) => {
+      const dele = (item) => item.projeto.toLowerCase() === linha.nome.toLowerCase();
+      return {
+        ...projetoDaLinha(linha),
+        pastas: Object.fromEntries(pastas.filter(dele).map((p) => [p.maquina, p.caminho])),
+        repositorios: nomes.filter((n) => dele(n) && n.tipo === 'repositorio').map((n) => n.nome),
+        apelidos: nomes.filter((n) => dele(n) && n.tipo === 'apelido').map((n) => n.nome),
+      };
+    });
   }
 
   function criarDemanda({ id, titulo, pasta, projeto, criadaEm }) {
@@ -190,9 +223,8 @@ export function createBanco({ arquivo }) {
     },
     /** As pastas vistas, da mais nova para a mais velha. */
     pastasVistas: () => listaPastas.all().map(plano),
+    cadastro,
     projetos: () => db.prepare(`${PROJETO} ORDER BY nome`).all().map(projetoDaLinha),
-    /** O projeto pelo nome, sem diferença de maiúsculas; null se não existe. */
-    projeto: (nome) => projetoDaLinha(db.prepare(`${PROJETO} WHERE nome = ?`).get(nome)),
     /** true se entrou; um nome que já existe (em qualquer grafia) fica como está. */
     acrescentarProjeto: (nome, cliente, criadoEm = Date.now()) => db.prepare(`INSERT INTO projeto (nome, cliente, criado_em) VALUES (?, ?, ?)
       ON CONFLICT (nome) DO NOTHING`).run(nome, cliente, criadoEm).changes > 0,
@@ -210,6 +242,35 @@ export function createBanco({ arquivo }) {
         .run(temCliente ? 1 : 0, temCliente ? mudanca.cliente : null, temCliente ? 1 : 0, agora, temEscondido ? 1 : 0,
           mudanca.escondido ? 1 : 0, nome).changes > 0;
     },
+    /** O projeto pelo nome, sem diferença de maiúsculas, com as pastas e os nomes; null se não existe. */
+    projeto: (nome) => cadastro().find((p) => p.nome.toLowerCase() === String(nome).toLowerCase()) ?? null,
+    /**
+     * Cria (nomeAtual null) ou troca o projeto inteiro: a linha, as pastas e os nomes, numa transação. O nome novo
+     * diferente do atual renomeia: as pastas e os nomes vão junto (ON UPDATE CASCADE) e as demandas trocam o texto.
+     * A validação é de quem chama (src/cadastro.js); aqui só as chaves do banco seguram o que escapar.
+     */
+    salvarProjeto(nomeAtual, { nome, cliente, escondido = false, pastas, repositorios, apelidos }, agora = Date.now()) {
+      transacao(db, () => {
+        if (nomeAtual === null) {
+          db.prepare('INSERT INTO projeto (nome, cliente, escondido, criado_em, mudado_em) VALUES (?, ?, ?, ?, ?)')
+            .run(nome, cliente, escondido ? 1 : 0, agora, agora);
+        } else {
+          const { nome: antes } = db.prepare('SELECT nome FROM projeto WHERE nome = ?').get(nomeAtual);
+          db.prepare('UPDATE projeto SET nome = ?, cliente = ?, escondido = ?, mudado_em = ? WHERE nome = ?')
+            .run(nome, cliente, escondido ? 1 : 0, agora, antes);
+          if (antes !== nome) db.prepare('UPDATE demanda SET projeto = ? WHERE lower(projeto) = lower(?)').run(nome, antes);
+        }
+        db.prepare('DELETE FROM projeto_pasta WHERE projeto = ?').run(nome);
+        db.prepare('DELETE FROM projeto_nome WHERE projeto = ?').run(nome);
+        const pasta = db.prepare('INSERT INTO projeto_pasta (projeto, maquina, caminho) VALUES (?, ?, ?)');
+        Object.entries(pastas).forEach(([maquina, caminho]) => pasta.run(nome, maquina, caminho));
+        const nomeDoProjeto = db.prepare('INSERT INTO projeto_nome (nome, projeto, tipo) VALUES (?, ?, ?)');
+        repositorios.forEach((repositorio) => nomeDoProjeto.run(repositorio, nome, 'repositorio'));
+        apelidos.forEach((apelido) => nomeDoProjeto.run(apelido, nome, 'apelido'));
+      });
+    },
+    /** Tira o projeto, as pastas e os nomes; as demandas guardam o texto. true se existia. */
+    apagarProjeto: (nome) => db.prepare('DELETE FROM projeto WHERE nome = ?').run(nome).changes > 0,
     /** As demandas do projeto, da mais nova para a mais velha (demanda.projeto guarda o nome como a pasta o tinha). */
     demandasDoProjeto: (nome) => db.prepare(`${DEMANDA} WHERE lower(projeto) = lower(?) ORDER BY criada_em DESC, id`).all(nome).map(plano),
     demandasAbertas: () => db.prepare(`${DEMANDA} WHERE concluida_em IS NULL ORDER BY criada_em DESC, id`).all().map(plano),
