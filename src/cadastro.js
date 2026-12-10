@@ -16,6 +16,7 @@ export const SCRIPT_DO_CLAUDE_JSON = 'head -c 2000000 ~/.claude.json';
 
 const CARACTERES = /^[\p{L}\p{N}_ .\/@+-]+$/u;
 const TEMPORARIAS = ['/tmp/', '/private/tmp/', '/private/var/folders/'];
+const LIBRARY_DO_MAC = /^\/Users\/[^/]+\/Library\//;
 const chave = (nome) => String(nome ?? '').toLowerCase();
 const texto = (valor) => (typeof valor === 'string' ? valor.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
 
@@ -36,11 +37,13 @@ export function caminhoValido(caminho) {
     && !String(caminho).split('/').includes('..') && CARACTERES.test(normal);
 }
 
-/** A raiz do projeto (worktree conta como o repositório), sem node_modules nem pastas temporárias; '' se não serve. */
+/** A raiz do projeto (worktree conta como o repositório), sem node_modules, pastas temporárias nem ~/Library do Mac
+ * (as pastas dos apps, como as notas de sessão do app do Claude); '' se não serve. */
 export function pastaUtil(caminho) {
   const raiz = normalizar(projectRoot(normalizar(caminho)));
   if (!raiz || raiz.split('/').includes('node_modules')) return '';
-  return TEMPORARIAS.some((prefixo) => `${raiz}/`.startsWith(prefixo)) ? '' : raiz;
+  const fora = TEMPORARIAS.some((prefixo) => `${raiz}/`.startsWith(prefixo)) || LIBRARY_DO_MAC.test(`${raiz}/`);
+  return fora ? '' : raiz;
 }
 
 /** As chaves de `projects` do ~/.claude.json (nunca os valores), válidas e úteis; texto malformado dá []. */

@@ -81,7 +81,8 @@ export function createMenu({ lista, liquido, inicial, aoEscolher }) {
 
   lista.addEventListener('click', (event) => {
     const botao = event.target.closest('.menu-item');
-    if (!botao || botao.dataset.visao === atual) return;
+    // A visão já aberta também chama: na página de um projeto, "Projetos" volta à lista.
+    if (!botao) return;
     marcar(botao.dataset.visao);
     aoEscolher(atual);
   });
