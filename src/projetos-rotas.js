@@ -1,32 +1,42 @@
 // src/projetos-rotas.js
-// Rotas dos projetos e das sessões de fora ligadas a uma demanda (spec do PR 4):
+// Rotas dos projetos e das sessões de fora ligadas a uma demanda (specs dos PRs 4 e 6):
 //   GET  /api/projetos[?escondidos=1]          a lista agrupada por cliente
+//   POST /api/projetos                         cria: { nome, cliente?, pastas, repositorios?, apelidos? }
+//   GET  /api/projetos/sem-projeto[?todos=1]   a gaveta: nomes e pastas que não caem em nenhum projeto
 //   GET  /api/projetos/<nome>                  a página do projeto
-//   GET  /api/projetos/<nome>/registros        os últimos 20 registros do log-job, ou { erro: <motivo> }
-//   POST /api/projetos/<nome>                  { cliente } e/ou { escondido }
+//   GET  /api/projetos/<nome>/registros        os últimos 20 registros do log-job dos nomes do projeto
+//   POST /api/projetos/<nome>                  edita: os campos de criar e { escondido }; o que não vem fica
+//   POST /api/projetos/<nome>/apagar           tira o projeto; as demandas guardam o nome
 //   POST /api/ligacoes/<sessaoId>              { demandaId } ou { nova: { titulo } }
 //   POST /api/ligacoes/<sessaoId>/desligar
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
+import { cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
 import { MAC_ID } from './config.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
-import { listaDeProjetos, mudancaDoProjeto, nomeDaRota, paginaDoProjeto, pedidoDeLigar } from './projetos.js';
-import { projectOf, projectRoot, sessionName } from './state.js';
+import {
+  gavetaSemProjeto, listaDeProjetos, nomeDaRota, nomesDoProjeto, paginaDoProjeto, pedidoDeLigar, projetoDe,
+} from './projetos.js';
+import { projectRoot, sessionName } from './state.js';
 
 const MAX_BODY = 16 * 1024;
 const MAX_REGISTROS = 20;
-const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros)?)?$/;
+const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
 const OFF = 'desligado nos Ajustes';
 
 /**
- * @param {object} deps banco (src/banco.js, ou null com o motor desligado), logJob (src/log-job.js), store, motor,
+ * @param {object} deps banco (src/banco.js, ou null com o motor desligado), cadastro() (a cópia em memória de
+ *   banco.cadastro()), aoMudarCadastro() (relê a cópia e avisa o store), logJob (src/log-job.js), store, motor,
  *   sessoes() (as do snapshot, decoradas), estadoDe(demandaId), maquinas() (os ids da escolha), isOn(chave),
  *   hasToken(req, url), log(linha) e agora()
  */
 export function createProjetosRoutes(deps) {
-  const { banco, logJob, store, motor, sessoes, estadoDe, maquinas, isOn, hasToken, log = () => {}, agora = Date.now } = deps;
+  const {
+    banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, isOn, hasToken, log = () => {},
+    agora = Date.now,
+  } = deps;
   const erro = (res, status, texto) => sendJson(res, status, { success: false, error: texto });
 
   async function lerCorpo(req, res) {
@@ -44,7 +54,7 @@ export function createProjetosRoutes(deps) {
     return sendJson(res, 200, {
       success: true,
       data: listaDeProjetos({
-        projetos: banco.projetos(),
+        projetos: cadastro(),
         abertas: banco.demandasAbertas(),
         estadoDe,
         sessoes: sessoes(),
@@ -66,41 +76,79 @@ export function createProjetosRoutes(deps) {
         entrega: banco.ultimaEntrega,
         contarEntregas: banco.contarEntregas,
         sessoes: sessoes(),
-        pastas: banco.pastasVistas(),
         maquinas: maquinas(),
       }),
     });
   }
 
-  /** Separado da página: ela não espera o Railway. O motivo vai à página; a chave nunca sai daqui. */
+  /**
+   * Separado da página: ela não espera o Railway. Junta os registros de cada nome do projeto, os mais novos primeiro;
+   * um nome que falha não derruba os outros, e o motivo (o primeiro) vai à página. A chave nunca sai daqui.
+   */
   async function registros(res, projeto) {
-    try {
-      return sendJson(res, 200, { success: true, data: { registros: await logJob.registros(projeto.nome, MAX_REGISTROS) } });
-    } catch (error) {
-      return sendJson(res, 200, { success: true, data: { erro: error.message } });
-    }
+    const respostas = await Promise.allSettled(nomesDoProjeto(projeto).map((nome) => logJob.registros(nome, MAX_REGISTROS)));
+    const falha = respostas.find((r) => r.status === 'rejected');
+    const juntos = respostas.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value)
+      .sort((a, b) => String(b.loggedAt).localeCompare(String(a.loggedAt))).slice(0, MAX_REGISTROS);
+    if (falha && !juntos.length) return sendJson(res, 200, { success: true, data: { erro: falha.reason.message } });
+    return sendJson(res, 200, { success: true, data: { registros: juntos, ...(falha ? { aviso: falha.reason.message } : {}) } });
   }
 
-  async function mudar(req, res, projeto) {
+  /** A gaveta só lê: pede o token, não o Ajuste. O log-job fora vira o aviso e a gaveta mostra só as pastas. */
+  async function gaveta(res, url) {
+    let nomesDoLogJob = null;
+    let aviso = null;
+    try {
+      nomesDoLogJob = await logJob.projetos();
+    } catch (error) {
+      aviso = error.message;
+    }
+    const dados = gavetaSemProjeto({
+      cadastro: cadastro(), nomesDoLogJob, pastas: banco.pastasVistas(), sessoes: sessoes(), agora: agora(),
+      todos: url.searchParams.get('todos') === '1',
+    });
+    return sendJson(res, 200, { success: true, data: { ...dados, aviso } });
+  }
+
+  /** Criar (atual null) e editar: valida contra o cadastro, grava, relê a cópia em memória e devolve o projeto. */
+  async function salvar(req, res, atual) {
     const corpo = await lerCorpo(req, res);
     if (!corpo) return undefined;
-    let mudanca;
+    let novo;
     try {
-      mudanca = mudancaDoProjeto(corpo);
+      novo = cadastroDoProjeto(corpo, atual, cadastro(), maquinas());
     } catch (error) {
       return erro(res, 400, error.message);
     }
-    banco.mudarProjeto(projeto.nome, mudanca, agora());
-    log(`projeto mudado pelo painel: ${projeto.nome} (${Object.keys(mudanca).join(', ')})`);
-    return sendJson(res, 200, { success: true, data: { projeto: banco.projeto(projeto.nome) } });
+    try {
+      banco.salvarProjeto(atual?.nome ?? null, novo, agora());
+    } catch (error) {
+      // Só um pedido ao mesmo tempo que outro passa da validação e bate na chave do banco.
+      log(`projeto não salvo: ${error.message}`);
+      return erro(res, 409, 'outro pedido mudou os projetos agora; tente de novo');
+    }
+    aoMudarCadastro();
+    log(atual ? `projeto editado pelo painel: ${atual.nome}${atual.nome === novo.nome ? '' : ` → ${novo.nome}`}` : `projeto criado pelo painel: ${novo.nome}`);
+    return sendJson(res, 200, { success: true, data: { projeto: banco.projeto(novo.nome) } });
   }
+
+  function apagar(req, res, projeto) {
+    req.resume();
+    banco.apagarProjeto(projeto.nome);
+    aoMudarCadastro();
+    log(`projeto apagado pelo painel: ${projeto.nome}`);
+    return sendJson(res, 200, { success: true, data: { apagado: projeto.nome } });
+  }
+
+  /** O projeto cadastrado da sessão do store (que não passa pelo decorate). */
+  const projetoDaSessao = (session) => projetoDe({ maquina: session.machine, cwd: session.cwd }, cadastro());
 
   /** A demanda escolhida, ou o motivo da recusa: [status, texto]. */
   function conferirDemanda(demandaId, session) {
     const demanda = banco.demanda(demandaId);
     if (!demanda) return [404, 'demanda não encontrada'];
     if (demanda.concluidaEm) return [409, 'a demanda já foi concluída'];
-    if (demanda.projeto.toLowerCase() !== projectOf(session.cwd).toLowerCase()) return [409, 'a demanda é de outro projeto'];
+    if (demanda.projeto.toLowerCase() !== String(projetoDaSessao(session)).toLowerCase()) return [409, 'a demanda é de outro projeto'];
     return null;
   }
 
@@ -121,8 +169,9 @@ export function createProjetosRoutes(deps) {
     const ligacao = { sessaoId, maquina: session.machine ?? MAC_ID, titulo: sessionName(session), ligadaEm: agora() };
     let demandaId = pedido.demandaId;
     if (pedido.nova) {
-      if (!projectOf(session.cwd)) return erro(res, 409, 'a sessão não está numa pasta de projeto');
-      const demanda = novaDemanda({ titulo: pedido.nova.titulo, pasta: projectRoot(session.cwd) }, { agora: agora() });
+      const projeto = projetoDaSessao(session);
+      if (!projeto) return erro(res, 409, 'cadastre o projeto desta pasta antes');
+      const demanda = novaDemanda({ titulo: pedido.nova.titulo, pasta: projectRoot(session.cwd), projeto }, { agora: agora() });
       banco.criarDemandaLigada(demanda, { ...ligacao, demandaId: demanda.id });
       demandaId = demanda.id;
     } else {
@@ -145,15 +194,18 @@ export function createProjetosRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { changed } });
   }
 
-  async function projeto(req, res, url, [, trecho, deRegistros]) {
-    if (!trecho) return req.method === 'GET' ? lista(res, url) : erro(res, 405, 'método não permitido');
+  async function projeto(req, res, url, [, trecho, sufixo]) {
+    const post = req.method === 'POST';
+    if (post && sufixo !== '/registros' && !isOn('launch')) return erro(res, 403, OFF);
+    if (!trecho) return post ? salvar(req, res, null) : lista(res, url);
     const nome = nomeDaRota(trecho);
     if (!nome) return erro(res, 400, 'nome de projeto inválido');
-    if (req.method === 'POST' && !deRegistros && !isOn('launch')) return erro(res, 403, OFF);
-    const achado = banco.projeto(nome);
+    if (nome.toLowerCase() === SEM_PROJETO && !sufixo) return post ? erro(res, 405, 'método não permitido') : gaveta(res, url);
+    const achado = cadastro().find((p) => p.nome.toLowerCase() === nome.toLowerCase());
     if (!achado) return erro(res, 404, 'projeto não encontrado');
-    if (req.method === 'POST') return deRegistros ? erro(res, 405, 'método não permitido') : mudar(req, res, achado);
-    return deRegistros ? registros(res, achado) : pagina(res, achado);
+    if (sufixo === '/registros') return post ? erro(res, 405, 'método não permitido') : registros(res, achado);
+    if (sufixo === '/apagar') return post ? apagar(req, res, achado) : erro(res, 405, 'método não permitido');
+    return post ? salvar(req, res, achado) : pagina(res, achado);
   }
 
   async function ligacao(req, res, [, sessaoId, deDesligar]) {

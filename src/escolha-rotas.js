@@ -10,7 +10,7 @@ const CHAVES = Object.freeze(['padroesDeRede', 'testesDeRede', 'limiteDeSessoes'
 const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Array.isArray(valor);
 
 /**
- * @param {object} deps projetos() (src/actions.js, knownProjects), maquinas() (maquinasDaEscolha), sessoes()
+ * @param {object} deps projetos() (src/projetos.js#projetosDaEscolha), maquinas() (maquinasDaEscolha), sessoes()
  *   (store.all()), niveis() ({ id: { nivel, puxou } } da Carga), redes (src/redes.js), ajustes ({ get, set }),
  *   isOn(chave), isLoopback(req), hasToken(req, url) e log(linha)
  */

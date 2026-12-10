@@ -224,24 +224,6 @@ export function createBanco({ arquivo }) {
     /** As pastas vistas, da mais nova para a mais velha. */
     pastasVistas: () => listaPastas.all().map(plano),
     cadastro,
-    projetos: () => db.prepare(`${PROJETO} ORDER BY nome`).all().map(projetoDaLinha),
-    /** true se entrou; um nome que já existe (em qualquer grafia) fica como está. */
-    acrescentarProjeto: (nome, cliente, criadoEm = Date.now()) => db.prepare(`INSERT INTO projeto (nome, cliente, criado_em) VALUES (?, ?, ?)
-      ON CONFLICT (nome) DO NOTHING`).run(nome, cliente, criadoEm).changes > 0,
-    /** O cliente do log-job só entra onde está vazio e você não escolheu (mudado_em). true se mudou. */
-    completarCliente: (nome, cliente) => db.prepare('UPDATE projeto SET cliente = ? WHERE nome = ? AND cliente IS NULL AND mudado_em IS NULL')
-      .run(cliente, nome).changes > 0,
-    /** { cliente } e/ou { escondido }: mudado_em só quando o cliente veio. true se o projeto existe. */
-    mudarProjeto(nome, mudanca, agora = Date.now()) {
-      const temCliente = Object.hasOwn(mudanca, 'cliente');
-      const temEscondido = Object.hasOwn(mudanca, 'escondido');
-      return db.prepare(`UPDATE projeto SET
-        cliente = CASE WHEN ? THEN ? ELSE cliente END,
-        mudado_em = CASE WHEN ? THEN ? ELSE mudado_em END,
-        escondido = CASE WHEN ? THEN ? ELSE escondido END WHERE nome = ?`)
-        .run(temCliente ? 1 : 0, temCliente ? mudanca.cliente : null, temCliente ? 1 : 0, agora, temEscondido ? 1 : 0,
-          mudanca.escondido ? 1 : 0, nome).changes > 0;
-    },
     /** O projeto pelo nome, sem diferença de maiúsculas, com as pastas e os nomes; null se não existe. */
     projeto: (nome) => cadastro().find((p) => p.nome.toLowerCase() === String(nome).toLowerCase()) ?? null,
     /**

@@ -1,10 +1,9 @@
 // test/projetos.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBanco } from '../src/banco.js';
 import {
-  MAX_CLIENTE, gavetaSemProjeto, listaDeProjetos, mudancaDoProjeto, nomeDaRota, nomesDoProjeto, paginaDoProjeto, pedidoDeLigar,
-  projetoDe, projetoPelaPasta, projetosDaEscolha, sincronizarProjetos,
+  gavetaSemProjeto, listaDeProjetos, nomeDaRota, nomesDoProjeto, paginaDoProjeto, pedidoDeLigar, projetoDe, projetoPelaPasta,
+  projetosDaEscolha,
 } from '../src/projetos.js';
 
 test('nomeDaRota: decodifica o trecho da URL; malformado, vazio ou acima de 200 caracteres dá null', () => {
@@ -14,17 +13,6 @@ test('nomeDaRota: decodifica o trecho da URL; malformado, vazio ou acima de 200 
   assert.equal(nomeDaRota(''), null);
   assert.equal(nomeDaRota('a'.repeat(201)), null);
   assert.equal(nomeDaRota('a'.repeat(200)), 'a'.repeat(200));
-});
-
-test('mudancaDoProjeto: cliente até 60 caracteres ou null, escondido booleano; o resto é recusado', () => {
-  assert.deepEqual(mudancaDoProjeto({ cliente: '  OAB-RJ ' }), { cliente: 'OAB-RJ' });
-  assert.deepEqual(mudancaDoProjeto({ cliente: null, escondido: true }), { cliente: null, escondido: true });
-  assert.deepEqual(mudancaDoProjeto({ cliente: '   ' }), { cliente: null });
-  assert.deepEqual(mudancaDoProjeto({ escondido: false }), { escondido: false });
-  assert.throws(() => mudancaDoProjeto({ cliente: 'x'.repeat(MAX_CLIENTE + 1) }), /60 caracteres/);
-  assert.throws(() => mudancaDoProjeto({ cliente: 3 }), /cliente/);
-  assert.throws(() => mudancaDoProjeto({ escondido: 'sim' }), /escondido/);
-  assert.throws(() => mudancaDoProjeto({}), /nada para mudar/);
 });
 
 test('pedidoDeLigar: uma demanda existente ou uma nova com título (vazio usa o nome da sessão)', () => {
@@ -121,17 +109,6 @@ test('gaveta com o log-job fora: só as pastas, sem cliente', () => {
   assert.deepEqual(linhas, [{ nome: 'loja', cliente: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/loja' }], ultimaAtividade: AGORA }]);
 });
 
-test('sincronizarProjetos: acrescenta os que faltam e completa o cliente vazio; o que você mudou fica', async () => {
-  const banco = createBanco({ arquivo: ':memory:' });
-  banco.acrescentarProjeto('Loja', null, 1);
-  banco.acrescentarProjeto('site', null, 1);
-  banco.mudarProjeto('site', { cliente: 'Meu' }, 2);
-  const logJob = { projetos: async () => [{ nome: 'loja', cliente: 'Gflex' }, { nome: 'site', cliente: 'Outro' }, { nome: 'novo', cliente: null }] };
-  assert.deepEqual(await sincronizarProjetos({ logJob, banco, agora: () => 10 }), { novos: 1, completados: 1 });
-  assert.deepEqual(banco.projetos().map((p) => [p.nome, p.cliente]), [['Loja', 'Gflex'], ['novo', null], ['site', 'Meu']]);
-  await assert.rejects(sincronizarProjetos({ logJob: { projetos: async () => { throw new Error('fora do ar'); } }, banco }), /fora do ar/);
-});
-
 const PROJETOS = [
   { nome: 'oabrj-convenios', cliente: 'OAB-RJ', escondido: false },
   { nome: 'oabrj-anuidades', cliente: 'OAB-RJ', escondido: false },
@@ -146,10 +123,11 @@ test('lista: grupos por cliente (sem cliente por último), sua vez primeiro, dep
     abertas: [{ id: 'd1', projeto: 'OABRJ-Anuidades' }, { id: 'd2', projeto: 'oabrj-anuidades' }, { id: 'd3', projeto: 'painel' }],
     estadoDe: (id) => ({ estado: id === 'd2' ? 'sua-vez' : 'parada' }),
     sessoes: [
-      { project: 'painel', status: 'working', lastEventAt: 900 },
-      { project: 'painel', status: 'waiting', lastEventAt: 800 },
-      { project: 'painel', status: 'idle', lastEventAt: 950 },
-      { project: 'oabrj-convenios', status: 'ended', lastEventAt: 300 },
+      { projetoCadastrado: 'painel', status: 'working', lastEventAt: 900 },
+      { projetoCadastrado: 'painel', status: 'waiting', lastEventAt: 800 },
+      { projetoCadastrado: 'painel', status: 'idle', lastEventAt: 950 },
+      { projetoCadastrado: 'oabrj-convenios', status: 'ended', lastEventAt: 300 },
+      { project: 'garmin', projetoCadastrado: null, status: 'working', lastEventAt: 999 },
     ],
     atividade: { 'oabrj-anuidades': 100, painel: 500 },
   });
@@ -169,14 +147,17 @@ test('lista: com "Mostrar escondidos" o escondido aparece, marcado', () => {
   assert.deepEqual(grupos.at(-1).projetos.map((p) => [p.nome, p.escondido]), [['backend', true], ['garmin', false]]);
 });
 
-test('página: sessões abertas do projeto, demandas abertas na ordem do estado com as sessões, concluídas e pastas', () => {
+test('página: sessões abertas do projeto, demandas abertas na ordem do estado com as sessões, concluídas e pastas cadastradas', () => {
   const demandas = [
     { id: 'd4', titulo: 'Antiga', projeto: 'Loja', criadaEm: 10, concluidaEm: 40 },
     { id: 'd3', titulo: 'Parada', projeto: 'loja', criadaEm: 30, concluidaEm: null },
     { id: 'd2', titulo: 'Esperando', projeto: 'loja', criadaEm: 20, concluidaEm: null },
   ];
   const pagina = paginaDoProjeto({
-    projeto: { nome: 'loja', cliente: 'Gflex', escondido: false, criadoEm: 1, mudadoEm: null },
+    projeto: {
+      nome: 'loja', cliente: 'Gflex', escondido: false, criadoEm: 1, mudadoEm: null, repositorios: [], apelidos: [],
+      pastas: { 'vps-antiga': '/srv/loja', 'vps-dev': '/home/dev/projects/loja', mac: '/u/dev/Loja' },
+    },
     demandas,
     estadoDe: (id) => ({ estado: id === 'd2' ? 'sua-vez' : 'parada' }),
     sessoesDoMotor: (id) => (id === 'd2' ? [{ id: 'm1', modo: 'investigacao', encerradaEm: null }] : []),
@@ -184,22 +165,15 @@ test('página: sessões abertas do projeto, demandas abertas na ordem do estado 
     entrega: (id) => (id === 'd2' ? { respondidaEm: null } : null),
     contarEntregas: (id) => (id === 'd2' ? 1 : 0),
     sessoes: [
-      { id: 'm1', name: 'Esperando', project: 'Loja', status: 'working', machine: '', origin: '', motor: true, modo: 'investigacao' },
-      { id: 'fora-1', name: 'do app', project: 'loja', status: 'waiting', machine: 'vps-dev', origin: 'app', demanda: { id: 'd2', titulo: 'Esperando' } },
-      { id: 'fora-3', name: 'solta', project: 'loja', status: 'idle', machine: '', origin: 'cli' },
-      { id: 'fim', name: 'acabou', project: 'loja', status: 'ended', machine: '' },
-      { id: 'outro', name: 'outro', project: 'site', status: 'idle', machine: '' },
-    ],
-    pastas: [
-      { maquina: 'mac', caminho: '/u/dev/Loja', nome: 'Loja', vistaEm: 30 },
-      { maquina: 'mac', caminho: '/u/velho/loja', nome: 'loja', vistaEm: 10 },
-      { maquina: 'vps-dev', caminho: '/home/dev/projects/loja', nome: 'loja', vistaEm: 20 },
-      { maquina: 'vps-antiga', caminho: '/srv/loja', nome: 'loja', vistaEm: 5 },
-      { maquina: 'mac', caminho: '/u/dev/site', nome: 'site', vistaEm: 50 },
+      { id: 'm1', name: 'Esperando', projetoCadastrado: 'Loja', status: 'working', machine: '', origin: '', motor: true, modo: 'investigacao' },
+      { id: 'fora-1', name: 'do app', projetoCadastrado: 'loja', status: 'waiting', machine: 'vps-dev', origin: 'app', demanda: { id: 'd2', titulo: 'Esperando' } },
+      { id: 'fora-3', name: 'solta', projetoCadastrado: 'loja', status: 'idle', machine: '', origin: 'cli' },
+      { id: 'fim', name: 'acabou', projetoCadastrado: 'loja', status: 'ended', machine: '' },
+      { id: 'outro', name: 'outro', project: 'loja', projetoCadastrado: null, status: 'idle', machine: '' },
     ],
     maquinas: ['mac', 'vps-dev'],
   });
-  assert.deepEqual(pagina.projeto, { nome: 'loja', cliente: 'Gflex', escondido: false });
+  assert.deepEqual(pagina.projeto, { nome: 'loja', cliente: 'Gflex', escondido: false, repositorios: [], apelidos: [] });
   assert.deepEqual(pagina.sessoes.map((s) => [s.id, s.deFora, s.demanda?.id ?? null]), [['m1', false, null], ['fora-1', true, 'd2'], ['fora-3', true, null]]);
   assert.deepEqual(pagina.sessoes[1], {
     id: 'fora-1', nome: 'do app', status: 'waiting', maquina: 'vps-dev', origem: 'app', deFora: true, modo: null, desligada: false,
@@ -216,5 +190,7 @@ test('página: sessões abertas do projeto, demandas abertas na ordem do estado 
   });
   assert.deepEqual(pagina.demandas.concluidas, [{ id: 'd4', titulo: 'Antiga', concluidaEm: 40 }]);
   assert.equal(pagina.demandas.totalConcluidas, 1);
-  assert.deepEqual(pagina.pastas, [{ maquina: 'mac', caminho: '/u/dev/Loja' }, { maquina: 'vps-dev', caminho: '/home/dev/projects/loja' }]);
+  assert.deepEqual(pagina.pastas, [
+    { maquina: 'mac', caminho: '/u/dev/Loja' }, { maquina: 'vps-dev', caminho: '/home/dev/projects/loja' }, { maquina: 'vps-antiga', caminho: '/srv/loja' },
+  ]);
 });

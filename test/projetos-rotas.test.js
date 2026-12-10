@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createBanco } from '../src/banco.js';
 import { criarEstadoDe } from '../src/demandas.js';
 import { sendJson } from '../src/http.js';
+import { projetoDe } from '../src/projetos.js';
 import { createProjetosRoutes } from '../src/projetos-rotas.js';
 import { projectOf } from '../src/state.js';
 
@@ -12,10 +13,12 @@ const TOKEN = 'token-de-teste';
 const CHAVE = 'chave-do-log-job';
 
 /** Servidor de verdade com as rotas, banco em memória e store, motor e log-job falsos. */
-async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null } = {}) {
+async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
-  banco.acrescentarProjeto('Loja', 'Gflex', 1);
-  banco.acrescentarProjeto('site', null, 1);
+  banco.salvarProjeto(null, { nome: 'Loja', cliente: 'Gflex', pastas: { mac: '/u/dev/Loja', 'vps-dev': '/home/dev/projects/loja' }, repositorios: [], apelidos: ['loja-velha'] }, 1);
+  banco.salvarProjeto(null, { nome: 'site', cliente: null, pastas: { mac: '/u/dev/site' }, repositorios: [], apelidos: [] }, 1);
+  banco.verPasta({ maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta', nome: 'jaguar-beta', vistaEm: 90 });
+  banco.verPasta({ maquina: 'mac', caminho: '/u/dev/Loja', nome: 'Loja', vistaEm: 95 });
   banco.criarDemanda({ id: 'd1', titulo: 'Relatório', pasta: '/u/dev/Loja', projeto: 'Loja', criadaEm: 10 });
   banco.criarDemanda({ id: 'd2', titulo: 'Do site', pasta: '/u/dev/site', projeto: 'site', criadaEm: 20 });
   banco.criarDemanda({ id: 'd3', titulo: 'Velha', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 5 });
@@ -27,7 +30,10 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     vps: { id: 'vps', cwd: '/home/dev/projects/loja', status: 'working', machine: 'vps-dev', firstPrompt: 'confere a trava' },
     outra: { id: 'outra', cwd: '/u/dev/site', status: 'idle', title: 'do site' },
     fim: { id: 'fim', cwd: '/u/dev/loja', status: 'ended', title: 'acabou' },
+    solta: { id: 'solta', cwd: '/u/dev/hering/jaguar-beta', status: 'idle', title: 'sem projeto' },
   };
+  let memoria = banco.cadastro();
+  const mudancas = [];
   const avisos = [];
   const store = { get: (id) => sessoes[id], notify: () => avisos.push('notify') };
   const statusAtual = (id) => sessoes[id]?.status;
@@ -37,17 +43,25 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     ligado: falhaDoLogJob !== 'desligado',
     registros: async (nome, limite) => {
       chamadas.push([nome, limite]);
+      if (falhaDoLogJob || nome === falhaNoNome) throw new Error(falhaDoLogJob ?? 'fora do ar');
+      return [{ description: `Fez ${nome}`, status: 'done', machine: 'mac', branch: 'main', loggedAt: `2026-12-0${chamadas.length}T10:00:00Z` }];
+    },
+    projetos: async () => {
       if (falhaDoLogJob) throw new Error(falhaDoLogJob);
-      return [{ description: 'Fez X', status: 'done', machine: 'mac', branch: 'main', loggedAt: '2026-12-07T10:00:00Z' }];
+      return [{ nome: 'jaguar-beta', cliente: 'Hering' }, { nome: 'LOJA', cliente: 'Gflex' }];
     },
   };
   const linhas = [];
   const routes = createProjetosRoutes({
     banco: semBanco ? null : banco,
+    cadastro: () => memoria,
+    aoMudarCadastro: () => { memoria = banco.cadastro(); mudancas.push('cadastro'); },
     logJob,
     store,
     motor: { conhece: (id) => id === 'm1' },
-    sessoes: () => Object.values(sessoes).map((s) => ({ ...s, project: projectOf(s.cwd), name: s.title ?? s.id, lastEventAt: 50 })),
+    sessoes: () => Object.values(sessoes).map((s) => ({
+      ...s, project: projectOf(s.cwd), projetoCadastrado: projetoDe({ maquina: s.machine, cwd: s.cwd }, memoria), name: s.title ?? s.id, lastEventAt: 50,
+    })),
     estadoDe,
     maquinas: () => ['mac', 'vps-dev'],
     isOn: (chave) => chave === 'launch' && launch,
@@ -69,11 +83,12 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     return { status: resposta.status, body: await resposta.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
-  return { pedir, close, banco, avisos, chamadas, linhas };
+  return { pedir, close, banco, avisos, chamadas, linhas, mudancas };
 }
 
 const ROTAS = [
-  ['GET', '/api/projetos'], ['GET', '/api/projetos/loja'], ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'],
+  ['GET', '/api/projetos'], ['POST', '/api/projetos'], ['GET', '/api/projetos/sem-projeto'], ['GET', '/api/projetos/loja'],
+  ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'], ['POST', '/api/projetos/loja/apagar'],
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
 ];
 
@@ -121,7 +136,7 @@ test('GET /api/projetos: grupos por cliente; ?escondidos=1 traz os escondidos', 
       ['Gflex', [['Loja', 1, 2]]],
       [null, [['site', 1, 0]]],
     ]);
-    app.banco.mudarProjeto('site', { escondido: true });
+    await app.pedir('/api/projetos/site', { method: 'POST', body: { escondido: true } });
     assert.deepEqual((await app.pedir('/api/projetos')).body.data.grupos.map((g) => g.cliente), ['Gflex']);
     const todos = await app.pedir('/api/projetos', { query: '?escondidos=1' });
     assert.equal(todos.body.data.escondidos, 1);
@@ -144,15 +159,23 @@ test('GET /api/projetos/<nome>: sessões abertas (do motor e de fora), demandas 
   }
 });
 
-test('registros: os 20 mais novos pelo nome do projeto; falha vira { erro } com o motivo, sem a chave', async () => {
+test('registros: junta os nomes do projeto, os mais novos primeiro; um nome que falha vira aviso; todos falhando, { erro }', async () => {
   const app = await montar();
   try {
     const { status, body } = await app.pedir('/api/projetos/LOJA/registros');
     assert.equal(status, 200);
-    assert.equal(body.data.registros[0].description, 'Fez X');
-    assert.deepEqual(app.chamadas, [['Loja', 20]]);
+    assert.deepEqual(app.chamadas, [['Loja', 20], ['loja-velha', 20]], 'o nome das pastas é o do projeto: vai uma vez');
+    assert.deepEqual(body.data.registros.map((r) => r.description), ['Fez loja-velha', 'Fez Loja']);
+    assert.equal(body.data.aviso, undefined);
   } finally {
     await app.close();
+  }
+  const umFalha = await montar({ falhaNoNome: 'loja-velha' });
+  try {
+    const { body } = await umFalha.pedir('/api/projetos/loja/registros');
+    assert.deepEqual([body.data.registros.map((r) => r.description), body.data.aviso], [['Fez Loja'], 'fora do ar']);
+  } finally {
+    await umFalha.close();
   }
   for (const motivo of ['fora do ar', 'chave recusada', 'desligado']) {
     const falha = await montar({ logJob: motivo });
@@ -167,26 +190,95 @@ test('registros: os 20 mais novos pelo nome do projeto; falha vira { erro } com 
   }
 });
 
-test('POST /api/projetos/<nome>: só com Abrir sessões; muda o cliente e esconde; corpo inválido dá 400', async () => {
+test('POST /api/projetos cria e relê o cadastro; recusas dão 400 com o motivo; sem Abrir sessões, 403', async () => {
   const desligado = await montar({ launch: false });
   try {
+    assert.equal((await desligado.pedir('/api/projetos', { method: 'POST', body: { nome: 'x', pastas: { mac: '/u/dev/x' } } })).status, 403);
     assert.equal((await desligado.pedir('/api/projetos/site', { method: 'POST', body: { cliente: 'X' } })).status, 403);
+    assert.equal((await desligado.pedir('/api/projetos/site/apagar', { method: 'POST' })).status, 403);
   } finally {
     await desligado.close();
   }
   const app = await montar();
   try {
-    const { status, body } = await app.pedir('/api/projetos/SITE', { method: 'POST', body: { cliente: 'OAB-RJ' } });
+    const corpo = { nome: 'jaguar-beta', cliente: 'Hering', pastas: { mac: '/u/dev/hering/jaguar-beta/' }, repositorios: [], apelidos: [] };
+    const { status, body } = await app.pedir('/api/projetos', { method: 'POST', body: corpo });
     assert.equal(status, 200);
-    assert.deepEqual(body.data.projeto, {
-      nome: 'site', cliente: 'OAB-RJ', escondido: false, criadoEm: 1, mudadoEm: 100, pastas: {}, repositorios: [], apelidos: [],
+    assert.deepEqual(body.data.projeto.pastas, { mac: '/u/dev/hering/jaguar-beta' });
+    assert.deepEqual(app.mudancas, ['cadastro']);
+    assert.deepEqual((await app.pedir('/api/projetos')).body.data.grupos.map((g) => g.cliente), ['Gflex', 'Hering', null]);
+    const recusa = async (extra) => {
+      const resposta = await app.pedir('/api/projetos', { method: 'POST', body: { ...corpo, nome: 'outro', pastas: { mac: '/u/dev/outro' }, ...extra } });
+      return [resposta.status, resposta.body.error];
+    };
+    assert.deepEqual(await recusa({ nome: 'LOJA' }), [400, 'já existe um projeto "LOJA"']);
+    assert.deepEqual(await recusa({ apelidos: ['loja-velha'] }), [400, '"loja-velha" já é do projeto "Loja"']);
+    assert.deepEqual(await recusa({ pastas: { mac: '/u/dev/Loja' } }), [400, 'a pasta /u/dev/Loja da mac já é do projeto "Loja"']);
+    assert.deepEqual(await recusa({ pastas: { mac: "/u/dev/x'; rm -rf ~" } }), [400, 'a pasta da mac não é um caminho válido (absoluto, sem .. e sem caracteres especiais)']);
+    assert.deepEqual(await recusa({ pastas: { 'vps-qa': '/home/qa/x' } }), [400, 'a máquina vps-qa não está nos Ajustes']);
+    assert.deepEqual(await recusa({ nome: 'sem-projeto' }), [400, '"sem-projeto" é reservado; escolha outro nome']);
+    assert.equal((await app.pedir('/api/projetos', { method: 'POST', body: [] })).status, 400);
+    assert.equal(app.mudancas.length, 1, 'recusa não relê o cadastro');
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /api/projetos/<nome> edita só o que vem; renomear leva as demandas e a página muda de nome', async () => {
+  const app = await montar();
+  try {
+    const cliente = await app.pedir('/api/projetos/SITE', { method: 'POST', body: { cliente: 'OAB-RJ' } });
+    assert.equal(cliente.status, 200);
+    assert.deepEqual(cliente.body.data.projeto, {
+      nome: 'site', cliente: 'OAB-RJ', escondido: false, criadoEm: 1, mudadoEm: 100, pastas: { mac: '/u/dev/site' }, repositorios: [], apelidos: [],
     });
     assert.equal((await app.pedir('/api/projetos/site', { method: 'POST', body: { escondido: true } })).body.data.projeto.escondido, true);
     assert.equal((await app.pedir('/api/projetos/site', { method: 'POST', body: { cliente: 'x'.repeat(61) } })).status, 400);
-    assert.equal((await app.pedir('/api/projetos/site', { method: 'POST', body: {} })).status, 400);
     assert.equal((await app.pedir('/api/projetos/nao-existe', { method: 'POST', body: { escondido: true } })).status, 404);
+    const renomear = await app.pedir('/api/projetos/loja', { method: 'POST', body: { nome: 'mercado' } });
+    assert.equal(renomear.body.data.projeto.nome, 'mercado');
+    assert.deepEqual(['d1', 'd3'].map((id) => app.banco.demanda(id).projeto), ['mercado', 'mercado']);
+    assert.equal((await app.pedir('/api/projetos/loja')).status, 404);
+    assert.deepEqual((await app.pedir('/api/projetos/mercado')).body.data.demandas.abertas.map((d) => d.id), ['d1']);
   } finally {
     await app.close();
+  }
+});
+
+test('POST /api/projetos/<nome>/apagar: o projeto sai, as demandas guardam o nome e voltam com ele', async () => {
+  const app = await montar();
+  try {
+    assert.deepEqual((await app.pedir('/api/projetos/LOJA/apagar', { method: 'POST' })).body.data, { apagado: 'Loja' });
+    assert.equal((await app.pedir('/api/projetos/loja')).status, 404);
+    assert.equal(app.banco.demanda('d1').projeto, 'Loja');
+    assert.equal((await app.pedir('/api/projetos/loja/apagar')).status, 404);
+    await app.pedir('/api/projetos', { method: 'POST', body: { nome: 'loja', pastas: { mac: '/u/dev/Loja' } } });
+    assert.deepEqual((await app.pedir('/api/projetos/loja')).body.data.demandas.abertas.map((d) => d.id), ['d1']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /api/projetos/sem-projeto: só o token basta; o log-job fora vira aviso e ficam as pastas', async () => {
+  const app = await montar({ launch: false });
+  try {
+    const { status, body } = await app.pedir('/api/projetos/sem-projeto');
+    assert.equal(status, 200);
+    assert.deepEqual(body.data, {
+      linhas: [{ nome: 'jaguar-beta', cliente: 'Hering', pastas: [{ maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta' }], ultimaAtividade: 90 }],
+      total: 1,
+      aviso: null,
+    });
+    assert.equal((await app.pedir('/api/projetos/sem-projeto', { method: 'POST', body: {} })).status, 403);
+  } finally {
+    await app.close();
+  }
+  const fora = await montar({ logJob: 'fora do ar' });
+  try {
+    const { body } = await fora.pedir('/api/projetos/SEM-PROJETO', { query: '?todos=1' });
+    assert.deepEqual([body.data.linhas.map((l) => [l.nome, l.cliente]), body.data.aviso], [[['jaguar-beta', null]], 'fora do ar']);
+  } finally {
+    await fora.close();
   }
 });
 
@@ -215,9 +307,11 @@ test('ligar com "Nova demanda": cria a demanda do projeto e da pasta da sessão,
     const { status, body } = await app.pedir('/api/ligacoes/app', { method: 'POST', body: { nova: { titulo: '' } } });
     assert.equal(status, 200);
     const demanda = app.banco.demanda(body.data.demandaId);
-    assert.deepEqual([demanda.titulo, demanda.projeto, demanda.pasta], ['ajusta o relatório', 'loja', '/u/dev/loja']);
+    assert.deepEqual([demanda.titulo, demanda.projeto, demanda.pasta], ['ajusta o relatório', 'Loja', '/u/dev/loja']);
     assert.equal(app.banco.ligacaoDe('app').demandaId, demanda.id);
     assert.deepEqual(app.banco.sessoesDaDemanda(demanda.id), []);
+    const semProjeto = await app.pedir('/api/ligacoes/solta', { method: 'POST', body: { nova: { titulo: 'x' } } });
+    assert.deepEqual([semProjeto.status, semProjeto.body.error], [409, 'cadastre o projeto desta pasta antes']);
   } finally {
     await app.close();
   }

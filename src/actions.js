@@ -10,6 +10,7 @@ import { cleanMessage, wrapMessage } from './chat.js';
 import { FEATURE_KEYS, MAC_ID } from './config.js';
 import { novaDemanda, pedidoDeDemanda, pedidoDeLivre } from './demandas.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
+import { projetoPelaPasta, projetosDaEscolha } from './projetos.js';
 
 const MAX_API_BODY = 16 * 1024;
 const MAX_WAIT_BODY = 1024 * 1024;
@@ -32,24 +33,6 @@ const sendMotorError = (res, error) => {
 
 const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove|modo|livre|proposta)$/;
 const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar)$/;
-
-/**
- * Pastas vistas (tabela pasta_vista, da mais nova para a mais velha) → projetos casados pelo nome da pasta, sem
- * diferença de maiúsculas (Loja e loja são um só, com a grafia vista por último):
- * [{ nome, pastas: { mac: '/u/dev/loja', 'vps-dev': '/home/dev/projects/loja' } }]. Vale a pasta vista por último
- * em cada máquina; máquina fora de `maquinas` (saiu dos Ajustes) e projeto escondido (tabela projeto) não entram.
- */
-export function knownProjects(linhas, maquinas, escondidos = []) {
-  const fora = new Set(escondidos.map((nome) => nome.toLowerCase()));
-  const projetos = new Map();
-  linhas.filter((linha) => maquinas.includes(linha.maquina) && !fora.has(linha.nome.toLowerCase())).forEach(({ maquina, caminho, nome }) => {
-    const chave = nome.toLowerCase();
-    const projeto = projetos.get(chave) ?? { nome, pastas: {} };
-    // Duas pastas de mesmo nome na mesma máquina: só a vista por último é oferecida.
-    if (!projeto.pastas[maquina]) projetos.set(chave, { ...projeto, pastas: { ...projeto.pastas, [maquina]: caminho } });
-  });
-  return [...projetos.values()].sort((a, b) => a.nome.localeCompare(b.nome));
-}
 
 /** Sessão que ganhou pasta agora (nova, ou o cwd mudou) → a raiz do projeto naquela máquina; senão null. */
 export function pastaVistaDe(antes, depois, agora) {
@@ -74,16 +57,15 @@ const wantsWatch = (body) => body.vigiar === true;
 
 /**
  * @param {object} deps store, chat, panel, control, discovery, motor (src/motor.js), banco (src/banco.js),
- *   pastasVistas() (as linhas de pasta_vista), maquinas() (os ids da escolha, src/escolha-maquina.js),
- *   escondidos() (os nomes dos projetos escondidos, que saem da Nova demanda),
+ *   cadastro() (os projetos cadastrados, src/banco.js), maquinas() (os ids da escolha, src/escolha-maquina.js),
  *   features ({ get, set }), vigia ({ watch, isWatched }), isLoopback(req), isHookCaller(req) (loopback e sem
  *   cabeçalho de navegador), hasToken(req, url, opts), logError(context, error) e log(line)
  */
 export function createActionRoutes(deps) {
-  const { store, chat, panel, control, discovery, motor, banco, pastasVistas, maquinas, escondidos, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
+  const { store, chat, panel, control, discovery, motor, banco, cadastro, maquinas, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
-  const projetos = () => knownProjects(pastasVistas(), maquinas(), escondidos());
+  const projetos = () => projetosDaEscolha(cadastro(), maquinas());
 
   /** Id curto de uma sessão de segundo plano: aberta pelo painel ou listada como "background" pelo `claude agents`. */
   const jobOf = (id) => panel.jobOf(id)
@@ -173,7 +155,8 @@ export function createActionRoutes(deps) {
 
   /**
    * Nova demanda: cria a demanda (modo Livre) e abre a sessão pelo motor, na máquina pedida (sem `maquina`, o Mac).
-   * A pasta tem de ser uma das vistas naquela máquina. A filha abre na máquina e na pasta da mãe.
+   * A pasta tem de ser a cadastrada de um projeto naquela máquina. A filha abre na máquina e na pasta da mãe, que tem
+   * de estar dentro da pasta de um projeto. A demanda grava o nome do projeto cadastrado.
    * A vigia liga na hora: o id já existe.
    */
   async function handleDemanda(req, res) {
@@ -188,17 +171,25 @@ export function createActionRoutes(deps) {
     // includes recusa também o que não for texto.
     if (!maquinas().includes(maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma máquina da lista' });
     let pedido;
+    let projeto;
     try {
-      const pasta = parent ? projectRoot(parent.cwd) : body.pasta;
-      const pastas = pastasVistas().filter((linha) => linha.maquina === maquina).map((linha) => linha.caminho);
-      pedido = pedidoDeDemanda({ ...body, pasta }, pastas);
+      if (parent) {
+        const pasta = projectRoot(parent.cwd);
+        projeto = projetoPelaPasta({ maquina, cwd: pasta }, cadastro());
+        if (!projeto) throw new Error('a pasta da sessão mãe não é de nenhum projeto cadastrado');
+        pedido = pedidoDeDemanda({ ...body, pasta }, [pasta]);
+      } else {
+        const daMaquina = projetos().filter((p) => p.pastas[maquina]);
+        pedido = pedidoDeDemanda(body, daMaquina.map((p) => p.pastas[maquina]));
+        projeto = daMaquina.find((p) => p.pastas[maquina] === pedido.pasta).nome;
+      }
     } catch (error) {
       return sendJson(res, 400, { success: false, error: error.message });
     }
     if (!motor.disponivel()) {
       return sendJson(res, 502, { success: false, error: 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione' });
     }
-    const demanda = novaDemanda(pedido);
+    const demanda = novaDemanda({ ...pedido, projeto });
     try {
       banco.criarDemanda(demanda);
       const sessionId = await motor.abrir({ demanda, modelo: pedido.modelo, pedido: pedido.pedido, maquina, modo: pedido.modo });

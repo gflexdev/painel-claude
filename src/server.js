@@ -11,7 +11,7 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createActionRoutes, knownProjects, pastaVistaDe } from './actions.js';
+import { createActionRoutes, pastaVistaDe } from './actions.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede } from './redes.js';
 import { maquinasDaEscolha } from './escolha-maquina.js';
@@ -40,7 +40,7 @@ import { createCoresDeProjeto, projetosAtivos } from './cores-projeto.js';
 import { ligarMotor } from './ligar-motor.js';
 import { criarEstadoDe } from './demandas.js';
 import { createLogJob } from './log-job.js';
-import { sincronizarProjetos } from './projetos.js';
+import { projetoDe, projetosDaEscolha } from './projetos.js';
 import { createProjetosRoutes } from './projetos-rotas.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
@@ -135,6 +135,16 @@ let estadoDe = () => null;
 /** A demanda a que uma sessão de fora está ligada ({ id, titulo }) ou null. Ligado depois do ligarMotor. */
 let demandaLigada = () => null;
 /**
+ * Os projetos cadastrados (banco.cadastro()), lidos quando o banco liga e de novo só depois de salvar ou apagar um:
+ * o decorate roda para cada sessão a cada notificação e não lê o banco. Sem banco, fica vazio.
+ */
+let cadastroEmMemoria = [];
+/** O projeto cadastrado da sessão (src/projetos.js#projetoDe), pela pasta e pela máquina do store; a view não tem o cwd. */
+const withProjetoCadastrado = (session) => {
+  const doStore = store.get(session.id);
+  return { ...session, projetoCadastrado: projetoDe({ maquina: doStore?.machine, cwd: doStore?.cwd }, cadastroEmMemoria) };
+};
+/**
  * Sessão do motor: aceita mensagem sempre (é a entrada dela), leva `conversaSeq` (o detalhe relê a conversa quando
  * muda) e tem o título da Demanda como nome.
  */
@@ -155,7 +165,7 @@ const withLigacao = (session) => {
   return demanda ? { ...session, demanda, estadoDemanda: estadoDe(demanda.id)?.estado ?? null } : session;
 };
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
-const decorate = (session) => withProjectColor(vigia.decorate(withLigacao(withMotor(withPanelFlags(withPermission(withParent(session)))))));
+const decorate = (session) => withProjetoCadastrado(withProjectColor(vigia.decorate(withLigacao(withMotor(withPanelFlags(withPermission(withParent(session))))))));
 /** Vigia: cada Aviso vai ao log e, por Web Push, a todos os aparelhos inscritos (sem esperar o envio). */
 const vigia = createVigia({
   file: join(DATA_DIR, 'vigia.json'),
@@ -250,13 +260,12 @@ if (banco) {
     const demanda = ligacao && banco.demanda(ligacao.demandaId);
     return demanda ? { id: demanda.id, titulo: demanda.titulo } : null;
   };
-  // Um erro do verPasta cai no try/catch do report do store, que o leva ao log.
+  cadastroEmMemoria = banco.cadastro();
+  // Um erro do verPasta cai no try/catch do report do store, que o leva ao log. A pasta vista não vira projeto: ela
+  // serve às sugestões do formulário e à gaveta "Sem projeto".
   guardarPasta = (antes, depois, quando = Date.now()) => {
     const vista = pastaVistaDe(antes, depois, quando);
-    if (!vista) return;
-    banco.verPasta(vista);
-    // A pasta vista vira projeto (sem cliente) se ainda não é um.
-    banco.acrescentarProjeto(vista.nome, null, vista.vistaEm);
+    if (vista) banco.verPasta(vista);
   };
   // A semente usa a última atividade de cada sessão: com Date.now() todas empatariam depois de reiniciar.
   try {
@@ -327,10 +336,8 @@ const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
 /** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */
 let ajustesDaEscolha = config.escolha;
 const redes = createTesteDeRede({ maquinas: maquinasEscolha, run: cargaRun, testes: () => ajustesDaEscolha.testesDeRede, onErro: logError });
-/** Projetos escondidos (tabela projeto) saem da Nova demanda e da escolha da máquina. */
-const escondidos = () => banco?.projetos().filter((p) => p.escondido).map((p) => p.nome) ?? [];
 const escolhaRoutes = createEscolhaRoutes({
-  projetos: () => knownProjects(banco?.pastasVistas() ?? [], maquinasEscolha.map((m) => m.id), escondidos()),
+  projetos: () => projetosDaEscolha(cadastroEmMemoria, maquinasEscolha.map((m) => m.id)),
   maquinas: () => maquinasEscolha,
   sessoes: () => store.all(),
   niveis: () => Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
@@ -356,9 +363,8 @@ const actions = createActionRoutes({
   discovery,
   motor,
   banco,
-  pastasVistas: () => banco?.pastasVistas() ?? [],
+  cadastro: () => cadastroEmMemoria,
   maquinas: () => maquinasEscolha.map((m) => m.id),
-  escondidos,
   features: {
     get: () => features,
     set(next) {
@@ -397,18 +403,29 @@ const comandosRoutes = createComandosRoutes({
   motor,
   store,
   maquinas: () => maquinasEscolha.map((m) => m.id),
-  pastasVistas: () => banco?.pastasVistas() ?? [],
+  // A pasta cadastrada que nenhuma sessão abriu ainda também tem a lista; a vista segue valendo para a filha.
+  pastas: () => [
+    ...cadastroEmMemoria.flatMap((p) => Object.entries(p.pastas).map(([maquina, caminho]) => ({ maquina, caminho }))),
+    ...(banco?.pastasVistas() ?? []),
+  ],
   hasToken,
   log,
 });
 
 /**
  * Log-job (src/log-job.js): LOG_JOB_URL e LOG_JOB_API_KEY vêm do plist (scripts/mac.js). Sem elas, a página de
- * projetos fica sem os registros e a sincronização não roda; o resto segue igual.
+ * projetos fica sem os registros e a gaveta "Sem projeto" só com as pastas; o resto segue igual.
  */
 const logJob = createLogJob({ url: process.env.LOG_JOB_URL, chave: process.env.LOG_JOB_API_KEY });
+/** Salvou ou apagou um projeto: relê a cópia e manda o snapshot de novo (o projetoCadastrado das sessões muda). */
+const aoMudarCadastro = () => {
+  cadastroEmMemoria = banco.cadastro();
+  store.notify();
+};
 const projetosRoutes = createProjetosRoutes({
   banco,
+  cadastro: () => cadastroEmMemoria,
+  aoMudarCadastro,
   logJob,
   store,
   motor,
@@ -419,16 +436,6 @@ const projetosRoutes = createProjetosRoutes({
   hasToken,
   log,
 });
-/** Traz do log-job os projetos que faltam (e o cliente vazio); falha vai ao log só com o motivo e tenta na próxima hora. */
-const SINCRONIZAR_MS = 60 * 60_000;
-async function sincronizarComLogJob() {
-  try {
-    const { novos, completados } = await sincronizarProjetos({ logJob, banco });
-    if (novos || completados) log(`projetos do log-job: ${novos} novos, ${completados} com o cliente completado`);
-  } catch (erro) {
-    logError('projetos do log-job', erro);
-  }
-}
 
 async function readLocalEvent(req, res) {
   if (!isHookCaller(req)) {
@@ -649,10 +656,6 @@ if (process.env.PAINEL_CARGA !== '0') {
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.
 motor.semear();
-if (banco && logJob.ligado) {
-  sincronizarComLogJob();
-  setInterval(sincronizarComLogJob, SINCRONIZAR_MS).unref();
-}
 if (!usageProbe.available) process.stderr.write('[painel] não achei o `claude`: o uso do plano vem só da status line e do app do Claude\n');
 
 const shutdown = () => {
