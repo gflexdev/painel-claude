@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular: Projetos com Novo projeto e a gaveta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Unbounded:wght@500;600&amp;family=JetBrains+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,summary{font:inherit}
+.g{margin:0;font-size:11px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#8E8FB0;padding:0 4px}
+.p{display:flex;align-items:center;gap:10px;min-height:56px;box-sizing:border-box;padding:10px 14px;border-radius:16px;background:rgba(233,230,255,0.06);border:1px solid rgba(233,230,255,0.1);text-decoration:none;color:#EDEBFA}
+.p b{display:block;font-size:15px;font-weight:600;color:#F4F2FF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p small{display:block;margin-top:2px;font-size:12px;color:#9C9BBC}
+.vez{flex:none;width:10px;height:10px;border-radius:999px;background:#FF6B7A;box-shadow:0 0 0 4px rgba(255,107,122,0.2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 14px;border-radius:999px;border:1px solid rgba(233,230,255,0.16);background:transparent;color:#EDEBFA;font-size:13px;white-space:nowrap;cursor:pointer}
+.btn.laranja{border:0;background:#F0844C;color:#14132B;font-weight:700;font-size:14px}
+.gaveta{border-radius:20px;border:1px dashed rgba(233,230,255,0.22)}
+.gaveta summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;cursor:pointer}
+.gaveta summary::-webkit-details-marker{display:none}
+.sem{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-top:1px solid rgba(233,230,255,0.08)}
+.sem-topo{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sem-nome{font:600 14px 'JetBrains Mono',monospace;color:#F4F2FF;min-width:0;overflow-wrap:anywhere}
+.sem-meta{font-size:12px;color:#9C9BBC}
+.sem-meta code{font:12px 'JetBrains Mono',monospace;color:#B9B7D6;overflow-wrap:anywhere}
+.acoes{display:flex;gap:8px}
+.acoes .btn{flex:1}
+nav a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;text-decoration:none;color:#9C9BBC;font-size:10px;border-radius:14px}
+nav a.on{color:#F4F2FF;background:rgba(233,230,255,0.1)}
+nav svg{width:20px;height:20px}
+</style>
+</helmet>
+<div style="width: 375px; height: 812px; box-sizing: border-box; padding: 16px 16px 0; background: radial-gradient(70% 50% at 20% 0%, #1B1F4A 0%, #0E1024 60%, #080917 100%); font-family: 'Instrument Sans', system-ui, sans-serif; color: #EDEBFA; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+    <div style="min-width: 0">
+      <h1 style="margin: 0; font-family: 'Unbounded', system-ui, sans-serif; font-weight: 600; font-size: 20px; color: #F4F2FF">Projetos</h1>
+      <span style="font-size: 12px; color: #FF8A96; font-weight: 600">2 esperando você</span>
+    </div>
+    <button class="btn laranja" type="button"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"></path></svg>Novo projeto</button>
+  </header>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px">
+    <h2 class="g">OAB-RJ</h2>
+    <a class="p" href="#"><span class="vez" aria-label="Sua vez"></span><span style="min-width: 0"><b>oabrj-recuperacao-anuidades</b><small>2 demandas · 1 rodando · há 4 min</small></span></a>
+    <a class="p" href="#"><span style="min-width: 0; padding-left: 20px"><b>intranet</b><small>1 demanda · 2 rodando · há 18 min</small></span></a>
+    <h2 class="g" style="margin-top: 6px">Onebeat</h2>
+    <a class="p" href="#"><span class="vez" aria-label="Sua vez"></span><span style="min-width: 0"><b>jaguar-beta</b><small>1 demanda · há 1 h</small></span></a>
+
+    <details class="gaveta" open style="margin-top: 8px">
+      <summary>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#C8C6E4" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5l4 4 4-4"></path></svg>
+        <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #8E8FB0">Sem projeto</span>
+        <span style="margin-left: auto; font-size: 12px; color: #B9B7D6">4 nomes</span>
+      </summary>
+      <div class="sem">
+        <div class="sem-topo"><span class="sem-nome">jaguar-plus-frontend</span><span class="sem-meta" style="flex: none">há 2 h</span></div>
+        <div class="sem-meta">Onebeat · Mac e vps-dev <code>~/projects/jaguar-plus-frontend</code></div>
+        <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+      </div>
+      <div class="sem">
+        <div class="sem-topo"><span class="sem-nome">hering-jaguar-beta</span><span class="sem-meta" style="flex: none">ontem</span></div>
+        <div class="sem-meta">Hering · vps-dev <code>~/projects/hering-jaguar-beta</code></div>
+        <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+      </div>
+    </details>
+  </div>
+
+  <nav aria-label="Navegação" style="margin: 0 -16px; padding: 6px 6px 22px; display: flex; gap: 2px; background: rgba(8,9,23,0.85); border-top: 1px solid rgba(233,230,255,0.12)">
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"></circle><path d="M10 6v4l3 2" stroke-linecap="round"></path></svg>Agora</a>
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5l4.5-2 5 2L17 3v12l-4.5 2-5-2L3 17z" stroke-linejoin="round"></path></svg>Mapa</a>
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4v12M4 10h12"></path></svg>Nova</a>
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="3"></circle><circle cx="14" cy="13" r="3"></circle><path d="M9 9l3 2"></path></svg>Famílias</a>
+    <a href="#" class="on" aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h5l1.5 2H17v8H3z" stroke-linejoin="round"></path></svg>Projetos</a>
+    <a href="#"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="3" width="8" height="14" rx="2"></rect></svg>Aparelho</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":375,"height":812}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gaveta, Ligar a e Editar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Unbounded:wght@500;600&amp;family=JetBrains+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,summary{font:inherit}
+.linha{display:grid;grid-template-columns:minmax(0,1fr) auto auto 112px;align-items:center;gap:18px;min-height:64px;padding:12px 20px;border-radius:18px;text-decoration:none;color:#EDEBFA;border:1px solid transparent}
+.linha:hover{background:rgba(233,230,255,0.07);border-color:rgba(233,230,255,0.16)}
+.nome{font-size:16px;font-weight:600;color:#F4F2FF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conta{font-size:13px;color:#B9B7D6;white-space:nowrap}
+.conta b{color:#EDEBFA;font-weight:600}
+.quando{font-size:12px;color:#9C9BBC;text-align:right;white-space:nowrap}
+.vez{height:26px;padding:0 10px;border-radius:999px;background:rgba(255,107,122,0.16);border:1px solid rgba(255,107,122,0.55);color:#FF8A96;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.vez i{width:7px;height:7px;border-radius:999px;background:#FF6B7A}
+.vivo{display:inline-flex;align-items:center;gap:6px}
+.vivo i{width:7px;height:7px;border-radius:999px;background:#5BD6E0;box-shadow:0 0 0 3px rgba(91,214,224,0.18)}
+.grupo{border-radius:26px;padding:18px 8px 8px;background:linear-gradient(160deg,rgba(233,230,255,0.10),rgba(233,230,255,0.03));border:1px solid rgba(233,230,255,0.16);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14)}
+.grupo h2{margin:0 0 6px;padding:0 20px;display:flex;align-items:baseline;gap:10px;font-size:12px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#8E8FB0}
+.grupo h2 span{letter-spacing:0;text-transform:none;font-weight:400;color:#7A7A9C}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 16px;border-radius:999px;border:1px solid rgba(233,230,255,0.16);background:transparent;color:#EDEBFA;font-size:13px;white-space:nowrap;cursor:pointer}
+.btn:hover{background:rgba(233,230,255,0.08)}
+.btn:focus-visible{outline:2px solid #F0844C;outline-offset:2px}
+.btn.laranja{border:0;background:#F0844C;color:#14132B;font-weight:700;font-size:14px;padding:0 22px}
+.gaveta{border-radius:26px;border:1px dashed rgba(233,230,255,0.22)}
+.gaveta summary{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:56px;padding:0 20px;cursor:pointer;border-radius:26px}
+.gaveta summary::-webkit-details-marker{display:none}
+.gaveta summary:focus-visible{outline:2px solid #F0844C;outline-offset:2px}
+.sem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 96px auto;align-items:center;gap:16px;padding:14px 20px;border-top:1px solid rgba(233,230,255,0.08)}
+.sem-nome{font:600 15px 'JetBrains Mono',monospace;color:#F4F2FF;overflow-wrap:anywhere}
+.sem-cli{margin-top:3px;font-size:12px;color:#9C9BBC}
+.sem-cli b{color:#C8C6E4;font-weight:500}
+.pastas{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pasta{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:12px;color:#9C9BBC}
+.pasta span{color:#C8C6E4}
+.pasta code{min-width:0;font:12px/1.4 'JetBrains Mono',monospace;color:#B9B7D6;overflow-wrap:anywhere}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.rot{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#8E8FB0}
+.janela{box-sizing:border-box;padding:26px;border-radius:26px;border:1px solid rgba(233,230,255,.18);background:linear-gradient(170deg,rgba(233,230,255,.12),rgba(233,230,255,.035)),#0E1024;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:16px}
+.janela h2{margin:0;font:500 22px/1.2 'Unbounded',system-ui,sans-serif;color:#F4F2FF}
+.opcao{display:flex;align-items:center;gap:12px;min-height:52px;box-sizing:border-box;padding:0 16px;border-radius:18px;border:1px solid rgba(233,230,255,0.14);background:rgba(8,9,23,0.35);cursor:pointer;font-size:15px;font-weight:600}
+.opcao.marcada{border:2px solid #F0844C;background:rgba(240,132,76,0.08);padding:0 15px}
+.opcao input{margin:0;width:16px;height:16px;accent-color:#F0844C;flex:none}
+.opcao small{margin-left:auto;font-size:12px;font-weight:400;color:#9C9BBC;white-space:nowrap}
+.botoes{display:flex;gap:10px;margin-top:6px}
+.cancelar{flex:1;height:48px;border-radius:14px;border:1px solid rgba(233,230,255,.2);background:transparent;color:#C8C6E4;font:600 15px 'Instrument Sans',sans-serif}
+.salvar{flex:2;height:48px;border-radius:14px;border:0;background:#EDEBFA;color:#14132B;font:600 15px 'Instrument Sans',sans-serif}
+</style>
+</helmet>
+<div style="width: 1440px; height: 700px; box-sizing: border-box; padding: 40px 50px; background: radial-gradient(70% 50% at 20% 0%, #1B1F4A 0%, #0E1024 60%, #080917 100%); font-family: 'Instrument Sans', system-ui, sans-serif; color: #EDEBFA; display: grid; grid-template-columns: minmax(0,1fr) 460px; gap: 50px; align-items: start">
+
+  <div style="display: flex; flex-direction: column; gap: 18px; min-width: 0">
+    <span class="rot">Página do projeto · Editar no topo</span>
+    <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; border-radius: 26px; border: 1px dashed rgba(233,230,255,0.12)">
+      <div style="display: flex; align-items: center; gap: 14px; min-width: 0">
+        <a href="#" aria-label="Voltar aos Projetos" style="width: 44px; height: 44px; flex: none; border-radius: 999px; border: 1px solid rgba(233,230,255,0.16); display: flex; align-items: center; justify-content: center; color: #C8C6E4"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 3L5 8l5 5"></path></svg></a>
+        <div style="min-width: 0">
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #9C9BBC">Cliente <button type="button" aria-label="Mudar o cliente" style="height: 28px; padding: 0 10px; border-radius: 8px; border: 1px dashed rgba(233,230,255,0.28); background: transparent; color: #EDEBFA; font-size: 13px; font-weight: 600; cursor: text">OAB-RJ</button></div>
+          <h1 style="margin: 4px 0 0; font-family: 'Unbounded', system-ui, sans-serif; font-weight: 600; font-size: 24px; color: #F4F2FF">intranet</h1>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button class="btn" type="button"><svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 10l1-3 5-5 2 2-5 5-3 1z"></path></svg>Editar</button>
+        <button class="btn" type="button">Esconder</button>
+        <button class="btn laranja" type="button">Nova demanda</button>
+      </div>
+    </header>
+    <p style="margin: 0; font-size: 13px; line-height: 1.45; color: #9C9BBC">O cliente continua mudando ali mesmo, como no PR 4; Editar abre o formulário inteiro. Sem o Ajuste Abrir sessões, Editar, Esconder e Nova demanda não aparecem.</p>
+
+    <span class="rot" style="margin-top: 18px">Gaveta fechada (como a página abre)</span>
+    <details class="gaveta">
+      <summary>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#C8C6E4" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 3l4 4-4 4"></path></svg>
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #8E8FB0">Sem projeto</span>
+        <span style="font-size: 13px; color: #B9B7D6">4 nomes com atividade nos últimos 90 dias</span>
+      </summary>
+    </details>
+
+    <span class="rot" style="margin-top: 18px">Gaveta com o log-job fora do ar</span>
+    <details class="gaveta" open>
+      <summary>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#C8C6E4" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5l4 4 4-4"></path></svg>
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #8E8FB0">Sem projeto</span>
+        <span style="font-size: 13px; color: #B9B7D6">2 pastas com atividade nos últimos 90 dias</span>
+      </summary>
+      <p role="status" style="margin: 0 20px 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255,194,77,0.45); background: rgba(255,194,77,0.08); font-size: 13px; line-height: 1.45; color: #F4F2FF">Só as pastas: o log-job não respondeu (tempo esgotado). Os nomes dele voltam quando ele responder.</p>
+      <div class="sem">
+        <div><div class="sem-nome">jaguar-plus-frontend</div><div class="sem-cli">cliente do log-job indisponível</div></div>
+        <div class="pastas"><div class="pasta"><span>vps-dev</span><code>~/projects/jaguar-plus-frontend</code></div></div>
+        <div class="quando">há 2 h</div>
+        <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+      </div>
+      <div class="sem">
+        <div><div class="sem-nome">qa-auto-system</div><div class="sem-cli">cliente do log-job indisponível</div></div>
+        <div class="pastas"><div class="pasta"><span>vps-qa-auto-system</span><code>~/qa-auto-system</code></div></div>
+        <div class="quando">há 5 dias</div>
+        <div class="acoes"><button class="btn" type="button">Criar projeto</button><button class="btn" type="button">Ligar a…</button></div>
+      </div>
+    </details>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+    <span class="rot">Ligar a… (na linha da gaveta)</span>
+    <form class="janela" role="dialog" aria-labelledby="h-ligar">
+      <div>
+        <h2 id="h-ligar">Ligar a um projeto</h2>
+        <p style="margin: 14px 0 0; font-size: 14px; line-height: 1.45; color: #B9B7D6"><code style="font: 13px 'JetBrains Mono',monospace; color: #EDEBFA">oabrj-intranet</code> vira apelido do projeto escolhido. Os registros do log-job com esse nome passam a aparecer na página dele.</p>
+      </div>
+      <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+        <legend style="padding: 0; margin-bottom: 8px; font-size: 14px; color: #C8C6E4">Projeto</legend>
+        <label class="opcao marcada"><input type="radio" name="p" checked>intranet<small>OAB-RJ</small></label>
+        <label class="opcao"><input type="radio" name="p">oabrj-convenios<small>OAB-RJ</small></label>
+        <label class="opcao"><input type="radio" name="p">oabrj-recuperacao-anuidades<small>OAB-RJ</small></label>
+      </fieldset>
+      <div class="botoes"><button type="button" class="cancelar">Cancelar</button><button type="submit" class="salvar">Ligar</button></div>
+    </form>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":700}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
