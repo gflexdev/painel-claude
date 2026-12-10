@@ -21,7 +21,9 @@ constexpr int kLcdPclk = 21;
 // D0..D15 na ordem do esp_lcd: B0..B4, G0..G5, R0..R4.
 constexpr int kLcdData[16] = {4, 5, 6, 7, 15, 8, 20, 3, 46, 9, 10, 11, 12, 13, 14, 0};
 
-constexpr int kPclkHz = 12 * 1000 * 1000;
+// 10 MHz (~38 quadros/s): com 12 MHz a cópia da PSRAM para o bounce buffer não dava conta sob Wi-Fi e o painel
+// mostrava sombras de linhas de cima, tremulando. Bounce buffer maior não resolve: atrasa o recomeço no vsync.
+constexpr int kPclkHz = 10 * 1000 * 1000;
 constexpr int kHsyncPulse = 8;
 constexpr int kHsyncBackPorch = 20;
 constexpr int kHsyncFrontPorch = 10;
