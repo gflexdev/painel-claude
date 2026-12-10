@@ -1,6 +1,6 @@
 # Spec — PR 8 e PR 9: Dev-flow Mesa
 
-Status: **revisada (duas rodadas), para a sua revisão** (10/12/2026). A rodada 2 conferiu a spec contra o código
+Status: **aprovada** (10/12/2026), depois de duas rodadas de revisão. A rodada 2 conferiu a spec contra o código
 do PR 6 na `main` (7ce91c6). Os estados que faltavam já estão no canvas (quadro `Web-Mesa-Estados-2`). Origem: o estudo `mesa-dev-flow.md` (decisões 1 a 17 e as regras de
 layout), o ADR 0007 e o layout que você aprovou no canvas (10/12). Depende do PR 6 (projetos cadastrados à mão),
 porque cada raia sai de um projeto cadastrado e a pasta de cada máquina vem do cadastro.
@@ -216,7 +216,7 @@ Entram mais dois:
   `src/remoto.js` não procura, ele confia no PATH do ssh. A chamada na VPS começa com
   `. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1;`, que põe no PATH o `node` padrão do nvm. Sem nvm, o `node` do PATH vale.
   Sem nenhum dos dois, o código 127 vira o estado "sem node na <máquina>" da raia, e o login daquela máquina fica
-  "não conferido". **Decisão sua, ver o fim.**
+  "não conferido". Decidido em 10/12.
 - **Como roda:** pelo `cargaRun` da máquina, com `cd '<clone>'` e `CLAUDE_PROJECT_DIR=<clone>` e
   `CLAUDE_PLUGIN_ROOT=<installPath>`. Os dois caminhos passam por `caminhoValido` e entram com `aspas`
   (`src/remoto.js`), como no `scriptDaPasta` do PR 6. O clone vem do cadastro (3.1), nunca de quem pede. A Fila, a
@@ -322,7 +322,7 @@ CREATE TABLE mesa_acao (
   | `HER · BETA` | `…/onebeat/hering/hering-jaguar-beta` | `~/projects/hering-jaguar-beta` |
   | `HER · FRONTEND` | `…/onebeat/hering/hering-jaguar-plus-frontend` | `~/projects/hering-jaguar-plus-frontend` |
 
-  Os nomes são sugestão (decisão sua, ver o fim). Um projeto "Hering" com a pasta-mãe `…/onebeat/hering` no Mac pode
+  Os nomes são os que você decidiu em 10/12. Um projeto "Hering" com a pasta-mãe `…/onebeat/hering` no Mac pode
   existir ao lado: a pasta mais longa vence. Na vps-dev não, porque a pasta-mãe seria `~/projects`, que tem os quatro.
 - **`mesa_acao`:**
   - Uma linha por ação; "▶ revisar 13" grava 13 linhas.
@@ -510,7 +510,7 @@ No `Stop` de uma sessão de uma `mesa_acao` com `chave`, e a cada 5 min para as 
   - O Aviso abre a Mesa na caixa certa.
   - **Entrada:** até 720 px o menu de vidro some e fica só a barra de baixo, que já tem 6 itens em 375 px. Os
     quadros `Cel-Mesa*` não desenham a barra. Proposta: no celular a Mesa abre pelo Aviso e pelo endereço
-    `#/mesa`, sem um sétimo item na barra. **Decisão sua, ver o fim.**
+    `#/mesa`, sem um sétimo item na barra. Decidido em 10/12.
 
 ### 3.14 Documentação
 
@@ -665,7 +665,8 @@ No `Stop` de uma sessão de uma `mesa_acao` com `chave`, e a cada 5 min para as 
 - O nome e a cor da raia vêm do projeto, e o cadastro esperado dá os rótulos do canvas.
 - A entrada da Mesa no celular, onde só a barra de 6 itens existe.
 
-**Decisões suas (rodada 2):**
+**Decisões da rodada 2, tomadas por você em 10/12:** ficou a primeira saída das quatro primeiras. A 5 fica como está
+escrita.
 1. **Nome da raia:** o nome do projeto (e `<projeto> · <repositorio>` na pasta-mãe), com os quatro projetos
    cadastrados como `BETA`, `FRONTEND`, `HER · BETA` e `HER · FRONTEND`. A outra saída é um campo de rótulo em
    `mesa_repo`.
