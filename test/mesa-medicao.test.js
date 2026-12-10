@@ -79,6 +79,7 @@ test('uma medição: a Fila no Mac, Sessões de passo e rascunhos em cada máqui
   assert.deepEqual(mesa.plugin(), { versao: '0.49.2', serve: true });
   assert.equal(runner.de('plugins').filter(([m]) => m === 'mac').length, 1, 'o plugin é procurado uma vez');
   assert.ok(mudou() >= 2);
+  assert.deepEqual(mesa.resumo(), { versao: mudou(), suaVez: 2 }, 'o carimbo do snapshot (um rascunho pronto em cada raia)');
 });
 
 test('o mesmo repositório pedido de novo durante a medição não roda duas vezes', async (t) => {

@@ -43,6 +43,9 @@ import { criarEstadoDe } from './demandas.js';
 import { createLogJob } from './log-job.js';
 import { projetoDe, projetoPelaPasta, projetosDaEscolha } from './projetos.js';
 import { createProjetosRoutes } from './projetos-rotas.js';
+import { createMedicao } from './mesa-medicao.js';
+import { raiasDaMesa } from './mesa-raias.js';
+import { createMesaRoutes } from './mesa-rotas.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 
@@ -192,6 +195,8 @@ const pesadosRoutes = createPesadosRoutes({ pesados: PESADOS });
  * antes de o banco existir (durante o await do ligarMotor): até lá não guarda; depois semeia com store.all().
  */
 let guardarPasta = () => {};
+/** O carimbo da Mesa no snapshot; a medição é montada mais abaixo (depende do banco e do cadastro). */
+let resumoDaMesa = () => null;
 const store = createStore({
   stateFile: STATE_FILE,
   eventsLog: EVENTS_LOG,
@@ -199,7 +204,7 @@ const store = createStore({
   onError: logError,
   decorate,
   version: ASSET_VERSION,
-  extras: () => ({ usage: usage.view(), features }),
+  extras: () => ({ usage: usage.view(), features, mesa: resumoDaMesa() }),
   onSessionChange: (before, after, event) => {
     guardarPasta(before, after);
     vigia.observe(before, after, event);
@@ -455,6 +460,38 @@ const cadastroRoutes = createCadastroRoutes({
   hasToken,
   log,
 });
+/**
+ * A Mesa do Dev-flow (spec do PR 8): as raias são os pares (projeto, repositório) com a chave Na Mesa; a medição roda
+ * o plugin jp pelo runner da Carga, uma raia por vez. PAINEL_JP_DIR troca o jp do Mac (o plugin falso dos testes).
+ * Sem banco (motor desligado), a Mesa fica vazia.
+ */
+const raiasDaMesaAgora = () => (banco ? raiasDaMesa(cadastroEmMemoria, banco.chavesDaMesa()) : []);
+const medicao = createMedicao({
+  raias: raiasDaMesaAgora,
+  maquinas: () => maquinasEscolha,
+  run: cargaRun,
+  pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho),
+  dir: join(DATA_DIR, 'mesa'),
+  jpDir: process.env.PAINEL_JP_DIR || null,
+  onChange: () => store.notify(),
+  onAviso: (aviso) => {
+    log(`aviso da Mesa: ${aviso.name} (${Object.entries(aviso.contagens).map(([caixa, n]) => `${n} em ${caixa}`).join(', ')})`);
+    push.notify(aviso);
+  },
+  onError: logError,
+});
+resumoDaMesa = () => medicao.resumo();
+const mesaRoutes = createMesaRoutes({
+  banco,
+  cadastro: () => cadastroEmMemoria,
+  raias: raiasDaMesaAgora,
+  medicao,
+  maquinas: () => maquinasEscolha,
+  corDe: (projeto) => coresDosProjetos.corDe(projeto),
+  aoMudarChaves: () => store.notify(),
+  isOn: (chave) => features[chave] === true,
+  hasToken,
+});
 
 async function readLocalEvent(req, res) {
   if (!isHookCaller(req)) {
@@ -630,6 +667,7 @@ async function route(req, res) {
   if (await actions.handle(req, res, url)) return undefined;
   if (await projetosRoutes.handle(req, res, url)) return undefined;
   if (await cadastroRoutes.handle(req, res, url)) return undefined;
+  if (await mesaRoutes.handle(req, res, url)) return undefined;
   if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -672,6 +710,8 @@ if (process.env.PAINEL_CARGA !== '0') {
   carga.start();
   redes.start();
 }
+// PAINEL_MESA=0 desliga a Medição automática da Mesa (o ↻ e a abertura seguem medindo).
+if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.

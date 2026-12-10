@@ -9,6 +9,7 @@ import {
   passosDaSaida, rascunhosDaSaida, scriptDaMesa, scriptDosNomes, versaoServe,
 } from './mesa-plugin.js';
 import { raiaPeloId } from './mesa-raias.js';
+import { suaVez } from '../public/mesa.js';
 
 const MIN = 60_000;
 /** A Fila e o login a cada 20 min; Sessões de passo e rascunhos a cada 5; ao abrir a Mesa, a leitura com mais de 2. */
@@ -49,7 +50,13 @@ export function avisoDaMesa(raia, anterior, nova) {
  */
 export function createMedicao(deps) {
   const { raias, maquinas, run, pastaExiste, dir, agora = Date.now, jpDir = null } = deps;
-  const { onChange = () => {}, onAviso = () => {}, onError = () => {} } = deps;
+  const { onAviso = () => {}, onError = () => {} } = deps;
+  let versao = 0;
+  /** Cada mudança sobe a versão: o snapshot a leva, e a página só busca a Mesa quando ela muda. */
+  const onChange = () => {
+    versao += 1;
+    (deps.onChange ?? (() => {}))();
+  };
   const estados = new Map();
   const plugins = new Map();
   const logins = new Map();
@@ -293,6 +300,10 @@ export function createMedicao(deps) {
       return { leitura, erro, medindo, naFila, semClone, passos: Object.values(passos).flat(), rascunhos: Object.values(rascunhos).flat() };
     },
     logins: () => Object.fromEntries(logins),
+    /** O carimbo do snapshot: a versão e os rascunhos prontos de todas as raias (o selo do menu). */
+    resumo() {
+      return { versao, suaVez: suaVez(raias().map((r) => ({ ...this.estado(r.id), id: r.id }))) };
+    },
     /** O jp do Mac: { versao, serve }, null se não está lá, undefined se ainda não foi procurado. */
     plugin() {
       const visto = plugins.get('mac');
