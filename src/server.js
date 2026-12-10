@@ -372,6 +372,8 @@ const actions = createActionRoutes({
   banco,
   cadastro: () => cadastroEmMemoria,
   maquinas: () => maquinasEscolha.map((m) => m.id),
+  // As rotas do cadastro sobem depois; a função só é chamada num pedido, com elas já montadas.
+  pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho),
   features: {
     get: () => features,
     set(next) {

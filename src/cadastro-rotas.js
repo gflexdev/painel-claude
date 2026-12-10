@@ -77,14 +77,17 @@ export function createCadastroRoutes({ banco, cadastro, run, maquinas, lerLocal 
     });
   }
 
+  /** { existe, repositorio, repositorios } da pasta (já validada) na máquina; lança se a VPS não respondeu. */
+  const lerPasta = async (maquina, caminho) => (maquina.tipo === 'mac'
+    ? lerLocal.pasta(caminho)
+    : pastaDaSaida(await run(maquina, scriptDaPasta(caminho, aspas), { timeout: TEMPO_LIMITE_MS })));
+
   async function repositorios(res, maquina, url) {
     const bruto = url.searchParams.get('caminho') ?? '';
     if (!caminhoValido(bruto)) return erro(res, 400, 'caminho inválido (absoluto, sem .. e sem caracteres especiais)');
     const caminho = normalizar(bruto);
     try {
-      const data = maquina.tipo === 'mac'
-        ? await lerLocal.pasta(caminho)
-        : pastaDaSaida(await run(maquina, scriptDaPasta(caminho, aspas), { timeout: TEMPO_LIMITE_MS }));
+      const data = await lerPasta(maquina, caminho);
       return sendJson(res, 200, { success: true, data });
     } catch (error) {
       log(`pasta não lida na ${maquina.id}: ${error.message}`);
@@ -107,6 +110,15 @@ export function createCadastroRoutes({ banco, cadastro, run, maquinas, lerLocal 
       else if (!maquina) erro(res, 400, 'escolha uma máquina da lista');
       else await rota(res, maquina, url);
       return true;
+    },
+    /**
+     * A pasta cadastrada existe na máquina? Para a Nova demanda, que só abre na pasta que existe (o cadastro aceita a
+     * pasta antes do clone). Lança se a máquina não respondeu.
+     */
+    async pastaExiste(maquinaId, caminho) {
+      const maquina = maquinas().find((m) => m.id === maquinaId);
+      if (!maquina) throw new Error(`a máquina ${maquinaId} não está na lista`);
+      return (await lerPasta(maquina, caminho)).existe;
     },
   };
 }

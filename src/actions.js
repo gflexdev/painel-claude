@@ -58,11 +58,12 @@ const wantsWatch = (body) => body.vigiar === true;
 /**
  * @param {object} deps store, chat, panel, control, discovery, motor (src/motor.js), banco (src/banco.js),
  *   cadastro() (os projetos cadastrados, src/banco.js), maquinas() (os ids da escolha, src/escolha-maquina.js),
+ *   pastaExiste(maquina, caminho) (src/cadastro-rotas.js; lança se a máquina não respondeu),
  *   features ({ get, set }), vigia ({ watch, isWatched }), isLoopback(req), isHookCaller(req) (loopback e sem
  *   cabeçalho de navegador), hasToken(req, url, opts), logError(context, error) e log(line)
  */
 export function createActionRoutes(deps) {
-  const { store, chat, panel, control, discovery, motor, banco, cadastro, maquinas, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
+  const { store, chat, panel, control, discovery, motor, banco, cadastro, maquinas, pastaExiste, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
   const projetos = () => projetosDaEscolha(cadastro(), maquinas());
@@ -185,6 +186,19 @@ export function createActionRoutes(deps) {
       }
     } catch (error) {
       return sendJson(res, 400, { success: false, error: error.message });
+    }
+    // O cadastro aceita a pasta antes do clone: só abre na que existe, senão a demanda ficaria com a sessão morta.
+    // A filha não precisa: abre na pasta da sessão mãe, viva.
+    if (!parent) {
+      const onde = maquina === MAC_ID ? 'no Mac' : `na ${maquina}`;
+      let existe;
+      try {
+        existe = await pastaExiste(maquina, pedido.pasta);
+      } catch (error) {
+        log(`pasta da Nova demanda não conferida na ${maquina}: ${error.message}`);
+        return sendJson(res, 502, { success: false, error: `não consegui falar com a máquina para conferir a pasta ${onde}` });
+      }
+      if (!existe) return sendJson(res, 400, { success: false, error: `a pasta ${pedido.pasta} não existe ${onde}; clone antes ou escolha outra máquina` });
     }
     if (!motor.disponivel()) {
       return sendJson(res, 502, { success: false, error: 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione' });

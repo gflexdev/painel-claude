@@ -48,8 +48,26 @@ async function montar({ launch = true, run: runFalso, lerLocal } = {}) {
     return { status: resposta.status, body: await resposta.json() };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
-  return { pedir, close, scripts, linhas, avancar: (ms) => { relogio += ms; } };
+  return { pedir, close, scripts, linhas, avancar: (ms) => { relogio += ms; }, pastaExiste: routes.pastaExiste };
 }
+
+test('pastaExiste (a Nova demanda): pelo fs no Mac, pelo ssh na VPS; lança sem resposta ou fora da lista', async () => {
+  const app = await montar();
+  try {
+    assert.equal(await app.pastaExiste('vps-dev', '/home/dev/projects/intranet'), true);
+    assert.deepEqual(app.scripts.map(([maquina]) => maquina), ['vps-dev']);
+    assert.equal(await app.pastaExiste('mac', '/u/dev/ainda-nao-clonada'), false);
+    await assert.rejects(app.pastaExiste('vps-qa', '/x'), /não está na lista/);
+  } finally {
+    await app.close();
+  }
+  const muda = await montar({ run: async () => { throw new Error('Connection timed out'); } });
+  try {
+    await assert.rejects(muda.pastaExiste('vps-dev', '/home/dev/projects/loja'), /timed out/);
+  } finally {
+    await muda.close();
+  }
+});
 
 test('as rotas do cadastro: token, Ajuste Abrir sessões e máquina da lista', async () => {
   const desligado = await montar({ launch: false });

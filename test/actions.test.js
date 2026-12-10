@@ -21,7 +21,7 @@ const CADASTRO = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -92,6 +92,10 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     banco: semBanco ? null : banco,
     cadastro: () => cadastro,
     maquinas: () => ['mac', 'vps-dev'],
+    pastaExiste: async (maquina, caminho) => {
+      if (maquinaMuda) throw new Error('ssh: tempo esgotado');
+      return !pastasAusentes.includes(caminho);
+    },
     features: { get: () => current, set: (next) => { current = normalizeFeatures(next); chat.setEnabled(current.chat); return current; } },
     isLoopback: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers),
     isHookCaller: (req) => isLocalHook(req.socket.remoteAddress ?? '', req.headers) && !fromBrowser(req.headers),
@@ -121,6 +125,27 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
   };
   return { post, get, close, calls, ended, demandas, errors, panel, chat, vigia, base, features: () => current };
 }
+
+test('Nova demanda: só abre na pasta que existe na máquina; a filha não confere', async () => {
+  const ausente = await setup({ features: { launch: true }, pastasAusentes: [NA_VPS] });
+  try {
+    const naVps = await ausente.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' });
+    assert.deepEqual([naVps.status, naVps.body.error], [400, `a pasta ${NA_VPS} não existe na vps-dev; clone antes ou escolha outra máquina`]);
+    assert.equal(ausente.demandas.length, 0, 'nada é criado');
+    assert.equal((await ausente.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' })).status, 200);
+  } finally {
+    await ausente.close();
+  }
+  const muda = await setup({ features: { launch: true }, maquinaMuda: true });
+  try {
+    const semResposta = await muda.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
+    assert.deepEqual([semResposta.status, semResposta.body.error], [502, 'não consegui falar com a máquina para conferir a pasta no Mac']);
+    assert.equal(muda.demandas.length, 0);
+    assert.equal((await muda.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'x' })).status, 200, 'a filha não pergunta à máquina');
+  } finally {
+    await muda.close();
+  }
+});
 
 test('Ajustes: só muda do próprio Mac e com token; pelo proxy (celular) é recusado', async () => {
   const app = await setup();
