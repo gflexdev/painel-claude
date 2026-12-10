@@ -13,7 +13,7 @@ namespace {
 constexpr uint8_t kDelay = 0xFF;  // marcador de pausa na tabela de init
 
 esp_lcd_panel_handle_t gPanel = nullptr;
-SemaphoreHandle_t gVsync = nullptr;
+SemaphoreHandle_t gFbTrocado = nullptr;
 
 // Sequência de init do ST7701 desta placa: o preset 1 do ESPHome (init_sequences.py, ST7701S_1_INIT)
 // mais o ajuste da página da Guition 4848S040 (CMD2 BK0 + 0xCD = 0x00, desliga o flag MDT).
@@ -133,19 +133,22 @@ esp_lcd_panel_handle_t createPanel() {
   return panel;
 }
 
-bool IRAM_ATTR onVsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void*) {
+// Com bounce buffer, a troca de framebuffer não é no vsync: é quando a cópia para o bounce buffer chega ao fim
+// do quadro (umas 20 linhas antes do vsync) e passa a ler o framebuffer novo. Esperar o vsync deixava o LVGL
+// desenhar no framebuffer que o quadro seguinte ainda ia mostrar (rasgo/pisca de vez em quando).
+bool IRAM_ATTR onFbTrocado(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void*) {
   BaseType_t woken = pdFALSE;
-  xSemaphoreGiveFromISR(gVsync, &woken);
+  xSemaphoreGiveFromISR(gFbTrocado, &woken);
   return woken == pdTRUE;
 }
 
 void flush(lv_display_t* display, const lv_area_t*, uint8_t* pixels) {
-  // Modo DIRECT: pixels é um dos framebuffers do painel. Só no fim do quadro passamos ele ao driver,
-  // que troca o ponteiro no próximo vsync; esperamos o vsync para o LVGL não desenhar no que está na tela.
+  // Modo DIRECT: pixels é um dos framebuffers do painel. Só no fim do quadro passamos ele ao driver e
+  // esperamos o driver passar a ler dele, para o LVGL não desenhar no que ainda vai para a tela.
   if (lv_display_flush_is_last(display)) {
-    xSemaphoreTake(gVsync, 0);
     esp_lcd_panel_draw_bitmap(gPanel, 0, 0, kWidth, kHeight, pixels);
-    xSemaphoreTake(gVsync, portMAX_DELAY);
+    xSemaphoreTake(gFbTrocado, 0);  // descarta uma troca anterior a este draw_bitmap (no pior caso espera 1 quadro a mais)
+    xSemaphoreTake(gFbTrocado, portMAX_DELAY);
   }
   lv_display_flush_ready(display);
 }
@@ -155,9 +158,9 @@ void flush(lv_display_t* display, const lv_area_t*, uint8_t* pixels) {
 lv_display_t* startDisplay() {
   initController();
   gPanel = createPanel();
-  gVsync = xSemaphoreCreateBinary();
+  gFbTrocado = xSemaphoreCreateBinary();
   esp_lcd_rgb_panel_event_callbacks_t cbs = {};
-  cbs.on_vsync = onVsync;
+  cbs.on_frame_buf_complete = onFbTrocado;
   ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(gPanel, &cbs, nullptr));
 
   void* fb1 = nullptr;
