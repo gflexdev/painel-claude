@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa, mais estados: medição, plugin, clone, vaga e passo de fora</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+@keyframes sono{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+@keyframes mede{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.arc{position:absolute;inset:-4px;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.sono{animation:sono 3s ease-in-out infinite}
+.trilho{position:relative;flex:none;width:100%;height:4px;border-radius:2px;overflow:hidden;background:rgba(127,178,255,.16)}
+.trilho::after{content:'';position:absolute;top:0;left:0;width:40%;height:100%;border-radius:2px;background:linear-gradient(90deg,transparent,#7FB2FF,transparent);animation:mede 1.6s ease-in-out infinite}
+.cx{position:relative;transition:transform .15s ease,border-color .15s ease}
+.cx:hover{transform:translateY(-2px);border-color:rgba(233,230,255,.32)!important}
+.bt{position:relative;z-index:1;height:34px;padding:0 12px;border-radius:11px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bt:hover{background:rgba(233,230,255,.14)}
+.bt.leve{background:transparent;color:#C8C6E4;font-weight:500}
+.bt:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width:1440px;height:1320px;box-sizing:border-box;padding:48px 56px;display:flex;flex-direction:column;gap:22px;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F);font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust5" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg>
+  <h1 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:28px;color:#F4F2FF">Mesa, mais estados</h1>
+
+  <span style="font-size:14px;font-weight:600;color:#8E8FB0">Estados de uma raia (continuação)</span>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <sc-for list="{{raias}}" as="r" hint-placeholder-count="3">
+      <section aria-label="{{r.nome}}, {{r.caso}}" style="display:grid;grid-template-columns:230px repeat(4,minmax(0,1fr)) 330px;gap:10px;align-items:center;padding:14px 16px;border-radius:22px;background:linear-gradient(165deg,rgba(233,230,255,.06),rgba(233,230,255,.015));border:1px solid {{r.borda}}">
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+          <span style="font-size:12px;font-weight:600;letter-spacing:.02em;color:{{r.casoCor}}">{{r.caso}}</span>
+          <h2 style="margin:0;font-size:17px;font-weight:600;color:#F4F2FF">{{r.nome}}</h2>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9C9BBC">{{r.repo}}</span>
+        </div>
+        <sc-for list="{{r.caixas}}" as="c" hint-placeholder-count="4">
+          <div style="height:74px;box-sizing:border-box;padding:10px 12px;border-radius:16px;display:flex;flex-direction:column;justify-content:space-between;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.1);opacity:{{r.op}}">
+            <span style="font-size:12px;color:#9C9BBC">{{c.nome}}</span>
+            <span style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:24px;line-height:1;color:{{r.numCor}}">{{c.n}}</span>
+          </div>
+        </sc-for>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;border-radius:16px;background:{{r.avisoBg}};border:1px solid {{r.avisoBorda}}">
+          <sc-if value="{{r.medindo}}" hint-placeholder-val="{{ false }}"><span class="trilho" aria-hidden="true"></span></sc-if>
+          <span style="flex:1 1 180px;min-width:0;font-size:13px;line-height:1.35;color:{{r.avisoCor}}">{{r.aviso}}</span>
+          <sc-if value="{{r.botao}}" hint-placeholder-val="{{ false }}"><button type="button" class="bt" style="margin-left:auto">{{r.botao}}</button></sc-if>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+
+  <span style="font-size:14px;font-weight:600;color:#8E8FB0;margin-top:6px">A Mesa sem o plugin</span>
+  <div style="display:grid;grid-template-columns:230px minmax(0,1fr);gap:10px;align-items:center;padding:22px 16px;border-radius:22px;background:linear-gradient(165deg,rgba(233,230,255,.05),rgba(233,230,255,.012));border:1px dashed rgba(233,230,255,.2)">
+    <div style="display:grid;place-items:center">
+      <svg class="sono" viewBox="-1 -1 24 18" width="64" height="47" aria-hidden="true" style="overflow:visible"><path fill="#8E8FB0" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 6h2v1H6zM14 6h2v1h-2z"></path><path fill="url(#cbDust5)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2z"></path></svg>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;min-width:0">
+      <div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:6px">
+        <strong style="font-size:17px;color:#F4F2FF">O plugin jp não está neste Mac</strong>
+        <span style="font-size:14px;line-height:1.45;color:#C8C6E4">A Mesa lê a Fila pelos scripts do jp, da versão 0.49 em diante. Instale ou atualize o plugin no Claude Code e procure de novo. As raias voltam com a última leitura de cada repositório.</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9C9BBC">procurado em ~/.claude/plugins/installed_plugins.json</span>
+      </div>
+      <button type="button" class="bt" style="margin-left:auto">↻ procurar de novo</button>
+    </div>
+  </div>
+
+  <span style="font-size:14px;font-weight:600;color:#8E8FB0;margin-top:6px">Dentro da caixa: esperando vaga e passo rodando fora da Mesa</span>
+  <section aria-label="BETA, caixas" style="display:grid;grid-template-columns:230px minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,1fr);align-items:stretch;gap:0;padding:14px 16px;border-radius:22px;background:linear-gradient(165deg,rgba(233,230,255,.06),rgba(233,230,255,.015));border:1px solid rgba(233,230,255,.14)">
+    <div style="display:flex;flex-direction:column;justify-content:center;gap:4px;padding-right:10px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="width:12px;height:12px;border-radius:4px;background:#F0844C"></span><h2 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:600;font-size:17px;color:#F4F2FF">BETA</h2></div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9C9BBC">jaguar-beta</span>
+    </div>
+    <sc-for list="{{itens}}" as="b" hint-placeholder-count="7">
+      <sc-if value="{{b.seta}}" hint-placeholder-val="{{ false }}">
+        <div aria-hidden="true" style="position:relative;display:grid;place-items:center">
+          <div style="width:30px;height:2px;border-radius:1px;background:linear-gradient(90deg,rgba(233,230,255,.08),rgba(233,230,255,.4))"></div>
+          <svg width="10" height="10" viewBox="0 0 10 10" style="position:absolute;right:5px" aria-hidden="true"><path d="M2 1l5 4-5 4" fill="none" stroke="rgba(233,230,255,.5)" stroke-width="1.6"></path></svg>
+        </div>
+      </sc-if>
+      <sc-if value="{{b.caixa}}" hint-placeholder-val="{{ true }}">
+        <div class="cx" style="min-width:0;min-height:164px;box-sizing:border-box;padding:14px 14px 12px;border-radius:20px;display:flex;flex-direction:column;gap:8px;background:{{b.bg}};border:1px solid {{b.borda}};opacity:{{b.op}}">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px">
+            <span style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:32px;line-height:1;color:{{b.cor}}">{{b.n}}</span>
+            <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px">
+              <sc-for list="{{b.selos}}" as="s" hint-placeholder-count="1"><span style="height:22px;padding:0 8px;border-radius:999px;display:flex;align-items:center;font-size:12px;font-weight:600;white-space:nowrap;background:{{s.bg}};color:{{s.fg}}">{{s.t}}</span></sc-for>
+            </div>
+          </div>
+          <span style="font-size:13px;line-height:1.35;color:#C8C6E4">{{b.linha}}</span>
+          <div style="margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0">
+            <div style="display:flex;align-items:center;min-width:0;min-height:30px">
+              <sc-for list="{{b.sessoes}}" as="s" hint-placeholder-count="1">
+                <span title="{{s.t}}" style="position:relative;flex:none;width:30px;height:30px;margin-right:-4px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(20,22,48,.9) 62%);border:1.5px {{s.traco}} {{s.modo}}">
+                  <span class="{{s.ringClass}}" style="background:{{s.ring}}"></span>
+                  <svg viewBox="-1 -1 24 18" width="16" height="12" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px {{s.body}})"><path fill="{{s.body}}" fill-opacity=".55" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust5)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg>
+                </span>
+              </sc-for>
+              <span style="margin-left:10px;min-width:0;font-size:12px;color:#9C9BBC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{b.quem}}</span>
+            </div>
+            <sc-if value="{{b.acao}}" hint-placeholder-val="{{ false }}"><button type="button" class="bt" style="justify-content:center;width:100%;box-sizing:border-box">{{b.acao}}</button></sc-if>
+            <sc-if value="{{b.semAcao}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="display:block;height:34px"></span></sc-if>
+          </div>
+        </div>
+      </sc-if>
+    </sc-for>
+  </section>
+  <div style="display:flex;flex-wrap:wrap;gap:18px;padding:0 18px;font-size:12px;color:#9C9BBC">
+    <span>⧗ esperando vaga: ação pedida, sem máquina livre; abre sozinha quando uma sessão terminar</span>
+    <span>Clawd de borda tracejada: Sessão de passo de fora da Mesa (outra pessoa, o app ou o terminal)</span>
+    <span>uma Train viva trava Staging e Production do repositório</span>
+  </div>
+
+  <span style="font-size:14px;font-weight:600;color:#8E8FB0;margin-top:6px">Na gaveta de Revisar</span>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+    <sc-for list="{{linhas}}" as="l" hint-placeholder-count="2">
+      <div style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;background:{{l.bg}};border:1px solid {{l.borda}}">
+        <div style="display:flex;align-items:baseline;gap:10px">
+          <a href="#" style="font-weight:700;font-size:14px;color:#9FC2FF;text-decoration:none;flex:none">#{{l.pr}}</a>
+          <span style="flex:1;min-width:0;font-size:14px;color:#EDEBFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.titulo}}</span>
+          <span style="flex:none;font-size:12px;color:#9C9BBC">{{l.idade}}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:#9C9BBC"><span>{{l.sub}}</span></div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:34px">
+          <span style="position:relative;flex:none;width:28px;height:28px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(20,22,48,.9) 62%);border:1.5px {{l.traco}} {{l.modo}}">
+            <svg viewBox="-1 -1 24 18" width="15" height="11" aria-hidden="true" style="overflow:visible"><path fill="{{l.body}}" fill-opacity=".6" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust5)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg>
+          </span>
+          <span style="flex:1 1 160px;min-width:0;font-size:13px;color:{{l.statusCor}}">{{l.status}}</span>
+          <sc-for list="{{l.botoes}}" as="b" hint-placeholder-count="1"><button type="button" class="bt {{b.cls}}">{{b.t}}</button></sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"corRevisao":{"editor":"color","default":"#C3E88D","options":["#C3E88D","#8FE3FF","#F7A8D8"],"section":"Modos"},"corPublicacao":{"editor":"color","default":"#FFB38A","options":["#FFB38A","#A7B4FF","#F2E58C"],"section":"Modos"},"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const corRevisao = this.props.corRevisao ?? '#C3E88D';
+    const corPublicacao = this.props.corPublicacao ?? '#FFB38A';
+    const cx4 = (a, b, c, d) => [{ nome: 'Revisar', n: a }, { nome: 'Staging', n: b }, { nome: 'Validação', n: c }, { nome: 'Production', n: d }];
+    const neutro = { avisoBg: 'rgba(233,230,255,.04)', avisoBorda: 'rgba(233,230,255,.1)', avisoCor: '#C8C6E4', numCor: '#F4F2FF', op: 1, medindo: false, botao: '' };
+    const raias = [
+      { ...neutro, caso: 'MEDINDO', casoCor: '#9FC2FF', nome: 'BETA', repo: 'jaguar-beta', borda: 'rgba(127,178,255,.3)', caixas: cx4(14, 13, 6, 2), op: .6, numCor: '#B9B7D6', medindo: true, avisoBg: 'rgba(127,178,255,.07)', avisoBorda: 'rgba(127,178,255,.3)', avisoCor: '#BFD6FF', aviso: 'Medindo a Fila, 24 s. Os números são da leitura de há 22 min; os ▶ seguem valendo.' },
+      { ...neutro, caso: 'FORMATO NOVO DO PLUGIN', casoCor: '#E9A0FF', nome: 'FRONTEND', repo: 'jaguar-plus-frontend', borda: 'rgba(224,112,255,.3)', caixas: cx4(0, 4, 3, 0), op: .55, numCor: '#B9B7D6', avisoBg: 'rgba(224,112,255,.07)', avisoBorda: 'rgba(224,112,255,.3)', avisoCor: '#E9A0FF', aviso: 'O jp 0.50.0 mudou a Fila e a Mesa não entendeu a resposta. Ficam os números da última leitura boa (0.49.2, há 1 h), sem ▶.', botao: '↻ medir de novo' },
+      { ...neutro, caso: 'SEM O CLONE NA VPS', casoCor: '#FFC24D', nome: 'HER · BETA', repo: 'hering-jaguar-beta', borda: 'rgba(255,194,77,.35)', caixas: cx4(3, 1, 0, 0), avisoBg: 'rgba(255,194,77,.08)', avisoBorda: 'rgba(255,194,77,.35)', avisoCor: '#FFD27A', aviso: 'A vps-dev não tem o clone em ~/projects/hering-jaguar-beta. Até lá, as ações vão para o Mac.', botao: 'Cadastrar a pasta' },
+    ];
+    const SIT = {
+      wait: { ringClass: 'arc halo', ring: '#FF6B7A', body: '#FF6B7A' },
+      run: { ringClass: 'arc spin', ring: 'conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)', body: '#FFC24D' },
+      fora: { ringClass: '', ring: 'none', body: '#B9B7D6' },
+    };
+    const ses = (sit, modo, t) => ({ ...SIT[sit], modo: modo === 'r' ? corRevisao : modo === 'p' ? corPublicacao : 'rgba(233,230,255,.55)', traco: sit === 'fora' ? 'dashed' : 'solid', t });
+    const CX = {
+      run: { bg: 'rgba(255,194,77,.06)', borda: 'rgba(255,194,77,.32)', cor: '#FFC24D', op: 1 },
+      livre: { bg: 'rgba(233,230,255,.05)', borda: 'rgba(233,230,255,.12)', cor: '#F4F2FF', op: 1 },
+      autor: { bg: 'rgba(233,230,255,.025)', borda: 'rgba(233,230,255,.07)', cor: '#B9B7D6', op: .78 },
+    };
+    const vaga = (n) => ({ t: '⧗ ' + n + ' esperando vaga', bg: 'rgba(127,178,255,.16)', fg: '#BFD6FF' });
+    const espera = (n) => ({ t: '‖ ' + n, bg: 'rgba(233,230,255,.1)', fg: '#D6D4EE' });
+    const cx = (k, o) => ({ caixa: true, seta: false, ...CX[k], selos: [], sessoes: [], quem: '', acao: '', ...o, semAcao: !(o && o.acao) });
+    const seta = () => ({ seta: true, caixa: false });
+    const itens = [
+      cx('run', { n: 13, linha: '8 em review nas duas máquinas, cheias (Mac 4 de 4, VPS 4 de 4)', selos: [vaga(5)], sessoes: [ses('run', 'r', 'Review #1175 · VPS'), ses('run', 'r', 'Review #1174 · VPS'), ses('run', 'r', 'Review #1173 · Mac'), ses('run', 'r', 'Review #1172 · Mac')], quem: '+4 · Mac, VPS' }),
+      seta(),
+      cx('livre', { n: 9, linha: 'Train de Staging de @batistaonebeat no Mac dele, desde 10:40', selos: [espera(2)], sessoes: [ses('fora', '', 'Train Staging · @batistaonebeat · fora da Mesa')], quem: 'fora da Mesa · @batistaonebeat' }),
+      seta(),
+      cx('autor', { n: 6, linha: 'com os autores · a mais antiga há 2d' }),
+      seta(),
+      cx('livre', { n: 2, linha: 'validadas em Staging · o ▶ volta quando a Train de Staging acabar', selos: [espera(1)] }),
+    ];
+    const linhas = [
+      { pr: 1168, titulo: 'fix(range): mínimo por loja arredonda para cima', idade: 'há 3h', sub: 'review em #1168 · @carolonebeat · 1ª rodada', bg: 'rgba(127,178,255,.05)', borda: 'rgba(127,178,255,.25)', traco: 'dashed', modo: 'rgba(127,178,255,.6)', body: '#7FB2FF', statusCor: '#BFD6FF', status: '⧗ esperando vaga, 2ª da fila · abre na primeira máquina que liberar', botoes: [{ t: 'Cancelar', cls: 'leve' }] },
+      { pr: 1177, titulo: 'feat(npi): sugestão de grade para lançamento', idade: 'há 50 min', sub: 'review em #1177 · @lucasonebeat · 2ª rodada', bg: 'rgba(233,230,255,.04)', borda: 'rgba(233,230,255,.12)', traco: 'dashed', modo: 'rgba(233,230,255,.55)', body: '#B9B7D6', statusCor: '#C8C6E4', status: 'em review por você, no app do Mac · fora da Mesa', botoes: [{ t: 'Ligar a uma Demanda', cls: '' }] },
+    ];
+    return { raias, itens, linhas };
+  }
+}
+</script>
+</body>
+</html>

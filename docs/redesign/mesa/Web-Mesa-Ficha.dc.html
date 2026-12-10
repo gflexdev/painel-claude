@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa, ficha da Change #1170</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,194,77,.6)}100%{box-shadow:0 0 0 12px rgba(255,194,77,0)}}
+@keyframes corre{from{background-position:0 0}to{background-position:24px 0}}
+.halo{animation:halo 1.6s ease-out infinite}
+.listra{background-image:repeating-linear-gradient(135deg,rgba(255,210,122,.55) 0 6px,rgba(255,210,122,.2) 6px 12px);background-size:24px 100%;animation:corre 1.2s linear infinite}
+.bt{height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none}
+.bt:hover{background:rgba(233,230,255,.14);color:#F4F2FF}
+.bt:focus-visible,.x:focus-visible,.ev:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent;color:#C8C6E4;font-weight:500}
+.card{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:20px;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.1)}
+.rot{font-size:13px;font-weight:600;color:#8E8FB0}
+.ponto{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid #10132B}
+.ponto:hover{transform:scale(1.35)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="position:relative;width:100%;min-height:1560px;background:#080917;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <div aria-hidden="true" style="position:relative;z-index:0"><dc-import name="Web-Mesa" hint-size="100%,900px"></dc-import></div>
+  <div aria-hidden="true" style="position:absolute;z-index:5;inset:0;background:rgba(8,9,23,.62)"></div>
+
+  <article aria-label="Ficha da Change #1170" style="position:absolute;z-index:6;top:20px;right:20px;width:min(1000px,calc(100% - 40px));box-sizing:border-box;display:flex;flex-direction:column;gap:18px;padding:24px;border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.97),rgba(14,16,36,.99));border:1px solid rgba(233,230,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 30px 80px rgba(0,0,0,.55)">
+
+    <div style="display:flex;align-items:center;gap:10px">
+      <a href="Web-Mesa-Staging.dc.html" style="font-size:13px;color:#C8C6E4;text-decoration:none">← Staging · BETA</a>
+      <span style="flex:1"></span>
+      <a class="bt leve" href="#">GitHub ↗</a>
+      <a class="bt leve" href="#">Abrir no Dev-flow ↗</a>
+      <a class="x" href="Web-Mesa.dc.html" aria-label="Fechar" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#C8C6E4;border:1px solid rgba(233,230,255,.14)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+    </div>
+
+    <header style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+        <h2 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:600;font-size:30px;color:#F4F2FF">#1170</h2>
+        <span style="font-size:19px;font-weight:600;color:#F4F2FF">feat(npi-range-expansion): tela NPI &amp; Range Expansion, fase 1</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:#C8C6E4">
+        <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:#F0844C"></span>BETA</span>
+        <span style="color:#6E6F92">·</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#B9B7D6">feat/npi-range-expansion-f1</span>
+        <span style="color:#6E6F92">·</span>
+        <span>de @batistaonebeat</span>
+        <span style="color:#6E6F92">·</span>
+        <span>Par: <a href="#">Staging #1171</a> e <a href="#">Production #1170</a></span>
+        <span style="color:#6E6F92">·</span>
+        <span>toca web · sem migração</span>
+      </div>
+    </header>
+
+    <section aria-label="Situação" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:18px 20px;border-radius:22px;background:linear-gradient(160deg,rgba(255,194,77,.13),rgba(255,194,77,.03));border:1px solid rgba(255,194,77,.4)">
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="height:24px;padding:0 9px;border-radius:8px;display:grid;place-items:center;font:600 12px 'JetBrains Mono',monospace;background:rgba(233,230,255,.12);color:#EDEBFA">5</span>
+          <strong style="font-size:18px;color:#F4F2FF">Aprovada, esperando o merge em Staging</strong>
+          <span style="font-size:14px;font-weight:600;color:#FF8A96">a Vez é sua</span>
+        </div>
+        <p style="margin:0;font-size:15px;line-height:1.5;color:#E3E1F7">Aprovada há 2 dias úteis. Não sobe para Staging porque depende do <a href="#">jaguar-plus#3649</a> (os endpoints do NPI), que ainda está em Draft com @igormeloonebeat. Quando ele chegar a Staging, a Train pode subir esta.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <sc-for list="{{selos}}" as="s" hint-placeholder-count="4"><span style="height:26px;padding:0 10px;border-radius:999px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:{{s.bg}};color:{{s.fg}};border:1px solid {{s.borda}}"><span style="width:8px;height:8px;border-radius:50%;background:{{s.ponto}}"></span>{{s.t}}</span></sc-for>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
+        <button type="button" class="bt cheio">▶ conferir a Espera</button>
+        <button type="button" class="bt">publicar assim mesmo</button>
+      </div>
+    </section>
+
+    <section aria-label="Track" class="card">
+      <span class="rot">Track · o caminho da Change no fluxo</span>
+      <ol style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0">
+        <sc-for list="{{passos}}" as="p" hint-placeholder-count="8">
+          <li style="position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:0 4px">
+            <span aria-hidden="true" style="position:absolute;z-index:0;top:14.5px;left:calc(-50% + 16px);width:calc(100% - 32px);height:3px;border-radius:2px;background:{{p.linha}}"></span>
+            <span class="{{p.cls}}" style="position:relative;z-index:1;flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;background:{{p.bg}};color:{{p.fg}};border:2px solid {{p.borda}};box-sizing:border-box">{{p.marca}}<sc-if value="{{p.pausa}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 12 12" aria-label="em Espera"><rect x="2" y="1.5" width="2.6" height="9" rx="1" fill="#FFC24D"></rect><rect x="7.4" y="1.5" width="2.6" height="9" rx="1" fill="#FFC24D"></rect></svg></sc-if></span>
+            <span style="font-size:12px;line-height:1.3;font-weight:600;color:{{p.cor}}">{{p.nome}}</span>
+            <span style="font-size:11px;color:#9C9BBC">{{p.nota}}</span>
+          </li>
+        </sc-for>
+      </ol>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-top:6px">
+        <sc-for list="{{agora}}" as="a" hint-placeholder-count="4">
+          <div style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;background:rgba(8,9,23,.35);border:1px solid rgba(233,230,255,.08)">
+            <span style="font-size:11px;font-weight:600;letter-spacing:.04em;color:{{a.cor}}">{{a.rot}}</span>
+            <span style="font-size:13px;line-height:1.4;color:#E3E1F7">{{a.t}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start">
+      <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+        <section aria-label="Tempo" class="card">
+          <div style="display:flex;align-items:baseline;gap:10px"><span class="rot" style="flex:1">Tempo no passo atual</span><span style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:20px;color:#FFC24D">2</span><span style="font-size:13px;color:#C8C6E4">de 1 dia útil de prazo</span></div>
+          <div style="position:relative;height:14px;border-radius:7px;background:rgba(233,230,255,.08)">
+            <div class="listra" style="position:absolute;left:0;top:0;bottom:0;width:40%;border-radius:7px"></div>
+            <div aria-hidden="true" style="position:absolute;left:20%;top:-5px;bottom:-5px;width:2px;background:#EDEBFA"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#9C9BBC"><span>08/12, aprovada</span><span style="margin-left:12%">prazo</span><span>5 dias úteis</span></div>
+          <p style="margin:0;font-size:12px;line-height:1.4;color:#B9B7D6">Listrada porque está em Espera: a idade desta conta para quem segura (jaguar-plus#3649), não para a Mesa.</p>
+
+          <span class="rot" style="margin-top:6px">Onde foram os 5 dias úteis desde a abertura</span>
+          <div style="display:flex;height:26px;border-radius:8px;overflow:hidden">
+            <sc-for list="{{fatias}}" as="f" hint-placeholder-count="3"><span title="{{f.t}}" style="width:{{f.w}};background:{{f.c}};display:flex;align-items:center;padding:0 8px;box-sizing:border-box;font-size:11px;font-weight:600;color:#14132B;white-space:nowrap;overflow:hidden">{{f.curto}}</span></sc-for>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px">
+            <sc-for list="{{fatias}}" as="f" hint-placeholder-count="3"><span style="display:flex;align-items:center;gap:6px;font-size:12px;color:#C8C6E4"><span style="width:10px;height:10px;border-radius:3px;background:{{f.c}}"></span>{{f.t}}</span></sc-for>
+          </div>
+        </section>
+
+        <section aria-label="Linha do tempo" class="card">
+          <span class="rot">Linha do tempo · 2 rodadas de review</span>
+          <div style="display:grid;grid-template-columns:86px minmax(0,1fr);row-gap:6px;align-items:center">
+            <sc-for list="{{raiasTempo}}" as="r" hint-placeholder-count="3">
+              <span style="font-size:12px;color:#B9B7D6">{{r.nome}}</span>
+              <div style="position:relative;height:26px;border-radius:8px;background:rgba(233,230,255,.04)">
+                <sc-for list="{{r.pontos}}" as="e" hint-placeholder-count="3"><span class="ponto" title="{{e.t}}" style="left:{{e.x}};background:{{e.c}}"></span></sc-for>
+              </div>
+            </sc-for>
+            <span></span>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#8E8FB0"><sc-for list="{{dias}}" as="d" hint-placeholder-count="6"><span>{{d}}</span></sc-for></div>
+          </div>
+          <ol style="list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column">
+            <sc-for list="{{historico}}" as="h" hint-placeholder-count="5">
+              <li style="display:grid;grid-template-columns:14px 74px minmax(0,1fr);gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid rgba(233,230,255,.06)">
+                <span style="width:10px;height:10px;border-radius:50%;background:{{h.c}}"></span>
+                <span style="font-size:12px;color:#9C9BBC">{{h.quando}}</span>
+                <span style="font-size:13px;line-height:1.4;color:#E3E1F7">{{h.t}} <span style="color:#9C9BBC">· {{h.quem}}</span></span>
+              </li>
+            </sc-for>
+          </ol>
+        </section>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+        <section aria-label="Espera" class="card" style="border-color:rgba(255,194,77,.3)">
+          <span class="rot" style="color:#FFD27A">‖ Em Espera de uma dependência de Release</span>
+          <div style="display:flex;align-items:stretch;gap:0">
+            <div style="flex:1;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;background:rgba(233,230,255,.06);border:1px solid rgba(233,230,255,.14)">
+              <span style="font-size:11px;color:#9C9BBC">esta · BETA</span>
+              <strong style="font-size:15px;color:#F4F2FF">#1170</strong>
+              <span style="font-size:12px;color:#FFD27A">aprovada, parada</span>
+            </div>
+            <div aria-hidden="true" style="flex:none;width:58px;display:grid;place-items:center;position:relative">
+              <span style="position:absolute;left:6px;right:6px;top:50%;height:2px;background:repeating-linear-gradient(90deg,#FFD27A 0 5px,transparent 5px 9px)"></span>
+              <span style="position:relative;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:600;background:#1B1F4A;color:#FFD27A">espera</span>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;background:rgba(255,194,77,.08);border:1px dashed rgba(255,194,77,.5)">
+              <span style="font-size:11px;color:#9C9BBC">jaguar-plus · BACKEND</span>
+              <a href="#" style="font-size:15px;font-weight:700;color:#9FC2FF;text-decoration:none">#3649 ↗</a>
+              <span style="font-size:12px;color:#FFD27A">Draft · @igormeloonebeat</span>
+            </div>
+          </div>
+          <p style="margin:0;font-size:13px;line-height:1.45;color:#C8C6E4">Linha 1, Staging: "endpoints do NPI no jaguar-plus", antes do merge do #1171. Declarada por @batistaonebeat em 08/12.</p>
+          <p style="margin:0;font-size:12px;line-height:1.45;color:#9C9BBC">Quem segura: o #3649 segura 2 Publicações (esta e a #1168).</p>
+        </section>
+
+        <section aria-label="Bundle" class="card">
+          <span class="rot">Bundle · sobem juntas</span>
+          <sc-for list="{{conjunto}}" as="m" hint-placeholder-count="2">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="width:10px;height:10px;border-radius:50%;background:{{m.c}}"></span>
+              <span style="flex:1;font-size:13px;color:#E3E1F7">{{m.repo}} <a href="#" style="font-weight:700;text-decoration:none">#{{m.pr}}</a> <span style="color:#9C9BBC">{{m.este}}</span></span>
+              <span style="font-size:12px;font-weight:600;color:{{m.c}}">{{m.sit}}</span>
+            </div>
+          </sc-for>
+        </section>
+
+        <section aria-label="Avisos" class="card">
+          <span class="rot">Avisos do Dev-flow</span>
+          <sc-for list="{{avisos}}" as="w" hint-placeholder-count="2">
+            <div style="display:flex;gap:10px;padding:10px 12px;border-radius:14px;background:{{w.bg}};border:1px solid {{w.borda}}">
+              <span style="flex:none;width:8px;border-radius:4px;background:{{w.c}}"></span>
+              <span style="display:flex;flex-direction:column;gap:3px"><strong style="font-size:13px;color:#F4F2FF">{{w.t}}</strong><span style="font-size:12px;line-height:1.45;color:#C8C6E4">{{w.d}}</span></span>
+            </div>
+          </sc-for>
+        </section>
+
+        <section aria-label="Sessões no painel" class="card">
+          <span class="rot">Demandas da Mesa sobre esta Change</span>
+          <sc-for list="{{sessoes}}" as="s" hint-placeholder-count="2">
+            <a href="#" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit">
+              <span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid #C3E88D;background:rgba(127,178,255,.12)"><svg viewBox="-1 -1 24 18" width="13" height="10" aria-hidden="true"><path fill="#7FB2FF" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span>
+              <span style="flex:1;font-size:13px;color:#E3E1F7">{{s.t}}</span>
+              <span style="font-size:12px;color:#9C9BBC">{{s.q}}</span>
+            </a>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+
+    <span style="font-size:12px;color:#8E8FB0">GitHub lido pelo Dev-flow até 10:02 · medido há 8 min no Mac · fonte: flow.sh --json --pr 1170</span>
+  </article>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const V = '#5BD6A0', A = '#FFC24D', E = '#FFD27A', CORAL = '#FF8A96', AZ = '#7FB2FF', LIL = '#B79CFF', CINZA = '#9C9BBC';
+    const feito = (nome, nota) => ({ nome, nota, marca: '✓', pausa: false, bg: 'linear-gradient(rgba(91,214,160,.2),rgba(91,214,160,.2)),#191C40', fg: V, borda: V, cor: '#D6D4EE', linha: V, cls: '' });
+    const fut = (nome, nota) => ({ nome, nota, marca: '', pausa: false, bg: '#191C40', fg: CINZA, borda: 'rgba(233,230,255,.18)', cor: '#8E8FB0', linha: 'rgba(233,230,255,.12)', cls: '' });
+    const passos = [
+      { ...feito('Implementar', '03/12'), linha: 'transparent' },
+      feito('Abrir o Par', '03/12'),
+      feito('Self-review', '03/12'),
+      feito('Review até a Aprovação', '2 rodadas · 08/12'),
+      { nome: 'Publicar em Staging', nota: 'parada · ‖ Espera', marca: '', pausa: true, bg: 'linear-gradient(rgba(255,194,77,.22),rgba(255,194,77,.22)),#191C40', fg: A, borda: A, cor: '#FFD27A', linha: V, cls: 'halo' },
+      fut('Validação em Staging', 'Vez do autor'),
+      fut('Publicar em Production', ''),
+      fut('Fechar o ciclo', 'sync'),
+    ];
+    const agora = [
+      { rot: 'ANTES', t: 'jaguar-plus#3649 em Staging (Pipeline verde lá)', cor: E },
+      { rot: 'AGORA', t: '▶ flow train staging --only 1171, na sua Vez', cor: A },
+      { rot: 'DESTRAVA', t: 'merge do #1171 com o Pipeline de HML verde', cor: V },
+      { rot: 'DEPOIS', t: 'Validação em Staging (autor), depois Publicar em Production', cor: CINZA },
+    ];
+    const selos = [
+      { t: '‖ em Espera', bg: 'rgba(255,194,77,.12)', fg: E, borda: 'rgba(255,194,77,.35)', ponto: E },
+      { t: '2 de 1 dia útil · passou do prazo', bg: 'rgba(255,194,77,.12)', fg: A, borda: 'rgba(255,194,77,.35)', ponto: A },
+      { t: '2 rodadas de review', bg: 'rgba(233,230,255,.06)', fg: '#D6D4EE', borda: 'rgba(233,230,255,.14)', ponto: AZ },
+      { t: 'aprovação de um head anterior', bg: 'rgba(224,112,255,.1)', fg: '#E9A0FF', borda: 'rgba(224,112,255,.3)', ponto: '#E070FF' },
+      { t: 'Bundle com jaguar-plus', bg: 'rgba(233,230,255,.06)', fg: '#D6D4EE', borda: 'rgba(233,230,255,.14)', ponto: LIL },
+    ];
+    const fatias = [
+      { curto: '0,3', t: 'Self-review: 0,3 dia', w: '6%', c: AZ },
+      { curto: 'Review · 3 dias, 2 rodadas', t: 'Review até a Aprovação: 3 dias, 2 rodadas', w: '58%', c: '#C3E88D' },
+      { curto: 'Publicar · 1,8', t: 'Publicar em Staging: 1,8 dia, até agora', w: '36%', c: A },
+    ];
+    // Dias úteis 03, 04, 05, 08, 09, 10/12: a posição é (dia + hora/24) / 6.
+    const DIAS = ['03/12', '04/12', '05/12', '08/12', '09/12', '10/12'];
+    const x = (d, h) => (((DIAS.indexOf(d) + h / 24) / 6) * 100).toFixed(1) + '%';
+    const ev = [
+      { d: '10/12', h: 10.0, quem: 'GitHub', c: CINZA, t: 'Dev-flow leu o GitHub', lado: 'github', lista: false },
+      { d: '09/12', h: 9.1, quem: '@batistaonebeat', c: '#E070FF', t: 'commit novo no #1170 (merge da main), depois da aprovação', lado: 'autor' },
+      { d: '08/12', h: 14.5, quem: '@batistaonebeat', c: LIL, t: 'declarou a dependência de Release: jaguar-plus#3649 em Staging', lado: 'autor' },
+      { d: '08/12', h: 14.3, quem: 'você', c: V, t: 'aprovou', lado: 'maint' },
+      { d: '08/12', h: 10.2, quem: '@batistaonebeat', c: AZ, t: 'self-review PRONTO, respondeu a rodada 2', lado: 'autor' },
+      { d: '05/12', h: 15.0, quem: 'você', c: A, t: 'review, rodada 2: 1 achado', lado: 'maint' },
+      { d: '05/12', h: 9.5, quem: '@batistaonebeat', c: AZ, t: 'self-review PRONTO, respondeu a rodada 1', lado: 'autor' },
+      { d: '04/12', h: 11.3, quem: 'você', c: A, t: 'review, rodada 1: 4 achados', lado: 'maint' },
+      { d: '03/12', h: 16.7, quem: '@batistaonebeat', c: AZ, t: 'self-review PRONTO', lado: 'autor' },
+      { d: '03/12', h: 10.0, quem: '@batistaonebeat', c: CINZA, t: 'abriu o #1170 (Production) e o #1171 (Staging)', lado: 'github' },
+    ];
+    const pontos = (lado) => ev.filter((e) => e.lado === lado).map((e) => ({ x: x(e.d, e.h), c: e.c, t: e.d + ' · ' + e.t }));
+    const raiasTempo = [{ nome: 'Autor', pontos: pontos('autor') }, { nome: 'Maintainer', pontos: pontos('maint') }, { nome: 'GitHub', pontos: pontos('github') }];
+    const historico = ev.filter((e) => e.lista !== false).map((e) => ({ quando: e.d + ' ' + String(Math.floor(e.h)).padStart(2, '0') + ':' + String(Math.round((e.h % 1) * 60)).padStart(2, '0'), t: e.t, quem: e.quem, c: e.c }));
+    return {
+      passos, agora, selos, fatias, raiasTempo, historico, dias: DIAS,
+      conjunto: [
+        { repo: 'jaguar-beta', pr: 1170, este: '(esta)', sit: 'aprovada', c: V },
+        { repo: 'jaguar-plus', pr: 3649, este: '', sit: 'em Draft', c: E },
+      ],
+      avisos: [
+        { t: 'Aprovação de um head anterior', d: 'Você aprovou no 4e1c9a2; o PR está no 9b07d31, 1 commit depois (merge da main). A aprovação vale; olhe o commit antes do merge.', c: '#E070FF', bg: 'rgba(224,112,255,.07)', borda: 'rgba(224,112,255,.25)' },
+        { t: 'Sem QA local no head atual', d: 'O último QA local foi no 4e1c9a2. A Validação em Staging vai pedir um QA do ambiente.', c: A, bg: 'rgba(255,194,77,.06)', borda: 'rgba(255,194,77,.22)' },
+      ],
+      sessoes: [
+        { t: 'Review do #1170, rodada 2 · Mac', q: '05/12 · terminou' },
+        { t: 'Review do #1170, rodada 1 · VPS', q: '04/12 · terminou' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

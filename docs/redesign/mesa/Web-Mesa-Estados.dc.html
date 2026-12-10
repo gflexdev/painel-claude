@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa, estados da raia, fim do passo e o Projeto</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes sono{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+@keyframes festa{0%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}
+.sono{animation:sono 3s ease-in-out infinite}
+.festa{animation:festa 1.2s cubic-bezier(.16,1,.3,1) infinite}
+.bt{height:34px;padding:0 12px;border-radius:11px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bt:hover{background:rgba(233,230,255,.14)}
+.bt:focus-visible,.sw:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.bt.leve{background:transparent;color:#C8C6E4;font-weight:500}
+.sw{appearance:none;-webkit-appearance:none;margin:0;flex:none;width:42px;height:24px;border-radius:12px;background:rgba(233,230,255,.16);position:relative;cursor:pointer}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#EDEBFA;transition:transform .15s ease}
+.sw:checked{background:#5BD6A0}
+.sw:checked::after{transform:translateX(18px);background:#0E1024}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width:1440px;height:1180px;box-sizing:border-box;padding:48px 56px;display:flex;flex-direction:column;gap:22px;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F);font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust4" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg>
+  <h1 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:28px;color:#F4F2FF">Estados da Mesa</h1>
+
+  <span style="font-size:14px;font-weight:600;color:#8E8FB0">Estados de uma raia</span>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <sc-for list="{{raias}}" as="r" hint-placeholder-count="4">
+      <section aria-label="{{r.nome}}, {{r.caso}}" style="display:grid;grid-template-columns:230px repeat(4,minmax(0,1fr)) 330px;gap:10px;align-items:center;padding:14px 16px;border-radius:22px;background:linear-gradient(165deg,rgba(233,230,255,.06),rgba(233,230,255,.015));border:1px solid {{r.borda}}">
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <span style="font-size:12px;font-weight:600;letter-spacing:.02em;color:{{r.casoCor}}">{{r.caso}}</span>
+          <h2 style="margin:0;font-size:17px;font-weight:600;color:#F4F2FF">{{r.nome}}</h2>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9C9BBC">{{r.repo}}</span>
+        </div>
+        <sc-for list="{{r.caixas}}" as="c" hint-placeholder-count="4">
+          <div style="height:74px;box-sizing:border-box;padding:10px 12px;border-radius:16px;display:flex;flex-direction:column;justify-content:space-between;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.1);opacity:{{r.op}}">
+            <span style="font-size:12px;color:#9C9BBC">{{c.nome}}</span>
+            <span style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:24px;line-height:1;color:{{r.numCor}}">{{c.n}}</span>
+          </div>
+        </sc-for>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;border-radius:16px;background:{{r.avisoBg}};border:1px solid {{r.avisoBorda}}">
+          <sc-if value="{{r.dorme}}" hint-placeholder-val="{{ false }}">
+            <svg class="sono" viewBox="-1 -1 24 18" width="30" height="22" aria-hidden="true" style="flex:none;overflow:visible"><path fill="#5BD6A0" fill-opacity=".55" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 6h2v1H6zM14 6h2v1h-2z"></path><path fill="url(#cbDust4)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2z"></path></svg>
+          </sc-if>
+          <span style="flex:1 1 180px;min-width:0;font-size:13px;line-height:1.35;color:{{r.avisoCor}}">{{r.aviso}}</span>
+          <sc-if value="{{r.botao}}" hint-placeholder-val="{{ false }}"><button type="button" class="bt" style="margin-left:auto">{{r.botao}}</button></sc-if>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:6px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span style="font-size:14px;font-weight:600;color:#8E8FB0">Quando o passo acaba (o registro saiu do Dev-flow)</span>
+      <sc-for list="{{fins}}" as="f" hint-placeholder-count="2">
+        <div style="display:flex;gap:14px;padding:16px 18px;border-radius:20px;background:{{f.bg}};border:1px solid {{f.borda}}">
+          <span class="{{f.anim}}" style="position:relative;flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(20,22,48,.9) 62%);border:1.5px solid {{f.modo}}">
+            <svg viewBox="-1 -1 24 18" width="22" height="16" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 4px {{f.cor}})"><path fill="{{f.cor}}" fill-opacity=".6" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust4)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg>
+          </span>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
+            <div style="display:flex;align-items:baseline;gap:10px"><strong style="font-size:15px;color:#F4F2FF">{{f.titulo}}</strong><span style="font-size:12px;color:#9C9BBC">{{f.onde}}</span></div>
+            <span style="font-size:13px;line-height:1.4;color:#C8C6E4">{{f.resumo}}</span>
+            <div style="display:flex;gap:8px;margin-top:4px"><sc-for list="{{f.botoes}}" as="b" hint-placeholder-count="2"><button type="button" class="bt {{b.cls}}">{{b.t}}</button></sc-for></div>
+          </div>
+          <span style="flex:none;font-size:13px;font-weight:600;color:{{f.cor}}">{{f.sit}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span style="font-size:14px;font-weight:600;color:#8E8FB0">Na página do Projeto: o bloco Dev-flow</span>
+      <div style="display:flex;flex-direction:column;gap:14px;padding:18px 20px;border-radius:20px;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.12)">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="width:12px;height:12px;border-radius:4px;background:#F0844C"></span>
+          <strong style="font-size:16px;color:#F4F2FF">jaguar-beta</strong>
+          <span style="font-size:12px;color:#7FE0B5">topologia encontrada · você é Maintainer</span>
+        </div>
+        <label style="display:flex;align-items:center;gap:12px;font-size:14px;color:#EDEBFA"><input type="checkbox" class="sw" checked><span style="flex:1">Na Mesa</span><span style="font-size:12px;color:#9C9BBC">cria a raia e mede agora</span></label>
+        <label style="display:flex;align-items:center;gap:12px;font-size:14px;color:#EDEBFA"><input type="checkbox" class="sw" checked><span style="flex:1">Repositório vigiado</span><span style="font-size:12px;color:#9C9BBC">um Aviso por medição com Change nova</span></label>
+        <label style="display:flex;align-items:center;gap:12px;font-size:14px;color:#EDEBFA"><input type="checkbox" class="sw" checked><span style="flex:1">Medição automática</span><span style="font-size:12px;color:#9C9BBC">Fila a cada 20 min</span></label>
+        <div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid rgba(233,230,255,.1)">
+          <sc-for list="{{maquinas}}" as="m" hint-placeholder-count="2">
+            <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+              <span style="width:64px;color:#C8C6E4">{{m.nome}}</span>
+              <span style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#9C9BBC">{{m.pasta}}</span>
+              <span style="color:{{m.cor}}">{{m.login}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:18px;background:rgba(233,230,255,.03);border:1px dashed rgba(233,230,255,.18)">
+        <span style="font-size:13px;font-weight:600;color:#D6D4EE">+ repositório: Projetos com topologia fora da Mesa</span>
+        <sc-for list="{{fora}}" as="p" hint-placeholder-count="2">
+          <div style="display:flex;align-items:center;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:#EDEBFA">{{p.nome}}</span><span style="flex:1;font-size:12px;color:#9C9BBC">{{p.nota}}</span><button type="button" class="bt">Pôr na Mesa</button></div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cx = (a, b, c, d) => [{ nome: 'Revisar', n: a }, { nome: 'Staging', n: b }, { nome: 'Validação', n: c }, { nome: 'Production', n: d }];
+    const neutro = { avisoBg: 'rgba(233,230,255,.04)', avisoBorda: 'rgba(233,230,255,.1)', avisoCor: '#C8C6E4', numCor: '#F4F2FF', op: 1, dorme: false, botao: '' };
+    const raias = [
+      { ...neutro, caso: 'SÓ PARA LER', casoCor: '#B9B7D6', nome: 'BACKEND', repo: 'jaguar-plus', borda: 'rgba(233,230,255,.1)', caixas: cx(7, 3, 2, 1), op: .7, numCor: '#B9B7D6', aviso: 'Você não é Maintainer aqui: dá para ver a Fila, sem ▶.' },
+      { ...neutro, caso: 'LOGIN VENCIDO NA VPS', casoCor: '#FFC24D', nome: 'FRONTEND', repo: 'jaguar-plus-frontend', borda: 'rgba(255,194,77,.35)', caixas: cx(0, 4, 3, 0), avisoBg: 'rgba(255,194,77,.08)', avisoBorda: 'rgba(255,194,77,.35)', avisoCor: '#FFD27A', aviso: 'O Dev-flow pediu login na vps-dev. Até lá, as ações vão para o Mac.', botao: 'Entrar na VPS' },
+      { ...neutro, caso: 'DEV-FLOW FORA DO AR', casoCor: '#E9A0FF', nome: 'BETA', repo: 'jaguar-beta', borda: 'rgba(224,112,255,.3)', caixas: cx(14, 13, 6, 2), op: .55, numCor: '#B9B7D6', avisoBg: 'rgba(224,112,255,.07)', avisoBorda: 'rgba(224,112,255,.3)', avisoCor: '#E9A0FF', aviso: 'Dados de há 40 min: o Dev-flow não respondeu. Os ▶ voltam quando ele responder.', botao: '↻ tentar de novo' },
+      { ...neutro, caso: 'TUDO EM DIA', casoCor: '#7FE0B5', nome: 'HER · FRONTEND', repo: 'hering-jaguar-plus-frontend', borda: 'rgba(91,214,160,.25)', caixas: cx(0, 0, 1, 0), dorme: true, numCor: '#6E6F92', aviso: 'Nada esperando você. A Validação é a vez do autor.' },
+    ];
+    const fins = [
+      { titulo: 'Review #1175 publicado', onde: 'BETA · Revisão · VPS · 18 min', resumo: 'Aprovado, com 1 comentário sobre o arredondamento do mínimo por loja. A Change foi para Staging.', sit: 'Terminou', cor: '#7FB2FF', modo: '#C3E88D', anim: 'festa', bg: 'rgba(127,178,255,.07)', borda: 'rgba(127,178,255,.3)', botoes: [{ t: 'Ver o review ↗', cls: '' }, { t: 'Abrir a sessão', cls: 'leve' }] },
+      { titulo: 'Train Staging parou no #1052', onde: 'BETA · Publicação · VPS · 52 min', resumo: '11 subiram. O Pipeline de HML ficou vermelho no #1052; a sessão continua aberta, com o contexto da falha.', sit: 'Erro', cor: '#E070FF', modo: '#FFB38A', anim: '', bg: 'rgba(224,112,255,.07)', borda: 'rgba(224,112,255,.32)', botoes: [{ t: 'Abrir a sessão', cls: '' }, { t: 'Ver o Pipeline ↗', cls: 'leve' }] },
+    ];
+    return {
+      raias, fins,
+      maquinas: [
+        { nome: 'Mac', pasta: '~/development/workspace/gflex/onebeat/jaguar-beta', login: 'Dev-flow ✓', cor: '#7FE0B5' },
+        { nome: 'vps-dev', pasta: '~/projects/jaguar-beta', login: 'Dev-flow ✓', cor: '#7FE0B5' },
+      ],
+      fora: [
+        { nome: 'jaguar-plus', nota: 'você não é Maintainer: entra só para ler' },
+        { nome: 'hering-jaguar-plus', nota: 'topologia encontrada' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

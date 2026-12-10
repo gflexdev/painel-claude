@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa, caixa Staging aberta com a Train rodando</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.45}}
+.arc{position:absolute;inset:-4px;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px))}
+.spin{animation:spin 2.4s linear infinite}
+.pulsa{animation:pulsa 1.4s ease-in-out infinite}
+.bt{height:34px;padding:0 12px;border-radius:11px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bt:hover{background:rgba(233,230,255,.14)}
+.bt:focus-visible,.x:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.bt.leve{background:transparent;color:#C8C6E4;font-weight:500}
+.ln:hover .so-hover{opacity:1}
+.so-hover{opacity:0;transition:opacity .15s ease}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (hover: none){.so-hover{opacity:1}}
+</style>
+</helmet>
+<div style="position:relative;width:100%;min-height:900px;background:#080917;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust3" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg>
+  <div aria-hidden="true" style="position:relative;z-index:0"><dc-import name="Web-Mesa" hint-size="100%,900px"></dc-import></div>
+  <div aria-hidden="true" style="position:absolute;z-index:5;inset:0;background:rgba(8,9,23,.55)"></div>
+
+  <aside aria-label="Staging, BETA" style="position:absolute;z-index:6;top:20px;right:20px;bottom:20px;width:min(600px,calc(100% - 40px));box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.96),rgba(16,19,43,.98));border:1px solid rgba(233,230,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 30px 80px rgba(0,0,0,.5);overflow:hidden">
+    <div style="display:flex;align-items:center;gap:12px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F4F2FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></svg>
+      <h2 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:20px;color:#F4F2FF">Staging · BETA</h2>
+      <span style="height:24px;padding:0 9px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:600;background:rgba(233,230,255,.12)">13</span>
+      <span style="font-size:13px;color:#9C9BBC">+ 5 em Espera</span>
+      <span style="flex:1"></span>
+      <a class="x" href="Web-Mesa.dc.html" aria-label="Fechar" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#C8C6E4;border:1px solid rgba(233,230,255,.14);text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:18px;background:rgba(255,194,77,.07);border:1px solid rgba(255,194,77,.35)">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(20,22,48,.9) 62%);border:1.5px solid #FFB38A">
+          <span class="arc spin" style="background:conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)"></span>
+          <svg viewBox="-1 -1 24 18" width="17" height="13" aria-hidden="true" style="overflow:visible"><path fill="#FFC24D" fill-opacity=".6" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust3)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg>
+        </span>
+        <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">
+          <strong style="font-size:15px;color:#F4F2FF">Train Staging · VPS · 4 de 12</strong>
+          <span style="font-size:13px;color:#FFC24D">subindo o #1185 · esperando o Pipeline de HML</span>
+        </div>
+        <button type="button" class="bt">Abrir a sessão</button>
+      </div>
+      <div aria-hidden="true" style="display:flex;gap:4px">
+        <sc-for list="{{pips}}" as="p" hint-placeholder-count="12"><span class="{{p.cls}}" style="flex:1;height:8px;border-radius:4px;background:{{p.c}}"></span></sc-for>
+      </div>
+      <span style="font-size:12px;color:#9C9BBC">Enquanto a Train roda, as linhas não têm ▶: ela sobe uma por vez, na ordem em que entram na base.</span>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px;overflow:auto;padding-right:4px">
+      <sc-for list="{{linhas}}" as="l" hint-placeholder-count="6">
+        <div style="display:flex;flex-direction:column;gap:5px;padding:11px 14px;border-radius:16px;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.1)">
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <a href="#" style="font-weight:700;font-size:14px;color:#9FC2FF;text-decoration:none;flex:none">#{{l.pr}}</a>
+            <span style="flex:1;min-width:0;font-size:14px;color:#EDEBFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.titulo}}</span>
+            <span style="flex:none;font-size:12px;color:#9C9BBC">{{l.idade}}</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:#9C9BBC">
+            <span>review em #{{l.rev}} · {{l.autor}}</span>
+            <sc-if value="{{l.bundle}}" hint-placeholder-val="{{ false }}"><span style="height:20px;padding:0 8px;border-radius:999px;display:flex;align-items:center;background:rgba(127,178,255,.12);color:#9FC2FF">Bundle de 2</span></sc-if>
+            <span style="margin-left:auto;font-weight:600;color:{{l.trainCor}}">{{l.train}}</span>
+          </div>
+        </div>
+      </sc-for>
+      <button type="button" class="bt leve" style="align-self:center">mais 7 Changes</button>
+
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:10px;padding:0 2px">
+          <span style="font-size:14px;font-weight:600;color:#FFC24D">‖ Em Espera · 5</span>
+          <span style="flex:1;font-size:12px;color:#9C9BBC">esperando uma dependência de Release</span>
+          <button type="button" class="bt">▶ conferir todas 5</button>
+        </div>
+        <sc-for list="{{espera}}" as="e" hint-placeholder-count="5">
+          <div class="ln" style="display:flex;flex-direction:column;gap:6px;padding:11px 14px;border-radius:16px;background:rgba(233,230,255,.025);border:1px dashed rgba(255,194,77,.3)">
+            <div style="display:flex;align-items:baseline;gap:10px">
+              <a href="{{e.href}}" style="font-weight:700;font-size:14px;color:#9FC2FF;text-decoration:none;flex:none">#{{e.pr}}</a>
+              <span style="flex:1;min-width:0;font-size:14px;color:#D6D4EE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{e.titulo}}</span>
+              <span style="flex:none;font-size:12px;color:#9C9BBC">{{e.idade}}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+              <span style="flex:1 1 200px;min-width:0;font-size:12px;line-height:1.35;color:#C8C6E4">{{e.porque}}</span>
+              <button type="button" class="bt leve so-hover">publicar assim mesmo</button>
+              <button type="button" class="bt">▶ conferir a linha</button>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pips = Array.from({ length: 12 }, (_, i) => i < 4 ? { c: '#5BD6A0', cls: '' } : i === 4 ? { c: '#FFC24D', cls: 'pulsa' } : { c: 'rgba(233,230,255,.12)', cls: '' });
+    const subiu = { train: '✓ subiu', trainCor: '#7FE0B5' };
+    const linhas = [
+      { pr: 1042, rev: 1135, titulo: 'fix(seasonal-event-tracking): sem decisões após a preparação', autor: '@wolmirmenitz-1beat', idade: '46h', bundle: true, ...subiu },
+      { pr: 806, rev: 1193, titulo: 'feat(supply-flow-approval): tela do gestor (2º portão) do Supply Flow', autor: '@mariomendonca-1beat', idade: '20h', bundle: false, ...subiu },
+      { pr: 1052, rev: 1195, titulo: 'Reposição Inteligente: escopo de coleção por perfil como parâmetro da tela', autor: '@batistaonebeat', idade: '20h', bundle: true, ...subiu },
+      { pr: 1028, rev: 1029, titulo: 'fix(supply-flow): ajuda do plano subido cita o rateio do mês corrente', autor: '@igormeloonebeat', idade: '18h', bundle: false, ...subiu },
+      { pr: 1185, rev: 1188, titulo: '[SCREEN] fix(business-rules): lista mostra o valor 0 da condição', autor: '@igormeloonebeat', idade: '12h', bundle: false, train: '⟳ subindo · Pipeline de HML', trainCor: '#FFC24D' },
+      { pr: 1172, rev: 1173, titulo: '[SCREEN] fix(catalog-management): export leva o filtro rápido sozinho', autor: '@igormeloonebeat', idade: '12h', bundle: false, train: 'na fila · 6º', trainCor: '#9C9BBC' },
+    ];
+    const espera = [
+      { pr: 955, href: '#', titulo: 'feat(pt_effective_assortment): página Planning - Effective Assortment', idade: '<1h', porque: 'espera jaguar-plus#3110: merged, mas a migração de lá ainda não foi aplicada' },
+      { pr: 1170, href: 'Web-Mesa-Ficha.dc.html', titulo: 'feat(npi-range-expansion): tela NPI & Range Expansion, fase 1', idade: '12h', porque: 'espera jaguar-plus#3649: o PR de Staging de lá está em Draft' },
+      { pr: 1168, href: '#', titulo: 'feat(shortage): tela Shortage Management, fase 1', idade: '27h', porque: 'espera jaguar-plus#3645: PR de Staging aberto' },
+      { pr: 1019, href: '#', titulo: 'feat(ist-compliance): import simples grava aprovação no log_ist_list', idade: '5d', porque: 'espera jaguar-plus#3457: PR de Staging aberto' },
+      { pr: 542, href: '#', titulo: 'feat(stock-results): tela de Resultados de estoque', idade: '54d', porque: 'espera uma dependência sem PR, a cargo de outra pessoa' },
+    ];
+    return { pips, linhas, espera };
+  }
+}
+</script>
+</body>
+</html>
