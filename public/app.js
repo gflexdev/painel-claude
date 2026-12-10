@@ -296,6 +296,7 @@ const projetos = createProjetosView({
   agora: serverNow,
   aoNova: (projeto) => launcher.open({ projeto }),
   aoLigar: (pedido) => ligar.open(pedido),
+  form: projetoForm,
 });
 
 const TELAS = {

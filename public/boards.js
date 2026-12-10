@@ -61,8 +61,8 @@ export function createBoard(key, { onToggle, onPin }) {
       pin.setAttribute('aria-label', pinned ? `Soltar ${group.label} do começo` : `Fixar ${group.label} no começo`);
       pin.title = pinned ? 'Soltar do começo' : 'Fixar no começo';
       nome.textContent = group.label;
-      // Sem projeto não há página: o <a> sem href é só texto.
-      const projeto = group.sessions[0]?.project;
+      // Sem projeto cadastrado não há página: o <a> sem href é só texto. O grupo segue sendo a pasta.
+      const projeto = group.sessions[0]?.projetoCadastrado;
       if (projeto) nome.href = rotaDoProjeto(projeto);
       else nome.removeAttribute('href');
       machine.hidden = !group.machine;

@@ -37,9 +37,9 @@ export function createLigada({ api, features, onDone }) {
       const estado = pilulaDoEstado(data.estadoDemanda ? { estado: data.estadoDemanda } : null);
       const linha = $('ligada-linha');
       linha.replaceChildren(estado ? el('span', `motor-pilula estado-${data.estadoDemanda}`, estado) : '');
-      if (data.project) {
-        const projeto = el('a', '', data.project);
-        projeto.href = rotaDoProjeto(data.project);
+      if (data.projetoCadastrado) {
+        const projeto = el('a', '', data.projetoCadastrado);
+        projeto.href = rotaDoProjeto(data.projetoCadastrado);
         linha.append(' ', projeto);
       }
       concluir.hidden = !features().launch || data.estadoDemanda === 'concluida';

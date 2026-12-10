@@ -161,6 +161,48 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 }
 
 /* ---------- cadastro (PR 6, quadros ProjetosNovo, NovoProjeto, EditarProjeto, GavetaEditar e NovaDemandaProjeto) ---------- */
+.projetos-cabeca-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
+
+/* A gaveta "Sem projeto": tracejada, no pé da lista; fechada até você abrir. */
+.gaveta { border: 1px dashed var(--cb-linha-forte); border-radius: var(--cb-raio-xg); }
+.gaveta summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--cb-esp-3); min-height: 56px; padding: 0 20px;
+  border-radius: var(--cb-raio-xg); cursor: pointer; list-style: none;
+}
+.gaveta summary::-webkit-details-marker { display: none; }
+.gaveta summary::before { content: '›'; color: var(--cb-tinta-suave); transition: transform var(--cb-rapido); }
+.gaveta[open] summary::before { transform: rotate(90deg); }
+.gaveta summary:focus-visible { outline: 2px solid var(--cb-marca); outline-offset: 2px; }
+.gaveta-titulo { font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cb-tinta-rotulo); }
+.gaveta-resumo { font-size: var(--cb-letra); color: var(--cb-tinta-suave); }
+.gaveta-dica { margin-left: auto; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
+.gaveta-aviso {
+  margin: 0 20px 12px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--cb-rodando) 45%, transparent);
+  border-radius: var(--cb-raio-p); background: color-mix(in srgb, var(--cb-rodando) 10%, transparent); font-size: var(--cb-letra); line-height: 1.45;
+}
+.gaveta-linha {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 96px auto; align-items: center; gap: var(--cb-esp-4);
+  padding: 14px 20px; border-top: 1px solid var(--cb-linha);
+}
+.gaveta-nome { font: 600 var(--cb-letra-nome) var(--cb-fonte-codigo); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.gaveta-cliente { margin-top: 3px; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
+.gaveta-cliente b { color: var(--cb-tinta-suave); font-weight: 600; }
+.gaveta-pastas { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gaveta-pasta { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
+.gaveta-pasta span { color: var(--cb-tinta-suave); }
+.gaveta-pasta code { font: var(--cb-letra-p) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta-suave); overflow-wrap: anywhere; }
+.gaveta-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-2); }
+.gaveta-pe {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-2);
+  padding: 12px 20px 14px; border-top: 1px solid var(--cb-linha);
+}
+@container (max-width: 640px) {
+  .gaveta-linha { grid-template-columns: minmax(0, 1fr) auto; }
+  .gaveta-pastas, .gaveta-acoes { grid-column: 1 / -1; }
+  .gaveta-acoes { justify-content: flex-start; }
+  .gaveta-dica { margin-left: 0; }
+}
+
 /* A janela de projeto: a moldura e os campos da Nova demanda (ajustes.css), mais larga. No celular, 100vw − 20. */
 #projeto-janela.picker { width: min(560px, calc(100vw - 20px)); }
 .projeto-form { display: flex; flex-direction: column; }
