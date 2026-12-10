@@ -102,9 +102,13 @@ test('gaveta: nomes do log-job e pastas vistas que não caem num projeto, com a 
   ]);
 });
 
-test('gaveta com o log-job fora: só as pastas, sem cliente', () => {
+test('gaveta com o log-job fora: só as pastas, sem cliente; ~/Library do Mac não entra', () => {
   const { linhas } = gavetaSemProjeto({
-    cadastro: [], nomesDoLogJob: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/loja', vistaEm: AGORA }], sessoes: [], agora: AGORA,
+    cadastro: [], nomesDoLogJob: null, sessoes: [], agora: AGORA, pastas: [
+      { maquina: 'mac', caminho: '/u/dev/loja', vistaEm: AGORA },
+      { maquina: 'mac', caminho: '/Users/eu/Library/Application Support/Claude/side-session-notes/local_1', vistaEm: AGORA },
+      { maquina: 'mac', caminho: '/Users/eu/Library', vistaEm: AGORA },
+    ],
   });
   assert.deepEqual(linhas, [{ nome: 'loja', cliente: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/loja' }], ultimaAtividade: AGORA }]);
 });

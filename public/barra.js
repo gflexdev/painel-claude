@@ -83,7 +83,6 @@ export function createBarra({ raiz, inicial, aoEscolher, aoNova, aoAparelho }) {
       ACOES[item.id]();
       return;
     }
-    if (botao.getAttribute('aria-current') === 'page') return;
     marcar(item.id);
     aoEscolher(item.id);
   });
