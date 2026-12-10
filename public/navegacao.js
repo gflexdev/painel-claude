@@ -14,6 +14,7 @@ export const VISOES = Object.freeze([
   Object.freeze({ id: 'mapa', nome: 'Mapa', icone: 'mapa', tela: 'mapa' }),
   Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
   Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos' }),
+  Object.freeze({ id: 'mesa', nome: 'Mesa', icone: 'mesa', tela: 'mesa' }),
 ]);
 
 export const VISAO_INICIAL = 'quadros';

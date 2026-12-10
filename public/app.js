@@ -26,6 +26,8 @@ import { createProjetosView } from './projetos-view.js';
 import { createProjetoForm } from './projeto-form.js';
 import { createLigar } from './ligar-janela.js';
 import { projetoDoEndereco } from './projetos.js';
+import { createMesaView } from './mesa-view.js';
+import { mesaDoEndereco } from './mesa.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
@@ -172,6 +174,9 @@ function escolherVisao(visao) {
   // A página de um projeto é endereço (#/projeto/<nome>): sair da visão tira o endereço; entrar abre o que ele diz.
   if (visao === 'projetos') projetos.abrir(projetoDoEndereco(location.hash));
   else if (projetoDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  // A Mesa também é endereço (#/mesa/<raia>/<caixa>), com a mesma regra.
+  if (visao === 'mesa') mesa.abrir(mesaDoEndereco(location.hash));
+  else if (mesaDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   render();
 }
 const menu = createMenu({
@@ -309,12 +314,16 @@ const projetos = createProjetosView({
   form: projetoForm,
 });
 
+/** A Mesa do Dev-flow (PR 8): lê GET /api/mesa ao abrir e quando o carimbo `snapshot.mesa.versao` muda. */
+const mesa = createMesaView({ raiz: $('mesa'), api, agora: serverNow, versao: () => snapshot.mesa?.versao ?? null });
+
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },
   agora: { raiz: ui.agora, desenhar: renderAgora },
   mapa: { raiz: ui.orbit, desenhar: renderMap, sair: () => orbit?.pause() },
   familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
   projetos: { raiz: $('projetos'), desenhar: () => projetos.desenhar() },
+  mesa: { raiz: $('mesa'), desenhar: () => mesa.desenhar(), sair: () => mesa.sair() },
 };
 
 function render() {
@@ -337,6 +346,7 @@ function render() {
   ui.listaCompacta.hidden = asking || lado !== 'lista';
   topbar.update(snapshot);
   barra.atualizar(snapshot.features);
+  menu.contar('mesa', snapshot.mesa?.suaVez ?? 0);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId());
   else if (!lado) tela.desenhar();
@@ -430,6 +440,7 @@ function tick() {
   tiles.atualizarTempos();
   agora.atualizarTempos();
   linhaFamilia.atualizarTempos();
+  if (menu.atual() === 'mesa') mesa.atualizarTempos();
   renderOffline();
   renderPalco();
 }
@@ -457,6 +468,13 @@ function abrirProjetoDoEndereco() {
   const nome = projetoDoEndereco(location.hash);
   if (nome && menu.atual() !== 'projetos') escolherVisao('projetos');
   else if (menu.atual() === 'projetos') projetos.abrir(nome);
+}
+
+/** #/mesa… (o Aviso da Mesa, a gaveta, a ficha) abre a Mesa na raia e na caixa que o endereço diz. */
+function abrirMesaDoEndereco() {
+  const alvo = mesaDoEndereco(location.hash);
+  if (alvo && menu.atual() !== 'mesa') escolherVisao('mesa');
+  else if (menu.atual() === 'mesa') mesa.abrir(alvo);
 }
 
 /** Reconexão do SSE: começa em 1 s e dobra até 30 s; volta ao começo quando chega um snapshot. */
@@ -537,9 +555,9 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch((error) => {
     console.error('[painel] o service worker não registrou:', error);
   });
-  // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão.
+  // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão ou a caixa da Mesa.
   navigator.serviceWorker.addEventListener('message', (event) => {
-    if (event.data?.type === 'open-hash' && sessionFromHash(event.data.hash)) location.hash = event.data.hash;
+    if (event.data?.type === 'open-hash' && (sessionFromHash(event.data.hash) || mesaDoEndereco(event.data.hash))) location.hash = event.data.hash;
   });
 }
 
@@ -558,7 +576,9 @@ observaTopo.observe(document.documentElement);
 
 window.addEventListener('hashchange', openFromHash);
 window.addEventListener('hashchange', abrirProjetoDoEndereco);
+window.addEventListener('hashchange', abrirMesaDoEndereco);
 abrirProjetoDoEndereco();
+abrirMesaDoEndereco();
 setInterval(tick, TICK_MS);
 tick();
 if (token) {

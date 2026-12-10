@@ -64,7 +64,7 @@ export function createMesaRoutes(deps) {
         raias: raias().map((r) => {
           const estado = medicao.estado(r.id);
           return {
-            id: r.id, nome: r.nome, projeto: r.projeto, cor: corDe(r.projeto), vigiado: r.vigiado, auto: r.auto, ordem: r.ordem,
+            id: r.id, nome: r.nome, projeto: r.projeto, repositorio: r.repositorio, cor: corDe(r.projeto), vigiado: r.vigiado, auto: r.auto, ordem: r.ordem,
             ...estado, semClone: estado.semClone.map(semCaminho),
           };
         }),

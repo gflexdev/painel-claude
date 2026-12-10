@@ -107,7 +107,7 @@ function palavraNoComando(sessao) {
 }
 
 /** Ícones de texto das visões no "Ir para" (o desenho do menu fica no menu.js). */
-const ICONE_DA_VISAO = Object.freeze({ quadros: '▦', agora: '≡', mapa: '○', familias: '⑂', projetos: '▤' });
+const ICONE_DA_VISAO = Object.freeze({ quadros: '▦', agora: '≡', mapa: '○', familias: '⑂', projetos: '▤', mesa: '▥' });
 
 /** Fora do comando, G e esta letra levam à visão (o "Ir para" mostra "G M"); N abre a Nova demanda. */
 const LETRA_DA_VISAO = Object.freeze({ quadros: 'q', agora: 'a', mapa: 'm', familias: 'f', projetos: 'p' });

@@ -1,15 +1,15 @@
 // O modelo da tela da Mesa: puro, sem DOM. Recebe as raias como o GET /api/mesa as entrega e devolve o que cada caixa,
 // gaveta, estado e busca mostram. A vista (mesa-view.js) só desenha.
-import { quandoFoi } from './projetos.js';
+import { quandoFoi, rotaDoProjeto } from './projetos.js';
 
 const PREFIXO = '#/mesa';
 
 /** As quatro caixas, na ordem do mapa, e o grupo da Fila que cada uma lê. */
 export const CAIXAS = [
-  { id: 'revisar', nome: 'Revisar', grupo: 'revisar', vazia: 'nada esperando review', frase: 'self-review feito, esperando você' },
-  { id: 'staging', nome: 'Staging', grupo: 'publicarHml', vazia: 'nada aprovado', frase: 'aprovadas, esperando subir para Staging' },
-  { id: 'validacao', nome: 'Validação', grupo: 'validacao', vazia: 'ninguém validando', frase: 'com os autores, validando em Staging' },
-  { id: 'production', nome: 'Production', grupo: 'publicarProd', vazia: 'nada para subir', frase: 'validadas, esperando subir para Production' },
+  { id: 'revisar', nome: 'Revisar', grupo: 'revisar', vazia: 'nada esperando review', frase: 'self-review feito, esperando você', coluna: 'self-review feito, esperando você' },
+  { id: 'staging', nome: 'Staging', grupo: 'publicarHml', vazia: 'nada aprovado', frase: 'aprovadas, esperando subir para Staging', coluna: 'aprovadas, falta o merge' },
+  { id: 'validacao', nome: 'Validação', grupo: 'validacao', vazia: 'ninguém validando', frase: 'com os autores, validando em Staging', coluna: 'vez do autor' },
+  { id: 'production', nome: 'Production', grupo: 'publicarProd', vazia: 'nada para subir', frase: 'validadas, esperando subir para Production', coluna: 'validadas em Staging' },
 ];
 const AMBIENTE = { staging: 'Staging', production: 'Production' };
 
@@ -99,6 +99,7 @@ export function caixasDaRaia(raia, maquinas, agora) {
     const maquinasFora = [...new Set(comPasso.map((s) => nomeDa(maquinas, s.passo.maquina)))];
     return {
       id: caixa.id, nome: caixa.nome, n, tipo, selos, sessoes,
+      href: rotaDaMesa(raia.id, caixa.id), rotulo: `Abrir ${caixa.nome} de ${raia.nome}`,
       linha: raia.leitura ? linhaDaCaixa(caixa, ativas, comPasso, vez, maquinas) : '',
       quem: maquinasFora.length ? `fora da Mesa · ${maquinasFora.join(', ')}` : null,
       seta: Boolean(raia.leitura?.setas?.[i]),
@@ -185,13 +186,14 @@ export function porqueDaEspera(espera, github) {
   return `espera uma dependência sem PR, a cargo de @${raiz.login}`;
 }
 
+/** A situação de uma Change na busca e o tom dela: sua vez, em review fora da Mesa, em Espera ou calmo (null). */
 function situacao(raia, l, maquinas) {
-  if (emEspera(l)) return `‖ em Espera: ${porqueDaEspera(l.espera, raia.leitura.github)}`;
+  if (emEspera(l)) return { texto: `‖ em Espera: ${porqueDaEspera(l.espera, raia.leitura.github)}`, tom: 'espera' };
   const r = rascunhoDe(raia, l);
-  if (r) return `rascunho pronto para o seu OK · ${nomeDa(maquinas, r.maquina)}`;
+  if (r) return { texto: `rascunho pronto para o seu OK · ${nomeDa(maquinas, r.maquina)}`, tom: 'vez' };
   const p = passoDe(raia, l);
-  if (p) return `em review por @${p.login} ${noNa(maquinas, p.maquina)}`;
-  return `${l.label}, parada há ${l.parada}`;
+  if (p) return { texto: `em review por @${p.login} ${noNa(maquinas, p.maquina)}`, tom: 'fora' };
+  return { texto: `${l.label}, parada há ${l.parada}`, tom: null };
 }
 
 /**
@@ -210,9 +212,10 @@ export function buscar(raias, termo, maquinas, agora) {
         const peloNumero = numero && [l.prod, l.review, l.hml].some((n) => n != null && String(n).includes(numero));
         const peloTexto = [l.titulo, l.autor].some((s) => String(s ?? '').toLowerCase().includes(texto));
         if (!peloNumero && !peloTexto) continue;
+        const { texto: sit, tom } = situacao(raia, l, maquinas);
         resultados.push({
           pr: l.prod, raia: raia.id, caixa: caixa.id, raiaNome: raia.nome, caixaNome: caixa.nome,
-          titulo: l.titulo, autor: l.autor, situacao: situacao(raia, l, maquinas),
+          titulo: l.titulo, autor: l.autor, situacao: sit, tom, href: rotaDaMesa(raia.id, caixa.id),
         });
       }
     }
@@ -277,4 +280,85 @@ export function gaveta(raia, caixaId, maquinas, agora) {
 /** O texto do botão de medir, no topo. */
 export function idadeDaLeitura(em, agora) {
   return em ? `medido ${quandoFoi(em, agora)}` : 'ainda não medido';
+}
+
+/**
+ * O mapa ou a linha de estado de uma raia. Medindo com leitura fica no mapa (os números seguem valendo), com a frase
+ * na coluna do nome: senão a medição automática esconderia o mapa a cada 20 min. Só a primeira medição vira linha.
+ * @returns {{ estado: object | null, nota: string | null }}
+ */
+export function mapaOuEstado(raia, estado) {
+  if (estado?.tipo === 'medindo' && raia.leitura) return { estado: null, nota: estado.texto };
+  return { estado: estado ?? null, nota: null };
+}
+
+/** Os selos da coluna do nome: Repositório vigiado e Medição automática. */
+export function selosDaRaia(raia) {
+  return [
+    raia.vigiado && { tipo: 'vigiado', t: 'vigiado', dica: 'Repositório vigiado: Aviso quando entra Change nova' },
+    raia.auto && { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
+  ].filter(Boolean);
+}
+
+/** A pílula "sua vez" do topo: quantos rascunhos esperam o seu OK, levando à Revisar da primeira raia com um. */
+export function pilulaDaVez(raias) {
+  const n = suaVez(raias);
+  if (!n) return null;
+  const raia = raias.find((r) => prontos(r).length);
+  return { n, texto: 'sua vez', href: rotaDaMesa(raia.id, 'revisar') };
+}
+
+/**
+ * A ordem depois de arrastar a raia `de` para o lugar da `para`: o corpo de cada POST /api/mesa/chaves, só das que
+ * mudam de lugar (a ordem guardada conta de 1).
+ */
+export function ordemNova(raias, de, para) {
+  const i = raias.findIndex((r) => r.id === de);
+  const j = raias.findIndex((r) => r.id === para);
+  if (i < 0 || j < 0 || i === j) return [];
+  const lista = [...raias];
+  lista.splice(j, 0, ...lista.splice(i, 1));
+  return lista
+    .map((r, k) => ({ r, ordem: k + 1 }))
+    .filter(({ r, ordem }) => r.ordem !== ordem)
+    .map(({ r, ordem }) => ({ projeto: r.projeto, repositorio: r.repositorio ?? '', ordem }));
+}
+
+/** O bloco que toma o lugar das raias: o plugin jp ausente (ou velho) neste Mac, ou a Mesa sem raia nenhuma. */
+export function avisoDaMesa({ plugin, pluginProcurado, raias }) {
+  if (pluginProcurado && !plugin?.serve) {
+    return {
+      tipo: 'sem-plugin',
+      titulo: plugin ? `O jp ${plugin.versao} deste Mac é velho para a Mesa` : 'O plugin jp não está neste Mac',
+      texto: 'A Mesa lê a Fila pelos scripts do jp, da versão 0.49 em diante. Instale ou atualize o plugin no Claude Code e procure de novo. As raias voltam com a última leitura de cada repositório.',
+      nota: 'procurado em ~/.claude/plugins/installed_plugins.json',
+      botao: '↻ procurar de novo',
+    };
+  }
+  if (!raias.length) {
+    return {
+      tipo: 'vazia',
+      titulo: 'Nenhum repositório na Mesa',
+      texto: 'Ligue “Na Mesa” no bloco Dev-flow da página do projeto, ou escolha um repositório em “+ repositório”. A raia aparece com a primeira medição.',
+      nota: null,
+      botao: null,
+    };
+  }
+  return null;
+}
+
+/** O "+ repositório": as raias candidatas com a topologia do Dev-flow que estão fora da Mesa, cada uma com a página do projeto. */
+export function foraDaMesa(repositorios) {
+  const linhas = repositorios.filter((r) => r.topologia && !r.naMesa).map((r) => ({ id: r.id, nome: r.nome, href: rotaDoProjeto(r.projeto) }));
+  return { linhas, vazio: linhas.length ? null : 'Nenhum repositório com a topologia do Dev-flow fora da Mesa.' };
+}
+
+/** A resposta de GET /api/mesa/pr/<pr>: uma linha por raia que conhece o PR, com o endereço da ficha, e o resumo. */
+export function achadosDoDevflow(pr, { achados, falhas }) {
+  const linhas = achados.map((a) => ({ raia: a.raia, nome: a.nome, href: rotaDaMesa(a.raia, null, pr), situacao: a.ficha?.state?.label ?? '' }));
+  const base = linhas.length
+    ? `#${pr} em ${contar(linhas.length, 'repositório', 'repositórios')}`
+    : `Nenhum repositório da Mesa conhece o #${pr}`;
+  const falhou = falhas.length ? ` · ${falhas.length} ${falhas.length === 1 ? 'não respondeu' : 'não responderam'}` : '';
+  return { linhas, resumo: falhou || linhas.length ? `${base}${falhou}` : `${base}.` };
 }

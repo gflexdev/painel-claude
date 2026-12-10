@@ -86,6 +86,7 @@ test('GET /api/mesa: pede o token, não o launch, e sem o launch não devolve ca
   assert.equal(status, 200);
   const [beta] = body.data.raias;
   assert.deepEqual([beta.id, beta.nome, beta.cor, beta.vigiado, beta.auto], ['BETA', 'BETA', 3, false, true]);
+  assert.equal(beta.repositorio, '', 'o repositório da raia, para gravar a ordem pelo POST /api/mesa/chaves');
   assert.deepEqual(beta.semClone, [{ maquina: 'vps-dev', caminho: null }]);
   assert.deepEqual(body.data.maquinas, [{ id: 'mac', nome: 'Mac' }, { id: 'vps-dev', nome: 'vps-dev' }]);
   assert.deepEqual(body.data.plugin, { versao: '0.49.2', serve: true });

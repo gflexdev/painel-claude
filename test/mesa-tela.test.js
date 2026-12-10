@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, buscar, caixasDaRaia, estadoDaRaia, gaveta, idadeDaLeitura, mesaDoEndereco, porqueDaEspera, pulso, rotaDaMesa,
-  suaVez,
+  CAIXAS, achadosDoDevflow, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
+  mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, rotaDaMesa, selosDaRaia, suaVez,
 } from '../public/mesa.js';
 
 const MIN = 60_000;
@@ -192,4 +192,94 @@ test('gaveta de Staging: a Train de fora em cima, o Bundle, e as em Espera à pa
 test('idadeDaLeitura: o botão do topo', () => {
   assert.equal(idadeDaLeitura(AGORA - 8 * MIN, AGORA), 'medido há 8 min');
   assert.equal(idadeDaLeitura(null, AGORA), 'ainda não medido');
+});
+
+test('caixas: o endereço da gaveta e o nome para o leitor de tela; as colunas do mapa', () => {
+  const [revisar, staging] = caixasDaRaia(raia({ id: 'HER · BETA', nome: 'HER · BETA' }), MAQUINAS, AGORA);
+  assert.equal(revisar.href, '#/mesa/HER%20%C2%B7%20BETA/revisar');
+  assert.equal(staging.rotulo, 'Abrir Staging de HER · BETA');
+  assert.deepEqual(CAIXAS.map((c) => c.coluna), ['self-review feito, esperando você', 'aprovadas, falta o merge', 'vez do autor', 'validadas em Staging']);
+});
+
+test('mapaOuEstado: medindo com leitura fica no mapa, com a frase ao lado; o resto troca o mapa pela linha', () => {
+  const medindo = { tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila, 24 s.', botao: null };
+  assert.deepEqual(mapaOuEstado(raia(), medindo), { estado: null, nota: 'Medindo a Fila, 24 s.' });
+  assert.deepEqual(mapaOuEstado(raia({ leitura: null }), medindo), { estado: medindo, nota: null });
+  const fora = { tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', texto: 'x', botao: null };
+  assert.deepEqual(mapaOuEstado(raia(), fora), { estado: fora, nota: null });
+  assert.deepEqual(mapaOuEstado(raia(), null), { estado: null, nota: null });
+});
+
+test('selosDaRaia: vigiado e a medição automática, na coluna do nome', () => {
+  assert.deepEqual(selosDaRaia(raia()), [
+    { tipo: 'vigiado', t: 'vigiado', dica: 'Repositório vigiado: Aviso quando entra Change nova' },
+    { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
+  ]);
+  assert.deepEqual(selosDaRaia(raia({ vigiado: false, auto: false })), []);
+});
+
+test('pilulaDaVez: quantos rascunhos esperam o seu OK e a gaveta da primeira raia com um', () => {
+  const sem = raia({ id: 'FRONT', rascunhos: [] });
+  assert.deepEqual(pilulaDaVez([sem, raia()]), { n: 1, texto: 'sua vez', href: '#/mesa/BETA/revisar' });
+  assert.equal(pilulaDaVez([sem]), null);
+});
+
+test('ordemNova: arrastar uma raia para o lugar de outra grava a ordem das que mudaram', () => {
+  const r = (id, ordem, projeto = id, repositorio = '') => ({ id, projeto, repositorio, ordem });
+  const raias = [r('BETA', 1), r('FRONT', 2), r('hering-beta', 3, 'Hering', 'hering-beta')];
+  assert.deepEqual(ordemNova(raias, 'hering-beta', 'BETA'), [
+    { projeto: 'Hering', repositorio: 'hering-beta', ordem: 1 }, { projeto: 'BETA', repositorio: '', ordem: 2 }, { projeto: 'FRONT', repositorio: '', ordem: 3 },
+  ]);
+  assert.deepEqual(ordemNova(raias, 'BETA', 'FRONT'), [{ projeto: 'FRONT', repositorio: '', ordem: 1 }, { projeto: 'BETA', repositorio: '', ordem: 2 }]);
+  assert.deepEqual(ordemNova(raias, 'BETA', 'BETA'), []);
+  assert.deepEqual(ordemNova(raias, 'nada', 'BETA'), []);
+  assert.deepEqual(ordemNova([r('A', null), r('B', null)], 'B', 'A'), [{ projeto: 'B', repositorio: '', ordem: 1 }, { projeto: 'A', repositorio: '', ordem: 2 }]);
+});
+
+test('avisoDaMesa: sem o plugin, as raias saem e fica o bloco; sem raia, como pôr uma; senão, nada', () => {
+  const sem = avisoDaMesa({ pluginProcurado: true, plugin: null, raias: [raia()] });
+  assert.equal(sem.tipo, 'sem-plugin');
+  assert.equal(sem.titulo, 'O plugin jp não está neste Mac');
+  assert.match(sem.texto, /^A Mesa lê a Fila pelos scripts do jp, da versão 0\.49 em diante\./);
+  assert.equal(sem.nota, 'procurado em ~/.claude/plugins/installed_plugins.json');
+  assert.equal(sem.botao, '↻ procurar de novo');
+  assert.equal(avisoDaMesa({ pluginProcurado: true, plugin: { versao: '0.48.0', serve: false }, raias: [] }).titulo, 'O jp 0.48.0 deste Mac é velho para a Mesa');
+  assert.equal(avisoDaMesa({ pluginProcurado: false, plugin: null, raias: [raia()] }), null, 'ainda não procurado: as raias');
+  const vazia = avisoDaMesa({ pluginProcurado: true, plugin: { versao: '0.49.2', serve: true }, raias: [] });
+  assert.equal(vazia.tipo, 'vazia');
+  assert.equal(vazia.titulo, 'Nenhum repositório na Mesa');
+  assert.match(vazia.texto, /“Na Mesa”/);
+  assert.equal(avisoDaMesa({ pluginProcurado: true, plugin: { versao: '0.49.2', serve: true }, raias: [raia()] }), null);
+});
+
+test('foraDaMesa: o "+ repositório" lista os com topologia fora da Mesa, cada um com a página do projeto', () => {
+  const lista = [
+    { id: 'BETA', nome: 'BETA', projeto: 'BETA', repositorio: '', topologia: true, naMesa: true },
+    { id: 'hering-beta', nome: 'Hering · hering-beta', projeto: 'Hering', repositorio: 'hering-beta', topologia: true, naMesa: false },
+    { id: 'site', nome: 'site', projeto: 'site', repositorio: '', topologia: false, naMesa: false },
+  ];
+  assert.deepEqual(foraDaMesa(lista), { linhas: [{ id: 'hering-beta', nome: 'Hering · hering-beta', href: '#/projeto/Hering' }], vazio: null });
+  assert.deepEqual(foraDaMesa([]).linhas, []);
+  assert.equal(foraDaMesa([]).vazio, 'Nenhum repositório com a topologia do Dev-flow fora da Mesa.');
+});
+
+test('achadosDoDevflow: uma linha por raia que conhece o PR, com o endereço da ficha; o resumo diz as que falharam', () => {
+  const resposta = {
+    achados: [{ raia: 'BETA', nome: 'BETA', ficha: { state: { label: 'entregue em Production' } } }],
+    falhas: [{ raia: 'FRONT', tipo: 'fora' }],
+  };
+  assert.deepEqual(achadosDoDevflow(1102, resposta), {
+    linhas: [{ raia: 'BETA', nome: 'BETA', href: '#/mesa/BETA/ficha/1102', situacao: 'entregue em Production' }],
+    resumo: '#1102 em 1 repositório · 1 não respondeu',
+  });
+  assert.equal(achadosDoDevflow(9, { achados: [], falhas: [] }).resumo, 'Nenhum repositório da Mesa conhece o #9.');
+  assert.equal(achadosDoDevflow(9, { achados: [], falhas: [{}, {}] }).resumo, 'Nenhum repositório da Mesa conhece o #9 · 2 não responderam');
+});
+
+test('busca: o tom da situação de cada resultado (sua vez, em review fora, em Espera ou calmo)', () => {
+  const tom = (termo) => buscar([raia()], termo, MAQUINAS, AGORA).resultados[0].tom;
+  assert.equal(tom('1163'), 'vez');
+  assert.equal(tom('1176'), 'fora');
+  assert.equal(tom('1170'), 'espera');
+  assert.equal(tom('1016'), null);
 });
