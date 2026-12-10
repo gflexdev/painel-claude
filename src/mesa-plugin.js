@@ -116,7 +116,9 @@ export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr }) {
   const onde = chamada === 'login'
     ? `cd "$HOME" && export CLAUDE_PLUGIN_ROOT=${aspas(plugin)}`
     : `cd ${aspas(clone)} && export CLAUDE_PROJECT_DIR=${aspas(clone)} CLAUDE_PLUGIN_ROOT=${aspas(plugin)}`;
-  return `${vps ? NVM : ''}${onde} && ${CHAMADAS[chamada](pr)}`;
+  if (chamada === 'login') return `${vps ? NVM : ''}${onde} && ${CHAMADAS.login()}`;
+  // A saída passa por um arquivo: os scripts do jp saem por process.exit, que num pipe corta o que passa de 64 KB.
+  return `${vps ? NVM : ''}${onde} || exit $?; f=$(mktemp) || exit 1; ${CHAMADAS[chamada](pr)} >"$f"; s=$?; cat "$f"; rm -f "$f"; exit $s`;
 }
 
 /** `https://github.com/<dono>/<nome>` → `<dono>/<nome>`; outro endereço dá null. */

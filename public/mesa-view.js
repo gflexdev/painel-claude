@@ -337,18 +337,23 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const no = el('div', 'mesa-raia-nome');
     if (caso) no.append(el('span', 'mesa-estado-caso', caso));
     const titulo = el('div', 'mesa-raia-titulo');
-    titulo.append(el('span', 'mesa-raia-cor'), el('h2', '', raia.nome));
+    const nome = el('h2', '', raia.nome);
+    // O nome do cadastro costuma ser longo (HERING-JAGUAR-PLUS-FRONTEND): menor, para quebrar em duas linhas, não três.
+    if (raia.nome.length > 14) nome.dataset.longo = '';
+    titulo.append(el('span', 'mesa-raia-cor'), nome);
+    no.append(titulo);
+    // O repositório do GitHub (o nome na tela já traz o do cadastro), com o ↻ ao lado: na linha do nome ele a estreitava.
+    const linha = el('div', 'mesa-raia-linha');
+    const github = raia.leitura?.github?.split('/').pop();
+    if (github) linha.append(el('span', 'mesa-raia-repo', github));
     if (pode()) {
       const refazer = botao('', 'leve mesa-raia-medir', () => pedirMedicao({ raia: raia.id }));
       refazer.append(icone(TRACOS.medir, 13, 2.2));
       refazer.setAttribute('aria-label', `Medir ${raia.nome} de novo`);
       refazer.title = 'Medir de novo';
-      titulo.append(refazer);
+      linha.append(refazer);
     }
-    no.append(titulo);
-    // O repositório do GitHub (o nome na tela já traz o do cadastro): sai da leitura.
-    const github = raia.leitura?.github?.split('/').pop();
-    if (github) no.append(el('span', 'mesa-raia-repo', github));
+    if (linha.childElementCount) no.append(linha);
     const selos = selosDaRaia(raia);
     if (selos.length && !caso) {
       const linha = el('div', 'mesa-raia-selos');

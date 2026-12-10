@@ -115,7 +115,7 @@ test('ficha: flow.sh no clone do Mac com cache de 60 s; raia e PR inválidos dã
   const { status, body } = await app.pedir('/api/mesa/ficha/BETA/1170');
   assert.equal(status, 200);
   assert.equal(body.data.state.state, '5');
-  assert.match(app.fichas()[0][1], /cd '\/m\/jaguar-beta' && .*flow\.sh" --json --pr 1170$/);
+  assert.match(app.fichas()[0][1], /cd '\/m\/jaguar-beta' && .*flow\.sh" --json --pr 1170 >"\$f"; /);
   await app.pedir('/api/mesa/ficha/beta/1170');
   assert.equal(app.fichas().length, 1, 'a segunda vem do cache');
   for (const caminho of ['/api/mesa/ficha/..%2F..%2Fetc/1170', '/api/mesa/ficha/BETA%3Brm/1170', '/api/mesa/ficha/Hering/1170',
