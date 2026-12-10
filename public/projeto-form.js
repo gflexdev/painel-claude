@@ -159,6 +159,8 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
     }
 
     function fecharLista() {
+      // A busca que ainda ia sair (digitou e fechou antes dos 250 ms) não reabre a lista.
+      clearTimeout(espera);
       lista.hidden = true;
       campo.setAttribute('aria-expanded', 'false');
       campo.removeAttribute('aria-activedescendant');
@@ -221,14 +223,18 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
     });
     campo.addEventListener('focus', () => { if (!campo.value.trim()) sugerir(); });
     campo.addEventListener('keydown', (event) => {
+      // Enter na pasta nunca salva o formulário: escolhe a sugestão marcada ou só confere a pasta digitada.
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!lista.hidden && marcado >= 0) escolher(itens.filter((i) => !i.travado)[marcado]);
+        else { fecharLista(); conferir(); }
+        return;
+      }
       if (lista.hidden) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         // Sem nada marcado, a seta para cima vai à última (marcado -1 - 1 cairia na penúltima).
         marcar(event.key === 'ArrowDown' ? marcado + 1 : (marcado < 0 ? -1 : marcado - 1));
-      } else if (event.key === 'Enter' && marcado >= 0) {
-        event.preventDefault();
-        escolher(itens.filter((i) => !i.travado)[marcado]);
       } else if (event.key === 'Escape') {
         // Fecha só a lista: a janela fica.
         event.preventDefault();

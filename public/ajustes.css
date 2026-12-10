@@ -7,6 +7,7 @@
 
 :is(#launch, #settings, #projeto-janela).picker {
   width: min(420px, calc(100vw - 32px));
+  max-width: none; /* o showModal põe max-width: calc(100% - 38px), que come a largura do celular */
   max-height: calc(100dvh - 48px);
   border: var(--cb-vidro-borda);
   border-radius: var(--cb-raio-xg);
