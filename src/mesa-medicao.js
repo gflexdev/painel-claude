@@ -1,0 +1,275 @@
+// src/mesa-medicao.js
+// A medição da Mesa (spec do PR 8, 3.4 e 3.11): uma fila, um repositório por vez, que roda o plugin jp pelo runner da
+// Carga. A Fila sai do clone do Mac; as Sessões de passo e os rascunhos, de cada máquina com o clone. A última leitura
+// boa de cada raia fica em memória e em <dir>/<id>.json, e o erro da última tentativa fica ao lado sem apagá-la.
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  SCRIPT_DOS_PLUGINS, TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida,
+  passosDaSaida, rascunhosDaSaida, scriptDaMesa, scriptDosNomes, versaoServe,
+} from './mesa-plugin.js';
+import { raiaPeloId } from './mesa-raias.js';
+
+const MIN = 60_000;
+/** A Fila e o login a cada 20 min; Sessões de passo e rascunhos a cada 5; ao abrir a Mesa, a leitura com mais de 2. */
+export const INTERVALOS = Object.freeze({ fila: 20 * MIN, passos: 5 * MIN, velha: 2 * MIN, plugin: 20 * MIN });
+/** Os grupos da leitura na ordem das caixas, e o nome da caixa de cada um (o do endereço e do Aviso). */
+const GRUPOS = ['revisar', 'publicarHml', 'validacao', 'publicarProd'];
+const CAIXA = { revisar: 'revisar', publicarHml: 'staging', validacao: 'validacao', publicarProd: 'production' };
+const AVISAM = ['revisar', 'publicarHml', 'publicarProd'];
+
+const chaveDa = (l) => l.prod ?? l.hml;
+const chavesDo = (leitura, grupo) => new Set((leitura?.grupos?.[grupo] ?? []).map(chaveDa));
+
+/** A seta depois de cada caixa acende quando uma Change passou dela para a seguinte desde a leitura anterior. */
+export function setas(anterior, nova) {
+  return [0, 1, 2].map((i) => {
+    const antes = chavesDo(anterior, GRUPOS[i]);
+    return (nova.grupos[GRUPOS[i + 1]] ?? []).some((l) => antes.has(chaveDa(l)));
+  });
+}
+
+/** O Aviso do Repositório vigiado: as Changes que entraram em Revisar, Staging ou Production; null sem nenhuma. */
+export function avisoDaMesa(raia, anterior, nova) {
+  const contagens = {};
+  for (const grupo of AVISAM) {
+    const antes = chavesDo(anterior, grupo);
+    const entraram = (nova.grupos[grupo] ?? []).filter((l) => !antes.has(chaveDa(l))).length;
+    if (entraram) contagens[CAIXA[grupo]] = entraram;
+  }
+  const caixas = Object.keys(contagens);
+  if (!caixas.length) return null;
+  return { status: 'mesa', name: `Mesa · ${raia.nome}`, project: raia.projeto, raia: raia.id, caixa: caixas[0], contagens };
+}
+
+/**
+ * @param {{ raias: () => object[], maquinas: () => object[], run: Function, pastaExiste: (maquina, caminho) => Promise<boolean>,
+ *   dir: string, agora?: () => number, jpDir?: string | null, onChange?: Function, onAviso?: Function, onError?: Function }} deps
+ *   raias() são as de raiasDaMesa (src/mesa-raias.js); jpDir é o PAINEL_JP_DIR, o plugin do Mac no painel de teste.
+ */
+export function createMedicao(deps) {
+  const { raias, maquinas, run, pastaExiste, dir, agora = Date.now, jpDir = null } = deps;
+  const { onChange = () => {}, onAviso = () => {}, onError = () => {} } = deps;
+  const estados = new Map();
+  const plugins = new Map();
+  const logins = new Map();
+  const fila = [];
+  let rodando = null;
+  let corrente = Promise.resolve();
+  let timer = null;
+
+  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, semClone: [], passos: {}, rascunhos: {}, filaEm: null, passosEm: null });
+  const estadoDe = (id) => {
+    if (!estados.has(id)) estados.set(id, vazio());
+    return estados.get(id);
+  };
+
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const nome of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+    try {
+      const { id, leitura } = JSON.parse(readFileSync(join(dir, nome), 'utf8'));
+      if (typeof id === 'string' && leitura) Object.assign(estadoDe(id), { leitura, filaEm: leitura.em });
+    } catch (error) {
+      onError(`a leitura guardada da Mesa em ${nome} não abriu`, error);
+    }
+  }
+
+  function guardar(id, leitura) {
+    const arquivo = join(dir, `${encodeURIComponent(id)}.json`);
+    try {
+      writeFileSync(`${arquivo}.tmp`, `${JSON.stringify({ id, leitura })}\n`, { mode: 0o600 });
+      renameSync(`${arquivo}.tmp`, arquivo);
+    } catch (error) {
+      onError('falha ao guardar a leitura da Mesa', error);
+    }
+  }
+
+  /** O jp da máquina: a lista de plugins instalados e o plugin.json de cada um. Fica guardado por 20 min. */
+  async function localizar(maquina) {
+    const visto = plugins.get(maquina.id);
+    if (visto && agora() - visto.em < INTERVALOS.plugin) return visto.plugin;
+    let plugin = null;
+    try {
+      const candidatos = maquina.tipo === 'mac' && jpDir
+        ? [{ installPath: jpDir, version: null }]
+        : candidatosDoInstalled(await run(maquina, SCRIPT_DOS_PLUGINS, { timeout: TEMPOS.login }));
+      if (candidatos.length) {
+        const nomes = nomesDaSaida(await run(maquina, scriptDosNomes(candidatos.map((c) => c.installPath)), { timeout: TEMPOS.login }));
+        plugin = escolherPlugin(candidatos, nomes);
+      }
+    } catch (error) {
+      onError(`o plugin jp não foi lido em ${maquina.nome}`, error);
+    }
+    plugins.set(maquina.id, { plugin, em: agora() });
+    return plugin;
+  }
+
+  async function faltaClone(raia, lista) {
+    const falta = raia.clones.mac ? [] : [{ maquina: 'mac', caminho: null }];
+    for (const m of lista) {
+      const caminho = raia.clones[m.id];
+      if (!caminho) continue;
+      try {
+        if (!(await pastaExiste(m.id, caminho))) falta.push({ maquina: m.id, caminho });
+      } catch (error) {
+        onError(`a pasta de ${raia.id} não foi conferida em ${m.nome}`, error);
+      }
+    }
+    return falta;
+  }
+
+  async function lerFila(raia, e, mac) {
+    const plugin = await localizar(mac);
+    if (!plugin || !versaoServe(plugin.versao)) {
+      const texto = plugin ? `o jp ${plugin.versao} é velho para a Mesa, que pede a 0.49 ou mais nova` : 'o plugin jp não está no Mac';
+      e.erro = { tipo: 'sem-plugin', texto, maquina: 'mac', em: agora() };
+      return;
+    }
+    try {
+      const script = scriptDaMesa('fila', { clone: raia.clones.mac, plugin: plugin.installPath });
+      const nova = leituraDaFila(await run(mac, script, { timeout: TEMPOS.fila }), agora());
+      const anterior = e.leitura;
+      e.leitura = { ...nova, versao: plugin.versao, setas: setas(anterior, nova) };
+      e.erro = null;
+      guardar(raia.id, e.leitura);
+      const aviso = raia.vigiado && anterior ? avisoDaMesa(raia, anterior, nova) : null;
+      if (aviso) onAviso(aviso);
+    } catch (error) {
+      e.erro = { ...erroDoPlugin(error), versao: plugin.versao, maquina: 'mac', em: agora() };
+    }
+  }
+
+  async function conferirLogin(m, plugin) {
+    const visto = logins.get(m.id);
+    if (visto && agora() - visto.em < INTERVALOS.fila) return;
+    try {
+      const saida = await run(m, scriptDaMesa('login', { plugin: plugin.installPath, vps: m.tipo !== 'mac' }), { timeout: TEMPOS.login });
+      const { estado, login, validoAte } = loginDaSaida(saida);
+      logins.set(m.id, { estado, login, validoAte, em: agora() });
+    } catch (error) {
+      logins.set(m.id, { estado: 'falha', login: null, validoAte: null, em: agora() });
+      onError(`o login do Dev-flow não foi conferido em ${m.nome}`, error);
+    }
+  }
+
+  async function lerPassos(raia, e, m, plugin) {
+    const onde = { clone: raia.clones[m.id], plugin: plugin.installPath, vps: m.tipo !== 'mac' };
+    try {
+      const saida = await run(m, scriptDaMesa('passos', onde), { timeout: TEMPOS.passos });
+      e.passos[m.id] = passosDaSaida(saida, e.leitura?.github).map((p) => ({ ...p, maquina: m.id }));
+    } catch (error) {
+      onError(`as Sessões de passo de ${raia.id} não vieram de ${m.nome}`, error);
+    }
+    try {
+      const saida = await run(m, scriptDaMesa('rascunhos', onde), { timeout: TEMPOS.rascunhos });
+      e.rascunhos[m.id] = rascunhosDaSaida(saida).map((r) => ({ ...r, maquina: m.id }));
+    } catch (error) {
+      onError(`os rascunhos de ${raia.id} não vieram de ${m.nome}`, error);
+    }
+  }
+
+  /** 'tudo' confere os clones, lê a Fila e o login; 'passos' só as Sessões de passo e os rascunhos. */
+  async function medir(id, tipo) {
+    const raia = raiaPeloId(raias(), id);
+    if (!raia) return;
+    const e = estadoDe(raia.id);
+    const lista = maquinas();
+    if (tipo === 'tudo') {
+      e.medindo = { desde: agora() };
+      e.filaEm = agora();
+      onChange();
+      e.semClone = await faltaClone(raia, lista);
+    }
+    const comClone = lista.filter((m) => raia.clones[m.id] && !e.semClone.some((s) => s.maquina === m.id));
+    const mac = comClone.find((m) => m.tipo === 'mac');
+    if (tipo === 'tudo' && mac) await lerFila(raia, e, mac);
+    for (const m of lista) {
+      if (!comClone.includes(m)) {
+        delete e.passos[m.id];
+        delete e.rascunhos[m.id];
+        continue;
+      }
+      const plugin = await localizar(m);
+      if (!plugin) continue;
+      await lerPassos(raia, e, m, plugin);
+      if (tipo === 'tudo') await conferirLogin(m, plugin);
+    }
+    e.passosEm = agora();
+  }
+
+  async function girar() {
+    while (fila.length) {
+      rodando = fila.shift();
+      const e = estadoDe(rodando.id);
+      e.naFila = false;
+      try {
+        await medir(rodando.id, rodando.tipo);
+      } catch (error) {
+        onError('a medição da Mesa falhou', error);
+      } finally {
+        e.medindo = null;
+        rodando = null;
+        onChange();
+      }
+    }
+  }
+
+  /** Põe na fila; sem id, todas as raias. Quem já está na fila ou medindo não entra de novo. */
+  function pedir(id = null, tipo = 'tudo') {
+    const ids = id ? [raiaPeloId(raias(), id)?.id].filter(Boolean) : raias().map((r) => r.id);
+    for (const i of ids) {
+      if (rodando?.id === i) continue;
+      const ja = fila.find((f) => f.id === i);
+      if (ja) {
+        if (tipo === 'tudo') ja.tipo = 'tudo';
+        continue;
+      }
+      fila.push({ id: i, tipo });
+      estadoDe(i).naFila = true;
+    }
+    if (!rodando && fila.length) corrente = girar();
+    return ids.length;
+  }
+
+  /** O relógio da Medição automática: roda a cada minuto e pede o que venceu, só nas raias com a chave ligada. */
+  function tique() {
+    for (const r of raias().filter((x) => x.auto)) {
+      const e = estadoDe(r.id);
+      if (!e.filaEm || agora() - e.filaEm >= INTERVALOS.fila) pedir(r.id, 'tudo');
+      else if (!e.passosEm || agora() - e.passosEm >= INTERVALOS.passos) pedir(r.id, 'passos');
+    }
+  }
+
+  return {
+    pedir,
+    tique,
+    /** Ao abrir a Mesa: as raias sem leitura ou com a leitura de mais de 2 min. */
+    pedirVelhas() {
+      for (const r of raias()) {
+        const { leitura } = estadoDe(r.id);
+        if (!leitura || agora() - leitura.em > INTERVALOS.velha) pedir(r.id, 'tudo');
+      }
+    },
+    ocioso: () => corrente,
+    iniciar() {
+      timer ??= setInterval(tique, MIN);
+      timer.unref?.();
+    },
+    parar() {
+      clearInterval(timer);
+      timer = null;
+    },
+    /** O estado de uma raia como o GET /api/mesa o entrega (as listas das máquinas juntas). */
+    estado(id) {
+      const { leitura, erro, medindo, naFila, semClone, passos, rascunhos } = estadoDe(id);
+      return { leitura, erro, medindo, naFila, semClone, passos: Object.values(passos).flat(), rascunhos: Object.values(rascunhos).flat() };
+    },
+    logins: () => Object.fromEntries(logins),
+    /** O jp do Mac: { versao, serve }, null se não está lá, undefined se ainda não foi procurado. */
+    plugin() {
+      const visto = plugins.get('mac');
+      if (!visto) return undefined;
+      return visto.plugin ? { versao: visto.plugin.versao, serve: versaoServe(visto.plugin.versao) } : null;
+    },
+  };
+}
