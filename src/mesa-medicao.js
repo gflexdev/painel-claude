@@ -53,6 +53,7 @@ export function createMedicao(deps) {
   const estados = new Map();
   const plugins = new Map();
   const logins = new Map();
+  const fichas = new Map();
   const fila = [];
   let rodando = null;
   let corrente = Promise.resolve();
@@ -168,6 +169,32 @@ export function createMedicao(deps) {
     }
   }
 
+  /** A Ficha de um PR: flow.sh --json no clone do Mac, guardada por 60 s. Lança um erro com o `tipo` do erroDoPlugin. */
+  async function ficha(id, pr) {
+    const falha = ({ tipo, texto }) => Object.assign(new Error(texto), { tipo });
+    const raia = raiaPeloId(raias(), id);
+    if (!raia?.clones.mac) throw falha({ tipo: 'sem-clone', texto: 'a raia não tem o clone no Mac' });
+    const chaveDaFicha = `${raia.id}#${pr}`;
+    for (const [k, v] of fichas) if (agora() - v.em >= TEMPOS.ficha) fichas.delete(k);
+    if (fichas.has(chaveDaFicha)) return fichas.get(chaveDaFicha).dados;
+    const mac = maquinas().find((m) => m.tipo === 'mac');
+    const plugin = await localizar(mac);
+    if (!plugin) throw falha({ tipo: 'sem-plugin', texto: 'o plugin jp não está no Mac' });
+    let saida;
+    try {
+      saida = await run(mac, scriptDaMesa('ficha', { clone: raia.clones.mac, plugin: plugin.installPath, pr }), { timeout: TEMPOS.ficha });
+    } catch (error) {
+      throw falha(erroDoPlugin(error));
+    }
+    let dados = null;
+    try {
+      dados = JSON.parse(saida);
+    } catch { /* fica null: formato */ }
+    if (!dados || typeof dados.state !== 'object' || !dados.state) throw falha(erroDoPlugin({ tipo: 'formato' }));
+    fichas.set(chaveDaFicha, { em: agora(), dados });
+    return dados;
+  }
+
   /** 'tudo' confere os clones, lê a Fila e o login; 'passos' só as Sessões de passo e os rascunhos. */
   async function medir(id, tipo) {
     const raia = raiaPeloId(raias(), id);
@@ -243,6 +270,7 @@ export function createMedicao(deps) {
   return {
     pedir,
     tique,
+    ficha,
     /** Ao abrir a Mesa: as raias sem leitura ou com a leitura de mais de 2 min. */
     pedirVelhas() {
       for (const r of raias()) {

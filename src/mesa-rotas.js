@@ -1,0 +1,168 @@
+// src/mesa-rotas.js
+// Rotas da Mesa (spec do PR 8, 3.6):
+//   GET  /api/mesa                     as raias com a última leitura, o login por máquina e o plugin do Mac
+//   POST /api/mesa/medir               { raia? , velhas? }: põe na fila; sem raia, todas; velhas, as de mais de 2 min
+//   GET  /api/mesa/ficha/<raia>/<pr>   flow.sh --json --pr N no clone do Mac, guardado por 60 s
+//   GET  /api/mesa/pr/<pr>             a busca fora da Mesa: flow.sh em cada raia, uma por vez
+//   GET  /api/mesa/repositorios        as raias candidatas com pasta no Mac, a topologia e as chaves
+//   POST /api/mesa/chaves              { projeto, repositorio, na_mesa?, vigiado?, auto?, ordem? }
+// Todas pedem o token. As que rodam script ou mudam algo pedem também o Ajuste Abrir sessões (launch); o GET /api/mesa
+// não pede, e por isso sem o launch não devolve caminho de máquina. <raia> é o id de uma raia da Mesa e <pr> só dígitos:
+// o resto é recusado com 400 antes de chegar a qualquer script.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { readBody, sendJson } from './http.js';
+import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js';
+import { chave, nomeDaRota } from './projetos.js';
+
+const MAX_BODY = 4 * 1024;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
+const PR = /^\d{1,7}$/;
+const OFF = 'desligado nos Ajustes';
+const STATUS_DO_ERRO = { 'sem-clone': 409, 'sem-plugin': 409 };
+
+/** O clone do Mac tem a topologia do Dev-flow? É o que põe o repositório no bloco Dev-flow e no "+ repositório". */
+export const temTopologiaNoMac = (clone) => existsSync(join(clone, '.claude', 'flow', 'topology.json'));
+
+/**
+ * @param {object} deps banco, cadastro() (a cópia em memória), raias() (raiasDaMesa), medicao (src/mesa-medicao.js),
+ *   maquinas() (as da escolha), corDe(projeto), temTopologia(clone), aoMudarChaves(), isOn(chave), hasToken(req, url)
+ */
+export function createMesaRoutes(deps) {
+  const { banco, cadastro, raias, medicao, maquinas, corDe, temTopologia = temTopologiaNoMac, aoMudarChaves, isOn, hasToken } = deps;
+  const erro = (res, status, texto, extra = {}) => sendJson(res, status, { success: false, error: texto, ...extra });
+
+  async function lerCorpo(req, res) {
+    try {
+      const corpo = JSON.parse((await readBody(req, MAX_BODY)) || '{}');
+      if (corpo && typeof corpo === 'object' && !Array.isArray(corpo)) return corpo;
+    } catch (error) {
+      if (error.status) throw error;
+    }
+    erro(res, 400, 'corpo inválido');
+    return null;
+  }
+
+  /** O id da raia do trecho da URL, ou null (encoding torto, nome comprido, raia fora da Mesa). */
+  const raiaDaRota = (trecho) => {
+    const nome = nomeDaRota(trecho);
+    return nome ? raiaPeloId(raias(), nome) : null;
+  };
+
+  function mesa(res) {
+    const launch = isOn('launch');
+    const semCaminho = (s) => ({ ...s, caminho: launch ? s.caminho : null });
+    const plugin = medicao.plugin();
+    return sendJson(res, 200, {
+      success: true,
+      data: {
+        plugin: plugin ?? null,
+        pluginProcurado: plugin !== undefined,
+        podeMedir: launch,
+        maquinas: maquinas().map(({ id, nome }) => ({ id, nome })),
+        logins: Object.fromEntries(Object.entries(medicao.logins()).map(([id, l]) => [id, { estado: l.estado, login: l.login }])),
+        raias: raias().map((r) => {
+          const estado = medicao.estado(r.id);
+          return {
+            id: r.id, nome: r.nome, projeto: r.projeto, cor: corDe(r.projeto), vigiado: r.vigiado, auto: r.auto, ordem: r.ordem,
+            ...estado, semClone: estado.semClone.map(semCaminho),
+          };
+        }),
+      },
+    });
+  }
+
+  async function medir(req, res) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (corpo.velhas === true) {
+      medicao.pedirVelhas();
+      return sendJson(res, 200, { success: true, data: { pedidas: null } });
+    }
+    if (corpo.raia !== undefined && (typeof corpo.raia !== 'string' || !raiaPeloId(raias(), corpo.raia))) {
+      return erro(res, 400, 'a raia não está na Mesa');
+    }
+    return sendJson(res, 200, { success: true, data: { pedidas: medicao.pedir(corpo.raia ?? null) } });
+  }
+
+  async function ficha(res, raia, pr) {
+    try {
+      return sendJson(res, 200, { success: true, data: await medicao.ficha(raia.id, Number(pr)) });
+    } catch (error) {
+      return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
+    }
+  }
+
+  /** Uma raia por vez, para não abrir N clientes do Dev-flow juntos. O número se repete entre repositórios. */
+  async function porPr(res, pr) {
+    const achados = [];
+    const falhas = [];
+    for (const raia of raias()) {
+      try {
+        achados.push({ raia: raia.id, nome: raia.nome, ficha: await medicao.ficha(raia.id, Number(pr)) });
+      } catch (error) {
+        falhas.push({ raia: raia.id, tipo: error.tipo ?? 'falha' });
+      }
+    }
+    return sendJson(res, 200, { success: true, data: { achados, falhas } });
+  }
+
+  function repositorios(res) {
+    const chaves = banco.chavesDaMesa();
+    const doPar = (r) => chaves.find((c) => chave(c.projeto) === chave(r.projeto) && chave(c.repositorio) === chave(r.repositorio));
+    const lista = raiasCandidatas(cadastro()).filter((r) => r.clones.mac).map((r) => {
+      const c = doPar(r);
+      return {
+        id: r.id, nome: r.nome, projeto: r.projeto, repositorio: r.repositorio, topologia: temTopologia(r.clones.mac),
+        naMesa: c?.naMesa ?? false, vigiado: c?.vigiado ?? false, auto: c?.auto ?? true, ordem: c?.ordem ?? null,
+      };
+    });
+    return sendJson(res, 200, { success: true, data: lista });
+  }
+
+  async function chaves(req, res) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    const projeto = cadastro().find((p) => typeof corpo.projeto === 'string' && chave(p.nome) === chave(corpo.projeto));
+    if (!projeto) return erro(res, 400, 'projeto não encontrado');
+    if (!repositorioValido(projeto, corpo.repositorio)) return erro(res, 400, 'o repositório não é deste projeto');
+    const bool = (v) => v === undefined || typeof v === 'boolean';
+    if (![corpo.na_mesa, corpo.vigiado, corpo.auto].every(bool)) return erro(res, 400, 'as chaves são true ou false');
+    if (corpo.ordem !== undefined && !Number.isInteger(corpo.ordem)) return erro(res, 400, 'a ordem é um número inteiro');
+    const repositorio = projeto.repositorios.find((r) => chave(r) === chave(corpo.repositorio)) ?? '';
+    banco.salvarChavesDaMesa({
+      projeto: projeto.nome, repositorio, naMesa: corpo.na_mesa, vigiado: corpo.vigiado, auto: corpo.auto, ordem: corpo.ordem,
+    });
+    banco.limparChavesDaMesa(projeto.nome, projeto.repositorios.length ? projeto.repositorios : ['']);
+    aoMudarChaves();
+    return sendJson(res, 200, { success: true, data: { chaves: banco.chavesDaMesa() } });
+  }
+
+  return {
+    async handle(req, res, url) {
+      const rota = ROTA.exec(url.pathname);
+      if (!rota) return false;
+      const [, nome, raiaCrua, prDaFicha, prDaBusca] = rota;
+      const post = ['medir', 'chaves'].includes(nome);
+      if (req.method !== (post ? 'POST' : 'GET')) return false;
+      const leitura = !nome && !raiaCrua && !prDaBusca;
+      if (!hasToken(req, url) || (!leitura && !isOn('launch'))) {
+        req.resume();
+        erro(res, hasToken(req, url) ? 403 : 401, hasToken(req, url) ? OFF : 'token inválido');
+      } else if (leitura) mesa(res);
+      else if (nome === 'medir') await medir(req, res);
+      else if (nome === 'chaves') await chaves(req, res);
+      else if (nome === 'repositorios') repositorios(res);
+      else if (prDaBusca) {
+        if (!PR.test(prDaBusca)) erro(res, 400, 'número do PR inválido');
+        else await porPr(res, prDaBusca);
+      } else {
+        const raia = raiaDaRota(raiaCrua);
+        if (!raia) erro(res, 400, 'a raia não está na Mesa');
+        else if (!PR.test(prDaFicha)) erro(res, 400, 'número do PR inválido');
+        else await ficha(res, raia, prDaFicha);
+      }
+      return true;
+    },
+  };
+}
