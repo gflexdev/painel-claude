@@ -1,0 +1,195 @@
+// test/mesa-tela.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CAIXAS, buscar, caixasDaRaia, estadoDaRaia, gaveta, idadeDaLeitura, mesaDoEndereco, porqueDaEspera, pulso, rotaDaMesa,
+  suaVez,
+} from '../public/mesa.js';
+
+const MIN = 60_000;
+const AGORA = Date.UTC(2026, 11, 10, 13, 0);
+const MAQUINAS = [{ id: 'mac', nome: 'Mac' }, { id: 'vps-dev', nome: 'vps-dev' }];
+const SEM_ESPERA = { em_espera: false, segura: 0, raizes: [] };
+const linha = (prod, o = {}) => ({
+  hml: prod - 1, prod, review: prod - 1, titulo: `PR ${prod}`, autor: 'igor', branch: 'b', state: '4a', label: 'aguardando o review do revisor',
+  acao: 'review', rotulo: '1ª rodada', rodadas: 0, vez: true, desde: '2026-12-08T10:00:00Z', parada: '2d', urls: null, alerta: false,
+  conjunto: null, espera: SEM_ESPERA, em_preparo: false, ...o,
+});
+const espera = (repo, numero, login = 'pedro') => ({ em_espera: true, segura: 0, raizes: [{ tipo: 'author', repo, numero, login }] });
+const raia = (o = {}) => ({
+  id: 'BETA', nome: 'BETA', projeto: 'BETA', cor: 1, repo: 'jaguar-beta', vigiado: true, auto: true,
+  leitura: {
+    em: AGORA - 8 * MIN, versao: '0.49.2', souRevisor: true, ambienteUnico: false, github: 'onebeatco/jaguar-beta', setas: [false, false, true],
+    grupos: {
+      revisar: [linha(1016, { desde: '2026-12-07T10:00:00Z' }), linha(1164, { review: 1163, hml: 1163 }), linha(1176, { review: 1175, rotulo: 'rodada 2' })],
+      publicarHml: [linha(1185, { acao: 'release_staging', state: '5', conjunto: { membros: 2 } }), linha(1170, { acao: 'release_staging', espera: espera('onebeatco/jaguar-plus', 3649) })],
+      validacao: [linha(1120, { state: '6', parada: '2d' })],
+      publicarProd: [],
+    },
+  },
+  erro: null,
+  medindo: null,
+  naFila: false,
+  semClone: [],
+  passos: [{ id: 'p1', passo: 'review', pr: 1175, ambiente: null, login: 'batista', maquina: 'vps-dev', desde: new Date(AGORA - 12 * MIN).toISOString(), rascunhoPronto: false }],
+  rascunhos: [{ pr: 1163, veredito: 'aprovado', achados: 1, em: '2026-12-10T10:00:00Z', maquina: 'mac' }, { pr: 525, veredito: 'review', achados: 1, em: '2026-10-13T19:08:23Z', maquina: 'mac' }],
+  ...o,
+});
+
+test('o endereço da Mesa: #/mesa, a raia, a caixa e a ficha, codificados, e de volta', () => {
+  assert.equal(rotaDaMesa(), '#/mesa');
+  assert.equal(rotaDaMesa('HER · BETA', 'staging'), '#/mesa/HER%20%C2%B7%20BETA/staging');
+  assert.equal(rotaDaMesa('BETA', null, 1170), '#/mesa/BETA/ficha/1170');
+  assert.deepEqual(mesaDoEndereco('#/mesa'), { raia: null, caixa: null, pr: null });
+  assert.deepEqual(mesaDoEndereco('#/mesa/HER%20%C2%B7%20BETA/staging'), { raia: 'HER · BETA', caixa: 'staging', pr: null });
+  assert.deepEqual(mesaDoEndereco('#/mesa/BETA/ficha/1170'), { raia: 'BETA', caixa: null, pr: 1170 });
+  assert.deepEqual(mesaDoEndereco('#/mesa/BETA/outra'), { raia: 'BETA', caixa: null, pr: null }, 'caixa desconhecida abre a raia');
+  assert.equal(mesaDoEndereco('#/mesa/%E0%A4%A'), null);
+  assert.equal(mesaDoEndereco('#/projeto/x'), null);
+  assert.equal(mesaDoEndereco('#sessao=abc'), null);
+  assert.deepEqual(CAIXAS.map((c) => c.id), ['revisar', 'staging', 'validacao', 'production']);
+});
+
+test('caixas: contagem sem as em Espera, selos, Sessões de passo de fora e a linha de cada uma', () => {
+  const [revisar, staging, validacao, production] = caixasDaRaia(raia(), MAQUINAS, AGORA);
+  assert.equal(revisar.n, 3);
+  assert.equal(revisar.tipo, 'wait', 'um rascunho pronto é a sua vez, e vence a sessão rodando');
+  assert.deepEqual(revisar.selos, [{ tipo: 'vez', t: '1 sua vez' }, { tipo: 'sobras', t: '1 rascunho sem uso' }]);
+  assert.equal(revisar.linha, '1 em review · 1 rascunho pronto para o seu OK');
+  assert.deepEqual(revisar.sessoes, [{ tipo: 'fora', modo: 'revisao', titulo: 'Review #1175 · @batista · vps-dev · fora da Mesa' }]);
+  assert.equal(revisar.quem, 'fora da Mesa · vps-dev');
+  assert.equal(staging.n, 1);
+  assert.equal(staging.tipo, 'livre');
+  assert.deepEqual(staging.selos, [{ tipo: 'espera', t: '‖ 1' }]);
+  assert.equal(staging.linha, 'a mais antiga parada há 2d');
+  assert.equal(validacao.tipo, 'autor');
+  assert.equal(validacao.linha, 'com os autores · a mais antiga parada há 2d');
+  assert.equal(production.tipo, 'vazia');
+  assert.equal(production.linha, 'nada para subir');
+  assert.deepEqual([revisar.seta, staging.seta, validacao.seta], [false, false, true], 'a seta depois de cada caixa');
+});
+
+test('caixas: Train viva deixa Staging rodando; alerta vira selo; caixa vazia diz o que falta', () => {
+  const comTrain = raia({
+    passos: [{ id: 't', passo: 'train', pr: null, ambiente: 'staging', login: 'batista', maquina: 'mac', desde: '2026-12-10T10:40:00Z', rascunhoPronto: false }],
+    rascunhos: [],
+  });
+  comTrain.leitura.grupos.publicarProd = [linha(990, { alerta: true, acao: 'release_production' })];
+  const [revisar, staging, , production] = caixasDaRaia(comTrain, MAQUINAS, AGORA);
+  assert.equal(revisar.tipo, 'livre');
+  assert.equal(revisar.linha, 'a mais antiga parada há 2d');
+  assert.equal(staging.tipo, 'run');
+  assert.equal(staging.linha, 'Train de Staging de @batista no Mac');
+  assert.deepEqual(staging.sessoes, [{ tipo: 'fora', modo: 'publicacao', titulo: 'Train de Staging · @batista · Mac · fora da Mesa' }]);
+  assert.deepEqual(production.selos, [{ tipo: 'alerta', t: '1 em alerta' }]);
+  const vazia = raia({ passos: [], rascunhos: [{ pr: 1, veredito: 'x', achados: 0, em: null, maquina: 'mac' }] });
+  vazia.leitura.grupos = { revisar: [], publicarHml: [], validacao: [], publicarProd: [] };
+  const caixas = caixasDaRaia(vazia, MAQUINAS, AGORA);
+  assert.deepEqual(caixas.map((c) => c.linha), ['nada esperando review', 'nada aprovado', 'ninguém validando', 'nada para subir']);
+  assert.deepEqual(caixas[0].selos, [{ tipo: 'sobras', t: '1 rascunho sem uso' }]);
+  assert.deepEqual(caixasDaRaia(raia({ leitura: null }), MAQUINAS, AGORA).map((c) => c.n), [null, null, null, null], 'sem leitura, sem número');
+});
+
+test('pulso e sua vez: a soma das raias', () => {
+  const outra = raia({ id: 'FRONT', passos: [], rascunhos: [] });
+  assert.deepEqual(pulso([raia(), outra], MAQUINAS, AGORA), [
+    { n: 6, nome: 'para revisar' }, { n: 2, nome: 'para Staging' }, { n: 0, nome: 'para Production' },
+  ]);
+  assert.equal(suaVez([raia(), outra], MAQUINAS, AGORA), 1);
+});
+
+test('estado da raia: a ordem dos casos e o texto de cada um', () => {
+  const caso = (o, logins = {}) => estadoDaRaia(raia(o), logins, MAQUINAS, AGORA);
+  assert.equal(caso({}), null, 'raia comum: o mapa');
+  assert.deepEqual(caso({ leitura: null, medindo: { desde: AGORA - 24_000 } }), {
+    tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila pela primeira vez, 24 s.', botao: null,
+  });
+  assert.deepEqual(caso({ medindo: { desde: AGORA - 24_000 } }), {
+    tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila, 24 s. Os números são da leitura de há 8 min.', botao: null,
+  });
+  assert.deepEqual(caso({ erro: { tipo: 'formato', texto: 'x', versao: '0.50.0', em: AGORA } }), {
+    tipo: 'formato', caso: 'FORMATO NOVO DO PLUGIN', botao: { t: '↻ medir de novo', acao: 'medir' },
+    texto: 'O jp 0.50.0 mudou a Fila e a Mesa não entendeu a resposta. Ficam os números da última leitura boa (0.49.2, há 8 min).',
+  });
+  assert.deepEqual(caso({ erro: { tipo: 'fora', texto: 'x', em: AGORA } }), {
+    tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', botao: { t: '↻ tentar de novo', acao: 'medir' },
+    texto: 'Dados de há 8 min: o Dev-flow não respondeu.',
+  });
+  assert.equal(caso({ erro: { tipo: 'login', texto: 'x', em: AGORA } }).texto, 'O Dev-flow pediu login no Mac. Ficam os números de há 8 min.');
+  assert.equal(caso({ erro: { tipo: 'recusa', texto: 'sem acesso', em: AGORA } }).texto, 'A medição falhou: sem acesso. Ficam os números de há 8 min.');
+  const soLer = raia();
+  soLer.leitura.souRevisor = false;
+  assert.deepEqual(estadoDaRaia(soLer, {}, MAQUINAS, AGORA), { tipo: 'so-ler', caso: 'SÓ PARA LER', texto: 'Você não é Maintainer aqui: dá para ver a Fila.', botao: null });
+  assert.deepEqual(caso({}, { 'vps-dev': { estado: 'vencido' } }), {
+    tipo: 'login', caso: 'LOGIN VENCIDO NA VPS-DEV', texto: 'O Dev-flow pediu login na vps-dev.', botao: null,
+  });
+  assert.deepEqual(caso({ semClone: [{ maquina: 'vps-dev', caminho: '/home/dev/projects/jaguar-beta' }] }), {
+    tipo: 'sem-clone', caso: 'SEM O CLONE NA VPS-DEV', texto: 'A vps-dev não tem o clone em /home/dev/projects/jaguar-beta.',
+    botao: { t: 'Cadastrar a pasta', acao: 'projeto' },
+  });
+  assert.equal(caso({ semClone: [{ maquina: 'vps-dev', caminho: null }] }).texto, 'A vps-dev não tem o clone deste repositório.');
+  assert.equal(caso({ semClone: [{ maquina: 'mac', caminho: null }], leitura: null }).caso, 'SEM O CLONE NO MAC');
+  const emDia = raia({ rascunhos: [], passos: [] });
+  emDia.leitura.grupos = { revisar: [], publicarHml: [], validacao: [linha(1)], publicarProd: [] };
+  assert.deepEqual(estadoDaRaia(emDia, {}, MAQUINAS, AGORA), {
+    tipo: 'em-dia', caso: 'TUDO EM DIA', texto: 'Nada esperando você. A Validação é a vez do autor.', botao: null,
+  });
+});
+
+test('porqueDaEspera: o PR de quem segura, ou a dependência sem PR', () => {
+  assert.equal(porqueDaEspera(espera('onebeatco/jaguar-plus', 3649), 'onebeatco/jaguar-beta'), 'espera jaguar-plus#3649');
+  assert.equal(porqueDaEspera(espera('onebeatco/jaguar-beta', 542, 'pedro'), 'onebeatco/jaguar-beta'), 'espera uma dependência sem PR, a cargo de @pedro');
+  assert.equal(porqueDaEspera({ em_espera: true, raizes: [] }, 'x'), 'espera uma dependência de Release');
+});
+
+test('busca: número dos dois PRs, título e autor; as caixas achadas acendem; sem nada, o Dev-flow', () => {
+  const outra = raia({ id: 'HER', nome: 'HER · BETA', passos: [], rascunhos: [] });
+  outra.leitura.grupos = { revisar: [linha(117, { titulo: 'saldo negativo' })], publicarHml: [], validacao: [], publicarProd: [] };
+  const achado = buscar([raia(), outra], '#117', MAQUINAS, AGORA);
+  assert.deepEqual(achado.resultados.map((r) => [r.pr, r.raia, r.caixa]), [[1176, 'BETA', 'revisar'], [1170, 'BETA', 'staging'], [117, 'HER', 'revisar']]);
+  assert.deepEqual([...achado.acesas], ['BETA/revisar', 'BETA/staging', 'HER/revisar']);
+  assert.equal(achado.resumo, '3 PRs em 2 repositórios · a caixa de cada um está acesa na Mesa');
+  assert.equal(achado.resultados[1].situacao, '‖ em Espera: espera jaguar-plus#3649');
+  assert.equal(achado.resultados[1].raiaNome, 'BETA');
+  assert.equal(achado.resultados[1].caixaNome, 'Staging');
+  assert.equal(buscar([raia()], 'PR 1016', MAQUINAS, AGORA).resultados[0].situacao, 'aguardando o review do revisor, parada há 2d');
+  assert.equal(buscar([raia()], '1163', MAQUINAS, AGORA).resultados[0].situacao, 'rascunho pronto para o seu OK · Mac');
+  assert.equal(buscar([raia()], '1176', MAQUINAS, AGORA).resultados[0].situacao, 'em review por @batista na vps-dev');
+  assert.equal(buscar([raia()], 'IGOR', MAQUINAS, AGORA).resultados.length, 6, 'até 6 resultados');
+  const nada = buscar([raia()], '1102', MAQUINAS, AGORA);
+  assert.deepEqual([nada.resultados, nada.devflow, nada.resumo], [[], 1102, 'Nenhum PR com “1102” na Mesa. Enter procura no Dev-flow.']);
+  assert.equal(buscar([raia()], 'xyz', MAQUINAS, AGORA).devflow, null);
+  assert.equal(buscar([raia()], '  ', MAQUINAS, AGORA), null);
+});
+
+test('gaveta de Revisar: mais antigas primeiro, a sessão de fora e o rascunho em cada linha, e os sem uso', () => {
+  const g = gaveta(raia(), 'revisar', MAQUINAS, AGORA);
+  assert.equal(g.titulo, 'Revisar · BETA');
+  assert.equal(g.n, 3);
+  assert.equal(g.frase, 'self-review feito, esperando você · mais antigas primeiro');
+  assert.deepEqual(g.linhas.map((l) => [l.pr, l.sub, l.status, l.statusTipo]), [
+    [1016, 'review em #1015 · @igor · 1ª rodada', '', null],
+    [1164, 'review em #1163 · @igor · 1ª rodada', 'rascunho pronto: aprovado · 1 achado · Mac', 'wait'],
+    [1176, 'review em #1175 · @igor · rodada 2', 'em review por @batista · vps-dev · há 12 min', 'fora'],
+  ]);
+  assert.deepEqual(g.sobras, [{ pr: 525, texto: 'rascunho: review · 1 achado · Mac' }]);
+  assert.equal(g.train, null);
+});
+
+test('gaveta de Staging: a Train de fora em cima, o Bundle, e as em Espera à parte com o porquê', () => {
+  const comTrain = raia({ passos: [{ id: 't', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', maquina: 'vps-dev', desde: '2026-12-10T12:00:00Z', rascunhoPronto: false }] });
+  const g = gaveta(comTrain, 'staging', MAQUINAS, AGORA);
+  assert.equal(g.titulo, 'Staging · BETA');
+  assert.equal(g.n, 1);
+  assert.equal(g.emEspera, '+ 1 em Espera');
+  assert.deepEqual(g.train, { titulo: 'Train de Staging · vps-dev', sub: 'de @eu · fora da Mesa · há 1 h' });
+  assert.deepEqual(g.linhas.map((l) => [l.pr, l.sub, l.bundle]), [[1185, 'review em #1184 · @igor', 'Bundle de 2']]);
+  assert.deepEqual(g.espera, [{ pr: 1170, titulo: 'PR 1170', idade: '2d', porque: 'espera jaguar-plus#3649' }]);
+  assert.equal(gaveta(raia(), 'validacao', MAQUINAS, AGORA).linhas.length, 1);
+  assert.equal(gaveta(raia({ leitura: null }), 'revisar', MAQUINAS, AGORA), null);
+});
+
+test('idadeDaLeitura: o botão do topo', () => {
+  assert.equal(idadeDaLeitura(AGORA - 8 * MIN, AGORA), 'medido há 8 min');
+  assert.equal(idadeDaLeitura(null, AGORA), 'ainda não medido');
+});
