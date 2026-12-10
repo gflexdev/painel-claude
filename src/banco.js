@@ -54,7 +54,7 @@ const MIGRACOES = Object.freeze([
      UNION ALL SELECT projeto, MIN(criada_em) FROM demanda WHERE projeto <> '' GROUP BY projeto;`,
   // 5: o cadastro à mão (PR 6): a pasta de cada máquina e os nomes (repositórios e apelidos) de cada projeto. Começa do
   // zero: os projetos criados sozinhos (semente da 4, pasta vista e log-job) saem. As demandas guardam o nome em texto.
-  // O projeto das filhas é NOCASE como o do pai: trocar só a grafia não dispara o CASCADE (para o SQLite a chave é a mesma).
+  // O projeto das filhas é NOCASE como o do pai: trocar só a grafia não dispara o CASCADE, e o DELETE pelo nome novo acha as filhas da grafia velha.
   `CREATE TABLE projeto_pasta (
      projeto TEXT NOT NULL COLLATE NOCASE REFERENCES projeto(nome) ON UPDATE CASCADE ON DELETE CASCADE,
      maquina TEXT NOT NULL, caminho TEXT NOT NULL,

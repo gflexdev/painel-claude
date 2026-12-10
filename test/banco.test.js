@@ -264,6 +264,9 @@ test('salvarProjeto: o banco recusa a mesma pasta e o mesmo nome em dois projeto
   assert.deepEqual(banco.cadastro().map((p) => p.nome), ['Loja']);
   banco.salvarProjeto(null, { ...site, pastas: { 'vps-dev': '/u/dev/Loja' } }, 20);
   assert.deepEqual(banco.cadastro().map((p) => p.nome), ['Loja', 'site'], 'a mesma pasta em outra máquina pode');
+  banco.criarDemanda({ id: 'd1', titulo: 'Velha', pasta: '/u/dev/Loja', projeto: 'Loja', criadaEm: 5 });
+  assert.throws(() => banco.salvarProjeto('Loja', { ...LOJA, nome: 'mercado', pastas: { 'vps-dev': '/u/dev/Loja' } }, 30), /UNIQUE/);
+  assert.equal(banco.demanda('d1').projeto, 'Loja', 'renomear que falha no meio volta tudo, a demanda também');
 });
 
 test('apagarProjeto tira as pastas e os nomes; as demandas guardam o texto e voltam com o mesmo nome', () => {
