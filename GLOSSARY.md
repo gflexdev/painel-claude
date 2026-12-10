@@ -47,9 +47,37 @@ _Evitar_: agente, filha
 O trabalho que o dono pede ao painel, com título e projeto. Vive além das sessões que trabalham nela.
 _Evitar_: tarefa, ticket
 
+**Change**:
+O trabalho em voo num repositório do fluxo do Dev-flow (Onebeat), do PR aberto até a entrega, identificado pelo
+PR de produção. Mora no Dev-flow, que diz o estado, a vez e o próximo passo; o painel mostra e age, nunca guarda
+nem calcula esse estado. O nome fica em inglês, como no plugin `jp`.
+_Evitar_: demanda, tarefa, PR (sozinho)
+
+**Mesa**:
+A página "Dev-flow Mesa" do painel: a Fila de Maintainer de cada repositório do fluxo do Dev-flow que o dono
+acrescentou, em três grupos (revisar, publicar em Staging, publicar em Production), e as **Demandas** que ela
+abriu. É a Desk do plugin `jp`, de vários repositórios numa tela só.
+_Evitar_: Desk, FlowDesk, fábrica, painel de revisão
+
+**Ficha da Change**:
+O que a **Mesa** mostra de uma **Change** ao abri-la, pela busca por PR ou por uma caixa: por que ela está onde
+está, o Track, o tempo no passo, a Espera, o Bundle e o histórico, tudo como o Dev-flow responde.
+_Evitar_: detalhe, card do PR, página da demanda
+
+**Raia**:
+Uma linha da **Mesa**: um repositório do fluxo do Dev-flow, que no cadastro é o par (projeto, repositório). O
+projeto sem repositórios é uma raia só, com o nome dele; o com repositórios tem uma por repositório ligado, com o nome
+"projeto · repositório". Entra na Mesa pela chave Na Mesa da página do projeto.
+_Evitar_: trilha, faixa, linha do repositório
+
+**Caixa**:
+Um dos quatro passos que a **Mesa** desenha em cada **Raia**: Revisar, Staging, Validação e Production, com o
+número de **Changes** ali, os selos (sua vez, em Espera, rascunhos sem uso, alerta) e a gaveta que abre a lista.
+_Evitar_: coluna, etapa, grupo
+
 **Modo**:
-Como uma sessão trabalha numa demanda: **Livre**, **Investigação** ou **Análise**. Implementação e Revisão chegam
-depois. Investigação e Análise trocam entre si na mesma sessão; de um deles para o Livre, numa sessão nova da demanda.
+Como uma sessão trabalha numa demanda: **Livre**, **Investigação**, **Análise**, **Revisão** ou **Publicação**.
+Implementação chega depois. Investigação e Análise trocam entre si na mesma sessão; de um deles para o Livre, numa sessão nova da demanda.
 
 **Livre**:
 O modo em que o dono conduz a sessão pelo painel, na pasta do projeto, sem worktree.
@@ -59,6 +87,15 @@ Modo de só leitura que procura a causa e entrega achados e uma proposta de corr
 
 **Análise**:
 Modo de só leitura que entrega plano, spec ou decisões.
+
+**Revisão**:
+Modo em que o dono, como Maintainer, revisa o PR de uma **Change** no clone, sem worktree, e publica o review com
+o OK dele. Sem **Trava de leitura**.
+
+**Publicação**:
+Modo em que o dono, como Maintainer, sobe uma ou várias **Changes** para Staging ou Production pela Train do
+Dev-flow, no clone, sem worktree. Sem **Trava de leitura**.
+_Evitar_: deploy, esteira (é a de entrega do painel)
 
 **Trava de leitura**:
 O hook do painel nas sessões de Investigação e Análise: recusa `Write`, `Edit`, `NotebookEdit` e `EnterWorktree`,
@@ -86,8 +123,13 @@ _Evitar_: filtro, aba, lista
 ### Avisos
 
 **Vigiar**:
-Pedir ao painel que mande um **Aviso** quando uma sessão chegar a terminou, esperando você ou erro.
+Pedir ao painel que mande um **Aviso** quando uma sessão chegar a terminou, esperando você ou erro, ou quando entrar
+**Change** nova num grupo da **Mesa** de um repositório.
 _Evitar_: marcar, acompanhar, seguir
+
+**Repositório vigiado**:
+Um repositório da **Mesa** que o dono escolheu vigiar: cada medição que achar **Change** nova para revisar, para
+Staging ou para Production gera um **Aviso** só, juntando tudo.
 
 **Sessão vigiada**:
 Uma sessão que o dono escolheu vigiar, até ela chegar a terminou ou erro; só ela gera **Avisos**.
@@ -188,7 +230,15 @@ O que o painel ou o log-job viu e não cai em nenhum projeto cadastrado.
 
 ## Relações
 
-- Um **Aviso** sai sempre de uma **Sessão vigiada**; sessão que não é vigiada nunca gera **Aviso**
+- Cada ação de Maintainer sobre uma **Change** (revisar, publicar em Staging, publicar em Production) abre uma
+  **Demanda** própria, de um passo, concluída quando o passo termina; uma **Change** pode ter várias **Demandas**,
+  e uma **Demanda** de publicação em lote toca várias **Changes**
+
+- Um **Aviso** sai sempre de algo vigiado: uma **Sessão vigiada** ou um **Repositório vigiado**; o que não é
+  vigiado nunca gera **Aviso**
+- A sessão que a **Mesa** abre nasce **vigiada**
+- O **Repositório vigiado** avisa só da **Change** que entrou num grupo; a que só mudou de linha ou já estava lá,
+  não
 - Um **Aviso** nasce de uma mudança de **Situação** para terminou, esperando você ou erro
 - Também nasce um **Aviso** quando o turno acaba deixando só comandos em segundo plano (um servidor de dev, um
   build): a sessão continua rodando para o painel, mas o dono fica sabendo que o resto acabou

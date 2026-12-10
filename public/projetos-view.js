@@ -2,12 +2,13 @@
 // do projeto (#/projeto/<nome>), com Editar. Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
 // projeto-form.js. Os dados vêm de /api/projetos e chegam de novo a cada snapshot, no máximo um pedido a cada 2 s; os
 // registros do log-job vêm à parte, uma vez por abertura da página (ou em "Tentar de novo"), e a gaveta uma vez por
-// abertura da lista (ou depois de salvar).
+// abertura da lista (ou depois de salvar). O bloco Dev-flow (PR 8) lê GET /api/mesa/repositorios uma vez por abertura
+// da página e depois de cada chave, só com o Ajuste Abrir sessões.
 import { el } from './format.js';
 import { rotaDaDemanda } from './modos.js';
 import {
   avisoDaGaveta, avisoDosRegistros, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, linhaCurtaDoProjeto,
-  metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes,
+  linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes,
   rotaDoProjeto, subtituloDoGrupo,
 } from './projetos.js';
 
@@ -74,6 +75,10 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   let gaveta = null;
   let gavetaAberta = false;
   let gavetaTodos = false;
+  /** O bloco Dev-flow: null até ler; { linhas } ou { falha }. `devflowPedido` vale até a próxima abertura. */
+  let devflow = null;
+  let devflowPedido = false;
+  let avisoDevflow = '';
   const pode = () => Boolean(features().launch);
   // A primeira pintura pode sair antes do snapshot (sem as features): quando o pode muda, pinta de novo.
   let pintadoCom = null;
@@ -121,6 +126,36 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       gaveta = { linhas: [], total: 0, aviso: null, falha: error.message };
     }
     if (!nome && !editando) pintar();
+  }
+
+  async function carregarDevflow() {
+    const alvo = nome;
+    try {
+      const lista = await api.get('/api/mesa/repositorios');
+      if (alvo === nome) devflow = { linhas: linhasDoDevflow(lista, alvo) };
+    } catch (error) {
+      if (alvo === nome) devflow = { falha: error.message };
+    }
+    if (alvo === nome && !editando) pintar();
+  }
+
+  /** Lê o bloco uma vez por abertura; o launch pode chegar depois da primeira pintura (com o snapshot). */
+  function pedirDevflow() {
+    if (!nome || devflowPedido || !pode()) return;
+    devflowPedido = true;
+    carregarDevflow();
+  }
+
+  /** Uma chave do bloco: o erro fica no próprio bloco; depois o bloco lê de novo. */
+  async function virarChave(entrada, pedidoDaChave) {
+    entrada.disabled = true;
+    try {
+      await api.post('/api/mesa/chaves', pedidoDaChave);
+      avisoDevflow = '';
+    } catch (error) {
+      avisoDevflow = `Não deu: ${error.message}.`;
+    }
+    await carregarDevflow();
   }
 
   /** O formulário salvou ou apagou: a página segue o nome novo (ou volta à lista); a lista e a gaveta vêm de novo. */
@@ -393,6 +428,42 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return bloco;
   }
 
+  function chaveDoDevflow(c) {
+    const rotulo = el('label', 'projeto-chave');
+    const entrada = el('input', 'setting-switch');
+    entrada.type = 'checkbox';
+    entrada.checked = c.ligada;
+    entrada.setAttribute('role', 'switch');
+    entrada.addEventListener('change', () => virarChave(entrada, c.pedido));
+    const texto = el('span', 'projeto-chave-texto');
+    texto.append(el('span', '', c.nome), el('span', 'projeto-nota', c.dica));
+    rotulo.append(texto, entrada);
+    return rotulo;
+  }
+
+  /** O bloco Dev-flow: sem o launch, sem ler ainda ou sem raia com topologia, não aparece. */
+  function blocoDoDevflow() {
+    if (!pode() || !devflow || devflow.linhas?.length === 0) return [];
+    const bloco = secao('projeto-lado projeto-devflow', 'Dev-flow');
+    if (devflow.falha) {
+      bloco.append(el('p', 'projeto-registros-aviso', `Não consegui ler os repositórios do Dev-flow (${devflow.falha}).`));
+      return [bloco];
+    }
+    if (avisoDevflow) {
+      const alerta = el('p', 'projeto-alerta', avisoDevflow);
+      alerta.setAttribute('role', 'alert');
+      bloco.append(alerta);
+    }
+    bloco.append(...devflow.linhas.map((linha) => {
+      const raia = el('div', 'projeto-raia');
+      const cabeca = el('div', 'projeto-raia-cabeca');
+      cabeca.append(el('b', '', linha.nome), el('span', 'projeto-nota', 'topologia encontrada'));
+      raia.append(cabeca, ...linha.chaves.map(chaveDoDevflow));
+      return raia;
+    }));
+    return [bloco];
+  }
+
   function pintarPagina({ projeto, sessoes, demandas, pastas }) {
     const principal = el('div', 'projeto-principal');
     const blocoSessoes = secao('projeto-vidro', 'Sessões abertas', resumoDasSessoes(sessoes));
@@ -402,7 +473,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     blocoDemandas.append(...demandas.abertas.map(itemDaDemanda), ...concluidas(demandas));
     principal.append(blocoSessoes, blocoDemandas);
     const lado = el('aside', 'projeto-aside');
-    lado.append(blocoDasPastas(pastas), blocoDosRegistros());
+    lado.append(...blocoDoDevflow(), blocoDasPastas(pastas), blocoDosRegistros());
     const corpo = el('div', 'projeto-corpo');
     corpo.append(principal, lado);
     const alerta = el('p', 'projeto-alerta', aviso);
@@ -432,6 +503,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     desenhar() {
       if ((!dados && !falha) || (dados && !editando && pintadoCom !== pode())) pintar();
       pedir();
+      pedirDevflow();
     },
     /** null abre a lista; um nome abre a página (e os registros dela). */
     abrir(novo) {
@@ -441,8 +513,12 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       falha = null;
       aviso = '';
       editando = false;
+      devflow = null;
+      devflowPedido = false;
+      avisoDevflow = '';
       pintar();
       carregar();
+      pedirDevflow();
       if (nome) carregarRegistros();
       else carregarGaveta();
     },

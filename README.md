@@ -30,6 +30,10 @@ computador.
   <img src="docs/imagens/painel-agora.png" alt="Visão Agora: as Sessões numa lista só, por urgência" width="100%">
 </p>
 
+<p align="center">
+  <img src="docs/imagens/painel-mesa.png" alt="Mesa do Dev-flow: uma raia por repositório, com as caixas Revisar, Staging, Validação e Production, os selos de sua vez e de Espera e as Sessões de passo abertas fora do painel" width="100%">
+</p>
+
 <table>
   <tr>
     <td align="center"><img src="docs/imagens/celular-agora.png" alt="Agora no celular, com os contadores, o uso do plano e a barra de baixo" width="240"><br><sub>Agora no celular</sub></td>
@@ -71,6 +75,8 @@ computador.
 - **Arquivar no painel:** tira uma sessão das visões sem mexer no app do Claude. Ela volta sozinha se pedir algo a
   você.
 - **Cor do projeto:** cada projeto ganha uma cor que não muda e é a mesma em todas as Telas.
+- **Mesa do Dev-flow** (opcional): a Fila de Maintainer de cada repositório do Dev-flow numa tela só, lida do plugin
+  `jp`, com a gaveta de cada caixa, a busca por PR, a Ficha da Change e um Aviso quando chega Change nova.
 
 **Acompanhar**
 

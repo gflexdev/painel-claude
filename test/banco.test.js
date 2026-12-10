@@ -194,9 +194,9 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
       return v;
     };
     createBanco({ arquivo });
-    assert.equal(versao(), 5);
+    assert.equal(versao(), 6);
     verifica(createBanco({ arquivo }));
-    assert.equal(versao(), 5);
+    assert.equal(versao(), 6);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -322,4 +322,42 @@ test('ligação: ligar, ler, listar da demanda, desligar; a demanda nova com a l
   banco.ligar({ ...ligacao, sessaoId: 'fora-2', demandaId: 'd2' });
   assert.throws(() => banco.criarDemandaLigada({ ...demanda, id: 'd3' }, { ...ligacao, sessaoId: 'fora-2', demandaId: 'd3' }), /UNIQUE|PRIMARY/);
   assert.equal(banco.demanda('d3'), null, 'a ligação falhou: a demanda não fica');
+});
+
+const BETA = { nome: 'BETA', cliente: 'Onebeat', escondido: false, pastas: { mac: '/u/onebeat/jaguar-beta' }, repositorios: [], apelidos: [] };
+const INTRANET = { nome: 'Intranet', cliente: 'OAB', escondido: false, pastas: { mac: '/u/oab/intranet' }, repositorios: ['back', 'front'], apelidos: [] };
+
+test('chaves da Mesa (migração 6): gravar cria com a próxima ordem, gravar de novo muda só o que veio', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarProjeto(null, BETA, 1);
+  banco.salvarProjeto(null, INTRANET, 1);
+  assert.deepEqual(banco.chavesDaMesa(), []);
+  banco.salvarChavesDaMesa({ projeto: 'BETA', repositorio: '', naMesa: true });
+  banco.salvarChavesDaMesa({ projeto: 'Intranet', repositorio: 'front', naMesa: true, vigiado: true });
+  banco.salvarChavesDaMesa({ projeto: 'beta', repositorio: '', vigiado: true, auto: false });
+  assert.deepEqual(banco.chavesDaMesa(), [
+    { projeto: 'BETA', repositorio: '', naMesa: true, vigiado: true, auto: false, ordem: 1 },
+    { projeto: 'Intranet', repositorio: 'front', naMesa: true, vigiado: true, auto: true, ordem: 2 },
+  ]);
+  banco.salvarChavesDaMesa({ projeto: 'Intranet', repositorio: 'FRONT', ordem: 0 });
+  assert.equal(banco.chavesDaMesa().find((c) => c.repositorio === 'front').ordem, 0, 'o repositório não diferencia maiúsculas');
+  assert.throws(() => banco.salvarChavesDaMesa({ projeto: 'Sumiu', repositorio: '', naMesa: true }), /FOREIGN KEY/);
+});
+
+test('chaves da Mesa: renomear o projeto (até só a grafia) leva as chaves; apagar tira; as órfãs saem pelo projeto', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarProjeto(null, BETA, 1);
+  banco.salvarProjeto(null, INTRANET, 1);
+  banco.salvarChavesDaMesa({ projeto: 'BETA', repositorio: '', naMesa: true });
+  banco.salvarChavesDaMesa({ projeto: 'Intranet', repositorio: 'back', naMesa: true });
+  banco.salvarChavesDaMesa({ projeto: 'Intranet', repositorio: 'front', naMesa: true });
+  // Só a grafia: o NOCASE não dispara o CASCADE e a chave fica com a grafia velha, que a Mesa acha sem maiúsculas.
+  banco.salvarProjeto('BETA', { ...BETA, nome: 'Beta' }, 2);
+  assert.deepEqual(banco.chavesDaMesa().map((c) => c.projeto.toLowerCase()), ['beta', 'intranet', 'intranet']);
+  banco.salvarProjeto('Beta', { ...BETA, nome: 'JAGUAR BETA' }, 3);
+  assert.deepEqual(banco.chavesDaMesa().map((c) => c.projeto), ['JAGUAR BETA', 'Intranet', 'Intranet']);
+  assert.equal(banco.limparChavesDaMesa('intranet', ['front']), 1);
+  assert.deepEqual(banco.chavesDaMesa().map((c) => c.repositorio), ['', 'front']);
+  banco.apagarProjeto('JAGUAR BETA');
+  assert.deepEqual(banco.chavesDaMesa().map((c) => c.projeto), ['Intranet']);
 });

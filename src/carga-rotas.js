@@ -40,7 +40,11 @@ export function createRunner({ controlDir: wanted }) {
     const child = execFile(bin, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       const detail = String(stderr || error.message).trim().split('\n').slice(-2).join(' ').slice(0, 300);
-      return reject(new Error(error.killed ? 'demorou demais para responder' : detail || 'falhou'));
+      // A Mesa lê o código (o cliente do Dev-flow diz 1 recusa, 3 fora do ar) e o stderr inteiro (login vencido).
+      return reject(Object.assign(new Error(error.killed ? 'demorou demais para responder' : detail || 'falhou'), {
+        codigo: typeof error.code === 'number' ? error.code : null,
+        stderr: String(stderr ?? ''),
+      }));
     });
     child.stdin?.end();
   });

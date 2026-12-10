@@ -1,0 +1,17 @@
+{
+  "fila": {
+    "revisar": [
+      { "prod": 117, "hml": 116, "titulo": "fix(estoque): saldo negativo na transferência entre lojas", "autor": "heringdev", "parada": "3h" },
+      { "prod": 121, "hml": 120, "titulo": "fix(exemplo): Change de exemplo da Hering A", "autor": "heringdev", "parada": "1d" },
+      { "prod": 125, "hml": 124, "titulo": "feat(exemplo): Change de exemplo da Hering B", "autor": "heringdev", "parada": "2d" }
+    ],
+    "publicarHml": [
+      { "prod": 118, "hml": 119, "titulo": "feat(compras): aprovação em lote dos pedidos", "autor": "heringdev", "parada": "1d" }
+    ],
+    "comAutores": [],
+    "publicarProd": []
+  },
+  "rascunhos": [
+    { "pr": 116, "veredito": "aprovado", "achados": 0, "at": "2026-12-10T11:00:00Z", "velho": false }
+  ]
+}

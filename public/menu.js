@@ -13,6 +13,8 @@ const ICONES = Object.freeze({
   familias: [['circle', { cx: 5, cy: 12, r: 2.5 }], ['circle', { cx: 19, cy: 6, r: 2.5 }], ['circle', { cx: 19, cy: 18, r: 2.5 }],
     ['path', { d: 'M7.5 12h4l5-5M11.5 12l5 5' }]],
   projetos: [['path', { d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' }]],
+  mesa: [['rect', { x: 2, y: 6, width: 5, height: 12, rx: 1.5 }], ['rect', { x: 9.5, y: 6, width: 5, height: 12, rx: 1.5 }],
+    ['rect', { x: 17, y: 6, width: 5, height: 12, rx: 1.5 }]],
 });
 
 function icone(nome) {
@@ -44,7 +46,11 @@ export function createMenu({ lista, liquido, inicial, aoEscolher }) {
     nome.className = 'menu-item-nome';
     nome.textContent = visao.nome;
     botao.title = visao.nome;
-    botao.append(icone(visao.icone), nome);
+    // A pílula de contagem (a Mesa: "sua vez"), escondida em zero; contar() a acende.
+    const conta = document.createElement('span');
+    conta.className = 'menu-item-conta';
+    conta.hidden = true;
+    botao.append(icone(visao.icone), nome, conta);
     const item = document.createElement('li');
     item.append(botao);
     lista.append(item);
@@ -99,5 +105,15 @@ export function createMenu({ lista, liquido, inicial, aoEscolher }) {
   marcar(atual);
   // A gota nasce no lugar; só depois de posta ela escorre (sem isso ela entraria deslizando do canto).
   requestAnimationFrame(() => liquido.parentElement.toggleAttribute('data-pronta', true));
-  return { atual: () => atual, marcar };
+  /** A pílula vermelha ao lado de uma visão (a Mesa: rascunhos esperando o seu OK); some em zero. */
+  function contar(id, n) {
+    const botao = botoes.get(id);
+    const conta = botao?.querySelector('.menu-item-conta');
+    if (!conta) return;
+    conta.hidden = !(n > 0);
+    conta.textContent = n > 0 ? String(n) : '';
+    conta.title = `${n} sua vez`;
+  }
+
+  return { atual: () => atual, marcar, contar };
 }

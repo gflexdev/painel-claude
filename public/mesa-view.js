@@ -1,0 +1,692 @@
+// A visão Mesa do Dev-flow (spec do PR 8, quadros Web-Mesa*): o cabeçalho com o pulso, a busca e o ↻, uma raia por
+// repositório com as quatro caixas (ou a linha de estado dela) e a gaveta de uma caixa. Camada de DOM sobre mesa.js,
+// que diz os textos e as regras. Os dados vêm de GET /api/mesa ao abrir e de novo quando o carimbo do snapshot muda.
+import { el } from './format.js';
+import { SITUACOES } from './aparencia.js';
+import { astroDe, clawdSvg } from './clawd-estrelas.js';
+import {
+  CAIXAS, achadosDoDevflow, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura,
+  mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia,
+} from './mesa.js';
+import { MIDIA_DO_CELULAR } from './navegacao.js';
+import { rotaDoProjeto } from './projetos.js';
+
+const SVG = 'http://www.w3.org/2000/svg';
+/** Os ícones das caixas (os do canvas), na ordem de CAIXAS. */
+const ICONE_DA_CAIXA = Object.freeze({
+  revisar: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  staging: 'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  validacao: 'M6 2h12M6 22h12M7 2c0 5 5 6 5 10s-5 5-5 10M17 2c0 5-5 6-5 10s5 5 5 10',
+  production: 'M21 8 12 3 3 8v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8',
+});
+const TRACOS = Object.freeze({
+  busca: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-3.5-3.5',
+  medir: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
+  mais: 'M12 5v14M5 12h14',
+  fechar: 'M6 6l12 12M18 6 6 18',
+});
+/** A Sessão de passo de fora da Mesa: o Clawd parado, de borda tracejada (Web-Mesa-Estados-2). */
+const DE_FORA = Object.freeze({ situacao: 'fora', cor: '#B9B7D6', corTexto: '#C8C6E4', pose: 'parado', anel: 'nenhum' });
+const DORME = Object.freeze({ situacao: 'parada', cor: '#5BD6A0', pose: 'dorme' });
+
+export function icone(d, tamanho = 16, traco = 2) {
+  const svg = document.createElementNS(SVG, 'svg');
+  Object.entries({ width: tamanho, height: tamanho, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': traco,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }).forEach(([k, v]) => svg.setAttribute(k, String(v)));
+  const caminho = document.createElementNS(SVG, 'path');
+  caminho.setAttribute('d', d);
+  svg.append(caminho);
+  return svg;
+}
+
+function botao(texto, classe, aoClicar) {
+  const no = el('button', `mesa-botao ${classe ?? ''}`.trim(), texto);
+  no.type = 'button';
+  no.addEventListener('click', aoClicar);
+  return no;
+}
+
+function link(texto, classe, href) {
+  const no = el('a', classe, texto);
+  no.href = href;
+  return no;
+}
+
+/** O Clawd de uma Sessão de passo: de fora (tracejado) ou com rascunho pronto (esperando você). */
+function clawd(tipo, titulo) {
+  const astro = astroDe(tipo === 'wait' ? SITUACOES.esperando : DE_FORA);
+  astro.classList.add('mesa-clawd');
+  astro.dataset.tipo = tipo;
+  if (titulo) astro.title = titulo;
+  return astro;
+}
+
+/**
+ * @param {{ raiz: HTMLElement, api: object, agora: () => number, versao: () => unknown,
+ *   ficha?: { abrir: (raiz: HTMLElement, raia: string, pr: number) => void, fechar: () => void } }} opcoes
+ *   versao: o carimbo `snapshot.mesa.versao`; ficha: a Ficha da Change (opcional: sem ela, o endereço de um PR abre a raia).
+ */
+export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
+  let dados = null;
+  let falha = null;
+  let lida;
+  let carregando = false;
+  let aberta = false;
+  let alvo = { raia: null, caixa: null, pr: null };
+  let aviso = '';
+  let termo = '';
+  /** A busca no Dev-flow: null, { procurando }, { erro } ou a resposta de achadosDoDevflow. */
+  let devflow = null;
+  /** O "+ repositório": null (fechado), 'carregando', { erro } ou foraDaMesa(). */
+  let mais = null;
+  let arrastada = null;
+  let fichaAberta = false;
+
+  // ---------- cabeçalho (montado uma vez: o campo da busca não perde o foco) ----------
+  const cabeca = el('header', 'mesa-cabeca');
+  const pulsoNo = el('div', 'mesa-pulso');
+  const buscaCaixa = el('div', 'mesa-busca-caixa');
+  const buscaRotulo = el('label', 'mesa-busca');
+  const campo = el('input');
+  campo.type = 'search';
+  campo.placeholder = 'Buscar PR: número, título ou autor';
+  campo.setAttribute('aria-label', 'Buscar PR na Mesa');
+  campo.setAttribute('aria-keyshortcuts', '/');
+  const tecla = el('kbd', '', '/');
+  buscaRotulo.append(icone(TRACOS.busca, 17, 2.2), campo, tecla);
+  const achados = el('div', 'mesa-achados');
+  achados.setAttribute('role', 'listbox');
+  achados.setAttribute('aria-label', 'PRs encontrados');
+  achados.hidden = true;
+  buscaCaixa.append(buscaRotulo, achados);
+  const vez = el('a', 'mesa-vez');
+  vez.hidden = true;
+  const medir = botao('', 'leve mesa-medir', () => pedirMedicao({}));
+  medir.setAttribute('aria-label', 'Medir de novo');
+  const maisCaixa = el('div', 'mesa-mais-caixa');
+  const maisBotao = botao('', 'mesa-mais', () => alternarMais());
+  maisBotao.append(icone(TRACOS.mais, 15, 2.4), 'repositório');
+  maisBotao.setAttribute('aria-expanded', 'false');
+  const maisLista = el('div', 'mesa-mais-lista');
+  maisLista.hidden = true;
+  maisCaixa.append(maisBotao, maisLista);
+  // Celular (Cel-Mesa): no lugar do pulso, da busca e do ↻, a idade da leitura e quantos repositórios.
+  const resumoCelular = el('span', 'mesa-resumo-celular');
+  cabeca.append(pulsoNo, el('span', 'mesa-espaco'), buscaCaixa, vez, medir, maisCaixa, resumoCelular);
+  const alerta = el('p', 'mesa-alerta');
+  alerta.setAttribute('role', 'alert');
+  alerta.hidden = true;
+  const corpo = el('div', 'mesa-corpo');
+  const veu = el('div', 'mesa-veu');
+  veu.hidden = true;
+  const gavetaNo = el('aside', 'mesa-gaveta');
+  gavetaNo.hidden = true;
+  raiz.replaceChildren(cabeca, alerta, corpo, veu, gavetaNo);
+
+  const raias = () => dados?.raias ?? [];
+  const maquinas = () => dados?.maquinas ?? [];
+  const pode = () => Boolean(dados?.podeMedir);
+  /** Até 720 px as raias empilham em cartões (Cel-Mesa) e a gaveta vira a folha de baixo (Cel-Mesa-Caixa). */
+  const celular = window.matchMedia(MIDIA_DO_CELULAR);
+  celular.addEventListener('change', () => { if (dados) pintarCorpo(); });
+
+  async function carregar({ medirVelhas = false } = {}) {
+    const pedida = versao();
+    carregando = true;
+    const primeira = !dados;
+    try {
+      dados = await api.get('/api/mesa');
+      falha = null;
+    } catch (error) {
+      falha = error;
+    }
+    carregando = false;
+    lida = pedida;
+    pintar();
+    if (primeira && dados) mostrarAlvo();
+    if (medirVelhas && dados?.podeMedir) api.post('/api/mesa/medir', { velhas: true }).catch(() => {});
+  }
+
+  async function pedirMedicao(corpoDoPedido) {
+    try {
+      await api.post('/api/mesa/medir', corpoDoPedido);
+      aviso = '';
+    } catch (error) {
+      aviso = `Não deu para medir: ${error.message}.`;
+    }
+    pintarAlerta();
+  }
+
+  function pintarAlerta() {
+    alerta.textContent = aviso;
+    alerta.hidden = !aviso;
+  }
+
+  // ---------- cabeçalho ----------
+
+  function pintarCabeca() {
+    pulsoNo.replaceChildren(...pulso(raias(), maquinas(), agora()).map((p) => {
+      const pilula = el('span', 'mesa-pulso-item');
+      pilula.append(el('b', '', String(p.n)), el('span', '', p.nome));
+      return pilula;
+    }));
+    const pilula = pilulaDaVez(raias());
+    vez.hidden = !pilula;
+    if (pilula) {
+      vez.href = pilula.href;
+      vez.replaceChildren(el('b', '', String(pilula.n)), pilula.texto);
+    }
+    pintarMedir();
+    medir.disabled = !pode();
+    maisCaixa.hidden = !pode();
+  }
+
+  /** O ↻ do topo diz a idade da leitura mais velha (a que mais precisa de outra medição). */
+  function pintarMedir() {
+    const ems = raias().map((r) => r.leitura?.em).filter(Boolean);
+    medir.replaceChildren(idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora()), icone(TRACOS.medir, 15, 2.2));
+    resumoCelular.textContent = resumoNoCelular(raias(), agora());
+  }
+
+  async function alternarMais() {
+    if (mais) {
+      fecharMais();
+      return;
+    }
+    mais = 'carregando';
+    pintarMais();
+    try {
+      mais = foraDaMesa(await api.get('/api/mesa/repositorios'));
+    } catch (error) {
+      mais = { erro: `Não consegui ler os repositórios (${error.message}).` };
+    }
+    if (mais) pintarMais();
+  }
+
+  function fecharMais() {
+    mais = null;
+    pintarMais();
+  }
+
+  function pintarMais() {
+    maisLista.hidden = !mais;
+    maisBotao.setAttribute('aria-expanded', String(Boolean(mais)));
+    if (!mais) return;
+    const titulo = el('span', 'mesa-mais-titulo', '+ repositório: Projetos com topologia fora da Mesa');
+    if (mais === 'carregando') maisLista.replaceChildren(titulo, el('span', 'mesa-nota', 'Procurando…'));
+    else if (mais.erro) maisLista.replaceChildren(titulo, el('span', 'mesa-nota', mais.erro));
+    else {
+      maisLista.replaceChildren(titulo, ...mais.linhas.map((r) => {
+        const linha = link('', 'mesa-mais-linha', r.href);
+        linha.append(el('code', '', r.nome), el('span', 'mesa-nota', 'abrir o projeto'));
+        return linha;
+      }), ...(mais.vazio ? [el('span', 'mesa-nota', mais.vazio)] : []));
+    }
+  }
+
+  // ---------- busca ----------
+
+  function pintarBusca() {
+    const achado = buscar(raias(), termo, maquinas(), agora());
+    corpo.querySelectorAll('[data-caixa]').forEach((no) => no.classList.toggle('achada', Boolean(achado?.acesas.has(no.dataset.caixa))));
+    achados.hidden = !achado;
+    if (!achado) return;
+    const resumo = el('span', 'mesa-achados-resumo', achado.resumo);
+    const linhas = achado.resultados.map((r) => achadoNo({ pr: r.pr, titulo: r.titulo, situacao: r.situacao, tom: r.tom, raia: r.raiaNome,
+      caixa: r.caixaNome, caixaId: r.caixa, href: r.href }));
+    if (achado.devflow == null || devflow?.pr !== achado.devflow) devflow = null;
+    const doDevflow = [];
+    if (devflow?.procurando) doDevflow.push(el('span', 'mesa-achados-resumo', `Procurando o #${devflow.pr} no Dev-flow…`));
+    else if (devflow?.erro) doDevflow.push(el('span', 'mesa-achados-resumo', devflow.erro));
+    else if (devflow?.linhas) {
+      doDevflow.push(el('span', 'mesa-achados-resumo', devflow.resumo), ...devflow.linhas.map((r) => achadoNo({
+        pr: devflow.pr, titulo: r.nome, situacao: r.situacao, tom: 'entregue', raia: r.nome, caixa: 'fora da Mesa', caixaId: 'fora', href: r.href,
+      })));
+    }
+    achados.replaceChildren(resumo, ...linhas, ...doDevflow);
+  }
+
+  function achadoNo({ pr, titulo, situacao, tom, raia, caixa, caixaId, href }) {
+    const linha = link('', 'mesa-achado', href);
+    linha.setAttribute('role', 'option');
+    const meio = el('span', 'mesa-achado-meio');
+    const sit = el('span', 'mesa-achado-sit', situacao);
+    if (tom) sit.dataset.tom = tom;
+    meio.append(el('span', 'mesa-achado-titulo', titulo), sit);
+    const lado = el('span', 'mesa-achado-lado');
+    const pilula = el('span', 'mesa-pilula-caixa', caixa);
+    pilula.dataset.caixa = caixaId;
+    lado.append(el('span', 'mesa-achado-raia', raia), pilula);
+    linha.append(el('span', 'mesa-achado-pr', `#${pr}`), meio, lado);
+    return linha;
+  }
+
+  async function procurarNoDevflow(pr) {
+    devflow = { pr, procurando: true };
+    pintarBusca();
+    try {
+      const resposta = await api.get(`/api/mesa/pr/${pr}`);
+      if (devflow?.pr === pr) devflow = { pr, ...achadosDoDevflow(pr, resposta) };
+    } catch (error) {
+      if (devflow?.pr === pr) devflow = { pr, erro: `O Dev-flow não respondeu (${error.message}).` };
+    }
+    pintarBusca();
+  }
+
+  campo.addEventListener('input', () => {
+    termo = campo.value;
+    pintarBusca();
+  });
+  campo.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      campo.value = '';
+      termo = '';
+      pintarBusca();
+      campo.blur();
+    } else if (event.key === 'Enter') {
+      const numero = buscar(raias(), termo, maquinas(), agora())?.devflow;
+      if (numero != null && pode()) procurarNoDevflow(numero);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (raiz.hidden || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+    const alvoDaTecla = event.target;
+    if (alvoDaTecla instanceof Element && (alvoDaTecla.isContentEditable || alvoDaTecla.closest('input, textarea, select'))) return;
+    if (document.querySelector('dialog:modal')) return;
+    event.preventDefault();
+    campo.focus();
+  });
+  document.addEventListener('click', (event) => {
+    if (mais && !maisCaixa.contains(event.target)) fecharMais();
+  });
+
+  // ---------- raias ----------
+
+  function selo({ tipo, t }) {
+    const no = el('span', 'mesa-selo', t);
+    no.dataset.tipo = tipo;
+    return no;
+  }
+
+  function seta(acesa) {
+    const no = el('div', 'mesa-seta');
+    no.setAttribute('aria-hidden', 'true');
+    no.append(el('i', 'mesa-seta-linha'), el('i', 'mesa-seta-ponta'));
+    if (acesa) no.append(el('i', 'mesa-seta-ficha'));
+    return no;
+  }
+
+  function caixaNo(raia, c) {
+    const no = el('div', 'mesa-caixa');
+    no.dataset.tipo = c.tipo;
+    no.dataset.caixa = `${raia.id}/${c.id}`;
+    const topo = el('div', 'mesa-caixa-topo');
+    const numero = link(c.n == null ? '–' : String(c.n), 'mesa-caixa-n', c.href);
+    numero.setAttribute('aria-label', c.rotulo);
+    const selos = el('div', 'mesa-selos');
+    selos.append(...c.selos.map(selo));
+    topo.append(numero, selos);
+    const pe = el('div', 'mesa-caixa-pe');
+    pe.append(...c.sessoes.map((s) => clawd(s.tipo, s.titulo)));
+    if (c.quem) pe.append(el('span', 'mesa-caixa-quem', c.quem));
+    no.append(topo, el('span', 'mesa-caixa-linha', c.linha), pe);
+    return no;
+  }
+
+  function nomeDaRaia(raia, { caso, nota } = {}) {
+    const no = el('div', 'mesa-raia-nome');
+    if (caso) no.append(el('span', 'mesa-estado-caso', caso));
+    const titulo = el('div', 'mesa-raia-titulo');
+    titulo.append(el('span', 'mesa-raia-cor'), el('h2', '', raia.nome));
+    if (pode()) {
+      const refazer = botao('', 'leve mesa-raia-medir', () => pedirMedicao({ raia: raia.id }));
+      refazer.append(icone(TRACOS.medir, 13, 2.2));
+      refazer.setAttribute('aria-label', `Medir ${raia.nome} de novo`);
+      refazer.title = 'Medir de novo';
+      titulo.append(refazer);
+    }
+    no.append(titulo);
+    // O repositório do GitHub (o nome na tela já traz o do cadastro): sai da leitura.
+    const github = raia.leitura?.github?.split('/').pop();
+    if (github) no.append(el('span', 'mesa-raia-repo', github));
+    const selos = selosDaRaia(raia);
+    if (selos.length && !caso) {
+      const linha = el('div', 'mesa-raia-selos');
+      linha.append(...selos.map((s) => {
+        const chip = el('span', 'mesa-raia-selo', s.t);
+        chip.dataset.tipo = s.tipo;
+        chip.title = s.dica;
+        return chip;
+      }));
+      no.append(linha);
+    }
+    if (nota) no.append(el('span', 'mesa-raia-nota', nota));
+    if (pode()) {
+      // Arrastar pelo nome muda a ordem das raias (POST /api/mesa/chaves).
+      no.draggable = true;
+      no.title = 'Arraste para mudar a ordem';
+      no.addEventListener('dragstart', (event) => {
+        arrastada = raia.id;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', raia.id);
+      });
+      no.addEventListener('dragend', () => { arrastada = null; });
+    }
+    return no;
+  }
+
+  /** Solta uma raia arrastada sobre outra: grava a ordem nova e lê a Mesa de novo. */
+  function aceitarArrasto(secao, raia) {
+    secao.addEventListener('dragover', (event) => {
+      if (!arrastada || arrastada === raia.id) return;
+      event.preventDefault();
+      secao.toggleAttribute('data-alvo', true);
+    });
+    secao.addEventListener('dragleave', () => secao.removeAttribute('data-alvo'));
+    secao.addEventListener('drop', async (event) => {
+      event.preventDefault();
+      secao.removeAttribute('data-alvo');
+      const mudancas = ordemNova(raias(), arrastada, raia.id);
+      arrastada = null;
+      try {
+        for (const corpoDaChave of mudancas) await api.post('/api/mesa/chaves', corpoDaChave);
+        aviso = '';
+      } catch (error) {
+        aviso = `Não deu para mudar a ordem: ${error.message}.`;
+      }
+      pintarAlerta();
+      carregar();
+    });
+  }
+
+  function raiaNo(raia) {
+    const { estado, nota } = mapaOuEstado(raia, estadoDaRaia(raia, dados.logins, maquinas(), agora()));
+    const caixas = caixasDaRaia(raia, maquinas(), agora());
+    const secao = el('section', estado ? 'mesa-estado' : 'mesa-raia');
+    secao.dataset.raia = raia.id;
+    secao.setAttribute('aria-label', estado ? `${raia.nome}, ${estado.caso}` : raia.nome);
+    secao.style.setProperty('--raia-cor', `var(--cb-projeto-${raia.cor ?? 1})`);
+    aceitarArrasto(secao, raia);
+    if (estado) {
+      secao.dataset.tipo = estado.tipo;
+      secao.append(nomeDaRaia(raia, { caso: estado.caso }), ...caixas.map((c) => {
+        const mini = el('div', 'mesa-estado-caixa');
+        mini.append(el('span', '', c.nome), el('b', '', c.n == null ? '–' : String(c.n)));
+        return mini;
+      }));
+      const caixaDoAviso = el('div', 'mesa-estado-aviso');
+      if (estado.tipo === 'medindo') caixaDoAviso.append(el('span', 'mesa-trilho'));
+      if (estado.tipo === 'em-dia') caixaDoAviso.append(clawdSvg(DORME));
+      caixaDoAviso.append(el('span', 'mesa-estado-texto', estado.texto));
+      if (estado.botao) caixaDoAviso.append(botaoDoEstado(estado.botao, raia));
+      secao.append(caixaDoAviso);
+      return secao;
+    }
+    if (caixas.some((c) => c.tipo === 'wait')) secao.dataset.vez = '';
+    secao.append(nomeDaRaia(raia, { nota }));
+    caixas.forEach((c, i) => {
+      if (i) secao.append(seta(caixas[i - 1].seta));
+      secao.append(caixaNo(raia, c));
+    });
+    return secao;
+  }
+
+  /** O botão de um estado: medir a raia de novo, ou a página do projeto (cadastrar a pasta). */
+  function botaoDoEstado({ t, acao }, raia) {
+    return botao(t, '', () => {
+      if (acao === 'medir') pedirMedicao({ raia: raia.id });
+      else location.hash = rotaDoProjeto(raia.projeto);
+    });
+  }
+
+  /** A raia no celular: um cartão com a nota, as quatro caixas pequenas (cada uma abre a gaveta) e o estado embaixo. */
+  function cartaoNo(raia) {
+    const { estado } = mapaOuEstado(raia, estadoDaRaia(raia, dados.logins, maquinas(), agora()));
+    const cartao = raiaNoCelular(raia, caixasDaRaia(raia, maquinas(), agora()), estado);
+    const secao = el('section', 'mesa-cartao');
+    secao.dataset.raia = raia.id;
+    secao.setAttribute('aria-label', raia.nome);
+    secao.style.setProperty('--raia-cor', `var(--cb-projeto-${raia.cor ?? 1})`);
+    if (cartao.nota?.tipo === 'vez') secao.dataset.vez = '';
+    const topo = el('div', 'mesa-cartao-topo');
+    topo.append(el('span', 'mesa-raia-cor'), el('h2', '', raia.nome));
+    if (cartao.nota) {
+      const nota = el('span', 'mesa-cartao-nota', cartao.nota.t);
+      nota.dataset.tipo = cartao.nota.tipo;
+      topo.append(nota);
+    }
+    const grade = el('div', 'mesa-cartao-caixas');
+    grade.append(...cartao.caixas.map((c) => {
+      const caixa = estado ? el('div', 'mesa-cartao-caixa') : link('', 'mesa-cartao-caixa', c.href);
+      caixa.dataset.tipo = c.tipo;
+      caixa.dataset.caixa = `${raia.id}/${c.id}`;
+      caixa.setAttribute('aria-label', c.rotulo);
+      const numero = el('span', 'mesa-cartao-numero');
+      numero.append(el('b', '', c.n == null ? '–' : String(c.n)));
+      if (c.extra) numero.append(el('span', '', c.extra));
+      caixa.append(el('span', 'mesa-cartao-nome', c.nome), numero);
+      return caixa;
+    }));
+    secao.append(topo, grade);
+    if (estado) {
+      secao.dataset.tipo = estado.tipo;
+      const aviso = el('div', 'mesa-estado-aviso');
+      aviso.append(el('span', 'mesa-estado-texto', estado.texto));
+      if (estado.botao) aviso.append(botaoDoEstado(estado.botao, raia));
+      secao.append(aviso);
+    }
+    return secao;
+  }
+
+  function colunas() {
+    const no = el('div', 'mesa-colunas');
+    no.setAttribute('aria-hidden', 'true');
+    no.append(el('span'));
+    CAIXAS.forEach((c, i) => {
+      if (i) no.append(el('span'));
+      const coluna = el('span', 'mesa-coluna');
+      coluna.dataset.caixa = c.id;
+      const nome = el('span', 'mesa-coluna-nome');
+      nome.append(icone(ICONE_DA_CAIXA[c.id]), c.nome);
+      coluna.append(nome, el('span', 'mesa-coluna-frase', c.coluna));
+      no.append(coluna);
+    });
+    return no;
+  }
+
+  function blocoDoAviso(bloco) {
+    const no = el('div', 'mesa-sem');
+    no.dataset.tipo = bloco.tipo;
+    const desenho = el('div', 'mesa-sem-desenho');
+    desenho.append(clawdSvg({ situacao: 'parada', cor: '#8E8FB0', pose: 'dorme' }));
+    const texto = el('div', 'mesa-sem-texto');
+    texto.append(el('strong', '', bloco.titulo), el('span', '', bloco.texto));
+    if (bloco.nota) texto.append(el('code', '', bloco.nota));
+    const linha = el('div', 'mesa-sem-linha');
+    linha.append(texto);
+    if (bloco.botao && pode()) linha.append(botao(bloco.botao, '', () => pedirMedicao({})));
+    no.append(desenho, linha);
+    return no;
+  }
+
+  function legenda() {
+    const no = el('div', 'mesa-legenda');
+    no.append(
+      el('span', '', 'Clawd de borda tracejada: Sessão de passo de fora da Mesa'),
+      el('span', '', '‖ em Espera de uma dependência de Release'),
+      el('span', '', 'caixa acesa: espera você'),
+      el('span', '', 'ficha na seta: Change que mudou de caixa na última medição'),
+    );
+    return no;
+  }
+
+  function pintarCorpo() {
+    if (falha) {
+      corpo.replaceChildren(el('p', 'mesa-vazio', `Não consegui ler a Mesa (${falha.message}).`));
+      return;
+    }
+    if (!dados) {
+      corpo.replaceChildren(el('p', 'mesa-vazio', 'Carregando…'));
+      return;
+    }
+    const bloco = avisoDaMesa(dados);
+    if (bloco) {
+      corpo.replaceChildren(blocoDoAviso(bloco));
+      return;
+    }
+    if (celular.matches) {
+      const pilha = el('div', 'mesa-pilha');
+      pilha.append(...raias().map(cartaoNo));
+      corpo.replaceChildren(pilha);
+      return;
+    }
+    const rolo = el('div', 'mesa-rolo');
+    const mapa = el('div', 'mesa-mapa');
+    mapa.append(colunas(), ...raias().map(raiaNo), legenda());
+    rolo.append(mapa);
+    corpo.replaceChildren(rolo);
+  }
+
+  // ---------- gaveta ----------
+
+  function linhaDaGaveta(raia, l) {
+    const no = el('div', 'mesa-linha');
+    if (l.statusTipo) no.dataset.status = l.statusTipo;
+    const topo = el('div', 'mesa-linha-topo');
+    const idade = el('span', 'mesa-linha-idade', l.idade ?? '');
+    if (l.alerta) idade.dataset.alerta = '';
+    topo.append(link(`#${l.pr}`, 'mesa-linha-pr', rotaDaMesa(raia.id, null, l.pr)), el('span', 'mesa-linha-titulo', l.titulo), idade);
+    const sub = el('div', 'mesa-linha-sub');
+    sub.append(el('span', '', l.sub));
+    if (l.bundle) sub.append(el('span', 'mesa-bundle', l.bundle));
+    no.append(topo, sub);
+    if (l.status) {
+      const status = el('div', 'mesa-linha-status');
+      status.append(clawd(l.statusTipo), el('span', '', l.status));
+      no.append(status);
+    }
+    return no;
+  }
+
+  function pintarGaveta() {
+    const raia = alvo.caixa ? raias().find((r) => r.id === alvo.raia) : null;
+    const g = raia ? gaveta(raia, alvo.caixa, maquinas(), agora()) : null;
+    const abrindo = gavetaNo.hidden && Boolean(g);
+    gavetaNo.hidden = !g;
+    veu.hidden = !g;
+    document.body.toggleAttribute('data-mesa-gaveta', Boolean(g));
+    if (!g) return;
+    const caixa = CAIXAS.find((c) => c.id === alvo.caixa);
+    gavetaNo.setAttribute('aria-label', `${caixa.nome}, ${raia.nome}`);
+    const cabecaDaGaveta = el('div', 'mesa-gaveta-cabeca');
+    const fechar = link('', 'mesa-fechar', rotaDaMesa(raia.id));
+    fechar.setAttribute('aria-label', 'Fechar');
+    fechar.append(icone(TRACOS.fechar, 16, 2.2));
+    cabecaDaGaveta.append(icone(ICONE_DA_CAIXA[caixa.id], 22), el('h2', '', g.titulo), el('span', 'mesa-gaveta-n', String(g.n)));
+    if (g.emEspera) cabecaDaGaveta.append(el('span', 'mesa-nota', g.emEspera));
+    cabecaDaGaveta.append(el('span', 'mesa-espaco'), fechar);
+    const partes = [cabecaDaGaveta, el('p', 'mesa-gaveta-frase', g.frase)];
+    if (g.train) {
+      const train = el('div', 'mesa-train');
+      const texto = el('div', 'mesa-train-texto');
+      texto.append(el('strong', '', g.train.titulo), el('span', '', g.train.sub));
+      train.append(clawd('fora'), texto);
+      partes.push(train);
+    }
+    const lista = el('div', 'mesa-gaveta-lista');
+    lista.append(...g.linhas.map((l) => linhaDaGaveta(raia, l)));
+    if (!g.linhas.length) lista.append(el('p', 'mesa-nota', caixa.vazia));
+    if (g.sobras.length) {
+      const sobras = el('div', 'mesa-sobras');
+      const titulo = el('div', 'mesa-bloco-titulo');
+      titulo.append(el('b', '', `Rascunhos sem uso · ${g.sobras.length}`), el('span', 'mesa-nota', 'o PR saiu de Revisar'));
+      sobras.append(titulo, ...g.sobras.map((s) => {
+        const linha = el('div', 'mesa-sobra');
+        linha.append(el('span', 'mesa-linha-pr', `#${s.pr}`), el('span', '', s.texto));
+        return linha;
+      }));
+      lista.append(sobras);
+    }
+    if (g.espera.length) {
+      const titulo = el('div', 'mesa-bloco-titulo mesa-espera-titulo');
+      titulo.append(el('b', '', `‖ Em Espera · ${g.espera.length}`), el('span', 'mesa-nota', 'esperando uma dependência de Release'));
+      lista.append(titulo, ...g.espera.map((e) => {
+        const linha = el('div', 'mesa-linha');
+        linha.dataset.status = 'espera';
+        const topo = el('div', 'mesa-linha-topo');
+        topo.append(link(`#${e.pr}`, 'mesa-linha-pr', rotaDaMesa(raia.id, null, e.pr)), el('span', 'mesa-linha-titulo', e.titulo),
+          el('span', 'mesa-linha-idade', e.idade ?? ''));
+        linha.append(topo, el('span', 'mesa-linha-porque', e.porque));
+        return linha;
+      }));
+    }
+    partes.push(lista);
+    gavetaNo.replaceChildren(...partes);
+    if (abrindo) fechar.focus();
+  }
+
+  const fecharGaveta = () => { location.hash = rotaDaMesa(alvo.raia); };
+  veu.addEventListener('click', fecharGaveta);
+  gavetaNo.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    fecharGaveta();
+  });
+
+  /** A raia do endereço fica à vista; a ficha de um PR abre se ela foi ligada (senão, só a raia). */
+  function mostrarAlvo() {
+    if (ficha && alvo.pr && alvo.raia) {
+      ficha.abrir(raiz, alvo.raia, alvo.pr);
+      fichaAberta = true;
+    } else if (fichaAberta) {
+      ficha.fechar();
+      fichaAberta = false;
+    }
+    if (alvo.raia && !alvo.caixa) {
+      [...corpo.querySelectorAll('[data-raia]')].find((no) => no.dataset.raia === alvo.raia)?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function pintar() {
+    pintarCabeca();
+    pintarAlerta();
+    pintarCorpo();
+    pintarBusca();
+    pintarGaveta();
+  }
+
+  return {
+    /** A raia de GET /api/mesa com este id, ou null: a ficha lê dela a linha da Change e a Espera. */
+    raia: (id) => raias().find((r) => r.id === id) ?? null,
+    /** Cada render: a primeira vez (e a cada volta à visão) lê a Mesa e pede as medições velhas; depois, só quando o carimbo muda. */
+    desenhar() {
+      if (!aberta) {
+        aberta = true;
+        if (!dados) pintar();
+        carregar({ medirVelhas: true });
+      } else if (!carregando && versao() !== lida) carregar();
+    },
+    /** O endereço mudou (ou a visão abriu): `alvo` é o de mesaDoEndereco, null para a Mesa inteira. */
+    abrir(novo) {
+      alvo = novo ?? { raia: null, caixa: null, pr: null };
+      if (!dados) return;
+      pintarGaveta();
+      mostrarAlvo();
+    },
+    /** Outra visão entrou: a próxima volta lê de novo e pede as medições velhas. */
+    sair() {
+      aberta = false;
+      if (!gavetaNo.hidden) document.body.removeAttribute('data-mesa-gaveta');
+    },
+    /** A cada segundo, com a Mesa aberta: a idade do ↻ e os segundos de uma medição em curso. */
+    atualizarTempos() {
+      if (!dados) return;
+      pintarMedir();
+      // shortcut: redesenha o corpo inteiro enquanto alguma raia mede (perde o foco de dentro dele); se incomodar, só os textos.
+      if (raias().some((r) => r.medindo) && !arrastada) {
+        pintarCorpo();
+        pintarBusca();
+      }
+    },
+  };
+}

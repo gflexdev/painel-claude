@@ -288,6 +288,38 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
   pedido aberto, como sua vez) e o detalhe dela mostra a demanda com Concluir. Concluir não encerra a sessão de fora.
 - **Escondidos** saem da lista, da escolha da Nova demanda e de `/api/projects`.
 
+## A Mesa do Dev-flow (PR 8)
+
+A visão Mesa (menu; no celular, pelo Aviso e pelo endereço `#/mesa`) mostra a Fila de Maintainer de cada repositório
+do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). O PR 8 só lê: as ações chegam no PR 9.
+
+- **Raias** (`src/mesa-raias.js`): o par (projeto, repositório) do cadastro. O projeto sem repositórios é uma raia
+  com o id e o nome dele e o clone na própria pasta; o com repositórios, uma raia por repositório, com o id do
+  repositório, o nome `projeto · repositório` e o clone em `<pasta>/<repositório>`.
+- **Tabela** `mesa_repo (projeto, repositorio, na_mesa, vigiado, auto, ordem)` (migração 6), com `COLLATE NOCASE`
+  e `ON UPDATE/DELETE CASCADE` para `projeto`; `repositorio = ''` é a própria pasta. Linha sem par no cadastro não vira
+  raia, e o `POST /api/mesa/chaves` apaga as órfãs do projeto.
+- **Plugin** (`src/mesa-plugin.js`): a lista de `~/.claude/plugins/installed_plugins.json` e o `plugin.json` de cada
+  um dizem onde está o `jp` (0.49 ou mais novo). Na VPS o `node` vem do `~/.nvm/nvm.sh`. Os scripts: `flow-queue.mjs
+  --summary` (a Fila, só no Mac), `devflow.sh step-session list --json` (Sessões de passo), `rascunho.sh list --json`
+  (rascunhos de review), `devflow.sh whoami` (login) e `flow.sh --json --pr N` (a Ficha). O código de saída diz o
+  erro: 1 recusa (com "devflow login" no stderr, login vencido), 3 Dev-flow fora, 127 sem node. `PAINEL_JP_DIR`
+  troca o jp do Mac (o plugin falso de `test/fixtures/jp-falso`).
+- **Medição** (`src/mesa-medicao.js`): uma fila, uma raia por vez, sem repetir a que já está na fila ou medindo. Mede
+  ao abrir a Mesa (a leitura com mais de 2 min), no ↻ e sozinha nas raias com Medição automática: a Fila e o login a
+  cada 20 min, Sessões de passo e rascunhos a cada 5 (`PAINEL_MESA=0` desliga o relógio). A última leitura boa fica
+  em `DATA_DIR/mesa/<encodeURIComponent(id)>.json` e volta ao reiniciar; o erro da última tentativa fica ao lado sem
+  apagá-la. O snapshot leva `mesa: { versao, suaVez }`, e a página só busca a Mesa quando a versão muda.
+- **Repositório vigiado**: cada Fila medida é comparada com a anterior; as Changes que entraram em Revisar, Staging ou
+  Production dão um Aviso `{ status: 'mesa', name, project, raia, caixa, contagens }`, só com contagens (ADR 0001).
+  A primeira leitura não avisa. O toque abre `#/mesa/<raia>/<caixa>`.
+- **Rotas** (`src/mesa-rotas.js`): `GET /api/mesa` (só o token; sem o Ajuste Abrir sessões não devolve caminho de
+  máquina), `POST /api/mesa/medir`, `GET /api/mesa/ficha/<raia>/<pr>` (cache de 60 s), `GET /api/mesa/pr/<pr>`,
+  `GET /api/mesa/repositorios` e `POST /api/mesa/chaves`, estas com o Ajuste. `<raia>` tem de ser o id de uma raia da
+  Mesa e `<pr>` só dígitos; o resto dá 400 antes de qualquer script.
+- **Tela** (`public/mesa.js`, puro, e `public/mesa-view.js`): as caixas, os selos, os estados da raia, a busca, as
+  gavetas e a Ficha saem da última leitura; a sessão de passo aberta fora da Mesa aparece com o Clawd tracejado.
+
 ## Ajustes (grupo 2)
 
 `config.json` ganha `features: { chat, launch, closeRemove, machines }`, todos `false` por padrão. O servidor lê na partida

@@ -1,5 +1,6 @@
 // O que o service worker mostra de um Aviso (Web Push). Puro, sem DOM: o sw.js importa daqui e os testes também.
-// O payload chega já aberto pelo navegador (ADR 0001): { status, name?, project?, machine?, sessionId?, pedido? }.
+// O payload chega já aberto pelo navegador (ADR 0001): { status, name?, project?, machine?, sessionId?, pedido? }; o da
+// Mesa (status 'mesa') traz raia, caixa e contagens por caixa, sem título nem número de PR.
 // Nunca leva comando nem trecho de resposta, porque aparece na tela bloqueada e no relógio.
 import { aparenciaDoAviso } from './aparencia.js';
 
@@ -36,11 +37,32 @@ function tituloDoAviso(aviso) {
   return `${AVISO_TITLES[status](name)}${quer}`;
 }
 
+/** As caixas da Mesa (public/mesa.js#CAIXAS), aqui sem importar a tela: o service worker carrega só o que precisa. */
+const CAIXAS_DA_MESA = Object.freeze({ revisar: 'Revisar', staging: 'Staging', validacao: 'Validação', production: 'Production' });
+
+/** O Aviso do Repositório vigiado: o nome da raia, quantas entraram em cada caixa e o link da caixa. */
+function textoDaMesa(aviso) {
+  const raia = typeof aviso.raia === 'string' && aviso.raia ? aviso.raia.slice(0, 80) : null;
+  const contagens = aviso.contagens && typeof aviso.contagens === 'object' ? aviso.contagens : {};
+  const body = Object.entries(CAIXAS_DA_MESA)
+    .filter(([id]) => Number.isInteger(contagens[id]) && contagens[id] > 0)
+    .map(([id, nome]) => `${contagens[id]} em ${nome}`)
+    .join(', ');
+  const caixa = Object.hasOwn(CAIXAS_DA_MESA, String(aviso.caixa)) ? aviso.caixa : null;
+  return {
+    title: String(aviso.name ?? '').slice(0, 80) || 'Mesa',
+    body,
+    tag: raia ? `mesa-${raia}` : 'mesa',
+    url: raia && caixa ? `/#/mesa/${encodeURIComponent(raia)}/${caixa}` : '/#/mesa',
+  };
+}
+
 /** Título, corpo, etiqueta e link do Aviso. O corpo diz onde: o projeto e a máquina, com vírgula. */
 function textoDoAviso(aviso) {
   if (aviso.status === 'test') {
     return { title: 'Aviso de teste', body: 'Os Avisos do painel chegam neste aparelho.', tag: 'painel-teste', url: '/' };
   }
+  if (aviso.status === 'mesa') return textoDaMesa(aviso);
   const id = SESSION_ID.test(aviso.sessionId ?? '') ? aviso.sessionId : null;
   const where = [aviso.project, aviso.machine].filter((part) => typeof part === 'string' && part).join(', ');
   return {

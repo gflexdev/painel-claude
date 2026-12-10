@@ -14,6 +14,7 @@ export const VISOES = Object.freeze([
   Object.freeze({ id: 'mapa', nome: 'Mapa', icone: 'mapa', tela: 'mapa' }),
   Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
   Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos' }),
+  Object.freeze({ id: 'mesa', nome: 'Mesa', icone: 'mesa', tela: 'mesa' }),
 ]);
 
 export const VISAO_INICIAL = 'quadros';
@@ -79,10 +80,13 @@ export function visaoInicial({ guardada, celular }) {
   return celular ? INICIO_DO_CELULAR : visaoGuardada(guardada);
 }
 
-/** A visão que fica aberta quando a tela vira celular: a mesma, se a barra tem; senão (Quadros) a Agora. */
+/**
+ * A visão que fica aberta quando a tela vira celular: a mesma, se a barra tem; senão (Quadros) a Agora. A Mesa não
+ * está na barra (abre pelo Aviso e pelo endereço #/mesa), mas cabe no celular, empilhada: fica.
+ */
 export function visaoNoCelular(id) {
   const naBarra = ITENS_DA_BARRA.some((item) => item.tipo === 'visao' && item.id === id);
-  return naBarra ? id : INICIO_DO_CELULAR;
+  return naBarra || id === 'mesa' ? id : INICIO_DO_CELULAR;
 }
 
 /** A tela que desenha a visão. */

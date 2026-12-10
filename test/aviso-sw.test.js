@@ -64,3 +64,25 @@ test('o service worker monta o Aviso pelo módulo e é registrado como módulo',
   assert.doesNotMatch(sw, /badge: '\/icon-192\.png'/, 'o badge não é mais o ícone colorido do app');
   assert.match(ler('app.js'), /navigator\.serviceWorker\.register\('\/sw\.js', \{ type: 'module' \}\)/);
 });
+
+test('o Aviso da Mesa: o nome da raia, as contagens por caixa, o Clawd de esperando e o link da caixa', () => {
+  const aviso = avisoNotification({ status: 'mesa', name: 'Mesa · HER · BETA', raia: 'HER · BETA', caixa: 'revisar', contagens: { revisar: 2, staging: 1 } });
+  assert.equal(aviso.title, 'Mesa · HER · BETA');
+  assert.equal(aviso.body, '2 em Revisar, 1 em Staging');
+  assert.equal(aviso.tag, 'mesa-HER · BETA');
+  assert.equal(aviso.url, '/#/mesa/HER%20%C2%B7%20BETA/revisar');
+  assert.equal(aviso.icon, avisoNotification({ status: 'waiting' }).icon, 'o Clawd de esperando você');
+  const torto = avisoNotification({ status: 'mesa', raia: 'BETA', caixa: '../x', contagens: { revisar: 'x', outra: 3, production: 1 } });
+  assert.deepEqual([torto.title, torto.body, torto.url], ['Mesa', '1 em Production', '/#/mesa']);
+  assert.equal(avisoNotification({ status: 'mesa', caixa: 'staging' }).url, '/#/mesa', 'sem raia, a Mesa inteira');
+});
+
+test('a visão Mesa está ligada: a raiz e o estilo no index.html, a tela no app.js e o toque no Aviso abre #/mesa/…', () => {
+  const html = ler('index.html');
+  assert.match(html, /<section id="mesa" class="mesa" aria-label="Mesa" hidden><\/section>/);
+  assert.match(html, /<link rel="stylesheet" href="mesa\.css">/);
+  const app = ler('app.js');
+  assert.match(app, /mesa: \{ raiz: \$\('mesa'\)/, 'a Mesa na tabela TELAS');
+  assert.match(app, /window\.addEventListener\('hashchange', abrirMesaDoEndereco\)/);
+  assert.match(app, /event\.data\?\.type === 'open-hash' && \(sessionFromHash\(event\.data\.hash\) \|\| mesaDoEndereco\(event\.data\.hash\)\)/);
+});

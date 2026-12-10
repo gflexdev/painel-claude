@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa, caixa Revisar aberta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+.arc{position:absolute;inset:-4px;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.bt{height:34px;padding:0 12px;border-radius:11px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bt:hover{background:rgba(233,230,255,.14)}
+.bt:focus-visible,.x:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.aceso{background:#FF6B7A;color:#1A0E14;border-color:#FF6B7A}
+.bt.leve{background:transparent;color:#C8C6E4;font-weight:500}
+.ln:hover .so-hover{opacity:1}
+.so-hover{opacity:0;transition:opacity .15s ease}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (hover: none){.so-hover{opacity:1}}
+</style>
+</helmet>
+<div style="position:relative;width:100%;min-height:900px;background:#080917;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust2" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg>
+  <div aria-hidden="true" style="position:relative;z-index:0"><dc-import name="Web-Mesa" hint-size="100%,900px"></dc-import></div>
+  <div aria-hidden="true" style="position:absolute;z-index:5;inset:0;background:rgba(8,9,23,.55)"></div>
+
+  <aside aria-label="Revisar, BETA" style="position:absolute;z-index:6;top:20px;right:20px;bottom:20px;width:min(600px,calc(100% - 40px));box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.96),rgba(16,19,43,.98));border:1px solid rgba(233,230,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 30px 80px rgba(0,0,0,.5);overflow:hidden">
+    <div style="display:flex;align-items:center;gap:12px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F4F2FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"></path></svg>
+      <h2 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:20px;color:#F4F2FF">Revisar · BETA</h2>
+      <span style="height:24px;padding:0 9px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:600;background:rgba(233,230,255,.12)">14</span>
+      <span style="flex:1"></span>
+      <a class="x" href="Web-Mesa.dc.html" aria-label="Fechar" style="width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#C8C6E4;border:1px solid rgba(233,230,255,.14);text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+      <span style="font-size:13px;color:#9C9BBC;margin-right:auto">self-review feito, esperando você · mais antigas primeiro</span>
+      <button type="button" class="bt cheio">▶ revisar 12</button>
+      <button type="button" class="bt leve">abre onde a máquina sugerir</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px;overflow:auto;padding-right:4px">
+      <sc-for list="{{linhas}}" as="l" hint-placeholder-count="7">
+        <div class="ln" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;background:{{l.bg}};border:1px solid {{l.borda}}">
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <a href="#" style="font-weight:700;font-size:14px;color:#9FC2FF;text-decoration:none;flex:none">#{{l.pr}}</a>
+            <span style="flex:1;min-width:0;font-size:14px;color:#EDEBFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.titulo}}</span>
+            <span style="flex:none;font-size:12px;color:{{l.idadeCor}}">{{l.idade}}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:#9C9BBC">
+            <span>review em #{{l.rev}} · {{l.autor}} · {{l.rodada}}</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:34px">
+            <sc-if value="{{l.temSessao}}" hint-placeholder-val="{{ false }}">
+              <span style="position:relative;flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(20,22,48,.9) 62%);border:1.5px solid #C3E88D">
+                <span class="{{l.ringClass}}" style="background:{{l.ring}}"></span>
+                <svg viewBox="-1 -1 24 18" width="15" height="11" aria-hidden="true" style="overflow:visible"><path fill="{{l.body}}" fill-opacity=".6" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust2)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg>
+              </span>
+            </sc-if>
+            <span style="flex:1 1 160px;min-width:0;font-size:13px;color:{{l.statusCor}}">{{l.status}}</span>
+            <sc-for list="{{l.botoes}}" as="b" hint-placeholder-count="1"><button type="button" class="bt {{b.cls}}">{{b.t}}</button></sc-for>
+          </div>
+        </div>
+      </sc-for>
+      <button type="button" class="bt leve" style="align-self:center">mais 7 Changes</button>
+
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:rgba(233,230,255,.03);border:1px dashed rgba(233,230,255,.16)">
+        <div style="display:flex;align-items:center;gap:8px"><span style="font-size:14px;font-weight:600;color:#D6D4EE">Rascunhos sem uso · 2</span><span style="font-size:12px;color:#9C9BBC">o PR saiu de Revisar · descartar roda no painel, sem sessão</span></div>
+        <sc-for list="{{sobras}}" as="s" hint-placeholder-count="2">
+          <div style="display:flex;align-items:center;gap:10px"><span style="font-weight:700;font-size:14px;color:#9FC2FF">#{{s.pr}}</span><span style="flex:1;font-size:13px;color:#B9B7D6">{{s.t}}</span><button type="button" class="bt leve">Descartar</button></div>
+        </sc-for>
+      </div>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const base = { temSessao: false, ringClass: '', ring: '', body: '', bg: 'rgba(233,230,255,.04)', borda: 'rgba(233,230,255,.1)', statusCor: '#9C9BBC', idadeCor: '#9C9BBC', rodada: '1ª rodada' };
+    const review = [{ t: '▶ review', cls: 'cheio' }, { t: 'no Mac', cls: 'leve so-hover' }];
+    const l = (o) => ({ ...base, botoes: review, status: '', ...o });
+    const linhas = [
+      l({ pr: 1016, rev: 1015, titulo: '[SCREEN] fix(select): Root do Radix controlado pelo valor', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
+      l({ pr: 1050, rev: 1049, titulo: '[SCREEN] fix(supply-flow): esconde PDF no export que o worker recusa', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
+      l({ pr: 1061, rev: 1148, titulo: '[SCREEN] fix(date-picker): data do seletor segue o locale do cliente', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
+      l({ pr: 1089, rev: 1088, titulo: '[SCREEN] fix(feature-management): abas editáveis sem coluna espremida', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D', status: 'em review por outro Maintainer desde 10:40', botoes: [] }),
+      l({ pr: 1091, rev: 1090, titulo: '[SCREEN] fix(allocation-general): textos em inglês nas telas em pt e es', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
+      l({ pr: 1163, rev: 1164, titulo: '[SCREEN] fix(catalog-management): tooltip do First In Date sem hora', autor: '@igormeloonebeat', idade: '40h', temSessao: true, ringClass: 'arc halo', ring: '#FF6B7A', body: '#FF6B7A', bg: 'linear-gradient(160deg,rgba(255,107,122,.16),rgba(255,107,122,.04))', borda: 'rgba(255,107,122,.5)', status: 'rascunho pronto: aprovado · 1 achado · Mac', statusCor: '#FF8A96', botoes: [{ t: 'Abrir a sessão', cls: '' }, { t: 'Publicar review', cls: 'aceso' }, { t: 'Descartar', cls: 'leve' }] }),
+      l({ pr: 1175, rev: 1176, titulo: 'feat(smart-replenishment): mínimo em valor por loja e dia no envio', autor: '@batistaonebeat', rodada: 'rodada 2', idade: '<1h', temSessao: true, ringClass: 'arc spin', ring: 'conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)', body: '#FFC24D', bg: 'rgba(255,194,77,.05)', borda: 'rgba(255,194,77,.28)', status: 'em review · VPS · há 12 min', statusCor: '#FFC24D', botoes: [{ t: 'Abrir a sessão', cls: '' }] }),
+    ];
+    return {
+      linhas,
+      sobras: [{ pr: 525, t: 'rascunho: review · 1 achado' }, { pr: 797, t: 'rascunho: aprovado' }],
+    };
+  }
+}
+</script>
+</body>
+</html>

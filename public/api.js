@@ -77,7 +77,7 @@ export function createApi(getToken) {
     let body = {};
     try { body = await response.json(); } catch { /* corpo vazio */ }
     if (!response.ok || !body.success) {
-      throw Object.assign(new Error(body.error ?? `HTTP ${response.status}`), { status: response.status });
+      throw Object.assign(new Error(body.error ?? `HTTP ${response.status}`), { status: response.status, tipo: body.tipo });
     }
     return body.data;
   };

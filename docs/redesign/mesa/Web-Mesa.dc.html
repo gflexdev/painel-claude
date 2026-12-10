@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel web, Dev-flow Mesa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+@keyframes cbtw{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes ficha{0%{transform:translateX(-14px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(14px);opacity:0}}
+@keyframes conta{0%,100%{opacity:1}50%{opacity:.55}}
+.arc{position:absolute;inset:-4px;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 3px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+@keyframes acha{0%,100%{outline-color:rgba(237,235,250,.95)}50%{outline-color:rgba(237,235,250,.2)}}
+.achada{outline:2px solid #EDEBFA;outline-offset:4px;animation:acha 1.4s ease-in-out infinite}
+.busca:focus-within{border-color:#9FC2FF!important}
+.busca input::placeholder{color:#8E8FB0}
+.res{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;text-decoration:none;color:inherit}
+.res:hover,.res:focus-visible{background:rgba(233,230,255,.08);outline:none}
+.cbq{position:absolute;border-radius:18%;animation:cbtw 2.8s ease-in-out infinite}
+.ficha{position:absolute;width:10px;height:10px;border-radius:50%;background:#EDEBFA;box-shadow:0 0 10px #EDEBFA;animation:ficha 1.8s cubic-bezier(.16,1,.3,1) infinite}
+.nav{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:14px;color:#C8C6E4;text-decoration:none;font-size:15px;position:relative;z-index:1}
+.nav:hover{color:#F4F2FF;background:rgba(233,230,255,.06)}
+.nav:focus-visible,.abre:focus-visible,.bt:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.cx{position:relative;transition:transform .15s ease,border-color .15s ease}
+.cx:hover{transform:translateY(-2px);border-color:rgba(233,230,255,.32)!important}
+.abre{color:inherit;text-decoration:none}
+.abre::after{content:'';position:absolute;inset:0;border-radius:20px}
+.bt{position:relative;z-index:1;height:34px;padding:0 12px;border-radius:11px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bt:hover{background:rgba(233,230,255,.14)}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.ficha{display:none}}
+</style>
+</helmet>
+<div style="width:100%;min-height:900px;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:20px;padding:20px;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),radial-gradient(40% 40% at 0% 100%,rgba(240,132,76,.10) 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F);font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg>
+
+  <nav aria-label="Principal" style="flex:1 1 240px;max-width:256px;min-height:860px;box-sizing:border-box;border-radius:28px;padding:20px 0 20px 14px;display:flex;flex-direction:column;gap:22px;position:relative;background:linear-gradient(170deg,rgba(233,230,255,.11),rgba(233,230,255,.03));border:1px solid rgba(233,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 30px 60px rgba(0,0,0,.35);backdrop-filter:blur(24px)">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 14px">
+      <span role="img" aria-label="Clawdboard" style="position:relative;display:block;width:{{logo.w}}px;height:{{logo.h}}px;flex:none"><sc-for list="{{logo.qs}}" as="q" hint-placeholder-count="40"><span class="cbq" style="left:{{q.x}}px;top:{{q.y}}px;width:{{q.s}}px;height:{{q.s}}px;background:{{q.c}};box-shadow:0 0 3px {{q.c}};animation-delay:{{q.d}}s"></span></sc-for></span>
+      <span aria-hidden="true" style="font-family:'Unbounded',sans-serif;font-weight:500;font-size:16px;color:#F4F2FF">Clawdboard</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <span style="padding:0 14px 6px;font-size:13px;color:#8E8FB0">Ver como</span>
+      <a class="nav" href="#" style="margin-right:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="2"></rect><rect x="13" y="4" width="8" height="7" rx="2"></rect><rect x="3" y="13" width="8" height="7" rx="2"></rect><rect x="13" y="13" width="8" height="7" rx="2"></rect></svg>Quadros</a>
+      <a class="nav" href="#" style="margin-right:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Agora</a>
+      <a class="nav" href="#" style="margin-right:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><ellipse cx="12" cy="12" rx="10" ry="5"></ellipse></svg>Mapa</a>
+      <a class="nav" href="#" style="margin-right:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="2.5"></circle><circle cx="19" cy="6" r="2.5"></circle><circle cx="19" cy="18" r="2.5"></circle><path d="M7.5 12h4l5-5M11.5 12l5 5"></path></svg>Famílias</a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <span style="padding:0 14px 6px;font-size:13px;color:#8E8FB0">Trabalho</span>
+      <a class="nav" href="#" style="margin-right:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>Projetos</a>
+      <div style="position:relative">
+        <div style="position:absolute;left:0;right:0;top:0;height:44px;border-radius:14px 0 0 14px;background:linear-gradient(90deg,rgba(237,235,250,.92),rgba(237,235,250,.75))"></div>
+        <a class="nav" href="#" aria-current="page" style="color:#14132B;font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="5" height="12" rx="1.5"></rect><rect x="9.5" y="6" width="5" height="12" rx="1.5"></rect><rect x="17" y="6" width="5" height="12" rx="1.5"></rect></svg><span style="flex:1">Dev-flow Mesa</span><span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;display:grid;place-items:center;font-size:12px;font-weight:600;background:#FF6B7A;color:#1A0E14;margin-right:14px">2</span></a>
+      </div>
+      <a class="nav" href="#" style="margin-right:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"></rect><rect x="3" y="14" width="18" height="6" rx="2"></rect></svg>Máquinas</a>
+    </div>
+    <div style="margin:auto 14px 0 0;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:rgba(8,9,23,.4);border:1px solid rgba(233,230,255,.1)">
+      <span style="font-size:13px;color:#8E8FB0">Modos da Mesa</span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#C8C6E4"><span style="width:10px;height:10px;border-radius:3px;background:{{corRevisao}}"></span>Revisão · Opus</span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#C8C6E4"><span style="width:10px;height:10px;border-radius:3px;background:{{corPublicacao}}"></span>Publicação · Sonnet</span>
+    </div>
+    <div style="display:flex;align-items:center;margin-right:14px;padding:0 6px">
+      <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:#9C9BBC"><span style="width:8px;height:8px;border-radius:50%;background:#5BD6A0;box-shadow:0 0 8px #5BD6A0"></span>Mac conectado, 10:04</span>
+    </div>
+  </nav>
+
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:18px">
+    <header style="position:relative;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:18px 22px;border-radius:24px;background:linear-gradient(170deg,rgba(233,230,255,.09),rgba(233,230,255,.025));border:1px solid rgba(233,230,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(24px)">
+      <h1 style="margin:0 12px 0 4px;font-family:'Unbounded',sans-serif;font-weight:500;font-size:22px;color:#F4F2FF">Dev-flow Mesa</h1>
+      <sc-for list="{{pulso}}" as="p" hint-placeholder-count="3">
+        <span style="display:flex;align-items:baseline;gap:8px;padding:8px 16px;border-radius:999px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.12)">
+          <span style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:22px;color:#F4F2FF">{{p.n}}</span>
+          <span style="font-size:14px;color:#D6D4EE">{{p.nome}}</span>
+        </span>
+      </sc-for>
+      <span style="flex:1"></span>
+      <div style="position:relative;flex:1 1 240px;max-width:400px">
+        <label class="busca" style="display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;box-sizing:border-box;border-radius:14px;background:rgba(8,9,23,.45);border:1px solid rgba(233,230,255,.16)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C8C6E4" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input type="search" aria-label="Buscar PR na Mesa" placeholder="Buscar PR: número, título ou autor" value="{{q}}" onChange="{{digitar}}" style="flex:1;min-width:0;background:transparent;border:0;outline:0;color:#F4F2FF;font:500 15px 'Instrument Sans',sans-serif">
+          <kbd style="flex:none;min-width:22px;height:22px;display:grid;place-items:center;border-radius:6px;font:600 12px 'JetBrains Mono',monospace;color:#C8C6E4;border:1px solid rgba(233,230,255,.2)">/</kbd>
+        </label>
+        <sc-if value="{{temBusca}}" hint-placeholder-val="{{ false }}">
+          <div role="listbox" aria-label="PRs encontrados" style="position:absolute;top:52px;right:0;width:min(600px,92vw);box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:20px;background:linear-gradient(170deg,rgba(40,44,96,.98),rgba(16,19,43,.99));border:1px solid rgba(233,230,255,.2);box-shadow:0 24px 60px rgba(0,0,0,.5)">
+            <span style="padding:4px 10px 8px;font-size:12px;color:#9C9BBC">{{resumoBusca}}</span>
+            <sc-for list="{{resultados}}" as="x" hint-placeholder-count="3">
+              <a class="res" role="option" href="{{x.href}}">
+                <span style="flex:none;width:52px;font-weight:700;font-size:15px;color:#9FC2FF">#{{x.pr}}</span>
+                <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+                  <span style="font-size:14px;color:#EDEBFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{x.titulo}}</span>
+                  <span style="font-size:12px;color:{{x.sitCor}}">{{x.sit}}</span>
+                </span>
+                <span style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+                  <span style="font-size:12px;font-weight:600;color:#D6D4EE">{{x.raia}}</span>
+                  <span style="height:20px;padding:0 8px;border-radius:999px;display:flex;align-items:center;font-size:11px;font-weight:600;background:{{x.caixaBg}};color:{{x.caixaFg}}">{{x.caixa}}</span>
+                </span>
+              </a>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+      <a href="Web-Mesa-Revisar.dc.html" class="halo" style="display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;border-radius:999px;text-decoration:none;background:rgba(255,107,122,.16);border:1px solid rgba(255,107,122,.55);color:#FF8A96;font-weight:600;font-size:15px"><span style="font-family:'Unbounded',sans-serif;font-size:18px">2</span>sua vez</a>
+      <button type="button" class="bt" aria-label="Medir de novo" style="height:44px;border-radius:14px;background:transparent;color:#C8C6E4;font-weight:500">medido há 8 min <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"></path></svg></button>
+      <button type="button" class="bt" style="height:44px;border-radius:14px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>repositório</button>
+    </header>
+
+    <div style="overflow-x:auto;padding-bottom:4px">
+    <div style="min-width:960px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:grid;grid-template-columns:200px minmax(0,1fr) 44px minmax(0,1fr) 44px minmax(0,.8fr) 44px minmax(0,1fr);padding:0 18px">
+        <span></span>
+        <sc-for list="{{colunas}}" as="c" hint-placeholder-count="7">
+          <span style="display:flex;flex-direction:column;gap:2px;padding:0 4px">
+            <span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:{{c.cor}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.icone}}"></path></svg>{{c.nome}}</span>
+            <span style="font-size:12px;color:#9C9BBC">{{c.frase}}</span>
+          </span>
+        </sc-for>
+      </div>
+
+      <sc-for list="{{raias}}" as="r" hint-placeholder-count="4">
+        <section aria-label="{{r.nome}}" style="display:grid;grid-template-columns:200px minmax(0,1fr) 44px minmax(0,1fr) 44px minmax(0,.8fr) 44px minmax(0,1fr);align-items:stretch;padding:16px 18px;border-radius:26px;background:linear-gradient(165deg,rgba(233,230,255,.07),rgba(233,230,255,.015));border:1px solid {{r.borda}}">
+          <div style="display:flex;flex-direction:column;gap:8px;padding-right:14px;justify-content:center">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="width:12px;height:12px;border-radius:4px;background:{{r.cor}}"></span>
+              <h2 style="margin:0;font-size:18px;font-weight:600;color:#F4F2FF">{{r.nome}}</h2>
+            </div>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#9C9BBC">{{r.repo}}</span>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <span title="Repositório vigiado: Aviso quando entra Change nova" style="display:flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;color:#9FC2FF;background:rgba(127,178,255,.1);border:1px solid rgba(127,178,255,.28)"><span style="font-size:11px">◉</span>vigiado</span>
+              <span title="Medição automática" style="display:flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;color:#C8C6E4;background:rgba(233,230,255,.06);border:1px solid rgba(233,230,255,.12)">auto 20 min</span>
+            </div>
+          </div>
+          <sc-for list="{{r.itens}}" as="b" hint-placeholder-count="7">
+            <sc-if value="{{b.seta}}" hint-placeholder-val="{{ false }}">
+              <div aria-hidden="true" style="position:relative;display:grid;place-items:center">
+                <div style="width:30px;height:2px;border-radius:1px;background:linear-gradient(90deg,rgba(233,230,255,.08),rgba(233,230,255,.4))"></div>
+                <svg width="10" height="10" viewBox="0 0 10 10" style="position:absolute;right:5px" aria-hidden="true"><path d="M2 1l5 4-5 4" fill="none" stroke="rgba(233,230,255,.5)" stroke-width="1.6"></path></svg>
+                <sc-if value="{{b.ficha}}" hint-placeholder-val="{{ false }}"><span class="ficha"></span></sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{b.caixa}}" hint-placeholder-val="{{ true }}">
+              <div class="cx {{b.achada}}" style="min-width:0;min-height:164px;box-sizing:border-box;padding:14px 14px 12px;border-radius:20px;display:flex;flex-direction:column;gap:8px;background:{{b.bg}};border:1px solid {{b.borda}};box-shadow:{{b.sombra}};opacity:{{b.op}}">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px">
+                  <a class="abre" href="{{b.href}}" aria-label="{{b.rotulo}}" style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:32px;line-height:1;color:{{b.cor}}">{{b.n}}</a>
+                  <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px">
+                    <sc-for list="{{b.selos}}" as="s" hint-placeholder-count="1"><span style="height:22px;padding:0 8px;border-radius:999px;display:flex;align-items:center;font-size:12px;font-weight:600;background:{{s.bg}};color:{{s.fg}}">{{s.t}}</span></sc-for>
+                  </div>
+                </div>
+                <span style="font-size:13px;line-height:1.35;color:#C8C6E4">{{b.linha}}</span>
+                <sc-if value="{{b.train}}" hint-placeholder-val="{{ false }}">
+                  <div aria-hidden="true" style="display:flex;gap:3px">
+                    <sc-for list="{{b.pips}}" as="pp" hint-placeholder-count="12"><span style="flex:1;height:6px;border-radius:3px;background:{{pp.c}};box-shadow:{{pp.s}}"></span></sc-for>
+                  </div>
+                </sc-if>
+                <div style="margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0">
+                  <div style="display:flex;align-items:center;min-width:0;min-height:30px">
+                    <sc-for list="{{b.sessoes}}" as="s" hint-placeholder-count="1">
+                      <span title="{{s.t}}" style="position:relative;flex:none;width:30px;height:30px;margin-right:-4px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(20,22,48,.9) 62%);border:1.5px solid {{s.modo}}">
+                        <span class="{{s.ringClass}}" style="background:{{s.ring}}"></span>
+                        <svg viewBox="-1 -1 24 18" width="16" height="12" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px {{s.body}})"><path fill="{{s.body}}" fill-opacity=".55" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg>
+                      </span>
+                    </sc-for>
+                    <span style="margin-left:10px;min-width:0;font-size:12px;color:#9C9BBC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{b.quem}}</span>
+                  </div>
+                  <sc-if value="{{b.acao}}" hint-placeholder-val="{{ false }}"><button type="button" class="bt" style="justify-content:center;width:100%;box-sizing:border-box">▶ {{b.acao}}</button></sc-if>
+                  <sc-if value="{{b.semAcao}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="display:block;height:34px"></span></sc-if>
+                </div>
+              </div>
+            </sc-if>
+          </sc-for>
+        </section>
+      </sc-for>
+
+      <div style="display:flex;flex-wrap:wrap;gap:18px;padding:4px 18px;font-size:12px;color:#9C9BBC">
+        <span>Clawd: uma sessão da Mesa, na cor da Situação; a borda é o modo</span>
+        <span>‖ em Espera de uma dependência de Release</span>
+        <span>caixa acesa: espera você</span>
+        <span>ficha na seta: Change que mudou de caixa na última medição</span>
+      </div>
+    </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"corRevisao":{"editor":"color","default":"#C3E88D","options":["#C3E88D","#8FE3FF","#F7A8D8"],"section":"Modos"},"corPublicacao":{"editor":"color","default":"#FFB38A","options":["#FFB38A","#A7B4FF","#F2E58C"],"section":"Modos"},"busca":{"editor":null,"tsType":"string"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const q = st.q != null ? st.q : (this.props.busca ?? '');
+    const digitar = (e) => this.setState({ q: e.target.value });
+    const CAIXA = [
+      { nome: 'Revisar', bg: 'rgba(233,230,255,.12)', fg: '#EDEBFA' },
+      { nome: 'Staging', bg: 'rgba(255,194,77,.16)', fg: '#FFD27A' },
+      { nome: 'Validação', bg: 'rgba(233,230,255,.08)', fg: '#B9B7D6' },
+      { nome: 'Production', bg: 'rgba(127,178,255,.16)', fg: '#9FC2FF' },
+    ];
+    const COR = { coral: '#FF8A96', ambar: '#FFC24D', espera: '#FFD27A', calma: '#9C9BBC', verde: '#7FE0B5' };
+    const NOMES = ['BETA', 'FRONTEND', 'HER · BETA', 'HER · FRONTEND'];
+    const pr = (ri, ci, n, hml, titulo, autor, sit, cor) => ({ ri, ci, pr: n, hml, titulo, autor, sit, sitCor: COR[cor || 'calma'] });
+    const indice = [
+      pr(0, 0, 1016, 1015, '[SCREEN] fix(select): Root do Radix controlado pelo valor', 'igormeloonebeat', 'esperando review há 2 dias'),
+      pr(0, 0, 1061, 1148, '[SCREEN] fix(date-picker): data do seletor segue o locale do cliente', 'igormeloonebeat', 'esperando review há 2 dias'),
+      pr(0, 0, 1163, 1164, '[SCREEN] fix(catalog-management): tooltip do First In Date sem hora', 'igormeloonebeat', 'rascunho pronto para o seu OK · Mac', 'coral'),
+      pr(0, 0, 1175, 1176, 'feat(smart-replenishment): mínimo em valor por loja e dia no envio', 'batistaonebeat', 'em review na VPS há 12 min', 'ambar'),
+      pr(0, 1, 1185, 1188, '[SCREEN] fix(business-rules): lista mostra o valor 0 da condição', 'igormeloonebeat', 'subindo na Train · esperando o Pipeline de HML', 'ambar'),
+      pr(0, 1, 1172, 1173, '[SCREEN] fix(catalog-management): export leva o filtro rápido sozinho', 'igormeloonebeat', 'na fila da Train · 6º'),
+      pr(0, 1, 1170, 1171, 'feat(npi-range-expansion): tela NPI & Range Expansion, fase 1', 'batistaonebeat', '‖ em Espera de jaguar-plus#3649, que está em Draft', 'espera'),
+      pr(0, 1, 1168, 1169, 'feat(shortage): tela Shortage Management, fase 1', 'batistaonebeat', '‖ em Espera de jaguar-plus#3645', 'espera'),
+      pr(0, 2, 1120, 1121, 'fix(allocation): rateio respeita o mínimo da loja', 'mariomendonca-1beat', 'com o autor há 2 dias · passou do prazo', 'ambar'),
+      pr(0, 3, 1101, 1100, 'feat(assortment): export do sortimento por cluster', 'wolmirmenitz-1beat', 'validada em 08/12, falta subir'),
+      pr(1, 1, 656, 655, 'fix(header): menu do usuário some no zoom 125%', 'igormeloonebeat', 'Pipeline de HML rodando', 'ambar'),
+      pr(2, 0, 117, 116, 'fix(estoque): saldo negativo na transferência entre lojas', 'heringdev', 'rascunho pronto para o seu OK · Mac', 'coral'),
+      pr(2, 1, 118, 119, 'feat(compras): aprovação em lote dos pedidos', 'heringdev', 'aprovada, falta o merge'),
+      pr(3, 0, 88, 87, 'fix(login): volta para a tela pedida depois do SSO', 'heringdev', 'self-review feito há 5h'),
+      { ri: null, ci: null, pr: 1102, hml: 1103, titulo: 'feat(planning): filtro por coleção no Planning', autor: 'batistaonebeat', sit: 'fora da Mesa: entregue em Production em 03/12, ciclo fechado', sitCor: COR.verde, fora: true },
+    ];
+    const termo = String(q).trim().replace(/^#/, '').toLowerCase();
+    const achou = termo ? indice.filter((x) => String(x.pr).includes(termo) || String(x.hml).includes(termo) || x.titulo.toLowerCase().includes(termo) || x.autor.includes(termo)).slice(0, 6) : [];
+    const resultados = achou.map((x) => ({ ...x, raia: x.fora ? 'BETA' : NOMES[x.ri], caixa: x.fora ? 'fora da Mesa' : CAIXA[x.ci].nome, caixaBg: x.fora ? 'rgba(91,214,160,.14)' : CAIXA[x.ci].bg, caixaFg: x.fora ? '#7FE0B5' : CAIXA[x.ci].fg, href: x.pr === 1170 ? 'Web-Mesa-Ficha.dc.html' : '#' }));
+    const acesas = new Set(achou.filter((x) => !x.fora).map((x) => x.ri + '-' + x.ci));
+    const repos = new Set(resultados.map((x) => x.raia)).size;
+    const resumoBusca = resultados.length ? resultados.length + ' PRs em ' + repos + (repos === 1 ? ' repositório' : ' repositórios') + ' · a caixa de cada um está acesa na Mesa' : 'Nenhum PR com “' + q + '” na Mesa. Enter procura no Dev-flow.';
+    const corRevisao = this.props.corRevisao ?? '#C3E88D';
+    const corPublicacao = this.props.corPublicacao ?? '#FFB38A';
+    const SIT = {
+      wait: { ringClass: 'arc halo', ring: '#FF6B7A', body: '#FF6B7A' },
+      run: { ringClass: 'arc spin', ring: 'conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)', body: '#FFC24D' },
+    };
+    const ses = (sit, modo, t) => ({ ...SIT[sit], modo: modo === 'r' ? corRevisao : corPublicacao, t });
+    const CX = {
+      wait: { bg: 'linear-gradient(160deg,rgba(255,107,122,.18),rgba(255,107,122,.04))', borda: 'rgba(255,107,122,.55)', sombra: '0 0 28px rgba(255,107,122,.22)', cor: '#FF8A96', op: 1 },
+      run: { bg: 'rgba(255,194,77,.06)', borda: 'rgba(255,194,77,.32)', sombra: 'none', cor: '#FFC24D', op: 1 },
+      livre: { bg: 'rgba(233,230,255,.05)', borda: 'rgba(233,230,255,.12)', sombra: 'none', cor: '#F4F2FF', op: 1 },
+      vazia: { bg: 'rgba(233,230,255,.02)', borda: 'rgba(233,230,255,.07)', sombra: 'none', cor: '#6E6F92', op: 1 },
+      autor: { bg: 'rgba(233,230,255,.025)', borda: 'rgba(233,230,255,.07)', sombra: 'none', cor: '#B9B7D6', op: .78 },
+    };
+    const espera = (n) => ({ t: '‖ ' + n, bg: 'rgba(233,230,255,.1)', fg: '#D6D4EE' });
+    const suaVez = (n) => ({ t: n + ' sua vez', bg: '#FF6B7A', fg: '#1A0E14' });
+    const pips = (feitas, total) => Array.from({ length: total }, (_, i) => i < feitas ? { c: '#5BD6A0', s: 'none' } : i === feitas ? { c: '#FFC24D', s: '0 0 8px #FFC24D' } : { c: 'rgba(233,230,255,.12)', s: 'none' });
+    const cx = (k, o) => ({ caixa: true, seta: false, ...CX[k], selos: [], sessoes: [], quem: '', acao: '', train: false, pips: [], href: '#', ...o, semAcao: !(o && o.acao) });
+    const seta = (ficha) => ({ seta: true, caixa: false, ficha: !!ficha });
+    const raia = (nome, repo, cor, borda, c) => ({ nome, repo, cor, borda, itens: [c[0], seta(c[4]), c[1], seta(c[5]), c[2], seta(c[6]), c[3]] });
+    const raias = [
+      raia('BETA', 'jaguar-beta', '#F0844C', 'rgba(255,107,122,.3)', [
+        cx('wait', { n: 14, rotulo: 'Abrir Revisar de BETA', href: 'Web-Mesa-Revisar.dc.html', linha: '2 em review · 1 rascunho pronto para o seu OK', selos: [suaVez(1)], sessoes: [ses('wait', 'r', 'Review #1163 · Mac · rascunho pronto'), ses('run', 'r', 'Review #1175 · VPS')], quem: 'Mac, VPS', acao: 'revisar 12' }),
+        cx('run', { n: 13, rotulo: 'Abrir Staging de BETA', href: 'Web-Mesa-Staging.dc.html', linha: 'Train 4 de 12 · subindo o #1185', selos: [espera(5)], train: true, pips: pips(4, 12), sessoes: [ses('run', 'p', 'Train Staging · VPS')], quem: 'VPS' }),
+        cx('autor', { n: 6, rotulo: 'Abrir Validação de BETA', linha: 'com os autores · a mais antiga há 2d' }),
+        cx('livre', { n: 2, rotulo: 'Abrir Production de BETA', linha: 'validadas em Staging', selos: [espera(1)], acao: 'Train (2)' }),
+        false, false, true,
+      ]),
+      raia('FRONTEND', 'jaguar-plus-frontend', '#7FB2FF', 'rgba(233,230,255,.12)', [
+        cx('vazia', { n: 0, rotulo: 'Abrir Revisar de FRONTEND', linha: 'nada esperando review', selos: [{ t: '4 rascunhos sem uso', bg: 'rgba(233,230,255,.08)', fg: '#B9B7D6' }] }),
+        cx('run', { n: 4, rotulo: 'Abrir Staging de FRONTEND', linha: 'Train 2 de 4 · Pipeline do #656', train: true, pips: pips(2, 4), sessoes: [ses('run', 'p', 'Train Staging · VPS')], quem: 'VPS' }),
+        cx('autor', { n: 3, rotulo: 'Abrir Validação de FRONTEND', linha: 'com os autores' }),
+        cx('vazia', { n: 0, rotulo: 'Abrir Production de FRONTEND', linha: 'nenhuma livre', selos: [espera(2)] }),
+        false, true, false,
+      ]),
+      raia('HER · BETA', 'hering-jaguar-beta', '#5BD6A0', 'rgba(255,107,122,.3)', [
+        cx('wait', { n: 3, rotulo: 'Abrir Revisar de HER BETA', linha: '1 rascunho pronto para o seu OK', selos: [suaVez(1)], sessoes: [ses('wait', 'r', 'Review · Mac · rascunho pronto')], quem: 'Mac', acao: 'revisar 2' }),
+        cx('livre', { n: 1, rotulo: 'Abrir Staging de HER BETA', linha: 'aprovada, falta o merge', acao: 'release' }),
+        cx('autor', { n: 0, rotulo: 'Abrir Validação de HER BETA', linha: 'ninguém validando' }),
+        cx('vazia', { n: 0, rotulo: 'Abrir Production de HER BETA', linha: 'nada para subir' }),
+        true, false, false,
+      ]),
+      raia('HER · FRONTEND', 'hering-jaguar-plus-frontend', '#E070FF', 'rgba(233,230,255,.12)', [
+        cx('livre', { n: 1, rotulo: 'Abrir Revisar de HER FRONTEND', linha: 'self-review feito há 5h', acao: 'review' }),
+        cx('vazia', { n: 0, rotulo: 'Abrir Staging de HER FRONTEND', linha: 'nada aprovado' }),
+        cx('autor', { n: 1, rotulo: 'Abrir Validação de HER FRONTEND', linha: 'com o autor há 1d' }),
+        cx('livre', { n: 1, rotulo: 'Abrir Production de HER FRONTEND', linha: 'validada em Staging', acao: 'Train (1)' }),
+        false, false, false,
+      ]),
+    ];
+    raias.forEach((r, ri) => { let ci = 0; r.itens.forEach((it) => { if (it.caixa) { it.achada = acesas.has(ri + '-' + ci) ? 'achada' : ''; ci++; } }); });
+    const I = {
+      rev: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+      hml: 'M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+      val: 'M6 2h12M6 22h12M7 2c0 5 5 6 5 10s-5 5-5 10M17 2c0 5-5 6-5 10s5 5 5 10',
+      prod: 'M21 8 12 3 3 8v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8',
+    };
+    const vaz = { nome: '', frase: '', icone: '', cor: 'transparent' };
+    const colunas = [
+      { nome: 'Revisar', frase: 'self-review feito, esperando você', icone: I.rev, cor: '#F4F2FF' }, vaz,
+      { nome: 'Staging', frase: 'aprovadas, falta o merge', icone: I.hml, cor: '#F4F2FF' }, vaz,
+      { nome: 'Validação', frase: 'vez do autor, sem botão', icone: I.val, cor: '#B9B7D6' }, vaz,
+      { nome: 'Production', frase: 'validadas em Staging', icone: I.prod, cor: '#F4F2FF' },
+    ];
+    const logo = (() => {
+      const C = ['.XXX','XX..','X...','X...','X...','X...','X...','XX..','.XXX'], B = ['XXXX.','X..XX','X...X','X..XX','XXXX.','X..XX','X...X','X..XX','XXXX.'];
+      const pal = ['#F0844C','#F0844C','#F0844C','#F0844C','#F0844C','#F59A68','#FF8A96','#FFC24D','#7FB2FF','#5BD6A0','#EDEBFA'];
+      let seed = 41; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      const px = 3, qs = [];
+      const put = (rows, ox) => rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') qs.push({ x: (ox + x) * px, y: y * px, s: px - 1, c: pal[Math.floor(rnd() * pal.length)], d: (rnd() * 2.8).toFixed(2) }); }));
+      put(C, 0); put(B, 5);
+      return { qs, w: 10 * px, h: 9 * px };
+    })();
+    return {
+      logo, raias, colunas, corRevisao, corPublicacao, q, digitar, resultados, resumoBusca, temBusca: termo.length > 0,
+      pulso: [{ n: 18, nome: 'para revisar' }, { n: 18, nome: 'para Staging' }, { n: 3, nome: 'para Production' }],
+    };
+  }
+}
+</script>
+</body>
+</html>

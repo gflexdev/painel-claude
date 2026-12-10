@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular, Mesa com o Aviso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 12px rgba(255,107,122,0)}}
+@keyframes desce{0%{transform:translateY(-120%);opacity:0}12%{transform:translateY(0);opacity:1}88%{transform:translateY(0);opacity:1}100%{transform:translateY(-120%);opacity:0}}
+.halo{animation:halo 1.6s ease-out infinite}
+.desce{animation:desce 6s cubic-bezier(.16,1,.3,1) infinite}
+.rz:focus-visible,.ch:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA;background:radial-gradient(80% 40% at 80% 0%,#262B6C 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F)">
+  <a href="Cel-Mesa-Caixa.dc.html" class="desce" style="position:absolute;z-index:2;top:12px;left:10px;right:10px;display:flex;gap:12px;padding:12px 14px;border-radius:22px;text-decoration:none;color:inherit;background:rgba(40,44,96,.94);border:1px solid rgba(233,230,255,.2);box-shadow:0 18px 40px rgba(0,0,0,.45);backdrop-filter:blur(20px)">
+    <span style="flex:none;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:#14132B;border:1px solid rgba(233,230,255,.16)"><svg viewBox="-1 -1 24 18" width="22" height="16" aria-hidden="true"><path fill="#FF6B7A" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span>
+    <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+      <span style="display:flex;justify-content:space-between;font-size:13px;color:#C8C6E4"><b style="color:#F4F2FF">Clawdboard</b><span>agora</span></span>
+      <span style="font-size:14px;font-weight:600;color:#F4F2FF">Mesa · BETA</span>
+      <span style="font-size:13px;color:#D6D4EE">2 em Revisar, 1 em Staging</span>
+    </span>
+  </a>
+
+  <div style="padding:96px 16px 0;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <h1 style="margin:0;flex:1;font-family:'Unbounded',sans-serif;font-weight:500;font-size:22px;color:#F4F2FF">Mesa</h1>
+      <a href="Cel-Mesa-Caixa.dc.html" class="halo" style="display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;text-decoration:none;background:rgba(255,107,122,.16);border:1px solid rgba(255,107,122,.55);color:#FF8A96;font-weight:600;font-size:15px"><span style="font-family:'Unbounded',sans-serif;font-size:17px">2</span>sua vez</a>
+    </div>
+    <span style="font-size:13px;color:#9C9BBC">medido há 8 min · 4 repositórios</span>
+
+    <sc-for list="{{raias}}" as="r" hint-placeholder-count="4">
+      <section aria-label="{{r.nome}}" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;background:linear-gradient(165deg,rgba(233,230,255,.07),rgba(233,230,255,.015));border:1px solid {{r.borda}}">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="width:10px;height:10px;border-radius:3px;background:{{r.cor}}"></span>
+          <h2 style="margin:0;flex:1;font-size:16px;font-weight:600;color:#F4F2FF">{{r.nome}}</h2>
+          <span style="font-size:12px;color:{{r.notaCor}}">{{r.nota}}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+          <sc-for list="{{r.caixas}}" as="c" hint-placeholder-count="4">
+            <a class="ch" href="{{c.href}}" aria-label="{{c.nome}}: {{c.n}}" style="min-height:62px;box-sizing:border-box;padding:8px;border-radius:14px;text-decoration:none;display:flex;flex-direction:column;justify-content:space-between;background:{{c.bg}};border:1px solid {{c.borda}}">
+              <span style="font-size:11px;color:#B9B7D6">{{c.nome}}</span>
+              <span style="display:flex;align-items:baseline;gap:4px"><span style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:20px;color:{{c.cor}}">{{c.n}}</span><span style="font-size:11px;color:#C8C6E4">{{c.extra}}</span></span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = {
+      wait: { bg: 'linear-gradient(160deg,rgba(255,107,122,.2),rgba(255,107,122,.05))', borda: 'rgba(255,107,122,.55)', cor: '#FF8A96' },
+      run: { bg: 'rgba(255,194,77,.07)', borda: 'rgba(255,194,77,.32)', cor: '#FFC24D' },
+      livre: { bg: 'rgba(233,230,255,.05)', borda: 'rgba(233,230,255,.12)', cor: '#F4F2FF' },
+      vazia: { bg: 'rgba(233,230,255,.02)', borda: 'rgba(233,230,255,.07)', cor: '#6E6F92' },
+    };
+    const NOMES = ['Revisar', 'Staging', 'Validação', 'Production'];
+    const cx = (lista) => lista.map(([k, n, extra, href], i) => ({ ...T[k], nome: NOMES[i], n, extra: extra || '', href: href || '#' }));
+    return {
+      raias: [
+        { nome: 'BETA', cor: '#F0844C', borda: 'rgba(255,107,122,.3)', nota: '1 sua vez', notaCor: '#FF8A96', caixas: cx([['wait', 14, '', 'Cel-Mesa-Caixa.dc.html'], ['run', 13, '4/12'], ['livre', 6], ['livre', 2, '‖1']]) },
+        { nome: 'FRONTEND', cor: '#7FB2FF', borda: 'rgba(233,230,255,.12)', nota: 'Train rodando', notaCor: '#FFC24D', caixas: cx([['vazia', 0], ['run', 4, '2/4'], ['livre', 3], ['vazia', 0, '‖2']]) },
+        { nome: 'HER · BETA', cor: '#5BD6A0', borda: 'rgba(255,107,122,.3)', nota: '1 sua vez', notaCor: '#FF8A96', caixas: cx([['wait', 3], ['livre', 1], ['vazia', 0], ['vazia', 0]]) },
+        { nome: 'HER · FRONTEND', cor: '#E070FF', borda: 'rgba(233,230,255,.12)', nota: '', notaCor: '#9C9BBC', caixas: cx([['livre', 1], ['vazia', 0], ['livre', 1], ['livre', 1]]) },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "fila": {
+    "revisar": [],
+    "publicarHml": [
+      { "prod": 656, "hml": 655, "titulo": "fix(header): menu do usuário some no zoom 125%", "autor": "igormeloonebeat", "parada": "6h", "state": "5c" },
+      { "prod": 640, "hml": 639, "titulo": "fix(exemplo): Change de exemplo do FRONTEND A", "autor": "igormeloonebeat", "parada": "20h" },
+      { "prod": 644, "hml": 643, "titulo": "feat(exemplo): Change de exemplo do FRONTEND B", "autor": "batistaonebeat", "parada": "18h" },
+      { "prod": 648, "hml": 647, "titulo": "fix(exemplo): Change de exemplo do FRONTEND C", "autor": "mariomendonca-1beat", "parada": "10h" }
+    ],
+    "comAutores": [
+      { "prod": 620, "hml": 619, "titulo": "fix(exemplo): Change de exemplo do FRONTEND D", "autor": "igormeloonebeat", "parada": "2d" },
+      { "prod": 624, "hml": 623, "titulo": "feat(exemplo): Change de exemplo do FRONTEND E", "autor": "batistaonebeat", "parada": "1d" },
+      { "prod": 628, "hml": 627, "titulo": "fix(exemplo): Change de exemplo do FRONTEND F", "autor": "wolmirmenitz-1beat", "parada": "5h" }
+    ],
+    "publicarProd": [
+      { "prod": 610, "hml": 609, "titulo": "feat(exemplo): Change de exemplo do FRONTEND G", "autor": "batistaonebeat", "parada": "2d",
+        "espera": { "repo": "onebeatco/jaguar-plus", "numero": 3660, "login": "batistaonebeat", "oque": "endpoint novo no jaguar-plus", "texto": "Production PR open", "ambiente": "PROD" } },
+      { "prod": 614, "hml": 613, "titulo": "fix(exemplo): Change de exemplo do FRONTEND H", "autor": "igormeloonebeat", "parada": "1d",
+        "espera": { "repo": "onebeatco/jaguar-plus", "numero": 3664, "login": "igormeloonebeat", "oque": "ajuste da API no jaguar-plus", "texto": "Production PR open", "ambiente": "PROD" } }
+    ]
+  },
+  "rascunhos": [
+    { "pr": 601, "veredito": "review", "achados": 2, "at": "2026-11-20T14:00:00Z", "velho": false },
+    { "pr": 603, "veredito": "aprovado", "achados": 0, "at": "2026-11-24T15:30:00Z", "velho": false },
+    { "pr": 605, "veredito": "review", "achados": 1, "at": "2026-12-01T11:10:00Z", "velho": false },
+    { "pr": 607, "veredito": "aprovado", "achados": 1, "at": "2026-12-04T17:45:00Z", "velho": false }
+  ]
+}

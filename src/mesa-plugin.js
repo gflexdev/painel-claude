@@ -1,0 +1,213 @@
+// src/mesa-plugin.js
+// O plugin `jp` visto pela Mesa (spec do PR 8, 3.3; ADR 0007): onde ele está, os scripts que a Mesa roda no clone de
+// cada máquina e a leitura de cada resposta. Puro: quem roda é o runner da Carga (src/mesa-medicao.js). A Mesa lê só
+// os campos que conhece, pelo nome; regra de flow nenhuma mora aqui.
+import { caminhoValido, normalizar } from './cadastro.js';
+import { aspas } from './remoto.js';
+
+/** Da 0.49.0 em diante: a primeira com `mesa` no `--summary`. */
+const MINIMA = [0, 49, 0];
+export const ARQUIVO_DOS_PLUGINS = '~/.claude/plugins/installed_plugins.json';
+/** A lista na VPS, lida pelo ssh; o parse é no Mac, como o ~/.claude.json do PR 6. */
+export const SCRIPT_DOS_PLUGINS = 'head -c 1000000 "$HOME/.claude/plugins/installed_plugins.json"';
+/** Na VPS o node vem do nvm, que o ssh sem login não carrega. Sem nvm, fica o node do PATH. */
+const NVM = '. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; ';
+
+const CHAMADAS = Object.freeze({
+  fila: () => 'node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs" --summary',
+  passos: () => 'bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" step-session list --json',
+  rascunhos: () => 'bash "$CLAUDE_PLUGIN_ROOT/skills/pr-review/scripts/rascunho.sh" list --json',
+  ficha: (pr) => `FLOW_SEM_FETCH=1 bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
+  // O whoami responde mesmo com o login vencido: a saída diz o código, e o hostname traduz o `machine` do Dev-flow.
+  login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
+});
+export const TEMPOS = Object.freeze({ fila: 300_000, passos: 30_000, rascunhos: 30_000, ficha: 60_000, login: 30_000 });
+
+/** Os campos de uma linha da Fila que a Mesa lê (spec 2). O resto da linha fica de fora da leitura guardada. */
+const CAMPOS = Object.freeze([
+  'hml', 'prod', 'review', 'titulo', 'autor', 'branch', 'state', 'label', 'acao', 'rotulo', 'rodadas', 'desde', 'parada',
+  'urls', 'alerta', 'conjunto', 'espera', 'em_preparo',
+]);
+/** A caixa de uma linha de alerta, pela ação dela; ação desconhecida não entra no mapa. */
+const GRUPO_DA_ACAO = Object.freeze({
+  review: 'revisar', release_staging: 'publicarHml', follow_staging: 'publicarHml', release_production: 'publicarProd',
+});
+
+const numeros = (versao) => String(versao ?? '').split('.').map((n) => Number.parseInt(n, 10));
+function comparar(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    const diferenca = (a[i] || 0) - (b[i] || 0);
+    if (diferenca) return diferenca;
+  }
+  return 0;
+}
+
+/** A versão do plugin serve à Mesa? */
+export function versaoServe(versao) {
+  const partes = numeros(versao);
+  return partes.length >= 2 && partes.every(Number.isFinite) && comparar(partes, MINIMA) >= 0;
+}
+
+const formato = (texto) => Object.assign(new Error(texto), { tipo: 'formato' });
+function json(texto) {
+  try {
+    return JSON.parse(texto);
+  } catch {
+    throw formato('a resposta não é JSON');
+  }
+}
+const objeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Array.isArray(valor);
+
+/** As entradas do installed_plugins.json, com caminho válido: [{ installPath, version }]. Texto ruim dá []. */
+export function candidatosDoInstalled(conteudo) {
+  let dados;
+  try {
+    dados = JSON.parse(conteudo);
+  } catch {
+    return [];
+  }
+  if (!objeto(dados?.plugins)) return [];
+  const vistos = new Set();
+  return Object.values(dados.plugins).flat()
+    .filter((e) => objeto(e) && typeof e.installPath === 'string' && caminhoValido(e.installPath))
+    .map((e) => ({ installPath: normalizar(e.installPath), version: typeof e.version === 'string' ? e.version : null }))
+    .filter((e) => !vistos.has(e.installPath) && vistos.add(e.installPath));
+}
+
+/** O script que mostra, numa VPS, o plugin.json de cada caminho: `== <caminho>` e o conteúdo embaixo. */
+export function scriptDosNomes(caminhos, aspasDe = aspas) {
+  return [
+    ...caminhos.filter(caminhoValido).map((c) => `echo ${aspasDe(`== ${c}`)}; head -c 4000 ${aspasDe(`${c}/.claude-plugin/plugin.json`)} 2>/dev/null; echo`),
+    'exit 0',
+  ].join('\n');
+}
+
+/** A saída do scriptDosNomes → Map(caminho → { name, version }); o plugin.json que falta ou não é JSON fica de fora. */
+export function nomesDaSaida(saida) {
+  const nomes = new Map();
+  String(saida).split(/^== /m).slice(1).forEach((bloco) => {
+    const [caminho, ...resto] = bloco.split('\n');
+    try {
+      const { name, version } = JSON.parse(resto.join('\n'));
+      if (typeof name === 'string') nomes.set(caminho.trim(), { name, version: typeof version === 'string' ? version : null });
+    } catch { /* sem plugin.json */ }
+  });
+  return nomes;
+}
+
+/** O plugin `jp` entre os candidatos (o de versão mais alta, se houver dois): { installPath, versao } ou null. */
+export function escolherPlugin(candidatos, nomes) {
+  const doJp = candidatos.filter((c) => nomes.get(c.installPath)?.name === 'jp')
+    .map((c) => ({ installPath: c.installPath, versao: nomes.get(c.installPath).version ?? c.version }));
+  return doJp.sort((a, b) => comparar(numeros(b.versao), numeros(a.versao)))[0] ?? null;
+}
+
+/**
+ * O script de uma chamada da Mesa: cd no clone, as variáveis do plugin e, na VPS, o nvm antes. O clone e o plugin
+ * vêm do cadastro e da medição, nunca de quem pede; mesmo assim só entram válidos e entre aspas.
+ * @param {'fila' | 'passos' | 'rascunhos' | 'ficha' | 'login'} chamada
+ * @param {{ clone?: string, plugin: string, vps?: boolean, pr?: number | string }} onde o login não precisa de clone
+ */
+export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr }) {
+  if (!Object.hasOwn(CHAMADAS, chamada)) throw new Error(`chamada desconhecida: ${chamada}`);
+  if (chamada === 'ficha' && !/^\d{1,7}$/.test(String(pr))) throw new Error('número do PR inválido');
+  const caminhos = chamada === 'login' ? [plugin] : [clone, plugin];
+  if (!caminhos.every(caminhoValido)) throw new Error('caminho inválido para o plugin');
+  const onde = chamada === 'login'
+    ? `cd "$HOME" && export CLAUDE_PLUGIN_ROOT=${aspas(plugin)}`
+    : `cd ${aspas(clone)} && export CLAUDE_PROJECT_DIR=${aspas(clone)} CLAUDE_PLUGIN_ROOT=${aspas(plugin)}`;
+  return `${vps ? NVM : ''}${onde} && ${CHAMADAS[chamada](pr)}`;
+}
+
+/** `https://github.com/<dono>/<nome>` → `<dono>/<nome>`; outro endereço dá null. */
+export function repoDaUrl(url) {
+  const achado = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(String(url ?? ''));
+  return achado ? `${achado[1]}/${achado[2]}` : null;
+}
+
+function linhaDaFila(bruta) {
+  const linha = Object.fromEntries(CAMPOS.map((campo) => [campo, bruta?.[campo] ?? null]));
+  return { ...linha, vez: bruta?.vez?.sua === true, alerta: bruta?.alerta === true };
+}
+const lista = (valor) => (Array.isArray(valor) ? valor : []);
+
+/**
+ * A saída do `flow-queue.mjs --summary` → a leitura que a Mesa guarda. Só `mesa` é obrigatório; sem ele (ou sem JSON),
+ * lança um erro com `tipo: 'formato'`. As linhas de alerta voltam para a caixa da ação delas.
+ */
+export function leituraDaFila(texto, agora) {
+  const dados = json(texto);
+  if (!objeto(dados) || !objeto(dados.mesa)) throw formato('a Fila veio sem `mesa`');
+  const { mesa } = dados;
+  const grupos = {
+    revisar: lista(mesa.revisar).map(linhaDaFila),
+    publicarHml: lista(mesa.publicarHml).map(linhaDaFila),
+    validacao: lista(mesa.comAutores).filter((l) => l?.state === '6').map(linhaDaFila),
+    publicarProd: lista(mesa.publicarProd).map(linhaDaFila),
+  };
+  lista(mesa.alerta).forEach((bruta) => {
+    const grupo = GRUPO_DA_ACAO[bruta?.acao];
+    if (grupo) grupos[grupo].push({ ...linhaDaFila(bruta), alerta: true });
+  });
+  return {
+    em: agora,
+    github: repoDaUrl(dados.urlRepo),
+    souRevisor: dados.souRevisor !== false,
+    ambienteUnico: dados.topologia?.ambiente_unico === true,
+    grupos,
+  };
+}
+
+/**
+ * `step-session list --json` → as Sessões de passo vivas do repositório (o `machine` do Dev-flow é o hostname). Sem o
+ * repositório (antes da primeira Fila boa), nenhuma: não há como saber de qual repositório cada uma é.
+ */
+export function passosDaSaida(texto, github) {
+  const dados = json(texto);
+  if (!objeto(dados) || !Array.isArray(dados.sessions)) throw formato('as Sessões de passo vieram sem `sessions`');
+  return dados.sessions.filter((s) => objeto(s) && github && s.repo === github).map((s) => ({
+    id: String(s.id),
+    passo: s.step === 'train' ? 'train' : 'review',
+    pr: Number.isInteger(s.pr) ? s.pr : null,
+    ambiente: s.environment ?? null,
+    login: s.login ?? null,
+    host: s.machine ?? null,
+    desde: s.since ?? null,
+    rascunhoPronto: s.draft_ready === true,
+  }));
+}
+
+/** `rascunho.sh list --json` → os rascunhos da máquina; o que não for lista dá []. */
+export function rascunhosDaSaida(texto) {
+  const dados = json(texto);
+  return lista(dados).filter((r) => Number.isInteger(r?.pr)).map((r) => ({
+    pr: r.pr, veredito: r.veredito ?? null, achados: Number.isInteger(r.achados) ? r.achados : 0, em: r.at ?? null,
+  }));
+}
+
+/** A saída do script de login → { host, estado, login, validoAte }; estado ok, vencido, fora, sem-node ou falha. */
+export function loginDaSaida(saida) {
+  const linhas = String(saida).split('\n').map((l) => l.trim());
+  const valor = (prefixo) => linhas.find((l) => l.startsWith(prefixo))?.slice(prefixo.length).trim() ?? null;
+  const host = valor('host ');
+  const codigo = Number(linhas.filter((l) => l.startsWith('saida ')).at(-1)?.slice(6));
+  const login = /@([\w.-]+)/.exec(valor('you') ?? '')?.[1] ?? null;
+  const ate = /valid until (\S+)/.exec(valor('session:') ?? '')?.[1] ?? null;
+  if (codigo === 0 && login) return { host, estado: 'ok', login, validoAte: ate };
+  const estado = { 127: 'sem-node', 3: 'fora' }[codigo]
+    ?? (codigo === 1 && /devflow login/.test(saida) ? 'vencido' : 'falha');
+  return { host, estado, login: null, validoAte: null };
+}
+
+const ultimaLinha = (texto) => String(texto ?? '').split('\n').map((l) => l.trim()).filter(Boolean).at(-1)
+  ?.replace(/^(🛑|⚠️?)\s*/u, '').slice(0, 200) ?? '';
+
+/** O erro de uma chamada (o do runner, com `codigo` e `stderr`, ou o de formato) → { tipo, texto } para a raia. */
+export function erroDoPlugin(erro) {
+  if (erro?.tipo === 'formato') return { tipo: 'formato', texto: 'a resposta veio num formato que a Mesa não conhece' };
+  if (erro?.codigo === 3) return { tipo: 'fora', texto: ultimaLinha(erro.stderr) || 'o Dev-flow não respondeu' };
+  if (erro?.codigo === 1 && /devflow login/.test(erro.stderr ?? '')) return { tipo: 'login', texto: 'o Dev-flow pediu login' };
+  if (erro?.codigo === 1) return { tipo: 'recusa', texto: ultimaLinha(erro.stderr) || 'o Dev-flow recusou' };
+  if (erro?.codigo === 127) return { tipo: 'sem-node', texto: 'o node não foi encontrado' };
+  return { tipo: 'falha', texto: String(erro?.message ?? 'falhou').slice(0, 200) };
+}

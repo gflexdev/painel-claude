@@ -210,3 +210,26 @@ export const projetoDaGaveta = (linha) => ({
 
 /** O aviso da Nova demanda para o projeto pedido que não tem pasta em nenhuma máquina da escolha. */
 export const avisoSemPasta = (nome) => `O projeto "${nome}" ainda não tem pasta em nenhuma máquina.`;
+
+// ---------- bloco Dev-flow (PR 8, 3.13) ----------
+
+const CHAVES_DO_DEVFLOW = Object.freeze([
+  { campo: 'na_mesa', de: 'naMesa', nome: 'Na Mesa', dica: 'cria a raia e mede agora' },
+  { campo: 'vigiado', de: 'vigiado', nome: 'Repositório vigiado', dica: 'um Aviso por medição com Change nova' },
+  { campo: 'auto', de: 'auto', nome: 'Medição automática', dica: 'Fila a cada 20 min' },
+]);
+
+/**
+ * As linhas do bloco Dev-flow da página do projeto, a partir de GET /api/mesa/repositorios: as raias candidatas deste
+ * projeto com topologia, cada uma com as três chaves. `pedido` é o corpo do POST /api/mesa/chaves que vira a chave.
+ */
+export function linhasDoDevflow(repositorios, projeto) {
+  return repositorios
+    .filter((r) => r.topologia && r.projeto.toLowerCase() === projeto.toLowerCase())
+    .map((r) => ({
+      nome: r.nome,
+      chaves: CHAVES_DO_DEVFLOW.map(({ campo, de, nome, dica }) => ({
+        nome, dica, ligada: r[de] === true, pedido: { projeto: r.projeto, repositorio: r.repositorio, [campo]: r[de] !== true },
+      })),
+    }));
+}

@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+// O plugin jp falso da Mesa (spec do PR 8, 4.2 critério 6): responde às chamadas que a Mesa faz (src/mesa-plugin.js)
+// com o JSON no formato do jp 0.49.2 e o conteúdo do canvas (docs/redesign/mesa). O repositório é o basename de
+// CLAUDE_PROJECT_DIR; os dados de cada um ficam em dados/<repositório>.json, compactos, e as linhas da Fila saem
+// completas daqui. Os horários são relativos a agora, menos os da Ficha, que são os do canvas.
+//   JP_FALSO_FORA=1     o Dev-flow não responde: o que fala com ele sai com código 3
+//   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const DADOS = join(dirname(fileURLToPath(import.meta.url)), 'dados');
+const DONO = 'onebeatco';
+const VOCE = 'eu';
+const MIN = 60_000;
+const ler = (arquivo) => JSON.parse(readFileSync(join(DADOS, arquivo), 'utf8'));
+const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/** O estado de cada linha da Fila, com os textos do jp. */
+const ESTADOS = {
+  '3': { acao: 'self_review', comando: 'pr-self-review', label: 'par aberto, self-review pendente', rotulo: 'self-review pendente', papel: 'author' },
+  '4': { acao: 'handle_round', comando: 'pr-answer', label: 'rodada de review aguardando tratamento', rotulo: 'rodada 1 para tratar', papel: 'author' },
+  '4a': { acao: 'review', comando: 'pr-review', label: 'aguardando o review do revisor', rotulo: '1ª rodada', papel: 'maintainer' },
+  '5': { acao: 'release_staging', comando: 'aguardar o merge do PR de HML pelo revisor', label: 'revisado e aprovado, aguardando o revisor merjar o PR de HML', rotulo: 'aprovado', papel: 'maintainer' },
+  '5c': { acao: 'follow_staging', comando: 'flow pipeline', label: 'HML merjado, a Publicação aguarda o Pipeline de homologação (rodando, por começar ou falho)', rotulo: 'Pipeline em HML', papel: 'maintainer' },
+  '6': { acao: 'validate', comando: 'flow validate', label: 'em homolog, aguardando validação', rotulo: 'validar em HML', papel: 'author' },
+  '6b': { acao: 'release_production', comando: 'avisar o revisor para merjar o PR de PROD', label: 'validado em homolog, aguardando liberação de produção', rotulo: 'validado', papel: 'maintainer' },
+};
+const ESTADO_DO_GRUPO = { revisar: '4a', publicarHml: '5', publicarProd: '6b', comAutores: '6' };
+
+/** "2d", "40h", "<1h" → há quanto tempo, em ms. */
+function idade(parada) {
+  const [, n, unidade] = /^(\d+)([dh])$/.exec(parada) ?? [];
+  if (!n) return 30 * MIN;
+  return Number(n) * (unidade === 'd' ? 24 * 60 : 60) * MIN;
+}
+
+function espera(e, daqui) {
+  if (!e) return { em_espera: false, segura: 0, raizes: [] };
+  const ambiente = e.ambiente ?? 'HML';
+  const pr = e.numero ? { repo: e.repo, numero: e.numero } : null;
+  return {
+    em_espera: true,
+    segura: 0,
+    raizes: [pr ? { tipo: 'pr', ...pr } : { tipo: 'author', id: `${daqui}#${e.branch}`, repo: daqui, numero: e.prDaqui, login: e.login }],
+    ambiente,
+    linhas: [{
+      ordem: 1, ambiente, oque: e.oque, situacao: pr ? 'pending' : 'not_verified',
+      quem: pr ? `${e.repo.split('/')[1]}#${e.numero}` : `@${e.login} (dependência sem PR)`,
+      texto: e.texto ?? "cites no PR: stays not verified until this line's dependency_met event", pr,
+    }],
+    cobranca: { papel: 'author', login: e.login },
+  };
+}
+
+function linha(bruta, grupo, repo, agora) {
+  const url = `https://github.com/${repo}`;
+  const state = bruta.state ?? ESTADO_DO_GRUPO[grupo];
+  const { papel, ...textos } = ESTADOS[state];
+  const sua = papel === 'maintainer';
+  const branch = bruta.branch ?? `feat/change-${bruta.prod}`;
+  return {
+    branch, titulo: bruta.titulo, hml: bruta.hml, prod: bruta.prod, review: bruta.hml, base_review: 'staging', autor: bruta.autor,
+    state, label: textos.label, comando: textos.comando, acao: textos.acao, rotulo: bruta.rotulo ?? textos.rotulo, rodadas: bruta.rodadas ?? 0,
+    vez: { papel, sua, texto: sua ? 'the Turn is yours' : `the Turn is @${bruta.autor}'s` },
+    desde: iso(agora - idade(bruta.parada)), parada: bruta.parada,
+    urls: { hml: `${url}/pull/${bruta.hml}`, prod: `${url}/pull/${bruta.prod}` },
+    migracao_manual: false, alerta: false, origem: 'open',
+    conjunto: bruta.bundle ? { membros: 2, previstos: 0, validados: null, sem_validado: [], elegiveis: [] } : null,
+    espera: espera(bruta.espera && { ...bruta.espera, branch, prDaqui: bruta.prod }, repo), em_preparo: false,
+  };
+}
+
+/** flow-queue.mjs --summary: o topo da Fila e as quatro listas da `mesa`. */
+function fila(repo, dados, agora) {
+  const url = `https://github.com/${DONO}/${repo}`;
+  const mesa = { alerta: [] };
+  for (const grupo of Object.keys(ESTADO_DO_GRUPO)) mesa[grupo] = (dados.fila[grupo] ?? []).map((l) => linha(l, grupo, `${DONO}/${repo}`, agora));
+  const linhas = Object.values(mesa).flat();
+  const resumo = {
+    viewer: VOCE, repo: linhas.some((l) => l.espera.em_espera) ? `${DONO}/${repo}` : null, now: iso(agora), total: linhas.length, bots: 0,
+    souRevisor: true, urlRepo: url,
+    topologia: {
+      migracao_cmd: null, merge_back: false, ambiente_unico: false,
+      pipeline: { hml: ['staging-web'], prod: ['production-web'], provider: 'woodpecker' },
+    },
+    alerta: [], suas: [], suasComOutros: [], porPessoa: [], mesa, ciclo: [],
+    minhas: { suaVez: [], comRevisor: [], encerradas: [], emPreparo: [] },
+    avisos: [], github: { read_until: iso(agora - 2 * MIN), origin: 'consulta', partial: false },
+  };
+  if (process.env.JP_FALSO_FORMATO === '1') delete resumo.mesa;
+  return resumo;
+}
+
+/** step-session list --json: as Sessões de passo vivas de todos os repositórios. */
+function passos(agora) {
+  return {
+    now: iso(agora),
+    minutes_without_heartbeat: 120,
+    sessions: ler('passos.json').map(({ ha, ...s }) => ({ ...s, since: iso(agora - ha * MIN), heartbeat_at: iso(agora - MIN) })),
+  };
+}
+
+const sair = (codigo, texto) => {
+  process.stderr.write(`${texto}\n`);
+  process.exitCode = codigo;
+};
+const json = (valor) => process.stdout.write(`${JSON.stringify(valor)}\n`);
+
+/** Uma chamada da Mesa: fila, devflow, rascunho ou flow, com os argumentos do script de verdade. */
+export function rodar(qual, args) {
+  const agora = Date.now();
+  const repo = basename(process.env.CLAUDE_PROJECT_DIR ?? '');
+  const arquivo = `${repo}.json`;
+  const doRepo = () => (repo && existsSync(join(DADOS, arquivo)) ? ler(arquivo) : null);
+  const fora = process.env.JP_FALSO_FORA === '1' && qual !== 'rascunho';
+  if (fora) return sair(3, '🛑 o Dev-flow não respondeu (jp falso, JP_FALSO_FORA=1)');
+  const comando = args.join(' ');
+  if (qual === 'fila' && comando === '--summary') {
+    const dados = doRepo();
+    return dados ? json(fila(repo, dados, agora)) : sair(1, `flow-queue: ${repo || '?'} não tem topologia do fluxo`);
+  }
+  if (qual === 'devflow' && comando === 'step-session list --json') return json(passos(agora));
+  if (qual === 'devflow' && comando === 'whoami') {
+    const repos = ['hering-jaguar-beta', 'hering-jaguar-plus-frontend', 'jaguar-beta', 'jaguar-plus-frontend'].map((r) => `${DONO}/${r}`);
+    return process.stdout.write(`you    : @${VOCE}\nmaintainer: ${repos.join(', ')}\nsession: valid until ${iso(agora + 3 * 24 * 60 * MIN)}\n`);
+  }
+  if (qual === 'rascunho' && comando === 'list --json') return json(doRepo()?.rascunhos ?? []);
+  const pr = /^--json --pr (\d+)$/.exec(comando)?.[1];
+  if (qual === 'flow' && pr) {
+    const ficha = join(DADOS, 'fichas', `${repo}-${pr}.json`);
+    if (existsSync(ficha)) return process.stdout.write(readFileSync(ficha, 'utf8'));
+    return sair(1, `🛑 the Dev-flow has no Change with PR #${pr} in ${DONO}/${repo}`);
+  }
+  return sair(2, `jp falso: chamada desconhecida: ${qual} ${comando}`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) rodar(process.argv[2], process.argv.slice(3));
