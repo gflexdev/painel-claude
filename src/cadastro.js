@@ -17,7 +17,7 @@ export const SCRIPT_DO_CLAUDE_JSON = 'head -c 2000000 ~/.claude.json';
 const CARACTERES = /^[\p{L}\p{N}_ .\/@+-]+$/u;
 const TEMPORARIAS = ['/tmp/', '/private/tmp/', '/private/var/folders/'];
 const chave = (nome) => String(nome ?? '').toLowerCase();
-const texto = (valor) => (typeof valor === 'string' ? valor.trim().replace(/\s+/g, ' ') : '');
+const texto = (valor) => (typeof valor === 'string' ? valor.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
 
 /** NFC (o macOS grava em NFD), `//` e `.` juntados e sem a barra do fim. Vale para tudo que é comparado ou gravado. */
 export function normalizar(caminho) {
@@ -74,7 +74,9 @@ export function scriptDaPasta(caminho, aspas) {
 
 /** A saída do scriptDaPasta → { existe, repositorio, repositorios } (em ordem de nome). */
 export function pastaDaSaida(saida) {
-  const [existe, tipo, ...nomes] = String(saida).split('\n').map((linha) => linha.trim());
+  const linhas = String(saida).split('\n').map((linha) => linha.trim().normalize('NFC'));
+  // Um rc da VPS pode escrever algo antes: a resposta começa no primeiro sim/nao.
+  const [existe, tipo, ...nomes] = linhas.slice(Math.max(0, linhas.findIndex((linha) => linha === 'sim' || linha === 'nao')));
   if (existe !== 'sim') return { existe: false, repositorio: false, repositorios: [] };
   return { existe: true, repositorio: tipo === 'repo', repositorios: nomes.filter(Boolean).sort((a, b) => a.localeCompare(b)) };
 }
@@ -97,7 +99,7 @@ function pastasDoCorpo(corpoPastas, atual, maquinas) {
   if (!corpoPastas || typeof corpoPastas !== 'object' || Array.isArray(corpoPastas)) throw new Error('as pastas devem vir por máquina');
   const pastas = {};
   Object.entries(corpoPastas).forEach(([maquina, valor]) => {
-    if (valor === null || valor === '') return;
+    if (valor === null || (typeof valor === 'string' && !valor.trim())) return;
     if (typeof valor !== 'string') throw new Error(`a pasta da ${maquina} deve ser um texto`);
     const bruto = valor.trim().normalize('NFC');
     const caminho = normalizar(bruto);
@@ -125,6 +127,7 @@ export function cadastroDoProjeto(corpo, atual, cadastro, maquinas) {
   if (!nome) throw new Error('dê um nome ao projeto');
   if (nome.length > MAX_NOME) throw new Error(`o nome passa de ${MAX_NOME} caracteres`);
   if (nome.includes('/')) throw new Error('o nome do projeto não pode ter barra');
+  if (nome === '.' || nome === '..') throw new Error('o nome do projeto não pode ser . nem ..');
   if (chave(nome) === SEM_PROJETO) throw new Error(`"${SEM_PROJETO}" é reservado; escolha outro nome`);
 
   let cliente = atual?.cliente ?? null;

@@ -73,6 +73,11 @@ test('scriptDaPasta no shell: pasta-mãe com repositórios e worktree (.git arqu
   }
 });
 
+test('pastaDaSaida: linha solta antes da resposta (um rc da VPS) não apaga a pasta; nomes em NFC', () => {
+  assert.deepEqual(pastaDaSaida('Bem-vindo!\nsim\npasta\nconve\u0302nios\n'), { existe: true, repositorio: false, repositorios: ['convênios'] });
+  assert.deepEqual(pastaDaSaida('Bem-vindo!\n'), { existe: false, repositorio: false, repositorios: [] });
+});
+
 const INTRANET = Object.freeze({
   nome: 'intranet', cliente: 'OAB-RJ', escondido: false, pastas: { mac: '/u/dev/oabrj/intranet', 'vps-dev': '/home/dev/oabrj-intranet' },
   repositorios: ['intranet-backend', 'intranet-frontend'], apelidos: ['oabrj-intranet'],
@@ -88,6 +93,9 @@ test('cadastroDoProjeto: criar limpa os textos e normaliza as pastas; máquina s
     nome: 'pagamento', cliente: 'OAB-RJ', escondido: false, pastas: { mac: '/u/dev/oabrj/pagamento' },
     repositorios: ['java-oabrj-pagamento'], apelidos: [],
   });
+  // NFD (o macOS) e NFC são o mesmo nome; pasta só com espaços é pasta vazia.
+  assert.equal(cadastroDoProjeto({ ...corpo, nome: 'Conve\u0302nios', pastas: { ...corpo.pastas, 'vps-dev': '  ' } }, null, [INTRANET], MAQUINAS).nome, 'Convênios');
+  assert.throws(() => cadastroDoProjeto({ ...corpo, nome: 'Conve\u0302nios' }, null, [{ ...INTRANET, nome: 'Convênios' }], MAQUINAS), /já existe um projeto "Convênios"/);
 });
 
 test('cadastroDoProjeto: as recusas, cada uma com a mensagem para a pessoa', () => {
@@ -96,6 +104,7 @@ test('cadastroDoProjeto: as recusas, cada uma com a mensagem para a pessoa', () 
   recusa({ nome: '  ' }, /dê um nome/);
   recusa({ nome: 'SEM-PROJETO' }, new RegExp(`"${SEM_PROJETO}" é reservado`));
   recusa({ nome: 'a/b' }, /barra/);
+  recusa({ nome: '..' }, /não pode ser \. nem \.\./);
   recusa({ nome: 'Intranet' }, /já existe um projeto "Intranet"/);
   recusa({ nome: 'oabrj-intranet' }, /"oabrj-intranet" já é do projeto "intranet"/);
   recusa({ cliente: 'x'.repeat(MAX_CLIENTE + 1) }, /60 caracteres/);
