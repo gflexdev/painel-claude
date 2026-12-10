@@ -27,6 +27,7 @@ import { createProjetoForm } from './projeto-form.js';
 import { createLigar } from './ligar-janela.js';
 import { projetoDoEndereco } from './projetos.js';
 import { createMesaView } from './mesa-view.js';
+import { createFichaView } from './mesa-ficha-view.js';
 import { mesaDoEndereco } from './mesa.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
@@ -315,7 +316,8 @@ const projetos = createProjetosView({
 });
 
 /** A Mesa do Dev-flow (PR 8): lê GET /api/mesa ao abrir e quando o carimbo `snapshot.mesa.versao` muda. */
-const mesa = createMesaView({ raiz: $('mesa'), api, agora: serverNow, versao: () => snapshot.mesa?.versao ?? null });
+const ficha = createFichaView({ api, agora: serverNow, leitura: (raia) => mesa.raia(raia) });
+const mesa = createMesaView({ raiz: $('mesa'), api, agora: serverNow, versao: () => snapshot.mesa?.versao ?? null, ficha });
 
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },

@@ -127,6 +127,9 @@ test('ficha: flow.sh no clone do Mac com cache de 60 s; raia e PR inválidos dã
   assert.equal((await sem.pedir('/api/mesa/ficha/BETA/1170')).status, 403);
   const fora = await montar(t, { respostas: { 'flow.sh': () => Object.assign(new Error('x'), { codigo: 3, stderr: 'Dev-flow indisponível\n' }) } });
   assert.deepEqual((await fora.pedir('/api/mesa/ficha/BETA/1170')).body, { success: false, error: 'Dev-flow indisponível', tipo: 'fora' });
+  const recusa = await montar(t, { respostas: { 'flow.sh': () => Object.assign(new Error('x'), { codigo: 1, stderr: 'PR #1102 não encontrado\n' }) } });
+  const naoConhece = await recusa.pedir('/api/mesa/ficha/BETA/1102');
+  assert.deepEqual([naoConhece.status, naoConhece.body.tipo], [404, 'recusa'], 'o PR que o Dev-flow não conhece');
   const torto = await montar(t, { respostas: { 'flow.sh': () => '{"x":1}' } });
   assert.equal((await torto.pedir('/api/mesa/ficha/BETA/1170')).body.tipo, 'formato');
 });

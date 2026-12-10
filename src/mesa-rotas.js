@@ -19,7 +19,7 @@ const MAX_BODY = 4 * 1024;
 const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
 const PR = /^\d{1,7}$/;
 const OFF = 'desligado nos Ajustes';
-const STATUS_DO_ERRO = { 'sem-clone': 409, 'sem-plugin': 409 };
+const STATUS_DO_ERRO = { 'sem-clone': 409, 'sem-plugin': 409, recusa: 404 };
 
 /** O clone do Mac tem a topologia do Dev-flow? É o que põe o repositório no bloco Dev-flow e no "+ repositório". */
 export const temTopologiaNoMac = (clone) => existsSync(join(clone, '.claude', 'flow', 'topology.json'));

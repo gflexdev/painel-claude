@@ -29,7 +29,7 @@ const TRACOS = Object.freeze({
 const DE_FORA = Object.freeze({ situacao: 'fora', cor: '#B9B7D6', corTexto: '#C8C6E4', pose: 'parado', anel: 'nenhum' });
 const DORME = Object.freeze({ situacao: 'parada', cor: '#5BD6A0', pose: 'dorme' });
 
-function icone(d, tamanho = 16, traco = 2) {
+export function icone(d, tamanho = 16, traco = 2) {
   const svg = document.createElementNS(SVG, 'svg');
   Object.entries({ width: tamanho, height: tamanho, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': traco,
     'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }).forEach(([k, v]) => svg.setAttribute(k, String(v)));
@@ -656,6 +656,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   }
 
   return {
+    /** A raia de GET /api/mesa com este id, ou null: a ficha lê dela a linha da Change e a Espera. */
+    raia: (id) => raias().find((r) => r.id === id) ?? null,
     /** Cada render: a primeira vez (e a cada volta à visão) lê a Mesa e pede as medições velhas; depois, só quando o carimbo muda. */
     desenhar() {
       if (!aberta) {
