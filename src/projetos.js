@@ -2,11 +2,19 @@
 // Projetos (spec do PR 4): a sincronização com o log-job, a lista agrupada por cliente, a página de um projeto e a
 // validação do que chega pelas rotas (src/projetos-rotas.js). Puro: o banco, o log-job e as sessões chegam como
 // argumentos. O nome de projeto nunca diferencia maiúsculas (a pasta Loja e o loja do log-job são um só).
+import { basename } from 'node:path';
+import { normalizar, pastaUtil } from './cadastro.js';
+import { MAC_ID } from './config.js';
 import { MAX_TITULO } from './demandas.js';
+import { projectOf } from './state.js';
 
 export const MAX_NOME = 200;
 export const MAX_CLIENTE = 60;
 export const MAX_CONCLUIDAS = 20;
+/** Quantos nomes do projeto a página pergunta ao log-job (spec do PR 6, 3.8). */
+export const MAX_NOMES_DO_REGISTRO = 10;
+/** A gaveta, sem "ver todos", mostra os nomes com atividade nestes dias. */
+export const DIAS_DA_GAVETA = 90;
 /** Rodando = a sessão está trabalhando ou esperando você (o status já decorado, com o pedido aberto). */
 const RODANDO = new Set(['working', 'waiting']);
 const ACABOU = new Set(['ended', 'error']);
@@ -42,6 +50,55 @@ export function mudancaDoProjeto(corpo) {
   }
   if (!Object.keys(mudanca).length) throw new Error('nada para mudar');
   return mudanca;
+}
+
+/**
+ * O projeto cadastrado de uma sessão ou de um nome (spec do PR 6, 3.3); null se nenhum. Primeiro pela pasta (o cwd é
+ * a pasta cadastrada da máquina ou fica dentro dela; vale a mais longa), depois pelo nome (o dado, ou o da pasta do
+ * cwd): o do projeto, depois repositórios e apelidos, depois o nome de pasta que é de um projeto só.
+ * @param {{ maquina?: string | null, cwd?: string | null, nome?: string | null }} coisa o Mac vem como '' ou null
+ * @param {object[]} cadastro banco.cadastro()
+ */
+export function projetoDe({ maquina, cwd, nome }, cadastro) {
+  const pasta = normalizar(cwd ?? '');
+  const pelaPasta = projetoPelaPasta({ maquina, cwd: pasta }, cadastro);
+  if (pelaPasta) return pelaPasta;
+  const procurado = chave(nome || (pasta ? projectOf(pasta) : ''));
+  if (!procurado) return null;
+  const porNome = cadastro.find((p) => chave(p.nome) === procurado)
+    ?? cadastro.find((p) => [...p.repositorios, ...p.apelidos].some((n) => chave(n) === procurado));
+  if (porNome) return porNome.nome;
+  const porPasta = cadastro.filter((p) => Object.values(p.pastas).some((c) => chave(basename(c)) === procurado));
+  return porPasta.length === 1 ? porPasta[0].nome : null;
+}
+
+/** Só a regra da pasta de projetoDe: a filha da Nova demanda é aceita só assim (spec do PR 6, 3.5). */
+export function projetoPelaPasta({ maquina, cwd }, cadastro) {
+  const id = maquina || MAC_ID;
+  const pasta = normalizar(cwd ?? '');
+  if (!pasta) return null;
+  const dentro = cadastro
+    .map((p) => ({ nome: p.nome, caminho: p.pastas[id] }))
+    .filter(({ caminho }) => caminho && (pasta === caminho || pasta.startsWith(`${caminho}/`)))
+    .sort((a, b) => b.caminho.length - a.caminho.length);
+  return dentro[0]?.nome ?? null;
+}
+
+/**
+ * Os projetos da Nova demanda (GET /api/projects e a escolha): [{ nome, pastas: { maquina: caminho } }] em ordem de
+ * nome, sem os escondidos, só com as máquinas da escolha e só os que têm pasta em alguma delas.
+ */
+export function projetosDaEscolha(cadastro, maquinas) {
+  return cadastro.filter((p) => !p.escondido)
+    .map((p) => ({ nome: p.nome, pastas: Object.fromEntries(maquinas.filter((m) => p.pastas[m]).map((m) => [m, p.pastas[m]])) }))
+    .filter((p) => Object.keys(p.pastas).length)
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+}
+
+/** Os nomes que a página pergunta ao log-job: o do projeto, o das pastas, os repositórios e os apelidos, sem repetir. */
+export function nomesDoProjeto(projeto) {
+  const todos = [projeto.nome, ...Object.values(projeto.pastas).map((c) => basename(c)), ...projeto.repositorios, ...projeto.apelidos];
+  return todos.filter((n, i) => todos.findIndex((m) => chave(m) === chave(n)) === i).slice(0, MAX_NOMES_DO_REGISTRO);
 }
 
 /**
@@ -154,4 +211,40 @@ export function paginaDoProjeto(dados) {
     },
     pastas: [...porMaquina.values()],
   };
+}
+
+/**
+ * GET /api/projetos/sem-projeto → a gaveta: os nomes do log-job e das pastas vistas que não caem em nenhum projeto
+ * cadastrado, com o cliente do log-job, a pasta mais nova de cada máquina e a última atividade (pasta vista ou sessão
+ * do store). Sem `todos`, só os com atividade nos últimos 90 dias; o nome do log-job sem atividade só aparece com ele.
+ * @param {object} dados cadastro, nomesDoLogJob ([{ nome, cliente }]; null com o log-job fora), pastas (pasta_vista,
+ *   a mais nova primeiro), sessoes (as do snapshot: project, lastEventAt), agora (ms) e todos
+ * @returns {{ linhas: object[], total: number }} total: quantas linhas há com `todos`
+ */
+export function gavetaSemProjeto({ cadastro, nomesDoLogJob, pastas, sessoes, agora, todos = false }) {
+  const linhas = new Map();
+  const linha = (nome) => {
+    if (!linhas.has(chave(nome))) linhas.set(chave(nome), { nome, cliente: null, pastas: [], ultimaAtividade: null });
+    return linhas.get(chave(nome));
+  };
+  const marcar = (item, quando) => {
+    if (typeof quando === 'number' && quando > (item.ultimaAtividade ?? -Infinity)) item.ultimaAtividade = quando;
+  };
+  pastas.forEach(({ maquina, caminho, vistaEm }) => {
+    const util = pastaUtil(caminho);
+    if (!util || projetoDe({ maquina, cwd: util }, cadastro)) return;
+    const item = linha(projectOf(util));
+    // A pasta_vista vem da mais nova para a mais velha: a primeira de cada máquina é a que fica.
+    if (!item.pastas.some((p) => p.maquina === maquina)) item.pastas.push({ maquina, caminho: util });
+    marcar(item, vistaEm);
+  });
+  (nomesDoLogJob ?? []).forEach(({ nome, cliente }) => {
+    if (projetoDe({ nome }, cadastro)) return;
+    linha(nome).cliente = cliente ?? null;
+  });
+  sessoes.forEach((s) => { if (linhas.has(chave(s.project))) marcar(linhas.get(chave(s.project)), s.lastEventAt); });
+  const limite = agora - DIAS_DA_GAVETA * 24 * 60 * 60 * 1000;
+  const ordem = (a, b) => (b.ultimaAtividade ?? -1) - (a.ultimaAtividade ?? -1) || a.nome.localeCompare(b.nome);
+  const todas = [...linhas.values()].sort(ordem);
+  return { linhas: todos ? todas : todas.filter((l) => l.ultimaAtividade !== null && l.ultimaAtividade >= limite), total: todas.length };
 }

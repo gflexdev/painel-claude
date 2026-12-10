@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBanco } from '../src/banco.js';
 import {
-  MAX_CLIENTE, listaDeProjetos, mudancaDoProjeto, nomeDaRota, paginaDoProjeto, pedidoDeLigar, sincronizarProjetos,
+  MAX_CLIENTE, gavetaSemProjeto, listaDeProjetos, mudancaDoProjeto, nomeDaRota, nomesDoProjeto, paginaDoProjeto, pedidoDeLigar,
+  projetoDe, projetoPelaPasta, projetosDaEscolha, sincronizarProjetos,
 } from '../src/projetos.js';
 
 test('nomeDaRota: decodifica o trecho da URL; malformado, vazio ou acima de 200 caracteres dá null', () => {
@@ -33,6 +34,89 @@ test('pedidoDeLigar: uma demanda existente ou uma nova com título (vazio usa o 
   assert.throws(() => pedidoDeLigar({ nova: { titulo: 'x'.repeat(121) } }, 'x'), /120 caracteres/);
   assert.throws(() => pedidoDeLigar({ demandaId: 5 }, 'x'), /escolha uma demanda/);
   assert.throws(() => pedidoDeLigar({}, 'x'), /escolha uma demanda/);
+});
+
+const CADASTRO = Object.freeze([
+  { nome: 'intranet', cliente: 'OAB-RJ', escondido: false, pastas: { mac: '/u/dev/oabrj/intranet', 'vps-dev': '/home/dev/projects/oabrj-intranet' },
+    repositorios: ['intranet-backend', 'intranet-frontend'], apelidos: ['oabrj-intranet'] },
+  { nome: 'pagamento', cliente: 'OAB-RJ', escondido: false, pastas: { mac: '/u/dev/oabrj/intranet/pagamento' }, repositorios: [], apelidos: [] },
+  { nome: 'jaguar', cliente: 'Hering', escondido: true, pastas: { 'vps-dev': '/home/dev/projects/backend' }, repositorios: [], apelidos: [] },
+  { nome: 'garmin', cliente: null, escondido: false, pastas: { 'vps-qa': '/home/qa/garmin', 'vps-hml': '/home/hml/backend' }, repositorios: [], apelidos: [] },
+  { nome: 'sem-pasta', cliente: null, escondido: false, pastas: {}, repositorios: [], apelidos: [] },
+]);
+
+test('projetoDe pela pasta: a própria, subpasta, worktree e repositório na pasta-mãe; vale a mais longa; o Mac é "" ou null', () => {
+  const de = (maquina, cwd) => projetoDe({ maquina, cwd }, CADASTRO);
+  assert.equal(de('', '/u/dev/oabrj/intranet'), 'intranet');
+  assert.equal(de(null, '/u/dev/oabrj/intranet/intranet-backend/.claude/worktrees/x'), 'intranet');
+  assert.equal(de('mac', '/u/dev/oabrj/intranet/pagamento/src/'), 'pagamento', 'a pasta mais longa ganha');
+  assert.equal(de('vps-dev', '/home/dev/projects/oabrj-intranet/intranet-frontend'), 'intranet');
+  assert.equal(de('', '/u/dev/oabrj/intranet-velha'), null, 'prefixo sem a barra não conta');
+  assert.equal(de('vps-dev', '/u/dev/oabrj/intranet'), 'intranet', 'em outra máquina, cai pelo nome da pasta');
+  assert.equal(projetoPelaPasta({ maquina: 'vps-dev', cwd: '/u/dev/oabrj/intranet' }, CADASTRO), null, 'só a pasta: o nome não conta');
+});
+
+test('projetoDe pelo nome: o do projeto, depois repositórios e apelidos, depois o nome de pasta de um projeto só', () => {
+  const de = (nome) => projetoDe({ nome }, CADASTRO);
+  assert.equal(de('INTRANET'), 'intranet');
+  assert.equal(de('intranet-backend'), 'intranet');
+  assert.equal(de('oabrj-intranet'), 'intranet');
+  assert.equal(de('garmin'), 'garmin');
+  assert.equal(de('backend'), null, 'backend é nome de pasta de dois projetos');
+  assert.equal(de('nao-existe'), null);
+  assert.equal(de(''), null);
+  assert.equal(projetoDe({ maquina: 'vps-qa', cwd: '/srv/outra/intranet-frontend' }, CADASTRO), 'intranet', 'cwd fora: o nome da pasta');
+  assert.equal(projetoDe({ cwd: '/u/dev/solto' }, []), null);
+});
+
+test('projetosDaEscolha: sem escondidos, só as máquinas da escolha e só quem tem pasta nelas', () => {
+  assert.deepEqual(projetosDaEscolha(CADASTRO, ['mac', 'vps-dev']), [
+    { nome: 'intranet', pastas: { mac: '/u/dev/oabrj/intranet', 'vps-dev': '/home/dev/projects/oabrj-intranet' } },
+    { nome: 'pagamento', pastas: { mac: '/u/dev/oabrj/intranet/pagamento' } },
+  ]);
+  assert.deepEqual(projetosDaEscolha(CADASTRO, ['vps-qa']).map((p) => p.nome), ['garmin']);
+});
+
+test('nomesDoProjeto: o nome, o das pastas, os repositórios e os apelidos, sem repetir, até 10', () => {
+  assert.deepEqual(nomesDoProjeto(CADASTRO[0]), ['intranet', 'oabrj-intranet', 'intranet-backend', 'intranet-frontend']);
+  const muitos = { nome: 'a', pastas: {}, repositorios: Array.from({ length: 12 }, (_, i) => `r${i}`), apelidos: [] };
+  assert.equal(nomesDoProjeto(muitos).length, 10);
+});
+
+const DIA = 24 * 60 * 60 * 1000;
+const AGORA = 1000 * DIA;
+
+test('gaveta: nomes do log-job e pastas vistas que não caem num projeto, com a pasta mais nova e a última atividade', () => {
+  const dados = {
+    cadastro: CADASTRO,
+    nomesDoLogJob: [{ nome: 'jaguar-beta', cliente: 'Hering' }, { nome: 'Intranet', cliente: 'OAB-RJ' }, { nome: 'velho', cliente: null }],
+    pastas: [
+      { maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta/.claude/worktrees/x', vistaEm: AGORA - DIA },
+      { maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta', vistaEm: AGORA - 2 * DIA },
+      { maquina: 'vps-dev', caminho: '/home/dev/projects/jaguar-beta', vistaEm: AGORA - 3 * DIA },
+      { maquina: 'mac', caminho: '/u/dev/oabrj/intranet/intranet-backend', vistaEm: AGORA },
+      { maquina: 'mac', caminho: '/private/tmp/fumaca', vistaEm: AGORA },
+      { maquina: 'mac', caminho: '/u/dev/antigo', vistaEm: AGORA - 200 * DIA },
+    ],
+    sessoes: [{ project: 'jaguar-beta', lastEventAt: AGORA - 10 }, { project: 'outro', lastEventAt: AGORA }],
+    agora: AGORA,
+  };
+  const { linhas, total } = gavetaSemProjeto(dados);
+  assert.deepEqual(linhas, [{
+    nome: 'jaguar-beta', cliente: 'Hering', ultimaAtividade: AGORA - 10,
+    pastas: [{ maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta' }, { maquina: 'vps-dev', caminho: '/home/dev/projects/jaguar-beta' }],
+  }]);
+  assert.equal(total, 3);
+  assert.deepEqual(gavetaSemProjeto({ ...dados, todos: true }).linhas.map((l) => [l.nome, l.ultimaAtividade]), [
+    ['jaguar-beta', AGORA - 10], ['antigo', AGORA - 200 * DIA], ['velho', null],
+  ]);
+});
+
+test('gaveta com o log-job fora: só as pastas, sem cliente', () => {
+  const { linhas } = gavetaSemProjeto({
+    cadastro: [], nomesDoLogJob: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/loja', vistaEm: AGORA }], sessoes: [], agora: AGORA,
+  });
+  assert.deepEqual(linhas, [{ nome: 'loja', cliente: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/loja' }], ultimaAtividade: AGORA }]);
 });
 
 test('sincronizarProjetos: acrescenta os que faltam e completa o cliente vazio; o que você mudou fica', async () => {
