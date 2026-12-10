@@ -68,11 +68,11 @@ test('scriptDosNomes roda no sh e nomesDaSaida lê um plugin.json por caminho', 
 
 test('scriptDaMesa: cd no clone, as duas variáveis do plugin entre aspas e, na VPS, o nvm antes', () => {
   const mac = scriptDaMesa('fila', { clone: "/u/dev/jaguar-beta", plugin: '/u/.claude/plugins/jp' });
-  assert.equal(mac, "cd '/u/dev/jaguar-beta' && export CLAUDE_PROJECT_DIR='/u/dev/jaguar-beta' CLAUDE_PLUGIN_ROOT='/u/.claude/plugins/jp' && node \"$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs\" --summary");
+  assert.equal(mac, "cd '/u/dev/jaguar-beta' && export CLAUDE_PROJECT_DIR='/u/dev/jaguar-beta' CLAUDE_PLUGIN_ROOT='/u/.claude/plugins/jp' || exit $?; f=$(mktemp) || exit 1; node \"$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs\" --summary >\"$f\"; s=$?; cat \"$f\"; rm -f \"$f\"; exit $s");
   const vps = scriptDaMesa('rascunhos', { clone: '/home/dev/projects/jaguar-beta', plugin: '/home/dev/.claude/plugins/jp', vps: true });
   assert.ok(vps.startsWith('. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; cd '), vps);
-  assert.match(vps, /rascunho\.sh" list --json$/);
-  assert.match(scriptDaMesa('ficha', { clone: '/c', plugin: '/p', pr: 1170 }), /FLOW_SEM_FETCH=1 bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/flow\.sh" --json --pr 1170$/);
+  assert.match(vps, /rascunho\.sh" list --json >"\$f"; /);
+  assert.match(scriptDaMesa('ficha', { clone: '/c', plugin: '/p', pr: 1170 }), /FLOW_SEM_FETCH=1 bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/flow\.sh" --json --pr 1170 >"\$f"; /);
   assert.match(scriptDaMesa('login', { plugin: '/p' }), /^cd "\$HOME" && export CLAUDE_PLUGIN_ROOT='\/p' && echo "host \$\(hostname\)"; /);
   assert.throws(() => scriptDaMesa('ficha', { clone: '/c', plugin: '/p', pr: '1; rm' }), /número do PR/);
   assert.throws(() => scriptDaMesa('fila', { clone: '/c/../etc', plugin: '/p' }), /caminho inválido/);
@@ -163,4 +163,21 @@ test('repoDaUrl: só github.com/<dono>/<nome>', () => {
   assert.equal(repoDaUrl('https://github.com/onebeatco/jaguar-beta.git'), 'onebeatco/jaguar-beta');
   assert.equal(repoDaUrl('https://exemplo.com/a/b'), null);
   assert.equal(repoDaUrl(null), null);
+});
+
+test('scriptDaMesa: a resposta passa de 64 KB inteira, mesmo com o plugin saindo por process.exit', async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { createRunner } = await import('../src/carga-rotas.js');
+  const pasta = mkdtempSync(join(tmpdir(), 'mesa-64kb-'));
+  t.after(() => rmSync(pasta, { recursive: true, force: true }));
+  const scripts = join(pasta, 'jp', 'skills', 'flow', 'scripts');
+  mkdirSync(scripts, { recursive: true });
+  mkdirSync(join(pasta, 'clone'));
+  // O flow-queue do jp escreve a Fila e sai por process.exit: num pipe, o node corta o que passa de 64 KB.
+  writeFileSync(join(scripts, 'flow-queue.mjs'), "process.stdout.write(JSON.stringify({ mesa: {}, pad: 'x'.repeat(200000) })); process.exit(0);\n");
+  const run = createRunner({ controlDir: join(pasta, 'ssh') });
+  const saida = await run({ id: 'mac', tipo: 'mac' }, scriptDaMesa('fila', { clone: join(pasta, 'clone'), plugin: join(pasta, 'jp') }), { timeout: 30_000 });
+  assert.equal(JSON.parse(saida).pad.length, 200000);
 });
