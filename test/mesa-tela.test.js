@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CAIXAS, achadosDoDevflow, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
-  mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, rotaDaMesa, selosDaRaia, suaVez,
+  mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, suaVez,
 } from '../public/mesa.js';
 
 const MIN = 60_000;
@@ -282,4 +282,28 @@ test('busca: o tom da situação de cada resultado (sua vez, em review fora, em 
   assert.equal(tom('1176'), 'fora');
   assert.equal(tom('1170'), 'espera');
   assert.equal(tom('1016'), null);
+});
+
+test('raiaNoCelular: o cartão da raia empilhada, com a nota (sua vez, Train rodando ou o caso do estado) e as quatro caixas', () => {
+  const cartao = raiaNoCelular(raia(), caixasDaRaia(raia(), MAQUINAS, AGORA), null);
+  assert.deepEqual(cartao.nota, { t: '1 sua vez', tipo: 'vez' });
+  assert.deepEqual(cartao.caixas.map((c) => [c.nome, c.n, c.tipo, c.extra]), [
+    ['Revisar', 3, 'wait', ''], ['Staging', 1, 'livre', '‖1'], ['Validação', 1, 'autor', ''], ['Production', 0, 'vazia', ''],
+  ]);
+  assert.equal(cartao.caixas[0].href, '#/mesa/BETA/revisar');
+  assert.equal(cartao.caixas[0].rotulo, 'Revisar: 3');
+  const comTrain = raia({ rascunhos: [], passos: [{ id: 't', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', maquina: 'mac', desde: null }] });
+  assert.deepEqual(raiaNoCelular(comTrain, caixasDaRaia(comTrain, MAQUINAS, AGORA), null).nota, { t: 'Train rodando', tipo: 'run' });
+  const calma = raia({ rascunhos: [], passos: [] });
+  assert.equal(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), null).nota, null);
+  const estado = { tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', texto: 'x', botao: null };
+  assert.deepEqual(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), estado).nota, { t: 'DEV-FLOW FORA DO AR', tipo: 'fora' });
+  const semLeitura = raia({ leitura: null });
+  assert.equal(raiaNoCelular(semLeitura, caixasDaRaia(semLeitura, MAQUINAS, AGORA), null).caixas[0].rotulo, 'Revisar: sem leitura');
+});
+
+test('resumoNoCelular: a idade da leitura mais velha e quantos repositórios', () => {
+  const outra = raia({ id: 'FRONT', leitura: { ...raia().leitura, em: AGORA - 30 * MIN } });
+  assert.equal(resumoNoCelular([raia(), outra], AGORA), 'medido há 30 min · 2 repositórios');
+  assert.equal(resumoNoCelular([raia({ leitura: null })], AGORA), 'ainda não medido · 1 repositório');
 });

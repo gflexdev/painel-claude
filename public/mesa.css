@@ -195,6 +195,9 @@
 .mesa-estado {
   display: grid; grid-template-columns: 230px repeat(4, minmax(0, 1fr)) 330px; gap: 10px; align-items: center; padding: 14px 16px;
   border-radius: 22px; background: linear-gradient(165deg, rgba(233, 230, 255, .06), rgba(233, 230, 255, .015)); border: 1px solid rgba(233, 230, 255, .1);
+}
+/* As cores de cada estado, na linha da tela larga e no cartão do celular. */
+:is(.mesa-estado, .mesa-cartao) {
   --estado-caso: var(--cb-tinta-dim); --estado-num: var(--cb-tinta-forte); --estado-op: 1;
   --estado-fundo: rgba(233, 230, 255, .04); --estado-borda: rgba(233, 230, 255, .1); --estado-texto: var(--cb-tinta-suave);
 }
@@ -219,17 +222,17 @@
   content: ''; position: absolute; top: 0; left: 0; width: 40%; height: 100%; border-radius: 2px;
   background: linear-gradient(90deg, transparent, var(--cb-terminou), transparent); animation: mesa-mede 1.6s ease-in-out infinite;
 }
-.mesa-estado[data-tipo='so-ler'] { --estado-op: .7; --estado-num: var(--cb-tinta-dim); }
-.mesa-estado:is([data-tipo='login'], [data-tipo='sem-clone']) {
+:is(.mesa-estado, .mesa-cartao)[data-tipo='so-ler'] { --estado-op: .7; --estado-num: var(--cb-tinta-dim); }
+:is(.mesa-estado, .mesa-cartao):is([data-tipo='login'], [data-tipo='sem-clone']) {
   border-color: var(--mesa-ambar-borda); --estado-caso: var(--cb-rodando); --estado-fundo: var(--mesa-ambar-fundo);
   --estado-borda: var(--mesa-ambar-borda); --estado-texto: #FFD27A;
 }
-.mesa-estado:is([data-tipo='fora'], [data-tipo='formato'], [data-tipo='falha']) {
+:is(.mesa-estado, .mesa-cartao):is([data-tipo='fora'], [data-tipo='formato'], [data-tipo='falha']) {
   border-color: var(--mesa-roxo-borda); --estado-caso: var(--cb-erro-texto); --estado-op: .55; --estado-num: var(--cb-tinta-dim);
   --estado-fundo: var(--mesa-roxo-fundo); --estado-borda: var(--mesa-roxo-borda); --estado-texto: var(--cb-erro-texto);
 }
-.mesa-estado[data-tipo='em-dia'] { border-color: rgba(91, 214, 160, .25); --estado-caso: var(--cb-parada-texto); --estado-num: #6E6F92; }
-.mesa-estado[data-tipo='medindo'] {
+:is(.mesa-estado, .mesa-cartao)[data-tipo='em-dia'] { border-color: rgba(91, 214, 160, .25); --estado-caso: var(--cb-parada-texto); --estado-num: #6E6F92; }
+:is(.mesa-estado, .mesa-cartao)[data-tipo='medindo'] {
   border-color: var(--mesa-azul-borda); --estado-caso: var(--cb-link); --estado-op: .6; --estado-num: var(--cb-tinta-dim);
   --estado-fundo: var(--mesa-azul-fundo); --estado-borda: var(--mesa-azul-borda); --estado-texto: #BFD6FF;
 }
@@ -326,3 +329,56 @@ body[data-trilho] .menu-item-conta { position: absolute; top: 4px; right: 4px; m
 
 /* Sem Sessão aberta, a Mesa segue sendo a tela: o palco vazio (vazio.css) não aparece embaixo dela. */
 body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
+
+/* ---------- celular (Cel-Mesa e Cel-Mesa-Caixa): raias empilhadas e a gaveta na folha de baixo ---------- */
+.mesa-resumo-celular { display: none; }
+.mesa-pilha { display: flex; flex-direction: column; gap: 14px; }
+.mesa-cartao {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px;
+  background: linear-gradient(165deg, rgba(233, 230, 255, .07), rgba(233, 230, 255, .015)); border: 1px solid rgba(233, 230, 255, .12);
+}
+.mesa-cartao[data-vez] { border-color: rgba(255, 107, 122, .3); }
+.mesa-cartao-topo { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mesa-cartao-topo .mesa-raia-cor { width: 10px; height: 10px; border-radius: 3px; }
+.mesa-cartao-topo h2 { flex: 1; min-width: 0; font-size: var(--cb-letra-g); font-weight: 600; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.mesa-cartao-nota { flex: none; max-width: 50%; font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); text-align: right; }
+.mesa-cartao-nota[data-tipo='vez'] { color: var(--cb-esperando-texto); }
+.mesa-cartao-nota[data-tipo='run'] { color: var(--cb-rodando); }
+.mesa-cartao[data-tipo] .mesa-cartao-nota { color: var(--estado-caso); font-weight: 600; }
+.mesa-cartao-caixas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mesa-cartao-caixa {
+  min-width: 0; min-height: 62px; box-sizing: border-box; padding: 8px 7px; border-radius: 14px; text-decoration: none; display: flex;
+  flex-direction: column; justify-content: space-between; background: rgba(233, 230, 255, .05); border: 1px solid rgba(233, 230, 255, .12);
+}
+.mesa-cartao-caixa[data-tipo='wait'] { background: linear-gradient(160deg, rgba(255, 107, 122, .2), rgba(255, 107, 122, .05)); border-color: rgba(255, 107, 122, .55); }
+.mesa-cartao-caixa[data-tipo='run'] { background: rgba(255, 194, 77, .07); border-color: rgba(255, 194, 77, .32); }
+.mesa-cartao-caixa:is([data-tipo='vazia'], [data-tipo='autor']) { background: rgba(233, 230, 255, .02); border-color: rgba(233, 230, 255, .07); }
+.mesa-cartao-caixa.achada { outline: 2px solid var(--cb-tinta); outline-offset: 2px; }
+.mesa-cartao-nome { font-size: 11px; color: var(--cb-tinta-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesa-cartao-numero { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.mesa-cartao-numero b { font: 600 20px var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+.mesa-cartao-numero span { font-size: 11px; color: var(--cb-tinta-suave); white-space: nowrap; }
+.mesa-cartao-caixa[data-tipo='wait'] b { color: var(--cb-esperando-texto); }
+.mesa-cartao-caixa[data-tipo='run'] b { color: var(--cb-rodando); }
+.mesa-cartao-caixa[data-tipo='vazia'] b { color: #6E6F92; }
+.mesa-cartao[data-tipo] .mesa-cartao-caixa { opacity: var(--estado-op); }
+.mesa-cartao[data-tipo] .mesa-cartao-numero b { color: var(--estado-num); }
+
+@media (max-width: 720px) {
+  .mesa { gap: 14px; }
+  .mesa-cabeca { padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; gap: 10px; }
+  .mesa-cabeca :is(.mesa-pulso, .mesa-busca-caixa, .mesa-medir, .mesa-mais-caixa) { display: none; }
+  .mesa-resumo-celular { display: block; order: -1; flex: 1; min-width: 0; font-size: 13px; color: var(--cb-tinta-apagada); }
+  .mesa-vez { height: 44px; padding: 0 14px; gap: 8px; }
+  .mesa-vez b { font-size: 17px; }
+  .mesa-sem { grid-template-columns: minmax(0, 1fr); }
+  /* A gaveta toma a tela, vinda de baixo, com a alça no alto. */
+  .mesa-gaveta {
+    top: 12px; left: 0; right: 0; bottom: 0; width: auto; padding: 10px 16px 28px; gap: 12px;
+    border-radius: 28px 28px 0 0; border-width: 1px 0 0; box-shadow: 0 -20px 60px rgba(0, 0, 0, .45);
+  }
+  .mesa-gaveta::before { content: ''; align-self: center; flex: none; width: 40px; height: 5px; border-radius: 3px; background: rgba(233, 230, 255, .3); }
+  .mesa-gaveta-cabeca h2 { font-size: 19px; }
+  .mesa-gaveta-cabeca > svg:first-child { display: none; }
+  .mesa-fechar { width: 44px; height: 44px; border-radius: 14px; }
+}

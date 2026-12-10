@@ -22,6 +22,8 @@ test('a tela estreita vira celular: a visão aberta fica se está na barra; os Q
   assert.equal(visaoNoCelular('familias'), 'familias');
   assert.equal(visaoNoCelular('projetos'), 'projetos');
   assert.equal(visaoNoCelular('quadros'), 'agora');
+  // A Mesa não está na barra (abre pelo Aviso e pelo endereço #/mesa), mas cabe no celular: fica aberta.
+  assert.equal(visaoNoCelular('mesa'), 'mesa');
   // Ações da barra não são visões: nunca viram a visão aberta.
   assert.equal(visaoNoCelular('nova'), 'agora');
   assert.equal(visaoNoCelular('aparelho'), 'agora');

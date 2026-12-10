@@ -362,3 +362,30 @@ export function achadosDoDevflow(pr, { achados, falhas }) {
   const falhou = falhas.length ? ` · ${falhas.length} ${falhas.length === 1 ? 'não respondeu' : 'não responderam'}` : '';
   return { linhas, resumo: falhou || linhas.length ? `${base}${falhou}` : `${base}.` };
 }
+
+/**
+ * O cartão de uma raia no celular (Cel-Mesa): a nota ao lado do nome e as quatro caixas pequenas, cada uma com o
+ * número e o que sobra (as em Espera). Com estado, a nota é o caso dele.
+ */
+export function raiaNoCelular(raia, caixas, estado) {
+  const vez = caixas.flatMap((c) => c.selos).find((s) => s.tipo === 'vez');
+  const train = (raia.passos ?? []).some((p) => p.passo === 'train');
+  let nota = null;
+  if (estado) nota = { t: estado.caso, tipo: estado.tipo };
+  else if (vez) nota = { t: vez.t, tipo: 'vez' };
+  else if (train) nota = { t: 'Train rodando', tipo: 'run' };
+  return {
+    nota,
+    caixas: caixas.map((c) => ({
+      id: c.id, nome: c.nome, n: c.n, tipo: c.tipo, href: c.href,
+      extra: c.selos.find((s) => s.tipo === 'espera')?.t.replace(' ', '') ?? '',
+      rotulo: `${c.nome}: ${c.n ?? 'sem leitura'}`,
+    })),
+  };
+}
+
+/** A linha de baixo do título no celular: a idade da leitura mais velha e quantos repositórios a Mesa tem. */
+export function resumoNoCelular(raias, agora) {
+  const ems = raias.map((r) => r.leitura?.em).filter(Boolean);
+  return `${idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora)} · ${contar(raias.length, 'repositório', 'repositórios')}`;
+}

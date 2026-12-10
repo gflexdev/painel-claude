@@ -6,8 +6,10 @@ import { SITUACOES } from './aparencia.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
   CAIXAS, achadosDoDevflow, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura,
-  mapaOuEstado, ordemNova, pilulaDaVez, pulso, rotaDaMesa, selosDaRaia,
+  mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia,
 } from './mesa.js';
+import { MIDIA_DO_CELULAR } from './navegacao.js';
+import { rotaDoProjeto } from './projetos.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** Os ícones das caixas (os do canvas), na ordem de CAIXAS. */
@@ -108,7 +110,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   const maisLista = el('div', 'mesa-mais-lista');
   maisLista.hidden = true;
   maisCaixa.append(maisBotao, maisLista);
-  cabeca.append(pulsoNo, el('span', 'mesa-espaco'), buscaCaixa, vez, medir, maisCaixa);
+  // Celular (Cel-Mesa): no lugar do pulso, da busca e do ↻, a idade da leitura e quantos repositórios.
+  const resumoCelular = el('span', 'mesa-resumo-celular');
+  cabeca.append(pulsoNo, el('span', 'mesa-espaco'), buscaCaixa, vez, medir, maisCaixa, resumoCelular);
   const alerta = el('p', 'mesa-alerta');
   alerta.setAttribute('role', 'alert');
   alerta.hidden = true;
@@ -122,6 +126,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   const raias = () => dados?.raias ?? [];
   const maquinas = () => dados?.maquinas ?? [];
   const pode = () => Boolean(dados?.podeMedir);
+  /** Até 720 px as raias empilham em cartões (Cel-Mesa) e a gaveta vira a folha de baixo (Cel-Mesa-Caixa). */
+  const celular = window.matchMedia(MIDIA_DO_CELULAR);
+  celular.addEventListener('change', () => { if (dados) pintarCorpo(); });
 
   async function carregar({ medirVelhas = false } = {}) {
     const pedida = versao();
@@ -178,6 +185,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   function pintarMedir() {
     const ems = raias().map((r) => r.leitura?.em).filter(Boolean);
     medir.replaceChildren(idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora()), icone(TRACOS.medir, 15, 2.2));
+    resumoCelular.textContent = resumoNoCelular(raias(), agora());
   }
 
   async function alternarMais() {
@@ -220,7 +228,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   function pintarBusca() {
     const achado = buscar(raias(), termo, maquinas(), agora());
-    corpo.querySelectorAll('.mesa-caixa').forEach((no) => no.classList.toggle('achada', Boolean(achado?.acesas.has(no.dataset.caixa))));
+    corpo.querySelectorAll('[data-caixa]').forEach((no) => no.classList.toggle('achada', Boolean(achado?.acesas.has(no.dataset.caixa))));
     achados.hidden = !achado;
     if (!achado) return;
     const resumo = el('span', 'mesa-achados-resumo', achado.resumo);
@@ -410,12 +418,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (estado.tipo === 'medindo') caixaDoAviso.append(el('span', 'mesa-trilho'));
       if (estado.tipo === 'em-dia') caixaDoAviso.append(clawdSvg(DORME));
       caixaDoAviso.append(el('span', 'mesa-estado-texto', estado.texto));
-      if (estado.botao) {
-        caixaDoAviso.append(botao(estado.botao.t, '', () => {
-          if (estado.botao.acao === 'medir') pedirMedicao({ raia: raia.id });
-          else location.hash = `#/projeto/${encodeURIComponent(raia.projeto)}`;
-        }));
-      }
+      if (estado.botao) caixaDoAviso.append(botaoDoEstado(estado.botao, raia));
       secao.append(caixaDoAviso);
       return secao;
     }
@@ -425,6 +428,53 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (i) secao.append(seta(caixas[i - 1].seta));
       secao.append(caixaNo(raia, c));
     });
+    return secao;
+  }
+
+  /** O botão de um estado: medir a raia de novo, ou a página do projeto (cadastrar a pasta). */
+  function botaoDoEstado({ t, acao }, raia) {
+    return botao(t, '', () => {
+      if (acao === 'medir') pedirMedicao({ raia: raia.id });
+      else location.hash = rotaDoProjeto(raia.projeto);
+    });
+  }
+
+  /** A raia no celular: um cartão com a nota, as quatro caixas pequenas (cada uma abre a gaveta) e o estado embaixo. */
+  function cartaoNo(raia) {
+    const { estado } = mapaOuEstado(raia, estadoDaRaia(raia, dados.logins, maquinas(), agora()));
+    const cartao = raiaNoCelular(raia, caixasDaRaia(raia, maquinas(), agora()), estado);
+    const secao = el('section', 'mesa-cartao');
+    secao.dataset.raia = raia.id;
+    secao.setAttribute('aria-label', raia.nome);
+    secao.style.setProperty('--raia-cor', `var(--cb-projeto-${raia.cor ?? 1})`);
+    if (cartao.nota?.tipo === 'vez') secao.dataset.vez = '';
+    const topo = el('div', 'mesa-cartao-topo');
+    topo.append(el('span', 'mesa-raia-cor'), el('h2', '', raia.nome));
+    if (cartao.nota) {
+      const nota = el('span', 'mesa-cartao-nota', cartao.nota.t);
+      nota.dataset.tipo = cartao.nota.tipo;
+      topo.append(nota);
+    }
+    const grade = el('div', 'mesa-cartao-caixas');
+    grade.append(...cartao.caixas.map((c) => {
+      const caixa = estado ? el('div', 'mesa-cartao-caixa') : link('', 'mesa-cartao-caixa', c.href);
+      caixa.dataset.tipo = c.tipo;
+      caixa.dataset.caixa = `${raia.id}/${c.id}`;
+      caixa.setAttribute('aria-label', c.rotulo);
+      const numero = el('span', 'mesa-cartao-numero');
+      numero.append(el('b', '', c.n == null ? '–' : String(c.n)));
+      if (c.extra) numero.append(el('span', '', c.extra));
+      caixa.append(el('span', 'mesa-cartao-nome', c.nome), numero);
+      return caixa;
+    }));
+    secao.append(topo, grade);
+    if (estado) {
+      secao.dataset.tipo = estado.tipo;
+      const aviso = el('div', 'mesa-estado-aviso');
+      aviso.append(el('span', 'mesa-estado-texto', estado.texto));
+      if (estado.botao) aviso.append(botaoDoEstado(estado.botao, raia));
+      secao.append(aviso);
+    }
     return secao;
   }
 
@@ -482,6 +532,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const bloco = avisoDaMesa(dados);
     if (bloco) {
       corpo.replaceChildren(blocoDoAviso(bloco));
+      return;
+    }
+    if (celular.matches) {
+      const pilha = el('div', 'mesa-pilha');
+      pilha.append(...raias().map(cartaoNo));
+      corpo.replaceChildren(pilha);
       return;
     }
     const rolo = el('div', 'mesa-rolo');
