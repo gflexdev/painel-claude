@@ -9,6 +9,7 @@
 //   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina? }: o ▶ (PR 9, src/mesa-acoes.js)
 //   POST /api/mesa/script              { raia, script, alvo }: os descartes, sem sessão
 //   POST /api/mesa/cancelar            { id }: a ação que espera vaga
+//   POST /api/mesa/dispensar           { ids }: tira da gaveta as ações terminadas que você leu
 //   POST /api/mesa/decisao             { raia, pr, decisao }: o review pronto, decidido pela linha (vai à sessão)
 // Todas pedem o token. As que rodam script ou mudam algo pedem também o Ajuste Abrir sessões (launch); o GET /api/mesa
 // não pede, e por isso sem o launch não devolve caminho de máquina. <raia> é o id de uma raia da Mesa e <pr> só dígitos:
@@ -21,9 +22,9 @@ import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js'
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
 const PR = /^\d{1,7}$/;
-const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar', 'decisao']);
+const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar', 'dispensar', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
 const ID = /^[\w-]{1,80}$/;
 const MAX_PRS = 100;
@@ -189,6 +190,15 @@ export function createMesaRoutes(deps) {
     }
   }
 
+  async function dispensar(req, res) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const { ids } = corpo;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((id) => typeof id === 'string' && ID.test(id))) return erro(res, 400, 'ids inválidos');
+    return sendJson(res, 200, { success: true, data: { dispensadas: mesaAcoes.dispensar(ids) } });
+  }
+
   async function decisao(req, res) {
     const corpo = await lerCorpo(req, res);
     if (!corpo) return undefined;
@@ -252,6 +262,7 @@ export function createMesaRoutes(deps) {
       else if (nome === 'acao') await acao(req, res);
       else if (nome === 'script') await script(req, res);
       else if (nome === 'cancelar') await cancelar(req, res);
+      else if (nome === 'dispensar') await dispensar(req, res);
       else if (nome === 'decisao') await decisao(req, res);
       else if (nome === 'repositorios') repositorios(res);
       else if (prDaBusca) {

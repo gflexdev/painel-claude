@@ -485,7 +485,11 @@ const medicao = createMedicao({
   },
   onError: logError,
 });
-resumoDaMesa = () => medicao.resumo();
+resumoDaMesa = () => {
+  const resumo = medicao.resumo();
+  // A sua vez no menu: os rascunhos prontos e as sessões da Mesa paradas esperando você.
+  return { ...resumo, suaVez: resumo.suaVez + (mesaAcoes?.paradas() ?? 0) };
+};
 /** PAINEL_MESA_MODELO troca o modelo das sessões da Mesa (a prova com sessões reais usa haiku); o resto é ignorado. */
 const modeloDaMesa = (() => {
   const pedido = process.env.PAINEL_MESA_MODELO;

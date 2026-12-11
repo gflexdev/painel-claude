@@ -394,6 +394,18 @@
 .mesa-fim-todo summary { cursor: pointer; font-size: var(--cb-letra); color: var(--cb-tinta); }
 .mesa-fim-todo[open] summary { margin-bottom: var(--cb-esp-1-5); }
 .mesa-fim:has(.mesa-fim-todo[open]) > .mesa-fim-resumo { display: none; }
+.mesa-pergunta:has(.mesa-fim-todo[open]) > .mesa-fim-resumo { display: none; }
+.mesa-pergunta { display: flex; flex-direction: column; gap: 4px; }
+.mesa-pergunta .mesa-fim-resumo { white-space: pre-line; color: var(--cb-tinta-forte); }
+.mesa-train[data-status='wait'] { border-color: rgb(var(--cb-esperando-rgb) / .5); background: rgb(var(--cb-esperando-rgb) / .06); }
+.mesa-train[data-status='wait'] .mesa-train-texto > span { color: var(--cb-esperando-texto); }
+.mesa-fim-agora { font-size: var(--cb-letra); color: var(--cb-tinta); }
+.mesa-feitos > summary { cursor: pointer; list-style: none; }
+.mesa-feitos > summary::-webkit-details-marker { display: none; }
+.mesa-feitos > summary::before { content: '▸'; color: var(--cb-tinta-suave); }
+.mesa-feitos[open] > summary::before { content: '▾'; }
+.mesa-feitos { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+.mesa-feitos > .mesa-botoes, .mesa-fim .mesa-botoes { align-self: flex-end; }
 .mesa-gaveta-pe { display: none; }
 
 /* ---------- pílula do menu ---------- */

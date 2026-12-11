@@ -146,6 +146,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   const opcoes = () => ({ podeAgir: podeAgir(), abrindo });
   /** A recusa da última ação (o 409 do bloqueio diz a máquina), na gaveta aberta ou no alerta do topo. */
   let erroDaAcao = '';
+  /** A lista dos Feitos hoje fica como você deixou (aberta ou fechada) quando a gaveta se redesenha. */
+  let feitosAbertos = false;
   const confirmaNo = el('dialog', 'carga-confirm');
   confirmaNo.id = 'mesa-confirm';
   document.body.append(confirmaNo);
@@ -203,7 +205,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const escolha = b.acao === 'review' ? escolhaDaMaquina(b.maquinas ?? []) : { no: null, escolhida: () => null };
     const pedir = async () => {
       const maquina = escolha.escolhida() ?? b.maquina;
-      const [caminho, corpoDoPedido] = b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
+      if (b.alvos) {
+        for (const alvo of b.alvos) await api.post('/api/mesa/script', { raia: raia.id, script: b.script, alvo });
+        return;
+      }
+      const [caminho, corpoDoPedido] = b.dispensar ? ['/api/mesa/dispensar', { ids: b.dispensar }]
+        : b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
         : b.decisao ? ['/api/mesa/decisao', { raia: raia.id, pr: b.pr, decisao: b.decisao }]
         : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
           : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina }];
@@ -728,7 +735,20 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       no.append(status);
     }
     if (l.rascunho) no.append(rascunhoNo(l.rascunho));
+    if (l.pergunta) no.append(perguntaNo(l.pergunta));
     if (l.botoes?.length) no.append(botoesNo(raia, l.botoes));
+    return no;
+  }
+
+  /** A última fala da sessão parada: o que ela espera de você, o começo e o texto inteiro. */
+  function perguntaNo(p) {
+    const no = el('div', 'mesa-pergunta');
+    no.append(el('p', 'mesa-fim-resumo', p.curto));
+    if (p.inteiro) {
+      const todo = el('details', 'mesa-fim-todo');
+      todo.append(el('summary', '', 'Ler a fala inteira'), el('p', 'mesa-fim-resumo', p.inteiro));
+      no.append(todo);
+    }
     return no;
   }
 
@@ -776,12 +796,14 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const topo = el('div', 'mesa-fim-topo');
     topo.append(clawdSvg(f.situacao === 'erro' ? SITUACOES.erro : SITUACOES.terminou), el('strong', '', f.titulo));
     no.append(topo, el('span', 'mesa-nota', f.onde));
+    if (f.agora) no.append(el('span', 'mesa-fim-agora', f.agora));
     if (f.resumo) no.append(el('p', 'mesa-fim-resumo', f.resumo));
     if (f.inteiro) {
       const todo = el('details', 'mesa-fim-todo');
       todo.append(el('summary', '', 'Ler a resposta inteira'), el('p', 'mesa-fim-resumo', f.inteiro));
       no.append(todo);
     }
+    if (f.botoes.length) no.append(botoesNo(raia, f.botoes));
     return no;
   }
 
@@ -821,7 +843,6 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     }
     // Os fins, a Train e as ações da Mesa rolam junto com as linhas: fora da lista, muitos fins empurravam o resto para fora da gaveta.
     const lista = el('div', 'mesa-gaveta-lista');
-    lista.append(...g.fins.map((f) => fimNo(raia, f)));
     if (g.train) {
       const train = el('div', 'mesa-train');
       const texto = el('div', 'mesa-train-texto');
@@ -834,8 +855,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       const no = el('div', 'mesa-train');
       no.dataset.status = m.statusTipo;
       const texto = el('div', 'mesa-train-texto');
-      texto.append(el('strong', '', m.titulo), el('span', '', m.status));
-      no.append(m.statusTipo === 'mesa' ? clawdDaMesa({ modo: 'publicacao' }) : el('span', 'mesa-vaga', '⧗'), texto);
+      texto.append(el('strong', '', m.titulo), el('span', '', m.onde ?? m.status));
+      if (m.pergunta) texto.append(perguntaNo(m.pergunta));
+      const marca = { mesa: () => clawdDaMesa({ modo: 'publicacao' }), wait: () => clawd('wait') }[m.statusTipo]?.() ?? el('span', 'mesa-vaga', '⧗');
+      no.append(marca, texto);
       if (m.botoes.length) no.append(botoesNo(raia, m.botoes));
       return no;
     }));
@@ -857,6 +880,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       const sobras = el('div', 'mesa-sobras');
       const titulo = el('div', 'mesa-bloco-titulo');
       titulo.append(el('b', '', `Rascunhos sem uso · ${g.sobras.length}`), el('span', 'mesa-nota', 'o PR saiu de Revisar'));
+      if (g.descartarSobras) titulo.append(botaoDaMesa(raia, g.descartarSobras));
       sobras.append(titulo, ...g.sobras.map((s) => {
         const linha = el('div', 'mesa-sobra');
         linha.append(el('span', 'mesa-linha-pr', `#${s.pr}`), el('span', '', s.texto));
@@ -877,6 +901,17 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         if (e.botoes.length) linha.append(botoesNo(raia, e.botoes));
         return linha;
       }));
+    }
+    if (g.fins.length) {
+      const feitos = el('details', 'mesa-feitos');
+      feitos.open = feitosAbertos;
+      feitos.addEventListener('toggle', () => { feitosAbertos = feitos.open; });
+      const resumo = el('summary', 'mesa-bloco-titulo');
+      resumo.append(el('b', '', `Feitos hoje · ${g.fins.length}`), el('span', 'mesa-nota', 'o que a Mesa terminou nas últimas 24 h'));
+      feitos.append(resumo);
+      if (g.limparFins) feitos.append(botoesNo(raia, [g.limparFins]));
+      feitos.append(...g.fins.map((f) => fimNo(raia, f)));
+      lista.append(feitos);
     }
     partes.push(lista);
     if (doPe) {

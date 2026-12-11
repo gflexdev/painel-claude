@@ -182,6 +182,39 @@ test('o fim também pelo tique; o ssh fora não decide; a sessão encerrada sem 
   assert.deepEqual([outra.banco.acao(r.abertas[0]).estado, outra.banco.acao(r.abertas[0]).resumo], ['terminada', 'a sessão foi encerrada antes do fim do passo']);
 });
 
+test('o review que saiu de Revisar termina, mesmo com o registro vivo (o publicar que não fechou o passo)', async () => {
+  const app = montar({ registros: { 'vps-dev': ['review-1015'] }, rascunhos: [{ pr: 1015, maquina: 'vps-dev' }] });
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'publicar_review', prs: [1016] });
+  app.store.sessoes.s1.status = 'idle';
+  await app.acoes.tique();
+  assert.equal(app.banco.acao(r.abertas[0]).estado, 'rodando', 'ainda em Revisar: segue');
+  app.estado.leitura = { grupos: { ...LEITURA.grupos, revisar: LEITURA.grupos.revisar.filter((l) => l.prod !== 1016) } };
+  await app.acoes.tique();
+  assert.deepEqual([app.banco.acao(r.abertas[0]).estado, app.concluidas], ['terminada', ['d1']]);
+});
+
+test('a sessão parada guarda a última fala (a pergunta) e o menu conta as paradas', async () => {
+  const app = montar({ registros: { 'vps-dev': ['esteira-hml'] } });
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging', maquina: 'vps-dev' });
+  assert.equal(app.acoes.paradas(), 0, 'trabalhando não conta');
+  app.store.sessoes.s1.status = 'idle';
+  await app.acoes.tique();
+  assert.deepEqual([app.banco.acao(r.abertas[0]).estado, app.banco.acao(r.abertas[0]).resumo], ['rodando', 'Review aprovado com 1 achado.']);
+  assert.equal(app.acoes.paradas(), 1);
+});
+
+test('dispensar: só a terminada ou cancelada sai da gaveta', async () => {
+  const app = montar();
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  assert.equal(app.acoes.dispensar([r.abertas[0], 'nao-existe']), 0, 'rodando não sai');
+  app.banco.encerrarSessao('s1', 2_000);
+  await app.acoes.tique();
+  assert.equal(app.acoes.daRaia(RAIA).length, 1);
+  assert.equal(app.acoes.dispensar([r.abertas[0]]), 1);
+  assert.equal(app.acoes.dispensar([r.abertas[0]]), 0, 'de novo, nada');
+  assert.deepEqual(app.acoes.daRaia(RAIA), []);
+});
+
 test('ação sem chave: o Stop mede a Fila e a Demanda fica; concluída por você, termina com o resumo', async () => {
   const app = montar({ rascunhos: [{ pr: 1015, maquina: 'vps-dev' }] });
   const r = await app.acoes.pedir({ raia: 'BETA', acao: 'publicar_review', prs: [1016] });

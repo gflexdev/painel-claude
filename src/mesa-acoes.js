@@ -266,6 +266,19 @@ export function createMesaAcoes(deps) {
     }
   }
 
+  /** O review andou: a Change saiu de Revisar na última leitura (publicado, devolvido ou fechado). */
+  function saiuDeRevisar(a) {
+    if (a.caixa !== 'revisar' || a.change == null) return false;
+    const raia = raiaDa(a);
+    const linhas = raia ? medicao.estado(raia.id).leitura?.grupos?.revisar : null;
+    return Array.isArray(linhas) && !linhas.some((l) => numeroDaChange(l) === a.change);
+  }
+  /** A sessão parada guarda a última fala dela no resumo: é a pergunta que a linha mostra até você responder. */
+  async function guardarPergunta(a, sessionId) {
+    const texto = await ultimoTexto(sessionId);
+    if (texto && banco.acao(a.id)?.estado === 'rodando') banco.mudarAcao(a.id, { resumo: texto });
+  }
+
   async function terminar(a, sessionId, resumo = undefined) {
     const texto = resumo === undefined ? await ultimoTexto(sessionId) : resumo;
     banco.mudarAcao(a.id, { estado: 'terminada', terminadaEm: agora(), resumo: texto });
@@ -350,6 +363,7 @@ export function createMesaAcoes(deps) {
       const demandaId = banco.sessao(depois.id)?.demandaId;
       const a = demandaId ? banco.acaoDaDemanda(demandaId) : null;
       if (a?.estado !== 'rodando') return;
+      guardarPergunta(a, depois.id).catch((e) => onError('a pergunta da sessão da Mesa', e));
       if (!a.chave) {
         const raia = raiaDa(a);
         if (raia) medicao.pedir(raia.id, 'tudo');
@@ -370,9 +384,15 @@ export function createMesaAcoes(deps) {
           banco.mudarAcao(a.id, { estado: 'terminada', terminadaEm: agora(), resumo: 'a sessão foi encerrada antes do fim do passo' });
           continue;
         }
-        if (!a.chave) continue;
         const sessao = sessoes.at(-1);
+        // A sessão pode não fechar o registro depois de publicar: o PR fora de Revisar já é o fim do review.
+        if (saiuDeRevisar(a)) {
+          await terminar(a, sessao?.id);
+          continue;
+        }
         const trabalhando = store.get(sessao?.id)?.status === 'working';
+        if (sessao && !trabalhando && !a.resumo) await guardarPergunta(a, sessao.id);
+        if (!a.chave) continue;
         const lida = lidaEm.get(a.id);
         if (lida === undefined || agora() - lida >= (trabalhando ? MINUTO : 5 * MINUTO)) {
           await decidir(a, store.get(sessao?.id) ?? null, { avisa: false });
@@ -403,6 +423,28 @@ export function createMesaAcoes(deps) {
       if (!a) throw falha(404, 'a ação não existe');
       if (a.estado !== 'esperando') throw falha(409, 'só a ação esperando vaga pode ser cancelada');
       banco.mudarAcao(id, { estado: 'cancelada', terminadaEm: agora(), resumo: 'cancelada por você' });
+    },
+    /** Tira da gaveta as terminadas (ou canceladas) que você já leu. Devolve quantas saíram. */
+    dispensar(ids) {
+      let n = 0;
+      for (const id of ids) {
+        const a = banco.acao(id);
+        if (a && (a.estado === 'terminada' || a.estado === 'cancelada') && !a.dispensadaEm) {
+          banco.mudarAcao(id, { dispensadaEm: agora() });
+          n += 1;
+        }
+      }
+      return n;
+    },
+    /** As sessões da Mesa paradas esperando você (o selo do menu); o review com rascunho já conta pela medição. */
+    paradas() {
+      return banco.acoesAtivas().filter((a) => {
+        if (a.estado !== 'rodando') return false;
+        const status = store.get(sessaoDa(a)?.id)?.status;
+        if (!status || status === 'working' || status === 'ended') return false;
+        const raia = raiaDa(a);
+        return !(a.acao === 'review' && raia && medicao.estado(raia.id).rascunhos.some((r) => r.pr === a.pr));
+      }).length;
     },
     /** Os scripts sem sessão (Desvio 9): o descarte do rascunho e do registro de uma Sessão de passo. */
     async script({ raia: id, script, alvo }) {

@@ -86,6 +86,8 @@ const MIGRACOES = Object.freeze([
      pedida_em INTEGER NOT NULL, demanda_id TEXT REFERENCES demanda(id) ON DELETE SET NULL,
      terminada_em INTEGER, resumo TEXT);
    CREATE INDEX mesa_acao_estado ON mesa_acao (estado, pedida_em);`,
+  // 8: a ação terminada que você dispensou sai da gaveta antes das 24 h.
+  'ALTER TABLE mesa_acao ADD COLUMN dispensada_em INTEGER;',
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -108,11 +110,12 @@ const PASTAS = 'SELECT projeto, maquina, caminho FROM projeto_pasta';
 const NOMES = 'SELECT nome, projeto, tipo FROM projeto_nome ORDER BY nome';
 const CHAVES = `SELECT projeto, repositorio, na_mesa AS naMesa, vigiado, auto, ordem FROM mesa_repo`;
 const ACAO = `SELECT id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em AS pedidaEm,
-  demanda_id AS demandaId, terminada_em AS terminadaEm, resumo FROM mesa_acao`;
+  demanda_id AS demandaId, terminada_em AS terminadaEm, resumo, dispensada_em AS dispensadaEm FROM mesa_acao`;
 const acaoDaLinha = (l) => (l ? { ...l, vista: l.vista === 1 } : null);
 /** Os campos de mudarAcao e a coluna de cada um. */
 const COLUNA_DA_ACAO = Object.freeze({
   estado: 'estado', maquina: 'maquina', demandaId: 'demanda_id', vista: 'vista', terminadaEm: 'terminada_em', resumo: 'resumo',
+  dispensadaEm: 'dispensada_em',
 });
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
 const bit = (valor) => (valor ? 1 : 0);
@@ -345,9 +348,9 @@ export function createBanco({ arquivo }) {
     },
     /** As que esperam vaga ou rodam, da mais antiga para a mais nova. */
     acoesAtivas: () => db.prepare(`${ACAO} WHERE estado IN ('esperando', 'rodando') ORDER BY pedida_em, rowid`).all().map(acaoDaLinha),
-    /** As ações de uma raia: as ativas e as que terminaram (ou foram canceladas) depois de `desde`. */
+    /** As ações de uma raia: as ativas e as que terminaram (ou foram canceladas) depois de `desde`, menos as dispensadas. */
     acoesDaRaia: (projeto, repositorio, desde) => db.prepare(`${ACAO} WHERE projeto = ? AND repositorio = ?
-      AND (estado IN ('esperando', 'rodando') OR terminada_em >= ?) ORDER BY pedida_em, rowid`).all(projeto, repositorio, desde).map(acaoDaLinha),
+      AND (estado IN ('esperando', 'rodando') OR (terminada_em >= ? AND dispensada_em IS NULL)) ORDER BY pedida_em, rowid`).all(projeto, repositorio, desde).map(acaoDaLinha),
     acaoDaDemanda: (demandaId) => acaoDaLinha(db.prepare(`${ACAO} WHERE demanda_id = ? ORDER BY pedida_em DESC LIMIT 1`).get(demandaId)),
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
