@@ -11,7 +11,7 @@
   width: var(--astro);
   height: var(--astro);
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 62%);
+  background: radial-gradient(circle at 34% 28%, rgb(var(--cb-brilho-rgb) / 0.2), rgb(var(--cb-brilho-rgb) / 0.04) 62%);
   border: 1px solid rgb(var(--cb-vidro-rgb) / 0.16);
 }
 .astro-anel {
@@ -26,7 +26,7 @@
 .astro[data-anel='halo'] .astro-anel,
 .astro[data-anel='cheio'] .astro-anel { background: var(--sit); }
 .astro[data-anel='gira'] .astro-anel {
-  background: conic-gradient(var(--sit) 0 30%, rgba(255, 255, 255, 0.08) 30% 100%);
+  background: conic-gradient(var(--sit) 0 30%, rgb(var(--cb-brilho-rgb) / 0.08) 30% 100%);
   animation: astro-gira 2.4s linear infinite;
 }
 /* Sem sinal: o anel para e apaga; a Situação mostrada é a última que se soube. */

@@ -1,0 +1,99 @@
+# Interface do Clawdboard
+
+O padrão de toda Tela nova ou alterada no painel web e no celular. As decisões de produto estão no
+[plano do redesign](redesign/plano.md); os termos, no [GLOSSARY](../GLOSSARY.md). O `test/estilo.test.js` confere a
+parte que dá para medir: se ele falha, a mudança saiu do padrão.
+
+## Fonte da verdade
+
+1. **O canvas** ([Claude Design](https://claude.ai/artifact/Ft3RMSivNa8XTas3AMNXFL), privado; cópias de alguns quadros
+   em `docs/redesign/`). Tela que tem quadro segue o quadro, inclusive no texto.
+2. **As decisões do plano**, quando divergem do quadro (ex.: a cabeça da Mesa faz de topo; os botões de agir são
+   neutros).
+3. **Este arquivo e o código que já existe**, para o que o canvas não desenhou. Tela sem quadro copia a Tela vizinha
+   mais parecida, nunca inventa um estilo novo.
+
+## Plataforma
+
+- **Só Chrome** (desktop, Android e o app instalado). Safari e Firefox estão fora do suporte.
+- **Só tema escuro** (`color-scheme: dark` em `tokens.css`).
+- **Larguras:** celular até 720 px, painel largo de 721 px em diante; a folha de baixo abre inteira em tela com menos
+  de 700 px de altura. Nada rola de lado de 320 a 1440 px.
+- JS e CSS puros, sem framework nem biblioteca de componentes; cada área tem seu `.css` e seu `-view.js` em `public/`.
+
+## Tokens (`public/tokens.css`)
+
+Nada de valor solto: o teste recusa o que estiver fora destas regras.
+
+| O quê | Como | Exceção |
+|---|---|---|
+| Cor | `var(--cb-*)`; com transparência, `rgb(var(--cb-<cor>-rgb) / .2)` ou `color-mix()` | `#000` em máscara (só vale o alfa) |
+| Cor no JS (SVG, canvas) | o hex de um token, igual ao de `tokens.css` | `sw.js` (página sem rede) |
+| Letra | `var(--cb-letra-*)`, em rem | `em` e `%`, que seguem o pai |
+| Fonte | `var(--cb-fonte-titulo)` (Unbounded: números grandes, contadores e títulos), `var(--cb-fonte-texto)` (Instrument Sans), `var(--cb-fonte-codigo)` (JetBrains Mono a 400: só código) | |
+| Canto | `var(--cb-raio-*)`; dentro de uma caixa, o de dentro = o de fora menos o recuo | até 3 px (fio, ajuste óptico) |
+| Espaço | `var(--cb-esp-*)` (passo de 4 px) | até 3 px. Ainda não conferido pelo teste |
+| Tempo | `--cb-rapido` (resposta ao toque), `--cb-normal` (abrir), `--cb-lento` (entrada de conteúdo novo), `--cb-viagem` (deslocamento grande: zoom do Mapa) com `--cb-ease-saida` | laço (`infinite`) e quadro a quadro (`steps()`) têm ritmo próprio |
+
+Precisa de um valor que não existe? Crie o token em `tokens.css`, com um comentário dizendo onde ele é usado, em vez
+de escrever o valor no componente. Cor nova que também vai para o JS entra no teste do mesmo jeito.
+
+## Cor e Situação
+
+- As cores das Situações (esperando você, rodando, terminou, erro, parada, encerrada) só representam Situação. A
+  variante `-texto` é a de letra pequena.
+- **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
+  é a confirmação.
+- O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.
+- Contraste: texto comum 4,5:1, texto grande e ícone 3:1 sobre o fundo real (vidro sobre o céu).
+
+## Peças prontas
+
+Antes de criar, procure a peça que já existe e use do mesmo jeito.
+
+| Peça | Onde |
+|---|---|
+| Criar nó com classe e texto | `el()` em `format.js` |
+| Ícone em SVG (traço 2 a partir de 18 px), o ✕ de fechar | `icone()`, `FECHAR`, `ICONES_DAS_VISOES` em `icone.js` |
+| Janela com cabeçalho e ✕ | `<dialog class="picker">` + `.picker-head` com `<form method="dialog"><button class="close">` (Ajustes, Nova demanda) |
+| Confirmar o que não tem volta | `confirmar()` em `confirmacao.js`: título com a pergunta, o porquê, "Manter" e o botão que repete o verbo |
+| Chave liga/desliga | `<input type="checkbox" class="setting-switch" role="switch">` (`ajustes.css`) |
+| Preferência deste aparelho | `preferencias-aparelho.js` (atalhos de uma tecla, Animações) |
+| Personagem | `clawdSvg()` / `clawd-estrelas.js`, na cor e pose da Situação (`aparencia.js`) |
+| Marca | `cbSvg()` em `marca.js`, só no topo e no Sobre |
+| Halo de quem espera você | `animation: cb-halo 1.6s ease-out infinite` com `--halo-cor` |
+
+## Movimento
+
+- Anime só `transform` e `opacity` (e `display` com `allow-discrete` na saída). Nunca `transition: all`.
+- Só o conteúdo novo anima a entrada: `marcaNova(no)` em `format.js`. Atualização da lista não pisca.
+- "Reduzir movimento" do sistema e a chave **Animações** de Este aparelho desligam tudo pelo CSS (`style.css`). Movimento
+  feito em JS (canvas, `requestAnimationFrame`, rolagem suave) pergunta antes a `movimentoReduzido()` de `movimento.js` e
+  escuta o evento `painel-movimento`.
+
+## Texto
+
+- Português do Brasil, na voz das Telas que já existem e com os termos do GLOSSARY (Sessão, Situação, Família, Mesa…).
+- Botão diz o verbo do que faz ("Apagar projeto", "Subir 3 Changes"); o de desistir diz "Manter" ou "Cancelar".
+- Erro diz o que aconteceu e o que fazer. Estado vazio diz por que está vazio e o próximo passo.
+- Número e unidade com espaço sem quebra; vírgula, não "·", nas telas da sessão (Mesa e Projetos usam "·", como no quadro).
+- Atalho de uma tecla só funciona com a preferência ligada (`atalhosLigados()`).
+
+## Acessibilidade
+
+- Todo controle tem nome acessível; botão só com ícone leva `aria-label`.
+- Foco visível em tudo; janela fecha no Esc e devolve o foco a quem abriu.
+- Alvo de toque com 44 px no celular; campo de texto com 16 px ou mais (o Chrome do celular não dá zoom).
+- Nada só por cor: a Situação também vem em texto ou forma.
+
+## Como trabalhar uma demanda de interface
+
+As skills ficam em `.claude/skills/`. O `CLAUDE.md` diz quando usar cada uma; o resumo:
+
+1. **Antes:** leia este arquivo e o quadro do canvas. Com quadro, construa com `build-design`.
+2. **Durante:** a skill do assunto (`better-writing`, `better-motion`, `better-layout`, `better-typography`,
+   `better-colors`, `better-ui`, `better-accessibility`).
+3. **Antes do PR:** `npm test` (inclui `test/estilo.test.js`) e o `/interface-review` na mudança, corrigindo os achados
+   HIGH. Revisão da plataforma toda: `better-interface`, salva em `docs/estudos/`.
+4. **Decisão nova de interface** (que muda uma regra daqui ou diverge do canvas): registre aqui ou no plano do redesign
+   no mesmo PR.

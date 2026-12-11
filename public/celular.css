@@ -141,7 +141,7 @@
     border: 1px solid rgb(var(--cb-vidro-rgb) / 0.2);
     border-radius: var(--cb-raio-xg);
     background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / 0.16), rgb(var(--cb-vidro-rgb) / 0.05)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
-    box-shadow: var(--cb-vidro-brilho), 0 20px 40px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--cb-vidro-brilho), 0 20px 40px rgb(var(--cb-sombra-rgb) / 0.5);
     backdrop-filter: var(--cb-vidro-desfoque);
     -webkit-backdrop-filter: var(--cb-vidro-desfoque);
     font-family: var(--cb-fonte-texto);
@@ -188,7 +188,7 @@
     transition: background-color var(--cb-rapido) ease, transform var(--cb-rapido) var(--cb-ease-saida);
   }
   /* A 320 px o nome encolhe um pouco em vez de partir no meio da palavra ("Família/s"). */
-  .barra-nome { font-size: clamp(0.5625rem, 2.9vw, var(--cb-letra-mini)); white-space: nowrap; }
+  .barra-nome { font-size: clamp(var(--cb-letra-micro), 2.9vw, var(--cb-letra-mini)); white-space: nowrap; }
   .barra-item[aria-current='page'] { color: var(--cb-tinta-forte); font-weight: 600; }
   .barra-item[aria-current='page'] .barra-pilula { background: color-mix(in srgb, var(--cb-tinta) 90%, transparent); color: var(--cb-ceu); }
   @media (hover: hover) { .barra-item:hover { color: var(--cb-tinta-forte); } }

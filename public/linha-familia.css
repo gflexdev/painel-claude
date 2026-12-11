@@ -49,7 +49,7 @@
 .lf-secao[hidden] { display: none; }
 .lf-titulo {
   margin: 0;
-  font: 600 clamp(var(--cb-letra-titulo), 2.4vw, 32px) / 1.2 var(--cb-fonte-titulo);
+  font: 600 clamp(var(--cb-letra-titulo), 2.4vw, var(--cb-letra-numero)) / 1.2 var(--cb-fonte-titulo);
   color: var(--cb-tinta-forte);
   overflow-wrap: anywhere;
 }
@@ -236,7 +236,7 @@
   display: grid;
   place-items: center;
   border: 1px solid var(--cb-linha-forte);
-  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 62%);
+  background: radial-gradient(circle at 34% 28%, rgb(var(--cb-brilho-rgb) / 0.2), rgb(var(--cb-brilho-rgb) / 0.04) 62%);
 }
 .lf-icone::after { content: ''; width: 10px; height: 10px; background: var(--lf-cor-tipo); border-radius: 2px; transform: rotate(45deg); }
 .lf-no-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

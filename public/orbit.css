@@ -42,7 +42,7 @@
   border: 1px dashed color-mix(in srgb, var(--sit) 20%, transparent);
   border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--sit) 8%, transparent), transparent);
-  transition: transform 600ms var(--cb-ease-saida);
+  transition: transform var(--cb-viagem) var(--cb-ease-saida);
 }
 
 /* Órbitas: duas elipses finas quase sumindo no céu, a de dentro contínua e a dos projetos pontilhada. */
@@ -131,7 +131,7 @@
   color: var(--cb-tinta);
   font: inherit;
   cursor: pointer;
-  transition: transform 600ms var(--cb-ease-saida);
+  transition: transform var(--cb-viagem) var(--cb-ease-saida);
 }
 .orb-disc { position: relative; display: grid; place-items: center; }
 .orb-face { display: grid; place-items: center; }
@@ -186,7 +186,7 @@
   background: var(--cb-mapa-pilula-fundo);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  transition: transform 600ms var(--cb-ease-saida), border-color var(--cb-rapido), background-color var(--cb-rapido);
+  transition: transform var(--cb-viagem) var(--cb-ease-saida), border-color var(--cb-rapido), background-color var(--cb-rapido);
 }
 .orb[data-kind='project'] .orb-disc { display: none; }
 .orb[data-kind='project'] .orb-label { width: auto; max-width: 240px; gap: 2px; white-space: nowrap; }
@@ -258,7 +258,7 @@
   background: var(--cb-mapa-pedido-fundo);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 20px 40px rgb(var(--cb-sombra-rgb) / 0.4);
   cursor: default;
 }
 .mapa-pedido[hidden] { display: none; }

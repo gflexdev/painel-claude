@@ -55,8 +55,8 @@
   left: 3px;
   width: 22px;
   height: 22px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  background: var(--cb-brilho);
+  box-shadow: 0 1px 3px rgb(var(--cb-sombra-rgb) / 0.3);
   transition: transform var(--cb-normal) var(--cb-ease-saida);
 }
 :is(#launch, #settings, #projeto-janela, .projeto-devflow, .watch-check) .setting-switch:checked { background: var(--cb-parada); }
