@@ -524,3 +524,11 @@ test('verAcao: o esperado ao lado do que o Dev-flow mostra, o comando, o context
   assert.equal(v.raia, 'BETA');
   assert.deepEqual(v.historico.map((e) => e.para), ['registrada', 'executando', 'divergencia']);
 });
+
+test('refazer: a Ação nova que também não abre volta na resposta, em Divergência, ligada à velha', async () => {
+  const app = montar({ falhaAbrir: 'outro login' });
+  assert.equal((await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] }))).status, 502);
+  const [velha] = app.banco.acoesEmCurso();
+  const r = await app.acoes.refazer(velha.id, 'mac');
+  assert.deepEqual([r.acoes[0].estado, app.banco.lerAcao(r.acoes[0].id).refeitaDe, r.falhas[0].erro], ['divergencia', velha.id, 'outro login']);
+});

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, andamento, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
+  CAIXAS, acaoAberta, andamento, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -46,6 +46,8 @@ test('o endereço da Mesa: #/mesa, a raia, a caixa e a ficha, codificados, e de 
   assert.deepEqual(mesaDoEndereco('#/mesa/BETA/outra'), { raia: 'BETA', caixa: null, pr: null }, 'caixa desconhecida abre a raia');
   assert.equal(mesaDoEndereco('#/mesa/%E0%A4%A'), null);
   assert.equal(mesaDoEndereco('#/projeto/x'), null);
+  assert.deepEqual(mesaDoEndereco(rotaDaAcao('HER · BETA', '4f1c-9a')), { raia: 'HER · BETA', caixa: null, pr: null, acao: '4f1c-9a' });
+  assert.deepEqual(mesaDoEndereco('#/mesa/BETA/acao/../x'), { raia: 'BETA', caixa: null, pr: null }, 'id torto abre a raia');
   assert.equal(mesaDoEndereco('#sessao=abc'), null);
   assert.deepEqual(CAIXAS.map((c) => c.id), ['revisar', 'staging', 'validacao', 'production']);
 });
@@ -596,7 +598,7 @@ test('a caixa com Ação mostra o selo no lugar do ▶, e a Change da Ação sai
   assert.deepEqual([l.statusTipo, l.selo.t, l.botoes.map((b) => b.href)], ['acao', 'em revisão', ['#sessao=s1']]);
 });
 
-test('o Andamento: Divergência primeiro, a mais antiga antes, com quem pediu, há quanto tempo e a gaveta da caixa', () => {
+test('o Andamento: Divergência primeiro, a mais antiga antes, com quem pediu, há quanto tempo e aonde leva', () => {
   const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const linhas = andamento([raia({ andamento: [
     nova({ id: 'exe', pedidaEm: AGORA - 30_000 }),
@@ -608,5 +610,42 @@ test('o Andamento: Divergência primeiro, a mais antiga antes, com quem pediu, h
   ]);
   assert.deepEqual(linhas.map((l) => l.quem), [`você · celular · ${hora(AGORA - 5 * MIN)}`, `você · Mac · ${hora(AGORA - 30_000)}`, `automática, pedida às ${hora(AGORA - 2 * MIN)}`]);
   assert.deepEqual([linhas[1].tempo, linhas[1].changes, linhas[2].changes], ['há 30 s', 'feat: mínimo em valor', '#1, #2 e mais 1']);
-  assert.equal(linhas[0].href, rotaDaMesa(raia().id, 'revisar'));
+  assert.equal(linhas[0].href, rotaDaAcao(raia().id, 'div'), 'a Divergência abre a Ação');
+  assert.equal(linhas[1].href, rotaDaMesa(raia().id, 'revisar'));
+});
+
+test('a Divergência: a pílula ⚠ N leva à mais antiga; o selo da caixa, da linha e do Andamento abrem a Ação', () => {
+  assert.equal(pilulaDaDivergencia([raia({ andamento: [nova()] })]), null);
+  const r = raia({ andamento: [
+    nova({ id: 'd2', estado: 'divergencia', pedidaEm: AGORA - MIN }), nova({ id: 'd1', estado: 'divergencia', change: 1164, changes: [{ change: 1164, pr: 1163 }], pedidaEm: AGORA - 9 * MIN }),
+  ] });
+  assert.deepEqual(pilulaDaDivergencia([raia(), r]), { n: 2, texto: '⚠ 2', rotulo: '2 Ações em Divergência', href: rotaDaAcao('BETA', 'd1') });
+  assert.equal(caixasDaRaia(r, MAQUINAS, AGORA, AGIR).find((c) => c.id === 'revisar').estado.href, rotaDaAcao('BETA', 'd1'));
+  assert.equal(gaveta(r, 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1016).selo.href, rotaDaAcao('BETA', 'd2'));
+  assert.equal(andamento([r], MAQUINAS, AGORA)[0].href, rotaDaAcao('BETA', 'd1'));
+  assert.equal(andamento([raia({ andamento: [nova()] })], MAQUINAS, AGORA)[0].href, rotaDaMesa('BETA', 'revisar'), 'a ativa abre a gaveta da caixa');
+});
+
+test('a Ação aberta: esperado × o que o Dev-flow mostra, quem, quando, como, por quê, contexto, histórico e as saídas', () => {
+  const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const a = nova({
+    estado: 'divergencia', motivo: 'a sessão acabou sem rascunho do review', raia: 'BETA', esperado: '#1016 com o review pronto', mostra: 'a sessão acabou sem rascunho do review',
+    lidaEm: AGORA - 40_000, comando: '/jp:pr-review 1015 --session', porQue: null, contexto: { prod: 1016, review: 1015, titulo: 'feat: mínimo em valor', autor: 'ana' },
+    refeitaDe: 'n0', refeitaPor: null,
+    historico: [{ em: AGORA - 12 * MIN, de: null, para: 'registrada', porQue: 'pedida por você no Mac' }, { em: AGORA - MIN, de: 'executando', para: 'divergencia', porQue: 'sem rascunho' }],
+  });
+  const v = acaoAberta(a, MAQUINAS, AGORA);
+  assert.deepEqual([v.titulo, v.selo.t, v.frase, v.esperado, v.mostra, v.lido], [
+    'Review #1163 · BETA', 'Divergência', 'a sessão acabou sem rascunho do review', '#1016 com o review pronto', 'a sessão acabou sem rascunho do review',
+    `lido às ${hora(AGORA - 40_000)} · há 40 s`,
+  ]);
+  assert.deepEqual(v.ficha.map((f) => f.rotulo), ['Quem', 'Quando', 'Como', 'Contexto']);
+  assert.deepEqual(v.ficha.map((f) => f.texto), ['você, pelo Mac', `hoje, ${hora(AGORA - 12 * MIN)}`, 'no Mac · Opus', '#1016 feat: mínimo em valor · @ana, em Revisar']);
+  assert.equal(v.ficha[2].comando, '/jp:pr-review 1015 --session');
+  assert.equal(v.ficha[2].sessao, '#sessao=s1');
+  assert.deepEqual(v.historico.map((h) => [h.estado, h.rotulo, h.porQue]), [['registrada', 'Registrada', 'pedida por você no Mac'], ['divergencia', 'Divergência', 'sem rascunho']]);
+  assert.deepEqual([v.saidas, v.refeitaDe, v.refeitaPor], [true, rotaDaAcao('BETA', 'n0'), null]);
+  const resolvida = acaoAberta({ ...a, estado: 'resolvida', nota: 'subi à mão', refeitaPor: 'n9', lidaEm: null }, MAQUINAS, AGORA);
+  assert.deepEqual([resolvida.saidas, resolvida.nota, resolvida.refeitaPor, resolvida.lido], [false, 'subi à mão', rotaDaAcao('BETA', 'n9'), null]);
+  assert.equal(resolvida.selo.t, 'Resolvida');
 });

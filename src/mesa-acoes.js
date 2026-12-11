@@ -685,7 +685,14 @@ export function createMesaAcoes(deps) {
       if (a.estado !== 'divergencia') throw falha(409, 'só a Ação em Divergência pode ser tentada de novo');
       const raia = raiaDa(a);
       if (!raia) throw falha(409, 'a raia da Ação saiu da Mesa');
-      return this.pedir({ raia: raia.id, acao: a.tipo, caixa: a.caixa, prs: a.changes.map((c) => c.change), aparelho });
+      try {
+        return await this.pedir({ raia: raia.id, acao: a.tipo, caixa: a.caixa, prs: a.changes.map((c) => c.change), aparelho });
+      } catch (error) {
+        // A Ação nova foi gravada e não abriu (502): ela é a resposta, já em Divergência, para a tela abrir.
+        const nova = error.status === 502 ? banco.refeitaPor(id) : null;
+        if (!nova) throw error;
+        return { acoes: [vista(banco.lerAcao(nova))], abertas: [], esperando: 0, recusadas: [], falhas: [{ pr: a.changes[0].change, erro: error.message }] };
+      }
     },
     /** Dar por resolvida (POST /api/mesa/acao/<id>/resolver): só da Divergência e só com nota (400 sem ela). */
     resolver(id, nota) {

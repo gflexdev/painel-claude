@@ -236,6 +236,10 @@ export function rotaDaMesa(raia, caixa, pr) {
   return caixa ? `${base}/${caixa}` : base;
 }
 
+const ID_DA_ACAO = /^[\w-]{1,80}$/;
+/** O endereço da Ação aberta (a gaveta no painel largo, a folha no celular), sobre a raia dela. */
+export const rotaDaAcao = (raia, id) => `${rotaDaMesa(raia)}/acao/${id}`;
+
 /** O que o endereço abre na Mesa, ou null se ele não é da Mesa. Caixa desconhecida abre só a raia. */
 export function mesaDoEndereco(hash) {
   const h = String(hash ?? '');
@@ -248,6 +252,7 @@ export function mesaDoEndereco(hash) {
     return null;
   }
   if (caixa === 'ficha' && /^\d+$/.test(pr ?? '')) return { raia, caixa: null, pr: Number(pr) };
+  if (caixa === 'acao' && raia && ID_DA_ACAO.test(pr ?? '') && h.split('/').length === 5) return { raia, caixa: null, pr: null, acao: pr };
   return { raia, caixa: CAIXAS.some((c) => c.id === caixa) ? caixa : null, pr: null };
 }
 
@@ -550,7 +555,7 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   if (nova) {
     const selo = seloDaAcao(nova);
     const onde = nova.maquina ? ` · ${nomeDa(maquinas, nova.maquina)}` : '';
-    return { status: `${nova.titulo}${onde}`, statusTipo: 'acao', selo, botoes: [abrirSessao(nova)].filter(Boolean) };
+    return { status: `${nova.titulo}${onde}`, statusTipo: 'acao', selo: { ...selo, href: hrefDoSelo(raia.id, nova) }, botoes: [abrirSessao(nova)].filter(Boolean) };
   }
   const a = acaoDe(raia, l);
   if (a) return daAcao(a, maquinas, agir);
@@ -865,7 +870,10 @@ export function resumoNoCelular(raias, agora) {
 
 /** A ordem do Andamento: Divergência, aguardando (com a registrada), executando, confirmando; a mais antiga primeiro. */
 const ORDEM_DO_ESTADO = { divergencia: 0, registrada: 1, aguardando: 1, executando: 2, confirmando: 3 };
-const ROTULO_DO_ESTADO = { divergencia: 'Divergência', registrada: 'Registrada', aguardando: 'Aguardando', executando: 'Executando', confirmando: 'Confirmando' };
+const ROTULO_DO_ESTADO = {
+  divergencia: 'Divergência', registrada: 'Registrada', aguardando: 'Aguardando', executando: 'Executando', confirmando: 'Confirmando',
+  validada: 'Validada', cancelada: 'Cancelada', resolvida: 'Resolvida',
+};
 const ordemDoAndamento = (acoes) => [...acoes].sort((a, b) => (ORDEM_DO_ESTADO[a.estado] ?? 9) - (ORDEM_DO_ESTADO[b.estado] ?? 9) || a.pedidaEm - b.pedidaEm);
 const NOME_DO_MODELO = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
 const QUEM_PEDIU = { mac: 'Mac', celular: 'celular' };
@@ -884,8 +892,10 @@ export function seloDaAcao(a) {
 /** O selo no pé da caixa: a Ação mais urgente dela, com quantas mais há, e o link para a gaveta. */
 function seloDaCaixa(acoes, raiaId, caixaId) {
   const selo = seloDaAcao(acoes[0]);
-  return { ...selo, t: acoes.length > 1 ? `${selo.t} · mais ${acoes.length - 1}` : selo.t, href: rotaDaMesa(raiaId, caixaId) };
+  return { ...selo, t: acoes.length > 1 ? `${selo.t} · mais ${acoes.length - 1}` : selo.t, href: acoes[0].estado === 'divergencia' ? rotaDaAcao(raiaId, acoes[0].id) : rotaDaMesa(raiaId, caixaId) };
 }
+/** O selo da Divergência leva à Ação (o ⚠ e o link, spec 3.9); o das outras não é link. */
+const hrefDoSelo = (raiaId, a) => (a.estado === 'divergencia' ? rotaDaAcao(raiaId, a.id) : null);
 
 const ha = (ms, agora) => (agora - ms < 60_000 ? `há ${Math.max(1, Math.round((agora - ms) / 1000))} s` : quandoFoi(ms, agora));
 const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -920,7 +930,7 @@ export function andamento(raias, maquinas, agora) {
     return {
       id: a.id, selo: { ...seloDaAcao(a), t: ROTULO_DO_ESTADO[a.estado] ?? a.estado }, titulo: a.titulo, changes: changesDa(a), frase: fraseDa(a, maquinas),
       quem: a.quem === 'auto' ? `automática, pedida às ${hora(a.pedidaEm)}` : `você · ${QUEM_PEDIU[a.quem] ?? a.quem} · ${hora(a.pedidaEm)}`,
-      tempo: ha(a.pedidaEm, agora), href: rotaDaMesa(raia.id, a.caixa),
+      tempo: ha(a.pedidaEm, agora), href: hrefDoSelo(raia.id, a) ?? rotaDaMesa(raia.id, a.caixa),
     };
   });
 }
@@ -928,3 +938,55 @@ export function andamento(raias, maquinas, agora) {
 /** No celular, as 3 primeiras linhas do Andamento e quantas ficaram ("mais N Ações"). */
 export const LINHAS_DO_ANDAMENTO_NO_CELULAR = 3;
 export const resumoDoAndamento = (n) => contar(n, 'Ação', 'Ações');
+
+/** A pílula ⚠ N do topo, ao lado de "sua vez": as Ações em Divergência de todas as raias, levando à mais antiga. */
+export function pilulaDaDivergencia(raias) {
+  const todas = raias.flatMap((r) => (r.andamento ?? []).filter((a) => a.estado === 'divergencia').map((a) => ({ a, raia: r.id })));
+  if (!todas.length) return null;
+  const { a, raia } = todas.reduce((x, y) => (y.a.pedidaEm < x.a.pedidaEm ? y : x));
+  return { n: todas.length, texto: `⚠ ${todas.length}`, rotulo: `${resumoDoAndamento(todas.length)} em Divergência`, href: rotaDaAcao(raia, a.id) };
+}
+
+/** "hoje, 14:02", ou a data quando não foi hoje. */
+function quandoFoiPedida(ms, agora) {
+  const dia = (x) => new Date(x).toDateString();
+  return dia(ms) === dia(agora) ? `hoje, ${hora(ms)}` : `${new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${hora(ms)}`;
+}
+
+/** A linha da Change na leitura do clique, numa frase: "#1016 título · @autor, em Revisar". */
+function contextoDa(a) {
+  const c = a.contexto;
+  if (!c) return null;
+  const caixa = CAIXAS.find((x) => x.id === a.caixa)?.nome;
+  return `#${numero(c)}${c.titulo ? ` ${c.titulo}` : ''}${c.autor ? ` · @${c.autor}` : ''}${caixa ? `, em ${caixa}` : ''}`;
+}
+
+/**
+ * A Ação aberta (Web-Mesa-Acao, Cel-Mesa-Acao), da resposta de GET /api/mesa/acao/<id>: o selo e a frase do estado, o
+ * esperado ao lado do que o Dev-flow mostra, quem, quando, como, por quê e o contexto, o histórico e as saídas (só da
+ * Divergência). Os links ligam a Ação à que ela refez e à que a refez.
+ */
+export function acaoAberta(a, maquinas, agora) {
+  const final = ['validada', 'cancelada', 'resolvida'].includes(a.estado);
+  const onde = [a.maquina && noNa(maquinas, a.maquina), NOME_DO_MODELO[a.modelo]].filter(Boolean).join(' · ');
+  return {
+    titulo: a.titulo,
+    selo: { ...seloDaAcao(a), ...(final && { t: ROTULO_DO_ESTADO[a.estado] }) },
+    frase: a.motivo ?? (final ? null : fraseDa(a, maquinas)),
+    esperado: a.esperado ?? a.efeito,
+    mostra: a.mostra,
+    lido: a.lidaEm ? `lido às ${hora(a.lidaEm)} · ${ha(a.lidaEm, agora)}` : null,
+    ficha: [
+      { rotulo: 'Quem', texto: a.quem === 'auto' ? 'automática' : `você, pelo ${QUEM_PEDIU[a.quem] ?? a.quem}` },
+      { rotulo: 'Quando', texto: quandoFoiPedida(a.pedidaEm, agora) },
+      { rotulo: 'Como', texto: onde, comando: a.comando ?? null, sessao: a.sessionId ? `#sessao=${a.sessionId}` : null },
+      a.porQue && { rotulo: 'Por quê', texto: a.porQue },
+      contextoDa(a) && { rotulo: 'Contexto', texto: contextoDa(a) },
+    ].filter(Boolean),
+    historico: (a.historico ?? []).map((h) => ({ hora: hora(h.em), estado: h.para, rotulo: ROTULO_DO_ESTADO[h.para] ?? h.para, porQue: h.porQue })),
+    saidas: a.estado === 'divergencia',
+    nota: a.nota ?? null,
+    refeitaDe: a.refeitaDe && a.raia ? rotaDaAcao(a.raia, a.refeitaDe) : null,
+    refeitaPor: a.refeitaPor && a.raia ? rotaDaAcao(a.raia, a.refeitaPor) : null,
+  };
+}
