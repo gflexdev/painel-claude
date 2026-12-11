@@ -86,8 +86,10 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     conversa: async () => [{ tipo: 'voce', texto: 'oi' }, { tipo: 'claude', texto: 'Review aprovado com 1 achado.' }],
     enviar: async (id, texto) => { enviadas.push([id, texto]); return 'delivered'; },
     religar: async (id) => {
+      if (!banco.sessao(id) || banco.sessao(id).encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
       if (motor.semResposta?.has(id)) throw new Error('o claude não abriu: ssh: connect timed out');
       religadas.push(id);
+      if (store.sessoes[id]) store.sessoes[id].desligada = false;
     },
   };
   const prompts = async () => ({
@@ -681,4 +683,36 @@ test('a máquina que não responde: aguardando com o motivo; volta religada; 15 
   await app.acoes.tentarEspera();
   assert.deepEqual([app.banco.lerAcao(b.id).estado, app.banco.lerAcao(b.id).motivo], ['divergencia', 'a máquina da Ação sumiu']);
   assert.equal(app.abertas.length, abertas, 'abrir nunca é chamado: a Ação não reabre em outra máquina');
+});
+
+test('a máquina cai com o servidor no ar: a sessão Desligada da Ação é religada no tique; sem resposta, aguardando', async () => {
+  const app = montar();
+  const [a] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] })).acoes;
+  const [s] = app.banco.sessoesDaAcao(a.id);
+  await app.acoes.tique();
+  assert.deepEqual(app.religadas, [], 'a viva não é religada');
+  app.store.sessoes[s.id].desligada = true;
+  app.motor.semResposta = new Set([s.id]);
+  await app.acoes.tique();
+  assert.deepEqual([app.banco.lerAcao(a.id).estado, app.banco.lerAcao(a.id).motivo], ['aguardando', 'a máquina mac não responde']);
+  app.motor.semResposta.clear();
+  await app.acoes.tique();
+  assert.deepEqual([app.banco.lerAcao(a.id).estado, app.religadas], ['executando', [s.id]]);
+});
+
+test('religar sem a sessão: a executando passa a confirmando; a que esperava a máquina vira Divergência pela sessão, não pela máquina', async () => {
+  const app = montar();
+  const [a, b] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018] })).acoes;
+  const [sa, sb] = [a, b].map((x) => app.banco.sessoesDaAcao(x.id)[0].id);
+  app.motor.semResposta = new Set([sb]);
+  await app.acoes.recuperar();
+  assert.equal(app.banco.lerAcao(b.id).estado, 'aguardando');
+  app.banco.encerrarSessao(sb, 2_000);
+  await app.acoes.tentarEspera();
+  assert.deepEqual([app.banco.lerAcao(b.id).estado, app.banco.lerAcao(b.id).motivo], ['divergencia', 'a sessão foi encerrada enquanto a máquina não respondia']);
+  // A executando cuja sessão some entre a leitura e o religar: confirmando, como a sem sessão.
+  app.store.sessoes[sa].desligada = true;
+  app.motor.religar = async () => { throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' }); };
+  await app.acoes.tique();
+  assert.equal(app.banco.lerAcao(a.id).estado, 'confirmando');
 });

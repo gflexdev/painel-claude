@@ -394,6 +394,13 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   apareceram enquanto ele estava fora). O descarte do registro segue com 409. Com a leitura guardada, a Fila fora não
   troca mais o mapa pela linha "Dev-flow fora do ar": a Sincronia diz desatualizada. No jp falso,
   `JP_FALSO_FORA=<arquivo>` liga o Dev-flow fora só enquanto o arquivo existir.
+- **Quedas e recuperação** (#122): ao subir, depois do `motor.semear()`, o `recuperar()` de `src/mesa-acoes.js`
+  religa (`motor.religar`, o resume sem mandar nada) a Ação executando com a sessão aberta no banco; a sem sessão (ou
+  o script que a queda cortou) passa a confirmando, e a conferência decide; a aguardando volta para a fila; a
+  confirmando segue com o prazo. Com o servidor no ar, o tique religa a sessão Desligada de uma Ação executando. Se a
+  máquina não responde, a Ação fica aguardando ("a máquina X não responde"), tenta religar a cada minuto e, 15 min
+  assim (`SUMIDA_MS`), vira Divergência (fato `maquinaSumiu`). A sessão encerrada nesse meio-tempo, ou recusada pela
+  garantia do plano, vira Divergência com esse motivo. Nunca abre sessão em outra máquina.
 - **Rotas da Ação**: `GET /api/mesa/acao/<id>` (o esperado, o que o Dev-flow mostra, quem, como, o contexto, o
   histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com
   `refeita_de`, que volta na resposta mesmo se não abrir) e `POST /api/mesa/acao/<id>/resolver {nota}` (só da

@@ -575,19 +575,28 @@ export function createMesaAcoes(deps) {
   }
 
   /**
-   * Religa a sessão da Ação na máquina dela (spec 3.6). Sem resposta, a Ação fica aguardando com o motivo e, 15 min
-   * assim, vira Divergência. Nunca abre outra sessão: a Ação não reabre em outra máquina.
+   * Religa a sessão da Ação na máquina dela (spec 3.6). Sem resposta, a Ação fica aguardando com o motivo e, passado o
+   * SUMIDA_MS assim, vira Divergência. Nunca abre outra sessão: a Ação não reabre em outra máquina.
    */
   async function religar(a) {
     try {
       await motor.religar(sessaoDaAcao(a.id)?.id);
     } catch (error) {
-      aplicarNaAcao(a.id, { tipo: 'maquinaNaoResponde' });
-      if (agora() - banco.historicoDaAcao(a.id).at(-1).em >= SUMIDA_MS) aplicarNaAcao(a.id, { tipo: 'maquinaSumiu' });
       log(`mesa: a sessão da ação ${a.tipo} ${a.id.slice(0, 8)} não religou: ${error.message}`);
+      // A sessão acabou (encerrada por você, ou recusada pela garantia do plano): não é a máquina.
+      const semSessao = error.code === 'nao-encontrada' || error.code === 'encerrada';
+      if (semSessao && a.estado === 'executando') aplicarNaAcao(a.id, { tipo: 'sessaoFim', porQue: 'a sessão da Ação foi encerrada: a conferência decide' });
+      else if (semSessao) aplicarNaAcao(a.id, { tipo: 'falhou', texto: 'a sessão foi encerrada enquanto a máquina não respondia' });
+      else if (error.code === 'fora-do-plano') aplicarNaAcao(a.id, { tipo: 'falhou', texto: error.message });
+      else {
+        aplicarNaAcao(a.id, { tipo: 'maquinaNaoResponde' });
+        const desde = banco.historicoDaAcao(a.id).findLast((e) => e.para === 'aguardando').em;
+        aplicarNaAcao(a.id, { tipo: 'maquinaSumiu', desde });
+      }
       return;
     }
-    aplicarNaAcao(a.id, { tipo: 'comecou', maquina: a.maquina, porQue: `a sessão foi religada na máquina ${a.maquina}` });
+    if (a.estado === 'aguardando') aplicarNaAcao(a.id, { tipo: 'comecou', maquina: a.maquina, porQue: `a sessão foi religada na máquina ${a.maquina}` });
+    else log(`mesa: a sessão da ação ${a.tipo} ${a.id.slice(0, 8)} foi religada na máquina ${a.maquina}`);
   }
 
   /**
@@ -687,7 +696,7 @@ export function createMesaAcoes(deps) {
      */
     recuperar: () => emFila(async () => {
       for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'executando')) {
-        const script = CATALOGO[a.tipo]?.executa === 'script';
+        const script = CATALOGO[a.tipo].executa === 'script';
         const sessao = script ? null : sessaoDaAcao(a.id);
         if (sessao && !sessao.encerradaEm) await religar(a);
         else aplicarNaAcao(a.id, { tipo: 'sessaoFim', porQue: `o servidor reiniciou ${script ? 'no meio do script' : 'sem a sessão viva'}: a conferência decide` });
@@ -723,6 +732,11 @@ export function createMesaAcoes(deps) {
     /** A cada minuto: a espera, o registro das que trabalham (cada minuto) e das paradas (cada 5), e as largadas. */
     async tique() {
       await tentarEspera();
+      // A máquina que caiu com o servidor no ar deixa a sessão da Ação Desligada: religa, ou a Ação espera a máquina.
+      for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'executando')) {
+        const sessao = sessaoDaAcao(a.id);
+        if (sessao && !sessao.encerradaEm && store.get(sessao.id)?.desligada) await emFila(() => religar(a));
+      }
       // A Train e a release da Mesa paradas: o `run` vivo na máquina diz que andam em segundo plano, não que esperam você.
       for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'executando' && (x.tipo === 'train' || x.tipo === 'release'))) {
         const sessao = sessaoDaAcao(a.id);

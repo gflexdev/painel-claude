@@ -120,7 +120,9 @@ const REGRAS = {
     const motivo = 'a sessão acabou sem rascunho do review';
     return { estado: 'divergencia', motivo, porQue: motivo };
   }],
-  maquinaSumiu: [['aguardando'], () => ({ estado: 'divergencia', motivo: 'a máquina da Ação sumiu', porQue: 'a máquina da Ação sumiu há 15 min' })],
+  // `desde`: quando ela passou a esperar a máquina. Antes dos 15 min, nada muda.
+  maquinaSumiu: [['aguardando'], (a, f, agora) => (a.motivo !== semResposta(a) || agora - f.desde < SUMIDA_MS ? { estado: a.estado, motivo: a.motivo }
+    : { estado: 'divergencia', motivo: 'a máquina da Ação sumiu', porQue: `a máquina da Ação sumiu há ${SUMIDA_MS / MIN} min` })],
   sessaoFim: [['executando'], (a, f) => ({ estado: 'confirmando', motivo: null, porQue: f.porQue ?? 'a sessão terminou o passo' })],
   saiu: [['executando'], (a, f) => (f.codigo === 0
     ? { estado: 'confirmando', motivo: null, porQue: f.porQue ?? 'o script saiu com 0' }

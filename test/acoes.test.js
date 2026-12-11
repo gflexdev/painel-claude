@@ -46,7 +46,11 @@ test('registrada e aguardando vão a executando quando a sessão abre, com a má
 
 test('aguardando: cancelar dá cancelada; a máquina sumida dá divergência', () => {
   assert.equal(para(acao('aguardando'), { tipo: 'cancelou' }), 'cancelada');
-  assert.equal(para(acao('aguardando'), { tipo: 'maquinaSumiu' }), 'divergencia');
+  // A máquina sumida: só a Ação que espera a máquina dela, e só depois de 15 min esperando.
+  const semMaquina = { ...acao('aguardando'), maquina: 'vps-dev', motivo: 'a máquina vps-dev não responde' };
+  assert.equal(para(semMaquina, { tipo: 'maquinaSumiu', desde: AGORA - 15 * 60_000 + 1 }), null);
+  assert.equal(para(semMaquina, { tipo: 'maquinaSumiu', desde: AGORA - 15 * 60_000 }), 'divergencia');
+  assert.equal(para(acao('aguardando'), { tipo: 'maquinaSumiu', desde: 0 }), null);
   assert.equal(para(acao('executando'), { tipo: 'cancelou' }), null);
 });
 
