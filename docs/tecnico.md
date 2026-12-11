@@ -331,6 +331,10 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
 - **Tabela** `mesa_acao (id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em,
   demanda_id, terminada_em, resumo)` (migração 7). `estado`: esperando, rodando, terminada ou cancelada; `vista` diz
   que a chave do registro local já foi vista. Tempos em ms.
+- **Sessão com dono** (migração 9, Mesa com Ações): a `sessao` é reconstruída com `demanda_id` aceitando nulo e
+  `acao_id` novo, com `CHECK` que exige exatamente um dos dois; `motor.abrir({ dono })` grava um ou outro. A sessão
+  da Ação não tem Demanda, estado nem entrega (o `entregar` recusa). As migrações rodam com as chaves estrangeiras
+  desligadas e conferem `foreign_key_check` antes de cada COMMIT.
 - **Espera por vaga** (`src/mesa-acoes.js`): o pedido que não acha máquina livre fica `esperando`, na ordem em que foi
   pedido; a fila anda quando uma sessão termina e no tique de 60 s. Uma ação com máquina dada (o login) não espera
   atrás da fila. Falhar ao abrir cancela a ação e guarda o erro no `resumo`.

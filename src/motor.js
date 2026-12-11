@@ -450,7 +450,7 @@ export function createMotor(deps) {
   }
 
   /**
-   * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta }`) no modo pedido, na máquina pedida, e
+   * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta, projeto }`) no modo pedido, na máquina pedida, e
    * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). Devolve o id; lança com o motivo.
    */
   async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre' }) {
@@ -623,7 +623,7 @@ export function createMotor(deps) {
       if (!itens) throw new Error('a sessão não respondeu a tempo');
       return { itens };
     },
-    /** Título da Demanda da sessão (aberta ou semeada por este processo); undefined se não for do motor. */
+    /** Título do dono da sessão (aberta ou semeada por este processo); undefined se não for do motor. */
     titulo: (id) => titulos.get(id),
     /**
      * Ao subir o servidor: as sessões abertas no banco voltam ao painel como Desligadas, e as que o banco já encerrou
@@ -632,6 +632,7 @@ export function createMotor(deps) {
     semear() {
       store.all().filter((sessao) => sessao.motor && banco.sessao(sessao.id)?.encerradaEm).forEach((sessao) => store.end(sessao.id));
       banco.sessoesAbertas().forEach((sessao) => {
+        // shortcut: a sessão da Ação volta sem título (fica o nome do store); o #117 lê o título da tabela acao.
         const demanda = banco.demanda(sessao.demandaId);
         if (demanda) titulos.set(sessao.id, demanda.titulo);
         if (!store.get(sessao.id)) emitir(sessao.id, { hook_event_name: 'SessionStart' });
