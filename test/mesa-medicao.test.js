@@ -92,6 +92,16 @@ test('uma medição: a Fila no Mac, Sessões de passo e rascunhos em cada máqui
   assert.deepEqual(mesa.resumo(), { versao: mudou(), suaVez: 2 }, 'o carimbo do snapshot (um rascunho pronto em cada raia)');
 });
 
+test('a ação que fechou o passo tira já o passo e o rascunho dela, só os da sua máquina', async (t) => {
+  const { mesa } = montar(t);
+  mesa.pedir('BETA');
+  await mesa.ocioso();
+  mesa.esquecer('BETA', { chave: 'review-1015', maquina: 'vps-dev', pr: 1015 });
+  const beta = mesa.estado('BETA');
+  assert.deepEqual(beta.passos.map((p) => p.id), ['p2']);
+  assert.deepEqual(beta.rascunhos.map((r) => [r.pr, r.maquina]), [[1015, 'mac']], 'o rascunho do Mac fica');
+});
+
 test('o mesmo repositório pedido de novo durante a medição não roda duas vezes', async (t) => {
   let solta;
   const segura = new Promise((r) => { solta = r; });

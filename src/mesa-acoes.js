@@ -56,7 +56,7 @@ export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) 
   const titulo = {
     review: `Review #${pr} · ${raia}`,
     publicar_review: `Publicar review #${pr} · ${raia}`,
-    release: `Publicar #${pr} em ${AMBIENTE[caixa] === 'prod' ? 'PROD' : 'HML'} · ${raia}`,
+    release: `Publicar #${pr} em ${NOME_DO_AMBIENTE[caixa]} · ${raia}`,
     train: `Train ${NOME_DO_AMBIENTE[amb]} · ${raia} (${n})`,
     pipeline: `Pipeline #${pr} · ${raia}`,
     conferir: `Conferir a Espera #${pr} · ${raia}`,
@@ -339,6 +339,7 @@ export function createMesaAcoes(deps) {
         medicao.pedir(raia.id, 'passos');
       }
       if (fim === 'fim') {
+        if (atual.chave) medicao.esquecer(raia.id, atual);
         await terminar(atual, sessao?.id);
         if (avisa && sessao) avisar(avisoOf(AVISO.DONE, sessao));
       } else if (avisa && sessao) avisar(avisoOf(AVISO.WAITING, sessao));

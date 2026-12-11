@@ -22,12 +22,17 @@ export function confirmar(dialog, { titulo, texto, manter, botao, corpo = null, 
   go.addEventListener('click', async () => {
     go.disabled = true;
     cancel.disabled = true;
+    // O pedido pode levar segundos (a decisão espera chegar à sessão): o botão diz que está indo.
+    go.textContent = 'Enviando…';
+    go.setAttribute('aria-busy', 'true');
     status.textContent = '';
     try {
       await agir();
       dialog.close();
     } catch (error) {
       status.textContent = `Não deu: ${error.message}`;
+      go.textContent = botao;
+      go.removeAttribute('aria-busy');
       go.disabled = false;
       cancel.disabled = false;
     }
