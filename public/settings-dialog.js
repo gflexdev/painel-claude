@@ -5,6 +5,7 @@ import { el } from './format.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { CHAVES, janelaDosAjustes } from './ajustes.js';
 import { createAjustesEscolha } from './ajustes-escolha.js';
+import { createAjustesWoodpecker } from './ajustes-woodpecker.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,6 +18,7 @@ export function createSettingsDialog({ api }) {
   const readonly = $('settings-readonly');
   const feedback = $('settings-feedback');
   const escolha = createAjustesEscolha({ api });
+  const woodpecker = createAjustesWoodpecker({ api });
   let features = {};
   let noMac;
   let busy = false;
@@ -91,6 +93,7 @@ export function createSettingsDialog({ api }) {
     render();
     if (!dialog.open) dialog.showModal();
     escolha.carregar();
+    woodpecker.carregar();
     try {
       await ler();
     } catch (error) {

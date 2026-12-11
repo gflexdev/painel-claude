@@ -706,3 +706,25 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 }
 .mesa-acao-estado { display: flex; align-items: flex-start; gap: var(--cb-esp-2); }
 .mesa-acao-estado .mesa-acao-selo { flex: none; }
+
+/* O Pipeline do Woodpecker na Ação aberta e na Ficha (Web-Mesa-Acao, Cel-Mesa-Acao): os passos com o tempo à direita,
+   o link para o Woodpecker na cabeça e o fim do log do passo que falhou, rolando por dentro. */
+.mesa-pipeline-cabeca { display: flex; align-items: center; gap: var(--cb-esp-2-5); }
+.mesa-pipeline-cabeca .mesa-acao-rotulo { flex: 1; }
+.mesa-pipeline-link { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--cb-letra); color: var(--cb-link); text-decoration: none; }
+@media (hover: hover) { .mesa-pipeline-link:hover { text-decoration: underline; } }
+.mesa-pipeline-passos { gap: var(--cb-esp-1-5); font-size: var(--cb-letra); }
+.mesa-pipeline-passos li { align-items: center; }
+.mesa-pipeline-passos .mesa-wf-marca { flex: none; width: 1em; text-align: center; }
+.mesa-pipeline-passos b { flex: 1; min-width: 0; font: 400 var(--cb-letra) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta); overflow-wrap: anywhere; }
+.mesa-pipeline-passos [data-estado='nao_rodou'] .mesa-wf-marca { color: var(--cb-tinta-apagada); }
+.mesa-pipeline-tempo { flex: none; width: 56px; text-align: right; color: var(--cb-tinta-apagada); }
+.mesa-pipeline-tempo:empty { display: none; }
+.mesa-pipeline-log {
+  margin: 0; max-height: 16em; overflow: auto; padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 60%, transparent); color: var(--cb-tinta-suave);
+  font: 400 var(--cb-letra-p) / 1.5 var(--cb-fonte-codigo); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.mesa-pipeline-log:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.ficha-pipeline-item { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+@media (max-width: 720px) { .mesa-pipeline-link { min-height: 44px; } }

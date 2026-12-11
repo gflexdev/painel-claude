@@ -95,6 +95,28 @@ function workflowsDe(p) {
     estado: ESTADO_DO_WORKFLOW[e.conclusao] ?? (e.status === 'completed' ? 'ok' : 'rodando'),
   }));
 }
+const ESTADO_DO_PASSO = { verde: 'ok', falhou: 'falhou', rodando: 'rodando', nao_rodou: 'nao_rodou' };
+const segundosEmTexto = (s) => (s == null ? '' : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`);
+/**
+ * O Pipeline da Ação aberta e da Ficha (GET /api/mesa/pipeline/<raia>/<pr>), de um PR (ou de todos, se ele não tiver).
+ * Sem token, o status e o link de cada workflow; com token, os passos (com o workflow no nome quando há mais de um) e
+ * o fim do log do passo que falhou. O erro do Woodpecker (token vencido, fora do ar) fica, com o status no lugar.
+ */
+export function pipelineDaVista(dados, pr = null) {
+  const todos = dados?.prs ?? [];
+  const doPr = todos.filter((p) => p.pr === pr);
+  return (doPr.length ? doPr : todos).map((p) => {
+    const ws = p.detalhe?.workflows;
+    const passos = ws?.length
+      ? ws.flatMap((w) => w.passos.map((s) => ({ nome: ws.length > 1 ? `${w.nome} · ${s.nome}` : s.nome, estado: ESTADO_DO_PASSO[s.situacao] ?? 'nao_rodou', tempo: segundosEmTexto(s.duracao) })))
+      : workflowsDe({ pipeline: p }).map((w) => ({ nome: w.nome, estado: w.estado, tempo: '' }));
+    const log = p.detalhe?.log;
+    return {
+      pr: p.pr, link: p.execucoes.find((e) => e.url)?.url ?? null, erro: p.detalhe?.erro ?? null, passos,
+      log: log?.linhas?.length ? { passo: log.passo, texto: log.linhas.join('\n') } : null,
+    };
+  });
+}
 const falhou = (p) => workflowsDe(p).some((w) => w.estado === 'falhou');
 const nomesQueFalharam = (p) => workflowsDe(p).filter((w) => w.estado === 'falhou').map((w) => w.nome).join(', ');
 function textoDoCurso(p, ambiente) {

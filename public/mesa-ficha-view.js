@@ -5,6 +5,8 @@
 import { el } from './format.js';
 import { erroDaFicha, fichaDaChange, voltaDaFicha } from './mesa-ficha.js';
 import { FECHAR, icone } from './icone.js';
+import { pipelineDaVista } from './mesa.js';
+import { pipelineNos } from './mesa-pipeline-view.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -356,6 +358,21 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     mostrar([topo(f.github), cabeca(f), situacao(f), trilha(f), colunas, el('span', 'ficha-rodape', f.rodape)]);
   }
 
+  /** O Pipeline de cada PR da Change (GET /api/mesa/pipeline), depois da ficha: entra no fim da coluna da direita. */
+  async function lerPipeline(meu, raia, pr) {
+    try {
+      const itens = pipelineDaVista(await api.get(`/api/mesa/pipeline/${encodeURIComponent(raia)}/${pr}`));
+      if (meu !== pedido || !itens.length) return;
+      const no = cartao('Pipeline', 'Pipeline · Woodpecker', 'ficha-pipeline');
+      for (const item of itens) {
+        const parte = el('div', 'ficha-pipeline-item');
+        parte.append(...pipelineNos(item, { comPr: true }));
+        no.append(parte);
+      }
+      folha.querySelector('.ficha-colunas > .ficha-coluna:last-child')?.append(no);
+    } catch { /* sem o cartão: a ficha fica */ }
+  }
+
   async function carregar() {
     const meu = ++pedido;
     const { raia, pr } = alvo;
@@ -367,6 +384,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
       const mesa = leitura(raia);
       volta = voltaDaFicha(raia, pr, mesa);
       pintarFicha(fichaDaChange(dados, { raia, pr, agora: agora(), mesa, ...daMesa() }));
+      lerPipeline(meu, raia, pr);
     } catch (error) {
       if (meu === pedido) pintarAviso(erroDaFicha(error, pr), true);
     }

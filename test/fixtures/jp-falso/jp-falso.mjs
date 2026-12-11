@@ -8,6 +8,8 @@
 //   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
 //   JP_FALSO_SEM_LOGIN=<arquivo>  enquanto o arquivo existir, o `whoami` recusa: o login da máquina venceu
 //   JP_FALSO_RECUSA=1 (ou <arquivo>)  o `validated` e o `rejected` são recusados (saída 1), como com o Pipeline em curso
+//   JP_FALSO_CI=<origem>  as execuções da Ficha apontam para esta origem no lugar de https://ci.example.com (o
+//                         Woodpecker falso de test/fixtures/woodpecker-falso.mjs)
 // O que muda com o uso (PR 9) fica no clone, em <clone>/.jp-falso/: o registro local das Sessões de passo
 // (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga), o que foi descartado, os eventos
 // de cada PR (eventos.json, o `events <pr>`).
@@ -209,7 +211,7 @@ export function rodar(qual, args) {
   const pr = /^--json --pr (\d+)$/.exec(comando)?.[1];
   if (qual === 'flow' && pr) {
     const ficha = join(DADOS, 'fichas', `${repo}-${pr}.json`);
-    if (existsSync(ficha)) return process.stdout.write(readFileSync(ficha, 'utf8'));
+    if (existsSync(ficha)) return process.stdout.write(readFileSync(ficha, 'utf8').replaceAll('https://ci.example.com', process.env.JP_FALSO_CI || 'https://ci.example.com'));
     return sair(1, `🛑 the Dev-flow has no Change with PR #${pr} in ${DONO}/${repo}`);
   }
   return sair(2, `jp falso: chamada desconhecida: ${qual} ${comando}`);

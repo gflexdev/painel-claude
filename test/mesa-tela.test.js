@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, acaoAberta, andamento, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
+  CAIXAS, acaoAberta, andamento, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -729,4 +729,34 @@ test('Validação (#124, Web-Mesa-Acao-Estados): Reprovar e Validar na linha; Re
   const [comAcao] = gaveta(pedida, 'validacao', MAQUINAS, AGORA, AGIR).linhas;
   assert.equal(comAcao.selo.t, 'reprovada', 'o selo no lugar dos botões');
   assert.deepEqual(comAcao.botoes.filter((b) => b.acao === 'validar' || b.acao === 'reprovar'), []);
+});
+
+test('pipelineDaVista: sem token, status e link de cada workflow; com token, os passos e o log', () => {
+  const execucoes = [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url: 'https://ci.x/repos/5/pipeline/17/1' }];
+  const sem = pipelineDaVista({ configurado: false, prs: [{ pr: 1070, execucoes, detalhe: null }] });
+  assert.deepEqual(sem, [{ pr: 1070, link: 'https://ci.x/repos/5/pipeline/17/1', erro: null, log: null, passos: [{ nome: 'staging-web', estado: 'falhou', tempo: '' }] }]);
+  const detalhe = {
+    workflows: [{ nome: 'staging-web', situacao: 'falhou', passos: [
+      { id: 1, nome: 'clone', situacao: 'verde', duracao: 8 }, { id: 2, nome: 'build', situacao: 'verde', duracao: 180 },
+      { id: 3, nome: 'push-image', situacao: 'falhou', duracao: 12 }, { id: 4, nome: 'deploy', situacao: 'nao_rodou', duracao: null },
+    ] }],
+    log: { passo: 'push-image', linhas: ['denied', 'exit 1'] },
+  };
+  const com = pipelineDaVista({ configurado: true, prs: [{ pr: 1070, execucoes, detalhe }, { pr: 1071, execucoes, detalhe }] }, 1071);
+  assert.equal(com.length, 1);
+  assert.deepEqual(com[0].passos, [
+    { nome: 'clone', estado: 'ok', tempo: '8 s' }, { nome: 'build', estado: 'ok', tempo: '3 min' },
+    { nome: 'push-image', estado: 'falhou', tempo: '12 s' }, { nome: 'deploy', estado: 'nao_rodou', tempo: '' },
+  ]);
+  assert.deepEqual(com[0].log, { passo: 'push-image', texto: 'denied\nexit 1' });
+  // Dois workflows: o nome do passo leva o do workflow.
+  const dois = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { workflows: [detalhe.workflows[0], { nome: 'prod', situacao: 'verde', passos: [{ nome: 'clone', situacao: 'verde', duracao: 1 }] }], log: null } }] });
+  assert.equal(dois[0].passos.at(-1).nome, 'prod · clone');
+  // O erro do Woodpecker (token vencido) fica, com o status de cada workflow no lugar dos passos.
+  const vencido = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { erro: 'o token do Woodpecker venceu; troque nos Ajustes' } }] });
+  assert.equal(vencido[0].erro, 'o token do Woodpecker venceu; troque nos Ajustes');
+  assert.equal(vencido[0].passos[0].nome, 'staging-web');
+  // O PR que não está na lista: mostra todos.
+  assert.equal(pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: null }] }, 99).length, 1);
+  assert.deepEqual(pipelineDaVista(null), []);
 });

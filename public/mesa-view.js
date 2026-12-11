@@ -9,9 +9,10 @@ import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
   CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
-  mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
+  mapaOuEstado, ordemNova, pilulaDaVez, pipelineDaVista, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
+import { pipelineNos } from './mesa-pipeline-view.js';
 import { rotaDoProjeto } from './projetos.js';
 
 /** Os ícones das caixas (os do canvas), na ordem de CAIXAS. */
@@ -1253,10 +1254,28 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     try {
       const d = await api.get(`/api/mesa/acao/${encodeURIComponent(id)}`);
       if (minha()) Object.assign(acao, { dados: d, erro: null });
+      if (minha() && acao.pipeline === undefined) lerPipeline(d);
     } catch (error) {
       if (minha()) acao.erro = error.status === 404 ? 'Esta Ação não existe mais.' : `Não deu para ler a Ação: ${error.message}.`;
     }
     if (minha()) pintarGaveta();
+  }
+
+  /**
+   * O Pipeline da Change da Ação (GET /api/mesa/pipeline), uma vez por Ação aberta: chega depois, porque pode levar
+   * o flow.sh e o Woodpecker. A do review não tem Pipeline; sem Change, nada a ler.
+   */
+  async function lerPipeline(d) {
+    const { id } = acao;
+    const change = d.change ?? d.pr;
+    acao.pipeline = null;
+    if (!d.raia || !change || d.caixa === 'revisar') return;
+    try {
+      const p = await api.get(`/api/mesa/pipeline/${encodeURIComponent(d.raia)}/${change}`);
+      if (acao?.id !== id) return;
+      acao.pipeline = pipelineDaVista(p, d.pr);
+      pintarGaveta();
+    } catch { /* sem o bloco: o resto da Ação fica */ }
   }
 
   /** As duas saídas da Divergência: resolver (com a nota) fica nesta Ação; tentar de novo abre a Ação nova. */
@@ -1372,11 +1391,14 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       mostra.dataset.estado = v.selo.estado;
       if (v.lido && !celular.matches) mostra.append(el('span', 'mesa-acao-lido', v.lido));
       lado.append(blocoNo('Esperado', el('span', 'mesa-acao-valor', v.esperado ?? '—')), mostra);
-      // O lugar do Pipeline do Woodpecker (passos, log e Reexecutar): vem no #125, vazio até lá.
-      const pipeline = el('div', 'mesa-acao-bloco');
-      pipeline.dataset.bloco = 'pipeline';
-      pipeline.hidden = true;
-      lista.append(lado, pipeline);
+      lista.append(lado);
+      // O Pipeline do Woodpecker: com token, os passos e o log; sem token, o status e o link. Reexecutar vem no #126.
+      for (const item of acao.pipeline ?? []) {
+        const pipeline = el('div', 'mesa-acao-bloco');
+        pipeline.dataset.bloco = 'pipeline';
+        pipeline.append(...pipelineNos(item, { comPr: acao.pipeline.length > 1 }));
+        lista.append(pipeline);
+      }
       if (celular.matches) {
         const mais = el('details', 'mesa-acao-bloco mesa-acao-mais');
         // Fica como você deixou quando a Ação é relida.
