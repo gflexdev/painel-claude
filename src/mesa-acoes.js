@@ -589,6 +589,8 @@ export function createMesaAcoes(deps) {
       else if (semSessao) aplicarNaAcao(a.id, { tipo: 'falhou', texto: 'a sessão foi encerrada enquanto a máquina não respondia' });
       else if (error.code === 'fora-do-plano') aplicarNaAcao(a.id, { tipo: 'falhou', texto: error.message });
       else {
+        // shortcut: toda outra falha conta como a máquina, mesmo o claude que abre e recusa (o transcript que sumiu);
+        // separar quando o motor der um código próprio à queda do ssh.
         aplicarNaAcao(a.id, { tipo: 'maquinaNaoResponde' });
         const desde = banco.historicoDaAcao(a.id).findLast((e) => e.para === 'aguardando').em;
         aplicarNaAcao(a.id, { tipo: 'maquinaSumiu', desde });
@@ -695,13 +697,14 @@ export function createMesaAcoes(deps) {
      * volta para a fila. A confirmando segue conferindo, com o prazo intacto.
      */
     recuperar: () => emFila(async () => {
+      // A fila antes: a executando que não religar agora vira aguardando e não deve tentar de novo na mesma subida.
+      await aguardandoAgora();
       for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'executando')) {
         const script = CATALOGO[a.tipo].executa === 'script';
         const sessao = script ? null : sessaoDaAcao(a.id);
         if (sessao && !sessao.encerradaEm) await religar(a);
         else aplicarNaAcao(a.id, { tipo: 'sessaoFim', porQue: `o servidor reiniciou ${script ? 'no meio do script' : 'sem a sessão viva'}: a conferência decide` });
       }
-      await aguardandoAgora();
     }),
     /** Do onSessionChange: o fim do turno de uma sessão da Mesa e a vaga que uma encerrada deixa. */
     aoMudarSessao(antes, depois, evento) {
