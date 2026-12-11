@@ -162,6 +162,23 @@ export function rodar(qual, args) {
     const fora = new Set(lista('rascunhos-descartados.json'));
     return json((doRepo()?.rascunhos ?? []).filter((r) => !fora.has(r.pr)));
   }
+  const ambiente = /^plan --environment (staging|production) --json$/.exec(comando)?.[1];
+  if (qual === 'train' && ambiente) {
+    const dados = doRepo();
+    if (!dados) return sair(1, `flow-train-collect: ${repo || '?'} não tem topologia do fluxo`);
+    const grupo = ambiente === 'staging' ? 'publicarHml' : 'publicarProd';
+    // Em curso: as mergeadas esperando o Pipeline (5c); em Espera: as de fora; a ordem: o resto, a mais parada primeiro.
+    const linhas = (dados.fila[grupo] ?? []).map((l) => linha(l, grupo, `${DONO}/${repo}`, agora));
+    const passo = (l) => ({ branch: l.branch, titulo: l.titulo, autor: l.autor, pr: ambiente === 'staging' ? l.hml : l.prod, hml: l.hml, prod: l.prod,
+      state: l.state, migracao_manual: false, desde: l.desde, espera: l.espera });
+    const curso = linhas.filter((l) => l.state === '5c');
+    const fila = linhas.filter((l) => l.state !== '5c' && !l.espera.em_espera).sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde));
+    return json({
+      ambiente: ambiente === 'staging' ? 'HML' : 'PROD', repo: `${DONO}/${repo}`, em_curso: curso.map(passo),
+      ordem: fila.map((l, i) => ({ ...passo(l), encosta: fila.length > 1 && i === fila.length - 1, depois_de: [] })),
+      espera: linhas.filter((l) => l.espera.em_espera).map(passo), motivo: null, arquivos_nao_lidos: [],
+    });
+  }
   const pr = /^--json --pr (\d+)$/.exec(comando)?.[1];
   if (qual === 'flow' && pr) {
     const ficha = join(DADOS, 'fichas', `${repo}-${pr}.json`);

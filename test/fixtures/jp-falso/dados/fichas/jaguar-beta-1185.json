@@ -1,0 +1,24 @@
+{
+  "state": {
+    "state": "5c",
+    "label": "HML merjado, a Publicação aguarda o Pipeline de homologação (rodando, por começar ou falho)",
+    "warnings": [
+      { "code": "pipeline_failed", "ambiente": "hml", "pr": 1188, "msg": "The Staging Pipeline failed on the merge of #1188: `staging-web` (failure)." }
+    ],
+    "trilha": { "passos": [] }
+  },
+  "obs": {
+    "events": [],
+    "prs": [
+      {
+        "number": 1188,
+        "pipeline": {
+          "sha": "d13240145bfe620fc98582601c33b4ca8ed99ab9", "lido": true, "provider": "woodpecker",
+          "execucoes": [
+            { "workflow": "staging-web", "status": "completed", "conclusao": "failure", "url": "https://ci.example.com/repos/5/pipeline/17/1", "inicio": "2026-12-08T10:25:17Z", "fim": "2026-12-08T10:31:02Z" }
+          ]
+        }
+      }
+    ]
+  }
+}

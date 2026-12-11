@@ -23,6 +23,8 @@ const CHAMADAS = Object.freeze({
   // O texto de cada rascunho, um JSON por linha: os motivos que a Mesa mostra para você decidir sem abrir a sessão.
   relatorios: () => `{ jq -c '{pr, relatorio}' "$(git rev-parse --path-format=absolute --git-common-dir)"/flow/rascunhos/*.json 2>/dev/null || true; }`,
   ficha: ({ pr }) => `FLOW_SEM_FETCH=1 bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
+  // A Train de um ambiente (ADR 0010 do jp): o que está em curso, a ordem e o que fica de fora, só lendo.
+  train: ({ ambiente }) => `node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-train-collect.mjs" plan --environment ${ambiente} --json`,
   // O registro local das Sessões de passo (o fim do passo, spec 3.10) e os descartes que rodam sem sessão (PR 9).
   registros: () => `${SESSAO} list --json`,
   descartar_rascunho: ({ pr }) => `${RASCUNHO} discard ${pr}`,
@@ -32,7 +34,7 @@ const CHAMADAS = Object.freeze({
   login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
 });
 export const TEMPOS = Object.freeze({
-  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, login: 30_000,
+  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 60_000, login: 30_000,
   registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000,
 });
 /** A chave do registro local de uma Sessão de passo (session.sh): `review-<PR>` ou `esteira-hml|prod`. */
@@ -40,6 +42,7 @@ export const CHAVE_DO_REGISTRO = /^(review-[1-9]\d{0,6}|esteira-(hml|prod))$/;
 const ID_DO_PASSO = /^[\w-]{1,80}$/;
 const PR = /^\d{1,7}$/;
 const PEDEM_PR = new Set(['ficha', 'descartar_rascunho']);
+const AMBIENTES = new Set(['staging', 'production']);
 
 /** Os campos de uma linha da Fila que a Mesa lê (spec 2). O resto da linha fica de fora da leitura guardada. */
 const CAMPOS = Object.freeze([
@@ -125,14 +128,15 @@ export function escolherPlugin(candidatos, nomes) {
  * vêm do cadastro e da medição, nunca de quem pede; mesmo assim só entram válidos e entre aspas. O número do PR, a
  * chave do registro e o id do passo entram no comando sem aspas: só passam depois de conferidos aqui.
  * @param {string} chamada uma de CHAMADAS
- * @param {{ clone?: string, plugin: string, vps?: boolean, pr?: number | string, chave?: string, id?: string }} onde o
+ * @param {{ clone?: string, plugin: string, vps?: boolean, pr?: number | string, chave?: string, id?: string, ambiente?: string }} onde o
  *   login não precisa de clone
  */
-export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr, chave, id }) {
+export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr, chave, id, ambiente }) {
   if (!Object.hasOwn(CHAMADAS, chamada)) throw new Error(`chamada desconhecida: ${chamada}`);
   if (PEDEM_PR.has(chamada) && !PR.test(String(pr))) throw new Error('número do PR inválido');
   if (chamada === 'descartar_registro' && !CHAVE_DO_REGISTRO.test(String(chave ?? ''))) throw new Error('chave inválida');
   if (chamada === 'descartar_passo' && !ID_DO_PASSO.test(String(id ?? ''))) throw new Error('id inválido');
+  if (chamada === 'train' && !AMBIENTES.has(ambiente)) throw new Error('ambiente inválido');
   const caminhos = chamada === 'login' ? [plugin] : [clone, plugin];
   if (!caminhos.every(caminhoValido)) throw new Error('caminho inválido para o plugin');
   const onde = chamada === 'login'
@@ -140,7 +144,7 @@ export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr, chave, i
     : `cd ${aspas(clone)} && export CLAUDE_PROJECT_DIR=${aspas(clone)} CLAUDE_PLUGIN_ROOT=${aspas(plugin)}`;
   if (chamada === 'login') return `${vps ? NVM : ''}${onde} && ${CHAMADAS.login()}`;
   // A saída passa por um arquivo: os scripts do jp saem por process.exit, que num pipe corta o que passa de 64 KB.
-  return `${vps ? NVM : ''}${onde} || exit $?; f=$(mktemp) || exit 1; ${CHAMADAS[chamada]({ pr, chave, id })} >"$f"; s=$?; cat "$f"; rm -f "$f"; exit $s`;
+  return `${vps ? NVM : ''}${onde} || exit $?; f=$(mktemp) || exit 1; ${CHAMADAS[chamada]({ pr, chave, id, ambiente })} >"$f"; s=$?; cat "$f"; rm -f "$f"; exit $s`;
 }
 
 /** `https://github.com/<dono>/<nome>` → `<dono>/<nome>`; outro endereço dá null. */
@@ -286,4 +290,35 @@ export function erroDoPlugin(erro) {
   if (erro?.codigo === 1) return { tipo: 'recusa', texto: ultimaLinha(erro.stderr) || 'o Dev-flow recusou' };
   if (erro?.codigo === 127) return { tipo: 'sem-node', texto: 'o node não foi encontrado' };
   return { tipo: 'falha', texto: String(erro?.message ?? 'falhou').slice(0, 200) };
+}
+
+const passoDaTrain = (b) => ({
+  prod: b?.prod ?? null, hml: b?.hml ?? null, titulo: String(b?.titulo ?? ''), autor: String(b?.autor ?? ''), state: b?.state ?? null,
+  desde: b?.desde ?? null, migracao: b?.migracao_manual === true, encosta: b?.encosta === true, espera: b?.espera?.em_espera === true,
+});
+
+/**
+ * A saída do `flow-train-collect.mjs plan --json` → o plano que a gaveta mostra: em curso (mergeadas, esperando o
+ * Pipeline ou a migração), a ordem e as de fora, em Espera. Sem `ordem` (ou sem JSON) é "formato novo".
+ */
+export function planoDaTrain(saida) {
+  let bruto = null;
+  try {
+    bruto = JSON.parse(saida);
+  } catch { /* fica null */ }
+  if (!bruto || !Array.isArray(bruto.ordem)) throw Object.assign(new Error('formato novo do plano da Train'), { tipo: 'formato' });
+  return {
+    emCurso: lista(bruto.em_curso).map(passoDaTrain), ordem: bruto.ordem.map(passoDaTrain), espera: lista(bruto.espera).map(passoDaTrain),
+    motivo: typeof bruto.motivo === 'string' ? bruto.motivo : null,
+  };
+}
+
+/** As execuções do Pipeline de um PR, como o Dev-flow leu (`obs.prs[].pipeline`), e os avisos dele na Ficha. */
+export function pipelineDaFicha(ficha, pr) {
+  const execucoes = lista(ficha?.obs?.prs?.find((p) => p.number === pr)?.pipeline?.execucoes).map((e) => ({
+    workflow: String(e.workflow ?? ''), status: e.status ?? null, conclusao: e.conclusao ?? null, url: /^https:\/\//.test(e.url ?? '') ? e.url : null,
+    inicio: e.inicio ?? null, fim: e.fim ?? null,
+  }));
+  const avisos = lista(ficha?.state?.warnings).filter((w) => String(w.code ?? '').startsWith('pipeline')).map((w) => String(w.msg ?? ''));
+  return { execucoes, avisos };
 }

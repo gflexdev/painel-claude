@@ -153,3 +153,14 @@ test('o jp falso (PR 9): o registro local no clone, os descartes e o pedido de c
   assert.equal(checkPrompt({ prod: 1170, hml: 1171 }), '/jp:flow check-wait --pr 1170');
   assert.match(batchCheckPrompt([{ prod: 1 }, { prod: 2 }]), /--pr 1, --pr 2/);
 });
+
+test('o jp falso: o plano da Train de Staging, com o Pipeline que falhou na Change em curso', async (t) => {
+  const { medicao } = montar(t);
+  const plano = await medicao.train('BETA', 'staging');
+  assert.deepEqual(plano.emCurso.map((p) => [p.prod, p.state]), [[1185, '5c']]);
+  assert.deepEqual(plano.emCurso[0].pipeline.execucoes.map((e) => [e.workflow, e.conclusao]), [['staging-web', 'failure']]);
+  assert.equal(plano.ordem.length, 12);
+  assert.equal(plano.ordem.at(-1).encosta, true);
+  assert.deepEqual(plano.espera.map((p) => p.prod).sort(), [1019, 1168, 1170, 542, 955].sort());
+  assert.deepEqual(plano.subiram, []);
+});
