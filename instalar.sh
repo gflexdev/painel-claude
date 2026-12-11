@@ -44,6 +44,15 @@ if [[ ! -d "$HOME/.claude" ]]; then
   ask "Continuar mesmo assim? [s/N]" n || exit 1
 fi
 
+# 2b. O reinício derruba as sessões do motor com processo: a pergunta ou permissão na tela chega ao Claude como
+#     negada e o turno em andamento para (scripts/em-curso.js). Sem resposta (sem terminal), não reinstala.
+EM_CURSO="$(node "$SRC/scripts/em-curso.js" || true)"
+if [[ -n "$EM_CURSO" ]]; then
+  say "Atenção: reinstalar reinicia o painel, e estas sessões do motor morrem junto (pergunta pendente vira \"negado\"):"
+  while IFS= read -r linha; do say "  • $linha"; done <<< "$EM_CURSO"
+  ask "Reinstalar mesmo assim? [s/N]" n || { say "Nada mudou. Responda ou espere essas sessões e rode de novo."; exit 1; }
+fi
+
 # 3. Copia o app para um lugar fixo (a pasta baixada pode ser apagada depois)
 if [[ "$DEST" != "$SRC" ]]; then
   mkdir -p "$DEST"
