@@ -350,6 +350,7 @@
 .mesa-caixa-pe:has(.mesa-caixa-bt) { flex-wrap: wrap; row-gap: var(--cb-esp-2); }
 .mesa-caixa-pe .mesa-caixa-bt { flex: 1 1 100%; justify-content: center; min-width: 0; }
 .mesa-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
+.mesa-botoes-fim { justify-content: flex-end; }
 .mesa-sobra .mesa-botoes, .mesa-train .mesa-botoes, .mesa-espera-titulo .mesa-bt { margin-left: auto; }
 /* "no <outra máquina>" e "publicar assim mesmo" só aparecem com o ponteiro na linha (ou o foco nele). */
 @media (hover: hover) {

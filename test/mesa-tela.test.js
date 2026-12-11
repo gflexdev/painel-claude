@@ -721,8 +721,8 @@ test('Validação (#124, Web-Mesa-Acao-Estados): Reprovar e Validar na linha; Re
   ]);
   const [reprovar, validar] = l.botoes;
   assert.deepEqual([reprovar.botao, reprovar.manter], ['Reprovar #1120', 'Manter']);
-  assert.deepEqual(reprovar.nota, { rotulo: 'Por que reprova?', dica: 'O motivo volta para o autor.', exemplo: 'Ex.: o rateio ainda zera a loja 12 com estoque mínimo' });
-  assert.equal(validar.botao, 'Validar #1120');
+  assert.deepEqual(reprovar.nota, { rotulo: 'Por que reprova?', dica: 'O motivo volta para o autor.', exemplo: 'Ex.: o rateio ainda zera a loja 12 com estoque mínimo', vazia: 'escreva o motivo' });
+  assert.deepEqual([validar.botao, validar.manter], ['Validar #1120', 'Manter']);
   assert.match(validar.confirma, /Grava a Validação do #1120 no Dev-flow/);
   assert.deepEqual(gaveta(raia(), 'validacao', MAQUINAS, AGORA).linhas[0].botoes, [], 'sem poder agir, nada');
   const pedida = raia({ andamento: [nova({ tipo: 'reprovar', caixa: 'validacao', changes: [{ change: 1120, pr: 1120 }], change: 1120, pr: 1120, efeito: 'reprovada', estado: 'confirmando' })] });

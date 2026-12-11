@@ -36,7 +36,7 @@ export function createRunner({ controlDir: wanted }) {
   const controlDir = socketDir(wanted);
   mkdirSync(controlDir, { recursive: true, mode: 0o700 });
   const nodeDir = dirname(process.execPath);
-  const exec = (bin, args, timeout, input = '') => new Promise((resolve, reject) => {
+  const exec = (bin, args, timeout, input) => new Promise((resolve, reject) => {
     const child = execFile(bin, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       const detail = String(stderr || error.message).trim().split('\n').slice(-2).join(' ').slice(0, 300);
@@ -46,6 +46,8 @@ export function createRunner({ controlDir: wanted }) {
         stderr: String(stderr ?? ''),
       }));
     });
+    // O script que sai sem ler o stdin daria EPIPE: o erro de escrita não derruba o painel, a saída diz o resto.
+    child.stdin?.on('error', () => {});
     child.stdin?.end(input);
   });
   /** `input` vai para o stdin do script (no ssh, do comando remoto): o dado que não pode entrar no texto do shell. */

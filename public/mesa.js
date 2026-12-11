@@ -585,10 +585,10 @@ const botoesDaValidacao = (n) => [
   {
     t: 'Reprovar', acao: 'reprovar', caixa: 'validacao', prs: [n], classe: 'leve', titulo: `Reprovar o #${n}?`, botao: `Reprovar #${n}`, manter: 'Manter',
     confirma: 'Grava o rejected no Dev-flow e abre uma rodada nova de Staging para o autor.',
-    nota: { rotulo: 'Por que reprova?', dica: 'O motivo volta para o autor.', exemplo: 'Ex.: o rateio ainda zera a loja 12 com estoque mínimo' },
+    nota: { rotulo: 'Por que reprova?', dica: 'O motivo volta para o autor.', exemplo: 'Ex.: o rateio ainda zera a loja 12 com estoque mínimo', vazia: 'escreva o motivo' },
   },
   {
-    t: 'Validar', acao: 'validar', caixa: 'validacao', prs: [n], classe: 'cheio', titulo: `Validar o #${n}?`, botao: `Validar #${n}`,
+    t: 'Validar', acao: 'validar', caixa: 'validacao', prs: [n], classe: 'cheio', titulo: `Validar o #${n}?`, botao: `Validar #${n}`, manter: 'Manter',
     confirma: `Grava a Validação do #${n} no Dev-flow: a Change fica pronta para subir para Production. O Dev-flow recusa se o Pipeline não acabou ou se falta o QA.`,
   },
 ];
@@ -666,9 +666,12 @@ const GRUPO_DO_STATUS = { wait: 'vez', acao: 'anda', mesa: 'anda', vaga: 'anda',
 export const GRUPOS_DA_GAVETA = Object.freeze([
   { id: 'vez', nome: 'Sua vez', nota: 'decida pela linha' },
   { id: 'anda', nome: 'Andando', nota: 'ninguém precisa de você' },
-  { id: 'livre', nome: { revisar: 'Para revisar', outra: 'Para subir' }, nota: 'mais antigas primeiro' },
+  { id: 'livre', nome: { revisar: 'Para revisar', validacao: 'Para validar', outra: 'Para subir' }, nota: 'mais antigas primeiro' },
   { id: 'nao', nome: 'Ainda não dá', nota: 'rascunho no GitHub ou em Espera' },
 ]);
+
+/** O nome do bloco na caixa: o das livres muda com ela (para revisar, validar ou subir). */
+const nomeDoGrupo = (g, caixaId) => (typeof g.nome === 'string' ? g.nome : g.nome[caixaId] ?? g.nome.outra);
 
 /**
  * O Pipeline da Change em curso na linha da caixa de publicação, pelo plano da Train: falhou é sua vez (rodar de novo
@@ -712,8 +715,9 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
     const encosta = plano?.ordem.find((p) => p.prod === l.prod)?.encosta;
     const linha = comPipeline({
       pr: l.prod, titulo: l.titulo, autor: l.autor, idade: l.parada, alerta: l.alerta, status, statusTipo, situacao: sit, ...fora, botoes, rascunho, pergunta, selo,
-      workflows: null,
-      sub: [caixa.id === 'revisar' ? `review em #${l.review} · @${l.autor} · ${l.rotulo}` : `review em #${l.review} · @${l.autor}`,
+      workflows: null, botoesAoFim: caixa.id === 'validacao',
+      sub: [{ revisar: `review em #${l.review} · @${l.autor} · ${l.rotulo}`, validacao: `subiu em Staging ${quandoFoi(l.desde, agora)} · @${l.autor}` }[caixa.id]
+        ?? `review em #${l.review} · @${l.autor}`,
         encosta && 'por último na Train: mexe nos arquivos de outra'].filter(Boolean).join(' · '),
       bundle: l.conjunto ? `Bundle de ${l.conjunto.membros}` : null,
     }, l, plano, caixa.id);
@@ -763,9 +767,9 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
         : botao.acao === 'train' ? 'sobe todas, uma por vez; a ordem espera o seu OK antes do primeiro merge' : null }
       : null,
     mesa,
-    resumo: GRUPOS_DA_GAVETA.map((g) => ({ id: g.id, n: contarGrupo(g.id), nome: (g.nome.revisar ? g.nome[caixa.id === 'revisar' ? 'revisar' : 'outra'] : g.nome).toLowerCase() })),
+    resumo: GRUPOS_DA_GAVETA.map((g) => ({ id: g.id, n: contarGrupo(g.id), nome: nomeDoGrupo(g, caixa.id).toLowerCase() })),
     grupos: GRUPOS_DA_GAVETA.map((g) => ({
-      id: g.id, nome: g.nome.revisar ? g.nome[caixa.id === 'revisar' ? 'revisar' : 'outra'] : g.nome,
+      id: g.id, nome: nomeDoGrupo(g, caixa.id),
       nota: g.id === 'livre' && plano && AMBIENTE[caixa.id] ? 'na ordem da Train' : g.nota,
       linhas: linhas.filter((l) => l.grupo === g.id && !naEsteira.has(l.pr)),
     })),

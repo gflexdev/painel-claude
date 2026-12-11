@@ -367,9 +367,16 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   pela Fila lida depois de a sessão parar (o Stop pede a Fila já); o login, pelo `whoami` da máquina, mesmo com a sessão
   parada esperando você entrar
   (`medicao.loginAgora`, que também atualiza o login da Escolha).
+- **Validar e Reprovar como Ações** (#124): scripts no clone do Mac, sem sessão, sobre o PR de PROD da linha da
+  Validação. Validar roda `flow-validated.sh <PROD> --note`; Reprovar, `event.sh <PROD> rejected --note` (o caminho do
+  `flow reject` do jp). A nota vai pelo stdin (`input` do runner, lida como `NOTA=$(cat)`) e nunca entra no texto do
+  shell; sem nota, o Validar leva "validado pela Mesa". A saída 1 (o Dev-flow recusou: Pipeline em curso, falta de QA)
+  vira Divergência com a última linha do stderr; a 3, aguardando. Validam pelo `validated`/`rejected` no `events` do PR
+  de PROD depois do pedido (prazo de 2 min). O "tentar de novo" leva a nota de antes.
 - **Nota obrigatória**: o "publicar assim mesmo" (a release de uma Change em Espera) e a mesma Ação sobre a mesma
   Change e na mesma caixa no mesmo dia do Mac (fora a cancelada e o "tentar de novo") pedem `nota`; sem ela, 400 com `tipo: 'nota'`, nada
-  gravado, e a tela reabre a confirmação com o campo. A nota fica na Ação e no primeiro evento do histórico.
+  gravado, e a tela reabre a confirmação com o campo. A nota fica na Ação e no primeiro evento do histórico. O Reprovar
+  pede o motivo sempre: 400 na rota (`reprovar pede o motivo`) e nas Ações.
 - **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?, alvo?, nota?}` devolve `{abertas, esperando,
   recusadas, falhas}` (e `acoes`, nas Ações; uma só: 409 se bloqueada, 502 se não abriu). `descartar_rascunho` leva
   `prs` (a Change de Revisar, ou o PR do rascunho que sobrou) e `descartar_registro` o `alvo` (o id do passo).

@@ -127,7 +127,7 @@ export function acoesDoPedido(raia, corpo, leitura) {
     else if (acao === 'release') pr = caixa === 'staging' ? l.hml : l.prod;
     // A Validação grava no PR de PROD (o `flow validate` e o `flow reject` do jp), sem sessão, pelo Mac.
     else if (VALIDACAO.has(acao)) pr = l.prod;
-    if (pr == null) throw falha(409, `a Change #${change} não tem o PR de ${AMBIENTE[caixa] === 'hml' ? 'HML' : 'PROD'}`);
+    if (pr == null) throw falha(409, `a Change #${change} não tem o PR de ${AMBIENTE[caixa] === 'prod' || VALIDACAO.has(acao) ? 'PROD' : 'HML'}`);
     if (VALIDACAO.has(acao)) return { acao, caixa, pr, change, maquina: 'mac' };
     // A release de uma Change em Espera é o "publicar assim mesmo": pede nota.
     return acao === 'release' && emEspera(l) ? { acao, caixa, pr, change, assimMesmo: true } : { acao, caixa, pr, change };

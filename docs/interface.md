@@ -50,6 +50,10 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - A Sincronia da Raia (o selo na coluna do nome e a nota do cartão no celular, Web-Mesa-Acoes e Cel-Mesa-Acoes) é a
   outra exceção: "sincronizando…" usa o terminou (como o selo vigiado), "desatualizada · motivo" o rodando-claro, com a
   borda âmbar no cartão do celular, e "sincronizado há X" fica neutro. O texto diz o estado; a cor só o reforça.
+- **Validação** (#124, Web-Mesa-Acao-Estados): Reprovar (leve) e Validar (cheio) à direita da linha. O quadro mostra
+  o campo do motivo embaixo da linha; a tela o põe na confirmação, como a nota obrigatória, com o rótulo "Por que
+  reprova?", "Manter" e "Reprovar #N". O Validar também confirma antes ("Validar #N"), porque grava no Dev-flow e não
+  tem volta pela Mesa.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.

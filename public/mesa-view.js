@@ -185,7 +185,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
    * dia e o motivo do Reprovar (com os textos dele em `b.nota`). Devolve o nó e quem lê a nota; vazia, o pedido para
    * com o aviso dentro da confirmação.
    */
-  function campoDaNota({ rotulo: texto = 'Por que fazer assim?', dica = 'Obrigatório: fica no histórico da Ação.', exemplo = 'Ex.: o autor liberou a Espera no Slack' } = {}) {
+  function campoDaNota({ rotulo: texto = 'Por que fazer assim?', dica = 'Obrigatório: fica no histórico da Ação.', exemplo = 'Ex.: o autor liberou a Espera no Slack', vazia = 'escreva por que na nota' } = {}) {
     const campo = el('div', 'mesa-confirma-nota');
     const area = el('textarea', 'mesa-acao-nota');
     area.id = 'mesa-confirma-nota';
@@ -201,7 +201,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         const nota = area.value.trim();
         if (!nota) {
           area.focus();
-          throw new Error('escreva por que na nota');
+          throw new Error(vazia);
         }
         return nota;
       },
@@ -926,7 +926,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (l.workflows?.length) no.append(workflowsNo(l.workflows));
     if (l.rascunho) no.append(rascunhoNo(l.rascunho));
     if (l.pergunta) no.append(perguntaNo(l.pergunta));
-    if (l.botoes?.length) no.append(botoesNo(raia, l.botoes));
+    if (l.botoes?.length) {
+      const botoes = botoesNo(raia, l.botoes);
+      // Na Validação, Reprovar e Validar ficam à direita (Web-Mesa-Acao-Estados).
+      if (l.botoesAoFim) botoes.classList.add('mesa-botoes-fim');
+      no.append(botoes);
+    }
     return no;
   }
 
