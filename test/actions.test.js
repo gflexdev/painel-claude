@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { createActionRoutes, pastaVistaDe } from '../src/actions.js';
+import { createAbrirDemanda, createActionRoutes, pastaVistaDe } from '../src/actions.js';
 import { createChat } from '../src/chat.js';
 import { createPanelData } from '../src/panel-data.js';
 import { normalizeFeatures } from '../src/config.js';
@@ -536,4 +536,42 @@ test('Concluir e Continuar a demanda: 404 sem a demanda; o resultado diz se mudo
   } finally {
     await app.close();
   }
+});
+
+test('abrirDemanda: a pasta, a máquina e o claude conferidos; o caminho bom grava a Demanda e abre no modo dado', async () => {
+  const chamadas = [];
+  const demandas = [];
+  const vigiadas = [];
+  const fazer = ({ existe = true, muda = false, disponivel = true } = {}) => createAbrirDemanda({
+    banco: { criarDemanda: (d) => demandas.push(d) },
+    motor: {
+      disponivel: () => disponivel,
+      abrir: async (o) => { chamadas.push(o); return 'sessao-1'; },
+    },
+    pastaExiste: async () => {
+      if (muda) throw new Error('ssh: tempo esgotado');
+      return existe;
+    },
+    vigia: { watch: (id) => { vigiadas.push(id); return true; } },
+    log: () => {},
+  });
+  const pedido = {
+    titulo: 'Review #1015 · BETA', pasta: '/home/dev/projects/jaguar-beta', projeto: 'BETA', maquina: 'vps-dev',
+    modelo: 'opus', modo: 'revisao', pedido: '/jp:pr-review 1015 --session', vigiar: true,
+  };
+  const erro = (p) => p.then(() => null, (e) => e);
+  const semPasta = await erro(fazer({ existe: false })(pedido));
+  assert.equal(semPasta.status, 400);
+  assert.equal(semPasta.message, 'a pasta /home/dev/projects/jaguar-beta não existe na vps-dev; clone antes ou escolha outra máquina');
+  assert.equal((await erro(fazer({ muda: true })(pedido))).status, 502);
+  assert.equal((await erro(fazer({ disponivel: false })(pedido))).status, 502);
+  assert.equal(demandas.length, 0, 'nada gravado antes das conferências');
+  const aberta = await fazer()(pedido);
+  assert.equal(aberta.sessionId, 'sessao-1');
+  assert.equal(demandas[0].projeto, 'BETA');
+  assert.equal(demandas[0].id, aberta.demandaId);
+  assert.deepEqual({ ...chamadas[0], demanda: undefined }, {
+    demanda: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao',
+  });
+  assert.deepEqual(vigiadas, ['sessao-1']);
 });

@@ -52,6 +52,40 @@ async function readJson(req, res) {
   return null;
 }
 
+/**
+ * Abre a Demanda e a sessão dela, com a pasta, o projeto e a máquina já resolvidos: a Nova demanda e a Mesa validam
+ * cada uma o seu lado (spec do PR 8, 3.8). Confere a pasta (o cadastro aceita a pasta antes do clone; a filha não
+ * precisa, abre na pasta da mãe, viva) e o claude, nessa ordem. Lança Error com `status` (400 pasta que não existe,
+ * 502 máquina ou claude fora) ou o erro do motor. Devolve { demandaId, sessionId }.
+ * @param {object} deps banco, motor, pastaExiste(maquina, caminho), vigia ({ watch }), log(linha)
+ */
+export function createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }) {
+  const falha = (status, texto) => Object.assign(new Error(texto), { status });
+  return async function abrirDemanda({ titulo, pasta, projeto, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, aoAbrir }) {
+    if (conferirPasta) {
+      const onde = maquina === MAC_ID ? 'no Mac' : `na ${maquina}`;
+      let existe;
+      try {
+        existe = await pastaExiste(maquina, pasta);
+      } catch (error) {
+        log(`pasta da demanda não conferida na ${maquina}: ${error.message}`);
+        throw falha(502, `não consegui falar com a máquina para conferir a pasta ${onde}`);
+      }
+      if (!existe) throw falha(400, `a pasta ${pasta} não existe ${onde}; clone antes ou escolha outra máquina`);
+    }
+    if (!motor.disponivel()) {
+      throw falha(502, 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione');
+    }
+    const demanda = novaDemanda({ titulo, pasta, projeto });
+    banco.criarDemanda(demanda);
+    const sessionId = await motor.abrir({ demanda, modelo, pedido, maquina, modo });
+    aoAbrir?.(sessionId);
+    if (vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
+    log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${modo}, ${modelo}, ${maquina})`);
+    return { demandaId: demanda.id, sessionId };
+  };
+}
+
 /** O dono marcou "vigiar" no formulário: só o booleano verdadeiro conta. */
 const wantsWatch = (body) => body.vigiar === true;
 
@@ -67,6 +101,7 @@ export function createActionRoutes(deps) {
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
   const projetos = () => projetosDaEscolha(cadastro(), maquinas());
+  const abrirDemanda = createAbrirDemanda({ banco, motor, pastaExiste, vigia, log });
 
   /** Id curto de uma sessão de segundo plano: aberta pelo painel ou listada como "background" pelo `claude agents`. */
   const jobOf = (id) => panel.jobOf(id)
@@ -187,31 +222,13 @@ export function createActionRoutes(deps) {
     } catch (error) {
       return sendJson(res, 400, { success: false, error: error.message });
     }
-    // O cadastro aceita a pasta antes do clone: só abre na que existe, senão a demanda ficaria com a sessão morta.
-    // A filha não precisa: abre na pasta da sessão mãe, viva.
-    if (!parent) {
-      const onde = maquina === MAC_ID ? 'no Mac' : `na ${maquina}`;
-      let existe;
-      try {
-        existe = await pastaExiste(maquina, pedido.pasta);
-      } catch (error) {
-        log(`pasta da Nova demanda não conferida na ${maquina}: ${error.message}`);
-        return sendJson(res, 502, { success: false, error: `não consegui falar com a máquina para conferir a pasta ${onde}` });
-      }
-      if (!existe) return sendJson(res, 400, { success: false, error: `a pasta ${pedido.pasta} não existe ${onde}; clone antes ou escolha outra máquina` });
-    }
-    if (!motor.disponivel()) {
-      return sendJson(res, 502, { success: false, error: 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione' });
-    }
-    const demanda = novaDemanda({ ...pedido, projeto });
     try {
-      banco.criarDemanda(demanda);
-      const sessionId = await motor.abrir({ demanda, modelo: pedido.modelo, pedido: pedido.pedido, maquina, modo: pedido.modo });
-      if (parentId) panel.adopt(sessionId, { parentId });
-      if (pedido.vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
-      log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${pedido.modo}, ${pedido.modelo}, ${maquina})`);
-      return sendJson(res, 200, { success: true, data: { demandaId: demanda.id, sessionId, vigiar: pedido.vigiar } });
+      const aberta = await abrirDemanda({
+        ...pedido, projeto, maquina, conferirPasta: !parent, aoAbrir: parentId ? (id) => panel.adopt(id, { parentId }) : null,
+      });
+      return sendJson(res, 200, { success: true, data: { ...aberta, vigiar: pedido.vigiar } });
     } catch (error) {
+      if (error.status) return sendJson(res, error.status, { success: false, error: error.message });
       if (error.code !== 'encerrada') logError('nova demanda', error);
       return sendMotorError(res, error);
     }
