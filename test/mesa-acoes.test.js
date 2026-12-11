@@ -46,6 +46,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     },
     rodar: async (raia, maquina, chamada, extra) => { rodadas.push([maquina, chamada, extra]); return medicao.saidaDe?.[chamada] ?? 'ok\n'; },
     pedir: (raia, tipo) => pedidas.push([raia, tipo]),
+    mudou: () => { medicao.versao = (medicao.versao ?? 0) + 1; },
     esquecer: (raia, a) => esquecidas.push([raia, a.chave, a.maquina]),
   };
   const abrirDemanda = async (o) => {
@@ -59,6 +60,16 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     abertas.push(o);
     return { demandaId, sessionId };
   };
+  const abrirSessaoDaAcao = async (o) => {
+    if (falhaAbrir) throw new Error(falhaAbrir);
+    n += 1;
+    const sessionId = `s${n}`;
+    banco.criarSessao({ id: sessionId, acaoId: o.acao.id, modo: o.modo, maquina: o.maquina, modelo: o.modelo, cwd: o.pasta, abertaEm: relogio.agora });
+    store.sessoes[sessionId] = { id: sessionId, status: 'working', cwd: o.pasta, machine: o.maquina };
+    abertas.push({ ...o, titulo: o.acao.titulo, vigiar: true });
+    return sessionId;
+  };
+  const conferidas = [];
   // A Escolha falsa: limite 4 por máquina, a menos ocupada, as recusas tiram a máquina.
   const escolher = (raia, { recusas }) => {
     const conta = (m) => Object.values(store.sessoes).filter((s) => s.machine === m && s.status !== 'ended').length;
@@ -74,11 +85,11 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     batchCheckPrompt: (cs) => `confira ${cs.map((c) => c.prod).join(', ')}`,
   });
   const acoes = createMesaAcoes({
-    banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, escolher, motor, store,
+    banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
     avisar: (a) => avisos.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
     pedidos: (sessionId) => pedidosDe[sessionId] ?? [],
   });
-  return { banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, store, medicao, estado, relogio, registros };
+  return { conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, store, medicao, estado, relogio, registros };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -126,22 +137,22 @@ test('bloqueio e fimPeloRegistro', () => {
   assert.equal(fimPeloRegistro({ chave: 'review-1015', vista: true }, []), 'fim');
 });
 
-test('review (crit. 14 e 15): abre na Revisão com opus; o registro visto e sumido conclui, com o resumo, a Fila e o Aviso', async () => {
+test('release (crit. 14 e 15): abre na Publicação; o registro visto e sumido conclui, com o resumo, a Fila e o Aviso', async () => {
   const app = montar();
-  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
   assert.equal(r.abertas.length, 1);
   assert.deepEqual(app.abertas.map((o) => [o.titulo, o.modo, o.modelo, o.maquina, o.pasta, o.pedido, o.vigiar]),
-    [['Review #1015 · BETA', 'revisao', 'opus', 'mac', '/m/jaguar-beta', '/jp:pr-review 1015 --session', true]]);
+    [['Publicar #1171 em Staging · BETA', 'publicacao', 'sonnet', 'mac', '/m/jaguar-beta', '/jp:flow train staging --only 1171 --session', true]]);
   const acao = app.banco.acao(r.abertas[0]);
-  assert.deepEqual([acao.estado, acao.chave, acao.maquina, acao.change], ['rodando', 'review-1015', 'mac', 1016]);
+  assert.deepEqual([acao.estado, acao.chave, acao.maquina, acao.change], ['rodando', 'esteira-hml', 'mac', 1172]);
   assert.equal(app.acoes.fimPorFora('s1'), true);
   const s1 = app.store.sessoes.s1;
-  // antes (Desvio 1): o pr-review pergunta antes de registrar, o Stop sem a chave não conclui.
+  // antes (Desvio 1): a sessão pergunta antes de registrar, o Stop sem a chave não conclui.
   app.acoes.aoMudarSessao(...stop(s1));
   await new Promise((res) => setImmediate(res));
   assert.deepEqual(app.avisos.map((a) => a.situation), ['waiting']);
   assert.equal(app.concluidas.length, 0);
-  app.registros.mac = ['review-1015'];
+  app.registros.mac = ['esteira-hml'];
   app.acoes.aoMudarSessao(...stop(s1));
   await new Promise((res) => setImmediate(res));
   assert.equal(app.banco.acao(acao.id).vista, true);
@@ -162,8 +173,8 @@ test('review (crit. 14 e 15): abre na Revisão com opus; o registro visto e sumi
 });
 
 test('o fim também pelo tique; o ssh fora não decide; a sessão encerrada sem fim termina com o motivo', async () => {
-  const app = montar({ registros: { mac: ['review-1015'] } });
-  await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  const app = montar({ registros: { mac: ['esteira-hml'] } });
+  await app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
   await app.acoes.tique();
   assert.equal(app.banco.acoesAtivas()[0].vista, true);
   app.registros.mac = [];
@@ -178,10 +189,10 @@ test('o fim também pelo tique; o ssh fora não decide; a sessão encerrada sem 
   app.relogio.agora += 60_000;
   await app.acoes.tique();
   assert.equal(app.banco.acoesAtivas().length, 0);
-  assert.deepEqual(app.esquecidas, [['BETA', 'review-1015', 'mac']], 'o passo fechado sai já do que foi medido');
+  assert.deepEqual(app.esquecidas, [['BETA', 'esteira-hml', 'mac']], 'o passo fechado sai já do que foi medido');
   assert.deepEqual(app.avisos, [], 'o tique não manda o Aviso do turno');
   const outra = montar();
-  const r = await outra.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  const r = await outra.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
   outra.banco.encerrarSessao('s1', 2_000);
   await outra.acoes.tique();
   assert.deepEqual([outra.banco.acao(r.abertas[0]).estado, outra.banco.acao(r.abertas[0]).resumo], ['terminada', 'a sessão foi encerrada antes do fim do passo']);
@@ -210,7 +221,7 @@ test('a sessão parada guarda a última fala (a pergunta) e o menu conta as para
 
 test('a pergunta do Claude que a sessão espera vai na ação (só a de pergunta, não a permissão de ferramenta)', async () => {
   const app = montar();
-  await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging' });
   assert.equal(app.acoes.daRaia(RAIA)[0].pergunta, null);
   const questions = [{ question: 'Sigo?', options: [{ label: 'Sim' }] }];
   app.pedidosDe.s1 = [{ id: 'p0', kind: 'permission' }, { id: 'p1', kind: 'question', questions }];
@@ -219,7 +230,7 @@ test('a pergunta do Claude que a sessão espera vai na ação (só a de pergunta
 
 test('dispensar: só a terminada ou cancelada sai da gaveta', async () => {
   const app = montar();
-  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging' });
   assert.equal(app.acoes.dispensar([r.abertas[0], 'nao-existe']), 0, 'rodando não sai');
   app.banco.encerrarSessao('s1', 2_000);
   await app.acoes.tique();
@@ -242,25 +253,20 @@ test('ação sem chave: o Stop mede a Fila e a Demanda fica; concluída por voc�
   assert.deepEqual([app.banco.acao(r.abertas[0]).estado, app.banco.acao(r.abertas[0]).resumo], ['terminada', 'Review aprovado com 1 achado.']);
 });
 
-test('revisar todas (crit. 16): 13 PRs, 4 por máquina, 5 esperam; a encerrada puxa a mais antiga; cancelar só a que espera', async () => {
+test('revisar todas (crit. 16): 13 PRs viram 13 Ações; 4 por máquina executam, 5 aguardam; a encerrada puxa a mais antiga', async () => {
   const app = montar();
   const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: LEITURA.grupos.revisar.map((l) => l.prod) });
-  assert.deepEqual([r.abertas.length, r.esperando], [8, 5]);
+  assert.deepEqual([r.abertas.length, r.esperando, r.acoes.length], [8, 5, 13]);
   assert.deepEqual(app.abertas.map((o) => o.maquina).sort(), ['mac', 'mac', 'mac', 'mac', 'vps-dev', 'vps-dev', 'vps-dev', 'vps-dev']);
-  const mesa = app.acoes.daRaia(RAIA);
-  assert.deepEqual(mesa.filter((a) => a.estado === 'esperando').map((a) => [a.change, a.posicao]), [[1032, 1], [1034, 2], [1036, 3], [1038, 4], [1040, 5]]);
-  assert.equal(mesa[0].titulo, 'Review #1015 · BETA');
-  assert.equal(mesa[0].sessionId, 's1');
-  assert.equal(mesa[0].situacao, 'working');
+  const andamento = app.acoes.andamentoDaRaia(RAIA);
+  assert.deepEqual(andamento.filter((a) => a.estado === 'aguardando').map((a) => [a.change, a.motivo]),
+    [1032, 1034, 1036, 1038, 1040].map((c) => [c, 'aguardando máquina livre']));
+  assert.deepEqual([andamento[0].titulo, andamento[0].sessionId, andamento[0].situacao, andamento[0].efeito], ['Review #1015 · BETA', 's1', 'working', 'em revisão']);
   app.store.sessoes.s3.status = 'ended';
   app.acoes.aoMudarSessao({ id: 's3', status: 'idle' }, { id: 's3', status: 'ended' }, { hook_event_name: 'SessionEnd' });
   await app.acoes.ocioso();
   assert.equal(app.abertas.at(-1).titulo, 'Review #1031 · BETA');
-  const ultima = app.acoes.daRaia(RAIA).find((a) => a.change === 1040);
-  app.acoes.cancelar(ultima.id);
-  assert.equal(app.banco.acao(ultima.id).estado, 'cancelada');
-  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.change === 1040).estado, 'cancelada', 'fica nas de 24 h');
-  assert.equal((() => { try { app.acoes.cancelar(r.abertas[0]); } catch (e) { return e.status; } return null; })(), 409);
+  assert.equal(app.acoes.andamentoDaRaia(RAIA).filter((a) => a.estado === 'aguardando').length, 4);
 });
 
 test('bloqueio (crit. 17): a Train viva recusa release e train; a mesma chave duas vezes; com vários, as bloqueadas voltam', async () => {
@@ -275,7 +281,7 @@ test('bloqueio (crit. 17): a Train viva recusa release e train; a mesma chave du
   const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018] });
   assert.deepEqual(r.recusadas, [{ pr: 1018, motivo: 'em review por @batista no Mac' }]);
   const e3 = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] }));
-  assert.equal(e3.message, 'já pedida pela Mesa');
+  assert.deepEqual([e3.status, e3.message, e3.acao.change, e3.acao.efeito], [409, 'esta Ação já está em curso', 1016, 'em revisão']);
   app.medicao.fora = true;
   const e4 = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1020] }));
   assert.deepEqual([e4.status, e4.message], [409, 'o Dev-flow não respondeu; os ▶ voltam quando ele responder']);
@@ -331,7 +337,10 @@ test('modelo: PAINEL_MESA_MODELO vale para Revisão e Publicação; conferir ped
   const falha = montar({ falhaAbrir: 'não achei o comando claude' });
   const e = await erroDe(falha.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] }));
   assert.deepEqual([e.status, e.message], [502, 'não achei o comando claude']);
-  assert.equal(falha.banco.acoesAtivas().length, 0);
+  assert.deepEqual(falha.banco.acoesEmCurso().map((a) => [a.estado, a.motivo]), [['divergencia', 'não achei o comando claude']], 'gravada antes de abrir');
+  const e2 = await erroDe(falha.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] }));
+  assert.equal(e2.status, 502);
+  assert.equal(falha.banco.acoesAtivas().length, 0, 'o caminho antigo cancela');
 });
 
 test('textoDaDecisao: publicar, trocar e descartar escrevem o que a sessão de review espera (Desvio 16)', () => {
@@ -375,15 +384,51 @@ test('a Train que roda em segundo plano (o run do jp vivo) não é parada: some 
   assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).emFundo, false);
 });
 
-test('review com o turno acabado e só o segundo plano rodando: parada, e o rascunho pronto no registro relê os rascunhos', async () => {
-  const app = montar({ registros: { 'vps-dev': [{ chave: 'review-1015', rascunhoPronto: true }] } });
-  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016], maquina: 'vps-dev' });
-  app.store.sessoes.s1 = { ...app.store.sessoes.s1, status: 'working', awaiting: true };
-  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).situacao, 'idle');
-  assert.equal(app.acoes.paradas(), 1);
-  app.pedidas.length = 0;
-  await app.acoes.aoMudarSessao({ status: 'working' }, app.store.sessoes.s1, { hook_event_name: 'Stop' });
-  await app.acoes.ocioso();
-  await new Promise((resolve) => { setImmediate(resolve); });
-  assert.ok(app.pedidas.some(([raia, tipo]) => raia === 'BETA' && tipo === 'passos'), JSON.stringify(app.pedidas));
+test('review como Ação (crit. 1 e 2): gravada como registrada antes da sessão, com o histórico e o selo na resposta', async () => {
+  const app = montar();
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016], aparelho: 'celular' });
+  assert.equal(app.banco.demandasAbertas().length, 0, 'sem Demanda');
+  const [a] = r.acoes;
+  assert.deepEqual([a.estado, a.efeito, a.change, a.pr, a.quem, a.maquina, a.modelo, a.sessionId], ['executando', 'em revisão', 1016, 1015, 'celular', 'mac', 'opus', 's1']);
+  assert.deepEqual(app.banco.historicoDaAcao(a.id).map((e) => [e.de, e.para, e.porQue]), [
+    [null, 'registrada', 'pedida por você no celular'],
+    ['registrada', 'executando', 'a sessão abriu na máquina mac'],
+  ]);
+  const gravada = app.banco.lerAcao(a.id);
+  assert.deepEqual([gravada.comando, gravada.contexto.prod, gravada.caixa], ['/jp:pr-review 1015 --session', 1016, 'revisar']);
+  assert.equal(app.acoes.fimPorFora('s1'), true, 'o terminou é da Ação, não da vigia');
+  assert.ok(app.medicao.versao >= 2, 'cada mudança sobe a versão da Mesa');
+  // O Stop da sessão da Ação pede a conferência já.
+  app.acoes.aoMudarSessao(...stop(app.store.sessoes.s1));
+  assert.deepEqual(app.conferidas, [a.id]);
+});
+
+test('review como Ação: a queda no meio da abertura deixa a Ação registrada; o rascunho de antes recusa o pedido', async () => {
+  const app = montar();
+  let pendurada;
+  const acoes = createMesaAcoes({
+    banco: app.banco, medicao: app.medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda: async () => assert.fail('sem Demanda'),
+    abrirSessaoDaAcao: () => new Promise((resolve) => { pendurada = resolve; }), escolher: () => 'mac', motor: {}, store: app.store,
+    avisar: () => {}, prompts: async () => ({}), agora: () => 1_000,
+  });
+  acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  await new Promise((res) => setImmediate(res));
+  assert.ok(pendurada, 'a sessão está abrindo');
+  assert.deepEqual(app.banco.acoesEmCurso().map((a) => [a.tipo, a.estado]), [['review', 'registrada']]);
+  const outra = montar({ rascunhos: [{ pr: 1017, maquina: 'mac' }] });
+  const e = await erroDe(outra.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1018] }));
+  assert.deepEqual([e.status, e.message], [409, 'o review já tem rascunho; publique ou descarte antes']);
+  assert.deepEqual(outra.banco.acoesEmCurso(), []);
+});
+
+test('aplicar: a Ação validada pede a Fila da raia na hora; o fato sem efeito não grava', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  assert.equal(app.acoes.aplicar(a.id, { tipo: 'leitura', confirmadas: [1016] }), null, 'executando não valida por leitura');
+  app.acoes.aplicar(a.id, { tipo: 'sessaoFim' });
+  app.acoes.aplicar(a.id, { tipo: 'leitura', confirmadas: [1016], contradiz: null });
+  assert.equal(app.banco.lerAcao(a.id).estado, 'validada');
+  assert.deepEqual(app.pedidas, [['BETA', 'tudo']]);
+  assert.deepEqual(app.acoes.andamentoDaRaia(RAIA), [], 'a validada sai do Andamento');
+  assert.equal(app.banco.historicoDaAcao(a.id).length, 4);
 });

@@ -389,6 +389,8 @@ export function createMedicao(deps) {
 
   return {
     pedir,
+    /** Algo fora da medição mudou a Mesa (uma Ação): sobe a versão, e a página relê. */
+    mudou: onChange,
     tique,
     ficha,
     train,

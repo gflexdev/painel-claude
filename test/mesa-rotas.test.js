@@ -190,6 +190,8 @@ function acoesFalsas({ erro = null } = {}) {
     cancelar: (id) => { pedidos.push(['cancelar', id]); if (id === 'rodando') throw Object.assign(new Error('só a ação esperando vaga pode ser cancelada'), { status: 409 }); },
     dispensar: (ids) => { pedidos.push(['dispensar', ids]); return ids.length; },
     daRaia: (r) => [{ id: 'a1', acao: 'review', maquina: 'mac', estado: 'rodando', raia: r.id }],
+    andamentoDaRaia: (r) => [{ id: 'n1', tipo: 'review', estado: 'executando', efeito: 'em revisão', raia: r.id }],
+    verAcao: (id) => { pedidos.push(['ver', id]); return id === 'n1' ? { id, historico: [{ de: null, para: 'registrada' }] } : null; },
   };
 }
 
@@ -208,6 +210,7 @@ test('POST /api/mesa/acao, /script e /cancelar: token, launch e corpo torto ante
     { raia: 'BETA', acao: 'review', prs: 1 },
     { raia: 'BETA', acao: 'review', prs: [1], maquina: 'vps-b' },
     { raia: 'BETA', acao: 'login' },
+    { raia: 'BETA', acao: 'review', prs: [1], aparelho: 'tablet' },
   ];
   for (const corpo of tortos) assert.equal((await app.pedir('/api/mesa/acao', { corpo })).status, 400, JSON.stringify(corpo));
   for (const corpo of [{ raia: 'BETA', script: 'rm', alvo: 1 }, { raia: 'BETA', script: 'descartar_rascunho', alvo: 'x' }, { raia: 'BETA', script: 'descartar_registro', alvo: '../x' }]) {
@@ -225,7 +228,7 @@ test('POST /api/mesa/acao, /script e /cancelar: token, launch e corpo torto ante
   assert.deepEqual(app.scripts, [], 'nem ao runner');
   const bom = await app.pedir('/api/mesa/acao', { corpo: { raia: 'beta', acao: 'review', prs: [1016], extra: 'fora' } });
   assert.deepEqual(bom.body, { success: true, data: { abertas: ['a1'], esperando: 0, recusadas: [], falhas: [] } });
-  assert.deepEqual(falsas.pedidos[0], ['pedir', { raia: 'BETA', acao: 'review', caixa: undefined, prs: [1016], maquina: undefined }]);
+  assert.deepEqual(falsas.pedidos[0], ['pedir', { raia: 'BETA', acao: 'review', caixa: undefined, prs: [1016], maquina: undefined, aparelho: undefined }]);
   assert.equal((await app.pedir('/api/mesa/script', { corpo: { raia: 'BETA', script: 'descartar_registro', alvo: 'falso-train-beta' } })).status, 200);
   assert.equal((await app.pedir('/api/mesa/cancelar', { corpo: { id: 'rodando' } })).status, 409);
   assert.deepEqual((await app.pedir('/api/mesa/dispensar', { corpo: { ids: ['a1', 'a2'] } })).body.data, { dispensadas: 2 });
@@ -234,6 +237,9 @@ test('POST /api/mesa/acao, /script e /cancelar: token, launch e corpo torto ante
   const recusa = await montar(t, { mesaAcoes: acoesFalsas({ erro: Object.assign(new Error('Train de Staging viva na vps-dev'), { status: 409 }) }) });
   assert.deepEqual((await recusa.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'train', caixa: 'staging' } })).body,
     { success: false, error: 'Train de Staging viva na vps-dev' });
+  const dupla = Object.assign(new Error('esta Ação já está em curso'), { status: 409, acao: { id: 'n1', efeito: 'em revisão' } });
+  assert.deepEqual((await (await montar(t, { mesaAcoes: acoesFalsas({ erro: dupla }) })).pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'review', prs: [1016], aparelho: 'celular' } })).body,
+    { success: false, error: 'esta Ação já está em curso', acao: { id: 'n1', efeito: 'em revisão' } }, 'o 409 do pedido igual traz a Ação que segura');
   const semBanco = await montar(t);
   assert.equal((await semBanco.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'train', caixa: 'staging' } })).status, 409);
 });
@@ -246,6 +252,18 @@ test('GET /api/mesa: podeAgir (launch e o claude) e as ações de cada raia', as
   assert.equal((await (await montar(t, { mesaAcoes: acoesFalsas(), motorDisponivel: () => false })).pedir('/api/mesa')).body.data.podeAgir, false);
   assert.equal((await (await montar(t, { launch: false, mesaAcoes: acoesFalsas() })).pedir('/api/mesa')).body.data.podeAgir, false);
   assert.deepEqual((await (await montar(t)).pedir('/api/mesa')).body.data.raias[0].acoes, []);
+  assert.deepEqual(body.data.raias[0].andamento.map((a) => [a.id, a.efeito]), [['n1', 'em revisão']]);
+});
+
+test('GET /api/mesa/acao/<id>: a Ação com o histórico; id torto dá 400 antes das ações, a que não existe 404', async (t) => {
+  const falsas = acoesFalsas();
+  const app = await montar(t, { mesaAcoes: falsas });
+  assert.equal((await app.pedir('/api/mesa/acao/n1', { token: null })).status, 401);
+  assert.equal((await app.pedir('/api/mesa/acao/a%20b')).status, 400);
+  assert.deepEqual(falsas.pedidos, []);
+  assert.equal((await app.pedir('/api/mesa/acao/nada')).status, 404);
+  assert.deepEqual((await app.pedir('/api/mesa/acao/n1')).body.data, { id: 'n1', historico: [{ de: null, para: 'registrada' }] });
+  assert.equal((await (await montar(t, { launch: false, mesaAcoes: falsas })).pedir('/api/mesa/acao/n1')).status, 403);
 });
 
 test('train: o plano do jp no clone do Mac, o Pipeline de quem está em curso e as que subiram desde o começo', async (t) => {

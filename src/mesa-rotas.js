@@ -7,7 +7,9 @@
 //   GET  /api/mesa/train/<raia>/<caixa>[?desde=ms]  o plano da Train de staging ou production, com o Pipeline em curso
 //   GET  /api/mesa/repositorios        as raias candidatas com pasta no Mac, a topologia e as chaves
 //   POST /api/mesa/chaves              { projeto, repositorio, na_mesa?, vigiado?, auto?, ordem? }
-//   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina? }: o ▶ (PR 9, src/mesa-acoes.js)
+//   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina?, aparelho? }: o ▶ (PR 9, src/mesa-acoes.js);
+//                                      o review vira Ação (devolve `acoes`, com o selo) e o pedido igual dá 409 com `acao`
+//   GET  /api/mesa/acao/<id>           a Ação com o histórico
 //   POST /api/mesa/script              { raia, script, alvo }: os descartes, sem sessão
 //   POST /api/mesa/cancelar            { id }: a ação que espera vaga
 //   POST /api/mesa/dispensar           { ids }: tira da gaveta as ações terminadas que você leu
@@ -23,7 +25,7 @@ import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js'
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+))?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+))?$/;
 const PR = /^\d{1,7}$/;
 const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar', 'dispensar', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
@@ -88,6 +90,8 @@ export function createMesaRoutes(deps) {
             // As máquinas com pasta cadastrada no projeto (só os ids, sem caminho): o ▶ review escolhe entre elas.
             clones: Object.keys(r.clones),
             ...estado, semClone: estado.semClone.map(semCaminho), acoes: mesaAcoes?.daRaia(r) ?? [],
+            // As Ações ativas (spec da Mesa com Ações, 3.9): o Andamento e o selo no lugar do ▶.
+            andamento: mesaAcoes?.andamentoDaRaia(r) ?? [],
           };
         }),
       },
@@ -159,6 +163,7 @@ export function createMesaRoutes(deps) {
     if (corpo.prs !== undefined && (!Array.isArray(corpo.prs) || corpo.prs.length > MAX_PRS || !corpo.prs.every(numeroDePr))) return 'números de PR inválidos';
     if (corpo.maquina !== undefined && !maquinas().some((m) => m.id === corpo.maquina)) return 'máquina desconhecida';
     if (corpo.acao === 'login' && corpo.maquina === undefined) return 'o login pede a máquina';
+    if (corpo.aparelho !== undefined && !['mac', 'celular'].includes(corpo.aparelho)) return 'aparelho inválido';
     return null;
   }
 
@@ -169,9 +174,11 @@ export function createMesaRoutes(deps) {
     const torto = corpoDaAcao(corpo);
     if (torto) return erro(res, 400, torto);
     try {
-      const { raia, acao: qual, caixa, prs, maquina } = corpo;
-      return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina }) });
+      const { raia, acao: qual, caixa, prs, maquina, aparelho } = corpo;
+      return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina, aparelho }) });
     } catch (error) {
+      // O pedido igual a uma Ação em curso: 409 com a Ação que segura, para a tela mostrar o selo dela.
+      if (error.acao) return erro(res, 409, error.message, { acao: error.acao });
       return erroDaAcao(res, error);
     }
   }
@@ -229,6 +236,14 @@ export function createMesaRoutes(deps) {
     }
   }
 
+  /** A Ação com o histórico; o id torto é recusado antes de tocar o banco. */
+  function verAcao(res, id) {
+    if (!ID.test(id)) return erro(res, 400, 'id inválido');
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const acao = mesaAcoes.verAcao(id);
+    return acao ? sendJson(res, 200, { success: true, data: acao }) : erro(res, 404, 'a Ação não existe');
+  }
+
   function repositorios(res) {
     const chaves = banco?.chavesDaMesa() ?? [];
     const doPar = (r) => chaves.find((c) => chave(c.projeto) === chave(r.projeto) && chave(c.repositorio) === chave(r.repositorio));
@@ -264,10 +279,10 @@ export function createMesaRoutes(deps) {
     async handle(req, res, url) {
       const rota = ROTA.exec(url.pathname);
       if (!rota) return false;
-      const [, nome, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain] = rota;
+      const [, nome, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao] = rota;
       const post = POST.has(nome);
       if (req.method !== (post ? 'POST' : 'GET')) return false;
-      const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain;
+      const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain && !idDaAcao;
       if (!hasToken(req, url) || (!leitura && !isOn('launch'))) {
         req.resume();
         erro(res, hasToken(req, url) ? 403 : 401, hasToken(req, url) ? OFF : 'token inválido');
@@ -280,6 +295,7 @@ export function createMesaRoutes(deps) {
       else if (nome === 'dispensar') await dispensar(req, res);
       else if (nome === 'decisao') await decisao(req, res);
       else if (nome === 'repositorios') repositorios(res);
+      else if (idDaAcao) verAcao(res, idDaAcao);
       else if (raiaDaTrain) await train(res, raiaDaTrain, caixaDaTrain, url.searchParams.get('desde'));
       else if (prDaBusca) {
         if (!PR.test(prDaBusca)) erro(res, 400, 'número do PR inválido');

@@ -255,6 +255,8 @@ export function createBanco({ arquivo }) {
     sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
     sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),
     /** Todas as sessões da demanda, abertas e encerradas, da mais velha para a mais nova. */
+    /** As sessões da Ação, da mais velha para a mais nova. */
+    sessoesDaAcao: (acaoId) => db.prepare(`${SESSAO} WHERE acao_id = ? ORDER BY aberta_em, id`).all(acaoId).map(plano),
     sessoesDaDemanda: (demandaId) => db.prepare(`${SESSAO} WHERE demanda_id = ? ORDER BY aberta_em, id`).all(demandaId).map(plano),
     /** true se mudou (a sessão estava aberta). Encerrar limpa a proposta de modo: ela só vale em sessão viva. */
     encerrarSessao: (id, quando) => db.prepare(`UPDATE sessao SET encerrada_em = ?, proposta_modo = NULL, proposta_motivo = NULL

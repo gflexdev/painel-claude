@@ -11,7 +11,7 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createAbrirDemanda, createActionRoutes, pastaVistaDe } from './actions.js';
+import { createAbrirDemanda, createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede } from './redes.js';
@@ -47,6 +47,7 @@ import { createMedicao } from './mesa-medicao.js';
 import { raiasDaMesa } from './mesa-raias.js';
 import { createMesaRoutes } from './mesa-rotas.js';
 import { createMesaAcoes } from './mesa-acoes.js';
+import { createConferencia } from './acoes-conferencia.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 
@@ -509,13 +510,18 @@ const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
   estadoDaRede: redes.estado,
   recusas,
 }).sugerida;
+/** A conferência das Ações no Dev-flow (src/acoes-conferencia.js): montada junto com as ações da Mesa. */
+let conferencia = null;
 if (banco) {
+  const pastaExiste = (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho);
   mesaAcoes = createMesaAcoes({
     banco,
     medicao,
     raias: raiasDaMesaAgora,
     maquinas: () => maquinasEscolha,
-    abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho), vigia, log }),
+    abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }),
+    abrirSessaoDaAcao: createAbrirSessaoDaAcao({ motor, pastaExiste, vigia, log }),
+    conferir: (id) => conferencia?.pedir(id).catch((e) => logError('a conferência das Ações da Mesa', e)),
     escolher: escolherParaMesa,
     motor,
     store,
@@ -532,6 +538,9 @@ if (banco) {
     pedidos: (sessionId) => permissions.forSession(sessionId),
     log,
     onError: logError,
+  });
+  conferencia = createConferencia({
+    banco, medicao, raias: raiasDaMesaAgora, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
   });
 }
 const mesaRoutes = createMesaRoutes({
@@ -770,6 +779,8 @@ if (process.env.PAINEL_CARGA !== '0') {
 if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
 // As ações da Mesa: a espera por vaga e o registro das que rodam, a cada minuto (mesmo sem a Medição automática).
 if (mesaAcoes) setInterval(() => mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e)), 60_000).unref();
+// A conferência decide pelo ritmo de cada Raia (1 min executando, 30 s confirmando); o tique só olha quem venceu.
+if (conferencia) setInterval(() => conferencia.tique().catch((e) => logError('a conferência das Ações da Mesa', e)), 10_000).unref();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.

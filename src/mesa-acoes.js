@@ -3,7 +3,11 @@
 // com o comando do jp. Cada pedido é uma linha da `mesa_acao`: espera por vaga, roda, termina pelo registro local
 // das Sessões de passo (a chave apareceu e sumiu) ou é cancelada na espera. Os scripts sem sessão (os descartes)
 // rodam pela medição. A parte pura fica exportada para os testes.
+// Os tipos do CATALOGO de src/acoes.js (hoje o review) já são Ações (spec da Mesa com Ações, 3.6): gravadas como
+// registradas antes de abrir, com sessão sem Demanda, e confirmadas pela conferência (src/acoes-conferencia.js). Os
+// outros seguem pela mesa_acao até os próximos tickets.
 import { randomUUID } from 'node:crypto';
+import { CATALOGO, aplicar, efeitoDe } from './acoes.js';
 import { MODOS } from './modos.js';
 import { AVISO, avisoOf } from './vigia.js';
 import { raiaPeloId } from './mesa-raias.js';
@@ -150,16 +154,26 @@ export function fimPeloRegistro(acao, chaves) {
   return acao.vista ? 'fim' : 'antes';
 }
 
+/** A Ação como o GET /api/mesa e o POST a entregam: o selo (Efeito esperado) e quem pediu. */
+export function vistaDaAcao(a, sessao = null, situacao = null) {
+  const [primeira] = a.changes;
+  return {
+    id: a.id, tipo: a.tipo, estado: a.estado, caixa: a.caixa, changes: a.changes, change: primeira?.change ?? null, pr: primeira?.pr ?? null,
+    titulo: a.titulo, efeito: efeitoDe(a), motivo: a.motivo, quem: a.quem, maquina: a.maquina, modelo: a.modelo, pedidaEm: a.pedidaEm,
+    sessionId: sessao?.id ?? null, situacao,
+  };
+}
+
 /**
  * @param {object} deps banco, medicao (src/mesa-medicao.js), raias(), maquinas() ([{ id, nome }]), abrirDemanda
- *   (src/actions.js), escolher(raia, { recusas }) → id da máquina ou null, motor ({ concluir, conversa, enviar }), store
+ *   (src/actions.js), abrirSessaoDaAcao (src/actions.js), conferir(acaoId) (pede a conferência da Ação já), escolher(raia, { recusas }) → id da máquina ou null, motor ({ concluir, conversa, enviar }), store
  *   ({ get }), avisar(aviso), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
  *   pedidos(sessionId) → os pedidos pendentes da sessão (permissions.forSession), para a pergunta com opções,
  *   agora(), log(linha), onError(contexto, erro)
  */
 export function createMesaAcoes(deps) {
   const {
-    banco, medicao, raias, maquinas, abrirDemanda, escolher, motor, store, avisar, prompts, modelo = null, pedidos = () => [],
+    banco, medicao, raias, maquinas, abrirDemanda, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisar, prompts, modelo = null, pedidos = () => [],
     agora = Date.now, log = () => {}, onError = () => {},
   } = deps;
   let fila = Promise.resolve();
@@ -325,10 +339,8 @@ export function createMesaAcoes(deps) {
       const raia = raiaDa(a);
       if (!raia) return;
       let chaves;
-      let registros;
       try {
-        registros = await medicao.registrosAgora(raia.id, a.maquina);
-        chaves = registros.map((r) => r.chave);
+        chaves = (await medicao.registrosAgora(raia.id, a.maquina)).map((r) => r.chave);
       } catch (error) {
         onError(`o registro local da ${a.maquina} não veio (a ação ${a.acao} segue)`, error);
         return; // ssh fora: não decide
@@ -338,11 +350,6 @@ export function createMesaAcoes(deps) {
       if (atual.estado !== 'rodando') return;
       const fim = fimPeloRegistro(atual, chaves);
       if (fim === 'vivo' && !atual.vista) banco.mudarAcao(a.id, { vista: true });
-      // O review salvou o rascunho (o registro diz): relê os rascunhos já, sem esperar a medição, para os botões virem.
-      const pronto = registros.some((r) => r.chave === atual.chave && r.rascunhoPronto);
-      if (fim === 'vivo' && atual.acao === 'review' && pronto && !medicao.estado(raia.id).rascunhos.some((r) => r.pr === atual.pr)) {
-        medicao.pedir(raia.id, 'passos');
-      }
       if (fim === 'fim') {
         if (atual.chave) medicao.esquecer(raia.id, atual);
         await terminar(atual, sessao?.id);
@@ -353,7 +360,103 @@ export function createMesaAcoes(deps) {
     }
   }
 
-  const tentarEspera = () => emFila(() => esperaAgora());
+  // ---------- as Ações (tabela acao) ----------
+  const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).at(-1) ?? null;
+  const vista = (a) => {
+    const sessao = sessaoDaAcao(a.id);
+    return vistaDaAcao(a, sessao, situacaoDe(sessao?.id));
+  };
+  /** A Ação ativa do mesmo tipo e da mesma Change na raia, ou null: a trava contra o pedido duplo. */
+  const ativaIgual = (raia, tipo, change) => banco.acoesEmCurso()
+    .find((a) => a.tipo === tipo && a.changes.some((c) => c.change === change) && raiaDa(a)?.id === raia.id) ?? null;
+
+  /** Aplica um fato na Ação e grava a transição com o histórico; null se o fato não mudou nada. `extra` vai junto. */
+  function aplicarNaAcao(id, fato, extra = {}) {
+    const a = banco.lerAcao(id);
+    const r = a && aplicar(a, fato, agora());
+    if (!r) return null;
+    banco.transitarAcao(id, { ...r.campos, ...extra }, r.evento);
+    log(`mesa: ação ${a.tipo} ${id.slice(0, 8)} ${r.evento.de} → ${r.evento.para} (${r.evento.porQue})`);
+    medicao.mudou();
+    // A Ação validada pede a Fila da raia já, fora do ritmo de 20 min (spec 3.3).
+    const raia = r.campos.estado === 'validada' ? raiaDa(a) : null;
+    if (raia) medicao.pedir(raia.id, 'tudo');
+    return r;
+  }
+
+  /** Abre a sessão da Ação registrada ou aguardando; sem máquina livre, ela fica aguardando. */
+  async function executar(a, raia) {
+    const m = a.maquina ?? escolher(raia, { recusas: recusas() });
+    if (!m) {
+      aplicarNaAcao(a.id, { tipo: 'espera', motivo: 'aguardando máquina livre' });
+      return;
+    }
+    const { modo } = CATALOGO[a.tipo];
+    const modeloDaAcao = modelo ?? MODOS[modo].modelo;
+    try {
+      await abrirSessaoDaAcao({ acao: a, pasta: raia.clones[m], maquina: m, modelo: modeloDaAcao, modo, pedido: a.comando });
+      aplicarNaAcao(a.id, { tipo: 'abriu', maquina: m }, { modelo: modeloDaAcao });
+    } catch (error) {
+      aplicarNaAcao(a.id, { tipo: 'falhou', texto: error.message });
+      onError(`a Ação ${a.tipo} da Mesa não abriu`, error);
+    }
+  }
+
+  /** O ▶ de um tipo do CATALOGO: grava cada Ação como registrada antes de abrir qualquer sessão (spec 3.6). */
+  async function pedirAcoes(raia, novas, passos, corpo) {
+    const recusadas = [];
+    const criadas = [];
+    const quem = corpo.aparelho === 'celular' ? 'celular' : 'mac';
+    for (const nova of novas) {
+      const igual = ativaIgual(raia, nova.acao, nova.change);
+      if (igual && novas.length === 1) throw Object.assign(falha(409, 'esta Ação já está em curso'), { acao: vista(igual) });
+      let motivo = igual ? 'já pedida pela Mesa' : bloqueio({ ...nova, chave: chaveDaAcao(nova) }, { passos, ativas: banco.acoesAtivas(), maquinas: maquinas() });
+      // O review valida quando o rascunho aparece: um rascunho de antes confirmaria a Ação sem ela ter feito nada.
+      if (!motivo && nova.acao === 'review' && medicao.estado(raia.id).rascunhos.some((r) => r.pr === nova.pr)) motivo = 'o review já tem rascunho; publique ou descarte antes';
+      if (motivo) {
+        if (novas.length === 1) throw falha(409, motivo);
+        recusadas.push({ pr: nova.change, motivo });
+        continue;
+      }
+      const maquina = corpo.maquina ?? null;
+      if (maquina && !raia.clones[maquina]) throw falha(409, 'a raia não tem o clone nesta máquina');
+      const { pedido, titulo } = pedidoDaAcao(nova.acao, { pr: nova.pr, caixa: nova.caixa, raia: raia.nome });
+      const linha = (medicao.estado(raia.id).leitura?.grupos?.[GRUPO[nova.caixa]] ?? []).find((l) => numeroDaChange(l) === nova.change) ?? null;
+      const id = randomUUID();
+      banco.registrarAcao({
+        id, projeto: raia.projeto, repositorio: raia.repositorio, tipo: nova.acao, caixa: nova.caixa, changes: [{ change: nova.change, pr: nova.pr }],
+        titulo, estado: 'registrada', quem, maquina, comando: pedido, contexto: linha, pedidaEm: agora(),
+      }, `pedida por você ${quem === 'celular' ? 'no celular' : 'no Mac'}`);
+      medicao.mudou();
+      criadas.push(id);
+    }
+    for (const id of criadas) await executar(banco.lerAcao(id), raia);
+    const fim = criadas.map((id) => banco.lerAcao(id));
+    const falhas = fim.filter((a) => a.estado === 'divergencia').map((a) => ({ pr: a.changes[0].change, erro: a.motivo }));
+    if (novas.length === 1 && falhas.length) throw falha(502, falhas[0].erro);
+    return {
+      acoes: fim.map(vista),
+      abertas: fim.filter((a) => a.estado === 'executando').map((a) => a.id),
+      esperando: fim.filter((a) => a.estado === 'aguardando').length,
+      recusadas,
+      falhas,
+    };
+  }
+
+  /** As aguardando tentam de novo, a mais antiga primeiro; a primeira sem máquina para a fila. */
+  async function aguardandoAgora() {
+    for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'aguardando')) {
+      const raia = raiaDa(a);
+      if (!raia) continue;
+      await executar(a, raia);
+      if (banco.lerAcao(a.id).estado === 'aguardando') return;
+    }
+  }
+
+  const tentarEspera = () => emFila(async () => {
+    await esperaAgora();
+    await aguardandoAgora();
+  });
 
   return {
     /** O ▶ (a rota): as linhas esperando, abertas uma por vez. Devolve { abertas, esperando, recusadas, falhas }. */
@@ -362,6 +465,7 @@ export function createMesaAcoes(deps) {
       if (!raia) throw falha(400, 'a raia não está na Mesa');
       const novas = acoesDoPedido(raia, corpo, medicao.estado(raia.id).leitura);
       const passos = corpo.acao === 'login' ? [] : await passosAgora(raia);
+      if (CATALOGO[corpo.acao]) return emFila(() => pedirAcoes(raia, novas, passos, corpo));
       return emFila(async () => {
         const recusadas = [];
         const criadas = [];
@@ -397,6 +501,12 @@ export function createMesaAcoes(deps) {
     aoMudarSessao(antes, depois, evento) {
       if (depois?.status === 'ended' && antes?.status !== 'ended') tentarEspera().catch((e) => onError('a espera por vaga da Mesa', e));
       if (evento?.hook_event_name !== 'Stop' || !depois?.id) return;
+      // A sessão de uma Ação parou: a conferência olha o Dev-flow já, sem esperar o próximo minuto.
+      const acaoId = banco.sessao(depois.id)?.acaoId;
+      if (acaoId) {
+        conferir(acaoId);
+        return;
+      }
       const demandaId = banco.sessao(depois.id)?.demandaId;
       const a = demandaId ? banco.acaoDaDemanda(demandaId) : null;
       if (a?.estado !== 'rodando') return;
@@ -445,14 +555,15 @@ export function createMesaAcoes(deps) {
       if (!DECISOES.includes(decisao)) throw falha(400, 'decisão desconhecida');
       const raia = raiaPeloId(raias(), id);
       if (!raia) throw falha(400, 'a raia não está na Mesa');
-      const a = banco.acoesAtivas().find((x) => x.acao === 'review' && x.estado === 'rodando' && x.change === pr && raiaDa(x)?.id === raia.id);
+      const a = banco.acoesEmCurso().find((x) => x.tipo === 'review' && x.estado === 'executando' && x.changes[0]?.change === pr && raiaDa(x)?.id === raia.id);
       if (!a) throw falha(409, 'nenhum review da Mesa está rodando nesta Change');
-      const r = medicao.estado(raia.id).rascunhos.find((x) => x.pr === a.pr);
+      const { pr: prDoReview } = a.changes[0];
+      const r = medicao.estado(raia.id).rascunhos.find((x) => x.pr === prDoReview);
       if (!r) throw falha(409, 'o rascunho ainda não está pronto; meça de novo');
-      const sessao = sessaoDa(a);
+      const sessao = sessaoDaAcao(a.id);
       if (!sessao || sessao.encerradaEm) throw falha(409, 'a sessão do review não existe mais; use o Publicar review');
-      const entrega = await motor.enviar(sessao.id, textoDaDecisao(decisao, { pr: a.pr, veredito: r.veredito }));
-      log(`mesa: decisão ${decisao} do review #${a.pr} enviada (sessão ${sessao.id.slice(0, 8)})`);
+      const entrega = await motor.enviar(sessao.id, textoDaDecisao(decisao, { pr: prDoReview, veredito: r.veredito }));
+      log(`mesa: decisão ${decisao} do review #${prDoReview} enviada (sessão ${sessao.id.slice(0, 8)})`);
       return { sessionId: sessao.id, entrega };
     },
     /** Só a que espera vira cancelada. */
@@ -474,14 +585,12 @@ export function createMesaAcoes(deps) {
       }
       return n;
     },
-    /** As sessões da Mesa paradas esperando você (o selo do menu); o review com rascunho já conta pela medição. */
+    /** As sessões da Mesa paradas esperando você (o selo do menu). O review é Ação: o rascunho dele já conta pela medição. */
     paradas() {
       return banco.acoesAtivas().filter((a) => {
         if (a.estado !== 'rodando' || emFundo.has(a.id)) return false;
         const status = situacaoDe(sessaoDa(a)?.id);
-        if (!status || status === 'working' || status === 'ended') return false;
-        const raia = raiaDa(a);
-        return !(a.acao === 'review' && raia && medicao.estado(raia.id).rascunhos.some((r) => r.pr === a.pr));
+        return Boolean(status) && status !== 'working' && status !== 'ended';
       }).length;
     },
     /** Os scripts sem sessão (Desvio 9): o descarte do rascunho e do registro de uma Sessão de passo. */
@@ -527,8 +636,18 @@ export function createMesaAcoes(deps) {
         };
       });
     },
-    /** A sessão é de uma ação com chave? Nela o terminou é da Mesa (a vigia não avisa). */
+    /** Para o GET /api/mesa: as Ações ativas da raia (o Andamento e os selos). */
+    andamentoDaRaia: (raia) => banco.acoesEmCurso().filter((a) => raiaDa(a)?.id === raia.id).map(vista),
+    /** A Ação com o histórico (GET /api/mesa/acao/<id>), ou null. */
+    verAcao(id) {
+      const a = banco.lerAcao(id);
+      return a ? { ...vista(a), porQue: a.porQue, comando: a.comando, contexto: a.contexto, historico: banco.historicoDaAcao(id) } : null;
+    },
+    /** Um fato numa Ação (a conferência): a transição gravada, ou null. */
+    aplicar: aplicarNaAcao,
+    /** A sessão é de uma Ação, ou de uma ação com chave? Nela o terminou é da Mesa (a vigia não avisa). */
     fimPorFora(sessionId) {
+      if (banco.sessao(sessionId)?.acaoId) return true;
       const demandaId = banco.sessao(sessionId)?.demandaId;
       return Boolean(demandaId && banco.acaoDaDemanda(demandaId)?.chave);
     },
