@@ -11,7 +11,7 @@
   background: var(--cb-ceu);
   color: var(--cb-tinta);
 }
-.picker::backdrop { background: rgba(5, 6, 8, 0.72); }
+.picker::backdrop { background: var(--cb-veu); }
 .picker-card { padding: var(--cb-esp-5) var(--cb-esp-5) var(--cb-esp-5-5); }
 .picker-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--cb-esp-4); margin-bottom: var(--cb-esp-3-5); }
 .picker-head h2 { margin: 0; font: 700 var(--cb-letra-titulo)/1.15 var(--cb-fonte-titulo); }
@@ -108,7 +108,7 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
   height: 26px;
   margin: 0;
   border: 1px solid var(--cb-linha-forte);
-  border-radius: 13px;
+  border-radius: var(--cb-raio-pilula);
   background: var(--cb-linha-forte);
   cursor: pointer;
   transition: background var(--cb-rapido);

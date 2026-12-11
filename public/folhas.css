@@ -86,7 +86,7 @@
     -webkit-backdrop-filter: blur(18px);
   }
   .folha-pe .req-actions { grid-template-columns: 1fr 1.6fr; gap: var(--cb-esp-3); }
-  .folha-pe .req-btn { min-height: 56px; border-radius: var(--cb-esp-4); font-size: var(--cb-letra-sub); }
+  .folha-pe .req-btn { min-height: 56px; border-radius: var(--cb-raio-ajuste); font-size: var(--cb-letra-sub); }
   .folha-pe .req-feedback { text-align: center; font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
 
   /* Pedido e pergunta: só a linha curta (pedido) ou a Situação (pergunta); sem contexto nem marcas. */
@@ -95,7 +95,7 @@
   /* O cartão do pedido no celular (Cel-Pedido): raio 22, padding 18, o aviso do Mac dentro. */
   .detail .request { gap: var(--cb-esp-3); padding: var(--cb-esp-4-5); }
   .detail .req-tool { font-size: var(--cb-letra-titulo-p); }
-  .detail .req-preview { padding: var(--cb-esp-3) var(--cb-esp-3-5); border-radius: var(--cb-esp-3); font-size: var(--cb-letra); }
+  .detail .req-preview { padding: var(--cb-esp-3) var(--cb-esp-3-5); border-radius: var(--cb-raio-item); font-size: var(--cb-letra); }
 
   /* A conversa na folha do pedido: rótulos à vista e parágrafos, sem balões nem passos (Cel-Pedido). */
   .detail:not([data-folha='detalhe']) .detalhe-conversa { gap: var(--cb-esp-4); }

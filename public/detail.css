@@ -8,14 +8,14 @@
 
 /* ---------- a moldura: vidro ao lado da visão (tela larga) ---------- */
 .detail {
-  --detalhe-raio: 28px;
+  --detalhe-raio: var(--cb-raio-menu);
   --detalhe-margem: var(--cb-esp-6);
   --ctx: var(--cb-carga-normal);
   inset: calc(var(--topbar-h, 0px) + 22px) var(--cb-esp-5) var(--cb-esp-5) auto;
   border: var(--cb-vidro-borda);
   border-radius: var(--detalhe-raio);
   background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / 0.12), rgb(var(--cb-vidro-rgb) / 0.035)), color-mix(in srgb, var(--cb-ceu) 78%, transparent);
-  box-shadow: var(--cb-vidro-brilho), 0 40px 80px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--cb-vidro-brilho), 0 40px 80px rgb(var(--cb-sombra-rgb) / 0.45);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
   color: var(--cb-tinta);
@@ -109,14 +109,14 @@
 }
 
 .detail .detail-bot { flex: none; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; background: none; }
-.detail .detail-bot .astro { --astro: 64px; border: 0; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 62%); }
+.detail .detail-bot .astro { --astro: 64px; border: 0; background: radial-gradient(circle at 34% 28%, rgb(var(--cb-brilho-rgb) / 0.22), rgb(var(--cb-brilho-rgb) / 0.04) 62%); }
 .detail .detail-bot .astro .clawd-estrelas { width: 50%; }
 @media (min-width: 900px) {
   /* No painel o anel do Clawd é o medidor do contexto: o arco vai até a porcentagem, na cor do nível. */
   .detail[data-contexto] .detail-bot .astro { animation: none; }
   .detail[data-contexto] .detail-bot .astro-anel {
     inset: -4px;
-    background: conic-gradient(var(--ctx) 0 var(--ctx-pct, 0%), rgba(255, 255, 255, 0.1) var(--ctx-pct, 0%) 100%);
+    background: conic-gradient(var(--ctx) 0 var(--ctx-pct, 0%), rgb(var(--cb-brilho-rgb) / 0.1) var(--ctx-pct, 0%) 100%);
     animation: none;
   }
 }
@@ -462,7 +462,7 @@
   min-height: 64px;
   padding: var(--cb-esp-3) var(--cb-esp-3-5);
   border: 1px solid var(--cb-linha-forte);
-  border-radius: var(--cb-esp-4);
+  border-radius: var(--cb-raio-ajuste);
   background: color-mix(in srgb, var(--cb-ceu-fundo) 50%, transparent);
   color: var(--cb-tinta);
   font: var(--cb-letra-nome) / 1.4 var(--cb-fonte-texto);

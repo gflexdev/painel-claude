@@ -74,6 +74,8 @@
   /* Os modos da Mesa (quadro Web-Mesa): a borda do Clawd e a pílula de Revisão e de Publicação. */
   --cb-mesa-revisao: #C3E88D;
   --cb-mesa-publicacao: #FFB38A;
+  /* O Clawd que dorme no aviso de Mesa vazia (mesa-view.js desenha com este valor). */
+  --cb-mesa-dorme: #8E8FB0;
 
   /* Céu: fundo de toda Tela, com brilho índigo no alto. */
   --cb-ceu-alto: #1B1F4A;
@@ -148,6 +150,7 @@
   --cb-raio-pilula: 999px;
 
   /* Tamanhos de letra, em rem: seguem o tamanho que a pessoa escolheu no navegador (16 px = 1rem). */
+  --cb-letra-micro: 0.5625rem; /* 9: só o piso do rótulo da barra do celular em tela estreita */
   --cb-letra-mini: 0.6875rem; /* 11 */
   --cb-letra-p: 0.75rem; /* 12 */
   --cb-letra: 0.8125rem; /* 13 */
@@ -164,6 +167,8 @@
   --cb-rapido: 150ms;
   --cb-normal: 300ms;
   --cb-lento: 420ms;
+  /* Deslocamento grande pela tela: o zoom do Mapa e o rastro do menu. */
+  --cb-viagem: 600ms;
   /* O quanto um botão afunda ao ser apertado (scale). */
   --cb-aperto: 0.96;
 
@@ -181,6 +186,9 @@
   --cb-mesa-revisao-rgb: 195 232 141;
   --cb-marca-rgb: 240 132 76;
   --cb-ceu-rgb: 14 16 36;
+  /* Preto das sombras e branco dos brilhos de borda, sempre com transparência. */
+  --cb-sombra-rgb: 0 0 0;
+  --cb-brilho-rgb: 255 255 255;
   --cb-ceu-fundo-rgb: 8 9 23;
   /* O vidro azulado das folhas e das listas suspensas, do alto para o fundo. */
   --cb-folha-rgb: 40 44 96;
@@ -194,6 +202,9 @@
   --cb-rodando-claro: #FFD27A;
   /* Número de caixa vazia (zero): apagado, mas legível em letra grande (3,2:1). */
   --cb-tinta-vazia: #6E6F92;
+  /* Os extremos: a bolinha da chave liga/desliga e a base de --cb-sombra-rgb e --cb-brilho-rgb. */
+  --cb-brilho: #FFFFFF;
+  --cb-sombra: #000000;
 }
 
 /* O halo que pulsa em quem espera você, o mesmo em toda Tela. A cor vem de --halo-cor (padrão: o coral)

@@ -80,7 +80,7 @@
   background: var(--carga-vidro);
   color: var(--cb-tinta);
   font-family: var(--cb-fonte-texto);
-  box-shadow: var(--cb-vidro-brilho), 0 40px 90px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--cb-vidro-brilho), 0 40px 90px rgb(var(--cb-sombra-rgb) / 0.55);
 }
 .carga[open] { display: flex; flex-direction: column; animation: carga-in var(--cb-normal) var(--cb-ease-saida); }
 .carga::backdrop { background: rgb(var(--cb-ceu-fundo-rgb) / 0.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
@@ -291,11 +291,11 @@
   width: min(460px, calc(100vw - 32px));
   padding: var(--cb-esp-6);
   border: 1px solid rgb(var(--cb-vidro-rgb) / 0.2);
-  border-radius: var(--cb-esp-6);
+  border-radius: var(--cb-raio-topo);
   background: linear-gradient(170deg, rgb(var(--cb-folha-rgb) / 0.97), rgb(var(--cb-folha-fundo-rgb) / 0.99));
   color: var(--cb-tinta);
   font-family: var(--cb-fonte-texto);
-  box-shadow: var(--cb-vidro-brilho), 0 30px 70px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--cb-vidro-brilho), 0 30px 70px rgb(var(--cb-sombra-rgb) / 0.55);
 }
 .carga-confirm::backdrop { background: rgb(var(--cb-ceu-fundo-rgb) / 0.7); }
 .carga-confirm h2 { margin: 0 0 var(--cb-esp-3-5); font: 500 var(--cb-letra-titulo-p) / 1.25 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
@@ -307,7 +307,7 @@
   margin: 0 0 var(--cb-esp-4);
   padding: var(--cb-esp-3) var(--cb-esp-3-5);
   border: 1px solid var(--cb-linha);
-  border-radius: var(--cb-esp-3);
+  border-radius: var(--cb-raio-item);
   background: var(--cb-codigo-fundo);
   font: 400 var(--cb-letra-p) / 1.6 var(--cb-fonte-codigo);
   color: var(--cb-tinta-suave);
@@ -371,7 +371,7 @@
   .carga-feedback:not(:empty) { padding-inline: var(--cb-esp-4-5); }
 
   /* A Máquina aberta, resumida: três medidas pequenas, o que mais pesa (três linhas) e os botões de limpar. */
-  .carga-aberta { gap: var(--cb-esp-3); padding: var(--cb-esp-4); border-radius: var(--cb-esp-5); }
+  .carga-aberta { gap: var(--cb-esp-3); padding: var(--cb-esp-4); border-radius: var(--cb-raio-caixa); }
   .carga-aberta-head { flex-wrap: nowrap; gap: var(--cb-esp-2-5); }
   .carga-aberta-head h3 { flex: 1; min-width: 0; font-size: var(--cb-letra-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .carga-badge { flex: none; padding: var(--cb-esp-1) var(--cb-esp-2-5); font-size: var(--cb-letra-p); }
