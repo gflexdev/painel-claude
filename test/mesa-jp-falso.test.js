@@ -73,6 +73,8 @@ test('o jp falso: as quatro raias medem com as contagens do canvas, passos, rasc
   assert.equal(staging.tipo, 'run');
   assert.deepEqual(staging.selos.map((s) => s.t), ['‖ 5']);
   assert.deepEqual(production.selos.map((s) => s.t), ['‖ 1']);
+  const comBotao = caixasDaRaia(beta, MAQUINAS, agora, { podeAgir: true });
+  assert.deepEqual(comBotao.map((c) => c.botao?.t ?? null), ['revisar 12', null, null, null], 'a Train de Staging viva esconde os ▶ de Staging e Production');
   assert.deepEqual(beta.passos.map((p) => [p.passo, p.pr, p.ambiente, p.rascunhoPronto]),
     [['review', 1163, null, true], ['review', 1175, null, false], ['train', null, 'staging', false]]);
   assert.deepEqual(beta.rascunhos.map((r) => r.pr), [1164, 525, 797]);
