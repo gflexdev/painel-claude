@@ -291,7 +291,8 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
 ## A Mesa do Dev-flow (PR 8)
 
 A visão Mesa (menu; no celular, pelo Aviso e pelo endereço `#/mesa`) mostra a Fila de Maintainer de cada repositório
-do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). O PR 8 só lê: as ações chegam no PR 9.
+do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). O PR 8 lê; as ações são do PR 9
+(abaixo).
 
 - **Raias** (`src/mesa-raias.js`): o par (projeto, repositório) do cadastro. O projeto sem repositórios é uma raia
   com o id e o nome dele e o clone na própria pasta; o com repositórios, uma raia por repositório, com o id do
@@ -319,6 +320,35 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   Mesa e `<pr>` só dígitos; o resto dá 400 antes de qualquer script.
 - **Tela** (`public/mesa.js`, puro, e `public/mesa-view.js`): as caixas, os selos, os estados da raia, a busca, as
   gavetas e a Ficha saem da última leitura; a sessão de passo aberta fora da Mesa aparece com o Clawd tracejado.
+
+### As ações da Mesa (PR 9)
+
+- **O ▶** abre uma Demanda por Change no modo **Revisão** (`/jp:pr-review N --session`, ou `--publish` para publicar o
+  rascunho) ou **Publicação** (`/jp:flow train staging|production [--only N] --session`, `/jp:flow pipeline --pr N`,
+  o conferir da Espera de `checkPrompt`/`batchCheckPrompt` do `flow-actions.mjs` do jp do Mac). Esses dois modos só
+  abrem pela Mesa. A máquina é a que a Escolha sugere entre as que têm o clone da raia; o login vencido de uma VPS
+  abre uma sessão Livre lá ("Entrar na VPS").
+- **Tabela** `mesa_acao (id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em,
+  demanda_id, terminada_em, resumo)` (migração 7). `estado`: esperando, rodando, terminada ou cancelada; `vista` diz
+  que a chave do registro local já foi vista. Tempos em ms.
+- **Espera por vaga** (`src/mesa-acoes.js`): o pedido que não acha máquina livre fica `esperando`, na ordem em que foi
+  pedido; a fila anda quando uma sessão termina e no tique de 60 s. Uma ação com máquina dada (o login) não espera
+  atrás da fila. Falhar ao abrir cancela a ação e guarda o erro no `resumo`.
+- **Fim do passo**: no `Stop` da sessão de uma ação com chave (`review-<pr>`, `esteira-hml|prod`), o painel lê o
+  registro local do jp da máquina (`session.sh list --json`). Chave presente: marca `vista` e dá o Aviso de esperando.
+  Chave vista e depois sumida: a ação termina (o resumo é o último texto do Claude), a Demanda é concluída e a raia
+  é medida de novo. O tique relê o registro a cada minuto com a sessão trabalhando e a cada 5 sem ela. O Aviso de
+  "terminou" dessas sessões é da Mesa, não do Vigia.
+- **Scripts sem sessão**: descartar um rascunho (`rascunho.sh discard <PR>`, na máquina dele) e descartar o registro
+  de uma Sessão de passo: na máquina dela, se é do painel e o login bate (`session.sh discard <chave>`); senão, no Mac,
+  `devflow.sh step-session discard <id>`.
+- **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?}` devolve `{abertas, esperando, recusadas,
+  falhas}` (uma ação só: 409 se bloqueada, 502 se não abriu); `POST /api/mesa/script {raia, script, alvo}` e
+  `POST /api/mesa/cancelar {id}` (só a que espera). As três pedem o Ajuste Abrir sessões. O `GET /api/mesa` leva
+  `podeAgir` e as `acoes` de cada raia (ativas e das últimas 24 h).
+- **`PAINEL_MESA_MODELO`** (opus, sonnet ou haiku) troca o modelo das sessões da Mesa; a prova com sessões reais usa
+  haiku. `node scripts/mesa-teste.mjs --home-real` sobe o painel de teste com o HOME de verdade, para as sessões
+  abrirem; o clone falso leva um `CLAUDE.md` que manda a sessão só responder.
 
 ## Ajustes (grupo 2)
 
