@@ -6,7 +6,8 @@
 //   JP_FALSO_FORA=1     o Dev-flow não responde: o que fala com ele sai com código 3
 //   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
 // O que muda com o uso (PR 9) fica no clone, em <clone>/.jp-falso/: o registro local das Sessões de passo
-// (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga) e o que foi descartado.
+// (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga), o que foi descartado e os eventos
+// de cada PR (eventos.json, o `events <pr>`).
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -133,6 +134,12 @@ export function rodar(qual, args) {
     const fora = new Set(lista('passos-descartados.json'));
     const vivos = passos(agora, lista('passos.json'));
     return json({ ...vivos, sessions: vivos.sessions.filter((s) => !fora.has(s.id)) });
+  }
+  // events <pr> --json: os eventos do PR em <clone>/.jp-falso/eventos.json ([{ pr, type, at, actor }]), que o teste escreve.
+  const doPr = /^events (\d+) --json$/.exec(comando)?.[1];
+  if (qual === 'devflow' && doPr) {
+    const eventos = lista('eventos.json').filter((e) => e.pr === Number(doPr)).map(({ pr: _, ...e }, i) => ({ id: i + 1, origin: 'marked', marker: { type: e.type }, body: null, ...e }));
+    return json({ pr: { number: Number(doPr) }, events: eventos });
   }
   const passo = /^step-session discard ([\w-]+)$/.exec(comando)?.[1];
   if (qual === 'devflow' && passo) {

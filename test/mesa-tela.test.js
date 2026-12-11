@@ -387,22 +387,22 @@ test('gaveta com podeAgir: os botões de cada linha, a cabeça, a Espera e os fi
   assert.match(pronto.botoes[1].confirma, /Descartar o rascunho do review do #1163 no Mac/);
   assert.equal(esperando.status, '⧗ esperando vaga, 2ª da fila · abre na primeira máquina que liberar');
   assert.deepEqual(esperando.botoes, [{ t: 'Cancelar', cancelar: 'w', classe: 'leve' }]);
-  assert.deepEqual(g.sobras[0].botoes.map((b) => [b.script, b.alvo]), [['descartar_rascunho', 525]]);
+  assert.deepEqual(pronto.botoes[1].acao, 'descartar_rascunho');
+  assert.deepEqual(pronto.botoes[1].prs, [1164], 'o descarte da linha vai pela Change');
+  assert.deepEqual(g.sobras[0].botoes.map((b) => [b.acao, b.prs]), [['descartar_rascunho', [525]]], 'o da sobra, pelo PR do rascunho');
   assert.equal(g.cabeca, null, 'uma só livre: o ▶ fica na linha');
   assert.deepEqual(g.fins, [{
     id: 'f', titulo: 'Review #1015 · BETA', onde: 'Revisão · Mac · 15 min', agora: 'o #999 saiu da Fila', resumo: 'Review aprovado com 1 achado.', inteiro: null, situacao: 'terminou',
-    botoes: [{ t: 'Dispensar', dispensar: ['f'], classe: 'leve' }],
+    botoes: [],
   }]);
-  assert.equal(g.limparFins, null, 'um só: sem o Dispensar todos');
   // A sessão de uma ação terminada sai do painel com a Demanda concluída: o fim não aponta para ela e mostra a resposta inteira.
   const longo = gaveta(raia({ acoes: [acao({ id: 'f', estado: 'terminada', terminadaEm: AGORA - MIN, resumo: 'x'.repeat(300) })] }), 'revisar', MAQUINAS, AGORA, AGIR).fins[0];
-  assert.deepEqual([longo.resumo.length, longo.inteiro.length, longo.botoes.map((b) => b.t)], [240, 300, ['Dispensar']]);
+  assert.deepEqual([longo.resumo.length, longo.inteiro.length], [240, 300]);
   const dois = gaveta(raia({ acoes: [acao({ id: 'a', change: 1016, estado: 'terminada', terminadaEm: AGORA - MIN }), acao({ id: 'b', change: 1150, estado: 'terminada', terminadaEm: AGORA })] }), 'revisar', MAQUINAS, AGORA, AGIR);
   assert.deepEqual(dois.fins.map((f) => f.agora), ['o #1150 saiu da Fila', 'o #1016 está agora em Revisar'], 'onde a Change foi parar');
-  assert.deepEqual(dois.limparFins, { t: 'Dispensar todos', dispensar: ['b', 'a'], classe: 'leve' });
   const fora = gaveta(raia({ rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
   assert.equal(fora.status, 'em review por @batista · vps-dev · há 12 min');
-  assert.deepEqual(fora.botoes.map((b) => [b.script, b.alvo]), [['descartar_registro', 'p1']]);
+  assert.deepEqual(fora.botoes.map((b) => [b.acao, b.alvo]), [['descartar_registro', 'p1']]);
   const todas = gaveta(raia({ passos: [], rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR);
   assert.deepEqual(todas.cabeca, {
     botao: { t: '▶ revisar 3', acao: 'review', prs: [1016, 1164, 1176], maquinas: ['mac', 'vps-dev'], classe: 'cheio' },
@@ -430,7 +430,7 @@ test('gaveta de Staging com podeAgir: release, pipeline nas follow_*, conferir e
   const comTrain = raia({ passos: [{ id: 't', passo: 'train', ambiente: 'staging', login: 'eu', maquina: 'vps-dev', desde: '2026-12-10T12:00:00Z' }] });
   const gt = gaveta(comTrain, 'staging', MAQUINAS, AGORA, AGIR);
   assert.deepEqual(gt.linhas[0].botoes, [], 'a Train viva esconde o release');
-  assert.deepEqual(gt.train.botoes.map((b) => [b.script, b.alvo]), [['descartar_registro', 't']]);
+  assert.deepEqual(gt.train.botoes.map((b) => [b.acao, b.alvo]), [['descartar_registro', 't']]);
   assert.equal(gt.cabeca, null);
   const fora = gaveta(raia({ passos: [], erro: { tipo: 'fora', texto: 'x' } }), 'revisar', MAQUINAS, AGORA, AGIR);
   assert.deepEqual(fora.linhas[0].botoes.map((b) => b.t), ['Descartar'], 'o Dev-flow fora: os descartes seguem, o resto some');

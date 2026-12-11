@@ -8,11 +8,25 @@ export const ESTADOS = Object.freeze(['registrada', 'aguardando', 'executando', 
 export const ATIVOS = new Set(['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia']);
 const FINAIS = new Set(['validada', 'cancelada', 'resolvida']);
 
-/** Por tipo: como executa e o Efeito esperado. Os outros tipos entram nos próximos tickets (#118 a #127). */
+const aprovada = (a) => /^(approved|aprovado)$/i.test(String(a.contexto?.veredito ?? ''));
+/** Por tipo: como executa e o Efeito esperado. Os outros tipos entram nos próximos tickets (#120 a #127). */
 export const CATALOGO = Object.freeze({
   review: Object.freeze({
     executa: 'sessao', modo: 'revisao', efeito: () => 'em revisão',
     esperado: (a) => `#${a.changes[0].change} com o review pronto: rascunho salvo ou publicado`,
+  }),
+  // Pela decisão na linha, a Mesa escreve na sessão do review; pelo ▶ Publicar review, abre uma sessão com --publish.
+  publicar_review: Object.freeze({
+    executa: 'sessao', modo: 'revisao', efeito: (a) => (aprovada(a) ? 'aprovada' : 'mudança pedida'),
+    esperado: (a) => `o review do #${a.changes[0].pr} publicado ${aprovada(a) ? 'aprovando' : 'pedindo mudanças'}: um evento de review no Dev-flow depois do pedido`,
+  }),
+  descartar_rascunho: Object.freeze({
+    executa: 'script', efeito: () => 'sem rascunho',
+    esperado: (a) => `o rascunho do review do #${a.changes[0].pr} fora da lista da máquina ${a.maquina}`,
+  }),
+  descartar_registro: Object.freeze({
+    executa: 'script', efeito: () => 'sem registro',
+    esperado: (a) => `a Sessão de passo de @${a.contexto?.login ?? '?'} fora do Dev-flow`,
   }),
 });
 
@@ -22,7 +36,7 @@ const MIN = 60_000;
  * para ajustar depois de usar (spec 5).
  */
 export const PRAZO_MS = Object.freeze({
-  review: 10 * MIN, publicar_review: 10 * MIN, descartar_rascunho: 2 * MIN, release: 30 * MIN, train: 30 * MIN,
+  review: 10 * MIN, publicar_review: 10 * MIN, descartar_rascunho: 2 * MIN, descartar_registro: 2 * MIN, release: 30 * MIN, train: 30 * MIN,
   reexecutar_pipeline: 30 * MIN, conferir: 10 * MIN, conferir_todas: 10 * MIN, validar: 2 * MIN, reprovar: 2 * MIN, login: 5 * MIN,
 });
 const minutosDo = (a) => Math.round((PRAZO_MS[a.tipo] ?? 0) / MIN);
@@ -59,11 +73,13 @@ function faltam(acao, confirmadas) {
 const REGRAS = {
   espera: [['registrada', 'aguardando'], (a, f) => ({ estado: 'aguardando', motivo: f.motivo, porQue: f.motivo })],
   abriu: [['registrada', 'aguardando'], (a, f) => ({ estado: 'executando', motivo: null, maquina: f.maquina, porQue: `a sessão abriu na máquina ${f.maquina}` })],
+  comecou: [['registrada', 'aguardando'], (a, f) => ({ estado: 'executando', motivo: null, maquina: f.maquina, porQue: f.porQue ?? `o script começou na máquina ${f.maquina}` })],
   cancelou: [['aguardando'], () => ({ estado: 'cancelada', motivo: null, porQue: 'cancelada por você' })],
-  // O review decidido pela Mesa: publicar segue a confirmar; descartar o rascunho encerra a Ação.
+  // O review decidido pela Mesa: o rascunho pronto é o Efeito dele, e a publicação segue como a Ação publicar_review;
+  // descartar o rascunho encerra o review (o descarte é a Ação descartar_rascunho).
   decidiu: [['executando'], (a, f) => (f.decisao === 'descartar'
     ? { estado: 'cancelada', motivo: null, porQue: 'você descartou o rascunho do review' }
-    : { estado: 'confirmando', motivo: null, porQue: `você decidiu: ${f.decisao}; esperando o Dev-flow` })],
+    : { estado: 'validada', motivo: null, porQue: `o rascunho ficou pronto e você decidiu: ${f.decisao}; a publicação segue como Ação própria` })],
   semRascunho: [['executando'], () => {
     const motivo = 'a sessão acabou sem rascunho do review';
     return { estado: 'divergencia', motivo, porQue: motivo };
@@ -71,7 +87,7 @@ const REGRAS = {
   maquinaSumiu: [['aguardando'], () => ({ estado: 'divergencia', motivo: 'a máquina da Ação sumiu', porQue: 'a máquina da Ação sumiu há 15 min' })],
   sessaoFim: [['executando'], () => ({ estado: 'confirmando', motivo: null, porQue: 'a sessão terminou o passo' })],
   saiu: [['executando'], (a, f) => (f.codigo === 0
-    ? { estado: 'confirmando', motivo: null, porQue: 'o script saiu com 0' }
+    ? { estado: 'confirmando', motivo: null, porQue: f.porQue ?? 'o script saiu com 0' }
     : { estado: 'divergencia', motivo: `o Dev-flow recusou: ${f.texto}`, porQue: `o script saiu com ${f.codigo}` })],
   maquinaNaoResponde: [['executando'], (a) => {
     const motivo = `a máquina ${a.maquina} não responde`;

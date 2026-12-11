@@ -169,7 +169,9 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
 | `POST /api/mesa/acao/<id>/refazer` | só de divergência: cria a Ação nova ligada |
 | `POST /api/mesa/acao/<id>/resolver` | `{ nota }`, só de divergência e só com nota |
 
-Saem as rotas `cancelar`, `dispensar` e `script` antigas: o descarte vira Ação. A `decisao` fica e passa a criar a Ação
+Saem as rotas `cancelar`, `dispensar` e `script` antigas: o descarte vira Ação. O descarte do registro de uma Sessão
+de passo, que a tabela do 3.2 não trazia, também vira Ação (`descartar_registro`, por script, valida quando o passo
+sai do `step-session list`, prazo de 2 min), para a rota `script` sair inteira (#119). A `decisao` fica e passa a criar a Ação
 `publicar_review`. Cada mudança de Ação sobe o carimbo `snapshot.mesa.versao`. Todas pedem o token e o Ajuste Abrir
 sessões, como hoje.
 
@@ -253,8 +255,10 @@ O canvas manda. A fileira "Mesa com estado das Ações" é o contrato; as cópia
 
 ## Não verificado
 
-- O tipo exato do evento de review publicado (aprovado e pedido de mudança): conferir no `events <pr>` de um PR real
-  antes do código do `publicar_review`.
+- ~~O tipo exato do evento de review publicado~~ **Conferido em 11/12/2026** (#119), com `devflow.sh events <pr> --json`
+  do jp 0.51.0 em PRs reais de Staging (#1257, #1258): o review publicado é o evento `review` (pedindo mudança) ou
+  `approved` (aprovado), no PR de review, com `{ id, type, at, actor, origin, marker, body }` dentro de `events`.
+  O `review` também nasce derivado pelo motor, do comentário de um Maintainer (`reference-events.md`).
 - Se `event.sh <pr> rejected --note` é o caminho do `flow reject`, ou se ele faz mais (a skill o chama de
   `flow reject "reason"`).
 - As rotas da API do Woodpecker da versão que a Onebeat roda (`/api/repos/<id>/pipelines/<n>` vale da 1.x à 3.x):

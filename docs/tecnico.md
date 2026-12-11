@@ -343,13 +343,24 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   Chave vista e depois sumida: a ação termina (o resumo é o último texto do Claude), a Demanda é concluída e a raia
   é medida de novo. O tique relê o registro a cada minuto com a sessão trabalhando e a cada 5 sem ela. O Aviso de
   "terminou" dessas sessões é da Mesa, não do Vigia.
-- **Scripts sem sessão**: descartar um rascunho (`rascunho.sh discard <PR>`, na máquina dele) e descartar o registro
-  de uma Sessão de passo: na máquina dela, se é do painel e o login bate (`session.sh discard <chave>`); senão, no Mac,
-  `devflow.sh step-session discard <id>`.
-- **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?}` devolve `{abertas, esperando, recusadas,
-  falhas}` (uma ação só: 409 se bloqueada, 502 se não abriu); `POST /api/mesa/script {raia, script, alvo}` e
-  `POST /api/mesa/cancelar {id}` (só a que espera). As três pedem o Ajuste Abrir sessões. O `GET /api/mesa` leva
-  `podeAgir` e as `acoes` de cada raia (ativas e das últimas 24 h).
+- **Publicar e descartar como Ações** (Mesa com Ações, #119): a decisão pela linha (`POST /api/mesa/decisao`) escreve
+  na sessão do review e vira a Ação `publicar_review` (publicar, trocar) ou `descartar_rascunho` (descartar); o
+  review, com o rascunho pronto, termina validado (ou cancelado no descarte). O ▶ Publicar review abre a sessão
+  `--publish` na máquina do rascunho. Os descartes são Ações de script: o rascunho (`rascunho.sh discard <PR>`, na
+  máquina dele) e o registro de uma Sessão de passo (na máquina dela, se é do painel e o login bate,
+  `session.sh discard <chave>`; senão, no Mac, `devflow.sh step-session discard <id>`). A saída 0 leva a
+  confirmando; a 1 (recusa do Dev-flow) a Divergência.
+- **Conferência pelos eventos**: a conferência lê `devflow.sh events <pr> --json` no clone do Mac, uma vez por PR e
+  leitura da raia. O review publicado aparece como evento `review` (pedindo mudança) ou `approved`, no PR de review.
+  `publicar_review` valida com um deles depois do pedido; o review publicado direto na sessão, sem rascunho, também.
+  `descartar_rascunho` valida quando o PR sai da lista de rascunhos da máquina; `descartar_registro`, quando o passo
+  sai do Dev-flow.
+- **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?, alvo?}` devolve `{abertas, esperando,
+  recusadas, falhas}` (e `acoes`, nas Ações; uma só: 409 se bloqueada, 502 se não abriu). `descartar_rascunho` leva
+  `prs` (a Change de Revisar, ou o PR do rascunho que sobrou) e `descartar_registro` o `alvo` (o id do passo).
+  `POST /api/mesa/acao/<id>/cancelar` cancela a que aguarda. As rotas `script`, `cancelar` e `dispensar` antigas
+  saíram. Todas pedem o Ajuste Abrir sessões. O `GET /api/mesa` leva `podeAgir` e as `acoes` de cada raia (ativas e
+  das últimas 24 h).
 - **Prazo e Divergência** (Mesa com Ações, #118): ao entrar em confirmando, a Ação ganha `prazo_ate` pelo `PRAZO_MS`
   do tipo (`src/acoes.js`, uma tabela só: review 10 min). A conferência (`src/acoes-conferencia.js`) aplica o fato
   `prazo` a cada leitura boa; vencido, a Ação vira Divergência com o motivo (e as Changes que faltam). O Dev-flow fora

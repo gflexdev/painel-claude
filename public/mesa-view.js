@@ -198,7 +198,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   }
 
   /**
-   * Um botão da Mesa: Abrir a sessão, o ▶ (POST /api/mesa/acao), um descarte (/script) ou o Cancelar da espera.
+   * Um botão da Mesa: Abrir a sessão, o ▶ e os descartes (POST /api/mesa/acao), a decisão do review ou o Cancelar da
+   * espera (POST /api/mesa/acao/<id>/cancelar).
    * Resolve depois de reler a Mesa, com o erro da ação (ou '').
    */
   async function agir(raia, b, no) {
@@ -207,21 +208,17 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       return '';
     }
     const confirmacao = confirmacaoDe(b);
+    const descarte = Boolean(b.acao?.startsWith('descartar_'));
     const escolha = b.acao === 'review' ? escolhaDaMaquina(b.maquinas ?? []) : { no: null, escolhida: () => null };
     const pedir = async () => {
       const maquina = escolha.escolhida() ?? b.maquina;
-      if (b.alvos) {
-        for (const alvo of b.alvos) await api.post('/api/mesa/script', { raia: raia.id, script: b.script, alvo });
-        return;
-      }
-      const [caminho, corpoDoPedido] = b.dispensar ? ['/api/mesa/dispensar', { ids: b.dispensar }]
-        : b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
-        : b.decisao ? ['/api/mesa/decisao', { raia: raia.id, pr: b.pr, decisao: b.decisao }]
+      const aparelho = celular.matches ? 'celular' : 'mac';
+      const [caminho, corpoDoPedido] = b.decisao ? ['/api/mesa/decisao', { raia: raia.id, pr: b.pr, decisao: b.decisao, aparelho }]
         : b.responder ? [`/api/permissions/${encodeURIComponent(b.responder.id)}`, { decision: 'allow', answers: { [b.responder.pergunta]: b.responder.opcao } }]
-        : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
-          : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina, aparelho: celular.matches ? 'celular' : 'mac' }];
+        : b.cancelar ? [`/api/mesa/acao/${encodeURIComponent(b.cancelar)}/cancelar`, {}]
+          : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina, alvo: b.alvo, aparelho }];
       // O POST leva uns segundos (lê as Sessões de passo e abre a sessão): até ele voltar, a linha diz "abrindo…".
-      const chaves = b.acao && !b.script ? (b.prs ?? []).map((n) => chaveDeAbrindo(raia.id, n)) : [];
+      const chaves = b.acao && !descarte ? (b.prs ?? []).map((n) => chaveDeAbrindo(raia.id, n)) : [];
       chaves.forEach((k) => abrindo.set(k, maquina ?? null));
       if (no) {
         no.disabled = true;
@@ -254,11 +251,11 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         let pedido = null;
         await new Promise((feito) => {
           confirmar(confirmaNo, {
-            ...confirmacao, manter: b.script ? 'Manter' : 'Cancelar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), corpo: escolha.no,
+            ...confirmacao, manter: descarte ? 'Manter' : 'Cancelar', botao: confirmacao.botao ?? (descarte ? 'Descartar' : 'Seguir'), corpo: escolha.no,
             agir: async () => {
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
-              if (b.script || b.decisao || b.responder) await pedido;
+              if (descarte || b.decisao || b.responder) await pedido;
             },
           });
           confirmaNo.addEventListener('close', feito, { once: true });
@@ -274,7 +271,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     return erroDaAcao;
   }
 
-  /** O botão desenhado de um item de mesa.js ({ t, classe, acao | script | cancelar | href }). */
+  /** O botão desenhado de um item de mesa.js ({ t, classe, acao | decisao | cancelar | href }). */
   function botaoDaMesa(raia, b) {
     if (b.fora) {
       // O endereço de fora (o Woodpecker) abre em outra aba, sem levar a página do painel junto.
@@ -1136,7 +1133,6 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       const resumo = el('summary', 'mesa-bloco-titulo');
       resumo.append(el('b', '', `Feitos hoje · ${g.fins.length}`), el('span', 'mesa-nota', 'o que a Mesa terminou nas últimas 24 h'));
       feitos.append(resumo);
-      if (g.limparFins) feitos.append(botoesNo(raia, [g.limparFins]));
       feitos.append(...g.fins.map((f) => fimNo(raia, f)));
       lista.append(feitos);
     }

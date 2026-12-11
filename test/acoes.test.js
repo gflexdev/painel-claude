@@ -126,3 +126,26 @@ test('com o Dev-flow fora o relógio para: o prazo não vence e, na volta, anda 
   assert.equal(relogio(a, false, AGORA), null);
   assert.equal(relogio(acao('executando'), true, AGORA), null);
 });
+
+test('o catálogo traz publicar_review, descartar_rascunho e descartar_registro, com o Efeito esperado de cada um (spec 3.2)', () => {
+  assert.deepEqual([CATALOGO.publicar_review.executa, CATALOGO.descartar_rascunho.executa, CATALOGO.descartar_registro.executa], ['sessao', 'script', 'script']);
+  assert.equal(efeitoDe(acao('confirmando', { tipo: 'publicar_review', contexto: { veredito: 'approved' } })), 'aprovada');
+  assert.equal(efeitoDe(acao('confirmando', { tipo: 'publicar_review', contexto: { veredito: 'review' } })), 'mudança pedida');
+  assert.equal(efeitoDe(acao('confirmando', { tipo: 'descartar_rascunho' })), 'sem rascunho');
+  assert.equal(efeitoDe(acao('confirmando', { tipo: 'descartar_registro' })), 'sem registro');
+  assert.equal(PRAZO_MS.descartar_registro, 2 * 60_000);
+});
+
+test('o review decidido pela Mesa: publicar valida o review (a publicação segue como Ação própria); descartar cancela', () => {
+  const publicar = aplicar(acao('executando'), { tipo: 'decidiu', decisao: 'trocar' }, 5);
+  assert.equal(publicar.campos.estado, 'validada');
+  assert.match(publicar.evento.porQue, /trocar.*Ação própria/);
+  assert.equal(aplicar(acao('executando'), { tipo: 'decidiu', decisao: 'descartar' }, 5).campos.estado, 'cancelada');
+});
+
+test('o script começou (executando, com a máquina); a decisão entregue à sessão do review vai a confirmando com o porquê dado', () => {
+  const r = aplicar(acao('registrada'), { tipo: 'comecou', maquina: 'vps-dev' }, 5);
+  assert.deepEqual([r.campos.estado, r.campos.maquina, r.evento.porQue], ['executando', 'vps-dev', 'o script começou na máquina vps-dev']);
+  assert.equal(aplicar(acao('registrada'), { tipo: 'comecou', maquina: 'mac', porQue: 'a decisão foi à sessão do review' }, 5).evento.porQue, 'a decisão foi à sessão do review');
+  assert.equal(aplicar(acao('executando'), { tipo: 'saiu', codigo: 0, porQue: 'a sessão recebeu a decisão' }, 5).evento.porQue, 'a sessão recebeu a decisão');
+});

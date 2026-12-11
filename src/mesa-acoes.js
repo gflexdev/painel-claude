@@ -1,11 +1,10 @@
 // src/mesa-acoes.js
 // As ações da Mesa (spec do PR 8, 3.8 a 3.10): o ▶ de uma caixa ou gaveta vira uma Demanda do motor no clone da raia,
 // com o comando do jp. Cada pedido é uma linha da `mesa_acao`: espera por vaga, roda, termina pelo registro local
-// das Sessões de passo (a chave apareceu e sumiu) ou é cancelada na espera. Os scripts sem sessão (os descartes)
-// rodam pela medição. A parte pura fica exportada para os testes.
-// Os tipos do CATALOGO de src/acoes.js (hoje o review) já são Ações (spec da Mesa com Ações, 3.6): gravadas como
-// registradas antes de abrir, com sessão sem Demanda, e confirmadas pela conferência (src/acoes-conferencia.js). Os
-// outros seguem pela mesa_acao até os próximos tickets.
+// das Sessões de passo (a chave apareceu e sumiu) ou é cancelada na espera. A parte pura fica exportada para os testes.
+// Os tipos do CATALOGO de src/acoes.js (o review, a publicação do review e os descartes) já são Ações (spec da Mesa com
+// Ações, 3.6): gravadas como registradas antes de abrir, com sessão sem Demanda ou com o script pela medição, e
+// confirmadas pela conferência (src/acoes-conferencia.js). Os outros seguem pela mesa_acao até o #120.
 import { randomUUID } from 'node:crypto';
 import { CATALOGO, aplicar, efeitoDe, esperadoDe } from './acoes.js';
 import { MODOS } from './modos.js';
@@ -13,8 +12,9 @@ import { AVISO, avisoOf } from './vigia.js';
 import { raiaPeloId } from './mesa-raias.js';
 import { chave as chaveDoNome } from './projetos.js';
 
-export const ACOES = Object.freeze(['review', 'publicar_review', 'release', 'train', 'pipeline', 'conferir', 'conferir_todas', 'login']);
-export const SCRIPTS = Object.freeze(['descartar_rascunho', 'descartar_registro']);
+export const ACOES = Object.freeze([
+  'review', 'publicar_review', 'release', 'train', 'pipeline', 'conferir', 'conferir_todas', 'login', 'descartar_rascunho', 'descartar_registro',
+]);
 export const DECISOES = Object.freeze(['publicar', 'trocar', 'descartar']);
 const GRUPO = Object.freeze({ revisar: 'revisar', staging: 'publicarHml', validacao: 'validacao', production: 'publicarProd' });
 const AMBIENTE = Object.freeze({ staging: 'hml', production: 'prod' });
@@ -294,13 +294,6 @@ export function createMesaAcoes(deps) {
     }
   }
 
-  /** O review andou: a Change saiu de Revisar na última leitura (publicado, devolvido ou fechado). */
-  function saiuDeRevisar(a) {
-    if (a.caixa !== 'revisar' || a.change == null) return false;
-    const raia = raiaDa(a);
-    const linhas = raia ? medicao.estado(raia.id).leitura?.grupos?.revisar : null;
-    return Array.isArray(linhas) && !linhas.some((l) => numeroDaChange(l) === a.change);
-  }
   /** A sessão parada guarda a última fala dela no resumo: é a pergunta que a linha mostra até você responder. */
   /** Confere se o `run` da Train está vivo na máquina da ação; falha na conferência conta como parada (avisa você). */
   async function verFundo(a, trabalhando) {
@@ -371,9 +364,23 @@ export function createMesaAcoes(deps) {
     const sessao = sessaoDaAcao(a.id);
     return vistaDaAcao(a, sessao, situacaoDe(sessao?.id));
   };
-  /** A Ação ativa do mesmo tipo e da mesma Change na raia, ou null: a trava contra o pedido duplo. */
-  const ativaIgual = (raia, tipo, change) => banco.acoesEmCurso()
-    .find((a) => a.tipo === tipo && a.changes.some((c) => c.change === change) && raiaDa(a)?.id === raia.id) ?? null;
+  /**
+   * A Ação ativa do mesmo tipo e da mesma Change na raia (o descarte do registro: do mesmo passo), ou null: a trava
+   * contra o pedido duplo.
+   */
+  const ativaIgual = (raia, nova) => banco.acoesEmCurso().find((a) => a.tipo === nova.acao && raiaDa(a)?.id === raia.id
+    && (nova.acao === 'descartar_registro' ? a.contexto?.id === nova.contexto.id : a.changes.some((c) => c.change === nova.change))) ?? null;
+
+  /** Grava a Ação como registrada, antes de qualquer efeito; devolve o id. */
+  function gravar(raia, { acao, caixa, change, pr, titulo, comando, maquina, contexto, quem, refeitaDe = null }) {
+    const id = randomUUID();
+    banco.registrarAcao({
+      id, projeto: raia.projeto, repositorio: raia.repositorio, tipo: acao, caixa, changes: [{ change, pr }],
+      titulo, estado: 'registrada', quem, maquina, comando, contexto, pedidaEm: agora(), refeitaDe,
+    }, `pedida por você ${quem === 'celular' ? 'no celular' : 'no Mac'}`);
+    medicao.mudou();
+    return id;
+  }
 
   /** Aplica um fato na Ação e grava a transição com o histórico; null se o fato não mudou nada. `extra` vai junto. */
   function aplicarNaAcao(id, fato, extra = {}) {
@@ -399,8 +406,25 @@ export function createMesaAcoes(deps) {
     return a;
   }
 
-  /** Abre a sessão da Ação registrada ou aguardando; sem máquina livre, ela fica aguardando. */
+  /** O script do descarte (spec 3.2): roda pela medição na máquina da Ação; a saída diz confirmando ou Divergência. */
+  async function executarScript(a, raia) {
+    aplicarNaAcao(a.id, { tipo: 'comecou', maquina: a.maquina });
+    const [chamada, extra] = a.tipo === 'descartar_rascunho' ? ['descartar_rascunho', { pr: a.changes[0].pr }] : [a.contexto.chamada, a.contexto.extra];
+    try {
+      await medicao.rodar(raia.id, a.maquina, chamada, extra);
+    } catch (error) {
+      aplicarNaAcao(a.id, error.tipo === 'recusa' ? { tipo: 'saiu', codigo: 1, texto: error.message } : { tipo: 'falhou', texto: error.message });
+      onError(`a Ação ${a.tipo} da Mesa não rodou`, error);
+      return;
+    }
+    aplicarNaAcao(a.id, { tipo: 'saiu', codigo: 0 });
+    medicao.pedir(raia.id, 'passos');
+    log(`mesa: ${chamada} em ${raia.id} (${a.maquina})`);
+  }
+
+  /** Abre a sessão da Ação registrada ou aguardando (o descarte roda o script); sem máquina livre, ela fica aguardando. */
   async function executar(a, raia) {
+    if (CATALOGO[a.tipo].executa === 'script') return executarScript(a, raia);
     const m = a.maquina ?? escolher(raia, { recusas: recusas() });
     if (!m) {
       aplicarNaAcao(a.id, { tipo: 'espera', motivo: 'aguardando máquina livre' });
@@ -417,13 +441,43 @@ export function createMesaAcoes(deps) {
     }
   }
 
+  /**
+   * Os descartes do pedido (spec 3.2), cada um com a máquina, o título e o comando. O rascunho: `prs` são as Changes
+   * de Revisar ou, para a sobra (o PR que saiu de Revisar), o PR do rascunho. O registro: `alvo` é o id da Sessão de
+   * passo; o seu sai do registro local da máquina, o de outro sai do Dev-flow pelo Mac. Lança 409 sem o alvo.
+   */
+  function descartesDoPedido(raia, corpo, passos) {
+    if (corpo.acao === 'descartar_registro') {
+      const p = passos.find((x) => x.id === corpo.alvo);
+      if (!p) throw falha(409, 'a Sessão de passo não está mais no Dev-flow; meça de novo');
+      const minha = maquinas().some((m) => m.id === p.maquina) && medicao.logins()[p.maquina]?.login === p.login;
+      const chave = p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`;
+      const [chamada, extra, comando] = minha
+        ? ['descartar_registro', { chave }, `session.sh discard ${chave}`]
+        : ['descartar_passo', { id: p.id }, `devflow step-session discard ${p.id}`];
+      return [{
+        acao: corpo.acao, caixa: p.passo === 'review' ? 'revisar' : p.ambiente === 'production' ? 'production' : 'staging', change: p.pr, pr: p.pr,
+        maquina: minha ? p.maquina : 'mac', contexto: { ...p, chamada, extra }, titulo: `Descartar o registro ${chave} · ${raia.nome}`, comando,
+      }];
+    }
+    const prs = corpo.prs ?? [];
+    if (!prs.length) throw falha(400, 'a ação pede os PRs');
+    const revisar = medicao.estado(raia.id).leitura?.grupos?.revisar ?? [];
+    return prs.map((change) => {
+      const l = revisar.find((x) => numeroDaChange(x) === change) ?? null;
+      const pr = l ? l.review ?? l.hml ?? l.prod : change;
+      const maquina = maquinaDoRascunho(raia, pr);
+      return { acao: corpo.acao, caixa: 'revisar', change, pr, maquina, contexto: l, titulo: `Descartar o rascunho #${pr} · ${raia.nome}`, comando: `rascunho.sh discard ${pr}` };
+    });
+  }
+
   /** O ▶ de um tipo do CATALOGO: grava cada Ação como registrada antes de abrir qualquer sessão (spec 3.6). */
   async function pedirAcoes(raia, novas, passos, corpo) {
     const recusadas = [];
     const criadas = [];
     const quem = corpo.aparelho === 'celular' ? 'celular' : 'mac';
     for (const nova of novas) {
-      let igual = ativaIgual(raia, nova.acao, nova.change);
+      let igual = ativaIgual(raia, nova);
       // A Divergência não segura o ▶: pedir de novo é o "tentar de novo" (refazer), com a Ação nova ligada à velha.
       const refeita = igual?.estado === 'divergencia' ? igual : null;
       if (refeita) igual = null;
@@ -436,17 +490,18 @@ export function createMesaAcoes(deps) {
         recusadas.push({ pr: nova.change, motivo });
         continue;
       }
-      const maquina = corpo.maquina ?? null;
+      // O publicar pelo ▶ roda na máquina do rascunho e leva o veredito dele (o Efeito esperado).
+      const rascunho = nova.acao === 'publicar_review' ? medicao.estado(raia.id).rascunhos.find((r) => r.pr === nova.pr) : null;
+      const maquina = nova.maquina ?? (rascunho ? maquinaDoRascunho(raia, nova.pr) : corpo.maquina ?? null);
       if (maquina && !raia.clones[maquina]) throw falha(409, 'a raia não tem o clone nesta máquina');
-      const { pedido, titulo } = pedidoDaAcao(nova.acao, { pr: nova.pr, caixa: nova.caixa, raia: raia.nome });
-      const linha = (medicao.estado(raia.id).leitura?.grupos?.[GRUPO[nova.caixa]] ?? []).find((l) => numeroDaChange(l) === nova.change) ?? null;
-      const id = randomUUID();
-      banco.registrarAcao({
-        id, projeto: raia.projeto, repositorio: raia.repositorio, tipo: nova.acao, caixa: nova.caixa, changes: [{ change: nova.change, pr: nova.pr }],
-        titulo, estado: 'registrada', quem, maquina, comando: pedido, contexto: linha, pedidaEm: agora(), refeitaDe: refeita?.id ?? null,
-      }, `pedida por você ${quem === 'celular' ? 'no celular' : 'no Mac'}`);
+      if (nova.acao === 'publicar_review' && !rascunho) throw falha(409, 'o rascunho não está em nenhuma máquina; meça de novo');
+      const { pedido, titulo } = nova.titulo ? { pedido: nova.comando, titulo: nova.titulo } : pedidoDaAcao(nova.acao, { pr: nova.pr, caixa: nova.caixa, raia: raia.nome });
+      const linha = nova.contexto !== undefined ? nova.contexto
+        : (medicao.estado(raia.id).leitura?.grupos?.[GRUPO[nova.caixa]] ?? []).find((l) => numeroDaChange(l) === nova.change) ?? null;
+      const id = gravar(raia, {
+        ...nova, titulo, comando: pedido, maquina, quem, refeitaDe: refeita?.id ?? null, contexto: rascunho ? { ...linha, veredito: rascunho.veredito } : linha,
+      });
       if (refeita) aplicarNaAcao(refeita.id, { tipo: 'refazer' });
-      medicao.mudou();
       criadas.push(id);
     }
     for (const id of criadas) await executar(banco.lerAcao(id), raia);
@@ -485,6 +540,10 @@ export function createMesaAcoes(deps) {
     async pedir(corpo) {
       const raia = raiaPeloId(raias(), corpo.raia);
       if (!raia) throw falha(400, 'a raia não está na Mesa');
+      if (corpo.acao?.startsWith('descartar_')) {
+        const passos = await passosAgora(raia);
+        return emFila(() => pedirAcoes(raia, descartesDoPedido(raia, corpo, passos), passos, corpo));
+      }
       const novas = acoesDoPedido(raia, corpo, medicao.estado(raia.id).leitura);
       const passos = corpo.acao === 'login' ? [] : await passosAgora(raia);
       if (CATALOGO[corpo.acao]) return emFila(() => pedirAcoes(raia, novas, passos, corpo));
@@ -499,8 +558,7 @@ export function createMesaAcoes(deps) {
             recusadas.push({ pr: nova.change, motivo });
             continue;
           }
-          let maquina = corpo.maquina ?? null;
-          if (nova.acao === 'publicar_review') maquina = maquinaDoRascunho(raia, nova.pr);
+          const maquina = corpo.maquina ?? null;
           if (maquina && !raia.clones[maquina]) throw falha(409, 'a raia não tem o clone nesta máquina');
           banco.criarAcao({ ...linha, projeto: raia.projeto, repositorio: raia.repositorio, maquina, estado: 'esperando', pedidaEm: agora() });
           criadas.push(linha.id);
@@ -557,11 +615,6 @@ export function createMesaAcoes(deps) {
           continue;
         }
         const sessao = sessoes.at(-1);
-        // A sessão pode não fechar o registro depois de publicar: o PR fora de Revisar já é o fim do review.
-        if (saiuDeRevisar(a)) {
-          await terminar(a, sessao?.id);
-          continue;
-        }
         const trabalhando = situacaoDe(sessao?.id) === 'working';
         if (sessao && !trabalhando && !a.resumo) await guardarPergunta(a, sessao.id);
         if (a.acao === 'train' && sessao) await verFundo(a, trabalhando);
@@ -574,9 +627,12 @@ export function createMesaAcoes(deps) {
     },
     /**
      * A decisão de um review pronto (publicar, trocar o veredito, descartar): o texto vai à sessão de review da Mesa,
-     * que espera o seu OK. Review feito fora da Mesa não tem sessão aqui: 409, e fica o Publicar review.
+     * que espera o seu OK. A decisão vira uma Ação (spec 3.2): publicar e trocar, a `publicar_review`, confirmada pelo
+     * evento de review do PR; descartar, a `descartar_rascunho`, confirmada quando o rascunho some. O review, com o
+     * rascunho pronto, termina: validado, ou cancelado no descarte. Review feito fora da Mesa não tem sessão aqui: 409,
+     * e fica o ▶ Publicar review.
      */
-    async decidirReview({ raia: id, pr, decisao }) {
+    async decidirReview({ raia: id, pr, decisao, aparelho }) {
       if (!DECISOES.includes(decisao)) throw falha(400, 'decisão desconhecida');
       const raia = raiaPeloId(raias(), id);
       if (!raia) throw falha(400, 'a raia não está na Mesa');
@@ -587,29 +643,44 @@ export function createMesaAcoes(deps) {
       if (!r) throw falha(409, 'o rascunho ainda não está pronto; meça de novo');
       const sessao = sessaoDaAcao(a.id);
       if (!sessao || sessao.encerradaEm) throw falha(409, 'a sessão do review não existe mais; use o Publicar review');
-      const entrega = await motor.enviar(sessao.id, textoDaDecisao(decisao, { pr: prDoReview, veredito: r.veredito }));
-      log(`mesa: decisão ${decisao} do review #${prDoReview} enviada (sessão ${sessao.id.slice(0, 8)})`);
-      aplicarNaAcao(a.id, { tipo: 'decidiu', decisao });
-      return { sessionId: sessao.id, entrega };
-    },
-    /** Só a que espera vira cancelada. */
-    cancelar(id) {
-      const a = banco.acao(id);
-      if (!a) throw falha(404, 'a ação não existe');
-      if (a.estado !== 'esperando') throw falha(409, 'só a ação esperando vaga pode ser cancelada');
-      banco.mudarAcao(id, { estado: 'cancelada', terminadaEm: agora(), resumo: 'cancelada por você' });
-    },
-    /** Tira da gaveta as terminadas (ou canceladas) que você já leu. Devolve quantas saíram. */
-    dispensar(ids) {
-      let n = 0;
-      for (const id of ids) {
-        const a = banco.acao(id);
-        if (a && (a.estado === 'terminada' || a.estado === 'cancelada') && !a.dispensadaEm) {
-          banco.mudarAcao(id, { dispensadaEm: agora() });
-          n += 1;
-        }
+      const nova = { acao: decisao === 'descartar' ? 'descartar_rascunho' : 'publicar_review', change: pr };
+      const igual = ativaIgual(raia, nova);
+      if (igual) throw Object.assign(falha(409, 'esta Ação já está em curso'), { acao: vista(igual) });
+      const texto = textoDaDecisao(decisao, { pr: prDoReview, veredito: r.veredito });
+      const veredito = decisao === 'trocar' ? (aprovado(r.veredito) ? 'review' : 'approved') : r.veredito;
+      const acaoId = gravar(raia, {
+        ...nova, caixa: 'revisar', pr: prDoReview, comando: texto, maquina: a.maquina, quem: aparelho === 'celular' ? 'celular' : 'mac',
+        titulo: nova.acao === 'publicar_review' ? pedidoDaAcao('publicar_review', { pr: prDoReview, raia: raia.nome }).titulo : `Descartar o rascunho #${prDoReview} · ${raia.nome}`,
+        contexto: nova.acao === 'publicar_review' ? { ...a.contexto, veredito } : a.contexto,
+      });
+      aplicarNaAcao(acaoId, { tipo: 'comecou', maquina: a.maquina, porQue: `a decisão foi à sessão do review na máquina ${a.maquina}` });
+      let entrega;
+      try {
+        entrega = await motor.enviar(sessao.id, texto);
+      } catch (error) {
+        aplicarNaAcao(acaoId, { tipo: 'falhou', texto: error.message });
+        throw falha(502, error.message);
       }
-      return n;
+      log(`mesa: decisão ${decisao} do review #${prDoReview} enviada (sessão ${sessao.id.slice(0, 8)})`);
+      aplicarNaAcao(acaoId, { tipo: 'saiu', codigo: 0, porQue: 'a sessão do review recebeu a decisão; esperando o Dev-flow' });
+      aplicarNaAcao(a.id, { tipo: 'decidiu', decisao });
+      return { sessionId: sessao.id, entrega, acoes: [vista(banco.lerAcao(acaoId))] };
+    },
+    /**
+     * Cancelar (POST /api/mesa/acao/<id>/cancelar): só a Ação aguardando. 404 se não existe, 409 em outro estado.
+     */
+    cancelar(id) {
+      const a = banco.lerAcao(id);
+      if (!a) {
+        // shortcut: a linha antiga da mesa_acao esperando vaga (release, Train, conferir, login) cancela aqui até virar Ação no #120.
+        const velha = banco.acao(id);
+        if (velha?.estado !== 'esperando') throw falha(404, 'a Ação não existe');
+        banco.mudarAcao(id, { estado: 'cancelada', terminadaEm: agora(), resumo: 'cancelada por você' });
+        return { id, estado: 'cancelada' };
+      }
+      if (a.estado !== 'aguardando') throw falha(409, 'só a Ação aguardando pode ser cancelada');
+      aplicarNaAcao(id, { tipo: 'cancelou' });
+      return vista(banco.lerAcao(id));
     },
     /**
      * As sessões da Mesa paradas esperando você (o selo do menu). O review com rascunho já conta pela medição; o parado
@@ -624,32 +695,6 @@ export function createMesaAcoes(deps) {
       const reviews = banco.acoesEmCurso().filter((a) => a.tipo === 'review' && a.estado === 'executando' && parada(sessaoDaAcao(a.id)?.id)
         && !rascunhoDaAcao(a)).length;
       return velhas + reviews;
-    },
-    /** Os scripts sem sessão (Desvio 9): o descarte do rascunho e do registro de uma Sessão de passo. */
-    async script({ raia: id, script, alvo }) {
-      const raia = raiaPeloId(raias(), id);
-      if (!raia) throw falha(400, 'a raia não está na Mesa');
-      const estado = medicao.estado(raia.id);
-      let saida;
-      try {
-        if (script === 'descartar_rascunho') {
-          saida = await medicao.rodar(raia.id, maquinaDoRascunho(raia, alvo), 'descartar_rascunho', { pr: alvo });
-        } else if (script === 'descartar_registro') {
-          const p = estado.passos.find((x) => x.id === alvo);
-          if (!p) throw falha(409, 'a Sessão de passo não está mais no Dev-flow; meça de novo');
-          const minha = maquinas().some((m) => m.id === p.maquina) && medicao.logins()[p.maquina]?.login === p.login;
-          const chave = p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`;
-          saida = minha
-            ? await medicao.rodar(raia.id, p.maquina, 'descartar_registro', { chave })
-            : await medicao.rodar(raia.id, 'mac', 'descartar_passo', { id: p.id });
-        } else throw falha(400, 'script desconhecido');
-      } catch (error) {
-        if (error.status) throw error;
-        throw falha(error.tipo === 'sem-clone' || error.tipo === 'sem-plugin' ? 409 : 502, error.message);
-      }
-      medicao.pedir(raia.id, 'passos');
-      log(`mesa: ${script} ${alvo} em ${raia.id}`);
-      return { saida: String(saida ?? '').trim().split('\n').at(-1) ?? '' };
     },
     /** Para o GET /api/mesa: as ativas e as das últimas 24 h, com a sessão, a situação e a posição na espera. */
     daRaia(raia) {
@@ -692,7 +737,7 @@ export function createMesaAcoes(deps) {
       const raia = raiaDa(a);
       if (!raia) throw falha(409, 'a raia da Ação saiu da Mesa');
       try {
-        return await this.pedir({ raia: raia.id, acao: a.tipo, caixa: a.caixa, prs: a.changes.map((c) => c.change), aparelho });
+        return await this.pedir({ raia: raia.id, acao: a.tipo, caixa: a.caixa, prs: a.changes.map((c) => c.change), alvo: a.contexto?.id, aparelho });
       } catch (error) {
         // A Ação nova foi gravada e não abriu (502): ela é a resposta, já em Divergência, para a tela abrir.
         const nova = error.status === 502 ? banco.refeitaPor(id) : null;

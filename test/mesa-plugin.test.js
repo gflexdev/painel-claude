@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import {
   pipelineDaFicha, planoDaTrain,
   TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida, passosDaSaida,
-  motivosDoRelatorio, rascunhosDaSaida, registrosDaSaida, relatoriosDaSaida, repoDaUrl, scriptDaMesa, scriptDosNomes, versaoServe,
+  eventosDaSaida, motivosDoRelatorio, rascunhosDaSaida, registrosDaSaida, relatoriosDaSaida, repoDaUrl, scriptDaMesa, scriptDosNomes, versaoServe,
 } from '../src/mesa-plugin.js';
 import { aspas } from '../src/remoto.js';
 
@@ -249,4 +249,26 @@ test('train_rodando: o pgrep do run da Train, que não acha a si mesmo, com o am
   const script = scriptDaMesa('train_rodando', { clone: '/m/beta', plugin: '/p/jp', ambiente: 'staging' });
   assert.match(script, /pgrep -f 'flow-train-collect\[\.\]mjs run \.\*--environment staging' >\/dev\/null && echo sim \|\| echo nao/);
   assert.throws(() => scriptDaMesa('train_rodando', { clone: '/m/beta', plugin: '/p/jp', ambiente: "x'; rm" }), /ambiente inválido/);
+});
+
+test('events <pr> (o cliente do Dev-flow, como os outros scripts): o comando e a leitura dos eventos', () => {
+  const onde = { clone: '/m/jaguar-beta', plugin: '/p/jp' };
+  assert.match(scriptDaMesa('eventos', { ...onde, pr: 1015 }), /devflow\.sh" events 1015 --json >"\$f"; /);
+  assert.throws(() => scriptDaMesa('eventos', { ...onde, pr: '1; rm' }), /número do PR/);
+  assert.equal(TEMPOS.eventos, 30_000);
+  // O formato do `devflow events <pr> --json` de um PR real (jp 0.51.0, conferido em 11/12/2026).
+  const saida = JSON.stringify({
+    pr: { number: 1015 },
+    events: [
+      { id: 1, type: 'selfreview', at: '2026-12-11T16:25:06Z', actor: 'igor', origin: 'marked', marker: { type: 'selfreview' }, body: null },
+      { id: 2, type: 'approved', at: '2026-12-11T16:34:16Z', actor: 'igor', origin: 'marked', marker: { type: 'approved', note: 'x' }, body: 'texto' },
+      { id: 3, at: '2026-12-11T16:35:00Z' },
+      { id: 4, type: 'review', at: 'ontem' },
+    ],
+  });
+  assert.deepEqual(eventosDaSaida(saida), [
+    { tipo: 'selfreview', em: Date.parse('2026-12-11T16:25:06Z'), autor: 'igor' },
+    { tipo: 'approved', em: Date.parse('2026-12-11T16:34:16Z'), autor: 'igor' },
+  ], 'o evento sem tipo ou sem data fica de fora');
+  assert.throws(() => eventosDaSaida('{"pr":{}}'), (e) => e.tipo === 'formato');
 });

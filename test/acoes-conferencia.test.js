@@ -21,10 +21,42 @@ test('fatoDaLeitura do review: o passo sumido com o rascunho pronto fecha a sess
   assert.equal(fatoDaLeitura({ ...review('executando'), tipo: 'train' }, { passos: [], rascunhos: [rascunho] }), null);
 });
 
+test('fatoDaLeitura: o review publicado direto na sessão (o evento de review depois do pedido) fecha a sessão em vez de virar Divergência', () => {
+  const pedida = review('executando', { pedidaEm: 1_000 });
+  const depois = [{ tipo: 'approved', em: 2_000 }];
+  assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: depois, sessaoEncerrada: true }), { tipo: 'sessaoFim' });
+  assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: depois }), { tipo: 'sessaoFim' }, 'a sessão segue aberta');
+  assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 500 }], sessaoEncerrada: true }), { tipo: 'semRascunho' }, 'o review de antes não conta');
+  assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: [{ tipo: 'selfreview', em: 2_000 }], sessaoEncerrada: true }), { tipo: 'semRascunho' });
+  assert.equal(fatoDaLeitura(pedida, { passos: [passo], rascunhos: [], eventos: depois }), null, 'o passo vivo');
+});
+
+test('fatoDaLeitura de publicar_review: valida pelo evento de review depois do pedido', () => {
+  const publicar = (estado) => review(estado, { tipo: 'publicar_review', pedidaEm: 1_000 });
+  const confirma = { tipo: 'leitura', confirmadas: [1016], contradiz: null };
+  assert.equal(fatoDaLeitura(publicar('confirmando'), { passos: [], rascunhos: [], eventos: [] }), null);
+  assert.equal(fatoDaLeitura(publicar('confirmando'), { passos: [], rascunhos: [], eventos: [{ tipo: 'review', em: 999 }] }), null, 'o de antes do pedido');
+  assert.deepEqual(fatoDaLeitura(publicar('confirmando'), { passos: [passo], rascunhos: [], eventos: [{ tipo: 'review', em: 1_000 }] }), confirma);
+  assert.deepEqual(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 3_000 }] }), { tipo: 'sessaoFim' }, 'pelo ▶: a sessão publicou');
+  assert.deepEqual(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [], sessaoEncerrada: true }), { tipo: 'sessaoFim' }, 'a sessão acabou: o prazo decide');
+  assert.equal(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [] }), null);
+});
+
+test('fatoDaLeitura dos descartes: o rascunho fora da lista da máquina; o passo fora do Dev-flow', () => {
+  const confirma = { tipo: 'leitura', confirmadas: [1016], contradiz: null };
+  const rasc = review('confirmando', { tipo: 'descartar_rascunho' });
+  assert.equal(fatoDaLeitura(rasc, { passos: [], rascunhos: [rascunho] }), null);
+  assert.deepEqual(fatoDaLeitura(rasc, { passos: [], rascunhos: [{ pr: 9 }] }), confirma);
+  const reg = review('confirmando', { tipo: 'descartar_registro', contexto: { id: 'p1' } });
+  assert.equal(fatoDaLeitura(reg, { passos: [{ ...passo, id: 'p1' }], rascunhos: [] }), null);
+  assert.deepEqual(fatoDaLeitura(reg, { passos: [{ ...passo, id: 'p2' }], rascunhos: [] }), confirma);
+  assert.equal(fatoDaLeitura(review('executando', { tipo: 'descartar_rascunho' }), { passos: [], rascunhos: [] }), null, 'o script ainda roda');
+});
+
 function montar(acoes) {
   const relogio = { agora: 100_000 };
-  const lidas = { passos: 0, rascunhos: [] };
-  const estado = { passos: [passo], rascunhos: [] };
+  const lidas = { passos: 0, rascunhos: [], eventos: [] };
+  const estado = { passos: [passo], rascunhos: [], eventos: [] };
   const ajustes = [];
   const banco = { ajustarPrazo: (id, campos) => { ajustes.push([id, campos]); Object.assign(acoes.find((a) => a.id === id), campos); }, acoesEmCurso: () => acoes.filter((a) => ['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia'].includes(a.estado)), lerAcao: (id) => acoes.find((a) => a.id === id), sessoesDaAcao: () => [] };
   const medicao = {
@@ -33,7 +65,11 @@ function montar(acoes) {
       if (medicao.fora) throw Object.assign(new Error('fora'), { tipo: 'fora' });
       return estado.passos;
     },
-    rodar: async (raia, maquina, chamada) => {
+    rodar: async (raia, maquina, chamada, extra) => {
+      if (chamada === 'eventos') {
+        lidas.eventos.push([maquina, extra.pr]);
+        return JSON.stringify({ events: estado.eventos.map((e) => ({ type: e.tipo, at: new Date(e.em).toISOString() })) });
+      }
       lidas.rascunhos.push([raia, maquina, chamada]);
       return JSON.stringify(estado.rascunhos);
     },
@@ -80,6 +116,11 @@ test('duas Ações na mesma raia e máquina: uma leitura dos passos e uma dos ra
   await app.conferencia.tique();
   assert.equal(app.lidas.passos, 1);
   assert.deepEqual(app.lidas.rascunhos, [['BETA', 'mac', 'rascunhos']]);
+  app.estado.passos = [];
+  app.estado.rascunhos = [{ pr: 1015 }, { pr: 1017 }];
+  app.relogio.agora += 60_000;
+  await app.conferencia.tique();
+  assert.deepEqual(acoes.map((a) => a.estado), ['validada', 'validada'], 'as duas na mesma leitura');
 });
 
 test('o pedido da sessão parada confere já; o Dev-flow fora não muda nada', async () => {
@@ -118,4 +159,17 @@ test('confirmando com o prazo vencido vira Divergência; com o Dev-flow fora o r
   assert.deepEqual(app.fatos, [['a1', 'prazo']]);
   assert.equal(acoes[0].estado, 'divergencia');
   assert.match(acoes[0].motivo, /10 min sem o Dev-flow confirmar/);
+});
+
+test('os eventos: lidos no Mac uma vez por PR, só depois de o passo do review sumir; o review publicado na sessão valida', async () => {
+  const acoes = [review('executando', { pedidaEm: 50_000 }), review('executando', { id: 'a2', pedidaEm: 50_000 })];
+  const app = montar(acoes);
+  await app.conferencia.tique();
+  assert.deepEqual(app.lidas.eventos, [], 'o passo vivo: sem eventos');
+  app.estado.passos = [];
+  app.estado.eventos = [{ tipo: 'approved', em: 90_000 }];
+  app.relogio.agora += 60_000;
+  await app.conferencia.tique();
+  assert.deepEqual(app.lidas.eventos, [['mac', 1015]]);
+  assert.deepEqual(app.fatos, [['a1', 'sessaoFim'], ['a1', 'leitura'], ['a2', 'sessaoFim'], ['a2', 'leitura']]);
 });

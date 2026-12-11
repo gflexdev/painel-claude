@@ -467,12 +467,14 @@ export function buscar(raias, termo, maquinas, agora) {
 
 const abrirSessao = (a) => (a?.sessionId ? { t: 'Abrir a sessão', href: `#sessao=${a.sessionId}`, classe: 'leve' } : null);
 const ordinal = (n) => `${n}ª`;
+// Os descartes são Ações (descartar_registro e descartar_rascunho): o selo mostra o efeito até o Dev-flow confirmar.
 const descartarRegistro = (p, maquinas) => ({
-  t: 'Descartar o registro', script: 'descartar_registro', alvo: p.id, classe: 'leve',
+  t: 'Descartar o registro', acao: 'descartar_registro', alvo: p.id, classe: 'leve',
   confirma: `Descartar o registro da Sessão de passo de @${p.login} ${noNa(maquinas, p.maquina)}? Só se a sessão não existe mais.`,
 });
-const descartarRascunho = (pr, maquina, maquinas) => ({
-  t: 'Descartar', script: 'descartar_rascunho', alvo: pr, classe: 'leve',
+/** `n` é a Change da linha (ou, na sobra que saiu de Revisar, o próprio PR); `pr`, o PR do rascunho. */
+const descartarRascunho = (n, pr, maquina, maquinas) => ({
+  t: 'Descartar', acao: 'descartar_rascunho', prs: [n], classe: 'leve',
   confirma: `Descartar o rascunho do review do #${pr} ${noNa(maquinas, maquina)}? Ele não volta.`,
 });
 
@@ -568,7 +570,7 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
         status: `rascunho pronto: ${d.veredito} · ${contar(r.achados, 'achado', 'achados')} · ${nomeDa(maquinas, r.maquina)}`, statusTipo: 'wait', rascunho: d,
         botoes: [
           abre && { t: 'Publicar review', acao: 'publicar_review', prs: [n], classe: 'cheio' },
-          agir && descartarRascunho(r.pr, r.maquina, maquinas),
+          agir && descartarRascunho(n, r.pr, r.maquina, maquinas),
         ].filter(Boolean),
       };
     }
@@ -584,9 +586,10 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
 
 /**
  * O fim do passo (Desvio 7): as ações terminadas nas últimas 24 h, com título, onde, o começo do resumo e, se ele foi
- * cortado, o resumo inteiro. Sem "Abrir a sessão": a Demanda concluída tira a sessão do painel.
+ * cortado, o resumo inteiro. Sem "Abrir a sessão": a Demanda concluída tira a sessão do painel. Sem Dispensar: o fim
+ * sai sozinho depois de 24 h (shortcut: até o #120 levar release, Train, conferir e login para as Ações).
  */
-function finsDa(raia, caixaId, maquinas, agir) {
+function finsDa(raia, caixaId, maquinas) {
   return acoesDa(raia, caixaId).filter((a) => a.estado === 'terminada').map((a) => {
     const texto = cortado(a.resumo);
     return {
@@ -597,7 +600,7 @@ function finsDa(raia, caixaId, maquinas, agir) {
       resumo: texto?.curto ?? null,
       inteiro: texto?.inteiro ?? null,
       situacao: a.situacao === 'error' ? 'erro' : 'terminou',
-      botoes: agir ? [{ t: 'Dispensar', dispensar: [a.id], classe: 'leve' }] : [],
+      botoes: [],
     };
   }).reverse();
 }
@@ -677,7 +680,7 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   const train = passosDeFora(raia).find((p) => p.passo === 'train' && p.ambiente === caixa.id);
   const botao = botaoDaCaixa(raia, caixa, podeAgir, maquinas, abrindo);
   const mesaSemChange = acoesDa(raia, caixa.id).filter((a) => ativa(a) && a.change == null);
-  const fins = finsDa(raia, caixa.id, maquinas, agir);
+  const fins = finsDa(raia, caixa.id, maquinas);
   const mesa = mesaSemChange.map((a) => ({ titulo: a.titulo ?? `${a.acao} · ${caixa.nome}`, ...daAcao(a, maquinas, agir) }));
   const contarGrupo = (id) => linhas.filter((l) => l.grupo === id).length
     + (id === 'nao' ? esperando.length : 0)
@@ -697,12 +700,12 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
     sobras: caixa.id === 'revisar'
       ? sobras(raia).map((r) => ({
         pr: r.pr, texto: `rascunho: ${leituraDoRascunho(r).veredito} · ${contar(r.achados, 'achado', 'achados')} · ${nomeDa(maquinas, r.maquina)}`,
-        botoes: agir ? [descartarRascunho(r.pr, r.maquina, maquinas)] : [],
+        botoes: agir ? [descartarRascunho(r.pr, r.pr, r.maquina, maquinas)] : [],
       }))
       : [],
     descartarSobras: caixa.id === 'revisar' && agir && sobras(raia).length > 1
       ? {
-        t: 'Descartar todos', script: 'descartar_rascunho', alvos: sobras(raia).map((r) => r.pr), classe: 'leve', botao: 'Descartar todos',
+        t: 'Descartar todos', acao: 'descartar_rascunho', prs: sobras(raia).map((r) => r.pr), classe: 'leve', botao: 'Descartar todos',
         confirma: `Descartar os ${sobras(raia).length} rascunhos de review sem uso? Os PRs já saíram de Revisar; os rascunhos não voltam.`,
       }
       : null,
@@ -728,7 +731,6 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
     daEsteira: publicando ? { titulo: publicando.titulo ?? `${publicando.acao} · ${caixa.nome}`, ...daAcao(publicando, maquinas, agir) } : null,
     porqueDaTrain: !viva && plano && AMBIENTE[caixa.id] ? porqueDaTrain(plano, AMBIENTE[caixa.id]) : null,
     fins,
-    limparFins: agir && fins.length > 1 ? { t: 'Dispensar todos', dispensar: fins.map((f) => f.id), classe: 'leve' } : null,
     emEspera: esperando.length ? `+ ${esperando.length} em Espera` : null,
     espera: esperando.map((l) => {
       const a = acaoDe(raia, l);
