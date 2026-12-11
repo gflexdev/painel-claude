@@ -35,6 +35,7 @@ export function sessoesPorMaquina(sessoes) {
 /** O primeiro filtro que tira a máquina: [filtro, motivo], ou [null, null]. */
 function filtroDe(m, rede) {
   if (!m.pasta) return ['pasta', 'a pasta não existe aqui'];
+  if (m.recusa) return ['recusa', m.recusa];
   if (m.rede === 'nao-alcanca') return ['rede', `sem ${rede} agora`];
   if (m.sessoes >= m.limite) return ['limite', `${m.sessoes} de ${m.limite} sessões`];
   if (m.carga.nivel === 'critica') return ['carga', textoDaCarga(m.carga)];
@@ -77,9 +78,10 @@ export function linhaDoPorque(lista, sugerida) {
 
 /**
  * A escolha de um projeto para a Nova demanda (GET /api/escolha): só as máquinas que têm a pasta, cada uma com o
- * motivo, a ocupação e o estado da rede (null para internet), a sugerida e a linha do porquê.
+ * motivo, a ocupação e o estado da rede (null para internet), a sugerida e a linha do porquê. `recusas` ({ máquina: motivo })
+ * tira a máquina antes dos outros filtros: a Mesa a usa para o login do Dev-flow vencido.
  */
-export function escolhaDoProjeto({ projeto, padroes, maquinas, contagem, limites, niveis, estadoDaRede }) {
+export function escolhaDoProjeto({ projeto, padroes, maquinas, contagem, limites, niveis, estadoDaRede, recusas = {} }) {
   const rede = redeDoProjeto(Object.values(projeto.pastas), padroes);
   const dados = maquinas.map((m) => ({
     id: m.id,
@@ -89,6 +91,7 @@ export function escolhaDoProjeto({ projeto, padroes, maquinas, contagem, limites
     sessoes: contagem[m.id] ?? 0,
     limite: limites[m.id] ?? LIMITE_PADRAO,
     carga: niveis[m.id] ?? SEM_LEITURA,
+    recusa: recusas[m.id] ?? null,
   }));
   const { sugerida, motivos } = escolherMaquina({ projeto: { rede: rede.rede }, maquinas: dados });
   const lista = dados.filter((m) => m.pasta).map((m) => ({
