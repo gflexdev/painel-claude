@@ -391,6 +391,14 @@ export function createMesaAcoes(deps) {
     return r;
   }
 
+  /** A Ação em Divergência, para as duas saídas dela; 404 se não existe, 409 em outro estado. */
+  function emDivergencia(id, saida) {
+    const a = banco.lerAcao(id);
+    if (!a) throw falha(404, 'a Ação não existe');
+    if (a.estado !== 'divergencia') throw falha(409, `só a Ação em Divergência pode ser ${saida}`);
+    return a;
+  }
+
   /** Abre a sessão da Ação registrada ou aguardando; sem máquina livre, ela fica aguardando. */
   async function executar(a, raia) {
     const m = a.maquina ?? escolher(raia, { recusas: recusas() });
@@ -680,9 +688,7 @@ export function createMesaAcoes(deps) {
     },
     /** Tentar de novo (POST /api/mesa/acao/<id>/refazer): só da Divergência; o pedido igual cria a Ação nova ligada a ela. */
     async refazer(id, aparelho) {
-      const a = banco.lerAcao(id);
-      if (!a) throw falha(404, 'a Ação não existe');
-      if (a.estado !== 'divergencia') throw falha(409, 'só a Ação em Divergência pode ser tentada de novo');
+      const a = emDivergencia(id, 'tentada de novo');
       const raia = raiaDa(a);
       if (!raia) throw falha(409, 'a raia da Ação saiu da Mesa');
       try {
@@ -696,9 +702,7 @@ export function createMesaAcoes(deps) {
     },
     /** Dar por resolvida (POST /api/mesa/acao/<id>/resolver): só da Divergência e só com nota (400 sem ela). */
     resolver(id, nota) {
-      const a = banco.lerAcao(id);
-      if (!a) throw falha(404, 'a Ação não existe');
-      if (a.estado !== 'divergencia') throw falha(409, 'só a Ação em Divergência pode ser dada por resolvida');
+      emDivergencia(id, 'dada por resolvida');
       aplicarNaAcao(id, { tipo: 'resolver', nota });
       const resolvida = banco.lerAcao(id);
       return { ...vista(resolvida), nota: resolvida.nota };

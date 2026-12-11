@@ -944,7 +944,7 @@ export function pilulaDaDivergencia(raias) {
   const todas = raias.flatMap((r) => (r.andamento ?? []).filter((a) => a.estado === 'divergencia').map((a) => ({ a, raia: r.id })));
   if (!todas.length) return null;
   const { a, raia } = todas.reduce((x, y) => (y.a.pedidaEm < x.a.pedidaEm ? y : x));
-  return { n: todas.length, texto: `⚠ ${todas.length}`, rotulo: `${resumoDoAndamento(todas.length)} em Divergência`, href: rotaDaAcao(raia, a.id) };
+  return { n: todas.length, rotulo: `${resumoDoAndamento(todas.length)} em Divergência`, href: rotaDaAcao(raia, a.id) };
 }
 
 /** "hoje, 14:02", ou a data quando não foi hoje. */

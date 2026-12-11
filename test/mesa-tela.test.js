@@ -619,7 +619,7 @@ test('a Divergência: a pílula ⚠ N leva à mais antiga; o selo da caixa, da l
   const r = raia({ andamento: [
     nova({ id: 'd2', estado: 'divergencia', pedidaEm: AGORA - MIN }), nova({ id: 'd1', estado: 'divergencia', change: 1164, changes: [{ change: 1164, pr: 1163 }], pedidaEm: AGORA - 9 * MIN }),
   ] });
-  assert.deepEqual(pilulaDaDivergencia([raia(), r]), { n: 2, texto: '⚠ 2', rotulo: '2 Ações em Divergência', href: rotaDaAcao('BETA', 'd1') });
+  assert.deepEqual(pilulaDaDivergencia([raia(), r]), { n: 2, rotulo: '2 Ações em Divergência', href: rotaDaAcao('BETA', 'd1') });
   assert.equal(caixasDaRaia(r, MAQUINAS, AGORA, AGIR).find((c) => c.id === 'revisar').estado.href, rotaDaAcao('BETA', 'd1'));
   assert.equal(gaveta(r, 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1016).selo.href, rotaDaAcao('BETA', 'd2'));
   assert.equal(andamento([r], MAQUINAS, AGORA)[0].href, rotaDaAcao('BETA', 'd1'));

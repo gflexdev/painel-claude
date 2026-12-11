@@ -350,6 +350,16 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   falhas}` (uma ação só: 409 se bloqueada, 502 se não abriu); `POST /api/mesa/script {raia, script, alvo}` e
   `POST /api/mesa/cancelar {id}` (só a que espera). As três pedem o Ajuste Abrir sessões. O `GET /api/mesa` leva
   `podeAgir` e as `acoes` de cada raia (ativas e das últimas 24 h).
+- **Prazo e Divergência** (Mesa com Ações, #118): ao entrar em confirmando, a Ação ganha `prazo_ate` pelo `PRAZO_MS`
+  do tipo (`src/acoes.js`, uma tabela só: review 10 min). A conferência (`src/acoes-conferencia.js`) aplica o fato
+  `prazo` a cada leitura boa; vencido, a Ação vira Divergência com o motivo (e as Changes que faltam). O Dev-flow fora
+  (saída 3) grava `prazo_parado_em` e, na volta, empurra o `prazo_ate` pelo tempo parado (`banco.ajustarPrazo`, sem
+  evento: não é transição). A Divergência dá sempre um Aviso `{ status: 'acao', name, raia, acaoId }`, que abre
+  `#/mesa/<raia>/acao/<id>`; a validada não avisa.
+- **Rotas da Ação**: `GET /api/mesa/acao/<id>` (o esperado, o que o Dev-flow mostra, quem, como, o contexto, o
+  histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com
+  `refeita_de`, que volta na resposta mesmo se não abrir) e `POST /api/mesa/acao/<id>/resolver {nota}` (só da
+  Divergência; a nota vazia dá 400, até 1000 letras). Ambas pedem o Ajuste Abrir sessões.
 - **`PAINEL_MESA_MODELO`** (opus, sonnet ou haiku) troca o modelo das sessões da Mesa; a prova com sessões reais usa
   haiku. `node scripts/mesa-teste.mjs --home-real` sobe o painel de teste com o HOME de verdade, para as sessões
   abrirem; o clone falso leva um `CLAUDE.md` que manda a sessão só responder.

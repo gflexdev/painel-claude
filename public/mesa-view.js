@@ -520,6 +520,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     return no;
   }
 
+  /** O ⚠ que é link diz aonde leva: o texto "Divergência" sozinho não diz. */
+  function rotuloDaDivergencia(no) {
+    no.setAttribute('aria-label', 'Abrir a Ação em Divergência');
+    return no;
+  }
+
   /** Mais linhas do Andamento abertas no celular (o "mais N Ações"). */
   let andamentoAberto = false;
   /** O Andamento entre o topo e as raias: some quando nenhuma Ação está em curso. */
@@ -574,7 +580,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     pe.append(...c.sessoes.map((s) => (s.tipo === 'mesa' ? clawdDaMesa(s) : clawd(s.tipo, s.titulo))));
     if (c.quem) pe.append(el('span', 'mesa-caixa-quem', c.quem));
     if (c.botao) pe.append(botaoDaMesa(raia, { ...c.botao, t: `▶ ${c.botao.t}`, classe: 'cheio mesa-caixa-bt' }));
-    if (c.estado) pe.append(seloDaAcaoNo(c.estado, link('', 'mesa-caixa-acao', c.estado.href)));
+    if (c.estado) {
+      const no = link('', 'mesa-caixa-acao', c.estado.href);
+      pe.append(seloDaAcaoNo(c.estado, c.estado.alerta ? rotuloDaDivergencia(no) : no));
+    }
     no.append(topo, el('span', 'mesa-caixa-linha', c.linha), pe);
     return no;
   }
@@ -840,7 +849,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (l.status) {
       const status = el('div', 'mesa-linha-status');
       if (l.statusTipo === 'abrindo') status.append(el('span', 'mesa-girando'));
-      else if (l.statusTipo === 'acao') status.append(seloDaAcaoNo(l.selo, l.selo.href ? link('', '', l.selo.href) : undefined));
+      else if (l.statusTipo === 'acao') status.append(seloDaAcaoNo(l.selo, l.selo.href ? rotuloDaDivergencia(link('', '', l.selo.href)) : undefined));
       else if (l.statusTipo === 'mesa') status.append(clawdDaMesa({ modo: 'revisao', situacao: l.situacao }));
       else if (l.statusTipo === 'pipeline') status.append(el('span', 'mesa-girando'));
       else if (!['vaga', 'preparo'].includes(l.statusTipo)) status.append(clawd(l.statusTipo));
@@ -1144,8 +1153,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   // ---------- a Ação aberta (Web-Mesa-Acao e Cel-Mesa-Acao): a gaveta no painel largo, a folha no celular ----------
 
-  /** { id, dados, erro, enviando, erroSaida } da Ação do endereço, ou null. */
+  /** { id, dados, erro, enviando, erroSaida, maisAberto } da Ação do endereço, ou null. */
   let acao = null;
+  /** A leitura mais nova da Ação: uma resposta velha (o carimbo e a saída lendo juntos) não pinta por cima. */
+  let leituraDaAcao = 0;
   // A nota fica montada entre os redesenhos: o que você digitou não some quando a Ação é relida.
   const notaNo = el('textarea', 'mesa-acao-nota');
   notaNo.id = 'mesa-acao-nota';
@@ -1159,18 +1170,21 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   async function lerAcao() {
     const { id } = acao;
+    const vez = ++leituraDaAcao;
+    const minha = () => vez === leituraDaAcao && acao?.id === id;
     try {
       const d = await api.get(`/api/mesa/acao/${encodeURIComponent(id)}`);
-      if (acao?.id === id) Object.assign(acao, { dados: d, erro: null });
+      if (minha()) Object.assign(acao, { dados: d, erro: null });
     } catch (error) {
-      if (acao?.id === id) acao.erro = error.status === 404 ? 'Esta Ação não existe mais.' : `Não deu para ler a Ação: ${error.message}.`;
+      if (minha()) acao.erro = error.status === 404 ? 'Esta Ação não existe mais.' : `Não deu para ler a Ação: ${error.message}.`;
     }
-    if (acao?.id === id) pintarGaveta();
+    if (minha()) pintarGaveta();
   }
 
   /** As duas saídas da Divergência: resolver (com a nota) fica nesta Ação; tentar de novo abre a Ação nova. */
   async function sair(saida) {
     const { id } = acao;
+    const daqui = () => acao?.id === id;
     acao.enviando = true;
     acao.erroSaida = '';
     pintarGaveta();
@@ -1182,17 +1196,24 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       } else {
         const r = await api.post(`/api/mesa/acao/${encodeURIComponent(id)}/refazer`, { aparelho: celular.matches ? 'celular' : 'mac' });
         const nova = r?.acoes?.[0];
-        if (nova) location.hash = rotaDaAcao(alvo.raia, nova.id);
+        if (nova && daqui()) location.hash = rotaDaAcao(alvo.raia, nova.id);
+        else if (!nova && daqui()) acao.erroSaida = `Não deu para tentar de novo: ${r?.recusadas?.[0]?.motivo ?? 'a Change saiu da caixa'}.`;
       }
     } catch (error) {
       // O 409 do pedido igual traz a Ação que já está em curso: ela abre no lugar desta.
-      if (error.acao?.id) location.hash = rotaDaAcao(alvo.raia, error.acao.id);
-      else if (acao?.id === id) acao.erroSaida = `Não deu para ${saida === 'resolver' ? 'dar por resolvida' : 'tentar de novo'}: ${error.message}.`;
+      if (error.acao?.id && daqui()) location.hash = rotaDaAcao(alvo.raia, error.acao.id);
+      else if (daqui()) acao.erroSaida = `Não deu para ${saida === 'resolver' ? 'dar por resolvida' : 'tentar de novo'}: ${error.message}.`;
     }
     if (acao?.id === id) {
       acao.enviando = false;
       pintarGaveta();
     }
+  }
+
+  /** O nó que o redesenho da Ação devolve ao foco, pela chave. */
+  function comFoco(no, chave) {
+    no.dataset.foco = chave;
+    return no;
   }
 
   function blocoNo(rotulo, ...filhos) {
@@ -1207,18 +1228,18 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     for (const f of v.ficha) {
       const dd = el('dd', '', f.texto);
       if (f.comando) dd.prepend(el('code', '', f.comando), f.texto ? ' · ' : '');
-      if (f.sessao) dd.append(' · ', link('ver a conversa', '', f.sessao));
+      if (f.sessao) dd.append(' · ', comFoco(link('ver a conversa', '', f.sessao), 'conversa'));
       dl.append(el('dt', '', f.rotulo), dd);
     }
     if (v.nota) dl.append(el('dt', '', 'Nota'), el('dd', '', v.nota));
     if (v.refeitaDe) {
       const dd = el('dd');
-      dd.append(link('a Ação anterior', '', v.refeitaDe));
+      dd.append(comFoco(link('a Ação anterior', '', v.refeitaDe), 'anterior'));
       dl.append(el('dt', '', 'Tenta de novo'), dd);
     }
     if (v.refeitaPor) {
       const dd = el('dd');
-      dd.append(link('a Ação nova', '', v.refeitaPor));
+      dd.append(comFoco(link('a Ação nova', '', v.refeitaPor), 'nova'));
       dl.append(el('dt', '', 'Tentada de novo'), dd);
     }
     return dl;
@@ -1313,7 +1334,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     }
     gavetaNo.replaceChildren(...partes);
     // O redesenho troca os nós: o foco volta ao mesmo controle; sem ele (o botão saiu), ao ✕.
-    if (abrindo || foco) ((!abrindo && gavetaNo.querySelector(`[data-foco="${foco}"]`)) || fechar).focus();
+    // O botão desligado enquanto a saída vai não recebe foco: ele fica no ✕.
+    if (abrindo || foco) ((!abrindo && gavetaNo.querySelector(`[data-foco="${foco}"]:not(:disabled)`)) || fechar).focus();
   }
 
   const fecharGaveta = () => { location.hash = rotaDaMesa(alvo.raia); };
