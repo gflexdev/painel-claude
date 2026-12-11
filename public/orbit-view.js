@@ -133,7 +133,13 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [], api = cre
   // O zoom vai junto num grupo: quando a barra quebra, quebra entre os níveis e o zoom, nunca no meio do zoom.
   const zoomBox = el('div', 'orbit-levels orbit-zoom');
   zoomBox.append(zoomOut, zoomIn, zoomFit);
-  tools.append(levelBox, el('span', 'orbit-tools-sep'), zoomBox);
+  const separador = el('span', 'orbit-tools-sep');
+  tools.append(levelBox, separador, zoomBox);
+  // Quebrou em duas linhas: o separador ficaria sobrando no fim da primeira.
+  new ResizeObserver(() => {
+    separador.hidden = false;
+    separador.hidden = zoomBox.offsetTop > levelBox.offsetTop;
+  }).observe(tools);
   stage.append(ceuDoMapa(), world, tools);
   const cartaoDoPedido = createPedidoDoMapa({ raiz: stage, api });
 
