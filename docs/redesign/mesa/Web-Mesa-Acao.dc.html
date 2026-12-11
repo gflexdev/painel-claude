@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa, Ação com Divergência aberta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+.bt{height:36px;padding:0 14px;border-radius:11px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none}
+.bt:hover{background:rgba(233,230,255,.14)}
+.bt:focus-visible,.x:focus-visible,textarea:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent;color:#C8C6E4;font-weight:500}
+.bt[disabled]{opacity:.45;cursor:not-allowed}
+.rot{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9C9BBC;margin:0}
+.bloco{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.1)}
+textarea::placeholder{color:#8E8FB0}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="position:relative;width:100%;min-height:1280px;background:#080917;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <div aria-hidden="true" style="position:relative;z-index:0"><dc-import name="Web-Mesa-Acoes" hint-size="100%,1280px"></dc-import></div>
+  <div aria-hidden="true" style="position:absolute;z-index:5;inset:0;background:rgba(8,9,23,.55)"></div>
+
+  <aside aria-label="Ação Train Staging BETA" style="position:absolute;z-index:6;top:20px;right:20px;bottom:20px;width:min(640px,calc(100% - 40px));box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.96),rgba(16,19,43,.98));border:1px solid rgba(233,230,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 30px 80px rgba(0,0,0,.5);overflow:hidden">
+    <div style="display:flex;align-items:flex-start;gap:12px">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+          <h2 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:20px;color:#F4F2FF">Train Staging · BETA (4)</h2>
+          <span style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(224,112,255,.16);color:#E9A0FF;border:1px solid rgba(224,112,255,.5)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18h.01"></path></svg>Divergência</span>
+        </div>
+        <span style="font-size:14px;line-height:1.45;color:#D6D4EE">O Dev-flow não confirmou a Release do #1185 em 30 min. As outras 3 Changes subiram e foram confirmadas.</span>
+      </div>
+      <a class="x" href="Web-Mesa-Acoes.dc.html" aria-label="Fechar" style="flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#C8C6E4;border:1px solid rgba(233,230,255,.14);text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+    </div>
+
+    <div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding-right:4px">
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px">
+        <div class="bloco"><p class="rot">Esperado</p><span style="font-size:14px;line-height:1.4;color:#F4F2FF">#1185 em Staging, com a Release fechada e o Pipeline verde</span></div>
+        <div class="bloco" style="border-color:rgba(224,112,255,.4)"><p class="rot">O Dev-flow mostra</p><span style="font-size:14px;line-height:1.4;color:#E9A0FF">#1185 mergeado em HML, Release aberta, Pipeline falhou</span><span style="font-size:12px;color:#9C9BBC">lido às 14:43 · sincronizado há 40 s</span></div>
+      </div>
+
+      <div class="bloco">
+        <div style="display:flex;align-items:center;gap:10px"><p class="rot" style="flex:1">Pipeline · Woodpecker</p><a href="#" style="font-size:13px;text-decoration:none">abrir no Woodpecker</a></div>
+        <sc-for list="{{passos}}" as="p" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+            <span aria-hidden="true" style="width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:{{p.bg}};color:{{p.fg}}">{{p.ic}}</span>
+            <span style="flex:1;min-width:0;font-family:'JetBrains Mono',monospace;color:#D6D4EE">{{p.nome}}</span>
+            <span style="color:{{p.cor}}">{{p.sit}}</span>
+            <span style="width:56px;text-align:right;color:#9C9BBC">{{p.tempo}}</span>
+          </div>
+        </sc-for>
+        <pre style="margin:4px 0 0;padding:10px 12px;border-radius:12px;background:rgba(8,9,23,.6);font:400 12px/1.5 'JetBrains Mono',monospace;color:#C8C6E4;white-space:pre-wrap">push-image: denied: requested access to the resource is denied
+error: exit status 1</pre>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="bt">Reexecutar o Pipeline</button><span style="flex:1 1 220px;align-self:center;font-size:12px;color:#9C9BBC">vira uma Ação nova, ligada a esta</span></div>
+      </div>
+
+      <div class="bloco">
+        <p class="rot">Quem, quando, como e por quê</p>
+        <dl style="margin:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 12px;font-size:13px;line-height:1.4">
+          <dt style="color:#9C9BBC">Quem</dt><dd style="margin:0;color:#EDEBFA">você, pelo Mac</dd>
+          <dt style="color:#9C9BBC">Quando</dt><dd style="margin:0;color:#EDEBFA">hoje, 14:02</dd>
+          <dt style="color:#9C9BBC">Como</dt><dd style="margin:0;color:#EDEBFA"><code style="font-family:'JetBrains Mono',monospace;font-size:12px">/jp:flow train staging --session</code> · VPS · Sonnet · <a href="#" style="text-decoration:none">ver a conversa</a></dd>
+          <dt style="color:#9C9BBC">Por quê</dt><dd style="margin:0;color:#EDEBFA">4 Changes aprovadas em Staging, a mais antiga há 2 dias</dd>
+          <dt style="color:#9C9BBC">Contexto</dt><dd style="margin:0;color:#EDEBFA">Staging de BETA sem Train viva; sua vez nas 4</dd>
+        </dl>
+      </div>
+
+      <div class="bloco">
+        <p class="rot">Histórico</p>
+        <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px">
+          <sc-for list="{{historico}}" as="h" hint-placeholder-count="6">
+            <li style="display:flex;align-items:baseline;gap:10px;font-size:13px"><span style="width:44px;flex:none;color:#9C9BBC">{{h.hora}}</span><span style="flex:none;font-weight:600;color:{{h.cor}}">{{h.estado}}</span><span style="min-width:0;color:#B9B7D6">{{h.porque}}</span></li>
+          </sc-for>
+        </ol>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid rgba(233,230,255,.12)">
+      <label for="nota" style="font-size:13px;font-weight:600;color:#D6D4EE">O que aconteceu? <span style="font-weight:400;color:#9C9BBC">Obrigatório para dar por resolvida.</span></label>
+      <textarea id="nota" rows="2" placeholder="Ex.: o token do registro venceu; reexecutei pelo Woodpecker" onChange="{{digitar}}" style="box-sizing:border-box;width:100%;resize:vertical;padding:10px 12px;border-radius:12px;background:rgba(8,9,23,.5);border:1px solid rgba(233,230,255,.18);color:#F4F2FF;font:400 16px 'Instrument Sans',sans-serif">{{nota}}</textarea>
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px">
+        <button type="button" class="bt" disabled="{{semNota}}">Dar por resolvida</button>
+        <button type="button" class="bt cheio">Tentar de novo</button>
+      </div>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1280}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const nota = st.nota ?? '';
+    const ok = { ic: '✓', bg: 'rgba(91,214,160,.18)', fg: '#7FE0B5', cor: '#7FE0B5', sit: 'verde' };
+    const falhou = { ic: '!', bg: 'rgba(224,112,255,.2)', fg: '#E9A0FF', cor: '#E9A0FF', sit: 'falhou' };
+    const nao = { ic: '·', bg: 'rgba(233,230,255,.08)', fg: '#9C9BBC', cor: '#9C9BBC', sit: 'não rodou' };
+    return {
+      nota,
+      semNota: nota.trim().length === 0,
+      digitar: (e) => this.setState({ nota: e.target.value }),
+      passos: [
+        { ...ok, nome: 'clone', tempo: '8 s' },
+        { ...ok, nome: 'build', tempo: '3 min' },
+        { ...falhou, nome: 'push-image', tempo: '12 s' },
+        { ...nao, nome: 'deploy-manifests', tempo: '' },
+      ],
+      historico: [
+        { hora: '14:02', estado: 'Registrada', porque: 'pedida por você no Mac', cor: '#C8C6E4' },
+        { hora: '14:02', estado: 'Executando', porque: 'sessão aberta na VPS (o Mac estava no limite)', cor: '#FFC24D' },
+        { hora: '14:11', estado: 'Confirmando', porque: 'a sessão terminou; conferindo as 4 Changes no Dev-flow', cor: '#9FC2FF' },
+        { hora: '14:12', estado: 'Confirmando', porque: '#1172, #1170 e #1168 confirmadas', cor: '#9FC2FF' },
+        { hora: '14:42', estado: 'Divergência', porque: '30 min sem a Release do #1185 fechar; Pipeline falhou', cor: '#E9A0FF' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>
