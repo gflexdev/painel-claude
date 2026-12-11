@@ -19,6 +19,9 @@ personagem está na [ADR 0005](../adr/0005-clawd-de-estrelas-na-cor-da-situacao.
 | Visões do painel web | Quadros, Agora (lista por urgência, no lugar da Grade), Mapa e Famílias (Linha da família). |
 | Funções novas | Entram: Linha da família e comando ⌘K. Ficam para depois: Comparar sessões e Ditar mensagem. |
 | Tema | Só escuro, como hoje. |
+| Menu (11/12/2026) | Só o dono abre e fecha o menu (o trilho de ícones): o detalhe aberto e o Mapa não mexem nele, ao contrário dos quadros Web-Detalhe e Web-Mapa. Projetos e Mesa ficam numa seção **Trabalho**, abaixo de Ver como; a Mesa leva o número da sua vez. |
+| Mesa (11/12/2026) | No painel largo, a cabeça da Mesa é o topo (quadro Web-Mesa): os contadores das sessões, a Carga e a Nova demanda saem dessa visão. |
+| Botões de agir (11/12/2026) | Encerrar, Fechar, Apagar e o botão das confirmações são neutros: o coral é só de quem espera você. A confirmação protege. |
 | Marca registrada | Repositório segue público. README e Sobre dizem "Projeto independente, sem ligação com a Anthropic", sem logo nem fonte da Anthropic. Antes do Release, o dono confere as regras de marca da Anthropic. |
 | Entrega | Tudo junto, numa versão só (0.5.0), quando todas as Telas estiverem prontas. |
 | Branch | Branch longa `redesign/clawdboard`; cada parte entra nela por PR. A main entra na branch toda semana (ou a cada PR grande que chegar na main) para o conflito não acumular. |

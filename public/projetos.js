@@ -23,14 +23,14 @@ export function projetoDoEndereco(hash) {
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-/** "agora", "há 4 min", "há 1 h", "ontem", "há 3 dias", "há 3 semanas"; sem marca, "". Aceita ms ou texto ISO. */
+/** "agora", "há 4 min", "há 1 h", "ontem", "há 3 dias", "há 3 semanas"; sem marca, "". Aceita ms ou texto ISO. */
 export function quandoFoi(marca, agora) {
   const em = typeof marca === 'string' ? Date.parse(marca) : marca;
   if (typeof em !== 'number' || !Number.isFinite(em)) return '';
   const ms = Math.max(0, agora - em);
   if (ms < MINUTO) return 'agora';
-  if (ms < HORA) return `há ${Math.floor(ms / MINUTO)} min`;
-  if (ms < DIA) return `há ${Math.floor(ms / HORA)} h`;
+  if (ms < HORA) return `há ${Math.floor(ms / MINUTO)} min`;
+  if (ms < DIA) return `há ${Math.floor(ms / HORA)} h`;
   if (ms < 2 * DIA) return 'ontem';
   if (ms < 14 * DIA) return `há ${Math.floor(ms / DIA)} dias`;
   return `há ${Math.floor(ms / (7 * DIA))} semanas`;
@@ -66,7 +66,7 @@ export function contaDoProjeto({ demandasAbertas, rodando }) {
   return { demandas, rodando: rodando ? [{ texto: String(rodando), forte: true }, { texto: ' rodando' }] : [{ texto: 'nenhuma rodando' }] };
 }
 
-/** A linha do projeto no celular: "2 demandas · 1 rodando · há 4 min" (o que é zero não aparece). */
+/** A linha do projeto no celular: "2 demandas · 1 rodando · há 4 min" (o que é zero não aparece). */
 export function linhaCurtaDoProjeto({ demandasAbertas, rodando, ultimaAtividade }, agora) {
   const partes = [
     demandasAbertas && contar(demandasAbertas, 'demanda', 'demandas'),
@@ -112,7 +112,7 @@ export function chipDoEstado(estado, entregaNova) {
   return { classe: CLASSE_DO_ESTADO[estado?.estado] ?? 'parada', texto: pilulaDoEstado(estado, entregaNova ? { respondidaEm: null } : null) };
 }
 
-/** A linha da demanda: "2 sessões (1 de fora) · 1 entrega · aberta há 2 h". */
+/** A linha da demanda: "2 sessões (1 de fora) · 1 entrega · aberta há 2 h". */
 export function metaDaDemanda({ sessoes, entregas, criadaEm }, agora) {
   const deFora = sessoes.filter((s) => s.deFora).length;
   const quantas = sessoes.length ? `${contar(sessoes.length, 'sessão', 'sessões')}${deFora ? ` (${deFora} de fora)` : ''}` : 'sem sessão';
@@ -216,7 +216,7 @@ export const avisoSemPasta = (nome) => `O projeto "${nome}" ainda não tem pasta
 const CHAVES_DO_DEVFLOW = Object.freeze([
   { campo: 'na_mesa', de: 'naMesa', nome: 'Na Mesa', dica: 'cria a raia e mede agora' },
   { campo: 'vigiado', de: 'vigiado', nome: 'Repositório vigiado', dica: 'um Aviso por medição com Change nova' },
-  { campo: 'auto', de: 'auto', nome: 'Medição automática', dica: 'Fila a cada 20 min' },
+  { campo: 'auto', de: 'auto', nome: 'Medição automática', dica: 'Fila a cada 20 min' },
 ]);
 
 /**

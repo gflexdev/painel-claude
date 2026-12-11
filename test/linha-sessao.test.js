@@ -5,14 +5,14 @@ import { fraseDaLinha, metaDaLinha, modeloETokens, tempoCurto, tokensPorExtenso 
 const T0 = 1_000_000_000;
 const sessao = (status, extra = {}) => ({ id: 'a', name: 'A', status, since: T0, lastEventAt: T0, detail: '', ...extra });
 
-test('tempo curto como no canvas: agora, "45 s", "3 min", "2 h", "3 d"', () => {
+test('tempo curto como no canvas: agora, "45 s", "3 min", "2 h", "3 d"', () => {
   assert.equal(tempoCurto(T0, T0 + 4_000), 'agora');
-  assert.equal(tempoCurto(T0, T0 + 45_400), '45 s');
-  assert.equal(tempoCurto(T0, T0 + 60_000), '1 min');
-  assert.equal(tempoCurto(T0, T0 + 3 * 60_000 + 59_000), '3 min');
-  assert.equal(tempoCurto(T0, T0 + 2 * 3_600_000 + 5 * 60_000), '2 h');
-  assert.equal(tempoCurto(T0, T0 + 47 * 3_600_000), '47 h');
-  assert.equal(tempoCurto(T0, T0 + 3 * 86_400_000), '3 d');
+  assert.equal(tempoCurto(T0, T0 + 45_400), '45 s');
+  assert.equal(tempoCurto(T0, T0 + 60_000), '1 min');
+  assert.equal(tempoCurto(T0, T0 + 3 * 60_000 + 59_000), '3 min');
+  assert.equal(tempoCurto(T0, T0 + 2 * 3_600_000 + 5 * 60_000), '2 h');
+  assert.equal(tempoCurto(T0, T0 + 47 * 3_600_000), '47 h');
+  assert.equal(tempoCurto(T0, T0 + 3 * 86_400_000), '3 d');
   // Relógio do aparelho atrás do servidor: nunca tempo negativo.
   assert.equal(tempoCurto(T0, T0 - 30_000), 'agora');
 });
@@ -93,5 +93,5 @@ test('terminou, parada, erro, encerrada e sem sinal', () => {
   assert.equal(fraseDaLinha(sessao('error', { detail: 'limite de uso atingido' }), T0), 'Limite de uso atingido');
   assert.equal(fraseDaLinha(sessao('error'), T0), 'Parou com erro');
   assert.equal(fraseDaLinha(sessao('ended', { detail: 'encerrada' }), T0), 'Encerrada');
-  assert.equal(fraseDaLinha(sessao('working', { stale: true, lastEventAt: T0, detail: 'Read a.js' }), T0 + 16 * 60_000), 'Sem sinal há 16 min');
+  assert.equal(fraseDaLinha(sessao('working', { stale: true, lastEventAt: T0, detail: 'Read a.js' }), T0 + 16 * 60_000), 'Sem sinal há 16 min');
 });

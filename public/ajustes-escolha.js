@@ -3,12 +3,12 @@
 // de rede com o estado de cada máquina e o limite de sessões. Só muda no painel aberto no próprio Mac; fora dele
 // os campos ficam só para ler (o servidor recusa o POST de lá).
 import { el } from './format.js';
+import { FECHAR, icone } from './icone.js';
 
 /** O mesmo padrão do servidor (src/escolha-maquina.js). */
 export const LIMITE_PADRAO = 4;
 export const TEXTO_DO_ESTADO = Object.freeze({ alcanca: 'alcança', 'nao-alcanca': 'não alcança', 'nao-testada': 'não testada' });
 const NOTA = 'Só muda daqui deste Mac; pelo túnel, estes ajustes ficam só para leitura.';
-const SVG = 'http://www.w3.org/2000/svg';
 
 /** As redes do Teste de rede: as dos padrões, sem repetir, na ordem. */
 export const redesDosPadroes = (padroes) => [...new Set(padroes.map((p) => p.rede.trim()).filter(Boolean))];
@@ -29,17 +29,6 @@ export const descartadas = (corpo, salvo) => contar(corpo) - contar(salvo);
 export function textoDoUltimoTeste(testadoEm) {
   if (!testadoEm) return 'Ainda sem teste.';
   return `Último teste às ${new Date(testadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`;
-}
-
-/** O ✕ do layout (traço em 16×16). */
-function iconeRemover() {
-  const svg = document.createElementNS(SVG, 'svg');
-  Object.entries({ width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'aria-hidden': 'true' })
-    .forEach(([k, v]) => svg.setAttribute(k, String(v)));
-  const traco = document.createElementNS(SVG, 'path');
-  traco.setAttribute('d', 'M3 3l10 10M13 3L3 13');
-  svg.append(traco);
-  return svg;
 }
 
 /** O bloco dentro de #escolha-ajustes. carregar() a cada vez que a janela abre. */
@@ -83,7 +72,7 @@ export function createAjustesEscolha({ api }) {
     padroes.forEach((p, i) => {
       const remover = el('button', 'escolha-remover');
       remover.type = 'button';
-      remover.append(iconeRemover());
+      remover.append(icone(FECHAR, 14));
       remover.setAttribute('aria-label', `Remover o padrão ${i + 1}`);
       remover.disabled = !dados.canChange;
       remover.addEventListener('click', () => {
@@ -135,7 +124,7 @@ export function createAjustesEscolha({ api }) {
       cartao.append(el('span', 'escolha-rede', rede), host, estados);
       grade.append(cartao);
     });
-    const texto = 'A cada 30 s, cada máquina tenta uma conexão de 2 s com o host da rede. Internet não é testada.';
+    const texto = 'A cada 30 s, cada máquina tenta uma conexão de 2 s com o host da rede. Internet não é testada.';
     return secao('Teste de rede', texto, grade, el('span', 'escolha-quando', textoDoUltimoTeste(dados.teste.testadoEm)));
   }
 

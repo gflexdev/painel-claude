@@ -3,6 +3,7 @@
 // Mapa sai da tela, quando a aba fica escondida e com movimento reduzido (aí fica num quadro parado). Cada grão
 // (cor e tamanho) é desenhado uma vez numa folhinha e carimbado, para o celular aguentar.
 import { CORE_RADIUS } from './orbit.js';
+import { movimentoReduzido } from './movimento.js';
 import { brilhoDoPonto, deveAnimar, pontosDoNucleo, resumoDoNucleo } from './nucleo.js';
 import { el } from './format.js';
 
@@ -106,7 +107,7 @@ export function createNucleo({ raiz, doc = document, win = window }) {
 
   /** Liga ou desliga o laço conforme dá para ver; parado, deixa um quadro fixo na tela. */
   function atualizar() {
-    const anima = deveAnimar({ naTela, abaEscondida: doc.hidden, movimentoReduzido: reduzido.matches });
+    const anima = deveAnimar({ naTela, abaEscondida: doc.hidden, movimentoReduzido: movimentoReduzido(win) });
     if (anima && !pedido) {
       ultimo = -Infinity;
       pedido = win.requestAnimationFrame(quadro);
@@ -119,6 +120,7 @@ export function createNucleo({ raiz, doc = document, win = window }) {
   }
   doc.addEventListener('visibilitychange', atualizar);
   reduzido.addEventListener('change', atualizar);
+  win.addEventListener('painel-movimento', atualizar);
 
   return {
     /** Põe o núcleo na tela com as Sessões que o Mapa mostra (só refaz os pontos quando as cores mudam). */

@@ -2,6 +2,8 @@
 // repositório com as quatro caixas (ou a linha de estado dela) e a gaveta de uma caixa. Camada de DOM sobre mesa.js,
 // que diz os textos e as regras. Os dados vêm de GET /api/mesa ao abrir e de novo quando o carimbo do snapshot muda.
 import { el } from './format.js';
+import { atalhosLigados } from './preferencias-aparelho.js';
+import { FECHAR, icone } from './icone.js';
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
@@ -12,7 +14,6 @@ import {
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { rotaDoProjeto } from './projetos.js';
 
-const SVG = 'http://www.w3.org/2000/svg';
 /** Os ícones das caixas (os do canvas), na ordem de CAIXAS. */
 const ICONE_DA_CAIXA = Object.freeze({
   revisar: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
@@ -24,22 +25,11 @@ const TRACOS = Object.freeze({
   busca: 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-3.5-3.5',
   medir: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   mais: 'M12 5v14M5 12h14',
-  fechar: 'M6 6l12 12M18 6 6 18',
   seguir: 'M9 6l6 6-6 6',
 });
 /** A Sessão de passo de fora da Mesa: o Clawd parado, de borda tracejada (Web-Mesa-Estados-2). */
 const DE_FORA = Object.freeze({ situacao: 'fora', cor: '#B9B7D6', corTexto: '#C8C6E4', pose: 'parado', anel: 'nenhum' });
 const DORME = Object.freeze({ situacao: 'parada', cor: '#5BD6A0', pose: 'dorme' });
-
-export function icone(d, tamanho = 16, traco = 2) {
-  const svg = document.createElementNS(SVG, 'svg');
-  Object.entries({ width: tamanho, height: tamanho, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': traco,
-    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }).forEach(([k, v]) => svg.setAttribute(k, String(v)));
-  const caminho = document.createElementNS(SVG, 'path');
-  caminho.setAttribute('d', d);
-  svg.append(caminho);
-  return svg;
-}
 
 function botao(texto, classe, aoClicar) {
   const no = el('button', `mesa-botao ${classe ?? ''}`.trim(), texto);
@@ -93,6 +83,17 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   let mais = null;
   let arrastada = null;
   let fichaAberta = false;
+  // Quem abriu a gaveta ou a ficha: ao fechar, o foco volta para ele (ou para a mesma caixa, se a Mesa se redesenhou).
+  let abriuGaveta = null;
+  let abriuFicha = null;
+  const quemAbre = () => ({ no: document.activeElement, caixa: alvo.caixa && `${alvo.raia}/${alvo.caixa}` });
+  function devolverFoco(q) {
+    // Só devolve se o foco se perdeu (caiu no body); se a pessoa já foi para outro lugar, fica lá.
+    if (!q || document.activeElement !== document.body) return;
+    const daCaixa = q.caixa && [...corpo.querySelectorAll('[data-caixa]')].find((no) => no.dataset.caixa === q.caixa);
+    const destino = q.no?.isConnected && q.no !== document.body ? q.no : daCaixa?.matches('a') ? daCaixa : daCaixa?.querySelector('a, button');
+    destino?.focus();
+  }
 
   // ---------- cabeçalho (montado uma vez: o campo da busca não perde o foco) ----------
   const cabeca = el('header', 'mesa-cabeca');
@@ -105,9 +106,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   campo.setAttribute('aria-label', 'Buscar PR na Mesa');
   campo.setAttribute('aria-keyshortcuts', '/');
   const tecla = el('kbd', '', '/');
-  buscaRotulo.append(icone(TRACOS.busca, 17, 2.2), campo, tecla);
+  buscaRotulo.append(icone(TRACOS.busca, 17), campo, tecla);
   const achados = el('div', 'mesa-achados');
-  achados.setAttribute('role', 'listbox');
+  achados.setAttribute('role', 'group');
   achados.setAttribute('aria-label', 'PRs encontrados');
   achados.hidden = true;
   buscaCaixa.append(buscaRotulo, achados);
@@ -117,7 +118,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   medir.setAttribute('aria-label', 'Medir de novo');
   const maisCaixa = el('div', 'mesa-mais-caixa');
   const maisBotao = botao('', 'mesa-mais', () => alternarMais());
-  maisBotao.append(icone(TRACOS.mais, 15, 2.4), 'repositório');
+  maisBotao.append(icone(TRACOS.mais, 15), 'repositório');
   maisBotao.setAttribute('aria-expanded', 'false');
   const maisLista = el('div', 'mesa-mais-lista');
   maisLista.hidden = true;
@@ -228,7 +229,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         let pedido = null;
         await new Promise((feito) => {
           confirmar(confirmaNo, {
-            ...confirmacao, manter: 'Voltar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), perigo: Boolean(b.script) || b.decisao === 'descartar', corpo: escolha.no,
+            ...confirmacao, manter: b.script ? 'Manter' : 'Cancelar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), corpo: escolha.no,
             agir: async () => {
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
@@ -312,7 +313,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   /** O ↻ do topo diz a idade da leitura mais velha (a que mais precisa de outra medição). */
   function pintarMedir() {
     const ems = raias().map((r) => r.leitura?.em).filter(Boolean);
-    medir.replaceChildren(idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora()), icone(TRACOS.medir, 15, 2.2));
+    medir.replaceChildren(idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora()), icone(TRACOS.medir, 15));
     resumoCelular.textContent = resumoNoCelular(raias(), agora());
   }
 
@@ -376,7 +377,6 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   function achadoNo({ pr, titulo, situacao, tom, raia, caixa, caixaId, href }) {
     const linha = link('', 'mesa-achado', href);
-    linha.setAttribute('role', 'option');
     const meio = el('span', 'mesa-achado-meio');
     const sit = el('span', 'mesa-achado-sit', situacao);
     if (tom) sit.dataset.tom = tom;
@@ -417,7 +417,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     }
   });
   document.addEventListener('keydown', (event) => {
-    if (raiz.hidden || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+    if (raiz.hidden || event.key !== '/' || !atalhosLigados() || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
     const alvoDaTecla = event.target;
     if (alvoDaTecla instanceof Element && (alvoDaTecla.isContentEditable || alvoDaTecla.closest('input, textarea, select'))) return;
     if (document.querySelector('dialog:modal')) return;
@@ -477,10 +477,20 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (github) linha.append(el('span', 'mesa-raia-repo', github));
     if (pode()) {
       const refazer = botao('', 'leve mesa-raia-medir', () => pedirMedicao({ raia: raia.id }));
-      refazer.append(icone(TRACOS.medir, 13, 2.2));
+      refazer.append(icone(TRACOS.medir, 13));
       refazer.setAttribute('aria-label', `Medir ${raia.nome} de novo`);
       refazer.title = 'Medir de novo';
       linha.append(refazer);
+      // Subir e descer pelo teclado (e pelo toque): arrastar o nome é só para quem tem ponteiro.
+      const lista = raias();
+      const i = lista.findIndex((r) => r.id === raia.id);
+      for (const [seta, vizinha, verbo] of [['↑', lista[i - 1], 'Subir'], ['↓', lista[i + 1], 'Descer']]) {
+        if (!vizinha) continue;
+        const mover = botao(seta, 'leve mesa-raia-medir', () => moverRaia(raia.id, vizinha.id));
+        mover.setAttribute('aria-label', `${verbo} ${raia.nome}`);
+        mover.title = `${verbo} na ordem`;
+        linha.append(mover);
+      }
     }
     if (linha.childElementCount) no.append(linha);
     const selos = selosDaRaia(raia);
@@ -517,20 +527,25 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       secao.toggleAttribute('data-alvo', true);
     });
     secao.addEventListener('dragleave', () => secao.removeAttribute('data-alvo'));
-    secao.addEventListener('drop', async (event) => {
+    secao.addEventListener('drop', (event) => {
       event.preventDefault();
       secao.removeAttribute('data-alvo');
-      const mudancas = ordemNova(raias(), arrastada, raia.id);
+      const de = arrastada;
       arrastada = null;
-      try {
-        for (const corpoDaChave of mudancas) await api.post('/api/mesa/chaves', corpoDaChave);
-        aviso = '';
-      } catch (error) {
-        aviso = `Não deu para mudar a ordem: ${error.message}.`;
-      }
-      pintarAlerta();
-      carregar();
+      moverRaia(de, raia.id);
     });
+  }
+
+  /** Põe a raia `de` no lugar da `para` (arrastando ou pelas setas): grava a ordem nova e lê a Mesa de novo. */
+  async function moverRaia(de, para) {
+    try {
+      for (const corpoDaChave of ordemNova(raias(), de, para)) await api.post('/api/mesa/chaves', corpoDaChave);
+      aviso = '';
+    } catch (error) {
+      aviso = `Não deu para mudar a ordem: ${error.message}.`;
+    }
+    pintarAlerta();
+    carregar();
   }
 
   function raiaNo(raia) {
@@ -622,7 +637,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       const coluna = el('span', 'mesa-coluna');
       coluna.dataset.caixa = c.id;
       const nome = el('span', 'mesa-coluna-nome');
-      nome.append(icone(ICONE_DA_CAIXA[c.id]), c.nome);
+      nome.append(icone(ICONE_DA_CAIXA[c.id], 16), c.nome);
       coluna.append(nome, el('span', 'mesa-coluna-frase', c.coluna));
       no.append(coluna);
     });
@@ -691,7 +706,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const quando = el('span', 'mesa-linha-idade', idade ?? '');
     if (alerta) quando.dataset.alerta = '';
     const ficha = el('span', 'mesa-linha-ficha', 'ficha');
-    ficha.append(icone(TRACOS.seguir, 14, 2.4));
+    ficha.append(icone(TRACOS.seguir, 14));
     topo.append(el('span', 'mesa-linha-pr', `#${pr}`), el('span', 'mesa-linha-titulo', titulo), quando, ficha);
     return topo;
   }
@@ -774,16 +789,19 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const raia = alvo.caixa ? raias().find((r) => r.id === alvo.raia) : null;
     const g = raia ? gaveta(raia, alvo.caixa, maquinas(), agora(), opcoes()) : null;
     const abrindo = gavetaNo.hidden && Boolean(g);
+    const fechando = !gavetaNo.hidden && !g;
+    if (abrindo) abriuGaveta = quemAbre();
     gavetaNo.hidden = !g;
     veu.hidden = !g;
     document.body.toggleAttribute('data-mesa-gaveta', Boolean(g));
+    if (fechando) { devolverFoco(abriuGaveta); abriuGaveta = null; }
     if (!g) return;
     const caixa = CAIXAS.find((c) => c.id === alvo.caixa);
     gavetaNo.setAttribute('aria-label', `${caixa.nome}, ${raia.nome}`);
     const cabecaDaGaveta = el('div', 'mesa-gaveta-cabeca');
     const fechar = link('', 'mesa-fechar', rotaDaMesa(raia.id));
     fechar.setAttribute('aria-label', 'Fechar');
-    fechar.append(icone(TRACOS.fechar, 16, 2.2));
+    fechar.append(icone(FECHAR, 16));
     cabecaDaGaveta.append(icone(ICONE_DA_CAIXA[caixa.id], 22), el('h2', '', g.titulo), el('span', 'mesa-gaveta-n', String(g.n)));
     if (g.emEspera) cabecaDaGaveta.append(el('span', 'mesa-nota', g.emEspera));
     cabecaDaGaveta.append(el('span', 'mesa-espaco'), fechar);
@@ -882,11 +900,16 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   /** A raia do endereço fica à vista; a ficha de um PR abre se ela foi ligada (senão, só a raia). */
   function mostrarAlvo() {
     if (ficha && alvo.pr && alvo.raia) {
+      if (!fichaAberta) abriuFicha = quemAbre();
       ficha.abrir(raiz, alvo.raia, alvo.pr);
       fichaAberta = true;
     } else if (fichaAberta) {
       ficha.fechar();
       fichaAberta = false;
+      // A ficha volta para a gaveta ou para a raia: o foco volta a quem a abriu, ou ao ✕ da gaveta redesenhada.
+      if (alvo.caixa && !abriuFicha?.no?.isConnected) gavetaNo.querySelector('.mesa-fechar')?.focus();
+      else devolverFoco(abriuFicha);
+      abriuFicha = null;
     }
     if (alvo.raia && !alvo.caixa) {
       [...corpo.querySelectorAll('[data-raia]')].find((no) => no.dataset.raia === alvo.raia)?.scrollIntoView({ block: 'nearest' });

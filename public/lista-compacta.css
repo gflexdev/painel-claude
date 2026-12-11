@@ -20,7 +20,7 @@
 .compacta-linha {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--cb-esp-3-5);
   width: 100%;
   min-height: 62px;
   margin-left: calc(var(--nivel, 0) * var(--cb-esp-5));
@@ -39,7 +39,7 @@
   border-color: color-mix(in srgb, var(--sit) 45%, transparent);
   background: color-mix(in srgb, var(--sit) 12%, transparent);
 }
-.compacta-linha:hover { border-color: color-mix(in srgb, var(--sit) 60%, transparent); }
+@media (hover: hover) { .compacta-linha:hover { border-color: color-mix(in srgb, var(--sit) 60%, transparent); } }
 .compacta-linha[aria-current='true'] { border-color: var(--cb-compacta-aberta); }
 .compacta-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 

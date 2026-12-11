@@ -2,7 +2,9 @@
 // A lógica (etapas, lugares, fios, textos) é do linha-familia.js; aqui só se desenha. Família aberta e modo valem
 // por aparelho, e trocar de modo não troca de família. No celular a família é sempre a Árvore.
 import { el, pintarSituacao } from './format.js';
-import { aparenciaDe, temClawd } from './aparencia.js';
+import { movimentoReduzido } from './movimento.js';
+import { SITUACOES, aparenciaDe, temClawd } from './aparencia.js';
+import { midiaDoPalco } from './vazio.js';
 import { astroDe } from './clawd-estrelas.js';
 import { readPref, writePref } from './prefs.js';
 import {
@@ -232,8 +234,19 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
   textos.append(escolha, secao, titulo, texto);
   cabeca.append(textos, el('span', 'lf-espaco'), modos);
   const corpo = el('div', 'lf-corpo');
-  const vazio = el('p', 'lf-vazio');
-  vazio.append('Nenhuma família agora.', el('br'), el('small', '', 'Quando uma Sessão abrir outra no app do Claude, a família aparece aqui.'));
+  // O vazio tem a cara do palco vazio (quadro Estados): o loop da parada no cartão de vidro, o título e o texto.
+  const vazio = el('section', 'vazio lf-vazio');
+  vazio.dataset.estado = 'vazio';
+  pintarSituacao(vazio, SITUACOES.parada);
+  const midiaVazia = el('div', 'vazio-midia');
+  midiaVazia.setAttribute('aria-hidden', 'true');
+  const { video: loopVazio, imagem: arteVazia } = midiaDoPalco('vazio', { movimentoReduzido: movimentoReduzido() });
+  const quadroVazio = el(loopVazio ? 'video' : 'img', 'vazio-loop');
+  if (loopVazio) Object.assign(quadroVazio, { src: loopVazio, poster: arteVazia, loop: true, muted: true, playsInline: true });
+  else Object.assign(quadroVazio, { src: arteVazia, alt: '' });
+  midiaVazia.append(quadroVazio);
+  vazio.append(midiaVazia, el('h2', 'vazio-titulo', 'Nenhuma família agora.'),
+    el('p', 'vazio-texto', 'Quando uma sessão abrir outra no app do Claude, a família aparece aqui.'));
   raiz.append(cabeca, alerta, corpo, vazio);
   // Virou celular (ou deixou de ser): a Árvore entra ou o modo guardado volta.
   celular.addEventListener('change', () => { if (!raiz.hidden) render(ultimas); });
@@ -268,6 +281,11 @@ export function createLinhaFamilia({ raiz, serverNow, onOpen }) {
     cabeca.hidden = !familia;
     // Sem Sessão nenhuma, quem fala é o vazio geral do painel.
     vazio.hidden = Boolean(familia) || sessoes.length === 0;
+    // O loop só toca à vista: escondido, não gasta bateria.
+    if (quadroVazio.tagName === 'VIDEO') {
+      if (vazio.hidden || raiz.hidden) quadroVazio.pause();
+      else quadroVazio.play().catch(() => { /* sem tocar sozinho, fica o pôster */ });
+    }
     desenharEscolha(familias, aberta);
     if (!familia) {
       alerta.hidden = true;

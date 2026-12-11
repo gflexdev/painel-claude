@@ -59,6 +59,7 @@ export function createListaCompacta({ raiz, aoAbrir }) {
     if (dados.aberta) botao.setAttribute('aria-current', 'true');
     else botao.removeAttribute('aria-current');
     linha.nome.textContent = dados.nome;
+    linha.nome.title = dados.nome;
     linha.acao.textContent = dados.acao;
     const filha = dados.nivel > 0 ? ', sessão filha' : '';
     botao.setAttribute('aria-label', `${dados.nome}: ${aparencia.nome}, ${dados.acao}${filha}`);

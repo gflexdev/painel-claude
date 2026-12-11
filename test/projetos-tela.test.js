@@ -21,12 +21,12 @@ test('o endereço da página: #/projeto/<nome> codificado, e de volta; outro end
 
 test('quandoFoi: agora, minutos, horas, ontem, dias e semanas; sem marca, nada', () => {
   assert.equal(quandoFoi(AGORA - 20_000, AGORA), 'agora');
-  assert.equal(quandoFoi(AGORA - 4 * MIN, AGORA), 'há 4 min');
-  assert.equal(quandoFoi(AGORA - 60 * MIN, AGORA), 'há 1 h');
+  assert.equal(quandoFoi(AGORA - 4 * MIN, AGORA), 'há 4 min');
+  assert.equal(quandoFoi(AGORA - 60 * MIN, AGORA), 'há 1 h');
   assert.equal(quandoFoi(AGORA - 30 * 60 * MIN, AGORA), 'ontem');
   assert.equal(quandoFoi(AGORA - 3 * 24 * 60 * MIN, AGORA), 'há 3 dias');
   assert.equal(quandoFoi(AGORA - 21 * 24 * 60 * MIN, AGORA), 'há 3 semanas');
-  assert.equal(quandoFoi('2026-12-07T14:20:00Z', AGORA), 'há 40 min');
+  assert.equal(quandoFoi('2026-12-07T14:20:00Z', AGORA), 'há 40 min');
   assert.equal(quandoFoi(null, AGORA), '');
 });
 
@@ -51,8 +51,8 @@ test('a conta de cada projeto, larga e curta (celular)', () => {
     demandas: [{ texto: '1', forte: true }, { texto: ' demanda aberta' }], rodando: [{ texto: 'nenhuma rodando' }],
   });
   assert.deepEqual(contaDoProjeto({ demandasAbertas: 0, rodando: 0 }), { demandas: [{ texto: 'nenhuma demanda aberta' }], rodando: null });
-  assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 2, rodando: 1, ultimaAtividade: AGORA - 4 * MIN }, AGORA), '2 demandas · 1 rodando · há 4 min');
-  assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 1, rodando: 0, ultimaAtividade: AGORA - 60 * MIN }, AGORA), '1 demanda · há 1 h');
+  assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 2, rodando: 1, ultimaAtividade: AGORA - 4 * MIN }, AGORA), '2 demandas · 1 rodando · há 4 min');
+  assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 1, rodando: 0, ultimaAtividade: AGORA - 60 * MIN }, AGORA), '1 demanda · há 1 h');
   assert.equal(linhaCurtaDoProjeto({ demandasAbertas: 0, rodando: 0, ultimaAtividade: null }, AGORA), 'sem atividade');
 });
 
@@ -77,7 +77,7 @@ test('página: o chip do estado da demanda e a linha dela', () => {
   assert.deepEqual(chipDoEstado({ estado: 'entregue' }, false), { classe: 'entregue', texto: 'Entregue' });
   assert.deepEqual(chipDoEstado({ estado: 'parada' }, false), { classe: 'parada', texto: 'Parada' });
   const sessoes = [{ deFora: false, viva: true }, { deFora: true, viva: true }];
-  assert.equal(metaDaDemanda({ sessoes, entregas: 1, criadaEm: AGORA - 120 * MIN }, AGORA), '2 sessões (1 de fora) · 1 entrega · aberta há 2 h');
+  assert.equal(metaDaDemanda({ sessoes, entregas: 1, criadaEm: AGORA - 120 * MIN }, AGORA), '2 sessões (1 de fora) · 1 entrega · aberta há 2 h');
   assert.equal(metaDaDemanda({ sessoes: [{ deFora: false, viva: false }], entregas: 0, criadaEm: AGORA - 30 * 60 * MIN }, AGORA), '1 sessão · encerrada · aberta ontem');
   assert.equal(metaDaDemanda({ sessoes: [], entregas: 0, criadaEm: AGORA }, AGORA), 'sem sessão · aberta agora');
 });
@@ -154,7 +154,7 @@ test('bloco Dev-flow: só as raias com topologia deste projeto (sem diferença d
     chaves: [
       { nome: 'Na Mesa', dica: 'cria a raia e mede agora', ligada: true, pedido: { projeto: 'Jaguar', repositorio: 'beta', na_mesa: false } },
       { nome: 'Repositório vigiado', dica: 'um Aviso por medição com Change nova', ligada: false, pedido: { projeto: 'Jaguar', repositorio: 'beta', vigiado: true } },
-      { nome: 'Medição automática', dica: 'Fila a cada 20 min', ligada: true, pedido: { projeto: 'Jaguar', repositorio: 'beta', auto: false } },
+      { nome: 'Medição automática', dica: 'Fila a cada 20 min', ligada: true, pedido: { projeto: 'Jaguar', repositorio: 'beta', auto: false } },
     ],
   }]);
   assert.deepEqual(linhasDoDevflow(repositorios, 'Sem raia'), []);

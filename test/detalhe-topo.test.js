@@ -69,12 +69,12 @@ const AGORA = 1_800_000_000_000;
 test('a linha da Sessão diz onde roda, o modelo e há quanto tempo foi aberta (quadro Web-Detalhe)', () => {
   const sessao = { project: 'loja-web', cwd: '/Users/x/loja-web', machine: '', model: 'opus 5.5', turns: 3, startedAt: AGORA - 12 * 60_000 };
   assert.deepEqual(linhaDaSessao(sessao, AGORA), {
-    linha: 'loja-web, opus 5.5, aberta há 12 min',
+    linha: 'loja-web, opus 5.5, aberta há 12 min',
     // A folha do celular (Cel-Pedido) não diz o modelo.
-    curta: 'loja-web, aberta há 12 min',
+    curta: 'loja-web, aberta há 12 min',
     marcas: [],
   });
-  assert.equal(linhaDaSessao({ ...sessao, startedAt: AGORA - 39_000 }, AGORA).linha, 'loja-web, opus 5.5, aberta há 39 s');
+  assert.equal(linhaDaSessao({ ...sessao, startedAt: AGORA - 39_000 }, AGORA).linha, 'loja-web, opus 5.5, aberta há 39 s');
   // Outra Máquina, outra pasta, sem modelo nem início ainda (antes do GET do detalhe).
   assert.equal(
     linhaDaSessao({ project: 'api', cwd: '/srv/api/worker', machine: 'vps', turns: 0 }, AGORA).linha,
@@ -84,20 +84,20 @@ test('a linha da Sessão diz onde roda, o modelo e há quanto tempo foi aberta (
 
 test('agendada, arquivada e segundo plano viram marcas; vigiada é o botão do cabeçalho e a origem não aparece', () => {
   const sessao = { project: 'p', watched: true, scheduled: true, archived: true, background: true, origin: 'app' };
-  assert.deepEqual(linhaDaSessao(sessao, AGORA).marcas, ['⏱ tarefa agendada', 'arquivada no painel', 'segundo plano']);
+  assert.deepEqual(linhaDaSessao(sessao, AGORA).marcas, ['⏱ tarefa agendada', 'arquivada no painel', 'aberta com claude --bg']);
   assert.deepEqual(linhaDaSessao({ project: 'p', origin: 'cli', watched: true }, AGORA).marcas, []);
 });
 
-test('o tempo fala como no canvas: "32 s", "12 min", "agora"', () => {
-  assert.equal(tempoFalado(AGORA - 32_000, AGORA), '32 s');
-  assert.equal(tempoFalado(AGORA - 12 * 60_000, AGORA), '12 min');
+test('o tempo fala como no canvas: "32 s", "12 min", "agora"', () => {
+  assert.equal(tempoFalado(AGORA - 32_000, AGORA), '32 s');
+  assert.equal(tempoFalado(AGORA - 12 * 60_000, AGORA), '12 min');
   assert.equal(tempoFalado(AGORA - 2_000, AGORA), 'agora');
 });
 
 test('a cabeça do pedido diz o que o Claude quer e há quanto tempo espera', () => {
   const pedido = { kind: 'permission', toolName: 'Bash', tool: 'Bash: Publicar o site em produção', createdAt: AGORA - 32_000 };
   assert.deepEqual(cabecaDoPedido(pedido, AGORA), {
-    rotulo: 'Quer rodar um comando, esperando há 32 s',
+    rotulo: 'Quer rodar um comando, esperando há 32 s',
     // A folha do celular (Cel-Pedido) diz só o que ele quer: a espera já está no cabeçalho.
     frase: 'Quer rodar um comando',
     titulo: 'Publicar o site em produção',
@@ -123,20 +123,20 @@ test('plano e pergunta têm cabeça própria; o pedido de um Subagente diz qual'
     { rotulo: 'Tem uma pergunta', frase: 'Tem uma pergunta', titulo: '' });
   assert.equal(
     cabecaDoPedido({ kind: 'permission', toolName: 'Bash', tool: 'Bash: npm test', agentType: 'test-runner', createdAt: AGORA - 90_000 }, AGORA).rotulo,
-    '◇ test-runner quer rodar um comando, esperando há 1 min',
+    '◇ test-runner quer rodar um comando, esperando há 1 min',
   );
 });
 
 test('a linha da Situação no detalhe diz a mesma Situação que o Clawd pinta, como no Cel-Pergunta', () => {
   const desde = AGORA - 2 * 60_000;
   // Terminou e você ainda não viu: o Clawd é o de terminou, e a linha também (não "parada").
-  assert.equal(linhaDaSituacao({ status: 'idle', unseen: true, since: desde, detail: 'pronto' }, AGORA), 'Terminou há 2 min');
-  assert.equal(linhaDaSituacao({ status: 'idle', since: desde, detail: 'pronto' }, AGORA), 'Parada há 2 min');
+  assert.equal(linhaDaSituacao({ status: 'idle', unseen: true, since: desde, detail: 'pronto' }, AGORA), 'Terminou há 2 min');
+  assert.equal(linhaDaSituacao({ status: 'idle', since: desde, detail: 'pronto' }, AGORA), 'Parada há 2 min');
   // Rodando leva a atividade; um pedido em aberto é esperando você, mesmo com o status working.
   assert.equal(linhaDaSituacao({ status: 'working', activity: 'read', since: AGORA, detail: 'Read app.js' }, AGORA), 'Rodando, lendo agora');
   assert.equal(
     linhaDaSituacao({ status: 'working', permission: { kind: 'permission' }, since: AGORA - 60_000, detail: 'Bash' }, AGORA),
-    'Esperando você há 1 min',
+    'Esperando você há 1 min',
   );
 });
 
@@ -165,5 +165,5 @@ test('na folha do celular o aviso de "também aberto no Mac" é o curto do quadr
 });
 
 test('sessão Desligada diz Desligada na linha da situação', () => {
-  assert.match(linhaDaSituacao({ status: 'idle', desligada: true, since: AGORA - 120_000 }, AGORA), /^Desligada há 2 min$/);
+  assert.match(linhaDaSituacao({ status: 'idle', desligada: true, since: AGORA - 120_000 }, AGORA), /^Desligada há 2\smin$/);
 });

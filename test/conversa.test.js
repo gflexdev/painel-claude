@@ -18,13 +18,13 @@ test('passos seguidos viram uma linha só; pedidos, respostas e avisos ficam com
 
 test('o resumo dos passos diz quantos e os últimos três', () => {
   assert.equal(resumoDosPassos(['Read: a.js']), 'Read: a.js');
-  assert.equal(resumoDosPassos(['A', 'B', 'C', 'D']), '4 passos · B · C · D');
+  assert.equal(resumoDosPassos(['A', 'B', 'C', 'D']), '4 passos, B, C, D');
 });
 
 test('modo, modelo e máquina numa linha', () => {
-  assert.equal(linhaDoModo({ modo: 'livre', modelo: 'opus', maquina: 'mac' }), 'Livre · Opus · Mac');
+  assert.equal(linhaDoModo({ modo: 'livre', modelo: 'opus', maquina: 'mac' }), 'Livre, Opus, Mac');
   assert.equal(linhaDoModo(undefined), '');
-  assert.equal(linhaDoModo({ modo: 'investigacao', modelo: 'opus', maquina: 'vps-dev' }), 'Investigação · Opus · vps-dev');
+  assert.equal(linhaDoModo({ modo: 'investigacao', modelo: 'opus', maquina: 'vps-dev' }), 'Investigação, Opus, vps-dev');
 });
 
 test('medição da sessão e do último turno, com o custo como estimativa de API', () => {
@@ -34,8 +34,8 @@ test('medição da sessão e do último turno, com o custo como estimativa de AP
     ultimo: { duracaoMs: 41_000, custo: 0.2, entrada: 900, cacheLido: 100, cacheGravado: 0, saida: 640 },
   };
   assert.deepEqual(textoDaMedicao(medicao), {
-    sessao: '3 turnos · 41,2 mil de entrada · 3,1 mil de saída · US$ 0,82 (estimativa de API)',
-    turno: 'Último turno: 1 mil de entrada · 640 de saída · 41 s',
+    sessao: '3 turnos: 41,2\u00a0mil de entrada e 3,1\u00a0mil de saída. US$ 0,82 (estimativa de API)',
+    turno: 'Último turno: 1\u00a0mil de entrada e 640 de saída, em 41\u00a0s',
   });
   assert.deepEqual(textoDaMedicao({ turnos: 0 }), { sessao: 'Sem turno medido ainda.', turno: '' });
 });

@@ -15,19 +15,19 @@ export function linhasDaConversa(itens) {
   }, []);
 }
 
-/** "Read: a.js" (um passo) ou "4 passos · B · C · D" (os três últimos). */
+/** "Read: a.js" (um passo) ou "4 passos, B, C, D" (os três últimos). */
 export function resumoDosPassos(passos) {
   if (passos.length === 1) return passos[0];
-  return [`${passos.length} passos`, ...passos.slice(-MAX_PASSOS_NO_RESUMO)].join(' · ');
+  return [`${passos.length} passos`, ...passos.slice(-MAX_PASSOS_NO_RESUMO)].join(', ');
 }
 
-/** "Livre · Opus · Mac". */
+/** "Livre, Opus, Mac". */
 export function linhaDoModo(info) {
   if (!info) return '';
-  return [MODO[info.modo] ?? info.modo, MODELO[info.modelo] ?? info.modelo, MAQUINA[info.maquina] ?? info.maquina].filter(Boolean).join(' · ');
+  return [MODO[info.modo] ?? info.modo, MODELO[info.modelo] ?? info.modelo, MAQUINA[info.maquina] ?? info.maquina].filter(Boolean).join(', ');
 }
 
-const milhares = (n) => (n >= 1000 ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(n));
+const milhares = (n) => (n >= 1000 ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}\u00a0mil` : String(n));
 const dolares = (valor) => `US$ ${valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const entradaDe = (m) => m.entrada + m.cacheLido + m.cacheGravado;
 
@@ -35,10 +35,11 @@ const entradaDe = (m) => m.entrada + m.cacheLido + m.cacheGravado;
 export function textoDaMedicao(medicao) {
   if (!medicao?.turnos) return { sessao: 'Sem turno medido ainda.', turno: '' };
   const { turnos, total, ultimo } = medicao;
-  const sessao = `${turnos === 1 ? '1 turno' : `${turnos} turnos`} · ${milhares(entradaDe(total))} de entrada · `
-    + `${milhares(total.saida)} de saída · ${dolares(total.custo)} (estimativa de API)`;
+  // Frases curtas, sem ponto do meio (quadro Textos): a vírgula decimal dos números não se confunde com a de lista.
+  const sessao = `${turnos === 1 ? '1 turno' : `${turnos} turnos`}: ${milhares(entradaDe(total))} de entrada e `
+    + `${milhares(total.saida)} de saída. ${dolares(total.custo)} (estimativa de API)`;
   const turno = ultimo
-    ? `Último turno: ${milhares(entradaDe(ultimo))} de entrada · ${milhares(ultimo.saida)} de saída · ${Math.round(ultimo.duracaoMs / 1000)} s`
+    ? `Último turno: ${milhares(entradaDe(ultimo))} de entrada e ${milhares(ultimo.saida)} de saída, em ${Math.round(ultimo.duracaoMs / 1000)}\u00a0s`
     : '';
   return { sessao, turno };
 }

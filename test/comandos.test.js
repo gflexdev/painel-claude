@@ -93,7 +93,7 @@ test('listando: o id fica marcado enquanto o processo abre e um tempo depois de 
   assert.equal(comandos.listando('outra'), false);
 });
 
-test('cache: duas chamadas juntas abrem um processo; dentro de 10 min vem do cache; depois busca de novo', async () => {
+test('cache: duas chamadas juntas abrem um processo; dentro de 10 min vem do cache; depois busca de novo', async () => {
   const { comandos, abertas, passar } = montar();
   const alvo = { maquina: 'mac', pasta: '/u/dev/loja' };
   await Promise.all([comandos.listar(alvo), comandos.listar(alvo)]);

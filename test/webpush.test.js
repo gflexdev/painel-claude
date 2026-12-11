@@ -55,7 +55,7 @@ test('chaves VAPID: o par gerado confere e a pública é um ponto P-256', () => 
   assert.equal(isPublicKey(`${keys.publicKey.slice(0, -2)}AA`), false, 'ponto fora da curva');
 });
 
-test('JWT VAPID: ES256 verificado com a chave pública, aud na origem do serviço e exp em até 24 h', () => {
+test('JWT VAPID: ES256 verificado com a chave pública, aud na origem do serviço e exp em até 24 h', () => {
   const keys = generateVapidKeys();
   const now = Date.UTC(2026, 10, 26, 12);
   const jwt = vapidJwt({ audience: 'https://fcm.googleapis.com', subject: 'https://exemplo.invalid', keys, now });

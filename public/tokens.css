@@ -31,6 +31,8 @@
 }
 
 :root {
+  /* Tema só escuro: os controles nativos (checkbox, rádio, select, barras de rolagem) também. */
+  color-scheme: dark;
   /* Tipos: Unbounded só em números grandes, contadores e títulos; Instrument Sans no texto; JetBrains Mono só em código. */
   --cb-fonte-titulo: 'Unbounded', system-ui, sans-serif;
   --cb-fonte-texto: 'Instrument Sans', system-ui, sans-serif;
@@ -43,11 +45,14 @@
   --cb-rodando-texto: #FFC24D;
   --cb-terminou: #7FB2FF;
   --cb-terminou-texto: #9FC2FF;
+  /* Azul mais claro para letra sobre o fundo azul (estado da Mesa). */
+  --cb-terminou-claro: #BFD6FF;
   --cb-erro: #E070FF;
   --cb-erro-texto: #E9A0FF;
   --cb-parada: #5BD6A0;
   --cb-parada-texto: #7FE0B5;
   --cb-encerrada: #5E6280;
+  /* Corpo do Clawd encerrado (aparencia.js desenha com o mesmo valor; test/tokens-js.test.js amarra os dois). */
   --cb-encerrada-corpo: #7A7E9E;
   --cb-encerrada-texto: #9C9FBF;
 
@@ -55,7 +60,7 @@
   --cb-carga-normal: var(--cb-parada);
   --cb-carga-alta: var(--cb-rodando);
   --cb-carga-critica: var(--cb-esperando);
-  --cb-carga-sem-leitura: var(--cb-encerrada);
+  --cb-carga-sem-leitura: var(--cb-encerrada-texto);
 
   /* Marca: o laranja da poeira do CB (nunca representa uma Sessão). */
   --cb-marca: #F0844C;
@@ -74,8 +79,7 @@
   --cb-ceu-alto: #1B1F4A;
   --cb-ceu: #0E1024;
   --cb-ceu-fundo: #080917;
-  --cb-ceu-gradiente: radial-gradient(70% 50% at 20% 0%, var(--cb-ceu-alto) 0%, var(--cb-ceu) 60%, var(--cb-ceu-fundo) 100%);
-  --cb-codigo-fundo: #080917;
+  --cb-codigo-fundo: var(--cb-ceu-fundo);
 
   /* Tinta, do mais forte ao mais apagado. */
   --cb-tinta-forte: #F4F2FF;
@@ -84,7 +88,7 @@
   --cb-tinta-dim: #B9B7D6;
   --cb-tinta-apagada: #9C9BBC;
   /* Títulos pequenos de grupo e de coluna (comando ⌘K, Linha da família). */
-  --cb-tinta-rotulo: #8E8FB0;
+  --cb-tinta-rotulo: #9798BA;
   /* Letra escura sobre pílula clara (botão apertado). */
   --cb-tinta-sobre-claro: #14132B;
   --cb-link: #9FC2FF;
@@ -97,48 +101,106 @@
   --cb-vidro-borda: 1px solid rgba(233, 230, 255, 0.18);
   --cb-vidro-brilho: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --cb-vidro-desfoque: blur(24px);
+  /* O pé do menu de vidro sobre o céu: fundo do rodapé preso, que some quando nada rola por baixo. */
+  --cb-menu-pe: color-mix(in srgb, var(--cb-vidro-tinta) 4%, var(--cb-ceu-fundo));
   /* Vidro fosco: quadros e cartões de sessão. */
   --cb-fosco-fundo: rgba(233, 230, 255, 0.05);
   --cb-fosco-borda: 1px solid rgba(233, 230, 255, 0.1);
   /* Vidro aceso: só quem espera você. */
   --cb-aceso-fundo: linear-gradient(160deg, rgba(255, 107, 122, 0.18), rgba(255, 107, 122, 0.04));
   --cb-aceso-borda: 1px solid rgba(255, 107, 122, 0.55);
-  --cb-aceso-brilho: 0 0 32px rgba(255, 107, 122, 0.25);
   /* Linhas finas entre itens. */
   --cb-linha: rgba(233, 230, 255, 0.1);
   --cb-linha-forte: rgba(233, 230, 255, 0.16);
 
-  /* Espaçamento (os passos que o canvas usa). */
+  /* Espaçamento: o passo N vale N × 4 px; os meios passos (-1-5 = 6 px) são os que o canvas usa entre eles.
+     Até 3 px (fios, ajuste óptico) o valor fica escrito. */
   --cb-esp-1: 4px;
+  --cb-esp-1-5: 6px;
   --cb-esp-2: 8px;
+  --cb-esp-2-5: 10px;
   --cb-esp-3: 12px;
+  --cb-esp-3-5: 14px;
   --cb-esp-4: 16px;
+  --cb-esp-4-5: 18px;
   --cb-esp-5: 20px;
+  --cb-esp-5-5: 22px;
   --cb-esp-6: 24px;
+  --cb-esp-7: 28px;
   --cb-esp-8: 32px;
   --cb-esp-14: 56px;
 
-  /* Cantos. */
+  /* Cantos, do menor ao maior. Dentro de uma caixa, o canto de dentro = o de fora menos o recuo. */
+  --cb-raio-mini: 4px;
+  --cb-raio-tecla: 6px;
   --cb-raio-p: 8px;
+  --cb-raio-pm: 10px;
+  --cb-raio-item: 12px;
   --cb-raio-m: 14px;
+  --cb-raio-ajuste: 16px;
   --cb-raio-g: 18px;
+  --cb-raio-caixa: 20px;
+  --cb-raio-cartao: 22px;
+  --cb-raio-topo: 24px;
   --cb-raio-xg: 26px;
+  --cb-raio-menu: 28px;
+  --cb-raio-folha: 30px;
   --cb-raio-pilula: 999px;
 
-  /* Tamanhos de letra. */
-  --cb-letra-mini: 11px;
-  --cb-letra-p: 12px;
-  --cb-letra: 13px;
-  --cb-letra-m: 14px;
-  --cb-letra-nome: 15px;
-  --cb-letra-g: 16px;
-  --cb-letra-titulo: 22px;
-  --cb-letra-numero: 32px;
+  /* Tamanhos de letra, em rem: seguem o tamanho que a pessoa escolheu no navegador (16 px = 1rem). */
+  --cb-letra-mini: 0.6875rem; /* 11 */
+  --cb-letra-p: 0.75rem; /* 12 */
+  --cb-letra: 0.8125rem; /* 13 */
+  --cb-letra-m: 0.875rem; /* 14 */
+  --cb-letra-nome: 0.9375rem; /* 15 */
+  --cb-letra-g: 1rem; /* 16 */
+  --cb-letra-sub: 1.125rem; /* 18: subtítulos e nomes grandes */
+  --cb-letra-titulo-p: 1.25rem; /* 20: título de cartão e de folha */
+  --cb-letra-titulo: 1.375rem; /* 22 */
+  --cb-letra-numero: 2rem; /* 32 */
 
-  /* Movimento. */
+  /* Movimento: rápido nas respostas ao toque, normal ao abrir, lento só em entrada de conteúdo novo. */
   --cb-ease-saida: cubic-bezier(0.16, 1, 0.3, 1);
   --cb-rapido: 150ms;
   --cb-normal: 300ms;
+  --cb-lento: 420ms;
+  /* O quanto um botão afunda ao ser apertado (scale). */
+  --cb-aperto: 0.96;
+
+  /* Os canais das cores que aparecem com transparência: rgb(var(--cb-<cor>-rgb) / .12). Batem com o hex de cada uma
+     (test/tokens.test.js confere). */
+  --cb-vidro-rgb: 233 230 255;
+  --cb-tinta-rgb: 237 235 250;
+  --cb-poeira-rgb: 201 198 245;
+  --cb-esperando-rgb: 255 107 122;
+  --cb-rodando-rgb: 255 194 77;
+  --cb-rodando-claro-rgb: 255 210 122;
+  --cb-terminou-rgb: 127 178 255;
+  --cb-erro-rgb: 224 112 255;
+  --cb-parada-rgb: 91 214 160;
+  --cb-mesa-revisao-rgb: 195 232 141;
+  --cb-marca-rgb: 240 132 76;
+  --cb-ceu-rgb: 14 16 36;
+  --cb-ceu-fundo-rgb: 8 9 23;
+  /* O vidro azulado das folhas e das listas suspensas, do alto para o fundo. */
+  --cb-folha-rgb: 40 44 96;
+  --cb-folha-fundo-rgb: 16 19 43;
+
+  /* Fundo atrás das janelas abertas (::backdrop). */
+  --cb-veu: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent);
+  /* Borda acesa sob o ponteiro (cartões, linhas e botões de contorno). */
+  --cb-borda-hover: rgba(233, 230, 255, 0.3);
+  /* Âmbar claro para letra pequena sobre fundo âmbar (alerta da Mesa). */
+  --cb-rodando-claro: #FFD27A;
+  /* Número de caixa vazia (zero): apagado, mas legível em letra grande (3,2:1). */
+  --cb-tinta-vazia: #6E6F92;
+}
+
+/* O halo que pulsa em quem espera você, o mesmo em toda Tela. A cor vem de --halo-cor (padrão: o coral)
+   e o alcance de --halo-raio (12 px onde há pouco respiro). Use: animation: cb-halo 1.6s ease-out infinite. */
+@keyframes cb-halo {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--halo-cor, var(--cb-esperando)) 60%, transparent); }
+  100% { box-shadow: 0 0 0 var(--halo-raio, 14px) transparent; }
 }
 
 /* ---------- Casca e Quadros (quadro "Web · Quadros") ---------- */
@@ -158,7 +220,7 @@
 /* ---------- área celular: Agora, celular e vazio (fidelidade aos quadros Cel-Lista, Web-Quadros e Estados) ---------- */
 :root {
   /* Linha da Agora: borda no hover, brilho de esperando você e o vidro quieto de parada e encerrada. */
-  --cb-agora-borda-hover: rgba(233, 230, 255, 0.28);
+  --cb-agora-borda-hover: var(--cb-borda-hover);
   --cb-agora-brilho: 0 0 28px rgba(255, 107, 122, 0.22);
   --cb-agora-brilho-celular: 0 0 24px rgba(255, 107, 122, 0.18);
   --cb-agora-borda-quieta: rgba(233, 230, 255, 0.08);
@@ -166,7 +228,7 @@
 
   /* Celular: margem dos lados, canto dos chips do pulso e do cartão de uso, rótulo dos chips. */
   --cb-celular-margem: 18px;
-  --cb-celular-raio: 16px;
+  --cb-celular-raio: var(--cb-raio-ajuste);
   --cb-tinta-pulso: #D6D4EE;
 
   /* Palco vazio: o cartão do quadro Estados, com o halo de cada Situação. */
@@ -185,9 +247,6 @@
   --cb-tinta-item: #E4E2F8;
   /* Texto do aviso do link nos Ajustes (sobre o fundo coral). */
   --cb-esperando-claro: #FFC9CF;
-  --cb-raio-tecla: 6px;
-  --cb-raio-item: 12px;
-  --cb-raio-ajuste: 16px;
   /* Chave liga/desliga desligada. */
   --cb-chave-desligada: rgba(233, 230, 255, 0.18);
   /* Janelas de Nova demanda e Ajustes. */
@@ -200,7 +259,7 @@
   /* Rótulo "Sessão principal"/"Filha" na Árvore: o laranja da marca, mais claro para letra pequena. */
   --cb-familia-sessao-texto: #F0A070;
   /* Letra do aviso "1 sessão desta família espera você." sobre o coral. */
-  --cb-familia-alerta-texto: #FFC9CF;
+  --cb-familia-alerta-texto: var(--cb-esperando-claro);
   /* A grade de 32 px do palco da Linha. */
   --cb-familia-grade: rgba(201, 198, 245, 0.05);
 }
@@ -209,15 +268,16 @@
 :root {
   --cb-mapa-ceu: radial-gradient(45% 50% at 50% 50%, #1E2250 0%, #0E1024 55%, #080917 100%);
   --cb-mapa-poeira: #C9C6F5;
+  --cb-poeira: var(--cb-mapa-poeira);
   --cb-mapa-orbita-dentro: rgba(201, 198, 245, 0.07);
   --cb-mapa-orbita-fora: rgba(201, 198, 245, 0.1);
   --cb-mapa-pilula-fundo: rgba(14, 16, 36, 0.72);
   --cb-mapa-pilula-borda: rgba(233, 230, 255, 0.14);
   --cb-mapa-barra-fundo: linear-gradient(170deg, rgba(233, 230, 255, 0.12), rgba(233, 230, 255, 0.04));
-  --cb-raio-botao-mapa: 12px;
+  --cb-raio-botao-mapa: var(--cb-raio-item);
   --cb-mapa-pedido-fundo: linear-gradient(160deg, rgba(255, 107, 122, 0.2), rgba(20, 18, 44, 0.85));
   --cb-mapa-pedido-borda: rgba(255, 107, 122, 0.5);
-  --cb-mapa-pedido-texto: #E4E2F8;
+  --cb-mapa-pedido-texto: var(--cb-tinta-item);
   --cb-mapa-negar-borda: rgba(255, 107, 122, 0.7);
   --cb-mapa-permitir-tinta: #08251A;
 }
@@ -225,9 +285,9 @@
 /* Máquinas (quadro Web-Maquinas): os números das listas da Carga. */
 :root {
   /* % dos containers e o texto dos botões pequenos (Reiniciar, Encerrar). */
-  --cb-maquinas-numero: #E4E2F8;
+  --cb-maquinas-numero: var(--cb-tinta-item);
   /* Os três números das Máquinas fechadas (proc., mem., disco). */
-  --cb-maquinas-numero-claro: #D6D4EE;
+  --cb-maquinas-numero-claro: var(--cb-tinta-pulso);
 }
 
 /* ---------- Detalhe da sessão (fidelidade: quadros Web-Detalhe, Cel-Pedido e Cel-Pergunta) ---------- */
@@ -236,7 +296,7 @@
   --cb-detalhe-botao-borda: rgba(233, 230, 255, 0.14);
   --cb-detalhe-botao-fundo: rgba(233, 230, 255, 0.04);
   /* Texto da última resposta e dos parágrafos da folha do pedido. */
-  --cb-detalhe-resposta: #E4E2F8;
+  --cb-detalhe-resposta: var(--cb-tinta-item);
   /* Pílulas de Subagente ("◇ test-runner terminou"). */
   --cb-subagente-texto: #E9C2FF;
   /* A folha de baixo do celular. */

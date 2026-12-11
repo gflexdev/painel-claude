@@ -90,7 +90,6 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     },
     encerrar: (grupo) => confirmar({
       ...confirmarEncerrar(grupo),
-      perigo: true,
       pedido: { acao: 'encerrar', alvo: grupo.id },
       pronto: (r) => (r.abertos
         ? `Pedi para fechar; ${r.abertos} de ${r.pedidos} ${r.pedidos === 1 ? 'processo continua aberto' : 'processos continuam abertos'}. Se travou, use o Monitor de Atividade.`
@@ -99,7 +98,6 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     reiniciar: (container) => confirmar({
       ...confirmarReiniciar(container, detalhe),
       comandos: [`docker restart ${container.name}`],
-      perigo: true,
       pedido: { acao: 'reiniciar', alvo: container.name },
       pronto: () => `${container.name} reiniciou.`,
     }),
@@ -112,7 +110,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   };
 
   /** Confirmação (quadro Textos): a pergunta repete o verbo do botão; Manter fecha sem fazer nada. */
-  function confirmar({ titulo, texto, comandos, manter, botao, perigo, pedido, pronto }) {
+  function confirmar({ titulo, texto, comandos, manter, botao, pedido, pronto }) {
     const card = el('div', 'carga-confirm-card');
     const h = el('h2');
     h.id = 'carga-confirm-title';
@@ -132,7 +130,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     const cancel = el('button', 'carga-ghost', manter);
     cancel.type = 'button';
     cancel.addEventListener('click', () => confirmDialog.close());
-    const go = el('button', `carga-go${perigo ? ' perigo' : ''}`, botao);
+    const go = el('button', 'carga-go', botao);
     go.type = 'button';
     const id = detalhe.id;
     go.addEventListener('click', async () => {
@@ -163,7 +161,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   function renderModal() {
     if (!resumo) return;
     const now = Date.now();
-    // "lido há 4 s" no largo, "há 4 s" no celular (quadros Web-Maquinas e Cel-Maquinas).
+    // "lido há 4 s" no largo, "há 4 s" no celular (quadros Web-Maquinas e Cel-Maquinas).
     when.replaceChildren(el('span', 'carga-so-largo', 'lido '), ha(Math.max(...resumo.maquinas.map((m) => m.lidoEm ?? 0)), now));
     const ordem = resumo.maquinas;
     const atual = ordem.find((m) => m.id === aberta) ?? ordem[0];

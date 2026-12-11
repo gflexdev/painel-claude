@@ -16,7 +16,7 @@ test('palco: conectado e sem sessão à vista é o vazio; com sessão, as visõe
   assert.equal(estadoDoPalco(base), null);
 });
 
-test('palco: a conexão caiu há pouco (o painel tenta de novo em 1 s) e nada muda; passou da folga, o Clawd cinza dorme', () => {
+test('palco: a conexão caiu há pouco (o painel tenta de novo em 1 s) e nada muda; passou da folga, o Clawd cinza dorme', () => {
   assert.equal(estadoDoPalco({ ...base, semConexaoDesde: AGORA - 2000 }), null);
   assert.equal(estadoDoPalco({ ...base, sessoes: 0, semConexaoDesde: AGORA - 2000 }), 'vazio');
   assert.equal(estadoDoPalco({ ...base, semConexaoDesde: AGORA - 5000 }), 'sem-conexao');
@@ -72,17 +72,17 @@ test('texto sem conexão: há quanto tempo, o que conferir e quando tenta de nov
   });
   assert.deepEqual(minutos, {
     titulo: 'Mac sem resposta',
-    texto: 'O painel não fala com o Mac há 2 min. Confira se ele está acordado e na rede. Tento de novo em 8 s.',
+    texto: 'O painel não fala com o Mac há 2 min. Confira se ele está acordado e na rede. Tento de novo em 8 s.',
     acao: null,
   });
   const segundos = textoDoPalco('sem-conexao', {
     agora: AGORA, jaConectou: true, semConexaoDesde: AGORA - 5000, proximaTentativaEm: null,
   });
-  assert.equal(segundos.texto, 'O painel não fala com o Mac há 5 s. Confira se ele está acordado e na rede. Tentando de novo agora.');
+  assert.equal(segundos.texto, 'O painel não fala com o Mac há 5 s. Confira se ele está acordado e na rede. Tentando de novo agora.');
   const nunca = textoDoPalco('sem-conexao', {
     agora: AGORA, jaConectou: false, semConexaoDesde: AGORA - 9000, proximaTentativaEm: AGORA + 1000,
   });
-  assert.equal(nunca.texto, 'O painel ainda não falou com o Mac. Confira se ele está acordado e na rede. Tento de novo em 1 s.');
+  assert.equal(nunca.texto, 'O painel ainda não falou com o Mac. Confira se ele está acordado e na rede. Tento de novo em 1 s.');
 });
 
 test('a página sem conexão do service worker (o Mac não responde ao abrir o app) mostra o Clawd cinza dormindo', () => {

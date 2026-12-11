@@ -77,9 +77,11 @@ export function createAgora({ raiz, serverNow, aoAbrir, aoAbrirFamilia = () => {
     botao.style.setProperty('--nivel', String(Math.min(nivel, 3)));
     botao.toggleAttribute('data-selected', sessao.id === aberta);
     linha.nome.textContent = sessao.name;
+    linha.nome.title = sessao.name;
     linha.meta.textContent = metaDaLinha(sessao);
     linha.fazendo.textContent = fraseDaLinha(sessao, serverNow());
     linha.palavra.textContent = palavraDaLinha(sessao);
+    botao.toggleAttribute('data-stale', sessao.stale === true);
     linha.tempo.textContent = tempoCurto(sessao.since, serverNow());
     const marcas = `${nivel > 0 ? ', sessão filha' : ''}${sessao.watched ? ', vigiada' : ''}${sessao.scheduled ? ', tarefa agendada' : ''}`;
     botao.setAttribute('aria-label', `${sessao.name}: ${aparencia.nome}, ${linha.palavra.textContent}. ${linha.fazendo.textContent}${marcas}`);

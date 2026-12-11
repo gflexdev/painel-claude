@@ -12,7 +12,7 @@
   height: var(--astro);
   border-radius: 50%;
   background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 62%);
-  border: 1px solid rgba(233, 230, 255, 0.16);
+  border: 1px solid rgb(var(--cb-vidro-rgb) / 0.16);
 }
 .astro-anel {
   position: absolute;
@@ -22,21 +22,19 @@
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
 }
-.astro[data-anel='halo'] { animation: astro-halo 1.6s ease-out infinite; }
+.astro[data-anel='halo'] { --halo-cor: var(--sit); animation: cb-halo 1.6s ease-out infinite; }
 .astro[data-anel='halo'] .astro-anel,
 .astro[data-anel='cheio'] .astro-anel { background: var(--sit); }
 .astro[data-anel='gira'] .astro-anel {
   background: conic-gradient(var(--sit) 0 30%, rgba(255, 255, 255, 0.08) 30% 100%);
   animation: astro-gira 2.4s linear infinite;
 }
+/* Sem sinal: o anel para e apaga; a Situação mostrada é a última que se soube. */
+.astro[data-sem-sinal] .astro-anel { animation: none; opacity: .4; }
 .astro[data-anel='tracejado'] .astro-anel { background: repeating-conic-gradient(var(--sit) 0 6%, transparent 6% 12%); }
 .astro[data-anel='nenhum'] { opacity: 0.55; }
 .astro .clawd-estrelas { width: 52%; height: auto; }
 
-@keyframes astro-halo {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
-  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--sit) 0%, transparent); }
-}
 @keyframes astro-gira { to { transform: rotate(360deg); } }
 
 /* O Clawd: corpo em 50% da cor, poeira por cima e brilho em volta. */
@@ -50,9 +48,9 @@
 .clawd-estrelas .ce-tudo { transform-origin: 50% 100%; }
 .clawd-estrelas .ce-corpo,
 .clawd-estrelas .ce-fx { display: none; }
-.clawd-estrelas .ce-z-1, .clawd-estrelas .ce-z-2 { fill: #9fb6e0; }
+.clawd-estrelas .ce-z-1, .clawd-estrelas .ce-z-2 { fill: var(--cb-terminou-texto); }
 .clawd-estrelas .ce-brilho-e, .clawd-estrelas .ce-brilho-d { fill: currentColor; }
-.clawd-estrelas .ce-coracao { fill: #ff8a96; }
+.clawd-estrelas .ce-coracao { fill: var(--cb-esperando-texto); }
 
 /* A cara de cada pose (caraDaPose em clawd-estrelas.js): abertos é o padrão. */
 .clawd-estrelas .ce-olhos-abertos { display: inline; }

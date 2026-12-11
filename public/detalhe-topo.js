@@ -18,22 +18,22 @@ export function midiaDoTopo(sessao, { movimentoReduzido = false } = {}) {
 }
 
 /**
- * Tempo em fala, como nos quadros do canvas: "32 s", "12 min", "1 h 05", "agora".
+ * Tempo em fala, como nos quadros do canvas: "32 s", "12 min", "1 h 05", "agora".
  * @param {number} desde quando começou, em ms
  * @param {number} agora relógio do servidor, em ms
  */
 export function tempoFalado(desde, agora) {
-  return elapsed(desde, agora).replace(/^(\d+)s$/, '$1 s');
+  return elapsed(desde, agora).replace(/^(\d+)s$/, '$1 s');
 }
 
-/** "há 32 s", ou "agora" nos primeiros segundos. */
+/** "há 32 s", ou "agora" nos primeiros segundos. */
 const haQuanto = (desde, agora) => {
   const tempo = tempoFalado(desde, agora);
   return tempo === 'agora' ? 'agora' : `há ${tempo}`;
 };
 
 /**
- * A linha da Situação no cabeçalho ("Esperando você há 1 min", "Rodando, lendo há 2 min", "Terminou agora"): a
+ * A linha da Situação no cabeçalho ("Esperando você há 1 min", "Rodando, lendo há 2 min", "Terminou agora"): a
  * mesma Situação que o Clawd pinta, com a atividade de quem está rodando (quadro Cel-Pergunta).
  * @param {object} sessao a Sessão (do snapshot ou do GET do detalhe)
  * @param {number} agora relógio do servidor, em ms
@@ -47,8 +47,8 @@ export function linhaDaSituacao(sessao, agora) {
 }
 
 /**
- * Linha sob o nome da Sessão ("loja-web, opus 5.5, aberta há 12 min", quadro Web-Detalhe), a curta da folha do
- * celular ("loja-web, aberta há 12 min", Cel-Pedido) e as marcas dos estados raros ao lado.
+ * Linha sob o nome da Sessão ("loja-web, opus 5.5, aberta há 12 min", quadro Web-Detalhe), a curta da folha do
+ * celular ("loja-web, aberta há 12 min", Cel-Pedido) e as marcas dos estados raros ao lado.
  * O caminho inteiro (cwd) não entra: o detalhe põe no title. Vigiada é o botão do cabeçalho, não marca.
  * @param {object} sessao a Sessão (sem o GET do detalhe, ainda sem startedAt)
  * @param {number} agora relógio do servidor, em ms
@@ -61,7 +61,7 @@ export function linhaDaSessao(sessao, agora) {
   const marcas = [
     sessao.scheduled ? '⏱ tarefa agendada' : '',
     sessao.archived ? 'arquivada no painel' : '',
-    sessao.background ? 'segundo plano' : '',
+    sessao.background ? 'aberta com claude --bg' : '',
   ];
   return { linha: juntar([...onde, model ?? '', aberta]), curta: juntar([...onde, aberta]), marcas: marcas.filter(Boolean) };
 }
@@ -130,7 +130,7 @@ function tituloDoPedido({ kind, tool = '' }) {
 }
 
 /**
- * Cabeça do cartão de pedido: "Quer rodar um comando, esperando há 32 s" (o rótulo do painel), "Quer rodar um
+ * Cabeça do cartão de pedido: "Quer rodar um comando, esperando há 32 s" (o rótulo do painel), "Quer rodar um
  * comando" (a frase da folha do celular, que já diz a espera no cabeçalho) e o título.
  * Pedido de dentro de um Subagente começa por ele: "◇ test-runner quer rodar um comando…".
  * @param {{ kind: string, toolName?: string, tool?: string, createdAt?: number, agentType?: string | null }} pedido

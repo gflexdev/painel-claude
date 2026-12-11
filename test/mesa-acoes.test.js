@@ -212,7 +212,7 @@ test('revisar todas (crit. 16): 13 PRs, 4 por máquina, 5 esperam; a encerrada p
   const ultima = app.acoes.daRaia(RAIA).find((a) => a.change === 1040);
   app.acoes.cancelar(ultima.id);
   assert.equal(app.banco.acao(ultima.id).estado, 'cancelada');
-  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.change === 1040).estado, 'cancelada', 'fica nas de 24 h');
+  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.change === 1040).estado, 'cancelada', 'fica nas de 24 h');
   assert.equal((() => { try { app.acoes.cancelar(r.abertas[0]); } catch (e) { return e.status; } return null; })(), 409);
 });
 

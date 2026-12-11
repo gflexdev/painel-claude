@@ -58,7 +58,7 @@ test('projetos: guardados por 10 minutos; a falha não fica guardada', async () 
   assert.equal(chamadas.length, 3);
 });
 
-test('registros: o nome em minúsculas no filtro, o limite, só os campos da página; cache de 60 s por projeto', async () => {
+test('registros: o nome em minúsculas no filtro, o limite, só os campos da página; cache de 60 s por projeto', async () => {
   let agora = 1000;
   const registro = { id: 'r1', description: 'Fez X', status: 'done', machine: 'mac', branch: 'main', loggedAt: '2026-12-07T10:00:00Z', repo: 'git@x', tags: [] };
   const { fetch, chamadas } = fetchFalso([resposta(200, { data: [registro], total: 1, page: 1, limit: 20 }), resposta(200, { data: [], total: 0 })]);
@@ -67,7 +67,7 @@ test('registros: o nome em minúsculas no filtro, o limite, só os campos da pá
   assert.deepEqual(await logJob.registros('Loja', 20), esperado);
   assert.equal(chamadas[0].url, 'https://log-job.exemplo/logs?project=loja&limit=20');
   agora += 59_000;
-  assert.deepEqual(await logJob.registros('LOJA', 20), esperado, 'dentro de 60 s vem do cache');
+  assert.deepEqual(await logJob.registros('LOJA', 20), esperado, 'dentro de 60 s vem do cache');
   assert.equal(chamadas.length, 1);
   agora += 2_000;
   assert.deepEqual(await logJob.registros('loja', 20), []);

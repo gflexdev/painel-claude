@@ -257,7 +257,7 @@ export function resumoDaFamilia(members) {
 }
 
 /**
- * Quanto tempo o cartão tem: "agora", "40 s", "12 min", "1 h 05", "3 d". Vazio sem começo.
+ * Quanto tempo o cartão tem: "agora", "40 s", "12 min", "1 h 05", "3 d". Vazio sem começo.
  * @param {number | null} desde em ms
  * @param {number} agora relógio do servidor, em ms
  */
@@ -266,15 +266,15 @@ export function tempoDaEtapa(desde, agora) {
   return agora - desde < 10_000 ? 'agora' : duracao(agora - desde);
 }
 
-/** Um intervalo em palavras curtas: "5 s", "12 min", "1 h 05", "3 d". */
+/** Um intervalo em palavras curtas: "5 s", "12 min", "1 h 05", "3 d". */
 function duracao(ms) {
   const segundos = Math.max(0, Math.round(ms / 1000));
-  if (segundos < 60) return `${segundos} s`;
+  if (segundos < 60) return `${segundos} s`;
   const minutos = Math.floor(segundos / 60);
-  if (minutos < 60) return `${minutos} min`;
+  if (minutos < 60) return `${minutos} min`;
   const horas = Math.floor(minutos / 60);
-  if (horas < 48) return minutos % 60 ? `${horas} h ${String(minutos % 60).padStart(2, '0')}` : `${horas} h`;
-  return `${Math.floor(horas / 24)} d`;
+  if (horas < 48) return minutos % 60 ? `${horas} h ${String(minutos % 60).padStart(2, '0')}` : `${horas} h`;
+  return `${Math.floor(horas / 24)} d`;
 }
 
 const dois = (n) => String(n).padStart(2, '0');

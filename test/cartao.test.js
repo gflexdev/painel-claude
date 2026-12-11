@@ -13,9 +13,9 @@ test('metaDoCartao: "opus 5.5, 182 mil tokens" (o servidor já manda o modelo cu
   assert.equal(metaDoCartao({ model: 'sonnet 5.5' }), 'sonnet 5.5');
   assert.equal(metaDoCartao({ contextTokens: 23_400 }), '23 mil tokens');
   assert.equal(metaDoCartao({}), '');
-  assert.equal(metaDoCartao({ modo: 'investigacao', model: 'opus 5.5', contextTokens: 182_400 }), 'Investigação · opus 5.5, 182 mil tokens');
+  assert.equal(metaDoCartao({ modo: 'investigacao', model: 'opus 5.5', contextTokens: 182_400 }), 'Investigação, opus 5.5, 182 mil tokens');
   assert.equal(metaDoCartao({ modo: 'livre' }), 'Livre');
-  assert.equal(metaDoCartao({ modo: 'publicacao', model: 'sonnet 5.5' }), 'Publicação · sonnet 5.5');
+  assert.equal(metaDoCartao({ modo: 'publicacao', model: 'sonnet 5.5' }), 'Publicação, sonnet 5.5');
 });
 
 test('acaoDoCartao: o verbo do pedido e as palavras do quadro Textos, em caixa de frase', () => {

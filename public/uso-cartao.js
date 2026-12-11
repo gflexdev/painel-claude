@@ -7,7 +7,7 @@ function barra(usado, ideal) {
   const trilho = el('span', 'uso-barra');
   trilho.setAttribute('aria-hidden', 'true');
   const cheio = el('span', 'uso-cheio');
-  cheio.style.setProperty('--usado', `${usado}%`);
+  cheio.style.setProperty('--fracao', String(Math.min(1, Math.max(0, usado / 100))));
   trilho.append(cheio);
   if (ideal !== null && ideal !== undefined) {
     const ritmo = el('span', 'uso-ritmo');

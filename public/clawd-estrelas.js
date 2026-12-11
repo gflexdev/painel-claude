@@ -2,6 +2,7 @@
 // da Situação: o desenho em 50% da cor, um padrão de pontos brancos por cima e brilho em volta. Os olhos são
 // furos no corpo (fill-rule evenodd). A cor e a pose vêm do módulo de aparência (aparencia.js).
 import { pintarSituacao } from './format.js';
+import { movimentoReduzido } from './movimento.js';
 
 /**
  * As peças, em retângulos [x, y, largura, altura] na grade do canvas (22 × 15 células; a tela vai de -1 a 23
@@ -170,6 +171,7 @@ export function astroDe(aparencia, doc = document) {
 /** Troca a Situação de um astro já desenhado: anel, cor e pose do Clawd. */
 export function pintarAstro(astro, aparencia) {
   astro.dataset.anel = aparencia.anel;
+  astro.toggleAttribute('data-sem-sinal', aparencia.semSinal === true);
   pintarSituacao(astro, aparencia);
   const svg = astro.querySelector('svg.clawd-estrelas');
   if (svg) pintarClawd(svg, aparencia);
@@ -188,7 +190,6 @@ export function ligarClawd(doc = document) {
   const win = doc.defaultView;
   if (!win || doc.documentElement.dataset.clawdEstrelas) return;
   doc.documentElement.dataset.clawdEstrelas = 'ligado';
-  const reduzido = win.matchMedia('(prefers-reduced-motion: reduce)');
   const timers = new WeakMap();
   let ponteiro = null;
   let quadro = 0;
@@ -196,7 +197,7 @@ export function ligarClawd(doc = document) {
   const olhar = () => {
     quadro = 0;
     doc.querySelectorAll('svg.clawd-estrelas').forEach((svg) => {
-      const parado = reduzido.matches || caraDaPose(svg.dataset.pose) !== 'abertos';
+      const parado = movimentoReduzido(win) || caraDaPose(svg.dataset.pose) !== 'abertos';
       const alvo = parado ? { lx: 0, ly: 0 } : olharPara(svg.getBoundingClientRect(), ponteiro);
       const chave = `${alvo.lx},${alvo.ly}`;
       if (svg.dataset.olhar === chave) return;
@@ -216,7 +217,7 @@ export function ligarClawd(doc = document) {
 
   const classesDoToque = ['ce-toque', ...TOQUES.map((tipo) => `ce-toque-${tipo}`)];
   doc.addEventListener('pointerdown', (event) => {
-    if (reduzido.matches) return;
+    if (movimentoReduzido(win)) return;
     const svg = event.target.closest?.(ANFITRIOES_DO_TOQUE)?.querySelector('svg.clawd-estrelas');
     if (!svg) return;
     const vezes = Number(svg.dataset.toques ?? 0);

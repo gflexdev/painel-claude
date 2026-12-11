@@ -33,8 +33,8 @@
 }
 @keyframes comandos-gira { to { transform: rotate(360deg); } }
 
-.comandos-lista { max-height: min(340px, 45vh); margin: 0; padding: 6px; overflow-y: auto; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.comandos-item { flex: none; display: flex; flex-direction: column; justify-content: center; gap: var(--cb-esp-1); min-height: 40px; box-sizing: border-box; padding: 6px var(--cb-esp-3); border: 1px solid transparent; border-radius: var(--cb-raio-item); cursor: pointer; }
+.comandos-lista { max-height: min(340px, 45vh); margin: 0; padding: var(--cb-esp-1-5); overflow-y: auto; overscroll-behavior: contain; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.comandos-item { flex: none; display: flex; flex-direction: column; justify-content: center; gap: var(--cb-esp-1); min-height: 40px; box-sizing: border-box; padding: var(--cb-esp-1-5) var(--cb-esp-3); border: 1px solid transparent; border-radius: var(--cb-raio-item); cursor: pointer; }
 .comandos-item[aria-selected='true'] { border-color: color-mix(in srgb, var(--cb-marca) 45%, transparent); background: color-mix(in srgb, var(--cb-marca) 14%, transparent); }
 .comandos-topo { display: flex; align-items: center; gap: var(--cb-esp-2); min-width: 0; }
 .comandos-nome, .comandos-nome.comando-texto { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--cb-letra-m) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta-item); }
@@ -50,7 +50,7 @@
 .comandos-descricao { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--cb-tinta-apagada); }
 .comandos-item[aria-selected='true'] .comandos-descricao { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; color: var(--cb-tinta-suave); }
 
-.comandos-rodape { display: flex; gap: var(--cb-esp-4); padding: var(--cb-esp-2) 18px; border-top: 1px solid var(--cb-linha); font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
+.comandos-rodape { display: flex; gap: var(--cb-esp-4); padding: var(--cb-esp-2) var(--cb-esp-4-5); border-top: 1px solid var(--cb-linha); font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
 .comandos-conta { color: var(--cb-tinta-suave); }
 .comandos-nota { margin-left: auto; }
 

@@ -124,7 +124,7 @@ function botaoDaCaixa(raia, caixa, podeAgir, maquinas, abrindo) {
 
 /** O que a Train faz, dito antes de abrir: quantas sobem, uma por vez, e o seu OK antes do primeiro merge. */
 const confirmaTrain = (n, caixaId) => ({
-  titulo: `Subir ${contar(n, 'Change aprovada', 'Changes aprovadas')} para ${AMBIENTE[caixaId]}?`, botao: `Train (${n})`,
+  titulo: `Subir ${contar(n, 'Change aprovada', 'Changes aprovadas')} para ${AMBIENTE[caixaId]}?`, botao: `Subir ${contar(n, 'Change', 'Changes')}`,
   confirma: n === 1
     ? 'A Train sobe a Change desta caixa, com o seu Pipeline; as em Espera ficam de fora. A sessão confere e espera o seu OK antes do merge.'
     : `A Train sobe as ${n} Changes desta caixa, uma por vez, cada uma com o seu Pipeline; as em Espera ficam de fora. `
@@ -139,7 +139,7 @@ const confirmaRelease = (pr, caixaId) => ({
 /** A duração de uma ação, de pedida a terminada. */
 function duracao(ms) {
   const min = Math.max(1, Math.round(ms / 60_000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
 }
 
 /** As sessões da Mesa rodando numa caixa, como o Clawd da caixa as desenha (borda do modo, cor da situação). */
@@ -283,8 +283,8 @@ export function estadoDaRaia(raia, logins, maquinas, agora) {
   if (raia.medindo) {
     const s = Math.round((agora - raia.medindo.desde) / 1000);
     return estado('medindo', 'MEDINDO', leitura
-      ? `Medindo a Fila, ${s} s. Os números são da leitura de ${idade}.`
-      : `Medindo a Fila pela primeira vez, ${s} s.`);
+      ? `Medindo a Fila, ${s} s. Os números são da leitura de ${idade}.`
+      : `Medindo a Fila pela primeira vez, ${s} s.`);
   }
   const medir = (t) => ({ t, acao: 'medir' });
   if (erro?.tipo === 'formato') {
@@ -561,7 +561,7 @@ export function mapaOuEstado(raia, estado) {
 export function selosDaRaia(raia) {
   return [
     raia.vigiado && { tipo: 'vigiado', t: 'vigiado', dica: 'Repositório vigiado: Aviso quando entra Change nova' },
-    raia.auto && { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
+    raia.auto && { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
   ].filter(Boolean);
 }
 

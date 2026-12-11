@@ -112,7 +112,7 @@ test('POST /api/mesa/medir: o launch, a raia pelo id e as velhas', async (t) => 
   assert.equal((await app.pedir('/api/mesa/medir', { corpo: { velhas: true } })).status, 200);
 });
 
-test('ficha: flow.sh no clone do Mac com cache de 60 s; raia e PR inválidos dão 400 sem chegar ao runner', async (t) => {
+test('ficha: flow.sh no clone do Mac com cache de 60 s; raia e PR inválidos dão 400 sem chegar ao runner', async (t) => {
   const app = await montar(t);
   const { status, body } = await app.pedir('/api/mesa/ficha/BETA/1170');
   assert.equal(status, 200);
