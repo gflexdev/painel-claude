@@ -95,7 +95,6 @@ function workflowsDe(p) {
     estado: ESTADO_DO_WORKFLOW[e.conclusao] ?? (e.status === 'completed' ? 'ok' : 'rodando'),
   }));
 }
-const ESTADO_DO_PASSO = { verde: 'ok', falhou: 'falhou', rodando: 'rodando', nao_rodou: 'nao_rodou' };
 const segundosEmTexto = (s) => (s == null ? '' : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`);
 /**
  * O Pipeline da Ação aberta e da Ficha (GET /api/mesa/pipeline/<raia>/<pr>), de um PR (ou de todos, se ele não tiver).
@@ -108,7 +107,7 @@ export function pipelineDaVista(dados, pr = null) {
   return (doPr.length ? doPr : todos).map((p) => {
     const ws = p.detalhe?.workflows;
     const passos = ws?.length
-      ? ws.flatMap((w) => w.passos.map((s) => ({ nome: ws.length > 1 ? `${w.nome} · ${s.nome}` : s.nome, estado: ESTADO_DO_PASSO[s.situacao] ?? 'nao_rodou', tempo: segundosEmTexto(s.duracao) })))
+      ? ws.flatMap((w) => w.passos.map((s) => ({ nome: ws.length > 1 ? `${w.nome} · ${s.nome}` : s.nome, estado: s.situacao, tempo: segundosEmTexto(s.duracao) })))
       : workflowsDe({ pipeline: p }).map((w) => ({ nome: w.nome, estado: w.estado, tempo: '' }));
     const log = p.detalhe?.log;
     return {

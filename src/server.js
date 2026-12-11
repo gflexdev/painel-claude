@@ -375,8 +375,8 @@ const escolhaRoutes = createEscolhaRoutes({
 });
 
 /** O Woodpecker da Mesa: a cópia em memória muda junto com o config.json (POST /api/ajustes/woodpecker). */
-let ajusteDoWoodpecker = hostDoWoodpecker(config.woodpecker?.host) && typeof config.woodpecker?.token === 'string'
-  ? { host: hostDoWoodpecker(config.woodpecker.host), token: config.woodpecker.token } : null;
+const hostGravado = hostDoWoodpecker(config.woodpecker?.host);
+let ajusteDoWoodpecker = hostGravado && typeof config.woodpecker?.token === 'string' ? { host: hostGravado, token: config.woodpecker.token } : null;
 const woodpecker = createWoodpecker({ config: () => ajusteDoWoodpecker });
 const woodpeckerRoutes = createWoodpeckerRoutes({
   ler: () => ajusteDoWoodpecker,

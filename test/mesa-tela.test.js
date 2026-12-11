@@ -737,7 +737,7 @@ test('pipelineDaVista: sem token, status e link de cada workflow; com token, os 
   assert.deepEqual(sem, [{ pr: 1070, link: 'https://ci.x/repos/5/pipeline/17/1', erro: null, log: null, passos: [{ nome: 'staging-web', estado: 'falhou', tempo: '' }] }]);
   const detalhe = {
     workflows: [{ nome: 'staging-web', situacao: 'falhou', passos: [
-      { id: 1, nome: 'clone', situacao: 'verde', duracao: 8 }, { id: 2, nome: 'build', situacao: 'verde', duracao: 180 },
+      { id: 1, nome: 'clone', situacao: 'ok', duracao: 8 }, { id: 2, nome: 'build', situacao: 'ok', duracao: 180 },
       { id: 3, nome: 'push-image', situacao: 'falhou', duracao: 12 }, { id: 4, nome: 'deploy', situacao: 'nao_rodou', duracao: null },
     ] }],
     log: { passo: 'push-image', linhas: ['denied', 'exit 1'] },
@@ -750,7 +750,7 @@ test('pipelineDaVista: sem token, status e link de cada workflow; com token, os 
   ]);
   assert.deepEqual(com[0].log, { passo: 'push-image', texto: 'denied\nexit 1' });
   // Dois workflows: o nome do passo leva o do workflow.
-  const dois = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { workflows: [detalhe.workflows[0], { nome: 'prod', situacao: 'verde', passos: [{ nome: 'clone', situacao: 'verde', duracao: 1 }] }], log: null } }] });
+  const dois = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { workflows: [detalhe.workflows[0], { nome: 'prod', situacao: 'ok', passos: [{ nome: 'clone', situacao: 'ok', duracao: 1 }] }], log: null } }] });
   assert.equal(dois[0].passos.at(-1).nome, 'prod · clone');
   // O erro do Woodpecker (token vencido) fica, com o status de cada workflow no lugar dos passos.
   const vencido = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { erro: 'o token do Woodpecker venceu; troque nos Ajustes' } }] });

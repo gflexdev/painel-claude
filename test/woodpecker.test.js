@@ -70,8 +70,8 @@ test('pipeline: os passos de cada workflow e as últimas 40 linhas do passo que 
   assert.deepEqual(p.workflows, [{
     nome: 'staging-web', situacao: 'falhou',
     passos: [
-      { id: 101, nome: 'clone', situacao: 'verde', duracao: 8 },
-      { id: 102, nome: 'build', situacao: 'verde', duracao: 180 },
+      { id: 101, nome: 'clone', situacao: 'ok', duracao: 8 },
+      { id: 102, nome: 'build', situacao: 'ok', duracao: 180 },
       { id: 103, nome: 'push-image', situacao: 'falhou', duracao: 12 },
       { id: 104, nome: 'deploy-manifests', situacao: 'nao_rodou', duracao: null },
     ],

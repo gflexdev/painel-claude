@@ -157,6 +157,13 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
 - **Reexecutar:** `POST /api/repos/<id>/pipelines/<n>`, como uma Ação `reexecutar_pipeline`. A resposta traz o
   número novo, que entra em `changes` e é conferido como no 3.2.
 - **Sem token:** a Ficha e a Ação mostram as execuções como hoje (status e link), sem passos nem Reexecutar.
+- **Como entrou (#125):** a Ação aberta e a Ficha leem `GET /api/mesa/pipeline/<raia>/<pr>` depois de abrir, no lugar de o
+  Pipeline vir junto no `GET /api/mesa/acao/<id>`: a leitura pode levar o `flow.sh` e o Woodpecker (até 10 s), e a
+  Ação abre sem esperar. A rota dá o Pipeline de cada PR da Ficha que tem execução. O token é gravado por
+  `GET/POST /api/ajustes/woodpecker` (o POST só pelo Mac), e o pedido não segue redirecionamento, para o cabeçalho não
+  sair do host. O log vem da API em base64 (`data` como `[]byte`, da 2.x em diante). As 40 linhas do log vão a toda
+  Tela com o token do painel, como o resto da Mesa: um segredo impresso no log do CI aparece nelas. O Pipeline é lido
+  uma vez por abertura da Ação (o rodando não se atualiza com ela aberta) e não tem cache no Woodpecker.
 
 ### 3.8 Rotas (`src/mesa-rotas.js`)
 
@@ -164,7 +171,8 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
 |---|---|
 | `POST /api/mesa/acao` | igual a hoje no corpo, mais `nota?` e `aparelho`. Devolve as Ações criadas (já `registrada`) ou 409 com a Ação ativa que bloqueia |
 | `GET /api/mesa/acoes?raia=&ate=` | o Andamento (ativas, divergências e movimentos de fora) e, com `ate`, o histórico da Raia |
-| `GET /api/mesa/acao/<id>` | a Ação com o histórico, a sessão e o Pipeline (Woodpecker, quando há token) |
+| `GET /api/mesa/acao/<id>` | a Ação com o histórico e a sessão |
+| `GET /api/mesa/pipeline/<raia>/<pr>` | o Pipeline de cada PR da Ficha: o status e o link, e com o token os passos e o log (#125) |
 | `POST /api/mesa/acao/<id>/cancelar` | só de aguardando |
 | `POST /api/mesa/acao/<id>/refazer` | só de divergência: cria a Ação nova ligada |
 | `POST /api/mesa/acao/<id>/resolver` | `{ nota }`, só de divergência e só com nota |
@@ -273,6 +281,10 @@ O canvas manda. A fileira "Mesa com estado das Ações" é o contrato; as cópia
   Bundle. O `validated` vai pelo `flow-validated.sh <PROD> --note`, que também chama o `event.sh`. A nota vai pelo
   stdin do script (`NOTA=$(cat)`) e nunca entra no texto do shell.
 - As rotas da API do Woodpecker da versão que a Onebeat roda (`/api/repos/<id>/pipelines/<n>` vale da 1.x à 3.x):
-  conferir com o token antes do código do 3.7.
+  conferir com o token antes do código do 3.7. **Ainda não conferido** (#125): o código foi feito só com o Woodpecker
+  falso (`test/fixtures/woodpecker-falso.mjs`), sem token real. Conferir com o token do dono: `GET /api/version`, o
+  `GET /api/repos/<id>/pipelines/<n>` (os `workflows[].children[]` com `state`, `started` e `finished`), o
+  `GET /api/repos/<id>/logs/<n>/<passo>` (a lista com `data` em base64; na 1.x o caminho era outro e o `data` vinha
+  em texto) e se o `url` das execuções que a Ficha traz é `https://<host>/repos/<id>/pipeline/<n>[/<workflow>]`.
 - O caso de Bundle no Validar: a skill pergunta a rede de segurança do `pr-open` antes do `validated`. A Mesa grava
   direto, e o Dev-flow avisa da réplica que faltar.

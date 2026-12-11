@@ -292,7 +292,7 @@ export function createMesaRoutes(deps) {
     async handle(req, res, url) {
       const rota = ROTA.exec(url.pathname);
       if (!rota) return false;
-      const [, nome, daFicha, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao, saida] = rota;
+      const [, nome, leituraDoPr, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao, saida] = rota;
       const post = POST.has(nome) || Boolean(saida);
       if (req.method !== (post ? 'POST' : 'GET')) return false;
       const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain && !idDaAcao;
@@ -315,7 +315,7 @@ export function createMesaRoutes(deps) {
         const raia = raiaDaRota(raiaCrua);
         if (!raia) erro(res, 400, 'a raia não está na Mesa');
         else if (!PR.test(prDaFicha)) erro(res, 400, 'número do PR inválido');
-        else if (daFicha === 'pipeline') await pipeline(res, raia, prDaFicha);
+        else if (leituraDoPr === 'pipeline') await pipeline(res, raia, prDaFicha);
         else await ficha(res, raia, prDaFicha);
       }
       return true;

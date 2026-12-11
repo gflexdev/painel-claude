@@ -12,7 +12,8 @@ const TOKEN = /^[\x21-\x7e]{1,4096}$/;
 const EXECUCAO = /^\/repos\/(\d{1,9})\/pipeline\/(\d{1,9})(?:\/\d{1,4})?\/?$/;
 const VENCEU = 'o token do Woodpecker venceu; troque nos Ajustes';
 const FORA = 'o Woodpecker não respondeu';
-const SITUACAO = { success: 'verde', failure: 'falhou', error: 'falhou', killed: 'falhou', running: 'rodando', pending: 'rodando' };
+// O mesmo vocabulário dos workflows na tela (public/mesa.js): ok, falhou, rodando e nao_rodou.
+const SITUACAO = { success: 'ok', failure: 'falhou', error: 'falhou', killed: 'falhou', running: 'rodando', pending: 'rodando', created: 'rodando', started: 'rodando', blocked: 'rodando' };
 
 /** "https://ci.x" (só https, sem caminho, consulta nem usuário) → a origem; o resto → null. */
 export function hostDoWoodpecker(valor) {
@@ -77,8 +78,8 @@ export function createWoodpecker({ config, fetch = globalThis.fetch, prazoMs = P
      * null; com erro, { erro } (o 401, o tempo-limite, a origem que não é a dos Ajustes).
      */
     async pipeline(url) {
+      if (!configurado()) return null;
       const c = config();
-      if (!c?.token || !c?.host) return null;
       const alvo = alvoDaExecucao(url, c.host);
       if (!alvo) return { erro: 'a execução não é do Woodpecker dos Ajustes' };
       try {

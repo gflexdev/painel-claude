@@ -316,7 +316,8 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   A primeira leitura não avisa. O toque abre `#/mesa/<raia>/<caixa>`.
 - **Rotas** (`src/mesa-rotas.js`): `GET /api/mesa` (só o token; sem o Ajuste Abrir sessões não devolve caminho de
   máquina), `POST /api/mesa/medir`, `GET /api/mesa/ficha/<raia>/<pr>` (cache de 60 s), `GET /api/mesa/pr/<pr>`,
-  `GET /api/mesa/repositorios` e `POST /api/mesa/chaves`, estas com o Ajuste. `<raia>` tem de ser o id de uma raia da
+  `GET /api/mesa/repositorios`, `POST /api/mesa/chaves` e `GET /api/mesa/pipeline/<raia>/<pr>` (o Pipeline de cada PR
+  da Ficha, com os passos do Woodpecker quando há token), estas com o Ajuste. `<raia>` tem de ser o id de uma raia da
   Mesa e `<pr>` só dígitos; o resto dá 400 antes de qualquer script.
 - **Tela** (`public/mesa.js`, puro, e `public/mesa-view.js`): as caixas, os selos, os estados da raia, a busca, as
   gavetas e a Ficha saem da última leitura; a sessão de passo aberta fora da Mesa aparece com o Clawd tracejado.
@@ -664,6 +665,16 @@ cada 10 s com o app aberto.
   quando o painel confirma. A marca de vigiada (o ◉, desenhado, porque as fontes do relógio não têm o caractere)
   aparece no fim do nome nas linhas da lista, embaixo à direita dos Clawds da órbita e na última linha do detalhe.
   Uma lista pedida antes da confirmação ainda chega sem a mudança; o relógio mantém a confirmada até a próxima.
+
+## Woodpecker da Mesa
+
+O token do Woodpecker (spec da Mesa com Ações, 3.7) fica em `config.json` como `woodpecker: { host, token }` (modo
+600). Só o Mac grava, pelo bloco Woodpecker dos Ajustes (`POST /api/ajustes/woodpecker`; de fora, 403), e nada o
+devolve: o GET dá `{ host, configurado }`, e o log só diz o host. O host é só `https://`, sem caminho. O cliente
+(`src/woodpecker.js`) só manda o `Authorization` ao host gravado: a execução de outra origem é recusada e o pedido não
+segue redirecionamento. Tempo-limite de 10 s; o 401 vira "o token do Woodpecker venceu; troque nos Ajustes". Para
+conferir à mão sem token real: `node test/fixtures/woodpecker-falso.mjs <token>` e o painel de teste com
+`NODE_EXTRA_CA_CERTS=<certificado> JP_FALSO_CI=<origem>`.
 
 ## Avisos (Web Push)
 
