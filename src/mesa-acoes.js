@@ -175,6 +175,12 @@ export function createMesaAcoes(deps) {
 
   const raiaDa = (a) => raias().find((r) => chaveDoNome(r.projeto) === chaveDoNome(a.projeto) && chaveDoNome(r.repositorio) === chaveDoNome(a.repositorio)) ?? null;
   const sessaoDa = (a) => (a.demandaId ? banco.sessoesDaDemanda(a.demandaId).at(-1) ?? null : null);
+  /** A situação da sessão para a Mesa: o turno acabou e só o segundo plano roda (`awaiting`) = parada, espera você. */
+  const situacaoDe = (id) => {
+    const s = id ? store.get(id) : null;
+    if (!s) return null;
+    return s.status === 'working' && s.awaiting ? 'idle' : s.status;
+  };
   const recusas = () => Object.fromEntries(Object.entries(medicao.logins()).filter(([, l]) => l.estado === 'vencido').map(([id]) => [id, VENCIDO]));
 
   /** As Sessões de passo agora; o Dev-flow fora vira 409 (Desvio 14). */
@@ -314,8 +320,10 @@ export function createMesaAcoes(deps) {
       const raia = raiaDa(a);
       if (!raia) return;
       let chaves;
+      let registros;
       try {
-        chaves = (await medicao.registrosAgora(raia.id, a.maquina)).map((r) => r.chave);
+        registros = await medicao.registrosAgora(raia.id, a.maquina);
+        chaves = registros.map((r) => r.chave);
       } catch (error) {
         onError(`o registro local da ${a.maquina} não veio (a ação ${a.acao} segue)`, error);
         return; // ssh fora: não decide
@@ -325,6 +333,11 @@ export function createMesaAcoes(deps) {
       if (atual.estado !== 'rodando') return;
       const fim = fimPeloRegistro(atual, chaves);
       if (fim === 'vivo' && !atual.vista) banco.mudarAcao(a.id, { vista: true });
+      // O review salvou o rascunho (o registro diz): relê os rascunhos já, sem esperar a medição, para os botões virem.
+      const pronto = registros.some((r) => r.chave === atual.chave && r.rascunhoPronto);
+      if (fim === 'vivo' && atual.acao === 'review' && pronto && !medicao.estado(raia.id).rascunhos.some((r) => r.pr === atual.pr)) {
+        medicao.pedir(raia.id, 'passos');
+      }
       if (fim === 'fim') {
         await terminar(atual, sessao?.id);
         if (avisa && sessao) avisar(avisoOf(AVISO.DONE, sessao));
@@ -408,7 +421,7 @@ export function createMesaAcoes(deps) {
           await terminar(a, sessao?.id);
           continue;
         }
-        const trabalhando = store.get(sessao?.id)?.status === 'working';
+        const trabalhando = situacaoDe(sessao?.id) === 'working';
         if (sessao && !trabalhando && !a.resumo) await guardarPergunta(a, sessao.id);
         if (a.acao === 'train' && sessao) await verFundo(a, trabalhando);
         if (!a.chave) continue;
@@ -459,7 +472,7 @@ export function createMesaAcoes(deps) {
     paradas() {
       return banco.acoesAtivas().filter((a) => {
         if (a.estado !== 'rodando' || emFundo.has(a.id)) return false;
-        const status = store.get(sessaoDa(a)?.id)?.status;
+        const status = situacaoDe(sessaoDa(a)?.id);
         if (!status || status === 'working' || status === 'ended') return false;
         const raia = raiaDa(a);
         return !(a.acao === 'review' && raia && medicao.estado(raia.id).rascunhos.some((r) => r.pr === a.pr));
@@ -500,7 +513,7 @@ export function createMesaAcoes(deps) {
           id: a.id, acao: a.acao, caixa: a.caixa, pr: a.pr, change: a.change, chave: a.chave, maquina: a.maquina, estado: a.estado,
           modo: MODO[a.acao], pedidaEm: a.pedidaEm, terminadaEm: a.terminadaEm, resumo: a.resumo,
           titulo: a.demandaId ? banco.demanda(a.demandaId)?.titulo ?? null : null,
-          demandaId: a.demandaId, sessionId: sessao?.id ?? null, situacao: sessao ? store.get(sessao.id)?.status ?? null : null,
+          demandaId: a.demandaId, sessionId: sessao?.id ?? null, situacao: situacaoDe(sessao?.id),
           posicao: a.estado === 'esperando' ? espera.indexOf(a.id) + 1 : null,
           emFundo: a.estado === 'rodando' && emFundo.has(a.id),
         };
