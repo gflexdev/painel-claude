@@ -151,7 +151,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     ? `Abrir ${b.prs.length} Demandas de review, uma por Change? Elas abrem uma por vez, onde a máquina sugerir; o resto espera vaga.`
     : null);
 
-  /** Um botão da Mesa: Abrir a sessão, o ▶ (POST /api/mesa/acao), um descarte (/script) ou o Cancelar da espera. */
+  /**
+   * Um botão da Mesa: Abrir a sessão, o ▶ (POST /api/mesa/acao), um descarte (/script) ou o Cancelar da espera.
+   * Resolve depois de reler a Mesa, com o erro da ação (ou '').
+   */
   async function agir(raia, b, no) {
     if (b.href) {
       location.hash = b.href;
@@ -181,7 +184,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     }
     pintarAlerta();
     pintarGaveta();
-    carregar();
+    await carregar();
+    return erroDaAcao;
   }
 
   /** O botão desenhado de um item de mesa.js ({ t, classe, acao | script | cancelar | href }). */
@@ -677,7 +681,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (g.emEspera) cabecaDaGaveta.append(el('span', 'mesa-nota', g.emEspera));
     cabecaDaGaveta.append(el('span', 'mesa-espaco'), fechar);
     const partes = [cabecaDaGaveta, el('p', 'mesa-gaveta-frase', g.frase)];
-    if (g.cabeca) {
+    // Celular (Cel-Mesa-Caixa): o ▶ da caixa vai no pé da folha, com a nota de como ele abre, e sai do topo.
+    const doPe = celular.matches ? caixasDaRaia(raia, maquinas(), agora(), opcoes()).find((c) => c.id === caixa.id)?.botao : null;
+    if (g.cabeca && !doPe) {
       const acao = el('div', 'mesa-gaveta-acao');
       acao.append(botaoDaMesa(raia, g.cabeca.botao));
       if (g.cabeca.nota) acao.append(el('span', 'mesa-nota', g.cabeca.nota));
@@ -738,8 +744,6 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       }));
     }
     partes.push(lista);
-    // Celular (Cel-Mesa-Caixa): o ▶ da caixa no pé da folha, com a nota de como ele abre.
-    const doPe = celular.matches ? caixasDaRaia(raia, maquinas(), agora(), opcoes()).find((c) => c.id === caixa.id)?.botao : null;
     if (doPe) {
       const pe = el('div', 'mesa-gaveta-pe');
       pe.append(botaoDaMesa(raia, { ...doPe, t: `▶ ${doPe.t}`, classe: 'cheio' }),

@@ -41,6 +41,9 @@ for (const [, repo] of PROJETOS) {
   // A Mesa só confere que a topologia existe no clone do Mac; o conteúdo não é lido.
   mkdirSync(join(pasta, 'clones', repo, '.claude', 'flow'), { recursive: true });
   writeFileSync(join(pasta, 'clones', repo, '.claude', 'flow', 'topology.json'), '{}\n');
+  // Com o HOME real a sessão tem o gh e os clones de verdade: sem este aviso, ela vai revisar o PR real.
+  writeFileSync(join(pasta, 'clones', repo, 'CLAUDE.md'), 'Este é um clone FALSO do painel de teste da Mesa. Não rode comando nenhum, '
+    + 'não leia outros diretórios e não use o gh: responda só "sessão de teste da Mesa" e pare.\n');
 }
 
 // O HOME de teste esconde o claude de ~/.local/bin: o do PATH vai no config.json, para a Mesa poder abrir sessões.

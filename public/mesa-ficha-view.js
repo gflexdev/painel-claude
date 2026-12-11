@@ -58,6 +58,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
   let alvo = null;
   let pedido = 0;
   let volta = null;
+  let erroDaMesa = '';
 
   const sair = () => { if (volta) location.hash = volta.href; };
   veu.addEventListener('click', sair);
@@ -316,13 +317,14 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
         bt.type = 'button';
         bt.addEventListener('click', async () => {
           bt.disabled = true;
-          await agir(alvo.raia, b);
-          bt.disabled = false;
+          erroDaMesa = await agir(alvo.raia, b);
+          carregar();
         });
         return bt;
       }));
       no.append(linha);
     }
+    if (erroDaMesa) no.append(el('p', 'mesa-gaveta-erro', erroDaMesa));
     no.append(...f.mesa.demandas.map((d) => {
       const item = el('div', 'ficha-mesa-demanda');
       item.append(d.href ? Object.assign(el('a', '', d.titulo), { href: d.href }) : el('strong', '', d.titulo), el('span', 'ficha-rot', d.estado));
@@ -370,6 +372,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
       if (!folha.isConnected) raiz.append(veu, folha);
       if (alvo?.raia === raia && alvo?.pr === pr && !folha.hidden) return;
       alvo = { raia, pr };
+      erroDaMesa = '';
       volta = voltaDaFicha(raia, pr, leitura(raia));
       veu.hidden = false;
       folha.hidden = false;

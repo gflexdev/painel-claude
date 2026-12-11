@@ -336,8 +336,8 @@
 .mesa-bt.cheio:hover { background: var(--cb-tinta-forte); }
 .mesa-bt.aceso { border-color: rgba(127, 178, 255, .55); color: var(--cb-link); }
 /* O ▶ toma o espaço vazio do pé da caixa, na largura dela (canvas: .bt de 34 px). */
-.mesa-caixa-pe .mesa-caixa-bt { flex: 1; justify-content: center; min-width: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; }
-.mesa-caixa-pe .mesa-caixa-bt:first-child { margin-left: 0; }
+.mesa-caixa-pe:has(.mesa-caixa-bt) { flex-wrap: wrap; row-gap: 8px; }
+.mesa-caixa-pe .mesa-caixa-bt { flex: 1 1 100%; justify-content: center; min-width: 0; }
 .mesa-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mesa-sobra .mesa-botoes, .mesa-train .mesa-botoes, .mesa-espera-titulo .mesa-bt { margin-left: auto; }
 /* "no <outra máquina>" e "publicar assim mesmo" só aparecem com o ponteiro na linha (ou o foco nele). */
