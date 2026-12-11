@@ -451,7 +451,7 @@ test('a migração 10 arquiva a mesa_acao: a esperando e a rodando viram cancela
     const db = new DatabaseSync(arquivo);
     const linhas = db.prepare('SELECT id, estado, resumo, terminada_em AS fim FROM mesa_acao ORDER BY id').all();
     assert.deepEqual(linhas.map((l) => [l.id, l.estado, l.resumo]), [
-      ['e', 'cancelada', 'a Mesa passou a usar Ações; a sessão segue aberta'],
+      ['e', 'cancelada', 'a Mesa passou a usar Ações'],
       ['r', 'cancelada', 'a Mesa passou a usar Ações; a sessão segue aberta'],
       ['t', 'terminada', 'feito'],
     ]);

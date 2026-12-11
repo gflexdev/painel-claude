@@ -582,9 +582,9 @@ test('a publicação de uma Change pela Mesa anda a Esteira: o cartão dela vira
 });
 
 test('o selo da Ação: o Efeito esperado em texto, a cor pelo estado, ⚠ na Divergência e os pontos de quem confirma', () => {
-  assert.deepEqual(seloDaAcao(nova()), { t: 'em revisão', estado: 'executando', alerta: false, pontos: false });
-  assert.deepEqual(seloDaAcao(nova({ estado: 'confirmando' })), { t: 'em revisão', estado: 'confirmando', alerta: false, pontos: true });
-  assert.deepEqual(seloDaAcao(nova({ estado: 'divergencia' })), { t: 'Divergência', estado: 'divergencia', alerta: true, pontos: false });
+  assert.deepEqual(seloDaAcao(nova()), { t: 'em revisão', estado: 'executando', rotulo: 'Executando', alerta: false, pontos: false });
+  assert.deepEqual(seloDaAcao(nova({ estado: 'confirmando' })), { t: 'em revisão', estado: 'confirmando', rotulo: 'Confirmando', alerta: false, pontos: true });
+  assert.deepEqual(seloDaAcao(nova({ estado: 'divergencia' })), { t: 'Divergência', estado: 'divergencia', rotulo: 'Divergência', alerta: true, pontos: false });
 });
 
 test('a caixa com Ação mostra o selo no lugar do ▶, e a Change da Ação sai do ▶ e da linha "fora da Mesa"', () => {

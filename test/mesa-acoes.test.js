@@ -364,8 +364,29 @@ test('decidirReview: o texto vai à sessão do review da Mesa; sem review, sem r
   const r = await app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'publicar' });
   assert.deepEqual(r, { sessionId: 's1', entrega: 'delivered' });
   assert.deepEqual(app.enviadas, [['s1', textoDaDecisao('publicar', { pr: 1015, veredito: 'approved' })]]);
-  app.banco.encerrarSessao('s1', 2_000);
-  assert.match((await erroDe(app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'descartar' }))).message, /Publicar review/);
+  const [a] = app.banco.acoesEmCurso();
+  assert.deepEqual([a.estado, app.banco.historicoDaAcao(a.id).at(-1).porQue], ['confirmando', 'você decidiu: publicar; esperando o Dev-flow']);
+  assert.equal((await erroDe(app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'descartar' }))).status, 409, 'já decidido');
+
+  const outro = montar();
+  await outro.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  outro.estado.rascunhos = [{ pr: 1015, veredito: 'approved', achados: 0, maquina: 'mac' }];
+  outro.banco.encerrarSessao('s1', 2_000);
+  assert.match((await erroDe(outro.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'descartar' }))).message, /Publicar review/);
+});
+
+test('o review: descartar pela Mesa cancela a Ação; a Divergência não segura o ▶ (refazer); a registrada de uma queda volta', async () => {
+  const app = montar();
+  await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.estado.rascunhos = [{ pr: 1015, veredito: 'approved', achados: 0, maquina: 'mac' }];
+  await app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'descartar' });
+  assert.equal(app.banco.acoesEmCurso().length, 0, 'cancelada');
+  app.estado.rascunhos = [];
+
+  const [velha] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] })).acoes;
+  app.acoes.aplicar(velha.id, { tipo: 'falhou', texto: 'a pasta sumiu' });
+  const [nova] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] })).acoes;
+  assert.deepEqual([app.banco.lerAcao(velha.id).estado, app.banco.lerAcao(nova.id).refeitaDe, nova.estado], ['resolvida', velha.id, 'executando']);
 });
 
 test('a Train que roda em segundo plano (o run do jp vivo) não é parada: some da sua vez e a gaveta sabe', async () => {
@@ -415,6 +436,14 @@ test('review como Ação: a queda no meio da abertura deixa a Ação registrada;
   await new Promise((res) => setImmediate(res));
   assert.ok(pendurada, 'a sessão está abrindo');
   assert.deepEqual(app.banco.acoesEmCurso().map((a) => [a.tipo, a.estado]), [['review', 'registrada']]);
+  // O servidor volta (outro createMesaAcoes sobre o mesmo banco): a registrada órfã abre na próxima espera.
+  const depois = createMesaAcoes({
+    banco: app.banco, medicao: app.medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda: async () => assert.fail('sem Demanda'),
+    abrirSessaoDaAcao: async () => 's9', escolher: () => 'mac', motor: {}, store: app.store,
+    avisar: () => {}, prompts: async () => ({}), agora: () => 2_000,
+  });
+  await depois.tentarEspera();
+  assert.deepEqual(app.banco.acoesEmCurso().map((a) => [a.estado, a.maquina]), [['executando', 'mac']]);
   const outra = montar({ rascunhos: [{ pr: 1017, maquina: 'mac' }] });
   const e = await erroDe(outra.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1018] }));
   assert.deepEqual([e.status, e.message], [409, 'o review já tem rascunho; publique ou descarte antes']);

@@ -122,13 +122,21 @@ export const MIGRACOES = Object.freeze([
      maquina TEXT NOT NULL, modelo TEXT NOT NULL, cwd TEXT NOT NULL, aberta_em INTEGER NOT NULL, encerrada_em INTEGER,
      proposta_modo TEXT, proposta_motivo TEXT,
      CHECK ((demanda_id IS NULL) <> (acao_id IS NULL)));
+   CREATE TEMP TABLE contagem AS SELECT COUNT(*) AS n FROM sessao;
    INSERT INTO sessao_nova SELECT id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em, encerrada_em, proposta_modo, proposta_motivo FROM sessao;
+   -- A reconstrução conta as linhas antes e depois (Risco 5): o CHECK de baixo derruba a migração se faltar alguma.
+   CREATE TEMP TABLE conferida (ok INTEGER CHECK (ok = 1));
+   INSERT INTO conferida SELECT (SELECT n FROM contagem) = (SELECT COUNT(*) FROM sessao_nova);
+   DROP TABLE conferida;
+   DROP TABLE contagem;
    DROP TABLE sessao;
    ALTER TABLE sessao_nova RENAME TO sessao;
    CREATE INDEX sessao_por_demanda ON sessao(demanda_id, aberta_em);
    CREATE INDEX sessao_por_acao ON sessao(acao_id, aberta_em);
    UPDATE mesa_acao SET estado = 'cancelada', terminada_em = CAST(unixepoch('subsec') * 1000 AS INTEGER),
-     resumo = 'a Mesa passou a usar Ações; a sessão segue aberta' WHERE estado IN ('esperando', 'rodando');`,
+     resumo = 'a Mesa passou a usar Ações' WHERE estado = 'esperando';
+   UPDATE mesa_acao SET estado = 'cancelada', terminada_em = CAST(unixepoch('subsec') * 1000 AS INTEGER),
+     resumo = 'a Mesa passou a usar Ações; a sessão segue aberta' WHERE estado = 'rodando';`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */

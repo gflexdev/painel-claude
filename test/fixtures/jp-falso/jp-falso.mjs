@@ -94,12 +94,12 @@ function fila(repo, dados, agora) {
   return resumo;
 }
 
-/** step-session list --json: as Sessões de passo vivas de todos os repositórios. */
-function passos(agora) {
+/** step-session list --json: as Sessões de passo vivas de todos os repositórios, mais as do clone (.jp-falso/passos.json). */
+function passos(agora, doClone = []) {
   return {
     now: iso(agora),
     minutes_without_heartbeat: 120,
-    sessions: ler('passos.json').map(({ ha, ...s }) => ({ ...s, since: iso(agora - ha * MIN), heartbeat_at: iso(agora - MIN) })),
+    sessions: [...ler('passos.json'), ...doClone].map(({ ha, ...s }) => ({ ...s, since: iso(agora - ha * MIN), heartbeat_at: iso(agora - MIN) })),
   };
 }
 
@@ -131,7 +131,8 @@ export function rodar(qual, args) {
   }
   if (qual === 'devflow' && comando === 'step-session list --json') {
     const fora = new Set(lista('passos-descartados.json'));
-    return json({ ...passos(agora), sessions: passos(agora).sessions.filter((s) => !fora.has(s.id)) });
+    const vivos = passos(agora, lista('passos.json'));
+    return json({ ...vivos, sessions: vivos.sessions.filter((s) => !fora.has(s.id)) });
   }
   const passo = /^step-session discard ([\w-]+)$/.exec(comando)?.[1];
   if (qual === 'devflow' && passo) {
@@ -160,7 +161,8 @@ export function rodar(qual, args) {
   }
   if (qual === 'rascunho' && comando === 'list --json') {
     const fora = new Set(lista('rascunhos-descartados.json'));
-    return json((doRepo()?.rascunhos ?? []).filter((r) => !fora.has(r.pr)));
+    // .jp-falso/rascunhos.json no clone: o rascunho que a sessão de review "salvou", para simular o fim do review à mão.
+    return json([...(doRepo()?.rascunhos ?? []), ...lista('rascunhos.json')].filter((r) => !fora.has(r.pr)));
   }
   const ambiente = /^plan --environment (staging|production) --json$/.exec(comando)?.[1];
   if (qual === 'train' && ambiente) {

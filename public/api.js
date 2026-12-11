@@ -84,7 +84,7 @@ export function createApi(getToken) {
     try { body = await response.json(); } catch { /* corpo vazio */ }
     if (!response.ok || !body.success) {
       const mensagem = body.error ?? `o painel respondeu ${response.status}. Tente de novo em instantes`;
-      throw Object.assign(new Error(mensagem), { status: response.status, tipo: body.tipo });
+      throw Object.assign(new Error(mensagem), { status: response.status, tipo: body.tipo, acao: body.acao });
     }
     return body.data;
   };

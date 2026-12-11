@@ -877,7 +877,7 @@ const QUEM_PEDIU = { mac: 'Mac', celular: 'celular' };
 export function seloDaAcao(a) {
   return {
     t: a.estado === 'divergencia' ? 'Divergência' : a.efeito ?? ROTULO_DO_ESTADO[a.estado] ?? a.estado,
-    estado: a.estado, alerta: a.estado === 'divergencia', pontos: a.estado === 'confirmando',
+    estado: a.estado, rotulo: ROTULO_DO_ESTADO[a.estado] ?? a.estado, alerta: a.estado === 'divergencia', pontos: a.estado === 'confirmando',
   };
 }
 
@@ -894,10 +894,11 @@ const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit',
 function fraseDa(a, maquinas) {
   if (a.estado === 'divergencia' || a.estado === 'aguardando') return a.motivo ?? ROTULO_DO_ESTADO[a.estado];
   if (a.estado === 'registrada') return 'registrada; abrindo a sessão';
-  if (a.estado === 'confirmando') return `${a.efeito}; esperando o Dev-flow`;
+  const efeito = a.efeito ?? ROTULO_DO_ESTADO[a.estado];
+  if (a.estado === 'confirmando') return `${efeito}; esperando o Dev-flow`;
   const onde = a.maquina ? ` ${noNa(maquinas, a.maquina)}` : '';
   const modelo = NOME_DO_MODELO[a.modelo] ? ` · ${NOME_DO_MODELO[a.modelo]}` : '';
-  return `${a.efeito}${onde}${modelo}`;
+  return `${efeito}${onde}${modelo}`;
 }
 
 /** As Changes da Ação na segunda linha: o título da Change, ou os números ("#1185, #1172 e mais 2"). */

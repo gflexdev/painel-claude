@@ -619,3 +619,6 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
   .mesa-andamento-tempo { grid-column: 3; grid-row: 1; }
   .mesa-andamento-frase { grid-column: 1 / -1; }
 }
+
+/* O estado da Ação dito ao leitor de tela, quando o texto do selo é o mesmo Efeito. */
+.mesa-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

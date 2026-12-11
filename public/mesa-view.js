@@ -233,6 +233,13 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         }
         const recusadas = r?.recusadas?.length ? ` ${r.recusadas.length} ficaram de fora: ${r.recusadas.map((x) => `#${x.pr} ${x.motivo}`).join('; ')}.` : '';
         erroDaAcao = recusadas.trim();
+      } catch (error) {
+        // O 409 do pedido repetido traz a Ação que já está em curso: o selo dela aparece no lugar do ▶.
+        if (error.acao) {
+          raia.andamento = [...(raia.andamento ?? []).filter((a) => a.id !== error.acao.id), error.acao];
+          pintar();
+        }
+        throw error;
       } finally {
         chaves.forEach((k) => abrindo.delete(k));
       }
@@ -485,7 +492,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   }
 
   /** O selo de uma Ação (Web-Mesa-Acoes): o ⚠ da Divergência ou os três pontos de quem confirma, e o texto. */
-  function seloDaAcaoNo({ t, estado, alerta, pontos }, no = el('span')) {
+  function seloDaAcaoNo({ t, estado, rotulo, alerta, pontos }, no = el('span')) {
     no.classList.add('mesa-acao-selo');
     no.dataset.estado = estado;
     if (alerta) no.append(icone(TRACOS.alerta, 13));
@@ -496,6 +503,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       no.append(tres);
     }
     no.append(t);
+    // Executando e confirmando dizem o mesmo Efeito; quem não vê a cor ouve o estado.
+    if (rotulo && rotulo !== t) no.append(el('span', 'mesa-so-leitor', `, ${rotulo.toLowerCase()}`));
     return no;
   }
 
@@ -524,6 +533,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       secao.append(botao(`mais ${resumoDoAndamento(resto)}`, 'mesa-andamento-mais', () => {
         andamentoAberto = true;
         pintarCorpo();
+        // O botão saiu com a lista aberta: o foco vai à primeira linha que apareceu.
+        document.querySelectorAll('.mesa-andamento-linha')[LINHAS_DO_ANDAMENTO_NO_CELULAR]?.focus();
       }));
     }
     return secao;

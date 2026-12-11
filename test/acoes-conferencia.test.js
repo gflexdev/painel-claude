@@ -13,7 +13,9 @@ test('fatoDaLeitura do review: o passo sumido com o rascunho pronto fecha a sess
   assert.equal(fatoDaLeitura(review('executando'), { passos: [], rascunhos: [] }), null, 'sem rascunho ainda');
   assert.deepEqual(fatoDaLeitura(review('executando'), { passos: [{ passo: 'review', pr: 9 }], rascunhos: [rascunho] }), { tipo: 'sessaoFim' });
   assert.deepEqual(fatoDaLeitura(review('confirmando'), { passos: [], rascunhos: [rascunho] }), { tipo: 'leitura', confirmadas: [1016], contradiz: null });
-  assert.equal(fatoDaLeitura(review('confirmando'), { passos: [], rascunhos: [] }), null);
+  assert.deepEqual(fatoDaLeitura(review('confirmando'), { passos: [], rascunhos: [] }), { tipo: 'leitura', confirmadas: [1016], contradiz: null }, 'o rascunho publicado');
+  assert.equal(fatoDaLeitura(review('confirmando'), { passos: [passo], rascunhos: [] }), null, 'publicando');
+  assert.deepEqual(fatoDaLeitura(review('executando'), { passos: [], rascunhos: [], sessaoEncerrada: true }), { tipo: 'semRascunho' });
   assert.equal(fatoDaLeitura(review('registrada'), { passos: [], rascunhos: [rascunho] }), null);
   assert.equal(fatoDaLeitura({ ...review('executando'), tipo: 'train' }, { passos: [], rascunhos: [rascunho] }), null);
 });
@@ -22,7 +24,7 @@ function montar(acoes) {
   const relogio = { agora: 100_000 };
   const lidas = { passos: 0, rascunhos: [] };
   const estado = { passos: [passo], rascunhos: [] };
-  const banco = { acoesEmCurso: () => acoes.filter((a) => ['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia'].includes(a.estado)), lerAcao: (id) => acoes.find((a) => a.id === id) };
+  const banco = { acoesEmCurso: () => acoes.filter((a) => ['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia'].includes(a.estado)), lerAcao: (id) => acoes.find((a) => a.id === id), sessoesDaAcao: () => [] };
   const medicao = {
     passosAgora: async () => {
       lidas.passos += 1;

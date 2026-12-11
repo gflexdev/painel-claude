@@ -362,6 +362,10 @@ export function createMesaAcoes(deps) {
 
   // ---------- as Ações (tabela acao) ----------
   const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).at(-1) ?? null;
+  const rascunhoDaAcao = (a) => {
+    const raia = raiaDa(a);
+    return Boolean(raia) && medicao.estado(raia.id).rascunhos.some((r) => r.pr === a.changes[0]?.pr);
+  };
   const vista = (a) => {
     const sessao = sessaoDaAcao(a.id);
     return vistaDaAcao(a, sessao, situacaoDe(sessao?.id));
@@ -408,7 +412,10 @@ export function createMesaAcoes(deps) {
     const criadas = [];
     const quem = corpo.aparelho === 'celular' ? 'celular' : 'mac';
     for (const nova of novas) {
-      const igual = ativaIgual(raia, nova.acao, nova.change);
+      let igual = ativaIgual(raia, nova.acao, nova.change);
+      // A Divergência não segura o ▶: pedir de novo é o "tentar de novo" (refazer), com a Ação nova ligada à velha.
+      const refeita = igual?.estado === 'divergencia' ? igual : null;
+      if (refeita) igual = null;
       if (igual && novas.length === 1) throw Object.assign(falha(409, 'esta Ação já está em curso'), { acao: vista(igual) });
       let motivo = igual ? 'já pedida pela Mesa' : bloqueio({ ...nova, chave: chaveDaAcao(nova) }, { passos, ativas: banco.acoesAtivas(), maquinas: maquinas() });
       // O review valida quando o rascunho aparece: um rascunho de antes confirmaria a Ação sem ela ter feito nada.
@@ -425,8 +432,9 @@ export function createMesaAcoes(deps) {
       const id = randomUUID();
       banco.registrarAcao({
         id, projeto: raia.projeto, repositorio: raia.repositorio, tipo: nova.acao, caixa: nova.caixa, changes: [{ change: nova.change, pr: nova.pr }],
-        titulo, estado: 'registrada', quem, maquina, comando: pedido, contexto: linha, pedidaEm: agora(),
+        titulo, estado: 'registrada', quem, maquina, comando: pedido, contexto: linha, pedidaEm: agora(), refeitaDe: refeita?.id ?? null,
       }, `pedida por você ${quem === 'celular' ? 'no celular' : 'no Mac'}`);
+      if (refeita) aplicarNaAcao(refeita.id, { tipo: 'refazer' });
       medicao.mudou();
       criadas.push(id);
     }
@@ -443,9 +451,12 @@ export function createMesaAcoes(deps) {
     };
   }
 
-  /** As aguardando tentam de novo, a mais antiga primeiro; a primeira sem máquina para a fila. */
+  /**
+   * As aguardando tentam de novo, a mais antiga primeiro; a primeira sem máquina para a fila. A registrada que sobrou de
+   * uma queda do servidor (gravada, sem sessão) também: o pedido roda na mesma fila, então nenhuma está a meio caminho.
+   */
   async function aguardandoAgora() {
-    for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'aguardando')) {
+    for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'aguardando' || x.estado === 'registrada')) {
       const raia = raiaDa(a);
       if (!raia) continue;
       await executar(a, raia);
@@ -505,6 +516,9 @@ export function createMesaAcoes(deps) {
       const acaoId = banco.sessao(depois.id)?.acaoId;
       if (acaoId) {
         conferir(acaoId);
+        // O review pode ter salvo o rascunho: relê os rascunhos já, para os botões da decisão virem sem esperar a medição.
+        const raia = raiaDa(banco.lerAcao(acaoId));
+        if (raia) medicao.pedir(raia.id, 'passos');
         return;
       }
       const demandaId = banco.sessao(depois.id)?.demandaId;
@@ -564,6 +578,7 @@ export function createMesaAcoes(deps) {
       if (!sessao || sessao.encerradaEm) throw falha(409, 'a sessão do review não existe mais; use o Publicar review');
       const entrega = await motor.enviar(sessao.id, textoDaDecisao(decisao, { pr: prDoReview, veredito: r.veredito }));
       log(`mesa: decisão ${decisao} do review #${prDoReview} enviada (sessão ${sessao.id.slice(0, 8)})`);
+      aplicarNaAcao(a.id, { tipo: 'decidiu', decisao });
       return { sessionId: sessao.id, entrega };
     },
     /** Só a que espera vira cancelada. */
@@ -585,13 +600,19 @@ export function createMesaAcoes(deps) {
       }
       return n;
     },
-    /** As sessões da Mesa paradas esperando você (o selo do menu). O review é Ação: o rascunho dele já conta pela medição. */
+    /**
+     * As sessões da Mesa paradas esperando você (o selo do menu). O review com rascunho já conta pela medição; o parado
+     * antes dele (uma pergunta, uma permissão) conta aqui.
+     */
     paradas() {
-      return banco.acoesAtivas().filter((a) => {
-        if (a.estado !== 'rodando' || emFundo.has(a.id)) return false;
-        const status = situacaoDe(sessaoDa(a)?.id);
+      const parada = (id) => {
+        const status = situacaoDe(id);
         return Boolean(status) && status !== 'working' && status !== 'ended';
-      }).length;
+      };
+      const velhas = banco.acoesAtivas().filter((a) => a.estado === 'rodando' && !emFundo.has(a.id) && parada(sessaoDa(a)?.id)).length;
+      const reviews = banco.acoesEmCurso().filter((a) => a.tipo === 'review' && a.estado === 'executando' && parada(sessaoDaAcao(a.id)?.id)
+        && !rascunhoDaAcao(a)).length;
+      return velhas + reviews;
     },
     /** Os scripts sem sessão (Desvio 9): o descarte do rascunho e do registro de uma Sessão de passo. */
     async script({ raia: id, script, alvo }) {

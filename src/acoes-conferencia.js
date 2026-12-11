@@ -11,20 +11,22 @@ export const RITMO = Object.freeze({ executando: MIN, confirmando: 30_000 });
 /**
  * O que a leitura diz de uma Ação, ou null. O review (3.2): a Sessão de passo `review` do PR sumiu e o rascunho está na
  * lista da máquina. O pedido recusa o review que já tem rascunho, então o rascunho é desta Ação, e o passo dela, que
- * aparece antes do rascunho, já sumiu. Executando, isso fecha a sessão; confirmando, confirma a Change.
+ * aparece antes do rascunho, já sumiu: executando, isso fecha a sessão. Confirmando (o passo acabou com o rascunho, ou
+ * você decidiu publicar pela Mesa), o passo sumido confirma a Change, com o rascunho guardado ou já publicado.
+ * Executando, a sessão encerrada sem passo nem rascunho é Divergência (`sessaoEncerrada`).
  */
-export function fatoDaLeitura(acao, { passos, rascunhos }) {
+export function fatoDaLeitura(acao, { passos, rascunhos, sessaoEncerrada = false }) {
   if (acao.tipo !== 'review') return null;
   const [{ change, pr }] = acao.changes;
-  const vivo = passos.some((p) => p.passo === 'review' && p.pr === pr);
-  if (vivo || !rascunhos.some((r) => r.pr === pr)) return null;
-  if (acao.estado === 'executando') return { tipo: 'sessaoFim' };
+  if (passos.some((p) => p.passo === 'review' && p.pr === pr)) return null;
+  const rascunho = rascunhos.some((r) => r.pr === pr);
+  if (acao.estado === 'executando') return rascunho ? { tipo: 'sessaoFim' } : sessaoEncerrada ? { tipo: 'semRascunho' } : null;
   if (acao.estado === 'confirmando') return { tipo: 'leitura', confirmadas: [change], contradiz: null };
   return null;
 }
 
 /**
- * @param {object} deps banco ({ acoesEmCurso, lerAcao }), medicao ({ passosAgora, rodar }), raias(), aplicarNaAcao(id,
+ * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao }), medicao ({ passosAgora, rodar }), raias(), aplicarNaAcao(id,
  *   fato) (src/mesa-acoes.js; null se o fato não mudou nada), agora(), onError(contexto, erro)
  */
 export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora = Date.now, onError = () => {} }) {
@@ -55,7 +57,9 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
       const rascunhos = rascunhosDe.get(a.maquina);
       if (!rascunhos) continue;
       // Uma leitura pode levar a Ação dois passos adiante: executando → confirmando → validada.
-      for (let atual = a, fato = fatoDaLeitura(atual, { passos, rascunhos }); fato; fato = fatoDaLeitura(atual, { passos, rascunhos })) {
+      const sessoes = banco.sessoesDaAcao(a.id);
+      const leitura = { passos, rascunhos, sessaoEncerrada: sessoes.length > 0 && sessoes.every((s) => s.encerradaEm) };
+      for (let atual = a, fato = fatoDaLeitura(atual, leitura); fato; fato = fatoDaLeitura(atual, leitura)) {
         if (!aplicarNaAcao(atual.id, fato)) break;
         atual = banco.lerAcao(atual.id);
       }

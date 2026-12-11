@@ -32,6 +32,14 @@ const REGRAS = {
   espera: [['registrada', 'aguardando'], (a, f) => ({ estado: 'aguardando', motivo: f.motivo, porQue: f.motivo })],
   abriu: [['registrada', 'aguardando'], (a, f) => ({ estado: 'executando', motivo: null, maquina: f.maquina, porQue: `a sessão abriu na máquina ${f.maquina}` })],
   cancelou: [['aguardando'], () => ({ estado: 'cancelada', motivo: null, porQue: 'cancelada por você' })],
+  // O review decidido pela Mesa: publicar segue a confirmar; descartar o rascunho encerra a Ação.
+  decidiu: [['executando'], (a, f) => (f.decisao === 'descartar'
+    ? { estado: 'cancelada', motivo: null, porQue: 'você descartou o rascunho do review' }
+    : { estado: 'confirmando', motivo: null, porQue: `você decidiu: ${f.decisao}; esperando o Dev-flow` })],
+  semRascunho: [['executando'], () => {
+    const motivo = 'a sessão acabou sem rascunho do review';
+    return { estado: 'divergencia', motivo, porQue: motivo };
+  }],
   maquinaSumiu: [['aguardando'], () => ({ estado: 'divergencia', motivo: 'a máquina da Ação sumiu', porQue: 'a máquina da Ação sumiu há 15 min' })],
   sessaoFim: [['executando'], () => ({ estado: 'confirmando', motivo: null, porQue: 'a sessão terminou o passo' })],
   saiu: [['executando'], (a, f) => (f.codigo === 0
