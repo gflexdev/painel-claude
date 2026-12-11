@@ -992,7 +992,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       lista.append(train);
     }
     // Com a Train viva, o cartão da ação dela vira a cabeça da Esteira; as outras ações da Mesa ficam como antes.
-    const daTrain = g.esteira ? g.mesa.find((m) => /^Train/.test(m.titulo)) ?? null : null;
+    const daTrain = g.esteira ? g.daEsteira ?? g.mesa.find((m) => /^Train/.test(m.titulo)) ?? null : null;
     const deFora = g.esteira && g.train && !daTrain ? { titulo: g.train.titulo, onde: g.train.sub, botoes: g.train.botoes } : null;
     if (g.esteira) lista.append(esteiraNo(raia, g.esteira, daTrain ?? deFora));
     else if (doPlano?.pedindo && !doPlano.plano) lista.append(el('p', 'mesa-nota', 'lendo a ordem da Train no Dev-flow (leva cerca de 1 min)…'));
