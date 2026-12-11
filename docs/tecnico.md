@@ -383,12 +383,16 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   evento: não é transição). A Divergência dá sempre um Aviso `{ status: 'acao', name, raia, acaoId }`, que abre
   `#/mesa/<raia>/acao/<id>`; a validada não avisa.
 - **Sincronia da Raia** (#121, spec 3.4): o estado de cada raia no `GET /api/mesa` leva `sincronia { lidaEm, lendo,
-  motivo, fora }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca); `fora` é a
-  última chamada ao Dev-flow da raia (Fila, passos, `events`, `whoami`) ter saído com 3, e vale para a medição, a
-  conferência e o pedido. A tela conta a idade: até 25 min "sincronizado há X", depois ou com `motivo` "desatualizada ·
-  motivo". O ▶ com o Dev-flow fora grava a Ação e a deixa aguardando ("o Dev-flow não respondeu: a Ação abre quando
-  ele voltar"); a cada minuto ela lê os passos e, com o Dev-flow de volta, abre ou vira Divergência pelo bloqueio (um
-  review ou uma Train aberta por fora enquanto ele estava fora). O descarte do registro segue com 409. No jp falso,
+  motivo }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca). Com a última
+  chamada ao Dev-flow da raia saindo com 3 (Fila, passos, `events`, `whoami`, seja da medição, da conferência ou do
+  pedido), o `motivo` é "o Dev-flow não respondeu"; senão, o texto do erro da Fila. A tela conta a idade: até 25 min
+  "sincronizado há X", depois ou com `motivo` "desatualizada · motivo". O ▶ com o Dev-flow fora grava a Ação e a
+  deixa aguardando ("o Dev-flow não respondeu: a Ação abre quando ele voltar", o fato `devflowFora` de
+  `src/acoes.js`); o script que sai com 3 volta a esse aguardando, e a que esperava máquina livre também passa a esperar
+  o Dev-flow. A cada minuto as aguardando leem os passos da raia; com o Dev-flow de volta, a que esperava por ele abre
+  ou vira Divergência pelo impedimento (um review ou uma Train aberta por fora, ou o rascunho do review, que
+  apareceram enquanto ele estava fora). O descarte do registro segue com 409. Com a leitura guardada, a Fila fora não
+  troca mais o mapa pela linha "Dev-flow fora do ar": a Sincronia diz desatualizada. No jp falso,
   `JP_FALSO_FORA=<arquivo>` liga o Dev-flow fora só enquanto o arquivo existir.
 - **Rotas da Ação**: `GET /api/mesa/acao/<id>` (o esperado, o que o Dev-flow mostra, quem, como, o contexto, o
   histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com

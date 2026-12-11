@@ -394,14 +394,15 @@ export function estadoDaRaia(raia, logins, maquinas, agora) {
     const boa = leitura ? ` Ficam os números da última leitura boa (${leitura.versao}, ${idade}).` : '';
     return estado('formato', 'FORMATO NOVO DO PLUGIN', `O jp ${erro.versao} mudou a Fila e a Mesa não entendeu a resposta.${boa}`, medir('↻ medir de novo'));
   }
-  if (erro?.tipo === 'fora') {
-    return estado('fora', 'DEV-FLOW FORA DO AR', idade ? `Dados de ${idade}: o Dev-flow não respondeu.` : 'O Dev-flow não respondeu.', medir('↻ tentar de novo'));
+  // Com a leitura guardada, o Dev-flow fora deixa o mapa: a Sincronia diz desatualizada (spec 3.4, Web-Mesa-Acoes).
+  if (erro?.tipo === 'fora' && !leitura) {
+    return estado('fora', 'DEV-FLOW FORA DO AR', 'O Dev-flow não respondeu.', medir('↻ tentar de novo'));
   }
   if (erro?.tipo === 'login') {
     const onde = noNa(maquinas, erro.maquina ?? 'mac');
     return estado('login', `LOGIN VENCIDO ${onde.toUpperCase()}`, `O Dev-flow pediu login ${onde}.${ficam}`);
   }
-  if (erro) return estado('falha', 'A MEDIÇÃO FALHOU', `A medição falhou: ${erro.texto}.${ficam}`, medir('↻ medir de novo'));
+  if (erro && erro.tipo !== 'fora') return estado('falha', 'A MEDIÇÃO FALHOU', `A medição falhou: ${erro.texto}.${ficam}`, medir('↻ medir de novo'));
   const vencido = Object.entries(logins ?? {}).find(([, l]) => l?.estado === 'vencido')?.[0];
   if (vencido) {
     const onde = noNa(maquinas, vencido);
@@ -882,18 +883,12 @@ export function achadosDoDevflow(pr, { achados, falhas }) {
 
 /**
  * O cartão de uma raia no celular (Cel-Mesa): a nota ao lado do nome e as quatro caixas pequenas, cada uma com o
- * número e o que sobra (as em Espera). A nota: o caso do estado, a Raia desatualizada, sua vez, a Train rodando ou,
- * sem nada disso, a Sincronia (Cel-Mesa-Acoes).
+ * número e o que sobra (as em Espera). A nota é o caso do estado ou, sem ele, a Sincronia (Cel-Mesa-Acoes): a sua
+ * vez fica na cor da caixa e na pílula do topo.
  */
 export function raiaNoCelular(raia, caixas, estado, agora) {
-  const vez = caixas.flatMap((c) => c.selos).find((s) => s.tipo === 'vez');
-  const train = (raia.passos ?? []).some((p) => p.passo === 'train');
   const sync = sincroniaDaRaia(raia, agora);
-  const nota = estado ? { t: estado.caso, tipo: estado.tipo }
-    : sync.tipo === 'velha' ? { t: sync.curto, tipo: 'sync-velha', dica: sync.t }
-      : vez ? { t: vez.t, tipo: 'vez' }
-        : train ? { t: 'Train rodando', tipo: 'run' }
-          : { t: sync.curto, tipo: `sync-${sync.tipo}`, dica: sync.t };
+  const nota = estado ? { t: estado.caso, tipo: estado.tipo } : { t: sync.curto, tipo: `sync-${sync.tipo}`, dica: sync.t };
   return {
     nota,
     caixas: caixas.map((c) => ({

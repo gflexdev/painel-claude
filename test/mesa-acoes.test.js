@@ -258,6 +258,42 @@ test('Dev-flow fora (crit. 6): a Ação nova fica aguardando com o motivo e só 
   assert.deepEqual([a2.estado, a2.motivo], ['divergencia', 'em review por @batista na vps-dev']);
 });
 
+test('Dev-flow fora: o descarte do rascunho espera; o script que sai com 3 volta a aguardando; a que esperava máquina também espera', async () => {
+  const app = montar({ rascunhos: [{ pr: 1015, maquina: 'mac' }] });
+  app.medicao.fora = true;
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'descartar_rascunho', prs: [1016] });
+  assert.deepEqual(r.acoes.map((a) => [a.estado, a.motivo]), [['aguardando', 'o Dev-flow não respondeu: a Ação abre quando ele voltar']]);
+  assert.deepEqual(app.rodadas, [], 'o script não rodou');
+  // Os passos voltam, mas o script ainda sai com 3: nada de Divergência, ela espera de novo.
+  app.medicao.fora = false;
+  app.medicao.falhaDe = { descartar_rascunho: Object.assign(new Error('fora'), { tipo: 'fora' }) };
+  await app.acoes.tentarEspera();
+  const a = app.banco.lerAcao(r.acoes[0].id);
+  assert.deepEqual([a.estado, a.motivo, app.divergencias.length], ['aguardando', 'o Dev-flow não respondeu: a Ação abre quando ele voltar', 0]);
+  app.medicao.falhaDe = null;
+  await app.acoes.tentarEspera();
+  assert.equal(app.banco.lerAcao(a.id).estado, 'confirmando');
+  // A que esperava máquina livre não abre com o Dev-flow fora: passa a esperar por ele.
+  const cheia = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1018, 1020, 1022, 1024, 1026, 1028, 1030, 1032, 1034] });
+  const esperando = cheia.acoes.find((x) => x.estado === 'aguardando');
+  assert.equal(esperando.motivo, 'aguardando máquina livre');
+  for (const s of Object.values(app.store.sessoes)) s.status = 'ended';
+  app.medicao.fora = true;
+  await app.acoes.tentarEspera();
+  assert.deepEqual([app.banco.lerAcao(esperando.id).estado, app.banco.lerAcao(esperando.id).motivo], ['aguardando', 'o Dev-flow não respondeu: a Ação abre quando ele voltar']);
+});
+
+test('Dev-flow fora: na volta, o review que ganhou rascunho enquanto isso não abre (o rascunho confirmaria sem a Ação)', async () => {
+  const app = montar();
+  app.medicao.fora = true;
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.medicao.fora = false;
+  app.estado.rascunhos = [{ pr: 1015, maquina: 'mac' }];
+  await app.acoes.tentarEspera();
+  const a = app.banco.lerAcao(r.acoes[0].id);
+  assert.deepEqual([a.estado, a.motivo, app.abertas.length], ['divergencia', 'o review já tem rascunho; publique ou descarte antes', 0]);
+});
+
 test('login vencido (crit. 18): as ações só vão ao Mac; o login abre uma Livre na vps-dev', async () => {
   const app = montar({ logins: { mac: { estado: 'ok', login: 'eu' }, 'vps-dev': { estado: 'vencido' } } });
   const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018, 1020, 1022, 1024, 1026, 1028, 1030] });

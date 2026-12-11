@@ -2,7 +2,7 @@
 // A máquina de estado da Ação (spec da Mesa com Ações, 3.1 e 3.2): pura, um teste por linha da tabela.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ATIVOS, CATALOGO, ESTADOS, PRAZO_MS, aplicar, efeitoDe, relogio } from '../src/acoes.js';
+import { ATIVOS, CATALOGO, ESPERA_FORA, ESTADOS, PRAZO_MS, aplicar, efeitoDe, relogio } from '../src/acoes.js';
 
 const AGORA = 50_000;
 const acao = (estado, o = {}) => ({ id: 'a1', tipo: 'review', estado, motivo: null, changes: [{ change: 1185, pr: 1184 }], ...o });
@@ -24,6 +24,15 @@ test('registrada sem máquina livre (ou com o Dev-flow fora) vai a aguardando co
   const r = aplicar(acao('registrada'), { tipo: 'espera', motivo: 'sem máquina livre' }, AGORA);
   assert.deepEqual(r.campos, { estado: 'aguardando', motivo: 'sem máquina livre' });
   assert.deepEqual(r.evento, { em: AGORA, de: 'registrada', para: 'aguardando', porQue: 'sem máquina livre' });
+});
+
+test('devflowFora: registrada, aguardando ou o script executando voltam a aguardando até o Dev-flow responder (crit. 6)', () => {
+  for (const de of ['registrada', 'aguardando', 'executando']) {
+    const r = aplicar(acao(de, { motivo: de === 'aguardando' ? 'aguardando máquina livre' : null }), { tipo: 'devflowFora' }, AGORA);
+    assert.deepEqual([r.campos.estado, r.campos.motivo, r.evento.porQue], ['aguardando', ESPERA_FORA, 'o Dev-flow não respondeu (saída 3)']);
+  }
+  assert.equal(aplicar(acao('aguardando', { motivo: ESPERA_FORA }), { tipo: 'devflowFora' }, AGORA), null, 'repetir não muda nada');
+  assert.equal(aplicar(acao('confirmando'), { tipo: 'devflowFora' }, AGORA), null, 'confirmando: só o relógio para');
 });
 
 test('registrada e aguardando vão a executando quando a sessão abre, com a máquina', () => {

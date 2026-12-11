@@ -435,6 +435,7 @@ body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
   background: linear-gradient(165deg, rgb(var(--cb-vidro-rgb) / .07), rgb(var(--cb-vidro-rgb) / .015)); border: 1px solid rgb(var(--cb-vidro-rgb) / .12);
 }
 .mesa-cartao[data-vez] { border-color: rgb(var(--cb-esperando-rgb) / .3); }
+.mesa-cartao[data-desatualizada] { border-color: rgb(var(--cb-rodando-rgb) / .35); }
 .mesa-cartao-topo { display: flex; align-items: center; gap: var(--cb-esp-2); min-width: 0; }
 .mesa-cartao-topo .mesa-raia-cor { width: 10px; height: 10px; border-radius: 3px; }
 .mesa-cartao-topo h2 { flex: 1; min-width: 0; font-size: var(--cb-letra-g); font-weight: 600; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }

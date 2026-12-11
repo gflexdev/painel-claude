@@ -6,7 +6,7 @@
 // Ações (spec da Mesa com Ações, 3.6): gravadas como registradas antes de abrir, com sessão sem Demanda ou com o script
 // pela medição, e confirmadas pela conferência (src/acoes-conferencia.js). Só o pipeline segue pela mesa_acao (#126).
 import { randomUUID } from 'node:crypto';
-import { CATALOGO, aplicar, efeitoDe, esperadoDe } from './acoes.js';
+import { CATALOGO, ESPERA_FORA, aplicar, efeitoDe, esperadoDe } from './acoes.js';
 import { MODOS } from './modos.js';
 import { AVISO, avisoOf } from './vigia.js';
 import { raiaPeloId } from './mesa-raias.js';
@@ -29,8 +29,7 @@ const MINUTO = 60_000;
 const MAX_RESUMO = 2000;
 const VENCIDO = 'o login do Dev-flow venceu';
 const FORA = 'o Dev-flow não respondeu; os ▶ voltam quando ele responder';
-/** A Ação pedida com o Dev-flow fora fica aguardando com este motivo (spec 3.4, crit. 6) e só abre quando ele volta. */
-export const ESPERA_FORA = 'o Dev-flow não respondeu: a Ação abre quando ele voltar';
+
 
 const falha = (status, texto) => Object.assign(new Error(texto), { status });
 const emEspera = (l) => Boolean(l.espera?.em_espera);
@@ -218,7 +217,8 @@ export function createMesaAcoes(deps) {
     try {
       return await medicao.passosAgora(raia.id);
     } catch (error) {
-      throw falha(409, error.tipo === 'fora' ? FORA : `as Sessões de passo não vieram: ${error.message}`);
+      if (error.tipo === 'fora') throw Object.assign(falha(409, FORA), { tipo: 'fora' });
+      throw falha(409, `as Sessões de passo não vieram: ${error.message}`);
     }
   }
 
@@ -403,6 +403,16 @@ export function createMesaAcoes(deps) {
     return `a mesma Ação sobre o #${repetida.change} já foi pedida hoje: repetir pede uma nota`;
   };
 
+  /**
+   * Por que a Ação nova não pode abrir agora, ou null: o bloqueio dos passos e das Trains da Mesa e, no review, o
+   * rascunho que já existe (ele confirmaria a Ação sem ela ter feito nada). No pedido e na volta do Dev-flow.
+   */
+  function impedimento(raia, nova, passos) {
+    const motivo = bloqueio({ ...nova, chave: chaveDaAcao(nova) }, { passos, ativas: esteirasDa(raia), maquinas: maquinas() });
+    if (motivo) return motivo;
+    return nova.acao === 'review' && medicao.estado(raia.id).rascunhos.some((r) => r.pr === nova.pr) ? 'o review já tem rascunho; publique ou descarte antes' : null;
+  }
+
   /** Grava a Ação como registrada, antes de qualquer efeito; devolve o id. */
   function gravar(raia, { acao, caixa, change, pr, changes = [{ change, pr }], titulo, comando, maquina, contexto, quem, refeitaDe = null, nota = null }) {
     const id = randomUUID();
@@ -445,6 +455,10 @@ export function createMesaAcoes(deps) {
     try {
       await medicao.rodar(raia.id, a.maquina, chamada, extra);
     } catch (error) {
+      if (error.tipo === 'fora') {
+        aplicarNaAcao(a.id, { tipo: 'devflowFora' });
+        return;
+      }
       aplicarNaAcao(a.id, error.tipo === 'recusa' ? { tipo: 'saiu', codigo: 1, texto: error.message }
         : { tipo: 'falhou', texto: error.message, porQue: `o script falhou: ${error.message}` });
       onError(`a Ação ${a.tipo} da Mesa não rodou`, error);
@@ -524,9 +538,7 @@ export function createMesaAcoes(deps) {
       if (refeita) igual = null;
       if (igual && novas.length === 1) throw Object.assign(falha(409, 'esta Ação já está em curso'), { acao: vista(igual) });
       // Sem os passos (o Dev-flow fora), o bloqueio deles se confere quando ele voltar (aguardandoAgora).
-      let motivo = igual ? 'já pedida pela Mesa' : bloqueio({ ...nova, chave: chaveDaAcao(nova) }, { passos: passos ?? [], ativas: esteirasDa(raia), maquinas: maquinas() });
-      // O review valida quando o rascunho aparece: um rascunho de antes confirmaria a Ação sem ela ter feito nada.
-      if (!motivo && nova.acao === 'review' && medicao.estado(raia.id).rascunhos.some((r) => r.pr === nova.pr)) motivo = 'o review já tem rascunho; publique ou descarte antes';
+      const motivo = igual ? 'já pedida pela Mesa' : impedimento(raia, nova, passos ?? []);
       if (motivo) {
         if (novas.length === 1) throw falha(409, motivo);
         recusadas.push({ pr: nova.change, motivo });
@@ -548,7 +560,7 @@ export function createMesaAcoes(deps) {
     }
     for (const id of criadas) {
       if (passos) await executar(banco.lerAcao(id), raia);
-      else aplicarNaAcao(id, { tipo: 'espera', motivo: ESPERA_FORA });
+      else aplicarNaAcao(id, { tipo: 'devflowFora' });
     }
     const fim = criadas.map((id) => banco.lerAcao(id));
     const falhas = fim.filter((a) => a.estado === 'divergencia').map((a) => ({ pr: a.changes[0]?.change ?? null, erro: a.motivo }));
@@ -571,14 +583,17 @@ export function createMesaAcoes(deps) {
     for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'aguardando' || x.estado === 'registrada')) {
       const raia = raiaDa(a);
       if (!raia) continue;
-      // A pedida com o Dev-flow fora: só abre quando ele responde, e com o bloqueio dos passos que ficou para agora.
-      if (a.motivo === ESPERA_FORA) {
-        if (!passosDe.has(raia.id)) passosDe.set(raia.id, await medicao.passosAgora(raia.id).catch(() => null));
-        const passos = passosDe.get(raia.id);
-        if (!passos) continue;
+      // Com o Dev-flow fora, nenhuma abre: espera (spec 3.4). A que esperava por ele confere na volta o impedimento
+      // que ficou para agora. Outra falha da leitura segue como antes: abre.
+      if (!passosDe.has(raia.id)) passosDe.set(raia.id, await medicao.passosAgora(raia.id).catch((e) => (e.tipo === 'fora' ? 'fora' : null)));
+      const passos = passosDe.get(raia.id);
+      if (passos === 'fora') {
+        aplicarNaAcao(a.id, { tipo: 'devflowFora' });
+        continue;
+      }
+      if (passos && a.motivo === ESPERA_FORA) {
         const [{ change, pr } = {}] = a.changes;
-        const linha = { id: a.id, acao: a.tipo, caixa: a.caixa, change, pr, chave: chaveDaAcao({ acao: a.tipo, caixa: a.caixa, pr }) };
-        const motivo = bloqueio(linha, { passos, ativas: esteirasDa(raia), maquinas: maquinas() });
+        const motivo = impedimento(raia, { id: a.id, acao: a.tipo, caixa: a.caixa, change, pr }, passos);
         if (motivo) {
           aplicarNaAcao(a.id, { tipo: 'falhou', texto: motivo, porQue: `o Dev-flow voltou e ela não abriu: ${motivo}` });
           continue;
@@ -599,17 +614,19 @@ export function createMesaAcoes(deps) {
     async pedir(corpo) {
       const raia = raiaPeloId(raias(), corpo.raia);
       if (!raia) throw falha(400, 'a raia não está na Mesa');
+      // O Dev-flow fora não recusa o ▶: as Ações dele ficam aguardando até ele voltar (spec 3.4, crit. 6). Só o
+      // descarte do registro, que precisa achar o passo, segue com o 409.
+      const passosOuFora = () => passosAgora(raia).catch((e) => {
+        if (e.tipo === 'fora') return null;
+        throw e;
+      });
       if (corpo.acao?.startsWith('descartar_')) {
-        const passos = await passosAgora(raia);
+        const passos = corpo.acao === 'descartar_registro' ? await passosAgora(raia) : await passosOuFora();
         return emFila(() => pedirAcoes(raia, descartesDoPedido(raia, corpo, passos), passos, corpo));
       }
       const novas = acoesDoPedido(raia, corpo, medicao.estado(raia.id).leitura);
       if (CATALOGO[corpo.acao]) {
-        // O Dev-flow fora não recusa o ▶: as Ações dele ficam aguardando até ele voltar (spec 3.4, crit. 6).
-        const passos = corpo.acao === 'login' ? [] : await passosAgora(raia).catch((e) => {
-          if (e.message === FORA) return null;
-          throw e;
-        });
+        const passos = corpo.acao === 'login' ? [] : await passosOuFora();
         return emFila(() => pedirAcoes(raia, novas, passos, corpo));
       }
       const passos = await passosAgora(raia);

@@ -117,7 +117,6 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, situac
       else onError(`a conferência das Ações de ${raia.id} não leu as Sessões de passo`, error);
       return;
     }
-    ajustarRelogios(acoes, false);
     const rascunhosDe = new Map();
     const eventosDe = new Map();
     let eventosFora = false;
@@ -172,11 +171,10 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, situac
         atual = banco.lerAcao(atual.id);
       }
     }
-    // O events fora também é o Dev-flow fora: o relógio para e nada vence nesta leitura.
-    if (eventosFora) {
-      ajustarRelogios(acoes, true);
-      return;
-    }
+    // O events fora também é o Dev-flow fora: o relógio para e nada vence nesta leitura. O relógio só se ajusta aqui,
+    // no fim, para não andar uns segundos a cada leitura em que os passos respondem e o events não.
+    ajustarRelogios(acoes, eventosFora);
+    if (eventosFora) return;
     // Com o Dev-flow respondendo, a que segue confirmando depois da leitura e passou do prazo vira Divergência.
     for (const a of acoes) {
       if (banco.lerAcao(a.id)?.estado === 'confirmando') aplicarNaAcao(a.id, { tipo: 'prazo' });

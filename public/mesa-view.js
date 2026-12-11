@@ -121,7 +121,6 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   divergencias.hidden = true;
   // "sincronizar tudo" (spec 3.4): no lugar do "medido há…", que agora é a Sincronia de cada raia.
   const medir = botao('', 'leve mesa-medir', () => pedirMedicao({}));
-  medir.setAttribute('aria-label', 'Sincronizar todas as raias');
   medir.append('sincronizar tudo', icone(TRACOS.medir, 15));
   const maisCaixa = el('div', 'mesa-mais-caixa');
   const maisBotao = botao('', 'mesa-mais', () => alternarMais());
@@ -417,25 +416,31 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       divergencias.setAttribute('aria-label', div.rotulo);
       divergencias.replaceChildren(icone(TRACOS.alerta, 15), el('b', '', String(div.n)));
     }
-    pintarMedir();
+    pintarSincronia();
     medir.disabled = !pode();
     maisCaixa.hidden = !pode();
   }
 
   /** A cada segundo: o texto da Sincronia de cada raia (a idade da leitura anda) e o resumo do celular. */
-  function pintarMedir() {
+  function pintarSincronia() {
     resumoCelular.textContent = resumoNoCelular(raias());
     for (const no of corpo.querySelectorAll('[data-sync]')) {
       const raia = raias().find((r) => r.id === no.dataset.sync);
-      if (!raia) continue;
-      const s = sincroniaDaRaia(raia, agora());
-      if (!no.matches('.mesa-cartao-nota')) {
-        Object.assign(no, { textContent: s.t }).dataset.estado = s.tipo;
-        continue;
-      }
-      Object.assign(no, { textContent: s.curto, title: s.t }).dataset.tipo = `sync-${s.tipo}`;
-      no.setAttribute('aria-label', s.t);
+      if (raia) pintarSyncNo(no, sincroniaDaRaia(raia, agora()));
     }
+  }
+
+  /** O selo da Sincronia na coluna do nome (o texto inteiro) ou a nota do cartão do celular (o curto, e a borda). */
+  function pintarSyncNo(no, s) {
+    if (no.matches('.mesa-raia-selo')) {
+      no.textContent = s.t;
+      no.dataset.estado = s.tipo;
+      return;
+    }
+    no.textContent = s.curto;
+    no.title = s.t;
+    no.dataset.tipo = `sync-${s.tipo}`;
+    no.closest('.mesa-cartao')?.toggleAttribute('data-desatualizada', s.tipo === 'velha');
   }
 
   async function alternarMais() {
@@ -778,15 +783,16 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     secao.dataset.raia = raia.id;
     secao.setAttribute('aria-label', raia.nome);
     secao.style.setProperty('--raia-cor', `var(--cb-projeto-${raia.cor ?? 1})`);
-    if (cartao.nota?.tipo === 'vez') secao.dataset.vez = '';
+    if (cartao.caixas.some((c) => c.tipo === 'wait')) secao.dataset.vez = '';
+    if (cartao.nota?.tipo === 'sync-velha') secao.dataset.desatualizada = '';
     const topo = el('div', 'mesa-cartao-topo');
     topo.append(el('span', 'mesa-raia-cor'), el('h2', '', raia.nome));
     if (cartao.nota) {
       const nota = el('span', 'mesa-cartao-nota', cartao.nota.t);
       nota.dataset.tipo = cartao.nota.tipo;
-      if (cartao.nota.dica) Object.assign(nota, { title: cartao.nota.dica }).setAttribute('aria-label', cartao.nota.dica);
-      // A Sincronia ok ou lendo anda a cada segundo; a desatualizada fica (o motivo não muda sem a página reler).
-      if (cartao.nota.tipo === 'sync-ok' || cartao.nota.tipo === 'sync-lendo') nota.dataset.sync = raia.id;
+      if (cartao.nota.dica) nota.title = cartao.nota.dica;
+      // A Sincronia anda a cada segundo (pintarSincronia); a desatualizada pinta também a borda do cartão.
+      if (cartao.nota.tipo.startsWith('sync-')) nota.dataset.sync = raia.id;
       topo.append(nota);
     }
     const grade = el('div', 'mesa-cartao-caixas');
@@ -1472,7 +1478,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     /** A cada segundo, com a Mesa aberta: a Sincronia de cada raia e os segundos de uma medição em curso. */
     atualizarTempos() {
       if (!dados) return;
-      pintarMedir();
+      pintarSincronia();
       // shortcut: redesenha o corpo inteiro enquanto alguma raia mede (perde o foco de dentro dele); se incomodar, só os textos.
       if (raias().some((r) => r.medindo) && !arrastada) {
         pintarCorpo();

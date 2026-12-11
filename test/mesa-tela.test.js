@@ -30,7 +30,7 @@ const raia = (o = {}) => ({
   erro: null,
   medindo: null,
   naFila: false,
-  sincronia: { lidaEm: AGORA - 8 * MIN, lendo: false, motivo: null, fora: false },
+  sincronia: { lidaEm: AGORA - 8 * MIN, lendo: false, motivo: null },
   semClone: [],
   passos: [{ id: 'p1', passo: 'review', pr: 1175, ambiente: null, login: 'batista', maquina: 'vps-dev', desde: new Date(AGORA - 12 * MIN).toISOString(), rascunhoPronto: false }],
   rascunhos: [{ pr: 1163, veredito: 'aprovado', achados: 1, em: '2026-12-10T10:00:00Z', maquina: 'mac' }, { pr: 525, veredito: 'review', achados: 1, em: '2026-10-13T19:08:23Z', maquina: 'mac' }],
@@ -114,9 +114,9 @@ test('estado da raia: a ordem dos casos e o texto de cada um', () => {
     tipo: 'formato', caso: 'FORMATO NOVO DO PLUGIN', botao: { t: '↻ medir de novo', acao: 'medir' },
     texto: 'O jp 0.50.0 mudou a Fila e a Mesa não entendeu a resposta. Ficam os números da última leitura boa (0.49.2, há 8 min).',
   });
-  assert.deepEqual(caso({ erro: { tipo: 'fora', texto: 'x', em: AGORA } }), {
-    tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', botao: { t: '↻ tentar de novo', acao: 'medir' },
-    texto: 'Dados de há 8 min: o Dev-flow não respondeu.',
+  assert.equal(caso({ erro: { tipo: 'fora', texto: 'x', em: AGORA } }), null, 'com leitura, o mapa fica: a Sincronia diz desatualizada (spec 3.4)');
+  assert.deepEqual(caso({ leitura: null, erro: { tipo: 'fora', texto: 'x', em: AGORA } }), {
+    tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', botao: { t: '↻ tentar de novo', acao: 'medir' }, texto: 'O Dev-flow não respondeu.',
   });
   assert.equal(caso({ erro: { tipo: 'login', texto: 'x', em: AGORA } }).texto, 'O Dev-flow pediu login no Mac. Ficam os números de há 8 min.');
   assert.equal(caso({ erro: { tipo: 'recusa', texto: 'sem acesso', em: AGORA } }).texto, 'A medição falhou: sem acesso. Ficam os números de há 8 min.');
@@ -299,23 +299,21 @@ test('busca: o tom da situação de cada resultado (sua vez, em review fora, em 
   assert.equal(tom('1016'), null);
 });
 
-test('raiaNoCelular: o cartão da raia empilhada, com a nota (o caso do estado, desatualizada, sua vez, Train rodando ou a Sincronia) e as quatro caixas', () => {
+test('raiaNoCelular: o cartão da raia empilhada, com a nota (o caso do estado ou a Sincronia) e as quatro caixas', () => {
   const cartao = raiaNoCelular(raia(), caixasDaRaia(raia(), MAQUINAS, AGORA), null, AGORA);
-  assert.deepEqual(cartao.nota, { t: '1 sua vez', tipo: 'vez' });
+  assert.deepEqual(cartao.nota, { t: 'sincronizado há 8\u00a0min', tipo: 'sync-ok', dica: 'sincronizado há 8\u00a0min' }, 'a Sincronia em todo cartão (Cel-Mesa-Acoes)');
   assert.deepEqual(cartao.caixas.map((c) => [c.nome, c.n, c.tipo, c.extra]), [
     ['Revisar', 3, 'wait', ''], ['Staging', 1, 'livre', '‖1'], ['Validação', 1, 'autor', ''], ['Production', 0, 'vazia', ''],
   ]);
   assert.equal(cartao.caixas[0].href, '#/mesa/BETA/revisar');
   assert.equal(cartao.caixas[0].rotulo, 'Revisar: 3');
-  const comTrain = raia({ rascunhos: [], passos: [{ id: 't', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', maquina: 'mac', desde: null }] });
-  assert.deepEqual(raiaNoCelular(comTrain, caixasDaRaia(comTrain, MAQUINAS, AGORA), null, AGORA).nota, { t: 'Train rodando', tipo: 'run' });
   const calma = raia({ rascunhos: [], passos: [] });
   assert.deepEqual(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), null, AGORA).nota, { t: 'sincronizado há 8\u00a0min', tipo: 'sync-ok', dica: 'sincronizado há 8\u00a0min' });
   const estado = { tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', texto: 'x', botao: null };
   assert.deepEqual(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), estado, AGORA).nota, { t: 'DEV-FLOW FORA DO AR', tipo: 'fora' });
-  const fora = raia({ sincronia: { lidaEm: AGORA - MIN, lendo: false, motivo: 'o Dev-flow não respondeu', fora: true } });
+  const fora = raia({ sincronia: { lidaEm: AGORA - MIN, lendo: false, motivo: 'o Dev-flow não respondeu' } });
   assert.deepEqual(raiaNoCelular(fora, caixasDaRaia(fora, MAQUINAS, AGORA), null, AGORA).nota,
-    { t: 'desatualizada', tipo: 'sync-velha', dica: 'desatualizada · o Dev-flow não respondeu' }, 'desatualizada vem antes de sua vez');
+    { t: 'desatualizada', tipo: 'sync-velha', dica: 'desatualizada · o Dev-flow não respondeu' });
   const semLeitura = raia({ leitura: null });
   assert.equal(raiaNoCelular(semLeitura, caixasDaRaia(semLeitura, MAQUINAS, AGORA), null, AGORA).caixas[0].rotulo, 'Revisar: sem leitura');
 });

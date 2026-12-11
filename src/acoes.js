@@ -92,12 +92,20 @@ function faltam(acao, confirmadas) {
   return com.length ? `${lista(sem)} sem confirmação; ${lista(com)} ${com.length > 1 ? 'confirmadas' : 'confirmada'}` : `${lista(sem)} sem confirmação`;
 }
 
+/**
+ * O motivo da Ação que espera o Dev-flow voltar (spec 3.4, crit. 6): o pedido e a volta a reconhecem por ele, então
+ * mudar o texto faz as já gravadas abrirem sem conferir os passos.
+ */
+export const ESPERA_FORA = 'o Dev-flow não respondeu: a Ação abre quando ele voltar';
+
 /** [estados de origem, fato] → (acao, fato) → { estado, motivo?, ..., porQue } | null. */
 const REGRAS = {
   espera: [['registrada', 'aguardando'], (a, f) => ({ estado: 'aguardando', motivo: f.motivo, porQue: f.motivo })],
   abriu: [['registrada', 'aguardando'], (a, f) => ({ estado: 'executando', motivo: null, maquina: f.maquina, porQue: `a sessão abriu na máquina ${f.maquina}` })],
   comecou: [['registrada', 'aguardando'], (a, f) => ({ estado: 'executando', motivo: null, maquina: f.maquina, porQue: f.porQue ?? `o script começou na máquina ${f.maquina}` })],
   cancelou: [['aguardando'], () => ({ estado: 'cancelada', motivo: null, porQue: 'cancelada por você' })],
+  // O Dev-flow fora (saída 3) não é Divergência: antes de abrir, ou com o script recusado por ele, a Ação espera.
+  devflowFora: [['registrada', 'aguardando', 'executando'], () => ({ estado: 'aguardando', motivo: ESPERA_FORA, porQue: 'o Dev-flow não respondeu (saída 3)' })],
   // O review decidido pela Mesa: o rascunho pronto é o Efeito dele, e a publicação segue como a Ação publicar_review;
   // descartar o rascunho encerra o review (o descarte é a Ação descartar_rascunho).
   decidiu: [['executando'], (a, f) => (f.decisao === 'descartar'

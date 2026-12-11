@@ -25,7 +25,7 @@ const AVISAM = ['revisar', 'publicarHml', 'publicarProd'];
  */
 const TEMPO_DA_TRAIN = 60_000;
 /** O motivo da Raia desatualizada com o Dev-flow fora (o cliente saiu com 3). */
-export const FORA = 'o Dev-flow não respondeu';
+const MOTIVO_FORA = 'o Dev-flow não respondeu';
 const VELHO_DEMAIS = 10 * MIN;
 
 const chaveDa = (l) => l.prod ?? l.hml;
@@ -241,7 +241,10 @@ export function createMedicao(deps) {
   async function rodar(id, maquinaId, chamada, extra = {}) {
     const { raia, m, onde } = await ondeRodar(id, maquinaId);
     try {
-      return await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada] });
+      const saida = await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada] });
+      // O events e o whoami falam com o Dev-flow: a resposta deles também diz que ele voltou.
+      if (chamada === 'eventos' || chamada === 'login') marcarFora(estadoDe(raia.id), false);
+      return saida;
     } catch (error) {
       const { tipo, texto } = erroDoPlugin(error);
       if (tipo === 'fora') marcarFora(estadoDe(raia.id), true);
@@ -466,10 +469,10 @@ export function createMedicao(deps) {
       // A Sincronia da Raia (spec 3.4): "sincronizando…" só na leitura da Fila (o tique dos passos não pisca), e o
       // motivo da última falha; a idade da leitura, a página conta.
       const lendo = Boolean(medindo) || fila.some((f) => f.id === id && f.tipo === 'tudo');
-      const motivo = fora || erro?.tipo === 'fora' ? FORA : erro?.texto ?? null;
+      const motivo = fora || erro?.tipo === 'fora' ? MOTIVO_FORA : erro?.texto ?? null;
       return {
         leitura, erro, medindo, naFila, semClone, passos, rascunhos: Object.values(rascunhos).flat(), registros: Object.values(registros).flat(),
-        sincronia: { lidaEm: leitura?.em ?? null, lendo, motivo, fora },
+        sincronia: { lidaEm: leitura?.em ?? null, lendo, motivo },
       };
     },
     /**

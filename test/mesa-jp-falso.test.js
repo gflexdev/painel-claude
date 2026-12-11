@@ -123,12 +123,12 @@ test('o jp falso com JP_FALSO_FORA=1: a raia fica no estado "Dev-flow fora do ar
 
 test('a Sincronia da raia (spec 3.4): lida na Fila, sincronizando na medição, e o Dev-flow fora (JP_FALSO_FORA=<arquivo>) e de volta', async (t) => {
   const { medicao, medir, raias } = montar(t);
-  assert.deepEqual(medicao.estado('BETA').sincronia, { lidaEm: null, lendo: false, motivo: null, fora: false }, 'nunca lida');
+  assert.deepEqual(medicao.estado('BETA').sincronia, { lidaEm: null, lendo: false, motivo: null }, 'nunca lida');
   medicao.pedir('BETA');
   assert.equal(medicao.estado('BETA').sincronia.lendo, true, 'na fila para ler tudo');
   await medicao.ocioso();
   const lida = medicao.estado('BETA').sincronia;
-  assert.deepEqual({ ...lida, lidaEm: typeof lida.lidaEm }, { lidaEm: 'number', lendo: false, motivo: null, fora: false });
+  assert.deepEqual({ ...lida, lidaEm: typeof lida.lidaEm }, { lidaEm: 'number', lendo: false, motivo: null });
   medicao.pedir('BETA', 'passos');
   assert.equal(medicao.estado('BETA').sincronia.lendo, false, 'o tique dos passos não pisca "sincronizando…"');
   await medicao.ocioso();
@@ -139,15 +139,17 @@ test('a Sincronia da raia (spec 3.4): lida na Fila, sincronizando na medição, 
   await medicao.passosAgora('BETA');
   writeFileSync(fora, '');
   await assert.rejects(medicao.passosAgora('BETA'), (e) => e.tipo === 'fora');
-  assert.deepEqual(medicao.estado('BETA').sincronia, { lidaEm: lida.lidaEm, lendo: false, motivo: 'o Dev-flow não respondeu', fora: true }, 'a conferência das Ações também marca');
-  assert.equal(medicao.estado('FRONTEND').sincronia.fora, false, 'só a raia lida');
+  assert.deepEqual(medicao.estado('BETA').sincronia, { lidaEm: lida.lidaEm, lendo: false, motivo: 'o Dev-flow não respondeu' }, 'a conferência das Ações também marca');
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, null, 'só a raia lida');
   await assert.rejects(medicao.rodar('FRONTEND', 'mac', 'eventos', { pr: 1 }), (e) => e.tipo === 'fora');
-  assert.equal(medicao.estado('FRONTEND').sincronia.fora, true, 'o events fora também');
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, 'o Dev-flow não respondeu', 'o events fora também');
   await medir('FRONTEND');
   assert.equal(medicao.estado('FRONTEND').sincronia.motivo, 'o Dev-flow não respondeu', 'a Fila fora');
   rmSync(fora);
+  await medicao.rodar('FRONTEND', 'mac', 'eventos', { pr: 1 });
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, 'o Dev-flow não respondeu', 'o events de volta limpa o fora; a Fila que falhou segue');
   await medicao.passosAgora('BETA');
-  assert.deepEqual(medicao.estado('BETA').sincronia, { ...lida, fora: false }, 'de volta');
+  assert.deepEqual(medicao.estado('BETA').sincronia, lida, 'de volta');
   await medir('FRONTEND');
   assert.equal(medicao.estado('FRONTEND').sincronia.motivo, null);
 });
