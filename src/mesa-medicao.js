@@ -376,6 +376,11 @@ export function createMedicao(deps) {
       return { versao, suaVez: suaVez(raias().map((r) => ({ ...this.estado(r.id), id: r.id }))) };
     },
     /** O jp do Mac: { versao, serve }, null se não está lá, undefined se ainda não foi procurado. */
+    /** O caminho do jp do Mac (os prompts do ▶ conferir vêm do flow-actions.mjs dele); null sem o plugin. */
+    async caminhoDoJp() {
+      const mac = maquinas().find((m) => m.tipo === 'mac');
+      return (mac && (await localizar(mac))?.installPath) ?? null;
+    },
     plugin() {
       const visto = plugins.get('mac');
       if (!visto) return undefined;

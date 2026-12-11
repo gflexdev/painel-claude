@@ -1,10 +1,14 @@
 // Sobe um painel de teste da Mesa com o plugin jp falso (test/fixtures/jp-falso), para conferir a tela à mão.
-//   node scripts/mesa-teste.mjs [--porta 7790]
+//   node scripts/mesa-teste.mjs [--porta 7790] [--home-real]
 // Cria uma pasta temporária com home/, dados/ e os clones falsos (clones/<repositório>, com a topologia do Dev-flow),
 // sobe `node src/server.js` nela (nunca na 7777, a do painel instalado), liga o Ajuste Abrir sessões, cadastra os
 // quatro projetos da spec (3.5) com as chaves Na Mesa e Repositório vigiado, pede a medição e mostra o endereço.
 // Ctrl-C para o servidor e apaga a pasta. JP_FALSO_FORA=1 ou JP_FALSO_FORMATO=1 no ambiente passam ao jp falso.
-import { spawn } from 'node:child_process';
+// As sessões que a Mesa abre usam o claude do Mac com haiku (PAINEL_MESA_MODELO) e o HOME de teste, sem o jp: o comando
+// /jp:* não existe lá, e o fim do passo se simula escrevendo e apagando o registro falso, que o script mostra onde fica.
+// Sem login no HOME de teste, a sessão não abre ("outro login"): --home-real usa o HOME de verdade (o login do plano e o
+// jp instalado, que recusa o clone falso por não ser git). Os hooks globais mandam essas sessões também ao painel instalado.
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +26,7 @@ const PROJETOS = [
   ['HER · BETA', 'hering-jaguar-beta'], ['HER · FRONTEND', 'hering-jaguar-plus-frontend'],
 ];
 const BASE = `http://127.0.0.1:${PORTA}`;
+const HOME_REAL = process.argv.includes('--home-real');
 // Outro painel na porta responderia ao /health no lugar do nosso.
 if (await fetch(`${BASE}/health`).then(() => true, () => false)) {
   console.error(`a porta ${PORTA} já está em uso; escolha outra com --porta`);
@@ -38,12 +43,17 @@ for (const [, repo] of PROJETOS) {
   writeFileSync(join(pasta, 'clones', repo, '.claude', 'flow', 'topology.json'), '{}\n');
 }
 
+// O HOME de teste esconde o claude de ~/.local/bin: o do PATH vai no config.json, para a Mesa poder abrir sessões.
+const claude = spawnSync('/bin/sh', ['-c', 'command -v claude'], { encoding: 'utf8' }).stdout.trim();
+if (claude) writeFileSync(join(dados, 'config.json'), `${JSON.stringify({ claudeBin: claude })}\n`);
+
 const servidor = spawn(process.execPath, ['src/server.js'], {
   cwd: RAIZ,
   stdio: ['ignore', 'ignore', 'inherit'],
   env: {
-    ...process.env, HOME: join(pasta, 'home'), PAINEL_DIR: dados, PAINEL_PORT: String(PORTA),
+    ...process.env, HOME: HOME_REAL ? process.env.HOME : join(pasta, 'home'), PAINEL_DIR: dados, PAINEL_PORT: String(PORTA),
     PAINEL_JP_DIR: join(RAIZ, 'test', 'fixtures', 'jp-falso'), PAINEL_CARGA: '0', PAINEL_DESCOBRIR: '0',
+    PAINEL_MESA_MODELO: process.env.PAINEL_MESA_MODELO || 'haiku', LOG_JOB_URL: '',
   },
 });
 let saindo = false;
@@ -93,6 +103,7 @@ try {
   }
   await post('/api/mesa/medir', {});
   console.log(`Painel de teste da Mesa: ${BASE}/?t=${token}#/mesa`);
+  console.log(`O registro local falso de cada raia: ${join(pasta, 'clones', '<repositório>', '.jp-falso', 'registros', '<chave>.json')}`);
   console.log('Ctrl-C para parar e apagar a pasta temporária.');
 } catch (error) {
   console.error(error.message);
