@@ -423,6 +423,12 @@ export function createMedicao(deps) {
       return lidos;
     },
     rodar,
+    /** O `whoami` da máquina lido agora (a Ação de login): { estado, login, validoAte, host }, guardado para a Escolha. */
+    async loginAgora(id, maquinaId) {
+      const lido = loginDaSaida(await rodar(id, maquinaId, 'login'));
+      logins.set(maquinaId, { ...lido, host: lido.host ?? logins.get(maquinaId)?.host ?? null, em: agora() });
+      return lido;
+    },
     iniciar() {
       timer ??= setInterval(tique, MIN);
       timer.unref?.();

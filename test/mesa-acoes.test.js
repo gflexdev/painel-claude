@@ -150,84 +150,44 @@ test('bloqueio e fimPeloRegistro', () => {
   assert.equal(fimPeloRegistro({ chave: 'review-1015', vista: true }, []), 'fim');
 });
 
-test('release (crit. 14 e 15): abre na Publicação; o registro visto e sumido conclui, com o resumo, a Fila e o Aviso', async () => {
+test('release como Ação: registrada antes da sessão de Publicação, com o selo "subindo para Staging" desde o clique', async () => {
   const app = montar();
   const r = await app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
-  assert.equal(r.abertas.length, 1);
-  assert.deepEqual(app.abertas.map((o) => [o.titulo, o.modo, o.modelo, o.maquina, o.pasta, o.pedido, o.vigiar]),
-    [['Publicar #1171 em Staging · BETA', 'publicacao', 'sonnet', 'mac', '/m/jaguar-beta', '/jp:flow train staging --only 1171 --session', true]]);
-  const acao = app.banco.acao(r.abertas[0]);
-  assert.deepEqual([acao.estado, acao.chave, acao.maquina, acao.change], ['rodando', 'esteira-hml', 'mac', 1172]);
+  assert.deepEqual(app.abertas.map((o) => [o.titulo, o.modo, o.modelo, o.maquina, o.pasta, o.pedido]),
+    [['Publicar #1171 em Staging · BETA', 'publicacao', 'sonnet', 'mac', '/m/jaguar-beta', '/jp:flow train staging --only 1171 --session']]);
+  assert.deepEqual(r.acoes.map((a) => [a.tipo, a.estado, a.efeito, a.changes]), [['release', 'executando', 'subindo para Staging', [{ change: 1172, pr: 1171 }]]]);
+  assert.deepEqual(app.banco.historicoDaAcao(r.acoes[0].id).map((e) => e.para), ['registrada', 'executando']);
+  assert.equal(app.banco.acoesAtivas().length, 0, 'nada pela mesa_acao');
   assert.equal(app.acoes.fimPorFora('s1'), true);
-  const s1 = app.store.sessoes.s1;
-  // antes (Desvio 1): a sessão pergunta antes de registrar, o Stop sem a chave não conclui.
-  app.acoes.aoMudarSessao(...stop(s1));
-  await new Promise((res) => setImmediate(res));
-  assert.deepEqual(app.avisos.map((a) => a.situation), ['waiting']);
-  assert.equal(app.concluidas.length, 0);
-  app.registros.mac = ['esteira-hml'];
-  app.acoes.aoMudarSessao(...stop(s1));
-  await new Promise((res) => setImmediate(res));
-  assert.equal(app.banco.acao(acao.id).vista, true);
-  assert.deepEqual(app.avisos.map((a) => a.situation), ['waiting', 'waiting']);
-  app.registros.mac = [];
-  app.medicao.fora = true; // o Dev-flow fora não muda o fim: ele não é lido aqui
-  app.acoes.aoMudarSessao(...stop(s1, 'StopFailure'));
-  await new Promise((res) => setImmediate(res));
-  assert.equal(app.concluidas.length, 0, 'o erro deixa a Demanda aberta');
-  app.acoes.aoMudarSessao(...stop(s1));
-  await new Promise((res) => setImmediate(res));
-  await new Promise((res) => setImmediate(res));
-  const fim = app.banco.acao(acao.id);
-  assert.deepEqual([fim.estado, fim.resumo, fim.terminadaEm], ['terminada', 'Review aprovado com 1 achado.', 1_000]);
-  assert.deepEqual(app.concluidas, ['d1']);
-  assert.deepEqual(app.pedidas, [['BETA', 'tudo']]);
-  assert.deepEqual(app.avisos.map((a) => a.situation), ['waiting', 'waiting', 'done']);
+  app.acoes.aoMudarSessao(...stop(app.store.sessoes.s1));
+  assert.deepEqual([app.conferidas, app.pedidas], [[r.acoes[0].id], [['BETA', 'passos']]]);
 });
 
-test('o fim também pelo tique; o ssh fora não decide; a sessão encerrada sem fim termina com o motivo', async () => {
-  const app = montar({ registros: { mac: ['esteira-hml'] } });
-  await app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
-  await app.acoes.tique();
-  assert.equal(app.banco.acoesAtivas()[0].vista, true);
-  app.registros.mac = [];
-  app.relogio.agora += 30_000;
-  await app.acoes.tique();
-  assert.equal(app.banco.acoesAtivas().length, 1, 'trabalhando, lê a cada minuto');
-  app.medicao.semSsh = true;
-  app.relogio.agora += 60_000;
-  await app.acoes.tique();
-  assert.equal(app.banco.acoesAtivas().length, 1, 'ssh fora: não decide');
-  app.medicao.semSsh = false;
-  app.relogio.agora += 60_000;
-  await app.acoes.tique();
-  assert.equal(app.banco.acoesAtivas().length, 0);
-  assert.deepEqual(app.esquecidas, [['BETA', 'esteira-hml', 'mac']], 'o passo fechado sai já do que foi medido');
-  assert.deepEqual(app.avisos, [], 'o tique não manda o Aviso do turno');
-  const outra = montar();
-  const r = await outra.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
-  outra.banco.encerrarSessao('s1', 2_000);
-  await outra.acoes.tique();
-  assert.deepEqual([outra.banco.acao(r.abertas[0]).estado, outra.banco.acao(r.abertas[0]).resumo], ['terminada', 'a sessão foi encerrada antes do fim do passo']);
+test('Train como Ação: uma Change por linha livre da caixa, cada uma com o PR do ambiente; a Train da Mesa segura outra', async () => {
+  const app = montar();
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'production' });
+  assert.deepEqual(r.acoes.map((a) => [a.titulo, a.efeito, a.changes]), [['Train Production · BETA (2)', 'subindo para Production', [{ change: 1150, pr: 1150 }, { change: 1152, pr: 1152 }]]]);
+  assert.equal(app.abertas[0].pedido, '/jp:flow train production --session');
+  const e1 = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'production' }));
+  assert.deepEqual([e1.status, e1.message, e1.acao.id], [409, 'esta Ação já está em curso', r.acoes[0].id]);
+  const e2 = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] }));
+  assert.deepEqual([e2.status, e2.message], [409, 'Train de Production pedida pela Mesa'], 'uma Train por repositório');
+  // Em Divergência, a Train não segura mais a esteira.
+  app.banco.transitarAcao(r.acoes[0].id, { estado: 'divergencia', motivo: 'x' }, { em: 2_000, de: 'executando', para: 'divergencia', porQue: 'x' });
+  const staging = await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging', maquina: 'vps-dev' });
+  assert.deepEqual(staging.acoes.map((a) => [a.caixa, a.changes]), [['staging', [{ change: 1172, pr: 1171 }]]], 'a em Espera fica de fora');
 });
 
-test('a sessão parada guarda a última fala (a pergunta) e o menu conta as paradas', async () => {
-  const app = montar({ registros: { 'vps-dev': ['esteira-hml'] } });
-  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging', maquina: 'vps-dev' });
+test('a sessão parada da Ação conta no menu e a pergunta dela (o OK da Train) vai no Andamento', async () => {
+  const app = montar();
+  await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging', maquina: 'vps-dev' });
   assert.equal(app.acoes.paradas(), 0, 'trabalhando não conta');
   app.store.sessoes.s1.status = 'idle';
-  await app.acoes.tique();
-  assert.deepEqual([app.banco.acao(r.abertas[0]).estado, app.banco.acao(r.abertas[0]).resumo], ['rodando', 'Review aprovado com 1 achado.']);
   assert.equal(app.acoes.paradas(), 1);
-});
-
-test('a pergunta do Claude que a sessão espera vai na ação (só a de pergunta, não a permissão de ferramenta)', async () => {
-  const app = montar();
-  await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging' });
-  assert.equal(app.acoes.daRaia(RAIA)[0].pergunta, null);
+  assert.equal(app.acoes.andamentoDaRaia(RAIA)[0].pergunta, null);
   const questions = [{ question: 'Sigo?', options: [{ label: 'Sim' }] }];
   app.pedidosDe.s1 = [{ id: 'p0', kind: 'permission' }, { id: 'p1', kind: 'question', questions }];
-  assert.deepEqual(app.acoes.daRaia(RAIA)[0].pergunta, { id: 'p1', questions });
+  assert.deepEqual(app.acoes.andamentoDaRaia(RAIA)[0].pergunta, { id: 'p1', questions }, 'só a de pergunta, não a permissão de ferramenta');
 });
 
 test('ação sem chave: o Stop mede a Fila e a Demanda fica; concluída por você, termina com o resumo', async () => {
@@ -283,9 +243,12 @@ test('login vencido (crit. 18): as ações só vão ao Mac; o login abre uma Liv
   const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018, 1020, 1022, 1024, 1026, 1028, 1030] });
   assert.deepEqual([r.abertas.length, r.esperando], [4, 4]);
   assert.ok(app.abertas.every((o) => o.maquina === 'mac'));
-  await app.acoes.pedir({ raia: 'BETA', acao: 'login', maquina: 'vps-dev' });
-  assert.deepEqual(app.abertas.slice(-1).map((o) => [o.titulo, o.modo, o.maquina, o.pedido, o.pasta]),
-    [['Login do Dev-flow · vps-dev', 'livre', 'vps-dev', '/jp:devflow login', '/home/dev/projects/jaguar-beta']]);
+  const login = await app.acoes.pedir({ raia: 'BETA', acao: 'login', maquina: 'vps-dev' });
+  assert.deepEqual(app.abertas.slice(-1).map((o) => [o.titulo, o.modo, o.modelo, o.maquina, o.pedido, o.pasta]),
+    [['Login do Dev-flow · vps-dev', 'livre', 'sonnet', 'vps-dev', '/jp:devflow login', '/home/dev/projects/jaguar-beta']]);
+  assert.deepEqual(login.acoes.map((a) => [a.tipo, a.estado, a.efeito, a.maquina]), [['login', 'executando', 'entrando', 'vps-dev']], 'na máquina pedida, mesmo vencida');
+  const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'login', maquina: 'vps-dev' }));
+  assert.equal(e.message, 'esta Ação já está em curso');
 });
 
 test('descartar_registro vira Ação (crit. 19): o registro seu na máquina, o de outro no Dev-flow pelo Mac; valida quando o passo some', async () => {
@@ -366,9 +329,8 @@ test('modelo: PAINEL_MESA_MODELO vale para Revisão e Publicação; conferir ped
   const e = await erroDe(falha.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] }));
   assert.deepEqual([e.status, e.message], [502, 'não achei o comando claude']);
   assert.deepEqual(falha.banco.acoesEmCurso().map((a) => [a.estado, a.motivo]), [['divergencia', 'não achei o comando claude']], 'gravada antes de abrir');
-  const e2 = await erroDe(falha.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] }));
-  assert.equal(e2.status, 502);
-  assert.equal(falha.banco.acoesAtivas().length, 0, 'o caminho antigo cancela');
+  assert.deepEqual(app.acoes.andamentoDaRaia(RAIA).filter((a) => a.tipo.startsWith('conferir')).map((a) => [a.efeito, a.changes]),
+    [['conferindo a linha', [{ change: 1170, pr: 1170 }]], ['conferindo a linha', [{ change: 1170, pr: 1170 }]]]);
 });
 
 test('textoDaDecisao: publicar, trocar e descartar escrevem o que a sessão de review espera (Desvio 16)', () => {
@@ -435,20 +397,20 @@ test('o review: a Divergência não segura o ▶ (refazer); a registrada de uma 
   assert.deepEqual([app.banco.lerAcao(velha.id).estado, app.banco.lerAcao(nova.id).refeitaDe, nova.estado], ['resolvida', velha.id, 'executando']);
 });
 
-test('a Train que roda em segundo plano (o run do jp vivo) não é parada: some da sua vez e a gaveta sabe', async () => {
-  const app = montar({ registros: { 'vps-dev': ['esteira-hml'] } });
-  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging', maquina: 'vps-dev' });
+test('a Train que roda em segundo plano (o run do jp vivo) não é parada: some da sua vez e o Andamento sabe', async () => {
+  const app = montar();
+  await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging', maquina: 'vps-dev' });
   app.store.sessoes.s1.status = 'idle';
   app.medicao.saidaDe = { train_rodando: 'sim\n' };
   await app.acoes.tique();
   assert.deepEqual(app.rodadas.filter(([, c]) => c === 'train_rodando'), [['vps-dev', 'train_rodando', { ambiente: 'staging' }]]);
   assert.equal(app.acoes.paradas(), 0);
-  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).emFundo, true);
+  assert.equal(app.acoes.andamentoDaRaia(RAIA)[0].emFundo, true);
   // O run terminou e a sessão continua ociosa: agora sim ela espera você.
   app.medicao.saidaDe = { train_rodando: 'nao\n' };
   await app.acoes.tique();
   assert.equal(app.acoes.paradas(), 1);
-  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).emFundo, false);
+  assert.equal(app.acoes.andamentoDaRaia(RAIA)[0].emFundo, false);
 });
 
 test('review como Ação (crit. 1 e 2): gravada como registrada antes da sessão, com o histórico e o selo na resposta', async () => {
@@ -568,4 +530,37 @@ test('refazer: a Ação nova que também não abre volta na resposta, em Diverg�
   const [velha] = app.banco.acoesEmCurso();
   const r = await app.acoes.refazer(velha.id, 'mac');
   assert.deepEqual([r.acoes[0].estado, app.banco.lerAcao(r.acoes[0].id).refeitaDe, r.falhas[0].erro], ['divergencia', velha.id, 'outro login']);
+});
+
+test('nota obrigatória: publicar assim mesmo (a release de uma Change em Espera) sem nota é 400 e não grava nada', async () => {
+  const app = montar();
+  const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1170] }));
+  assert.deepEqual([e.status, e.tipo, e.message], [400, 'nota', 'publicar o #1170 em Espera pede uma nota']);
+  assert.deepEqual(app.banco.acoesEmCurso(), []);
+  assert.equal(app.abertas.length, 0);
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1170], nota: '  o autor liberou no Slack ' });
+  const a = app.banco.lerAcao(r.acoes[0].id);
+  assert.equal(a.nota, 'o autor liberou no Slack');
+  assert.equal(app.banco.historicoDaAcao(a.id)[0].porQue, 'pedida por você no Mac: o autor liberou no Slack');
+});
+
+test('nota obrigatória: a mesma Ação sobre a mesma Change no mesmo dia; no dia seguinte e no tentar de novo, não', async () => {
+  const app = montar();
+  app.relogio.agora = new Date(2026, 11, 11, 10).getTime();
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
+  const id = r.acoes[0].id;
+  app.banco.transitarAcao(id, { estado: 'validada' }, { em: app.relogio.agora, de: 'executando', para: 'validada', porQue: 'x' });
+  const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] }));
+  assert.deepEqual([e.status, e.tipo, e.message], [400, 'nota', 'a mesma Ação sobre o #1172 já foi pedida hoje: repetir pede uma nota']);
+  const t = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging' }));
+  assert.equal(t, null, 'outro tipo não é repetição');
+  const app2 = montar();
+  app2.relogio.agora = new Date(2026, 11, 11, 23).getTime();
+  const r2 = await app2.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });
+  app2.banco.transitarAcao(r2.acoes[0].id, { estado: 'divergencia', motivo: 'x' }, { em: app2.relogio.agora, de: 'executando', para: 'divergencia', porQue: 'x' });
+  const refeita = await app2.acoes.refazer(r2.acoes[0].id);
+  assert.equal(refeita.acoes.length, 1, 'tentar de novo não pede nota');
+  app2.banco.transitarAcao(refeita.acoes[0].id, { estado: 'validada' }, { em: app2.relogio.agora, de: 'executando', para: 'validada', porQue: 'x' });
+  app2.relogio.agora = new Date(2026, 11, 12, 8).getTime();
+  assert.equal((await app2.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] })).acoes.length, 1, 'no dia seguinte, sem nota');
 });

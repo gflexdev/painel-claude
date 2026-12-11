@@ -546,6 +546,11 @@ if (banco) {
   });
   conferencia = createConferencia({
     banco, medicao, raias: raiasDaMesaAgora, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
+    // O turno acabou e só o segundo plano roda (`awaiting`): a sessão está parada, como na Mesa.
+    situacao: (id) => {
+      const s = store.get(id);
+      return s ? (s.status === 'working' && s.awaiting ? 'idle' : s.status) : null;
+    },
   });
 }
 const mesaRoutes = createMesaRoutes({

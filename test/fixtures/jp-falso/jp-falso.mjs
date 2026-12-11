@@ -5,8 +5,9 @@
 // completas daqui. Os horários são relativos a agora, menos os da Ficha, que são os do canvas.
 //   JP_FALSO_FORA=1     o Dev-flow não responde: o que fala com ele sai com código 3
 //   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
+//   JP_FALSO_SEM_LOGIN=<arquivo>  enquanto o arquivo existir, o `whoami` recusa: o login da máquina venceu
 // O que muda com o uso (PR 9) fica no clone, em <clone>/.jp-falso/: o registro local das Sessões de passo
-// (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga), o que foi descartado e os eventos
+// (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga), o que foi descartado, os eventos
 // de cada PR (eventos.json, o `events <pr>`).
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -163,6 +164,8 @@ export function rodar(qual, args) {
     return process.stdout.write(`Pending review of PR #${rascunho} discarded\n`);
   }
   if (qual === 'devflow' && comando === 'whoami') {
+    // O login é da máquina (o whoami roda no HOME): enquanto o arquivo de JP_FALSO_SEM_LOGIN existir, ele está vencido.
+    if (process.env.JP_FALSO_SEM_LOGIN && existsSync(process.env.JP_FALSO_SEM_LOGIN)) return sair(1, '🛑 the Dev-flow session expired: run `devflow login`');
     const repos = ['hering-jaguar-beta', 'hering-jaguar-plus-frontend', 'jaguar-beta', 'jaguar-plus-frontend'].map((r) => `${DONO}/${r}`);
     return process.stdout.write(`you    : @${VOCE}\nmaintainer: ${repos.join(', ')}\nsession: valid until ${iso(agora + 3 * 24 * 60 * MIN)}\n`);
   }

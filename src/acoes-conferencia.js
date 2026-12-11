@@ -8,16 +8,33 @@ import { chave } from './projetos.js';
 import { relogio } from './acoes.js';
 
 const MIN = 60_000;
+const COM_RASCUNHO = new Set(['review', 'publicar_review', 'descartar_rascunho']);
+/** A sessão fora do turno: espera você, pede permissão ou deu erro. */
+const PARADA = new Set(['idle', 'waiting', 'error']);
 export const RITMO = Object.freeze({ executando: MIN, confirmando: 30_000 });
 
 /** O review publicado (aprovado ou pedindo mudança) aparece no Dev-flow como estes eventos, no PR de review. */
 export const EVENTOS_DE_REVIEW = Object.freeze(['review', 'approved']);
 /** A folga entre o relógio do Dev-flow e o do painel: um evento até 1 min antes do pedido ainda é dele. */
 const FOLGA_MS = 60_000;
-const reviewDepois = (acao, eventos) => eventos.some((e) => EVENTOS_DE_REVIEW.includes(e.tipo) && e.em >= acao.pedidaEm - FOLGA_MS);
+const depois = (acao, e) => e.em >= acao.pedidaEm - FOLGA_MS;
+const reviewDepois = (acao, eventos) => eventos.some((e) => EVENTOS_DE_REVIEW.includes(e.tipo) && depois(acao, e));
 const passoVivo = (passos, pr) => passos.some((p) => p.passo === 'review' && p.pr === pr);
-/** A Ação precisa dos eventos do PR dela nesta leitura? O review só depois de o passo sumir. */
-export const pedeEventos = (acao, passos) => acao.tipo === 'publicar_review' || (acao.tipo === 'review' && !passoVivo(passos, acao.changes[0].pr));
+const PUBLICACAO = new Set(['release', 'train']);
+/** As Changes da release ou da Train com o `deploy_<ambiente>` no PR dela depois do pedido. */
+const subiram = (acao, eventos) => {
+  const tipo = acao.caixa === 'production' ? 'deploy_production' : 'deploy_staging';
+  return acao.changes.filter((c) => eventos.some((e) => e.pr === c.pr && e.tipo === tipo && depois(acao, e))).map((c) => c.change);
+};
+/**
+ * Os PRs cujos eventos a Ação precisa nesta leitura: o review só depois de o passo sumir; a release e a Train, o de
+ * cada Change (o PR do ambiente).
+ */
+export function prsDosEventos(acao, passos) {
+  if (PUBLICACAO.has(acao.tipo)) return acao.changes.map((c) => c.pr);
+  if (acao.tipo === 'publicar_review' || (acao.tipo === 'review' && !passoVivo(passos, acao.changes[0].pr))) return [acao.changes[0].pr];
+  return [];
+}
 
 /**
  * O que a leitura diz de uma Ação, ou null. `eventos` são os do PR da Ação (`events <pr>`).
@@ -28,11 +45,34 @@ export const pedeEventos = (acao, passos) => acao.tipo === 'publicar_review' || 
  * - publicar_review: o evento de review depois do pedido; pelo ▶, a sessão encerrada sem ele vai a confirmando, onde o
  *   prazo decide.
  * - descartar_rascunho: confirmando, o rascunho saiu da lista da máquina. descartar_registro: o passo saiu do Dev-flow.
+ * - release e Train: por Change, o `deploy_*` do ambiente depois do pedido. A sessão termina quando o passo da Train
+ *   sumiu e uma Change subiu (ou a sessão parou); confirmando, cada leitura diz quais já subiram.
+ * - conferir e conferir_todas: a sessão parou; confirmando, a Fila lida depois disso (a Espera saiu ou segue confirmada).
+ * - login: o `whoami` responde na máquina da Ação.
+ * `eventos` levam o `pr` de onde vieram; `sessaoParada` é a sessão fora do turno (espera você ou acabou).
  */
-export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEncerrada = false }) {
+export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEncerrada = false, sessaoParada = false, fila = null, confirmandoDesde = null, login = null }) {
   const [{ change, pr } = {}] = acao.changes;
   const confirma = { tipo: 'leitura', confirmadas: [change], contradiz: null };
   const { estado } = acao;
+  const terminou = sessaoParada || sessaoEncerrada;
+  if (PUBLICACAO.has(acao.tipo)) {
+    const ambiente = acao.caixa === 'production' ? 'production' : 'staging';
+    if (passos.some((p) => p.passo === 'train' && p.ambiente === ambiente)) return null;
+    const confirmadas = subiram(acao, eventos);
+    if (estado === 'executando') return confirmadas.length || terminou ? { tipo: 'sessaoFim' } : null;
+    return estado === 'confirmando' ? { tipo: 'leitura', confirmadas, contradiz: null } : null;
+  }
+  if (acao.tipo === 'conferir' || acao.tipo === 'conferir_todas') {
+    if (estado === 'executando') return terminou ? { tipo: 'sessaoFim' } : null;
+    const lida = estado === 'confirmando' && fila && confirmandoDesde != null && fila.em >= confirmandoDesde;
+    return lida ? { tipo: 'leitura', confirmadas: acao.changes.map((c) => c.change), contradiz: null } : null;
+  }
+  if (acao.tipo === 'login') {
+    const ok = login?.estado === 'ok';
+    if (estado === 'executando') return ok || terminou ? { tipo: 'sessaoFim' } : null;
+    return estado === 'confirmando' && ok ? confirma : null;
+  }
   if (acao.tipo === 'review') {
     if (passoVivo(passos, pr)) return null;
     if (estado === 'executando') {
@@ -53,10 +93,13 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
 }
 
 /**
- * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar }), raias(), aplicarNaAcao(id,
- *   fato) (src/mesa-acoes.js; null se o fato não mudou nada), agora(), onError(contexto, erro)
+ * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar,
+ *   loginAgora, estado }), raias(), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
+ *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro)
  */
-export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora = Date.now, onError = () => {} }) {
+export function createConferencia({ banco, medicao, raias, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {} }) {
+  /** Quando o conferir entrou em confirmando, pelo histórico (a Fila tem de ser de depois); null nos outros. */
+  const desdeQueConfirma = (a) => (a.estado === 'confirmando' && a.tipo.startsWith('conferir') ? banco.historicoDaAcao(a.id).findLast((e) => e.para === 'confirmando')?.em ?? null : null);
   const lidaEm = new Map();
   const pedidas = new Set();
   let rodando = null;
@@ -91,7 +134,8 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
       return eventosDe.get(pr);
     };
     for (const a of acoes.filter((x) => x.maquina)) {
-      if (!rascunhosDe.has(a.maquina)) {
+      const precisaRascunhos = COM_RASCUNHO.has(a.tipo);
+      if (precisaRascunhos && !rascunhosDe.has(a.maquina)) {
         try {
           rascunhosDe.set(a.maquina, rascunhosDaSaida(await medicao.rodar(raia.id, a.maquina, 'rascunhos')));
         } catch (error) {
@@ -99,15 +143,29 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
           onError(`a conferência das Ações de ${raia.id} não leu os rascunhos da ${a.maquina}`, error);
         }
       }
-      // O descarte do registro não lê rascunhos: a falha deles não o segura.
-      const rascunhos = rascunhosDe.get(a.maquina) ?? (a.tipo === 'descartar_registro' ? [] : null);
+      // Só o review, a publicação dele e o descarte do rascunho leem rascunhos: a falha deles não segura os outros.
+      const rascunhos = precisaRascunhos ? rascunhosDe.get(a.maquina) : [];
       if (!rascunhos) continue;
-      const eventos = pedeEventos(a, passos) ? await eventosDoPr(a.changes[0].pr) : [];
-      if (!eventos) continue;
+      const eventos = [];
+      for (const pr of prsDosEventos(a, passos)) eventos.push(...(await eventosDoPr(pr) ?? []).map((e) => ({ ...e, pr })));
+      if (prsDosEventos(a, passos).some((pr) => !eventosDe.get(pr))) continue;
+      let login = null;
+      if (a.tipo === 'login') {
+        try {
+          login = await medicao.loginAgora(raia.id, a.maquina);
+        } catch (error) {
+          if (error.tipo !== 'fora') onError(`a conferência das Ações de ${raia.id} não leu o login da ${a.maquina}`, error);
+        }
+      }
       // Uma leitura pode levar a Ação dois passos adiante: executando → confirmando → validada.
       const sessoes = banco.sessoesDaAcao(a.id);
-      const leitura = { passos, rascunhos, eventos, sessaoEncerrada: sessoes.length > 0 && sessoes.every((s) => s.encerradaEm) };
-      for (let atual = a, fato = fatoDaLeitura(atual, leitura); fato; fato = fatoDaLeitura(atual, leitura)) {
+      const leitura = {
+        passos, rascunhos, eventos, login, fila: a.tipo.startsWith('conferir') ? medicao.estado(raia.id).leitura : null,
+        sessaoEncerrada: sessoes.length > 0 && sessoes.every((s) => s.encerradaEm),
+        sessaoParada: sessoes.some((s) => !s.encerradaEm && PARADA.has(situacao(s.id))),
+      };
+      for (let atual = a, fato = fatoDaLeitura(atual, { ...leitura, confirmandoDesde: desdeQueConfirma(atual) }); fato;
+        fato = fatoDaLeitura(atual, { ...leitura, confirmandoDesde: desdeQueConfirma(atual) })) {
         if (!aplicarNaAcao(atual.id, fato)) break;
         atual = banco.lerAcao(atual.id);
       }

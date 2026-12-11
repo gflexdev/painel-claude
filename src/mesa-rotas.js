@@ -155,8 +155,13 @@ export function createMesaRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { achados, falhas } });
   }
 
-  /** O erro das ações: o `status` que elas dão, ou 502; o pedido igual a uma Ação em curso leva a Ação que segura. */
-  const erroDaAcao = (res, error) => erro(res, error.status ?? 502, error.message, error.acao ? { acao: error.acao } : {});
+  /**
+   * O erro das ações: o `status` que elas dão, ou 502; o pedido igual a uma Ação em curso leva a Ação que segura, e o
+   * que pede nota leva `tipo: 'nota'` (a tela abre o campo).
+   */
+  const erroDaAcao = (res, error) => erro(res, error.status ?? 502, error.message, {
+    ...(error.acao ? { acao: error.acao } : {}), ...(error.tipo === 'nota' ? { tipo: 'nota' } : {}),
+  });
 
   /** O corpo do ▶, conferido aqui: nada torto chega à medição nem ao motor. */
   function corpoDaAcao(corpo) {
@@ -168,6 +173,7 @@ export function createMesaRoutes(deps) {
     if (corpo.acao === 'login' && corpo.maquina === undefined) return 'o login pede a máquina';
     if (corpo.aparelho !== undefined && !['mac', 'celular'].includes(corpo.aparelho)) return 'aparelho inválido';
     if (corpo.acao === 'descartar_registro' && (typeof corpo.alvo !== 'string' || !ID.test(corpo.alvo))) return 'o descarte do registro pede o id do passo';
+    if (corpo.nota !== undefined && (typeof corpo.nota !== 'string' || corpo.nota.length > MAX_NOTA)) return 'a nota é um texto de até 1000 letras';
     return null;
   }
 
@@ -178,9 +184,9 @@ export function createMesaRoutes(deps) {
     const torto = corpoDaAcao(corpo);
     if (torto) return erro(res, 400, torto);
     try {
-      const { raia, acao: qual, caixa, prs, maquina, aparelho } = corpo;
+      const { raia, acao: qual, caixa, prs, maquina, aparelho, nota } = corpo;
       const alvo = qual === 'descartar_registro' ? corpo.alvo : undefined;
-      return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina, alvo, aparelho }) });
+      return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina, alvo, aparelho, nota }) });
     } catch (error) {
       return erroDaAcao(res, error);
     }

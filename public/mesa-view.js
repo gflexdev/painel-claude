@@ -179,6 +179,33 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     return { no: campo, escolhida: () => campo.querySelector('input:checked')?.value || null };
   }
 
+  /**
+   * O campo da nota obrigatória (spec 3.9): o "publicar assim mesmo" e a Ação repetida sobre a mesma Change no mesmo
+   * dia. Devolve o nó e quem lê a nota; vazia, o pedido para com o aviso dentro da confirmação.
+   */
+  function campoDaNota() {
+    const campo = el('div', 'mesa-confirma-nota');
+    const area = el('textarea', 'mesa-acao-nota');
+    area.id = 'mesa-confirma-nota';
+    area.rows = 2;
+    area.placeholder = 'Ex.: o autor liberou a Espera no Slack';
+    const rotulo = el('label', '', 'Por que fazer assim? ');
+    rotulo.htmlFor = area.id;
+    rotulo.append(el('span', '', 'Obrigatório: fica no histórico da Ação.'));
+    campo.append(rotulo, area);
+    return {
+      no: campo,
+      ler: () => {
+        const nota = area.value.trim();
+        if (!nota) {
+          area.focus();
+          throw new Error('escreva por que na nota');
+        }
+        return nota;
+      },
+    };
+  }
+
   /** O texto da confirmação de um botão, ou null para agir direto. O ▶ review sempre confirma. */
   function confirmacaoDe(b) {
     if (b.confirma) return { titulo: b.titulo ?? b.t.replace(/^▶ /, ''), texto: b.confirma, botao: b.botao };
@@ -210,13 +237,21 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const confirmacao = confirmacaoDe(b);
     const descarte = Boolean(b.acao?.startsWith('descartar_'));
     const escolha = b.acao === 'review' ? escolhaDaMaquina(b.maquinas ?? []) : { no: null, escolhida: () => null };
+    const nota = b.nota ? campoDaNota() : null;
+    // O que vai entre o porquê e os botões: a escolha da máquina (review) e a nota, quando há.
+    let corpo = null;
+    if (escolha.no || nota) {
+      corpo = el('div');
+      corpo.append(...[escolha.no, nota?.no].filter(Boolean));
+    }
     const pedir = async () => {
       const maquina = escolha.escolhida() ?? b.maquina;
+      const textoDaNota = nota?.ler();
       const aparelho = celular.matches ? 'celular' : 'mac';
       const [caminho, corpoDoPedido] = b.decisao ? ['/api/mesa/decisao', { raia: raia.id, pr: b.pr, decisao: b.decisao, aparelho }]
         : b.responder ? [`/api/permissions/${encodeURIComponent(b.responder.id)}`, { decision: 'allow', answers: { [b.responder.pergunta]: b.responder.opcao } }]
         : b.cancelar ? [`/api/mesa/acao/${encodeURIComponent(b.cancelar)}/cancelar`, {}]
-          : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina, alvo: b.alvo, aparelho }];
+          : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina, alvo: b.alvo, aparelho, nota: textoDaNota }];
       // O POST leva uns segundos (lê as Sessões de passo e abre a sessão): até ele voltar, a linha diz "abrindo…".
       const chaves = b.acao && !descarte ? (b.prs ?? []).map((n) => chaveDeAbrindo(raia.id, n)) : [];
       chaves.forEach((k) => abrindo.set(k, maquina ?? null));
@@ -251,11 +286,13 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         let pedido = null;
         await new Promise((feito) => {
           confirmar(confirmaNo, {
-            ...confirmacao, manter: descarte ? 'Manter' : 'Cancelar', botao: confirmacao.botao ?? (descarte ? 'Descartar' : 'Seguir'), corpo: escolha.no,
+            ...confirmacao, manter: descarte ? 'Manter' : 'Cancelar', botao: confirmacao.botao ?? (descarte ? 'Descartar' : 'Seguir'),
+            corpo,
             agir: async () => {
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
-              if (descarte || b.decisao || b.responder) await pedido;
+              // Com a nota, a confirmação espera a resposta: a nota vazia ou recusada aparece nela, sem perder o texto.
+              if (descarte || b.decisao || b.responder || nota) await pedido;
             },
           });
           confirmaNo.addEventListener('close', feito, { once: true });
@@ -263,6 +300,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         if (pedido) await pedido;
       } else await pedir();
     } catch (error) {
+      // A Ação repetida no mesmo dia (o servidor sabe, a tela não): a confirmação volta, agora com o campo da nota.
+      if (error.tipo === 'nota' && !b.nota) {
+        return agir(raia, { ...b, nota: true, titulo: confirmacao?.titulo ?? b.t.replace(/^▶ /, ''), botao: confirmacao?.botao, confirma: `${error.message[0].toUpperCase()}${error.message.slice(1)}.` }, no);
+      }
       erroDaAcao = `Não deu: ${error.message}`;
     }
     pintarAlerta();
@@ -878,7 +919,14 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const linha = el('div', 'mesa-linha');
     linha.dataset.status = 'espera';
     linha.append(topoDaLinha(raia, e.pr, e.titulo, e.idade), el('span', 'mesa-linha-porque', `‖ ${e.porque}`));
-    if (e.status) linha.append(el('div', 'mesa-linha-status', e.status));
+    if (e.status) {
+      const status = el('div', 'mesa-linha-status');
+      // A Ação de conferir (ou o publicar assim mesmo) mostra o selo do Efeito esperado, como nas outras linhas.
+      if (e.selo) status.append(seloDaAcaoNo(e.selo, e.selo.href ? rotuloDaDivergencia(link('', '', e.selo.href)) : undefined));
+      status.append(el('span', '', e.status));
+      linha.append(status);
+    }
+    if (e.pergunta) linha.append(perguntaNo(e.pergunta));
     if (e.botoes.length) linha.append(botoesNo(raia, e.botoes));
     return linha;
   }

@@ -153,6 +153,16 @@ test('o jp falso (PR 9): o registro local no clone, os descartes e o pedido de c
   assert.deepEqual(JSON.parse(await medicao.rodar('BETA', 'mac', 'eventos', { pr: 1163 })).events, []);
   writeFileSync(join(clone, '.jp-falso', 'eventos.json'), JSON.stringify([{ pr: 1163, type: 'approved', at: '2026-12-11T16:34:16Z', actor: 'eu' }, { pr: 9, type: 'review', at: '2026-12-11T16:00:00Z' }]));
   assert.deepEqual(JSON.parse(await medicao.rodar('BETA', 'mac', 'eventos', { pr: 1163 })).events.map((e) => e.type), ['approved']);
+  // O whoami (a Ação de login): o arquivo de JP_FALSO_SEM_LOGIN é o login vencido da máquina; sem ele, o login vale.
+  const semLogin = join(clone, '.jp-falso', 'sem-login');
+  process.env.JP_FALSO_SEM_LOGIN = semLogin;
+  t.after(() => { delete process.env.JP_FALSO_SEM_LOGIN; });
+  assert.equal((await medicao.loginAgora('BETA', 'mac')).estado, 'ok');
+  writeFileSync(semLogin, '');
+  assert.equal((await medicao.loginAgora('BETA', 'mac')).estado, 'vencido');
+  assert.equal(medicao.logins().mac.estado, 'vencido', 'guardado para a Escolha');
+  rmSync(semLogin);
+  assert.equal((await medicao.loginAgora('BETA', 'mac')).estado, 'ok');
   const { checkPrompt, batchCheckPrompt } = await import(join(JP, 'skills', 'flow', 'scripts', 'flow-actions.mjs'));
   assert.equal(checkPrompt({ prod: 1170, hml: 1171 }), '/jp:flow check-wait --pr 1170');
   assert.match(batchCheckPrompt([{ prod: 1 }, { prod: 2 }]), /--pr 1, --pr 2/);

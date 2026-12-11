@@ -60,14 +60,18 @@ const acaoDe = (raia, l) => (raia.acoes ?? []).find((a) => ativa(a) && a.change 
 const chaveDoPasso = (p) => (p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`);
 /** O passo do Dev-flow é de uma ação da Mesa (mesma chave e mesma máquina)? Ele não aparece de novo como "fora". */
 const daMesa = (raia, p) => (raia.acoes ?? []).some((a) => a.estado === 'rodando' && a.chave === chaveDoPasso(p) && a.maquina === p.maquina)
-  || (raia.andamento ?? []).some((a) => a.tipo === 'review' && p.passo === 'review' && a.pr === p.pr && a.maquina === p.maquina);
+  || (raia.andamento ?? []).some((a) => a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr
+    : p.passo === 'train' && (a.tipo === 'train' || a.tipo === 'release') && a.caixa === p.ambiente));
 const passosDeFora = (raia) => (raia.passos ?? []).filter((p) => !daMesa(raia, p));
 /** A Train viva no repositório, de fora ou da Mesa: o nome do ambiente, ou null. Uma por repositório (regra do jp). */
+/** A release ou a Train da Mesa em curso (a Divergência não segura a esteira), ou undefined. */
+const publicacaoDa = (raia, caixaId = null) => (raia.andamento ?? []).find((a) => (a.tipo === 'release' || a.tipo === 'train')
+  && a.estado !== 'divergencia' && (!caixaId || a.caixa === caixaId));
 function trainViva(raia) {
   const fora = (raia.passos ?? []).find((p) => p.passo === 'train');
   if (fora) return AMBIENTE[fora.ambiente] ?? fora.ambiente;
-  const mesa = (raia.acoes ?? []).find((a) => ativa(a) && a.chave?.startsWith('esteira-'));
-  return mesa ? (mesa.chave === 'esteira-prod' ? 'Production' : 'Staging') : null;
+  const mesa = publicacaoDa(raia);
+  return mesa ? AMBIENTE[mesa.caixa] : null;
 }
 /** Quando começou a Train viva da caixa (ms), para a gaveta contar as que subiram desde então; null sem Train. */
 export function inicioDaTrain(raia, caixaId) {
@@ -75,8 +79,7 @@ export function inicioDaTrain(raia, caixaId) {
   const fora = (raia.passos ?? []).find((p) => p.passo === 'train' && p.ambiente === caixaId);
   const desde = fora ? (typeof fora.desde === 'string' ? Date.parse(fora.desde) : fora.desde) : null;
   if (Number.isFinite(desde)) return desde;
-  const chave = caixaId === 'production' ? 'esteira-prod' : 'esteira-hml';
-  return (raia.acoes ?? []).find((a) => ativa(a) && a.chave === chave)?.pedidaEm ?? null;
+  return publicacaoDa(raia, caixaId)?.pedidaEm ?? null;
 }
 
 const ESTADO_DO_WORKFLOW = { success: 'ok', failure: 'falhou', cancelled: 'falhou', timed_out: 'falhou' };
@@ -354,7 +357,11 @@ export function pulso(raias, maquinas, agora) {
 
 /** Quantos rascunhos prontos esperam o seu OK, em todas as raias. */
 /** As ações da Mesa paradas esperando você; o review com rascunho já conta como pronto. */
-const paradasDa = (r) => (r.acoes ?? []).filter(parada).filter((a) => !(a.acao === 'review' && (r.rascunhos ?? []).some((x) => x.pr === a.pr)));
+/** As sessões da Mesa paradas esperando você: as antigas (o pipeline) e as Ações com uma pergunta (o OK da Train). */
+const paradasDa = (r) => [
+  ...(r.acoes ?? []).filter(parada).filter((a) => !(a.acao === 'review' && (r.rascunhos ?? []).some((x) => x.pr === a.pr))),
+  ...(r.andamento ?? []).filter((a) => a.estado === 'executando' && a.pergunta && !a.emFundo),
+];
 export function suaVez(raias) {
   return raias.reduce((t, r) => t + prontos(r).length + paradasDa(r).length, 0);
 }
@@ -478,6 +485,24 @@ const descartarRascunho = (n, pr, maquina, maquinas) => ({
   confirma: `Descartar o rascunho do review do #${pr} ${noNa(maquinas, maquina)}? Ele não volta.`,
 });
 
+/**
+ * Uma Ação (o Andamento) numa linha da gaveta: o selo com o Efeito esperado e Abrir a sessão. A sessão parada com uma
+ * pergunta (o OK da Train antes do primeiro merge) vira sua vez, com uma resposta por botão.
+ */
+function daNova(raia, nova, maquinas, agir) {
+  const onde = nova.maquina ? ` · ${nomeDa(maquinas, nova.maquina)}` : '';
+  const selo = { ...seloDaAcao(nova), href: hrefDoSelo(raia.id, nova) };
+  const opcoes = agir && !nova.emFundo && ['idle', 'waiting'].includes(nova.situacao) ? botoesDaPergunta(nova.pergunta) : [];
+  const abrir = abrirSessao(nova);
+  if (opcoes.length) {
+    return {
+      status: `${nova.titulo}${onde} · pergunta a você`, statusTipo: 'wait', situacao: nova.situacao, selo, pergunta: cortado(nova.pergunta.questions[0].question),
+      botoes: [...opcoes, abrir && { ...abrir, t: 'Outra resposta' }].filter(Boolean),
+    };
+  }
+  return { status: `${nova.titulo}${onde}`, statusTipo: 'acao', selo, botoes: [abrir].filter(Boolean) };
+}
+
 /** O status e os botões de uma ação da Mesa numa linha da gaveta: rodando (Abrir a sessão) ou esperando vaga (Cancelar). */
 function daAcao(a, maquinas, agir) {
   if (a.estado === 'esperando') {
@@ -554,11 +579,7 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   const nova = novaDe(raia, l);
   // O review da Ação terminou a análise e a sessão espera o seu OK: a decisão pela linha, como antes.
   if (nova && caixa.id === 'revisar' && prontoParaDecidir(raia, l, nova)) return decisaoDoReview(raia, l, nova, maquinas, agir);
-  if (nova) {
-    const selo = seloDaAcao(nova);
-    const onde = nova.maquina ? ` · ${nomeDa(maquinas, nova.maquina)}` : '';
-    return { status: `${nova.titulo}${onde}`, statusTipo: 'acao', selo: { ...selo, href: hrefDoSelo(raia.id, nova) }, botoes: [abrirSessao(nova)].filter(Boolean) };
-  }
+  if (nova) return daNova(raia, nova, maquinas, agir);
   const a = acaoDe(raia, l);
   if (a) return daAcao(a, maquinas, agir);
   if (caixa.id === 'revisar') {
@@ -587,7 +608,7 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
 /**
  * O fim do passo (Desvio 7): as ações terminadas nas últimas 24 h, com título, onde, o começo do resumo e, se ele foi
  * cortado, o resumo inteiro. Sem "Abrir a sessão": a Demanda concluída tira a sessão do painel.
- * shortcut: sem o Dispensar, o fim fica 24 h na gaveta; some quando o #120 levar release, Train, conferir e login para as Ações.
+ * shortcut: sem o Dispensar, o fim do pipeline fica 24 h na gaveta; some quando o #126 levar o pipeline para as Ações.
  */
 function finsDa(raia, caixaId, maquinas) {
   return acoesDa(raia, caixaId).filter((a) => a.estado === 'terminada').map((a) => {
@@ -690,8 +711,8 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   const esteira = viva && plano ? esteiraDaTrain(plano, caixa.id) : null;
   // Com a Esteira, as Changes da Train aparecem só nas estações dela.
   const naEsteira = new Set(esteira?.passos.map((p) => p.pr) ?? []);
-  // A publicação de uma Change pela Mesa (release) também anda a Esteira: a linha dela some, e o cartão vira a cabeça.
-  const publicando = esteira ? acoesDa(raia, caixa.id).find((a) => ativa(a) && a.change != null && a.chave?.startsWith('esteira-')) : null;
+  // A release e a Train da Mesa andam a Esteira: o cartão da Ação vira a cabeça dela.
+  const publicando = esteira ? publicacaoDa(raia, caixa.id) : null;
   return {
     titulo: `${caixa.nome} · ${raia.nome}`,
     n: ativas.length,
@@ -728,25 +749,26 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
     })),
     // A Esteira entra no lugar das livres quando a Train da caixa está viva; parada, o porquê vai na nota do ▶ Train.
     esteira,
-    daEsteira: publicando ? { titulo: publicando.titulo ?? `${publicando.acao} · ${caixa.nome}`, ...daAcao(publicando, maquinas, agir) } : null,
+    daEsteira: publicando ? { titulo: publicando.titulo, ...daNova(raia, publicando, maquinas, agir) } : null,
     porqueDaTrain: !viva && plano && AMBIENTE[caixa.id] ? porqueDaTrain(plano, AMBIENTE[caixa.id]) : null,
     fins,
     emEspera: esperando.length ? `+ ${esperando.length} em Espera` : null,
     espera: esperando.map((l) => {
       const a = acaoDe(raia, l);
-      const extra = a ? daAcao(a, maquinas, agir) : {
+      const nova = novaDe(raia, l);
+      const extra = nova ? daNova(raia, nova, maquinas, agir) : a ? daAcao(a, maquinas, agir) : {
         status: null,
         botoes: abre ? [
           { t: '▶ conferir a linha', acao: 'conferir', caixa: caixa.id, prs: [numero(l)], classe: 'aceso' },
           AMBIENTE[caixa.id] && !trainViva(raia) && {
-            t: 'publicar assim mesmo', acao: 'release', caixa: caixa.id, prs: [numero(l)], classe: 'so-hover',
+            t: 'publicar assim mesmo', acao: 'release', caixa: caixa.id, prs: [numero(l)], classe: 'so-hover', nota: true, botao: 'Publicar',
             confirma: `Publicar o #${numero(l)} em ${caixa.nome} mesmo em Espera? Ele ${porqueDaEspera(l.espera, raia.leitura.github)}.`,
           },
         ].filter(Boolean) : [],
       };
       return { pr: l.prod, titulo: l.titulo, idade: l.parada, porque: porqueDaEspera(l.espera, raia.leitura.github), ...extra };
     }),
-    conferirTodas: abre && esperando.length > 1 && !esperando.some((l) => acaoDe(raia, l))
+    conferirTodas: abre && esperando.length > 1 && !esperando.some((l) => acaoDe(raia, l) || novaDe(raia, l))
       ? { t: `▶ conferir todas ${esperando.length}`, acao: 'conferir_todas', caixa: caixa.id, classe: 'aceso' }
       : null,
   };

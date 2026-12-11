@@ -222,6 +222,8 @@ test('POST /api/mesa/acao e /decisao (as rotas script, cancelar e dispensar saí
     { raia: 'BETA', acao: 'descartar_rascunho', prs: ['x'] },
     { raia: 'BETA', acao: 'descartar_registro' },
     { raia: 'BETA', acao: 'descartar_registro', alvo: '../x' },
+    { raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1], nota: 7 },
+    { raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1], nota: 'x'.repeat(1001) },
   ];
   for (const corpo of tortos) assert.equal((await app.pedir('/api/mesa/acao', { corpo })).status, 400, JSON.stringify(corpo));
   for (const velha of ['/api/mesa/script', '/api/mesa/cancelar', '/api/mesa/dispensar']) {
@@ -235,7 +237,9 @@ test('POST /api/mesa/acao e /decisao (as rotas script, cancelar e dispensar saí
   assert.deepEqual(app.scripts, [], 'nem ao runner');
   const bom = await app.pedir('/api/mesa/acao', { corpo: { raia: 'beta', acao: 'review', prs: [1016], extra: 'fora' } });
   assert.deepEqual(bom.body, { success: true, data: { abertas: ['a1'], esperando: 0, recusadas: [], falhas: [] } });
-  assert.deepEqual(falsas.pedidos[0], ['pedir', { raia: 'BETA', acao: 'review', caixa: undefined, prs: [1016], maquina: undefined, alvo: undefined, aparelho: undefined }]);
+  assert.deepEqual(falsas.pedidos[0], ['pedir', { raia: 'BETA', acao: 'review', caixa: undefined, prs: [1016], maquina: undefined, alvo: undefined, aparelho: undefined, nota: undefined }]);
+  assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1170], nota: 'o autor liberou' } })).status, 200);
+  assert.equal(falsas.pedidos.at(-1)[1].nota, 'o autor liberou', 'a nota chega às ações');
   assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'descartar_registro', alvo: 'falso-train-beta' } })).status, 200);
   assert.equal(falsas.pedidos.at(-1)[1].alvo, 'falso-train-beta');
   assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'descartar_rascunho', prs: [1163, 1164] } })).status, 200, 'o descarte aceita vários PRs');
@@ -247,6 +251,9 @@ test('POST /api/mesa/acao e /decisao (as rotas script, cancelar e dispensar saí
   const dupla = Object.assign(new Error('esta Ação já está em curso'), { status: 409, acao: { id: 'n1', efeito: 'em revisão' } });
   assert.deepEqual((await (await montar(t, { mesaAcoes: acoesFalsas({ erro: dupla }) })).pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'review', prs: [1016], aparelho: 'celular' } })).body,
     { success: false, error: 'esta Ação já está em curso', acao: { id: 'n1', efeito: 'em revisão' } }, 'o 409 do pedido igual traz a Ação que segura');
+  const semNota = Object.assign(new Error('publicar o #1170 em Espera pede uma nota'), { status: 400, tipo: 'nota' });
+  assert.deepEqual((await (await montar(t, { mesaAcoes: acoesFalsas({ erro: semNota }) })).pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1170] } })).body,
+    { success: false, error: 'publicar o #1170 em Espera pede uma nota', tipo: 'nota' }, 'o 400 da nota diz o tipo: a tela abre o campo');
   const semBanco = await montar(t);
   assert.equal((await semBanco.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'train', caixa: 'staging' } })).status, 409);
 });

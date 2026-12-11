@@ -259,6 +259,11 @@ O canvas manda. A fileira "Mesa com estado das Ações" é o contrato; as cópia
   do jp 0.51.0 em PRs reais de Staging (#1257, #1258): o review publicado é o evento `review` (pedindo mudança) ou
   `approved` (aprovado), no PR de review, com `{ id, type, at, actor, origin, marker, body }` dentro de `events`.
   O `review` também nasce derivado pelo motor, do comentário de um Maintainer (`reference-events.md`).
+- Em qual PR da Change o `events <pr>` traz o `deploy_staging` / `deploy_production` (#120). A Mesa lê o PR do
+  ambiente: o de HML em Staging e o de PROD em Production. Se o Dev-flow os puser só no PR de review, a release e a
+  Train viram Divergência no prazo: trocar o `pr` de cada Change em `acoesDoPedido` (`src/mesa-acoes.js`).
+- O que é a Espera "confirmada" no conferir (3.2, #120): a Mesa valida o conferir com a Fila lida depois de a sessão
+  parar, saindo ou não da Espera; a Fila não diz se a sessão conferiu.
 - Se `event.sh <pr> rejected --note` é o caminho do `flow reject`, ou se ele faz mais (a skill o chama de
   `flow reject "reason"`).
 - As rotas da API do Woodpecker da versão que a Onebeat roda (`/api/repos/<id>/pipelines/<n>` vale da 1.x à 3.x):

@@ -353,8 +353,10 @@ test('Train viva (de fora ou da Mesa): sem ▶ em Staging e Production, e a linh
   const caixas = caixasDaRaia(r, MAQUINAS, AGORA, AGIR);
   assert.deepEqual([caixas[1].botao, caixas[3].botao], [null, null]);
   assert.equal(caixas[3].linha, 'validadas em Staging · o ▶ volta quando a Train de Staging acabar');
-  const daMesa = raia({ passos: [], acoes: [acao({ acao: 'train', caixa: 'production', pr: null, change: null, chave: 'esteira-prod', titulo: 'Train Production · BETA (1)' })] });
+  const daMesa = raia({ passos: [], andamento: [nova({ tipo: 'train', caixa: 'production', changes: [{ change: 1150, pr: 1150 }], titulo: 'Train Production · BETA (1)', efeito: 'subindo para Production' })] });
   assert.equal(caixasDaRaia(daMesa, MAQUINAS, AGORA, AGIR)[1].botao, null);
+  const divergente = raia({ passos: [], andamento: [nova({ tipo: 'train', caixa: 'production', estado: 'divergencia', changes: [{ change: 1150, pr: 1150 }] })] });
+  assert.notEqual(caixasDaRaia(divergente, MAQUINAS, AGORA, AGIR)[1].botao, null, 'a Divergência não segura a esteira');
 });
 
 test('as ações da Mesa nas caixas: o Clawd da sessão, o ⧗ da espera, e o passo dela não volta como "fora da Mesa"', () => {
@@ -547,7 +549,7 @@ test('a Esteira com a Train viva: as que subiram, a em curso com cada workflow, 
   const comTrain = raia({ passos: [{ id: 't', passo: 'train', ambiente: 'staging', login: 'eu', maquina: 'vps-dev', desde: '2026-12-10T12:00:00Z' }] });
   assert.equal(inicioDaTrain(comTrain, 'staging'), Date.parse('2026-12-10T12:00:00Z'));
   assert.equal(inicioDaTrain(comTrain, 'revisar'), null);
-  const pelaMesa = raia({ passos: [], acoes: [{ id: 'a', acao: 'train', caixa: 'staging', chave: 'esteira-hml', estado: 'rodando', pedidaEm: 5, maquina: 'mac' }] });
+  const pelaMesa = raia({ passos: [], andamento: [nova({ tipo: 'train', caixa: 'staging', pedidaEm: 5 })] });
   assert.equal(inicioDaTrain(pelaMesa, 'staging'), 5);
   const rodando = { execucoes: [{ workflow: 'staging-api', status: 'completed', conclusao: 'success' }, { workflow: 'staging-frontend', status: 'in_progress', conclusao: null }], avisos: [] };
   const plano = {
@@ -565,21 +567,45 @@ test('a Esteira com a Train viva: as que subiram, a em curso com cada workflow, 
   assert.deepEqual([presa.passos[0].estado, presa.passos[0].botoes[0].href, presa.progresso.texto], ['falhou', 'https://ci/p/17', '0 de 1 subiram · 1 falta']);
 });
 
-test('a Train da Mesa em segundo plano: andando, sem sua vez, e a gaveta diz que ela roda', () => {
-  const r = raia({ rascunhos: [], acoes: [acao({ acao: 'train', caixa: 'staging', chave: 'esteira-hml', change: null, pr: null, situacao: 'idle', emFundo: true, titulo: 'Train Staging · BETA (2)', resumo: 'Primeiro registro a sessão.' })] });
-  assert.equal(suaVez([r]), 0);
-  assert.equal(pilulaDaVez([r]), null);
-  const m = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).mesa[0];
-  assert.deepEqual([m.onde, m.statusTipo, m.pergunta ?? null], ['pela Mesa · Mac · a Train roda em segundo plano', 'mesa', null]);
+test('a Train da Mesa: em segundo plano anda com o selo; parada com a pergunta do OK, é sua vez com uma resposta por botão', () => {
+  const questions = [{ question: 'Subo as 2?', kind: 'choice', multiSelect: false, options: [{ label: 'Subir' }, { label: 'Parar' }] }];
+  const train = (o) => nova({ tipo: 'train', caixa: 'staging', changes: [{ change: 1172, pr: 1171 }], change: 1172, pr: 1171, titulo: 'Train Staging · BETA (1)', efeito: 'subindo para Staging', situacao: 'idle', ...o });
+  const fundo = raia({ rascunhos: [], andamento: [train({ emFundo: true, pergunta: { id: 'p1', questions } })] });
+  fundo.leitura.grupos.publicarHml = [linha(1172)];
+  assert.equal(suaVez([fundo]), 0);
+  assert.equal(pilulaDaVez([fundo]), null);
+  const l = gaveta(fundo, 'staging', MAQUINAS, AGORA, AGIR).linhas[0];
+  assert.deepEqual([l.statusTipo, l.selo.t], ['acao', 'subindo para Staging']);
+  const parada = raia({ rascunhos: [], andamento: [train({ pergunta: { id: 'p1', questions } })] });
+  parada.leitura.grupos.publicarHml = [linha(1172)];
+  assert.equal(suaVez([parada]), 1);
+  const p = gaveta(parada, 'staging', MAQUINAS, AGORA, AGIR).linhas[0];
+  assert.deepEqual([p.statusTipo, p.grupo, p.pergunta.curto, p.botoes.map((b) => b.t)], ['wait', 'vez', 'Subo as 2?', ['Subir', 'Parar', 'Outra resposta']]);
+});
+
+test('o publicar assim mesmo pede a nota; a Ação de conferir aparece com o selo na Espera e tira o conferir todas', () => {
+  const r = raia({ rascunhos: [] });
+  r.leitura.grupos.publicarHml = [linha(1172), linha(1170, { espera: { em_espera: true } }), linha(1168, { espera: { em_espera: true } })];
+  const g = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR);
+  const assim = g.espera[0].botoes.find((b) => b.t === 'publicar assim mesmo');
+  assert.deepEqual([assim.acao, assim.nota, assim.botao], ['release', true, 'Publicar']);
+  assert.notEqual(g.conferirTodas, null);
+  r.andamento = [nova({ tipo: 'conferir', caixa: 'staging', changes: [{ change: 1170, pr: 1170 }], change: 1170, pr: 1170, titulo: 'Conferir a Espera #1170 · BETA', efeito: 'conferindo a linha' })];
+  const com = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR);
+  assert.deepEqual([com.espera[0].statusTipo, com.espera[0].selo.t], ['acao', 'conferindo a linha']);
+  assert.equal(com.conferirTodas, null);
 });
 
 test('a publicação de uma Change pela Mesa anda a Esteira: o cartão dela vira a cabeça, não "de fora da Mesa"', () => {
-  const r = raia({ passos: [], rascunhos: [], acoes: [acao({ id: 'p', acao: 'release', caixa: 'staging', chave: 'esteira-hml', pr: 677, change: 678, titulo: 'Publicar #677 em HML · BETA' })] });
+  // O passo da Train que a Ação abriu não aparece de novo como "de fora da Mesa".
+  const r = raia({ passos: [{ id: 't', passo: 'train', ambiente: 'staging', login: 'eu', maquina: 'mac', desde: '2026-12-10T12:00:00Z' }], rascunhos: [],
+    andamento: [nova({ tipo: 'release', caixa: 'staging', changes: [{ change: 678, pr: 677 }], change: 678, pr: 677, titulo: 'Publicar #677 em HML · BETA', efeito: 'subindo para Staging' })] });
   const plano = { emCurso: [{ prod: 678, hml: 677, titulo: 'PR 678', autor: 'batista', state: '5c', desde: null, migracao: false, encosta: false, espera: false }], ordem: [], espera: [], motivo: null };
   const g = gaveta(r, 'staging', MAQUINAS, AGORA, { ...AGIR, plano });
   assert.deepEqual(g.esteira.passos.map((p) => p.pr), [678]);
+  assert.equal(g.train, null);
   assert.equal(g.daEsteira.titulo, 'Publicar #677 em HML · BETA');
-  assert.equal(g.daEsteira.statusTipo, 'mesa');
+  assert.deepEqual([g.daEsteira.statusTipo, g.daEsteira.selo.t], ['acao', 'subindo para Staging']);
   assert.equal(gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).daEsteira, null, 'sem plano, sem Esteira: o cartão fica na linha');
 });
 

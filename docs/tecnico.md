@@ -355,7 +355,20 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   `publicar_review` valida com um deles depois do pedido; o review publicado direto na sessão, sem rascunho, também.
   `descartar_rascunho` valida quando o PR sai da lista de rascunhos da máquina; `descartar_registro`, quando o passo
   sai do Dev-flow.
-- **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?, alvo?}` devolve `{abertas, esperando,
+- **Release, Train, conferir e login como Ações** (Mesa com Ações, #120): só o pipeline segue pela `mesa_acao`. A
+  release e a Train levam uma Change por linha (a Train, todas as livres da caixa), cada uma com o PR do ambiente (o
+  de HML em Staging, o de PROD em Production), e o selo "subindo para Staging/Production" desde o clique. Validam
+  **por Change**, pelo `deploy_staging`/`deploy_production` no `events` do PR dela depois do pedido; a sessão termina
+  quando o passo `train` do ambiente some e uma Change subiu (ou a sessão parou). Parte delas no prazo (30 min) vira
+  Divergência com as que faltam e as confirmadas. Uma release ou Train ativa (fora a Divergência) segura outra no
+  repositório; parada com o `run` vivo na máquina, ela anda em segundo plano, e a pergunta da sessão (o OK antes do
+  merge) vai no Andamento (`pergunta`), com uma resposta por botão na linha. O conferir e o conferir todas validam
+  pela Fila lida depois de a sessão parar (o Stop pede a Fila já); o login, pelo `whoami` da máquina
+  (`medicao.loginAgora`, que também atualiza o login da Escolha).
+- **Nota obrigatória**: o "publicar assim mesmo" (a release de uma Change em Espera) e a mesma Ação sobre a mesma
+  Change no mesmo dia (fora a cancelada e o "tentar de novo") pedem `nota`; sem ela, 400 com `tipo: 'nota'`, nada
+  gravado, e a tela reabre a confirmação com o campo. A nota fica na Ação e no primeiro evento do histórico.
+- **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?, alvo?, nota?}` devolve `{abertas, esperando,
   recusadas, falhas}` (e `acoes`, nas Ações; uma só: 409 se bloqueada, 502 se não abriu). `descartar_rascunho` leva
   `prs` (a Change de Revisar, ou o PR do rascunho que sobrou) e `descartar_registro` o `alvo` (o id do passo).
   `POST /api/mesa/acao/<id>/cancelar` cancela a que aguarda. As rotas `script`, `cancelar` e `dispensar` antigas

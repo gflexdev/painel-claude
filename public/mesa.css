@@ -667,6 +667,10 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
   box-sizing: border-box; width: 100%; resize: vertical; padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-item);
   background: rgb(var(--cb-ceu-fundo-rgb) / .5); border: 1px solid rgb(var(--cb-vidro-rgb) / .18); color: var(--cb-tinta-forte); font: 400 var(--cb-letra-g) var(--cb-fonte-texto);
 }
+.mesa-confirma-nota { display: grid; gap: var(--cb-esp-2); margin: 0 0 var(--cb-esp-4); }
+.mesa-confirma-nota label { font-size: var(--cb-letra); font-weight: 600; color: var(--cb-tinta-suave); }
+.mesa-confirma-nota label span { font-weight: 400; color: var(--cb-tinta-apagada); }
+.mesa-confirma-nota .mesa-acao-nota:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .mesa-acao-nota::placeholder { color: var(--cb-tinta-apagada); }
 .mesa :is(.mesa-acao-nota, .mesa-acao-mais summary):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .mesa-acao-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-2); }

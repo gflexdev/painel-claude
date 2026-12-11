@@ -420,10 +420,10 @@ export function createBanco({ arquivo }) {
     /** Grava a Ação nova e o primeiro evento juntos (spec 3.1: o histórico antes de qualquer efeito). */
     registrarAcao(a, porQue) {
       transacao(db, () => {
-        db.prepare(`INSERT INTO acao (id, projeto, repositorio, tipo, caixa, changes, titulo, estado, motivo, por_que, quem, maquina, comando,
-          modelo, contexto, pedida_em, refeita_de) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        db.prepare(`INSERT INTO acao (id, projeto, repositorio, tipo, caixa, changes, titulo, estado, motivo, por_que, nota, quem, maquina, comando,
+          modelo, contexto, pedida_em, refeita_de) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
           a.id, a.projeto, a.repositorio ?? '', a.tipo, a.caixa ?? null, JSON.stringify(a.changes), a.titulo, a.estado, a.motivo ?? null,
-          a.porQue ?? null, a.quem, a.maquina ?? null, a.comando ?? null, a.modelo ?? null, a.contexto ? JSON.stringify(a.contexto) : null,
+          a.porQue ?? null, a.nota ?? null, a.quem, a.maquina ?? null, a.comando ?? null, a.modelo ?? null, a.contexto ? JSON.stringify(a.contexto) : null,
           a.pedidaEm, a.refeitaDe ?? null,
         );
         db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES (?, ?, NULL, ?, ?)').run(a.id, a.pedidaEm, a.estado, porQue);
@@ -449,6 +449,9 @@ export function createBanco({ arquivo }) {
     refeitaPor: (id) => db.prepare('SELECT id FROM acao WHERE refeita_de = ? ORDER BY pedida_em DESC LIMIT 1').get(id)?.id ?? null,
     lerAcao: (id) => acaoNovaDaLinha(db.prepare(`${ACAO_NOVA} WHERE id = ?`).get(id)),
     /** As Ações ativas (com a Divergência aberta), da mais antiga para a mais nova. */
+    /** As Ações da raia pedidas desde `desde` (a Ação repetida no mesmo dia pede nota), em qualquer estado. */
+    acoesDesde: (projeto, repositorio, desde) => db.prepare(`${ACAO_NOVA} WHERE projeto = ? AND repositorio = ? AND pedida_em >= ? ORDER BY pedida_em, rowid`)
+      .all(projeto, repositorio ?? '', desde).map(acaoNovaDaLinha),
     acoesEmCurso: () => db.prepare(`${ACAO_NOVA} WHERE estado IN ${ATIVAS} ORDER BY pedida_em, rowid`).all().map(acaoNovaDaLinha),
     /** O histórico da Ação, na ordem em que aconteceu. Só recebe INSERT: nenhuma função apaga linha daqui. */
     historicoDaAcao: (id) => db.prepare('SELECT em, de, para, por_que AS porQue FROM acao_evento WHERE acao_id = ? ORDER BY id').all(id).map(plano),

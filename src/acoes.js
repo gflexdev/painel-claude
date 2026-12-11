@@ -8,8 +8,10 @@ export const ESTADOS = Object.freeze(['registrada', 'aguardando', 'executando', 
 export const ATIVOS = new Set(['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia']);
 const FINAIS = new Set(['validada', 'cancelada', 'resolvida']);
 
+const AMBIENTE = (a) => (a.caixa === 'production' ? 'Production' : 'Staging');
+const nomesDas = (a) => lista(a.changes.map((c) => `#${c.change}`));
 const aprovada = (a) => /^(approved|aprovado)$/i.test(String(a.contexto?.veredito ?? ''));
-/** Por tipo: como executa e o Efeito esperado. Os outros tipos entram nos próximos tickets (#120 a #127). */
+/** Por tipo: como executa e o Efeito esperado. Os outros tipos entram nos próximos tickets (#121 a #127). */
 export const CATALOGO = Object.freeze({
   review: Object.freeze({
     executa: 'sessao', modo: 'revisao', efeito: () => 'em revisão',
@@ -27,6 +29,27 @@ export const CATALOGO = Object.freeze({
   descartar_registro: Object.freeze({
     executa: 'script', efeito: () => 'sem registro',
     esperado: (a) => `a Sessão de passo de @${a.contexto?.login ?? '?'} fora do Dev-flow`,
+  }),
+  // A Train confirma por Change: cada uma com o deploy_* do ambiente no PR dela (src/acoes-conferencia.js).
+  release: Object.freeze({
+    executa: 'sessao', modo: 'publicacao', efeito: (a) => `subindo para ${AMBIENTE(a)}`,
+    esperado: (a) => `${nomesDas(a)} com o deploy_${a.caixa === 'production' ? 'production' : 'staging'} no Dev-flow depois do pedido`,
+  }),
+  train: Object.freeze({
+    executa: 'sessao', modo: 'publicacao', efeito: (a) => `subindo para ${AMBIENTE(a)}`,
+    esperado: (a) => `cada uma de ${nomesDas(a)} com o deploy_${a.caixa === 'production' ? 'production' : 'staging'} no Dev-flow depois do pedido`,
+  }),
+  conferir: Object.freeze({
+    executa: 'sessao', modo: 'publicacao', efeito: () => 'conferindo a linha',
+    esperado: (a) => `a Fila lida depois da conferência, com ${nomesDas(a)} fora da Espera ou com a Espera confirmada`,
+  }),
+  conferir_todas: Object.freeze({
+    executa: 'sessao', modo: 'publicacao', efeito: () => 'conferindo a linha',
+    esperado: (a) => `a Fila lida depois da conferência, com ${nomesDas(a)} fora da Espera ou com a Espera confirmada`,
+  }),
+  login: Object.freeze({
+    executa: 'sessao', modo: 'livre', efeito: () => 'entrando',
+    esperado: (a) => `o whoami do Dev-flow respondendo na máquina ${a.maquina ?? '?'}`,
   }),
 });
 

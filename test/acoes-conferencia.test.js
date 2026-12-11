@@ -206,3 +206,73 @@ test('o descarte do registro não depende dos rascunhos; o evento com o relógio
   assert.equal(fatoDaLeitura(publicar, { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 100_000 - 30_000 }] })?.tipo, 'leitura');
   assert.equal(fatoDaLeitura(publicar, { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 100_000 - 5 * 60_000 }] }), null);
 });
+
+const train = (estado, o = {}) => ({
+  id: 't1', tipo: 'train', estado, caixa: 'staging', projeto: 'BETA', repositorio: '', maquina: 'mac', pedidaEm: 1_000,
+  changes: [{ change: 1185, pr: 1285 }, { change: 1172, pr: 1272 }, { change: 1170, pr: 1270 }, { change: 1168, pr: 1268 }], ...o,
+});
+const deploy = (pr, tipo = 'deploy_staging', em = 2_000) => ({ tipo, em, pr });
+
+test('fatoDaLeitura da Train: confirma por Change, pelo deploy_* de cada uma depois do pedido; o passo da Train vivo segura', () => {
+  const tres = [deploy(1272), deploy(1270), deploy(1268)];
+  const vivo = [{ passo: 'train', ambiente: 'staging' }];
+  assert.equal(fatoDaLeitura(train('executando'), { passos: vivo, rascunhos: [], eventos: tres }), null, 'a Train ainda roda');
+  assert.equal(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [] }), null, 'nada subiu e a sessão segue');
+  assert.deepEqual(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: tres }), { tipo: 'sessaoFim' });
+  assert.deepEqual(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [], sessaoParada: true }), { tipo: 'sessaoFim' }, 'parou sem subir: o prazo decide');
+  assert.deepEqual(fatoDaLeitura(train('confirmando'), { passos: [], rascunhos: [], eventos: tres }), { tipo: 'leitura', confirmadas: [1172, 1170, 1168], contradiz: null });
+  const fora = [deploy(1272, 'deploy_production'), deploy(1270, 'deploy_staging', 1_000 - 5 * 60_000), deploy(1185 /* PR errado */)];
+  assert.deepEqual(fatoDaLeitura(train('confirmando'), { passos: [], rascunhos: [], eventos: fora }).confirmadas, [], 'outro ambiente, antes do pedido ou de outro PR');
+  const prod = train('confirmando', { caixa: 'production', tipo: 'release', changes: [{ change: 1168, pr: 1168 }] });
+  assert.deepEqual(fatoDaLeitura(prod, { passos: [], rascunhos: [], eventos: [deploy(1168, 'deploy_production')] }).confirmadas, [1168]);
+});
+
+test('Train com 3 de 4 deploy_staging no prazo: Divergência que nomeia a Change que falta e as confirmadas', () => {
+  let a = { ...train('executando'), motivo: null, prazoAte: null, prazoParadoEm: null };
+  const leitura = { passos: [], rascunhos: [], eventos: [deploy(1272), deploy(1270), deploy(1268)] };
+  for (let agora = 10_000, fato = fatoDaLeitura(a, leitura); fato; fato = fatoDaLeitura(a, leitura)) {
+    const r = aplicar(a, fato, agora);
+    if (!r) break;
+    a = { ...a, ...r.campos };
+  }
+  assert.equal(a.estado, 'confirmando');
+  assert.equal(a.motivo, '#1185 sem confirmação; #1172, #1170 e #1168 confirmadas');
+  const r = aplicar(a, { tipo: 'prazo' }, a.prazoAte);
+  assert.equal(r.campos.estado, 'divergencia');
+  assert.equal(r.campos.motivo, '30 min sem o Dev-flow confirmar: #1185 sem confirmação; #1172, #1170 e #1168 confirmadas');
+});
+
+test('fatoDaLeitura do conferir: a Fila lida depois de a sessão parar, com a Espera fora ou confirmada', () => {
+  const conferir = (estado, o = {}) => ({ ...train(estado), tipo: 'conferir', changes: [{ change: 1185, pr: 1185 }], ...o });
+  assert.equal(fatoDaLeitura(conferir('executando'), { passos: [], rascunhos: [] }), null, 'a sessão trabalhando');
+  assert.deepEqual(fatoDaLeitura(conferir('executando'), { passos: [], rascunhos: [], sessaoParada: true }), { tipo: 'sessaoFim' });
+  assert.equal(fatoDaLeitura(conferir('confirmando'), { passos: [], rascunhos: [], fila: { em: 4_000 }, confirmandoDesde: 5_000 }), null, 'a Fila de antes');
+  assert.equal(fatoDaLeitura(conferir('confirmando'), { passos: [], rascunhos: [], fila: null, confirmandoDesde: 5_000 }), null);
+  assert.deepEqual(fatoDaLeitura(conferir('confirmando'), { passos: [], rascunhos: [], fila: { em: 6_000 }, confirmandoDesde: 5_000 }), { tipo: 'leitura', confirmadas: [1185], contradiz: null });
+  const todas = conferir('confirmando', { tipo: 'conferir_todas', changes: [{ change: 1, pr: 1 }, { change: 2, pr: 2 }] });
+  assert.deepEqual(fatoDaLeitura(todas, { passos: [], rascunhos: [], fila: { em: 6_000 }, confirmandoDesde: 5_000 }).confirmadas, [1, 2]);
+});
+
+test('fatoDaLeitura do login: o whoami respondendo na máquina da Ação', () => {
+  const login = (estado) => ({ ...train(estado), tipo: 'login', caixa: null, changes: [{ change: null, pr: null }] });
+  assert.equal(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: { estado: 'vencido' } }), null);
+  assert.deepEqual(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: { estado: 'ok' } }), { tipo: 'sessaoFim' });
+  assert.deepEqual(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: null, sessaoParada: true }), { tipo: 'sessaoFim' });
+  assert.equal(fatoDaLeitura(login('confirmando'), { passos: [], rascunhos: [], login: { estado: 'vencido' } }), null);
+  assert.deepEqual(fatoDaLeitura(login('confirmando'), { passos: [], rascunhos: [], login: { estado: 'ok' } }), { tipo: 'leitura', confirmadas: [null], contradiz: null });
+});
+
+test('a Train lê os eventos de cada Change e não lê rascunhos; o login lê o whoami da máquina dele', async () => {
+  const acoes = [train('confirmando', { pedidaEm: 50_000, prazoAte: 10 ** 9, changes: [{ change: 1185, pr: 1285 }, { change: 1172, pr: 1272 }] }),
+    { ...train('executando', { id: 'l1', tipo: 'login', caixa: null, maquina: 'vps-dev', changes: [{ change: null, pr: null }] }) }];
+  const app = montar(acoes);
+  app.estado.passos = [];
+  app.estado.eventos = [{ tipo: 'deploy_staging', em: 90_000 }];
+  const logins = [];
+  app.medicao.loginAgora = async (raia, maquina) => { logins.push([raia, maquina]); return { estado: 'ok' }; };
+  await app.conferencia.tique();
+  assert.deepEqual(app.lidas.eventos, [['mac', 1285], ['mac', 1272]]);
+  assert.deepEqual(app.lidas.rascunhos, []);
+  assert.deepEqual(logins, [['BETA', 'vps-dev']]);
+  assert.deepEqual(app.fatos, [['t1', 'leitura'], ['l1', 'sessaoFim'], ['l1', 'leitura']]);
+});
