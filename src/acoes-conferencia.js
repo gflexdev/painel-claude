@@ -12,7 +12,9 @@ export const RITMO = Object.freeze({ executando: MIN, confirmando: 30_000 });
 
 /** O review publicado (aprovado ou pedindo mudança) aparece no Dev-flow como estes eventos, no PR de review. */
 export const EVENTOS_DE_REVIEW = Object.freeze(['review', 'approved']);
-const reviewDepois = (acao, eventos) => eventos.some((e) => EVENTOS_DE_REVIEW.includes(e.tipo) && e.em >= acao.pedidaEm);
+/** A folga entre o relógio do Dev-flow e o do painel: um evento até 1 min antes do pedido ainda é dele. */
+const FOLGA_MS = 60_000;
+const reviewDepois = (acao, eventos) => eventos.some((e) => EVENTOS_DE_REVIEW.includes(e.tipo) && e.em >= acao.pedidaEm - FOLGA_MS);
 const passoVivo = (passos, pr) => passos.some((p) => p.passo === 'review' && p.pr === pr);
 /** A Ação precisa dos eventos do PR dela nesta leitura? O review só depois de o passo sumir. */
 export const pedeEventos = (acao, passos) => acao.tipo === 'publicar_review' || (acao.tipo === 'review' && !passoVivo(passos, acao.changes[0].pr));
@@ -74,6 +76,7 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
     ajustarRelogios(acoes, false);
     const rascunhosDe = new Map();
     const eventosDe = new Map();
+    let eventosFora = false;
     /** Os eventos do PR, lidos no Mac uma vez por leitura da raia; null se a leitura falhou (a Ação espera a próxima). */
     const eventosDoPr = async (pr) => {
       if (!eventosDe.has(pr)) {
@@ -81,7 +84,8 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
           eventosDe.set(pr, eventosDaSaida(await medicao.rodar(raia.id, 'mac', 'eventos', { pr })));
         } catch (error) {
           eventosDe.set(pr, null);
-          if (error.tipo !== 'fora') onError(`a conferência das Ações de ${raia.id} não leu os eventos do #${pr}`, error);
+          if (error.tipo === 'fora') eventosFora = true;
+          else onError(`a conferência das Ações de ${raia.id} não leu os eventos do #${pr}`, error);
         }
       }
       return eventosDe.get(pr);
@@ -95,7 +99,8 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
           onError(`a conferência das Ações de ${raia.id} não leu os rascunhos da ${a.maquina}`, error);
         }
       }
-      const rascunhos = rascunhosDe.get(a.maquina);
+      // O descarte do registro não lê rascunhos: a falha deles não o segura.
+      const rascunhos = rascunhosDe.get(a.maquina) ?? (a.tipo === 'descartar_registro' ? [] : null);
       if (!rascunhos) continue;
       const eventos = pedeEventos(a, passos) ? await eventosDoPr(a.changes[0].pr) : [];
       if (!eventos) continue;
@@ -106,6 +111,11 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
         if (!aplicarNaAcao(atual.id, fato)) break;
         atual = banco.lerAcao(atual.id);
       }
+    }
+    // O events fora também é o Dev-flow fora: o relógio para e nada vence nesta leitura.
+    if (eventosFora) {
+      ajustarRelogios(acoes, true);
+      return;
     }
     // Com o Dev-flow respondendo, a que segue confirmando depois da leitura e passou do prazo vira Divergência.
     for (const a of acoes) {

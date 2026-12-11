@@ -413,7 +413,8 @@ export function createMesaAcoes(deps) {
     try {
       await medicao.rodar(raia.id, a.maquina, chamada, extra);
     } catch (error) {
-      aplicarNaAcao(a.id, error.tipo === 'recusa' ? { tipo: 'saiu', codigo: 1, texto: error.message } : { tipo: 'falhou', texto: error.message });
+      aplicarNaAcao(a.id, error.tipo === 'recusa' ? { tipo: 'saiu', codigo: 1, texto: error.message }
+        : { tipo: 'falhou', texto: error.message, porQue: `o script falhou: ${error.message}` });
       onError(`a Ação ${a.tipo} da Mesa não rodou`, error);
       return;
     }
@@ -492,7 +493,7 @@ export function createMesaAcoes(deps) {
       }
       // O publicar pelo ▶ roda na máquina do rascunho e leva o veredito dele (o Efeito esperado).
       const rascunho = nova.acao === 'publicar_review' ? medicao.estado(raia.id).rascunhos.find((r) => r.pr === nova.pr) : null;
-      const maquina = nova.maquina ?? (rascunho ? maquinaDoRascunho(raia, nova.pr) : corpo.maquina ?? null);
+      const maquina = nova.maquina ?? rascunho?.maquina ?? corpo.maquina ?? null;
       if (maquina && !raia.clones[maquina]) throw falha(409, 'a raia não tem o clone nesta máquina');
       if (nova.acao === 'publicar_review' && !rascunho) throw falha(409, 'o rascunho não está em nenhuma máquina; meça de novo');
       const { pedido, titulo } = nova.titulo ? { pedido: nova.comando, titulo: nova.titulo } : pedidoDaAcao(nova.acao, { pr: nova.pr, caixa: nova.caixa, raia: raia.nome });

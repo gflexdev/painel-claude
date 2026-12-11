@@ -172,8 +172,8 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
 Saem as rotas `cancelar`, `dispensar` e `script` antigas: o descarte vira Ação. O descarte do registro de uma Sessão
 de passo, que a tabela do 3.2 não trazia, também vira Ação (`descartar_registro`, por script, valida quando o passo
 sai do `step-session list`, prazo de 2 min), para a rota `script` sair inteira (#119). A `decisao` fica e passa a criar a Ação
-`publicar_review`. Cada mudança de Ação sobe o carimbo `snapshot.mesa.versao`. Todas pedem o token e o Ajuste Abrir
-sessões, como hoje.
+`publicar_review` (publicar, trocar) ou `descartar_rascunho` (descartar). Cada mudança de Ação sobe o carimbo
+`snapshot.mesa.versao`. Todas pedem o token e o Ajuste Abrir sessões, como hoje.
 
 ### 3.9 Telas (`public/mesa.js`, `mesa-view.js`, `mesa-ficha*.js`, CSS)
 

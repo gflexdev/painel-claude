@@ -93,7 +93,7 @@ const REGRAS = {
     const motivo = `a máquina ${a.maquina} não responde`;
     return { estado: 'aguardando', motivo, porQue: motivo };
   }],
-  falhou: [['registrada', 'aguardando', 'executando'], (a, f) => ({ estado: 'divergencia', motivo: f.texto, porQue: `não abriu: ${f.texto}` })],
+  falhou: [['registrada', 'aguardando', 'executando'], (a, f) => ({ estado: 'divergencia', motivo: f.texto, porQue: f.porQue ?? `não abriu: ${f.texto}` })],
   leitura: [['confirmando'], (a, f) => {
     if (f.contradiz) return { estado: 'divergencia', motivo: f.contradiz, porQue: `a leitura contradiz: ${f.contradiz}` };
     if (a.changes.every((c) => f.confirmadas.includes(c.change))) return { estado: 'validada', motivo: null, porQue: 'o Dev-flow mostrou o Efeito esperado' };

@@ -586,8 +586,8 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
 
 /**
  * O fim do passo (Desvio 7): as ações terminadas nas últimas 24 h, com título, onde, o começo do resumo e, se ele foi
- * cortado, o resumo inteiro. Sem "Abrir a sessão": a Demanda concluída tira a sessão do painel. Sem Dispensar: o fim
- * sai sozinho depois de 24 h (shortcut: até o #120 levar release, Train, conferir e login para as Ações).
+ * cortado, o resumo inteiro. Sem "Abrir a sessão": a Demanda concluída tira a sessão do painel.
+ * shortcut: sem o Dispensar, o fim fica 24 h na gaveta; some quando o #120 levar release, Train, conferir e login para as Ações.
  */
 function finsDa(raia, caixaId, maquinas) {
   return acoesDa(raia, caixaId).filter((a) => a.estado === 'terminada').map((a) => {

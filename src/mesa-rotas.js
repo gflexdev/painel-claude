@@ -155,8 +155,8 @@ export function createMesaRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { achados, falhas } });
   }
 
-  /** O erro das ações: o `status` que elas dão, ou 502. */
-  const erroDaAcao = (res, error) => erro(res, error.status ?? 502, error.message);
+  /** O erro das ações: o `status` que elas dão, ou 502; o pedido igual a uma Ação em curso leva a Ação que segura. */
+  const erroDaAcao = (res, error) => erro(res, error.status ?? 502, error.message, error.acao ? { acao: error.acao } : {});
 
   /** O corpo do ▶, conferido aqui: nada torto chega à medição nem ao motor. */
   function corpoDaAcao(corpo) {
@@ -182,8 +182,6 @@ export function createMesaRoutes(deps) {
       const alvo = qual === 'descartar_registro' ? corpo.alvo : undefined;
       return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina, alvo, aparelho }) });
     } catch (error) {
-      // O pedido igual a uma Ação em curso: 409 com a Ação que segura, para a tela mostrar o selo dela.
-      if (error.acao) return erro(res, 409, error.message, { acao: error.acao });
       return erroDaAcao(res, error);
     }
   }
@@ -201,7 +199,6 @@ export function createMesaRoutes(deps) {
       const data = await mesaAcoes.decidirReview({ raia: raia.id, pr: corpo.pr, decisao: corpo.decisao, aparelho: corpo.aparelho });
       return sendJson(res, 200, { success: true, data });
     } catch (error) {
-      if (error.acao) return erro(res, 409, error.message, { acao: error.acao });
       return erroDaAcao(res, error);
     }
   }
@@ -228,7 +225,6 @@ export function createMesaRoutes(deps) {
       else data = saida === 'resolver' ? mesaAcoes.resolver(id, corpo.nota) : await mesaAcoes.refazer(id, corpo.aparelho);
       return sendJson(res, 200, { success: true, data });
     } catch (error) {
-      if (error.acao) return erro(res, 409, error.message, { acao: error.acao });
       return erroDaAcao(res, error);
     }
   }

@@ -26,7 +26,7 @@ test('fatoDaLeitura: o review publicado direto na sessão (o evento de review de
   const depois = [{ tipo: 'approved', em: 2_000 }];
   assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: depois, sessaoEncerrada: true }), { tipo: 'sessaoFim' });
   assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: depois }), { tipo: 'sessaoFim' }, 'a sessão segue aberta');
-  assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 500 }], sessaoEncerrada: true }), { tipo: 'semRascunho' }, 'o review de antes não conta');
+  assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 1_000 - 120_000 }], sessaoEncerrada: true }), { tipo: 'semRascunho' }, 'o review de antes não conta');
   assert.deepEqual(fatoDaLeitura(pedida, { passos: [], rascunhos: [], eventos: [{ tipo: 'selfreview', em: 2_000 }], sessaoEncerrada: true }), { tipo: 'semRascunho' });
   assert.equal(fatoDaLeitura(pedida, { passos: [passo], rascunhos: [], eventos: depois }), null, 'o passo vivo');
 });
@@ -35,7 +35,7 @@ test('fatoDaLeitura de publicar_review: valida pelo evento de review depois do p
   const publicar = (estado) => review(estado, { tipo: 'publicar_review', pedidaEm: 1_000 });
   const confirma = { tipo: 'leitura', confirmadas: [1016], contradiz: null };
   assert.equal(fatoDaLeitura(publicar('confirmando'), { passos: [], rascunhos: [], eventos: [] }), null);
-  assert.equal(fatoDaLeitura(publicar('confirmando'), { passos: [], rascunhos: [], eventos: [{ tipo: 'review', em: 999 }] }), null, 'o de antes do pedido');
+  assert.equal(fatoDaLeitura(publicar('confirmando'), { passos: [], rascunhos: [], eventos: [{ tipo: 'review', em: 1_000 - 120_000 }] }), null, 'o de antes do pedido');
   assert.deepEqual(fatoDaLeitura(publicar('confirmando'), { passos: [passo], rascunhos: [], eventos: [{ tipo: 'review', em: 1_000 }] }), confirma);
   assert.deepEqual(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 3_000 }] }), { tipo: 'sessaoFim' }, 'pelo ▶: a sessão publicou');
   assert.deepEqual(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [], sessaoEncerrada: true }), { tipo: 'sessaoFim' }, 'a sessão acabou: o prazo decide');
@@ -172,4 +172,37 @@ test('os eventos: lidos no Mac uma vez por PR, só depois de o passo do review s
   await app.conferencia.tique();
   assert.deepEqual(app.lidas.eventos, [['mac', 1015]]);
   assert.deepEqual(app.fatos, [['a1', 'sessaoFim'], ['a1', 'leitura'], ['a2', 'sessaoFim'], ['a2', 'leitura']]);
+});
+
+test('o events com o Dev-flow fora para o relógio da publicar_review: o prazo não vence', async () => {
+  const acoes = [review('confirmando', { tipo: 'publicar_review', pedidaEm: 50_000, prazoAte: 100_000, prazoParadoEm: null })];
+  const app = montar(acoes);
+  app.estado.passos = [];
+  const rodar = app.medicao.rodar;
+  app.medicao.rodar = async (raia, maquina, chamada, extra) => {
+    if (chamada === 'eventos') throw Object.assign(new Error('fora'), { tipo: 'fora' });
+    return rodar(raia, maquina, chamada, extra);
+  };
+  await app.conferencia.tique();
+  assert.deepEqual(app.fatos, [], 'sem Divergência por prazo');
+  assert.deepEqual(app.ajustes, [['a1', { prazoParadoEm: 100_000 }]]);
+});
+
+test('o descarte do registro não depende dos rascunhos; o evento com o relógio do Dev-flow um pouco atrás ainda conta', async () => {
+  const acoes = [review('confirmando', { tipo: 'descartar_registro', contexto: { id: 'p1' } })];
+  const app = montar(acoes);
+  app.estado.passos = [];
+  app.medicao.rodar = async () => { throw new Error('ssh fora'); };
+  const conferencia = createConferencia({
+    banco: { ...app.conferencia, acoesEmCurso: () => acoes.filter((a) => a.estado === 'confirmando'), lerAcao: (id) => acoes.find((a) => a.id === id), sessoesDaAcao: () => [], ajustarPrazo: () => {} },
+    medicao: app.medicao, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }],
+    aplicarNaAcao: (id, fato) => { if (fato.tipo === 'leitura') acoes[0].estado = 'validada'; return fato.tipo === 'leitura' ? {} : null; },
+    agora: () => 100_000,
+  });
+  app.medicao.passosAgora = async () => [];
+  await conferencia.tique();
+  assert.equal(acoes[0].estado, 'validada');
+  const publicar = review('confirmando', { tipo: 'publicar_review', pedidaEm: 100_000 });
+  assert.equal(fatoDaLeitura(publicar, { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 100_000 - 30_000 }] })?.tipo, 'leitura');
+  assert.equal(fatoDaLeitura(publicar, { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 100_000 - 5 * 60_000 }] }), null);
 });
