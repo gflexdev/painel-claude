@@ -504,3 +504,54 @@ body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
   margin: var(--cb-esp-1-5) 0 0; padding: var(--cb-esp-2-5) var(--cb-esp-3); max-height: 340px; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere;
   border-radius: var(--cb-raio-pm); background: rgb(var(--cb-ceu-fundo-rgb) / .45); font: var(--cb-letra-p)/1.5 var(--cb-fonte-codigo); color: var(--cb-tinta-suave);
 }
+
+/* ---------- a gaveta Por vez: o resumo, os blocos e a Esteira da Train ---------- */
+.mesa-resumo { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
+.mesa-resumo-barra { display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px; background: rgb(var(--cb-vidro-rgb) / .06); }
+.mesa-resumo-barra i { display: block; min-width: 6px; background: var(--grupo); }
+.mesa-resumo-legenda { display: flex; flex-wrap: wrap; gap: 2px var(--cb-esp-3-5); font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
+.mesa-resumo-legenda b { color: var(--cb-tinta-forte); font-weight: 600; }
+.mesa-resumo-legenda span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--grupo); }
+.mesa-gaveta [data-grupo='vez'] { --grupo: var(--cb-esperando); }
+.mesa-gaveta [data-grupo='anda'] { --grupo: var(--cb-rodando); }
+.mesa-gaveta [data-grupo='livre'] { --grupo: var(--cb-link); }
+.mesa-gaveta [data-grupo='nao'] { --grupo: rgb(var(--cb-vidro-rgb) / .35); }
+.mesa-grupo { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+.mesa-gaveta-lista > .mesa-grupo:not(:first-child) { margin-top: var(--cb-esp-2-5); }
+details.mesa-grupo > summary, details.mesa-sobras > summary { cursor: pointer; list-style: none; }
+details.mesa-grupo > summary::-webkit-details-marker, details.mesa-sobras > summary::-webkit-details-marker { display: none; }
+details.mesa-grupo > summary b::before, details.mesa-sobras > summary b::before { content: '▸ '; color: var(--cb-tinta-dim); }
+details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summary b::before { content: '▾ '; }
+.mesa-grupo[data-grupo='vez'] > .mesa-grupo-titulo b { color: var(--cb-esperando-texto); }
+.mesa-train-porque { margin: 0; padding-left: var(--cb-esp-2-5); border-left: 2px solid rgb(var(--cb-esperando-rgb) / .6); font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta); }
+.mesa-workflows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--cb-letra-p); }
+.mesa-workflows li { display: flex; align-items: baseline; gap: var(--cb-esp-2); }
+.mesa-workflows b { font-weight: 600; color: var(--cb-tinta); }
+.mesa-workflows [data-estado='ok'] .mesa-wf-marca { color: var(--cb-mesa-revisao); }
+.mesa-workflows [data-estado='falhou'] .mesa-wf-marca { color: var(--cb-esperando-texto); }
+.mesa-workflows [data-estado='rodando'] .mesa-wf-marca { color: var(--cb-rodando); }
+.mesa-esteira {
+  display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding: var(--cb-esp-3-5) var(--cb-esp-4); border-radius: var(--cb-raio-g);
+  background: var(--mesa-ambar-fundo); border: 1px solid var(--mesa-ambar-borda);
+}
+.mesa-esteira[data-status='wait'] { background: rgb(var(--cb-esperando-rgb) / .08); border-color: rgb(var(--cb-esperando-rgb) / .5); }
+.mesa-esteira-cabeca { display: flex; flex-direction: column; gap: 2px; }
+.mesa-esteira-cabeca strong { font-size: var(--cb-letra-nome); color: var(--cb-tinta-forte); }
+.mesa-esteira-barra { display: flex; gap: 3px; height: 10px; }
+.mesa-esteira-barra i { display: block; flex: 1; border-radius: 3px; background: rgb(var(--cb-vidro-rgb) / .1); }
+.mesa-esteira-barra i[data-estado='feito'] { background: var(--cb-mesa-revisao); }
+.mesa-esteira-barra i[data-estado='agora'] { background: var(--cb-rodando); }
+.mesa-esteira-barra i[data-estado='falhou'] { background: var(--cb-esperando); }
+.mesa-esteira-conta { font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
+.mesa-estacoes { list-style: none; margin: 0; padding: 0 0 0 22px; position: relative; display: flex; flex-direction: column; gap: 2px; }
+.mesa-estacoes::before { content: ''; position: absolute; left: 7px; top: 12px; bottom: 12px; width: 2px; background: rgb(var(--cb-vidro-rgb) / .12); }
+.mesa-estacao { position: relative; display: flex; flex-direction: column; gap: var(--cb-esp-1-5); padding: var(--cb-esp-2) var(--cb-esp-2-5); border-radius: var(--cb-raio-item); }
+.mesa-estacao::before {
+  content: ''; position: absolute; left: -20px; top: 13px; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid var(--estacao, rgb(var(--cb-vidro-rgb) / .3)); background: rgb(var(--cb-folha-fundo-rgb));
+}
+.mesa-estacao[data-estado='feito'] { --estacao: var(--cb-mesa-revisao); }
+.mesa-estacao[data-estado='feito']::before { background: var(--estacao); }
+.mesa-estacao[data-estado='agora'] { --estacao: var(--cb-rodando); background: rgb(var(--cb-vidro-rgb) / .05); }
+.mesa-estacao[data-estado='falhou'] { --estacao: var(--cb-esperando); background: rgb(var(--cb-esperando-rgb) / .08); }
+.mesa-estacao .mesa-linha-sub { font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }

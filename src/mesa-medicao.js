@@ -6,7 +6,8 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import { join } from 'node:path';
 import {
   SCRIPT_DOS_PLUGINS, TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida,
-  passosDaSaida, rascunhosDaSaida, registrosDaSaida, relatoriosDaSaida, scriptDaMesa, scriptDosNomes, versaoServe,
+  passosDaSaida, pipelineDaFicha, planoDaTrain, rascunhosDaSaida, registrosDaSaida, relatoriosDaSaida, scriptDaMesa, scriptDosNomes,
+  versaoServe,
 } from './mesa-plugin.js';
 import { raiaPeloId } from './mesa-raias.js';
 import { suaVez } from '../public/mesa.js';
@@ -18,6 +19,8 @@ export const INTERVALOS = Object.freeze({ fila: 20 * MIN, passos: 5 * MIN, velha
 const GRUPOS = ['revisar', 'publicarHml', 'validacao', 'publicarProd'];
 const CAIXA = { revisar: 'revisar', publicarHml: 'staging', validacao: 'validacao', publicarProd: 'production' };
 const AVISAM = ['revisar', 'publicarHml', 'publicarProd'];
+/** O plano da Train guardado: a gaveta aberta relê a cada 30 s, e o plano custa alguns segundos do Dev-flow. */
+const TEMPO_DA_TRAIN = 20_000;
 
 const chaveDa = (l) => l.prod ?? l.hml;
 const chavesDo = (leitura, grupo) => new Set((leitura?.grupos?.[grupo] ?? []).map(chaveDa));
@@ -61,6 +64,8 @@ export function createMedicao(deps) {
   const plugins = new Map();
   const logins = new Map();
   const fichas = new Map();
+  const trens = new Map();
+  const bases = new Map();
   const fila = [];
   let rodando = null;
   let corrente = Promise.resolve();
@@ -217,23 +222,31 @@ export function createMedicao(deps) {
   }
 
   /** A Ficha de um PR: flow.sh --json no clone do Mac, guardada por 60 s. Lança um erro com o `tipo` do erroDoPlugin. */
-  async function ficha(id, pr) {
-    const falha = ({ tipo, texto }) => Object.assign(new Error(texto), { tipo });
-    const raia = raiaPeloId(raias(), id);
-    if (!raia?.clones.mac) throw falha({ tipo: 'sem-clone', texto: 'a raia não tem o clone no Mac' });
-    const chaveDaFicha = `${raia.id}#${pr}`;
-    for (const [k, v] of fichas) if (agora() - v.em >= TEMPOS.ficha) fichas.delete(k);
-    if (fichas.has(chaveDaFicha)) return fichas.get(chaveDaFicha).dados;
+  const falha = ({ tipo, texto }) => Object.assign(new Error(texto), { tipo });
+  /** Roda uma chamada de leitura no clone do Mac da raia; os erros saem com o `tipo` que a rota traduz. */
+  async function noMac(raia, chamada, extra) {
     const mac = maquinas().find((m) => m.tipo === 'mac');
     const plugin = await localizar(mac);
     if (!plugin) throw falha({ tipo: 'sem-plugin', texto: 'o plugin jp não está no Mac' });
     if (!versaoServe(plugin.versao)) throw falha({ tipo: 'sem-plugin', texto: `o jp ${plugin.versao} é velho para a Mesa, que pede a 0.49 ou mais nova` });
-    let saida;
     try {
-      saida = await run(mac, scriptDaMesa('ficha', { clone: raia.clones.mac, plugin: plugin.installPath, pr }), { timeout: TEMPOS.ficha });
+      return await run(mac, scriptDaMesa(chamada, { clone: raia.clones.mac, plugin: plugin.installPath, ...extra }), { timeout: TEMPOS[chamada] });
     } catch (error) {
       throw falha(erroDoPlugin(error));
     }
+  }
+  const raiaDoMac = (id) => {
+    const raia = raiaPeloId(raias(), id);
+    if (!raia?.clones.mac) throw falha({ tipo: 'sem-clone', texto: 'a raia não tem o clone no Mac' });
+    return raia;
+  };
+
+  async function ficha(id, pr) {
+    const raia = raiaDoMac(id);
+    const chaveDaFicha = `${raia.id}#${pr}`;
+    for (const [k, v] of fichas) if (agora() - v.em >= TEMPOS.ficha) fichas.delete(k);
+    if (fichas.has(chaveDaFicha)) return fichas.get(chaveDaFicha).dados;
+    const saida = await noMac(raia, 'ficha', { pr });
     let dados = null;
     try {
       dados = JSON.parse(saida);
@@ -241,6 +254,36 @@ export function createMedicao(deps) {
     if (!dados || typeof dados.state !== 'object' || !dados.state) throw falha(erroDoPlugin({ tipo: 'formato' }));
     fichas.set(chaveDaFicha, { em: agora(), dados });
     return dados;
+  }
+
+  /**
+   * O plano da Train de um ambiente, com o Pipeline de cada Change em curso (da Ficha). Com `desde` (quando a Train
+   * começou), guarda a ordem vista desde então: as que saíram do plano sem ir para a Espera são as que subiram.
+   */
+  async function train(id, ambiente, desde = null) {
+    const raia = raiaDoMac(id);
+    const chaveDaTrain = `${raia.id}:${ambiente}`;
+    const guardado = trens.get(chaveDaTrain);
+    let plano = guardado && agora() - guardado.em < TEMPO_DA_TRAIN ? guardado.plano : null;
+    if (!plano) {
+      plano = planoDaTrain(await noMac(raia, 'train', { ambiente }));
+      for (const p of plano.emCurso) {
+        const pr = ambiente === 'staging' ? p.hml : p.prod;
+        try {
+          p.pipeline = pipelineDaFicha(await ficha(id, p.prod), pr);
+        } catch {
+          p.pipeline = null;
+        }
+      }
+      trens.set(chaveDaTrain, { em: agora(), plano });
+    }
+    // shortcut: a ordem vista fica na memória; o painel reiniciado no meio da Train conta só dali em diante.
+    let base = desde == null ? null : bases.get(chaveDaTrain);
+    if (desde != null && base?.desde !== desde) bases.set(chaveDaTrain, base = { desde, vistas: new Map() });
+    for (const p of base ? [...plano.emCurso, ...plano.ordem] : []) if (!base.vistas.has(p.prod)) base.vistas.set(p.prod, p);
+    const agoraNoPlano = new Set([...plano.emCurso, ...plano.ordem, ...plano.espera].map((p) => p.prod));
+    const subiram = base ? [...base.vistas.values()].filter((p) => !agoraNoPlano.has(p.prod)) : [];
+    return { ...plano, subiram };
   }
 
   /** 'tudo' confere os clones, lê a Fila e o login; 'passos' só as Sessões de passo e os rascunhos. */
@@ -329,6 +372,7 @@ export function createMedicao(deps) {
     pedir,
     tique,
     ficha,
+    train,
     /** Ao abrir a Mesa: as raias sem leitura ou com a leitura de mais de 2 min. */
     pedirVelhas() {
       for (const r of raias()) {

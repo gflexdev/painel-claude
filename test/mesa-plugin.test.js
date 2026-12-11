@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  pipelineDaFicha, planoDaTrain,
   TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida, passosDaSaida,
   motivosDoRelatorio, rascunhosDaSaida, registrosDaSaida, relatoriosDaSaida, repoDaUrl, scriptDaMesa, scriptDosNomes, versaoServe,
 } from '../src/mesa-plugin.js';
@@ -229,4 +230,17 @@ test('motivosDoRelatorio: o Veredito, os ### de Bloqueadores, Achados e Ressalva
   const porPr = relatoriosDaSaida(`${JSON.stringify({ pr: 797, relatorio })}\nnão é json\n${JSON.stringify({ pr: 1, relatorio: null })}\n`);
   assert.deepEqual([...porPr.keys()], [797], 'linha torta e rascunho sem texto ficam de fora');
   assert.equal(porPr.get(797).relatorio, relatorio);
+});
+
+test('a Train: o ambiente validado, o plano em formato novo recusado e o Pipeline só com endereço https', () => {
+  const onde = { clone: '/m/beta', plugin: '/p/jp' };
+  assert.match(scriptDaMesa('train', { ...onde, ambiente: 'production' }), /flow-train-collect\.mjs" plan --environment production --json >"\$f"/);
+  for (const ambiente of [undefined, 'hml', 'staging; rm -rf ~']) assert.throws(() => scriptDaMesa('train', { ...onde, ambiente }), /ambiente inválido/);
+  assert.throws(() => planoDaTrain('{"em_curso":[]}'), (e) => e.tipo === 'formato');
+  assert.throws(() => planoDaTrain('não é json'), (e) => e.tipo === 'formato');
+  assert.deepEqual(planoDaTrain('{"ordem":[{"prod":1,"encosta":true}]}').ordem[0],
+    { prod: 1, hml: null, titulo: '', autor: '', state: null, desde: null, migracao: false, encosta: true, espera: false });
+  const ficha = { obs: { prs: [{ number: 7, pipeline: { execucoes: [{ workflow: 'a', url: 'javascript:alert(1)' }] } }] } };
+  assert.equal(pipelineDaFicha(ficha, 7).execucoes[0].url, null);
+  assert.deepEqual(pipelineDaFicha(ficha, 8), { execucoes: [], avisos: [] });
 });

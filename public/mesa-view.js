@@ -8,7 +8,7 @@ import { SITUACOES, situacaoDe } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, achadosDoDevflow, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura,
+  CAIXAS, achadosDoDevflow, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, inicioDaTrain,
   mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -258,8 +258,42 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   /** O botão desenhado de um item de mesa.js ({ t, classe, acao | script | cancelar | href }). */
   function botaoDaMesa(raia, b) {
+    if (b.fora) {
+      // O endereço de fora (o Woodpecker) abre em outra aba, sem levar a página do painel junto.
+      const no = link(b.t, `mesa-botao mesa-bt ${b.classe ?? ''}`.trim(), b.href);
+      no.target = '_blank';
+      no.rel = 'noopener noreferrer';
+      return no;
+    }
     const no = botao(b.t, `mesa-bt ${b.classe ?? ''}`.trim(), () => agir(raia, b, no));
     return no;
+  }
+
+  // ---------- o plano da Train (caixas de publicação) ----------
+  const PLANO_VELHO = 30_000;
+  /** `<raia>:<caixa>` → { plano, em, pedindo, erro }: a gaveta aberta relê o plano a cada 30 s. */
+  const planos = new Map();
+  function planoDa(raia, caixaId) {
+    if (!['staging', 'production'].includes(caixaId) || !podeAgir()) return null;
+    const chave = `${raia.id}:${caixaId}`;
+    const guardado = planos.get(chave);
+    if (!guardado?.pedindo && (!guardado || agora() - guardado.em > PLANO_VELHO)) lerPlano(raia, caixaId, chave, guardado);
+    return planos.get(chave);
+  }
+  async function lerPlano(raia, caixaId, chave, anterior) {
+    planos.set(chave, { plano: anterior?.plano ?? null, em: anterior?.em ?? 0, erro: null, pedindo: true });
+    const desde = inicioDaTrain(raia, caixaId);
+    let plano = anterior?.plano ?? null;
+    let erro = null;
+    try {
+      plano = await api.get(`/api/mesa/train/${encodeURIComponent(raia.id)}/${caixaId}${desde ? `?desde=${desde}` : ''}`);
+    } catch (error) {
+      erro = error.message;
+    }
+    planos.set(chave, { plano, em: agora(), erro, pedindo: false });
+    const aberta = () => !gavetaNo.hidden && alvo.raia === raia.id && alvo.caixa === caixaId;
+    if (aberta()) pintarGaveta();
+    setTimeout(() => { if (aberta()) pintarGaveta(); }, PLANO_VELHO + 500);
   }
   /** Até 720 px as raias empilham em cartões (Cel-Mesa) e a gaveta vira a folha de baixo (Cel-Mesa-Caixa). */
   const celular = window.matchMedia(MIDIA_DO_CELULAR);
@@ -730,13 +764,116 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       const status = el('div', 'mesa-linha-status');
       if (l.statusTipo === 'abrindo') status.append(el('span', 'mesa-girando'));
       else if (l.statusTipo === 'mesa') status.append(clawdDaMesa({ modo: 'revisao', situacao: l.situacao }));
-      else if (l.statusTipo !== 'vaga') status.append(clawd(l.statusTipo));
+      else if (l.statusTipo === 'pipeline') status.append(el('span', 'mesa-girando'));
+      else if (!['vaga', 'preparo'].includes(l.statusTipo)) status.append(clawd(l.statusTipo));
       status.append(el('span', '', l.status));
       no.append(status);
     }
+    if (l.workflows?.length) no.append(workflowsNo(l.workflows));
     if (l.rascunho) no.append(rascunhoNo(l.rascunho));
     if (l.pergunta) no.append(perguntaNo(l.pergunta));
     if (l.botoes?.length) no.append(botoesNo(raia, l.botoes));
+    return no;
+  }
+
+  /** Uma ação da Mesa sem Change (a Train, um lote): o título, onde roda, a última fala se parou e os botões. */
+  function mesaNo(raia, m) {
+    const no = el('div', 'mesa-train');
+    no.dataset.status = m.statusTipo;
+    const texto = el('div', 'mesa-train-texto');
+    texto.append(el('strong', '', m.titulo), el('span', '', m.onde ?? m.status));
+    if (m.pergunta) texto.append(perguntaNo(m.pergunta));
+    const marca = { mesa: () => clawdDaMesa({ modo: 'publicacao' }), wait: () => clawd('wait') }[m.statusTipo]?.() ?? el('span', 'mesa-vaga', '⧗');
+    no.append(marca, texto);
+    if (m.botoes.length) no.append(botoesNo(raia, m.botoes));
+    return no;
+  }
+
+  /** Uma Change em Espera: o porquê e os botões de conferir ou publicar assim mesmo. */
+  function esperaNo(raia, e) {
+    const linha = el('div', 'mesa-linha');
+    linha.dataset.status = 'espera';
+    linha.append(topoDaLinha(raia, e.pr, e.titulo, e.idade), el('span', 'mesa-linha-porque', `‖ ${e.porque}`));
+    if (e.status) linha.append(el('div', 'mesa-linha-status', e.status));
+    if (e.botoes.length) linha.append(botoesNo(raia, e.botoes));
+    return linha;
+  }
+
+  /** A barra do topo da gaveta: quantas em cada bloco, numa faixa e em palavras (a cor nunca sozinha). */
+  function resumoNo(resumo) {
+    const no = el('div', 'mesa-resumo');
+    const barra = el('div', 'mesa-resumo-barra');
+    barra.setAttribute('role', 'img');
+    barra.setAttribute('aria-label', resumo.map((r) => `${r.n} ${r.nome}`).join(', '));
+    for (const r of resumo.filter((x) => x.n)) {
+      const faixa = el('i');
+      faixa.dataset.grupo = r.id;
+      faixa.style.flexGrow = String(r.n);
+      barra.append(faixa);
+    }
+    const legenda = el('div', 'mesa-resumo-legenda');
+    legenda.setAttribute('aria-hidden', 'true');
+    legenda.append(...resumo.map((r) => {
+      const item = el('span');
+      item.dataset.grupo = r.id;
+      item.append(el('b', '', String(r.n)), ` ${r.nome}`);
+      return item;
+    }));
+    no.append(barra, legenda);
+    return no;
+  }
+
+  const MARCA_DO_WORKFLOW = { ok: ['✓', 'verde'], falhou: ['✕', 'falhou'], rodando: ['●', 'rodando'] };
+  /** Cada workflow do Pipeline: a marca, o nome e o estado em palavras. */
+  function workflowsNo(workflows) {
+    const no = el('ul', 'mesa-workflows');
+    no.append(...workflows.map((w) => {
+      const item = el('li');
+      item.dataset.estado = w.estado;
+      const [marca, palavra] = MARCA_DO_WORKFLOW[w.estado];
+      const sinal = el('span', 'mesa-wf-marca', marca);
+      sinal.setAttribute('aria-hidden', 'true');
+      item.append(sinal, el('b', '', w.nome), el('span', 'mesa-nota', palavra));
+      return item;
+    }));
+    return no;
+  }
+
+  /** A Esteira da Train viva: quanto subiu, por que parou, e as estações na ordem, uma Change por vez. */
+  function esteiraNo(raia, e, m) {
+    const no = el('section', 'mesa-esteira');
+    no.setAttribute('aria-label', 'A Train');
+    if (e.porque || m?.statusTipo === 'wait') no.dataset.status = 'wait';
+    const cabeca = el('div', 'mesa-esteira-cabeca');
+    cabeca.append(el('strong', '', m?.titulo ?? 'Train de fora da Mesa'));
+    if (m) cabeca.append(el('span', 'mesa-nota', m.onde ?? m.status));
+    const barra = el('div', 'mesa-esteira-barra');
+    barra.setAttribute('role', 'progressbar');
+    barra.setAttribute('aria-valuemin', '0');
+    barra.setAttribute('aria-valuemax', String(e.progresso.total));
+    barra.setAttribute('aria-valuenow', String(e.progresso.feitas));
+    barra.setAttribute('aria-valuetext', e.progresso.texto);
+    for (const p of e.passos) {
+      const faixa = el('i');
+      faixa.dataset.estado = p.estado;
+      barra.append(faixa);
+    }
+    no.append(cabeca, barra, el('span', 'mesa-esteira-conta', e.progresso.texto));
+    if (e.porque) no.append(el('p', 'mesa-train-porque', e.porque));
+    if (m?.pergunta) no.append(perguntaNo(m.pergunta));
+    if (m?.botoes.length) no.append(botoesNo(raia, m.botoes));
+    const estacoes = el('ol', 'mesa-estacoes');
+    estacoes.append(...e.passos.map((p) => {
+      const item = el('li', 'mesa-estacao');
+      item.dataset.estado = p.estado;
+      if (p.estado === 'agora' || p.estado === 'falhou') item.setAttribute('aria-current', 'step');
+      item.append(topoDaLinha(raia, p.pr, p.titulo, ''), el('span', 'mesa-linha-sub', `@${p.autor} · ${p.texto}`));
+      if (p.workflows?.length) item.append(workflowsNo(p.workflows));
+      if (p.botoes?.length) item.append(botoesNo(raia, p.botoes));
+      return item;
+    }));
+    no.append(estacoes);
+    if (e.fora.length) no.append(el('p', 'mesa-nota', `fora da Train, em Espera: ${e.fora.map((f) => `#${f.pr}`).join(', ')}`));
     return no;
   }
 
@@ -809,7 +946,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   function pintarGaveta() {
     const raia = alvo.caixa ? raias().find((r) => r.id === alvo.raia) : null;
-    const g = raia ? gaveta(raia, alvo.caixa, maquinas(), agora(), opcoes()) : null;
+    const doPlano = raia ? planoDa(raia, alvo.caixa) : null;
+    const g = raia ? gaveta(raia, alvo.caixa, maquinas(), agora(), { ...opcoes(), plano: doPlano?.plano ?? null }) : null;
     const abrindo = gavetaNo.hidden && Boolean(g);
     const fechando = !gavetaNo.hidden && !g;
     if (abrindo) abriuGaveta = quemAbre();
@@ -836,6 +974,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (g.cabeca.nota) acao.append(el('span', 'mesa-nota', g.cabeca.nota));
       partes.push(acao);
     }
+    if (g.porqueDaTrain) partes.push(el('p', 'mesa-train-porque', g.porqueDaTrain));
+    if (g.resumo.some((r) => r.n)) partes.push(resumoNo(g.resumo));
     if (erroDaAcao) {
       const erro = el('p', 'mesa-gaveta-erro', erroDaAcao);
       erro.setAttribute('role', 'alert');
@@ -843,7 +983,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     }
     // Os fins, a Train e as ações da Mesa rolam junto com as linhas: fora da lista, muitos fins empurravam o resto para fora da gaveta.
     const lista = el('div', 'mesa-gaveta-lista');
-    if (g.train) {
+    if (g.train && !g.esteira) {
       const train = el('div', 'mesa-train');
       const texto = el('div', 'mesa-train-texto');
       texto.append(el('strong', '', g.train.titulo), el('span', '', g.train.sub));
@@ -851,56 +991,51 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (g.train.botoes.length) train.append(botoesNo(raia, g.train.botoes));
       lista.append(train);
     }
-    lista.append(...g.mesa.map((m) => {
-      const no = el('div', 'mesa-train');
-      no.dataset.status = m.statusTipo;
-      const texto = el('div', 'mesa-train-texto');
-      texto.append(el('strong', '', m.titulo), el('span', '', m.onde ?? m.status));
-      if (m.pergunta) texto.append(perguntaNo(m.pergunta));
-      const marca = { mesa: () => clawdDaMesa({ modo: 'publicacao' }), wait: () => clawd('wait') }[m.statusTipo]?.() ?? el('span', 'mesa-vaga', '⧗');
-      no.append(marca, texto);
-      if (m.botoes.length) no.append(botoesNo(raia, m.botoes));
-      return no;
-    }));
-    // Em Revisar, dois blocos: as em review em cima e as disponíveis embaixo, cada um com o seu título e quantas.
-    const emReview = g.linhas.filter((l) => l.emReview);
-    const blocos = caixa.id === 'revisar' && emReview.length
-      ? [['Em review', 'abrindo, rodando ou com rascunho', emReview], ['Para revisar', 'ninguém revisando ainda', g.linhas.filter((l) => !l.emReview)]]
-      : [[null, null, g.linhas]];
-    for (const [titulo, nota, linhas] of blocos) {
-      if (titulo && linhas.length) {
-        const cabecaDoBloco = el('div', 'mesa-bloco-titulo mesa-grupo-titulo');
-        cabecaDoBloco.append(el('b', '', `${titulo} · ${linhas.length}`), el('span', 'mesa-nota', nota));
-        lista.append(cabecaDoBloco);
+    // Com a Train viva, o cartão da ação dela vira a cabeça da Esteira; as outras ações da Mesa ficam como antes.
+    const daTrain = g.esteira ? g.mesa.find((m) => /^Train/.test(m.titulo)) ?? null : null;
+    const deFora = g.esteira && g.train && !daTrain ? { titulo: g.train.titulo, onde: g.train.sub, botoes: g.train.botoes } : null;
+    if (g.esteira) lista.append(esteiraNo(raia, g.esteira, daTrain ?? deFora));
+    else if (doPlano?.pedindo && !doPlano.plano) lista.append(el('p', 'mesa-nota', 'lendo a ordem da Train no Dev-flow…'));
+    else if (doPlano?.erro && !doPlano.plano) lista.append(el('p', 'mesa-nota', `não deu para ler a ordem da Train: ${doPlano.erro}`));
+    lista.append(...g.mesa.filter((m) => m !== daTrain).map((m) => mesaNo(raia, m)));
+    for (const grupo of g.grupos) {
+      if (grupo.id === 'livre' && g.esteira) continue;
+      const linhas = grupo.linhas.map((l) => linhaDaGaveta(raia, l));
+      if (grupo.id === 'nao') {
+        linhas.push(...g.espera.map((e) => esperaNo(raia, e)));
+        if (!linhas.length) continue;
+        const bloco = el('details', 'mesa-grupo');
+        bloco.dataset.grupo = grupo.id;
+        const resumo = el('summary', 'mesa-bloco-titulo mesa-grupo-titulo');
+        resumo.append(el('b', '', `${grupo.nome} · ${linhas.length}`), el('span', 'mesa-nota', grupo.nota));
+        bloco.append(resumo);
+        if (g.conferirTodas) bloco.append(botoesNo(raia, [g.conferirTodas]));
+        bloco.append(...linhas);
+        lista.append(bloco);
+        continue;
       }
-      lista.append(...linhas.map((l) => linhaDaGaveta(raia, l)));
+      if (!linhas.length) continue;
+      const bloco = el('section', 'mesa-grupo');
+      bloco.dataset.grupo = grupo.id;
+      const titulo = el('div', 'mesa-bloco-titulo mesa-grupo-titulo');
+      titulo.append(el('b', '', `${grupo.nome} · ${linhas.length}`), el('span', 'mesa-nota', grupo.nota));
+      bloco.append(titulo, ...linhas);
+      lista.append(bloco);
     }
-    if (!g.linhas.length) lista.append(el('p', 'mesa-nota', caixa.vazia));
+    if (!g.linhas.length && !g.espera.length && !g.esteira) lista.append(el('p', 'mesa-nota', caixa.vazia));
     if (g.sobras.length) {
-      const sobras = el('div', 'mesa-sobras');
-      const titulo = el('div', 'mesa-bloco-titulo');
+      const sobras = el('details', 'mesa-sobras');
+      const titulo = el('summary', 'mesa-bloco-titulo');
       titulo.append(el('b', '', `Rascunhos sem uso · ${g.sobras.length}`), el('span', 'mesa-nota', 'o PR saiu de Revisar'));
-      if (g.descartarSobras) titulo.append(botaoDaMesa(raia, g.descartarSobras));
-      sobras.append(titulo, ...g.sobras.map((s) => {
+      sobras.append(titulo);
+      if (g.descartarSobras) sobras.append(botoesNo(raia, [g.descartarSobras]));
+      sobras.append(...g.sobras.map((s) => {
         const linha = el('div', 'mesa-sobra');
         linha.append(el('span', 'mesa-linha-pr', `#${s.pr}`), el('span', '', s.texto));
         if (s.botoes.length) linha.append(botoesNo(raia, s.botoes));
         return linha;
       }));
       lista.append(sobras);
-    }
-    if (g.espera.length) {
-      const titulo = el('div', 'mesa-bloco-titulo mesa-espera-titulo');
-      titulo.append(el('b', '', `‖ Em Espera · ${g.espera.length}`), el('span', 'mesa-nota', 'esperando uma dependência de Release'));
-      if (g.conferirTodas) titulo.append(botaoDaMesa(raia, g.conferirTodas));
-      lista.append(titulo, ...g.espera.map((e) => {
-        const linha = el('div', 'mesa-linha');
-        linha.dataset.status = 'espera';
-        linha.append(topoDaLinha(raia, e.pr, e.titulo, e.idade), el('span', 'mesa-linha-porque', e.porque));
-        if (e.status) linha.append(el('div', 'mesa-linha-status', e.status));
-        if (e.botoes.length) linha.append(botoesNo(raia, e.botoes));
-        return linha;
-      }));
     }
     if (g.fins.length) {
       const feitos = el('details', 'mesa-feitos');

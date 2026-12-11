@@ -17,8 +17,20 @@ const MAQUINAS = [{ id: 'mac', nome: 'Mac', tipo: 'mac' }, { id: 'vps-dev', nome
 const FILA = JSON.stringify({ souRevisor: true, urlRepo: 'https://github.com/onebeatco/jaguar-beta', mesa: { revisar: [], publicarHml: [], publicarProd: [], comAutores: [], alerta: [] } });
 const FICHA = JSON.stringify({ state: { state: '5', label: 'aprovada, esperando a Release de Staging', trilha: { passos: [] } }, obs: { events: [], prs: [] } });
 
+const passoDoPlano = (prod, hml, extra = {}) => ({ prod, hml, titulo: `PR ${prod}`, autor: 'ana', state: '5', desde: '2026-12-10T10:00:00Z', ...extra });
+const PLANO = JSON.stringify({
+  em_curso: [passoDoPlano(1071, 1070, { state: '5c', passo: 'follow' })],
+  ordem: [passoDoPlano(825, 1214), passoDoPlano(735, 736, { encosta: true })],
+  espera: [passoDoPlano(542, 554, { espera: { em_espera: true } })],
+  motivo: null,
+});
+const FICHA_EM_CURSO = JSON.stringify({
+  state: { state: '5c', warnings: [{ code: 'pipeline_failed', msg: 'O Pipeline de Staging falhou' }, { code: 'outro', msg: 'x' }] },
+  obs: { prs: [{ number: 1070, pipeline: { execucoes: [{ workflow: 'staging-frontend', status: 'completed', conclusao: 'failure', url: 'https://ci/p/17' }] } }] },
+});
+
 /** Servidor de verdade com as rotas da Mesa, banco em memória, medição de verdade e runner falso. */
-async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, motorDisponivel = () => true } = {}) {
+async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, motorDisponivel = () => true, agora = Date.now } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'BETA', cliente: null, pastas: { mac: '/m/jaguar-beta', 'vps-dev': '/home/dev/projects/jaguar-beta' }, repositorios: [], apelidos: [] }, 1);
   banco.salvarProjeto(null, { nome: 'Hering', cliente: null, pastas: { mac: '/m/hering' }, repositorios: ['hering-beta', 'hering-front'], apelidos: [] }, 1);
@@ -27,7 +39,7 @@ async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, moto
   const scripts = [];
   const run = async (maquina, script) => {
     scripts.push([maquina.id, script]);
-    const qual = ['installed_plugins.json', '.claude-plugin/plugin.json', 'flow-queue', 'step-session', 'rascunho.sh', 'whoami', 'flow.sh']
+    const qual = ['installed_plugins.json', '.claude-plugin/plugin.json', 'flow-train-collect', 'flow-queue', 'step-session', 'rascunho.sh', 'whoami', 'flow.sh']
       .find((trecho) => script.includes(trecho));
     const resposta = respostas[qual]?.(script);
     if (resposta instanceof Error) throw resposta;
@@ -39,10 +51,11 @@ async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, moto
       'rascunho.sh': '[]',
       whoami: 'host mac\nyou    : @eu\nsaida 0\n',
       'flow.sh': FICHA,
+      'flow-train-collect': PLANO,
     }[qual];
   };
   const raias = () => raiasDaMesa(banco.cadastro(), banco.chavesDaMesa());
-  const medicao = createMedicao({ raias, maquinas: () => MAQUINAS, run, pastaExiste: async (m) => m === 'mac', dir });
+  const medicao = createMedicao({ raias, maquinas: () => MAQUINAS, run, pastaExiste: async (m) => m === 'mac', dir, agora });
   let mudou = 0;
   const routes = createMesaRoutes({
     banco,
@@ -233,4 +246,36 @@ test('GET /api/mesa: podeAgir (launch e o claude) e as ações de cada raia', as
   assert.equal((await (await montar(t, { mesaAcoes: acoesFalsas(), motorDisponivel: () => false })).pedir('/api/mesa')).body.data.podeAgir, false);
   assert.equal((await (await montar(t, { launch: false, mesaAcoes: acoesFalsas() })).pedir('/api/mesa')).body.data.podeAgir, false);
   assert.deepEqual((await (await montar(t)).pedir('/api/mesa')).body.data.raias[0].acoes, []);
+});
+
+test('train: o plano do jp no clone do Mac, o Pipeline de quem está em curso e as que subiram desde o começo', async (t) => {
+  let plano = PLANO;
+  let relogio = 1_000_000;
+  const app = await montar(t, { agora: () => relogio, respostas: { 'flow.sh': () => FICHA_EM_CURSO, 'flow-train-collect': () => plano } });
+  const { status, body } = await app.pedir('/api/mesa/train/BETA/staging?desde=1000');
+  assert.equal(status, 200);
+  assert.match(app.scripts.find(([, s]) => s.includes('flow-train-collect'))[1], /plan --environment staging --json/);
+  assert.deepEqual(body.data.emCurso[0].pipeline, {
+    execucoes: [{ workflow: 'staging-frontend', status: 'completed', conclusao: 'failure', url: 'https://ci/p/17', inicio: null, fim: null }],
+    avisos: ['O Pipeline de Staging falhou'],
+  });
+  assert.deepEqual(body.data.ordem.map((p) => [p.prod, p.encosta]), [[825, false], [735, true]]);
+  assert.deepEqual(body.data.espera.map((p) => [p.prod, p.espera]), [[542, true]]);
+  assert.deepEqual(body.data.subiram, []);
+  // A 1071 e a 825 saíram do plano: subiram. A 542 saiu da Espera para a ordem.
+  plano = JSON.stringify({ em_curso: [], ordem: [passoDoPlano(735, 736), passoDoPlano(542, 554)], espera: [], motivo: null });
+  assert.equal((await app.pedir('/api/mesa/train/BETA/staging?desde=1000')).body.data.ordem.length, 2, 'ainda o guardado');
+  relogio += 30_000;
+  const depois = (await app.pedir('/api/mesa/train/BETA/staging?desde=1000')).body.data;
+  assert.deepEqual(depois.subiram.map((p) => p.prod), [1071, 825]);
+  assert.deepEqual((await app.pedir('/api/mesa/train/BETA/staging?desde=2000')).body.data.subiram, [], 'outra Train recomeça a conta');
+  assert.deepEqual((await app.pedir('/api/mesa/train/BETA/staging')).body.data.subiram, [], 'sem desde, sem conta');
+  const antes = app.scripts.length;
+  for (const caminho of ['/api/mesa/train/BETA/revisar', '/api/mesa/train/BETA/__proto__', '/api/mesa/train/Hering/staging',
+    '/api/mesa/train/BETA/staging?desde=ontem', '/api/mesa/train/BETA%3Brm/staging']) {
+    assert.equal((await app.pedir(caminho)).status, 400, caminho);
+  }
+  assert.equal(app.scripts.length, antes, 'nenhum chegou ao runner');
+  const sem = await montar(t, { launch: false });
+  assert.equal((await sem.pedir('/api/mesa/train/BETA/staging')).status, 403);
 });

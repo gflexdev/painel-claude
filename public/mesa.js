@@ -39,6 +39,8 @@ const abrindoEm = (maquinas, m, review) => `abrindo a sessão${review ? ' de rev
 const SITUACAO_DA_SESSAO = { working: 'trabalhando', waiting: 'pede você', error: 'deu erro', idle: 'espera você', ended: 'sessão encerrada' };
 /** A sessão da ação da Mesa parou e espera você (o OK da Train, uma pergunta, um erro): a linha mostra a última fala dela. */
 const parada = (a) => a.estado === 'rodando' && ['idle', 'waiting', 'error'].includes(a.situacao);
+/** A última fala termina numa pergunta? Senão a sessão parou no meio do trabalho, sem pedir nada. */
+const perguntou = (a) => /\?\s*$/.test(String(a.resumo ?? '').trim());
 const CORTE = 240;
 /** Um texto longo em leitura rápida: o começo e, se ele foi cortado, o inteiro. */
 const cortado = (t) => (t ? { curto: t.length > CORTE ? `${t.slice(0, CORTE - 1)}…` : t, inteiro: t.length > CORTE ? t : null } : null);
@@ -64,6 +66,67 @@ function trainViva(raia) {
   const mesa = (raia.acoes ?? []).find((a) => ativa(a) && a.chave?.startsWith('esteira-'));
   return mesa ? (mesa.chave === 'esteira-prod' ? 'Production' : 'Staging') : null;
 }
+/** Quando começou a Train viva da caixa (ms), para a gaveta contar as que subiram desde então; null sem Train. */
+export function inicioDaTrain(raia, caixaId) {
+  if (!AMBIENTE[caixaId]) return null;
+  const fora = (raia.passos ?? []).find((p) => p.passo === 'train' && p.ambiente === caixaId);
+  const desde = fora ? (typeof fora.desde === 'string' ? Date.parse(fora.desde) : fora.desde) : null;
+  if (Number.isFinite(desde)) return desde;
+  const chave = caixaId === 'production' ? 'esteira-prod' : 'esteira-hml';
+  return (raia.acoes ?? []).find((a) => ativa(a) && a.chave === chave)?.pedidaEm ?? null;
+}
+
+const ESTADO_DO_WORKFLOW = { success: 'ok', failure: 'falhou', cancelled: 'falhou', timed_out: 'falhou' };
+/** As execuções do Pipeline de uma Change em curso: verde, falhou ou rodando, com o endereço no Woodpecker. */
+function workflowsDe(p) {
+  return (p.pipeline?.execucoes ?? []).map((e) => ({
+    nome: e.workflow, url: e.url,
+    estado: ESTADO_DO_WORKFLOW[e.conclusao] ?? (e.status === 'completed' ? 'ok' : 'rodando'),
+  }));
+}
+const falhou = (p) => workflowsDe(p).some((w) => w.estado === 'falhou');
+const nomesQueFalharam = (p) => workflowsDe(p).filter((w) => w.estado === 'falhou').map((w) => w.nome).join(', ');
+function textoDoCurso(p, ambiente) {
+  if (falhou(p)) return `merge feito · o Pipeline de ${ambiente} falhou: ${nomesQueFalharam(p)}`;
+  if (p.migracao) return 'merge feito · falta a migração manual';
+  if (!workflowsDe(p).length) return 'merge feito · o Pipeline ainda não foi lido';
+  return `merge feito · Pipeline de ${ambiente} rodando`;
+}
+const abrirNoCi = (p) => {
+  const w = workflowsDe(p).find((x) => x.estado === 'falhou' && x.url);
+  return w ? { t: 'Abrir no Woodpecker', href: w.url, classe: 'leve', fora: true } : null;
+};
+/** Por que nada da ordem sobe: a Change em curso cujo Pipeline falhou segura a Train inteira (regra do jp). */
+function porqueDaTrain(plano, ambiente) {
+  const presa = plano.emCurso.find(falhou);
+  if (presa) return `Nada da ordem sobe enquanto o #${presa.prod} não terminar o Pipeline: o ${nomesQueFalharam(presa)} de ${ambiente} falhou. Rode de novo no Woodpecker ou corrija na branch.`;
+  return plano.motivo;
+}
+
+/**
+ * A Esteira de uma Train (Por vez + Esteira): as que subiram, a em curso com o Pipeline de cada workflow, a ordem que
+ * falta e as de fora, em Espera. O plano vem de GET /api/mesa/train; `subiram` só existe com a Train viva.
+ */
+export function esteiraDaTrain(plano, caixaId, github = null) {
+  const ambiente = AMBIENTE[caixaId];
+  const passo = (p, estado, texto, extra = {}) => ({ pr: p.prod, titulo: p.titulo, autor: p.autor, estado, texto, ...extra });
+  const passos = [
+    ...(plano.subiram ?? []).map((p) => passo(p, 'feito', 'subiu · saiu da Train')),
+    ...plano.emCurso.map((p) => passo(p, falhou(p) ? 'falhou' : 'agora', textoDoCurso(p, ambiente), {
+      workflows: workflowsDe(p), botoes: [abrirNoCi(p)].filter(Boolean),
+    })),
+    ...plano.ordem.map((p) => passo(p, 'fila', p.encosta ? 'na fila · por último: mexe nos arquivos de outra' : 'na fila')),
+  ];
+  const feitas = (plano.subiram ?? []).length;
+  return {
+    progresso: { feitas, total: passos.length, texto: `${feitas} de ${passos.length} subiram · ${contar(passos.length - feitas, 'falta', 'faltam')}${plano.espera.length ? ` · ${plano.espera.length} fora, em Espera` : ''}` },
+    porque: porqueDaTrain(plano, ambiente),
+    passos,
+    fora: plano.espera.map((p) => ({ pr: p.prod, titulo: p.titulo })),
+    github,
+  };
+}
+
 /**
  * A raia aceita ▶ que abrem sessão? Pede o podeAgir (o launch, o claude e o jp do Mac), uma leitura sem erro (o Dev-flow
  * fora some com eles, spec Desvio 14) e você revisor. Medindo mantém.
@@ -402,7 +465,7 @@ function daAcao(a, maquinas, agir) {
       botoes: agir ? [{ t: 'Cancelar', cancelar: a.id, classe: 'leve' }] : [],
     };
   }
-  const como = SITUACAO_DA_SESSAO[a.situacao];
+  const como = a.situacao === 'idle' && parada(a) ? (perguntou(a) ? 'pergunta a você' : 'parou no meio, sem perguntar') : SITUACAO_DA_SESSAO[a.situacao];
   const onde = `pela Mesa · ${nomeDa(maquinas, a.maquina)}${como ? ` · ${como}` : ''}`;
   const status = `${a.titulo ?? a.acao} · ${onde}`;
   if (parada(a)) {
@@ -504,7 +567,35 @@ function ondeEsta(raia, change) {
  * A gaveta de uma caixa: as Changes mais antigas primeiro, com a sessão de fora, o rascunho, a ação da Mesa e os botões
  * de cada uma; no topo, os fins das últimas 24 h. `podeAgir` como em caixasDaRaia.
  */
-export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrindo = null } = {}) {
+const GRUPO_DO_STATUS = { wait: 'vez', mesa: 'anda', vaga: 'anda', abrindo: 'anda', fora: 'anda' };
+/** Os blocos da gaveta Por vez, na ordem em que aparecem. */
+export const GRUPOS_DA_GAVETA = Object.freeze([
+  { id: 'vez', nome: 'Sua vez', nota: 'decida pela linha' },
+  { id: 'anda', nome: 'Andando', nota: 'ninguém precisa de você' },
+  { id: 'livre', nome: { revisar: 'Para revisar', outra: 'Para subir' }, nota: 'mais antigas primeiro' },
+  { id: 'nao', nome: 'Ainda não dá', nota: 'rascunho no GitHub ou em Espera' },
+]);
+
+/**
+ * O Pipeline da Change em curso na linha da caixa de publicação, pelo plano da Train: falhou é sua vez (rodar de novo
+ * no Woodpecker), rodando está andando.
+ */
+function comPipeline(linha, l, plano, caixaId) {
+  const p = plano?.emCurso.find((c) => c.prod === l.prod);
+  if (!p || linha.statusTipo) return linha;
+  const ambiente = AMBIENTE[caixaId];
+  return {
+    ...linha, status: textoDoCurso(p, ambiente), statusTipo: falhou(p) ? 'wait' : 'pipeline', workflows: workflowsDe(p),
+    botoes: [abrirNoCi(p), ...linha.botoes].filter(Boolean),
+  };
+}
+
+/**
+ * A gaveta de uma caixa, Por vez: as Changes em quatro blocos (sua vez, andando, livres, ainda não dá), com a sessão de
+ * fora, o rascunho, a ação da Mesa e os botões de cada uma. Na caixa de publicação, o `plano` da Train (opcional) põe
+ * as livres na ordem dela, diz o Pipeline de quem está em curso e, com a Train viva, monta a Esteira.
+ */
+export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrindo = null, plano = null } = {}) {
   const caixa = CAIXAS.find((c) => c.id === caixaId);
   if (!caixa || !raia.leitura) return null;
   const abre = podeAbrir(raia, podeAgir);
@@ -515,24 +606,43 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   // Em Revisar, as em review (abrindo, na espera, rodando, de fora ou com rascunho) vêm antes das livres.
   const emReview = (l) => caixa.id === 'revisar' && Boolean(reviewDaChange(raia, l, maquinas, abrindo));
   const ordem = [...ativas.filter(emReview), ...ativas.filter((l) => !emReview(l))];
+  // Com o plano da Train, as livres da caixa de publicação seguem a ordem dela; as de fora do plano vão para o fim.
+  const naOrdem = (l) => {
+    const i = plano ? plano.ordem.findIndex((p) => p.prod === l.prod) : -1;
+    return i < 0 ? Infinity : i;
+  };
+  if (plano && AMBIENTE[caixa.id]) ordem.sort((a, b) => naOrdem(a) - naOrdem(b));
   const linhas = ordem.map((l) => {
     const { status, statusTipo, situacao: sit = null, botoes, passo, rascunho = null, pergunta = null } = botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo });
     const fora = passo ? { status: `em review por @${passo.login} · ${nomeDa(maquinas, passo.maquina)} · ${quandoFoi(passo.desde, agora)}`, statusTipo: 'fora' } : {};
-    return {
+    const encosta = plano?.ordem.find((p) => p.prod === l.prod)?.encosta;
+    const linha = comPipeline({
       pr: l.prod, titulo: l.titulo, autor: l.autor, idade: l.parada, alerta: l.alerta, status, statusTipo, situacao: sit, ...fora, botoes, rascunho, pergunta,
-      emReview: emReview(l),
-      sub: caixa.id === 'revisar' ? `review em #${l.review} · @${l.autor} · ${l.rotulo}` : `review em #${l.review} · @${l.autor}`,
+      workflows: null,
+      sub: [caixa.id === 'revisar' ? `review em #${l.review} · @${l.autor} · ${l.rotulo}` : `review em #${l.review} · @${l.autor}`,
+        encosta && 'por último na Train: mexe nos arquivos de outra'].filter(Boolean).join(' · '),
       bundle: l.conjunto ? `Bundle de ${l.conjunto.membros}` : null,
-    };
+    }, l, plano, caixa.id);
+    if (l.em_preparo && !linha.statusTipo) Object.assign(linha, { status: 'PR em rascunho no GitHub: o autor ainda não liberou', statusTipo: 'preparo' });
+    return { ...linha, grupo: l.em_preparo ? 'nao' : GRUPO_DO_STATUS[linha.statusTipo] ?? (linha.statusTipo === 'pipeline' ? 'anda' : 'livre') };
   });
   const train = passosDeFora(raia).find((p) => p.passo === 'train' && p.ambiente === caixa.id);
   const botao = botaoDaCaixa(raia, caixa, podeAgir, maquinas, abrindo);
   const mesaSemChange = acoesDa(raia, caixa.id).filter((a) => ativa(a) && a.change == null);
   const fins = finsDa(raia, caixa.id, maquinas, agir);
+  const mesa = mesaSemChange.map((a) => ({ titulo: a.titulo ?? `${a.acao} · ${caixa.nome}`, ...daAcao(a, maquinas, agir) }));
+  const contarGrupo = (id) => linhas.filter((l) => l.grupo === id).length
+    + (id === 'nao' ? esperando.length : 0)
+    + (id === 'vez' ? mesa.filter((m) => m.statusTipo === 'wait').length : 0)
+    + (id === 'anda' ? mesa.filter((m) => m.statusTipo !== 'wait').length : 0);
+  const viva = AMBIENTE[caixa.id] && trainViva(raia) === AMBIENTE[caixa.id];
+  const esteira = viva && plano ? esteiraDaTrain(plano, caixa.id) : null;
+  // Com a Esteira, as Changes da Train aparecem só nas estações dela.
+  const naEsteira = new Set(esteira?.passos.map((p) => p.pr) ?? []);
   return {
     titulo: `${caixa.nome} · ${raia.nome}`,
     n: ativas.length,
-    frase: `${caixa.frase} · mais antigas primeiro`,
+    frase: caixa.frase,
     linhas,
     sobras: caixa.id === 'revisar'
       ? sobras(raia).map((r) => ({
@@ -556,7 +666,16 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
       ? { botao: { ...botao, t: `▶ ${botao.t}`, classe: 'cheio' }, nota: caixa.id === 'revisar' ? 'uma Demanda por Change; a máquina se escolhe antes de abrir'
         : botao.acao === 'train' ? 'sobe todas, uma por vez; a ordem espera o seu OK antes do primeiro merge' : null }
       : null,
-    mesa: mesaSemChange.map((a) => ({ titulo: a.titulo ?? `${a.acao} · ${caixa.nome}`, ...daAcao(a, maquinas, agir) })),
+    mesa,
+    resumo: GRUPOS_DA_GAVETA.map((g) => ({ id: g.id, n: contarGrupo(g.id), nome: (g.nome.revisar ? g.nome[caixa.id === 'revisar' ? 'revisar' : 'outra'] : g.nome).toLowerCase() })),
+    grupos: GRUPOS_DA_GAVETA.map((g) => ({
+      id: g.id, nome: g.nome.revisar ? g.nome[caixa.id === 'revisar' ? 'revisar' : 'outra'] : g.nome,
+      nota: g.id === 'livre' && plano && AMBIENTE[caixa.id] ? 'na ordem da Train' : g.nota,
+      linhas: linhas.filter((l) => l.grupo === g.id && !naEsteira.has(l.pr)),
+    })),
+    // A Esteira entra no lugar das livres quando a Train da caixa está viva; parada, o porquê vai na nota do ▶ Train.
+    esteira,
+    porqueDaTrain: !viva && plano && AMBIENTE[caixa.id] ? porqueDaTrain(plano, AMBIENTE[caixa.id]) : null,
     fins,
     limparFins: agir && fins.length > 1 ? { t: 'Dispensar todos', dispensar: fins.map((f) => f.id), classe: 'leve' } : null,
     emEspera: esperando.length ? `+ ${esperando.length} em Espera` : null,

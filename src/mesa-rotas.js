@@ -4,6 +4,7 @@
 //   POST /api/mesa/medir               { raia? , velhas? }: põe na fila; sem raia, todas; velhas, as de mais de 2 min
 //   GET  /api/mesa/ficha/<raia>/<pr>   flow.sh --json --pr N no clone do Mac, guardado por 60 s
 //   GET  /api/mesa/pr/<pr>             a busca fora da Mesa: flow.sh em cada raia, uma por vez
+//   GET  /api/mesa/train/<raia>/<caixa>[?desde=ms]  o plano da Train de staging ou production, com o Pipeline em curso
 //   GET  /api/mesa/repositorios        as raias candidatas com pasta no Mac, a topologia e as chaves
 //   POST /api/mesa/chaves              { projeto, repositorio, na_mesa?, vigiado?, auto?, ordem? }
 //   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina? }: o ▶ (PR 9, src/mesa-acoes.js)
@@ -22,11 +23,12 @@ import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js'
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+))?$/;
 const PR = /^\d{1,7}$/;
 const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar', 'dispensar', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
 const ID = /^[\w-]{1,80}$/;
+const AMBIENTE_DA_CAIXA = { staging: 'staging', production: 'production' };
 const MAX_PRS = 100;
 const numeroDePr = (n) => Number.isInteger(n) && n > 0 && n <= 9_999_999;
 const OFF = 'desligado nos Ajustes';
@@ -108,6 +110,19 @@ export function createMesaRoutes(deps) {
   async function ficha(res, raia, pr) {
     try {
       return sendJson(res, 200, { success: true, data: await medicao.ficha(raia.id, Number(pr)) });
+    } catch (error) {
+      return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
+    }
+  }
+
+  async function train(res, raiaCrua, caixa, desde) {
+    const raia = raiaDaRota(raiaCrua);
+    if (!raia) return erro(res, 400, 'a raia não está na Mesa');
+    const ambiente = Object.hasOwn(AMBIENTE_DA_CAIXA, caixa) ? AMBIENTE_DA_CAIXA[caixa] : null;
+    if (!ambiente) return erro(res, 400, 'a caixa não tem Train');
+    if (desde !== null && !/^\d{1,15}$/.test(desde)) return erro(res, 400, 'desde inválido');
+    try {
+      return sendJson(res, 200, { success: true, data: await medicao.train(raia.id, ambiente, desde === null ? null : Number(desde)) });
     } catch (error) {
       return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
     }
@@ -249,10 +264,10 @@ export function createMesaRoutes(deps) {
     async handle(req, res, url) {
       const rota = ROTA.exec(url.pathname);
       if (!rota) return false;
-      const [, nome, raiaCrua, prDaFicha, prDaBusca] = rota;
+      const [, nome, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain] = rota;
       const post = POST.has(nome);
       if (req.method !== (post ? 'POST' : 'GET')) return false;
-      const leitura = !nome && !raiaCrua && !prDaBusca;
+      const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain;
       if (!hasToken(req, url) || (!leitura && !isOn('launch'))) {
         req.resume();
         erro(res, hasToken(req, url) ? 403 : 401, hasToken(req, url) ? OFF : 'token inválido');
@@ -265,6 +280,7 @@ export function createMesaRoutes(deps) {
       else if (nome === 'dispensar') await dispensar(req, res);
       else if (nome === 'decisao') await decisao(req, res);
       else if (nome === 'repositorios') repositorios(res);
+      else if (raiaDaTrain) await train(res, raiaDaTrain, caixaDaTrain, url.searchParams.get('desde'));
       else if (prDaBusca) {
         if (!PR.test(prDaBusca)) erro(res, 400, 'número do PR inválido');
         else await porPr(res, prDaBusca);
