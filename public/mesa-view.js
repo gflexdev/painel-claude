@@ -212,6 +212,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       const [caminho, corpoDoPedido] = b.dispensar ? ['/api/mesa/dispensar', { ids: b.dispensar }]
         : b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
         : b.decisao ? ['/api/mesa/decisao', { raia: raia.id, pr: b.pr, decisao: b.decisao }]
+        : b.responder ? [`/api/permissions/${encodeURIComponent(b.responder.id)}`, { decision: 'allow', answers: { [b.responder.pergunta]: b.responder.opcao } }]
         : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
           : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina }];
       // O POST leva uns segundos (lê as Sessões de passo e abre a sessão): até ele voltar, a linha diz "abrindo…".
@@ -240,7 +241,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
             agir: async () => {
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
-              if (b.script || b.decisao) await pedido;
+              if (b.script || b.decisao || b.responder) await pedido;
             },
           });
           confirmaNo.addEventListener('close', feito, { once: true });

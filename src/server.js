@@ -529,6 +529,7 @@ if (banco) {
       return import(pathToFileURL(join(jp, 'skills', 'flow', 'scripts', 'flow-actions.mjs')).href);
     },
     modelo: modeloDaMesa,
+    pedidos: (sessionId) => permissions.forSession(sessionId),
     log,
     onError: logError,
   });
