@@ -42,7 +42,7 @@ async function montar({ launch = true, loopback = true } = {}) {
   return { pedir, rodadas, close };
 }
 
-test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac no limite manda para a vps-dev', async () => {
+test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac mais cheio manda para a vps-dev', async () => {
   const app = await montar();
   try {
     assert.equal((await app.pedir('/api/escolha?projeto=oabrj-convenios', { token: 'errado' })).status, 401);
@@ -52,7 +52,7 @@ test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac 
     assert.equal(status, 200);
     assert.equal(body.data.sugerida, 'vps-dev');
     assert.deepEqual(body.data.rede, { rede: 'oab-vpn', padrao: 'oabrj' });
-    assert.equal(body.data.maquinas.find((m) => m.id === 'mac').motivo, '4 de 4 sessões');
+    assert.deepEqual([body.data.maquinas.find((m) => m.id === 'mac').elegivel, body.data.maquinas.find((m) => m.id === 'mac').resumo.split(' · ')[0]], [true, '4 de 4 sessões']);
   } finally {
     await app.close();
   }

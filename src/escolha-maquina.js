@@ -11,7 +11,10 @@ import { MACHINE_NAME } from './remote.js';
  */
 export const maquinasDaEscolha = (maquinas) => maquinas.filter((m) => m.id === MAC_ID || MACHINE_NAME.test(m.id));
 
-/** Máquina sem valor nos Ajustes (limiteDeSessoes). */
+/**
+ * Máquina sem valor nos Ajustes (limiteDeSessoes). O limite só pesa na ocupação (qual é a menos ocupada): nenhuma
+ * máquina sai da escolha por ter sessões demais; quem avalia é você.
+ */
 export const LIMITE_PADRAO = 4;
 /** Peso da Carga na ocupação; crítica tira a máquina antes. */
 const PESO = Object.freeze({ normal: 0, alta: 0.5, 'sem-leitura': 0.5 });
@@ -37,7 +40,6 @@ function filtroDe(m, rede) {
   if (!m.pasta) return ['pasta', 'a pasta não existe aqui'];
   if (m.recusa) return ['recusa', m.recusa];
   if (m.rede === 'nao-alcanca') return ['rede', `sem ${rede} agora`];
-  if (m.sessoes >= m.limite) return ['limite', `${m.sessoes} de ${m.limite} sessões`];
   if (m.carga.nivel === 'critica') return ['carga', textoDaCarga(m.carga)];
   return [null, null];
 }
