@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRunner } from '../src/carga-rotas.js';
 import { createMedicao } from '../src/mesa-medicao.js';
+import { registrosDaSaida } from '../src/mesa-plugin.js';
 import { buscar, caixasDaRaia, estadoDaRaia, pulso } from '../public/mesa.js';
 
 const JP = fileURLToPath(new URL('./fixtures/jp-falso', import.meta.url));
@@ -169,13 +170,14 @@ test('o jp falso (PR 9): o registro local no clone, os descartes e o pedido de c
   const { medicao, medir, raias } = montar(t);
   await medir();
   const clone = raias[0].clones.mac;
-  assert.deepEqual(await medicao.registrosAgora('BETA', 'mac'), []);
+  const registros = async () => registrosDaSaida(await medicao.rodar('BETA', 'mac', 'registros'));
+  assert.deepEqual(await registros(), []);
   mkdirSync(join(clone, '.jp-falso', 'registros'), { recursive: true });
   writeFileSync(join(clone, '.jp-falso', 'registros', 'esteira-hml.json'),
     JSON.stringify({ chave: 'esteira-hml', tipo: 'train', alvo: 'hml', at: '2026-12-10T12:00:00Z', devflow_id: null, rascunho_pronto: false }));
-  assert.deepEqual((await medicao.registrosAgora('BETA', 'mac')).map((r) => r.chave), ['esteira-hml']);
+  assert.deepEqual((await registros()).map((r) => r.chave), ['esteira-hml']);
   assert.match(await medicao.rodar('BETA', 'mac', 'descartar_registro', { chave: 'esteira-hml' }), /discarded: esteira-hml/);
-  assert.deepEqual(await medicao.registrosAgora('BETA', 'mac'), []);
+  assert.deepEqual(await registros(), []);
   await medicao.rodar('BETA', 'mac', 'descartar_rascunho', { pr: 525 });
   await medicao.rodar('BETA', 'mac', 'descartar_passo', { id: 'falso-train-beta' });
   await medir('BETA');

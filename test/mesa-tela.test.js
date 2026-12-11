@@ -235,7 +235,8 @@ test('pilulaDaVez: quantos rascunhos esperam o seu OK e a gaveta da primeira rai
   assert.deepEqual(pilulaDaVez([sem, raia()]), { n: 1, texto: 'sua vez', href: '#/mesa/BETA/revisar' });
   assert.equal(pilulaDaVez([sem]), null);
   // Sem rascunho pronto, só a Train parada: a pílula leva à caixa dela (antes, quebrava a Mesa inteira).
-  const train = raia({ id: 'FRONT', rascunhos: [], acoes: [acao({ acao: 'train', caixa: 'staging', chave: 'esteira-hml', change: null, pr: null, situacao: 'idle' })] });
+  const pergunta = { id: 'q', questions: [{ question: 'Subo?', kind: 'choice', multiSelect: false, options: [{ label: 'Sim' }] }] };
+  const train = raia({ id: 'FRONT', rascunhos: [], andamento: [nova({ tipo: 'train', caixa: 'staging', changes: [{ change: 1172, pr: 1171 }], situacao: 'idle', pergunta })] });
   assert.deepEqual(pilulaDaVez([train]), { n: 1, texto: 'sua vez', href: '#/mesa/FRONT/staging' });
 });
 
@@ -323,8 +324,6 @@ test('resumoNoCelular: quantos repositórios (a idade da leitura foi para a Sinc
   assert.equal(resumoNoCelular([raia({ leitura: null })]), '1 repositório');
 });
 
-const acao = (o) => ({ id: 'a', acao: 'review', caixa: 'revisar', pr: 1015, change: 1016, chave: 'review-1015', maquina: 'mac', estado: 'rodando',
-  modo: 'revisao', pedidaEm: AGORA - 20 * MIN, terminadaEm: null, resumo: null, titulo: 'Review #1015 · BETA', sessionId: 's1', situacao: 'working', posicao: null, ...o });
 const AGIR = { podeAgir: true };
 /** Uma Ação (tabela acao) como o GET /api/mesa a entrega em `andamento`. */
 const nova = (o) => ({
@@ -366,27 +365,22 @@ test('Train viva (de fora ou da Mesa): sem ▶ em Staging e Production, e a linh
   assert.notEqual(caixasDaRaia(divergente, MAQUINAS, AGORA, AGIR)[1].botao, null, 'a Divergência não segura a esteira');
 });
 
-test('as ações da Mesa nas caixas: o Clawd da sessão, o ⧗ da espera, e o passo dela não volta como "fora da Mesa"', () => {
+test('a Ação da Mesa na caixa: o selo no lugar do ▶, e o passo dela não volta como "fora da Mesa"', () => {
   const r = raia({
     passos: [{ id: 'p1', passo: 'review', pr: 1015, login: 'eu', maquina: 'mac', desde: new Date(AGORA - MIN).toISOString() }],
     rascunhos: [],
-    acoes: [acao({}), acao({ id: 'b', change: 1164, pr: 1163, chave: 'review-1163', estado: 'esperando', maquina: null, sessionId: null, situacao: null, posicao: 1 })],
+    andamento: [nova({ pr: 1015 })],
   });
   const [revisar] = caixasDaRaia(r, MAQUINAS, AGORA, AGIR);
-  assert.deepEqual(revisar.sessoes, [{ tipo: 'mesa', modo: 'revisao', situacao: 'working', sessionId: 's1', titulo: 'Review #1015 · BETA · Mac' }]);
   assert.equal(revisar.tipo, 'run');
-  assert.deepEqual(revisar.selos.map((s) => s.t), ['⧗ 1 esperando vaga']);
+  assert.deepEqual(revisar.selos, []);
   assert.equal(revisar.quem, null, 'o passo é da Mesa');
-  assert.equal(revisar.linha, '1 em review');
-  assert.deepEqual(revisar.botao, { t: 'review', acao: 'review', prs: [1176], maquinas: ['mac', 'vps-dev'] });
+  assert.equal(revisar.estado.t, 'em revisão');
+  assert.equal(revisar.botao, null, 'o selo fica no lugar do ▶');
 });
-
-test('gaveta com podeAgir: os botões de cada linha, a cabeça, a Espera e os fins (Desvio 7)', () => {
+test('gaveta com podeAgir: os botões de cada linha, a cabeça e a Ação aguardando, que se cancela', () => {
   const r = raia({
-    acoes: [
-      acao({ id: 'w', change: 1176, pr: 1175, chave: 'review-1175', estado: 'esperando', maquina: null, sessionId: null, situacao: null, posicao: 2, titulo: null }),
-      acao({ id: 'f', change: 999, estado: 'terminada', terminadaEm: AGORA - 5 * MIN, resumo: 'Review aprovado com 1 achado.', situacao: 'idle' }),
-    ],
+    andamento: [nova({ id: 'w', changes: [{ change: 1176, pr: 1175 }], change: 1176, pr: 1175, estado: 'aguardando', motivo: 'aguardando máquina livre', maquina: null, sessionId: null, situacao: null })],
     passos: [{ id: 'p9', passo: 'review', pr: 1163, login: 'batista', maquina: 'vps-dev', desde: new Date(AGORA - 12 * MIN).toISOString() }],
   });
   const g = gaveta(r, 'revisar', MAQUINAS, AGORA, AGIR);
@@ -394,36 +388,20 @@ test('gaveta com podeAgir: os botões de cada linha, a cabeça, a Espera e os fi
   assert.deepEqual(livre.botoes, [{ t: '▶ review', acao: 'review', prs: [1016], classe: 'cheio', maquinas: ['mac', 'vps-dev'] }], 'um ▶ só; a máquina se escolhe na confirmação');
   assert.deepEqual(pronto.botoes.map((b) => b.t), ['Publicar review', 'Descartar']);
   assert.match(pronto.botoes[1].confirma, /Descartar o rascunho do review do #1163 no Mac/);
-  assert.equal(esperando.status, '⧗ esperando vaga, 2ª da fila · abre na primeira máquina que liberar');
+  assert.deepEqual([esperando.statusTipo, esperando.selo.t], ['acao', 'em revisão']);
   assert.deepEqual(esperando.botoes, [{ t: 'Cancelar', cancelar: 'w', classe: 'leve' }]);
   assert.deepEqual(pronto.botoes[1].acao, 'descartar_rascunho');
   assert.deepEqual(pronto.botoes[1].prs, [1164], 'o descarte da linha vai pela Change');
   assert.deepEqual(g.sobras[0].botoes.map((b) => [b.acao, b.prs]), [['descartar_rascunho', [525]]], 'o da sobra, pelo PR do rascunho');
   assert.equal(g.cabeca, null, 'uma só livre: o ▶ fica na linha');
-  assert.deepEqual(g.fins, [{
-    id: 'f', titulo: 'Review #1015 · BETA', onde: 'Revisão · Mac · 15 min', agora: 'o #999 saiu da Fila', resumo: 'Review aprovado com 1 achado.', inteiro: null, situacao: 'terminou',
-    botoes: [],
-  }]);
-  // A sessão de uma ação terminada sai do painel com a Demanda concluída: o fim não aponta para ela e mostra a resposta inteira.
-  const longo = gaveta(raia({ acoes: [acao({ id: 'f', estado: 'terminada', terminadaEm: AGORA - MIN, resumo: 'x'.repeat(300) })] }), 'revisar', MAQUINAS, AGORA, AGIR).fins[0];
-  assert.deepEqual([longo.resumo.length, longo.inteiro.length], [240, 300]);
-  const dois = gaveta(raia({ acoes: [acao({ id: 'a', change: 1016, estado: 'terminada', terminadaEm: AGORA - MIN }), acao({ id: 'b', change: 1150, estado: 'terminada', terminadaEm: AGORA })] }), 'revisar', MAQUINAS, AGORA, AGIR);
-  assert.deepEqual(dois.fins.map((f) => f.agora), ['o #1150 saiu da Fila', 'o #1016 está agora em Revisar'], 'onde a Change foi parar');
   const fora = gaveta(raia({ rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
   assert.equal(fora.status, 'em review por @batista · vps-dev · há 12 min');
   assert.deepEqual(fora.botoes.map((b) => [b.acao, b.alvo]), [['descartar_registro', 'p1']]);
   const todas = gaveta(raia({ passos: [], rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR);
   assert.deepEqual(todas.cabeca, {
     botao: { t: '▶ revisar 3', acao: 'review', prs: [1016, 1164, 1176], maquinas: ['mac', 'vps-dev'], classe: 'cheio' },
-    nota: 'uma Demanda por Change; a máquina se escolhe antes de abrir',
+    nota: 'uma Ação por Change; a máquina se escolhe antes de abrir',
   });
-  const rodando = gaveta(raia({ acoes: [acao({ change: 1016 })] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
-  assert.deepEqual([rodando.status, rodando.situacao, rodando.botoes], ['Review #1015 · BETA · pela Mesa · Mac · trabalhando', 'working', [{ t: 'Abrir a sessão', href: '#sessao=s1', classe: 'leve' }]]);
-  const parou = gaveta(raia({ acoes: [acao({ change: 1016, situacao: 'idle' })] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
-  assert.deepEqual([parou.status, parou.statusTipo, parou.botoes], ['Review #1015 · BETA · pela Mesa · Mac · parou no meio, sem perguntar', 'wait', [{ t: 'Responder na sessão', href: '#sessao=s1', classe: 'cheio' }]],
-    'a sessão parada é a sua vez');
-  const comPergunta = gaveta(raia({ acoes: [acao({ change: 1016, situacao: 'idle', resumo: 'Confirma a ordem dos 9 PRs?' })] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
-  assert.deepEqual(comPergunta.pergunta, { curto: 'Confirma a ordem dos 9 PRs?', inteiro: null }, 'a última fala da sessão na linha');
 });
 
 test('gaveta de Staging com podeAgir: release, reexecutar nas follow_* (só com o token), conferir e publicar assim mesmo na Espera', () => {
@@ -471,9 +449,9 @@ test('abrindo: do clique à resposta do POST a Change sai das livres, a linha di
 });
 
 test('reviewDaChange: quem revisa agora, ou null quando ninguém', () => {
-  const r = raia({ acoes: [acao({ change: 1016, situacao: 'idle' })] });
+  const r = raia({ andamento: [nova()] });
   const [l1016, l1164, l1176] = r.leitura.grupos.revisar;
-  assert.deepEqual(reviewDaChange(r, l1016, MAQUINAS), { tipo: 'wait', curto: 'em review pela Mesa · espera você', texto: 'em review pela Mesa no Mac · a sessão espera você' });
+  assert.deepEqual(reviewDaChange(r, l1016, MAQUINAS), { tipo: 'acao', curto: 'em revisão', texto: 'em revisão no Mac' });
   assert.equal(reviewDaChange(r, l1164, MAQUINAS).tipo, 'wait');
   assert.equal(reviewDaChange(r, l1176, MAQUINAS).texto, 'em review por @batista na vps-dev');
   assert.equal(reviewDaChange(raia({ passos: [], rascunhos: [] }), l1016, MAQUINAS), null);
@@ -505,32 +483,19 @@ test('o review da Mesa pronto (Desvio 16): os motivos na linha e a decisão em u
   assert.equal(leituraDoRascunho({ veredito: 'review', achados: 2 }).resumo, '2 achados', 'sem relatório, o número de achados');
 });
 
-test('a Train parada esperando o seu OK: a caixa é a sua vez, conta no menu e a gaveta mostra a pergunta', () => {
-  const train = acao({ id: 't', acao: 'train', caixa: 'staging', change: null, pr: null, chave: 'esteira-hml', situacao: 'idle', titulo: 'Train Staging · BETA (2)', resumo: 'Ordem: #1172 e #1180. Sigo?' });
-  const r = raia({ passos: [], rascunhos: [], acoes: [train] });
-  const staging = caixasDaRaia(r, MAQUINAS, AGORA, AGIR).find((c) => c.id === 'staging');
-  assert.deepEqual([staging.tipo, staging.selos[0], staging.linha], ['wait', { tipo: 'vez', t: '1 sua vez' }, '1 pela Mesa · 1 esperando você']);
-  assert.equal(suaVez([r]), 1);
-  const [m] = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).mesa;
-  assert.deepEqual([m.titulo, m.onde, m.statusTipo, m.pergunta.curto, m.botoes[0].t], ['Train Staging · BETA (2)', 'pela Mesa · Mac · pergunta a você', 'wait', 'Ordem: #1172 e #1180. Sigo?', 'Responder na sessão']);
-});
-
-test('a Train esperando a pergunta do Claude: as opções viram botões que respondem, e a sessão fica como outra resposta', () => {
+test('botoesDaPergunta: uma pergunta de escolha única vira um botão por opção; as outras formas ficam para a sessão', () => {
   const pergunta = {
     id: 'q1',
     questions: [{ question: 'Posso mergear o #170 em master?', header: 'Merge', kind: 'choice', multiSelect: false, options: [{ label: 'Sim, mergear o #170', description: 'merge em produção' }, { label: 'Não, parar aqui', description: '' }] }],
   };
-  const train = acao({ id: 't', acao: 'train', caixa: 'staging', change: null, pr: null, chave: 'esteira-hml', situacao: 'waiting', titulo: 'Train Staging · BETA (1)', resumo: 'Conferi o #170.', pergunta });
-  const [m] = gaveta(raia({ passos: [], rascunhos: [], acoes: [train] }), 'staging', MAQUINAS, AGORA, AGIR).mesa;
-  assert.equal(m.pergunta.curto, 'Posso mergear o #170 em master?', 'a pergunta, não a última fala');
-  assert.deepEqual(m.botoes.map((b) => [b.t, b.classe]), [['Sim, mergear o #170', 'cheio'], ['Não, parar aqui', 'leve'], ['Outra resposta', 'leve']]);
-  assert.deepEqual(m.botoes[0].responder, { id: 'q1', pergunta: 'Posso mergear o #170 em master?', opcao: 'Sim, mergear o #170' });
-  assert.match(m.botoes[0].confirma, /merge em produção/);
+  const botoes = botoesDaPergunta(pergunta);
+  assert.deepEqual(botoes.map((b) => [b.t, b.classe]), [['Sim, mergear o #170', 'cheio'], ['Não, parar aqui', 'leve']]);
+  assert.deepEqual(botoes[0].responder, { id: 'q1', pergunta: 'Posso mergear o #170 em master?', opcao: 'Sim, mergear o #170' });
+  assert.match(botoes[0].confirma, /merge em produção/);
   const varias = { id: 'q2', questions: [{ ...pergunta.questions[0], multiSelect: true }] };
   assert.deepEqual(botoesDaPergunta(varias), [], 'várias escolhas: responde na sessão');
   assert.deepEqual(botoesDaPergunta(null), []);
 });
-
 const noPlano = (prod, extra = {}) => ({ prod, hml: prod - 1, titulo: `PR ${prod}`, autor: 'igor', state: '5', desde: null, migracao: false, encosta: false, espera: false, ...extra });
 const FALHOU = { execucoes: [{ workflow: 'staging-frontend', status: 'completed', conclusao: 'failure', url: 'https://ci/p/17' }], avisos: [] };
 

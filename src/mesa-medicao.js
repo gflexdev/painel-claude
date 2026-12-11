@@ -443,12 +443,6 @@ export function createMedicao(deps) {
         throw Object.assign(new Error(texto), { tipo });
       }
     },
-    /** O registro local da máquina, lido agora (o fim do passo, spec 3.10). Lança se a leitura falha. */
-    async registrosAgora(id, maquinaId) {
-      const lidos = registrosDaSaida(await rodar(id, maquinaId, 'registros')).map((r) => ({ ...r, maquina: maquinaId }));
-      estadoDe(raiaPeloId(raias(), id).id).registros[maquinaId] = lidos;
-      return lidos;
-    },
     rodar,
     /** O `whoami` da máquina lido agora (a Ação de login): { estado, login, validoAte, host }, guardado para a Escolha. */
     async loginAgora(id, maquinaId) {
@@ -475,16 +469,6 @@ export function createMedicao(deps) {
         leitura, erro, medindo, naFila, semClone, passos, rascunhos: Object.values(rascunhos).flat(), registros: Object.values(registros).flat(),
         sincronia: { lidaEm: leitura?.em ?? null, lendo, motivo },
       };
-    },
-    /**
-     * A ação da Mesa fechou o passo (o registro dela sumiu): tira já o passo e o rascunho dela do que foi medido, para a
-     * raia não mostrar "sua vez" nem "fora da Mesa" até a medição que o fim pediu chegar.
-     */
-    esquecer(id, { chave, maquina, pr }) {
-      const e = estadoDe(id);
-      const chaveDe = (p) => (p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`);
-      e.passos = e.passos.filter((p) => !(p.maquina === maquina && chaveDe(p) === chave));
-      if (chave === `review-${pr}` && e.rascunhos[maquina]) e.rascunhos[maquina] = e.rascunhos[maquina].filter((r) => r.pr !== pr);
     },
     logins: () => Object.fromEntries(logins),
     /** O carimbo do snapshot: a versão e os rascunhos prontos de todas as raias (o selo do menu). */

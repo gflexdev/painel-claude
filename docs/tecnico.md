@@ -329,21 +329,16 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   o conferir da Espera de `checkPrompt`/`batchCheckPrompt` do `flow-actions.mjs` do jp do Mac). Esses dois modos só
   abrem pela Mesa. A máquina é a que a Escolha sugere entre as que têm o clone da raia; o login vencido de uma VPS
   abre uma sessão Livre lá ("Entrar na VPS").
-- **Tabela** `mesa_acao (id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em,
+- **Tabela** (arquivo desde o #127) `mesa_acao (id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em,
   demanda_id, terminada_em, resumo)` (migração 7). `estado`: esperando, rodando, terminada ou cancelada; `vista` diz
   que a chave do registro local já foi vista. Tempos em ms.
 - **Sessão com dono** (migração 9, Mesa com Ações): a `sessao` é reconstruída com `demanda_id` aceitando nulo e
   `acao_id` novo, com `CHECK` que exige exatamente um dos dois; `motor.abrir({ dono })` grava um ou outro. A sessão
   da Ação não tem Demanda, estado nem entrega (o `entregar` recusa). As migrações rodam com as chaves estrangeiras
   desligadas e conferem `foreign_key_check` antes de cada COMMIT.
-- **Espera por vaga** (`src/mesa-acoes.js`): o pedido que não acha máquina livre fica `esperando`, na ordem em que foi
-  pedido; a fila anda quando uma sessão termina e no tique de 60 s. Uma ação com máquina dada (o login) não espera
-  atrás da fila. Falhar ao abrir cancela a ação e guarda o erro no `resumo`.
-- **Fim do passo**: no `Stop` da sessão de uma ação com chave (`review-<pr>`, `esteira-hml|prod`), o painel lê o
-  registro local do jp da máquina (`session.sh list --json`). Chave presente: marca `vista` e dá o Aviso de esperando.
-  Chave vista e depois sumida: a ação termina (o resumo é o último texto do Claude), a Demanda é concluída e a raia
-  é medida de novo. O tique relê o registro a cada minuto com a sessão trabalhando e a cada 5 sem ela. O Aviso de
-  "terminou" dessas sessões é da Mesa, não do Vigia.
+- **Espera por vaga e fim do passo** (a Demanda por Change da `mesa_acao`): saíram do código no #127. A migração 10
+  já cancelava as linhas `esperando` e encerrava o rastreio das `rodando`; a tabela fica como arquivo e nada mais a lê.
+  A vaga, o fim pelo registro do jp e o Aviso de "terminou" são da Ação (`acao`/`acao_evento`).
 - **Publicar e descartar como Ações** (Mesa com Ações, #119): a decisão pela linha (`POST /api/mesa/decisao`) escreve
   na sessão do review e vira a Ação `publicar_review` (publicar, trocar) ou `descartar_rascunho` (descartar); o
   review, com o rascunho pronto, termina validado (ou cancelado no descarte). O ▶ Publicar review abre a sessão

@@ -11,7 +11,7 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createAbrirDemanda, createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
+import { createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede } from './redes.js';
@@ -535,16 +535,11 @@ if (banco) {
     medicao,
     raias: raiasDaMesaAgora,
     maquinas: () => maquinasEscolha,
-    abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }),
     abrirSessaoDaAcao: createAbrirSessaoDaAcao({ motor, pastaExiste, vigia, log }),
     conferir: (id) => conferencia?.pedir(id).catch((e) => logError('a conferência das Ações da Mesa', e)),
     escolher: escolherParaMesa,
     motor,
     store,
-    avisar: (aviso) => {
-      log(avisoLine(aviso));
-      push.notify(pushAviso(aviso));
-    },
     // A Ação que vira Divergência avisa sempre (spec 3.10), sem depender da vigia da sessão.
     avisarDivergencia: (aviso) => {
       log(`aviso da Mesa: Divergência em ${aviso.name}`);

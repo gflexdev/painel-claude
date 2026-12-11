@@ -99,7 +99,7 @@ export function createMesaRoutes(deps) {
             id: r.id, nome: r.nome, projeto: r.projeto, repositorio: r.repositorio, cor: corDe(r.projeto), vigiado: r.vigiado, auto: r.auto, ordem: r.ordem,
             // As máquinas com pasta cadastrada no projeto (só os ids, sem caminho): o ▶ review escolhe entre elas.
             clones: Object.keys(r.clones),
-            ...estado, semClone: estado.semClone.map(semCaminho), acoes: mesaAcoes?.daRaia(r) ?? [],
+            ...estado, semClone: estado.semClone.map(semCaminho),
             // As Ações ativas (spec da Mesa com Ações, 3.9): o Andamento e o selo no lugar do ▶.
             andamento: mesaAcoes?.andamentoDaRaia(r) ?? [],
           };

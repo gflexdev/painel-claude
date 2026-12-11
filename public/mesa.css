@@ -340,8 +340,6 @@
 
 /* ---------- as ações (PR 9): o ▶, os botões da gaveta, o fim do passo ---------- */
 /* A sessão da Mesa: o Clawd cheio, com a borda do modo (Revisão verde, Publicação laranja). */
-.mesa .astro.mesa-clawd[data-tipo='mesa'] { border: 2px solid var(--cb-mesa-revisao); }
-.mesa .astro.mesa-clawd[data-tipo='mesa'][data-modo='publicacao'] { border-color: var(--cb-mesa-publicacao); }
 .mesa-selo[data-tipo='vaga'] { background: rgb(var(--cb-vidro-rgb) / .08); color: var(--cb-tinta-suave); }
 .mesa-bt.cheio { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); border-color: transparent; }
 @media (hover: hover) { .mesa-bt.cheio:hover { background: var(--cb-tinta-forte); } }
@@ -357,7 +355,6 @@
   .mesa-linha .mesa-bt.so-hover { opacity: 0; transition: opacity var(--cb-rapido); }
   .mesa-linha:is(:hover, :focus-within) .mesa-bt.so-hover { opacity: 1; }
 }
-.mesa-linha[data-status='mesa'] { border-color: rgb(var(--cb-mesa-revisao-rgb) / .4); }
 .mesa-linha[data-status='abrindo'] { border-color: rgb(var(--cb-mesa-revisao-rgb) / .4); border-style: dashed; }
 .mesa-linha[data-status='abrindo'] .mesa-linha-status { color: var(--cb-tinta); }
 /* O "abrindo…": um aro girando no lugar do Clawd, até a sessão existir. */
@@ -381,34 +378,16 @@
 .mesa-escolha-nome { font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-forte); }
 .mesa-escolha-linha { font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
 @media (prefers-reduced-motion: reduce) { .mesa-girando { animation: none; border-top-color: rgb(var(--cb-mesa-revisao-rgb) / .25); } }
-.mesa-linha[data-status='vaga'] .mesa-linha-status { color: var(--cb-tinta-suave); }
-.mesa-vaga { flex: none; width: 34px; text-align: center; font-size: var(--cb-letra-titulo-p); color: var(--cb-tinta-suave); }
 .mesa-gaveta-acao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2) var(--cb-esp-3); }
 .mesa-gaveta-erro { margin: 0; padding: var(--cb-esp-2-5) var(--cb-esp-3-5); border-radius: var(--cb-raio-item); background: rgb(var(--cb-esperando-rgb) / .1); color: var(--cb-esperando-texto); font-size: var(--cb-letra); }
-.mesa-fim {
-  display: flex; flex-direction: column; gap: var(--cb-esp-1-5); padding: var(--cb-esp-3-5) var(--cb-esp-4); border-radius: var(--cb-raio-g);
-  background: linear-gradient(160deg, rgb(var(--cb-terminou-rgb) / .14), rgb(var(--cb-terminou-rgb) / .03)); border: 1px solid rgb(var(--cb-terminou-rgb) / .45);
-}
-.mesa-fim[data-situacao='erro'] { background: rgb(var(--cb-erro-rgb) / .08); border-color: rgb(var(--cb-erro-rgb) / .45); }
-.mesa-fim-topo { display: flex; align-items: center; gap: var(--cb-esp-2-5); min-width: 0; }
-.mesa-fim-topo svg { flex: none; width: 30px; height: 30px; }
-.mesa-fim-topo strong { min-width: 0; font-size: var(--cb-letra-nome); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
 .mesa-fim-resumo { margin: 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-suave); overflow-wrap: anywhere; white-space: pre-line; }
 .mesa-fim-todo summary { cursor: pointer; font-size: var(--cb-letra); color: var(--cb-tinta); }
 .mesa-fim-todo[open] summary { margin-bottom: var(--cb-esp-1-5); }
-.mesa-fim:has(.mesa-fim-todo[open]) > .mesa-fim-resumo { display: none; }
 .mesa-pergunta:has(.mesa-fim-todo[open]) > .mesa-fim-resumo { display: none; }
 .mesa-pergunta { display: flex; flex-direction: column; gap: 4px; }
 .mesa-pergunta .mesa-fim-resumo { white-space: pre-line; color: var(--cb-tinta-forte); }
 .mesa-train[data-status='wait'] { border-color: rgb(var(--cb-esperando-rgb) / .5); background: rgb(var(--cb-esperando-rgb) / .06); }
 .mesa-train[data-status='wait'] .mesa-train-texto > span { color: var(--cb-esperando-texto); }
-.mesa-fim-agora { font-size: var(--cb-letra); color: var(--cb-tinta); }
-.mesa-feitos > summary { cursor: pointer; list-style: none; }
-.mesa-feitos > summary::-webkit-details-marker { display: none; }
-.mesa-feitos > summary::before { content: '▸'; color: var(--cb-tinta-suave); }
-.mesa-feitos[open] > summary::before { content: '▾'; }
-.mesa-feitos { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
-.mesa-feitos > .mesa-botoes, .mesa-fim .mesa-botoes { align-self: flex-end; }
 .mesa-gaveta-pe { display: none; }
 
 /* ---------- pílula do menu ---------- */

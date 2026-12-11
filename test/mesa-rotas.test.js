@@ -219,7 +219,6 @@ function acoesFalsas({ erro = null } = {}) {
       if (id === 'rodando') throw Object.assign(new Error('só a Ação aguardando pode ser cancelada'), { status: 409 });
       return { id, estado: 'cancelada' };
     },
-    daRaia: (r) => [{ id: 'a1', acao: 'review', maquina: 'mac', estado: 'rodando', raia: r.id }],
     andamentoDaRaia: (r) => [{ id: 'n1', tipo: 'review', estado: 'executando', efeito: 'em revisão', raia: r.id }],
     refazer: async (id, aparelho) => { pedidos.push(['refazer', id, aparelho]); return { acoes: [{ id: 'n2', refeitaDe: id }] }; },
     resolver: (id, nota) => {
@@ -293,14 +292,13 @@ test('POST /api/mesa/acao e /decisao (as rotas script, cancelar e dispensar saí
   assert.equal((await semBanco.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'train', caixa: 'staging' } })).status, 409);
 });
 
-test('GET /api/mesa: podeAgir (launch e o claude) e as ações de cada raia', async (t) => {
+test('GET /api/mesa: podeAgir (launch e o claude) e o Andamento de cada raia', async (t) => {
   const app = await montar(t, { mesaAcoes: acoesFalsas() });
   const { body } = await app.pedir('/api/mesa');
   assert.equal(body.data.podeAgir, true);
-  assert.deepEqual(body.data.raias[0].acoes.map((a) => [a.id, a.raia]), [['a1', 'BETA']]);
+  assert.equal(body.data.raias[0].acoes, undefined, 'a mesa_acao antiga não vai mais à Mesa (#127)');
   assert.equal((await (await montar(t, { mesaAcoes: acoesFalsas(), motorDisponivel: () => false })).pedir('/api/mesa')).body.data.podeAgir, false);
   assert.equal((await (await montar(t, { launch: false, mesaAcoes: acoesFalsas() })).pedir('/api/mesa')).body.data.podeAgir, false);
-  assert.deepEqual((await (await montar(t)).pedir('/api/mesa')).body.data.raias[0].acoes, []);
   assert.deepEqual(body.data.raias[0].andamento.map((a) => [a.id, a.efeito]), [['n1', 'em revisão']]);
 });
 

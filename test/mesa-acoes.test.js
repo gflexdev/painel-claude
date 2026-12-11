@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBanco } from '../src/banco.js';
-import { acoesDoPedido, aprovado, bloqueio, createMesaAcoes, fimPeloRegistro, pedidoDaAcao, textoDaDecisao } from '../src/mesa-acoes.js';
+import { acoesDoPedido, aprovado, bloqueio, createMesaAcoes, pedidoDaAcao, textoDaDecisao } from '../src/mesa-acoes.js';
 
 const MAQUINAS = [{ id: 'mac', nome: 'Mac' }, { id: 'vps-dev', nome: 'vps-dev' }];
 const RAIA = { id: 'BETA', nome: 'BETA', projeto: 'BETA', repositorio: '', clones: { mac: '/m/jaguar-beta', 'vps-dev': '/home/dev/projects/jaguar-beta' } };
@@ -22,16 +22,13 @@ const EXECUCAO = 'https://ci.example.com/repos/5/pipeline/17/1';
 /** A Ficha falsa: os PRs de HML e de PROD da Change com a execução do Pipeline (o 1171 e o 1172 da Change 1172). */
 const fichaCom = (prs, url = EXECUCAO) => ({ obs: { prs: prs.map((number) => ({ number, pipeline: { execucoes: [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url }] } })) } });
 
-function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, modelo = null, falhaAbrir = null } = {}) {
+function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falhaAbrir = null } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'BETA', cliente: null, pastas: { mac: '/m/jaguar-beta' }, repositorios: [], apelidos: [] }, 1);
   const relogio = { agora: 1_000 };
   const abertas = [];
-  const concluidas = [];
-  const avisos = [];
   const divergencias = [];
   const pedidas = [];
-  const esquecidas = [];
   const pedidosDe = {};
   const rodadas = [];
   const enviadas = [];
@@ -46,10 +43,6 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
       if (medicao.fora) throw Object.assign(new Error('fora'), { tipo: 'fora' });
       return estado.passos;
     },
-    registrosAgora: async (raia, maquina) => {
-      if (medicao.semSsh) throw new Error('ssh fora');
-      return (registros[maquina] ?? []).map((chave) => (typeof chave === 'string' ? { chave } : chave));
-    },
     rodar: async (raia, maquina, chamada, extra) => {
       rodadas.push([maquina, chamada, extra]);
       if (medicao.falhaDe?.[chamada]) throw medicao.falhaDe[chamada];
@@ -57,7 +50,6 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     },
     pedir: (raia, tipo) => pedidas.push([raia, tipo]),
     mudou: () => { medicao.versao = (medicao.versao ?? 0) + 1; },
-    esquecer: (raia, a) => esquecidas.push([raia, a.chave, a.maquina]),
     ficha: async (raia, change) => fichaCom([change - 1, change]),
   };
   // O Woodpecker falso: o reexecutar guarda o estado da Ação no instante do POST (ela já tem de estar gravada).
@@ -69,17 +61,6 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
       if (woodpecker.falha) throw new Error(woodpecker.falha);
       return { numero: 18, url: 'https://ci.example.com/repos/5/pipeline/18' };
     },
-  };
-  const abrirDemanda = async (o) => {
-    if (falhaAbrir) throw new Error(falhaAbrir);
-    n += 1;
-    const demandaId = `d${n}`;
-    const sessionId = `s${n}`;
-    banco.criarDemanda({ id: demandaId, titulo: o.titulo, pasta: o.pasta, projeto: o.projeto, criadaEm: relogio.agora });
-    banco.criarSessao({ id: sessionId, demandaId, modo: o.modo, maquina: o.maquina, modelo: o.modelo, cwd: o.pasta, abertaEm: relogio.agora });
-    store.sessoes[sessionId] = { id: sessionId, status: 'working', cwd: o.pasta, machine: o.maquina };
-    abertas.push(o);
-    return { demandaId, sessionId };
   };
   const abrirSessaoDaAcao = async (o) => {
     if (falhaAbrir) throw new Error(falhaAbrir);
@@ -97,7 +78,6 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     return MAQUINAS.map((m) => m.id).filter((m) => raia.clones[m] && !recusas[m] && conta(m) < 4).sort((a, b) => conta(a) - conta(b))[0] ?? null;
   };
   const motor = {
-    concluir: (id) => { concluidas.push(id); banco.concluirDemanda(id, relogio.agora); return true; },
     conversa: async () => [{ tipo: 'voce', texto: 'oi' }, { tipo: 'claude', texto: 'Review aprovado com 1 achado.' }],
     enviar: async (id, texto) => { enviadas.push([id, texto]); return 'delivered'; },
     religar: async (id) => {
@@ -112,11 +92,11 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     batchCheckPrompt: (cs) => `confira ${cs.map((c) => c.prod).join(', ')}`,
   });
   const acoes = createMesaAcoes({
-    banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
-    avisar: (a) => avisos.push(a), avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
+    banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
+    avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
     pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker,
   });
-  return { woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio, registros };
+  return { woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -157,7 +137,7 @@ test('acoesDoPedido: as recusas', () => {
   assert.equal(recusa({ acao: 'train', caixa: 'production' }), null);
 });
 
-test('bloqueio e fimPeloRegistro', () => {
+test('bloqueio: os passos vivos e a Train da Mesa', () => {
   const train = { id: 'p1', passo: 'train', ambiente: 'staging', login: 'outro', maquina: 'vps-dev' };
   const review = { id: 'p2', passo: 'review', pr: 1015, login: 'batista', maquina: 'notebook' };
   const base = { passos: [train, review], ativas: [], maquinas: MAQUINAS };
@@ -167,9 +147,6 @@ test('bloqueio e fimPeloRegistro', () => {
   assert.equal(bloqueio({ acao: 'review', pr: 1017, chave: 'review-1017' }, base), null);
   assert.equal(bloqueio({ id: 'b', acao: 'review', pr: 1017, chave: 'review-1017' }, { ...base, ativas: [{ id: 'a', chave: 'review-1017' }] }), 'já pedida pela Mesa');
   assert.equal(bloqueio({ id: 'b', acao: 'train', chave: 'esteira-prod' }, { passos: [], ativas: [{ id: 'a', chave: 'esteira-hml' }], maquinas: MAQUINAS }), 'Train de Staging pedida pela Mesa');
-  assert.equal(fimPeloRegistro({ chave: 'review-1015', vista: false }, ['review-1015']), 'vivo');
-  assert.equal(fimPeloRegistro({ chave: 'review-1015', vista: false }, []), 'antes');
-  assert.equal(fimPeloRegistro({ chave: 'review-1015', vista: true }, []), 'fim');
 });
 
 test('release como Ação: registrada antes da sessão de Publicação, com o selo "subindo para Staging" desde o clique', async () => {
@@ -179,7 +156,6 @@ test('release como Ação: registrada antes da sessão de Publicação, com o se
     [['Publicar #1171 em Staging · BETA', 'publicacao', 'sonnet', 'mac', '/m/jaguar-beta', '/jp:flow train staging --only 1171 --session']]);
   assert.deepEqual(r.acoes.map((a) => [a.tipo, a.estado, a.efeito, a.changes]), [['release', 'executando', 'subindo para Staging', [{ change: 1172, pr: 1171 }]]]);
   assert.deepEqual(app.banco.historicoDaAcao(r.acoes[0].id).map((e) => e.para), ['registrada', 'executando']);
-  assert.equal(app.banco.acoesAtivas().length, 0, 'nada pela mesa_acao');
   assert.equal(app.acoes.fimPorFora('s1'), true);
   app.acoes.aoMudarSessao(...stop(app.store.sessoes.s1));
   assert.deepEqual([app.conferidas, app.pedidas], [[r.acoes[0].id], [['BETA', 'passos']]]);
@@ -535,9 +511,9 @@ test('review como Ação: a queda no meio da abertura deixa a Ação registrada;
   const app = montar();
   let pendurada;
   const acoes = createMesaAcoes({
-    banco: app.banco, medicao: app.medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda: async () => assert.fail('sem Demanda'),
+    banco: app.banco, medicao: app.medicao, raias: () => [RAIA], maquinas: () => MAQUINAS,
     abrirSessaoDaAcao: () => new Promise((resolve) => { pendurada = resolve; }), escolher: () => 'mac', motor: {}, store: app.store,
-    avisar: () => {}, prompts: async () => ({}), agora: () => 1_000,
+    prompts: async () => ({}), agora: () => 1_000,
   });
   acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
   await new Promise((res) => setImmediate(res));
@@ -545,9 +521,9 @@ test('review como Ação: a queda no meio da abertura deixa a Ação registrada;
   assert.deepEqual(app.banco.acoesEmCurso().map((a) => [a.tipo, a.estado]), [['review', 'registrada']]);
   // O servidor volta (outro createMesaAcoes sobre o mesmo banco): a registrada órfã abre na próxima espera.
   const depois = createMesaAcoes({
-    banco: app.banco, medicao: app.medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda: async () => assert.fail('sem Demanda'),
+    banco: app.banco, medicao: app.medicao, raias: () => [RAIA], maquinas: () => MAQUINAS,
     abrirSessaoDaAcao: async () => 's9', escolher: () => 'mac', motor: {}, store: app.store,
-    avisar: () => {}, prompts: async () => ({}), agora: () => 2_000,
+    prompts: async () => ({}), agora: () => 2_000,
   });
   await depois.tentarEspera();
   assert.deepEqual(app.banco.acoesEmCurso().map((a) => [a.estado, a.maquina]), [['executando', 'mac']]);

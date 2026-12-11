@@ -92,16 +92,6 @@ test('uma medição: a Fila no Mac, Sessões de passo e rascunhos em cada máqui
   assert.deepEqual(mesa.resumo(), { versao: mudou(), suaVez: 2 }, 'o carimbo do snapshot (um rascunho pronto em cada raia)');
 });
 
-test('a ação que fechou o passo tira já o passo e o rascunho dela, só os da sua máquina', async (t) => {
-  const { mesa } = montar(t);
-  mesa.pedir('BETA');
-  await mesa.ocioso();
-  mesa.esquecer('BETA', { chave: 'review-1015', maquina: 'vps-dev', pr: 1015 });
-  const beta = mesa.estado('BETA');
-  assert.deepEqual(beta.passos.map((p) => p.id), ['p2']);
-  assert.deepEqual(beta.rascunhos.map((r) => [r.pr, r.maquina]), [[1015, 'mac']], 'o rascunho do Mac fica');
-});
-
 test('o mesmo repositório pedido de novo durante a medição não roda duas vezes', async (t) => {
   let solta;
   const segura = new Promise((r) => { solta = r; });
@@ -233,15 +223,13 @@ test('o tique: Fila a cada 20 min e passos a cada 5 nas raias com Medição aut
   assert.equal(runner.de('fila').length, 3, 'só o HER · BETA, nunca medido; o BETA tem 1 min');
 });
 
-test('sob pedido: os passos e o registro local lidos agora, e um script no clone de uma máquina', async (t) => {
+test('sob pedido: os passos lidos agora e um script no clone de uma máquina', async (t) => {
   const { mesa, runner } = montar(t);
   mesa.pedir('BETA');
   await mesa.ocioso();
   const antes = runner.de('passos').length;
   assert.deepEqual((await mesa.passosAgora('BETA')).map((p) => p.maquina), ['vps-dev', 'notebook-do-outro']);
   assert.equal(runner.de('passos').length, antes + 1);
-  assert.deepEqual((await mesa.registrosAgora('BETA', 'mac')).map((r) => r.chave), ['review-1015']);
-  assert.deepEqual(await mesa.registrosAgora('BETA', 'vps-dev'), []);
   const fora = montar(t, { respostas: { passos: () => Object.assign(new Error('fora'), { codigo: 3, stderr: '🛑 o Dev-flow não respondeu' }) } });
   fora.mesa.pedir('BETA');
   await fora.mesa.ocioso();

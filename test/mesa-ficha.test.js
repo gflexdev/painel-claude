@@ -192,16 +192,18 @@ test('ficha: o erro de GET /api/mesa/ficha em português, pelo tipo', () => {
   assert.equal(erroDaFicha({ message: 'HTTP 500' }, 1170), 'Não deu para ler a ficha do #1170 (HTTP 500).');
 });
 
-test('a Ficha age: os botões da linha da Change na gaveta e as Demandas da Mesa sobre ela', () => {
-  const raia = { ...RAIA, leitura: { ...RAIA.leitura, souRevisor: true }, acoes: [
-    { id: 'a1', acao: 'conferir', caixa: 'staging', change: 1170, estado: 'terminada', titulo: 'Conferir a Espera #1170 · BETA', resumo: 'vale', sessionId: 's9' },
-    { id: 'a2', acao: 'review', caixa: 'revisar', change: 1, estado: 'rodando', titulo: 'Review #1 · BETA', sessionId: 's1' },
-  ] };
+test('a Ficha age: os botões da linha da Change na gaveta e as Ações da Mesa em curso sobre ela, cada uma abrindo', () => {
+  const raia = { ...RAIA, leitura: { ...RAIA.leitura, souRevisor: true } };
   const f = fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: raia, maquinas: [{ id: 'mac', nome: 'Mac' }], podeAgir: true });
   assert.deepEqual(f.mesa.acoes.map((b) => [b.t, b.acao]), [['▶ conferir a Espera', 'conferir'], ['publicar assim mesmo', 'release']]);
-  assert.deepEqual(f.mesa.demandas, [{ titulo: 'Conferir a Espera #1170 · BETA', estado: 'terminou', resumo: 'vale', href: '#sessao=s9' }]);
   assert.deepEqual(fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: raia }).mesa.acoes, [], 'sem podeAgir, só lê');
-  assert.deepEqual(foraDaMesa().mesa, { acoes: [], demandas: [], fora: [] });
+  const andamento = [
+    { id: 'a1', tipo: 'conferir', estado: 'divergencia', caixa: 'staging', changes: [{ change: 1170, pr: 1170 }], titulo: 'Conferir a Espera #1170 · BETA', motivo: 'a Espera não mudou' },
+    { id: 'a2', tipo: 'review', estado: 'executando', caixa: 'revisar', changes: [{ change: 1, pr: 1 }], titulo: 'Review #1 · BETA', efeito: 'em revisão' },
+  ];
+  const comAcao = fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: { ...raia, andamento }, maquinas: [{ id: 'mac', nome: 'Mac' }], podeAgir: true });
+  assert.deepEqual(comAcao.mesa.emCurso, [{ titulo: 'Conferir a Espera #1170 · BETA', estado: 'Divergência', resumo: 'a Espera não mudou', href: '#/mesa/BETA/acao/a1' }]);
+  assert.deepEqual(foraDaMesa().mesa, { acoes: [], emCurso: [], fora: [] });
 });
 
 test('a Ficha mostra o movimento de fora sobre a Change (a Train viva da caixa dela), sem gravar nada', () => {
@@ -234,9 +236,9 @@ test('ficha: no passo de review, a trilha diz se alguém revisa de fato (a Mesa 
   assert.deepEqual([review(ninguem).nota, review(ninguem).parado], ['esperando um revisor · sua Vez', true]);
   assert.match(ninguem.situacao.texto, /Ninguém está revisando ainda\./);
 
-  const pelaMesa = ficha(mesa({ acoes: [{ id: 'a', acao: 'review', caixa: 'revisar', change: 1170, estado: 'rodando', maquina: 'mac', situacao: 'working' }] }));
-  assert.deepEqual([review(pelaMesa).nota, review(pelaMesa).parado], ['em review pela Mesa · Mac', false]);
-  assert.match(pelaMesa.situacao.texto, /Em review pela Mesa no Mac · trabalhando\./);
+  const pelaMesa = ficha(mesa({ andamento: [{ id: 'a', tipo: 'review', estado: 'executando', caixa: 'revisar', changes: [{ change: 1170, pr: 1169 }], efeito: 'em revisão', maquina: 'mac', situacao: 'working' }] }));
+  assert.deepEqual([review(pelaMesa).nota, review(pelaMesa).parado], ['em revisão', false], 'a Ação de review da Mesa: o Efeito esperado');
+  assert.match(pelaMesa.situacao.texto, /Em revisão no Mac/);
 
   const comRascunho = ficha(mesa({ rascunhos: [{ pr: 1171, veredito: 'aprovado', achados: 0, maquina: 'mac' }] }));
   assert.equal(review(comRascunho).nota, 'review feito, rascunho pronto');

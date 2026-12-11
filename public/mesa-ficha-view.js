@@ -320,16 +320,16 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     return bt;
   }
 
-  /** "Demandas da Mesa sobre esta Change" e os botões da linha dela (Desvio 7). */
+  /** "Ações da Mesa sobre esta Change" e os botões da linha dela (spec 3.9). */
   function mesaNo(f) {
-    const no = cartao('Mesa', 'Demandas da Mesa sobre esta Change', 'ficha-mesa');
+    const no = cartao('Mesa', 'Ações da Mesa sobre esta Change', 'ficha-mesa');
     if (f.mesa.acoes.length && agir) {
       const linha = el('div', 'mesa-botoes');
       linha.append(...f.mesa.acoes.map(botaoNo));
       no.append(linha);
     }
     if (erroDaMesa) no.append(el('p', 'mesa-gaveta-erro', erroDaMesa));
-    no.append(...f.mesa.demandas.map((d) => {
+    no.append(...f.mesa.emCurso.map((d) => {
       const item = el('div', 'ficha-mesa-demanda');
       item.append(d.href ? Object.assign(el('a', '', d.titulo), { href: d.href }) : el('strong', '', d.titulo), el('span', 'ficha-rot', d.estado));
       if (d.resumo) item.append(el('p', '', d.resumo));
@@ -341,7 +341,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
       item.append(el('strong', '', m.titulo), el('span', 'ficha-rot', m.quem), el('p', '', m.frase));
       return item;
     }));
-    if (!f.mesa.demandas.length && !f.mesa.fora.length) no.append(el('span', 'ficha-rot', 'nenhuma ainda'));
+    if (!f.mesa.emCurso.length && !f.mesa.fora.length) no.append(el('span', 'ficha-rot', 'nenhuma em curso'));
     return no;
   }
 
@@ -354,7 +354,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     if (f.espera) direita.append(espera(f.espera));
     if (f.bundle) direita.append(bundle(f.bundle));
     if (f.avisos.length) direita.append(avisos(f.avisos));
-    if (f.mesa.acoes.length || f.mesa.demandas.length || f.mesa.fora.length) direita.append(mesaNo(f));
+    if (f.mesa.acoes.length || f.mesa.emCurso.length || f.mesa.fora.length) direita.append(mesaNo(f));
     const colunas = el('div', 'ficha-colunas');
     colunas.append(esquerda, direita);
     mostrar([topo(f.github), cabeca(f), situacao(f), trilha(f), colunas, el('span', 'ficha-rodape', f.rodape)]);
