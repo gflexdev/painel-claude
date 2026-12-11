@@ -1,6 +1,7 @@
 // O que o service worker mostra de um Aviso (Web Push). Puro, sem DOM: o sw.js importa daqui e os testes também.
 // O payload chega já aberto pelo navegador (ADR 0001): { status, name?, project?, machine?, sessionId?, pedido? }; o da
-// Mesa (status 'mesa') traz raia, caixa e contagens por caixa, sem título nem número de PR.
+// Mesa (status 'mesa') traz raia, caixa e contagens por caixa, sem título nem número de PR; o da Ação em Divergência
+// (status 'acao') traz o título da Ação, a raia e o id dela.
 // Nunca leva comando nem trecho de resposta, porque aparece na tela bloqueada e no relógio.
 import { aparenciaDoAviso } from './aparencia.js';
 
@@ -57,12 +58,30 @@ function textoDaMesa(aviso) {
   };
 }
 
+/**
+ * O Aviso da Ação que virou Divergência (spec da Mesa com Ações, 3.10): o título da Ação e o link que a abre. O motivo
+ * não vai: pode trazer texto do Dev-flow, e o Aviso aparece na tela bloqueada.
+ */
+function textoDaAcao(aviso) {
+  const raia = typeof aviso.raia === 'string' && aviso.raia ? aviso.raia.slice(0, 80) : null;
+  const id = SESSION_ID.test(aviso.acaoId ?? '') ? aviso.acaoId : null;
+  const nome = String(aviso.name ?? '').slice(0, 80);
+  const mesa = raia ? `/#/mesa/${encodeURIComponent(raia)}` : '/#/mesa';
+  return {
+    title: nome ? `Divergência: ${nome}` : 'Divergência',
+    body: 'o Dev-flow não confirmou; tente de novo ou dê por resolvida',
+    tag: id ? `acao-${id}` : 'acao',
+    url: raia && id ? `${mesa}/acao/${id}` : mesa,
+  };
+}
+
 /** Título, corpo, etiqueta e link do Aviso. O corpo diz onde: o projeto e a máquina, com vírgula. */
 function textoDoAviso(aviso) {
   if (aviso.status === 'test') {
     return { title: 'Aviso de teste', body: 'Os Avisos do painel chegam neste aparelho.', tag: 'painel-teste', url: '/' };
   }
   if (aviso.status === 'mesa') return textoDaMesa(aviso);
+  if (aviso.status === 'acao') return textoDaAcao(aviso);
   const id = SESSION_ID.test(aviso.sessionId ?? '') ? aviso.sessionId : null;
   const where = [aviso.project, aviso.machine].filter((part) => typeof part === 'string' && part).join(', ');
   return {

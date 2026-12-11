@@ -4,6 +4,7 @@
 // leituras de uma Raia vão juntas, uma Raia por vez, uma só para todas as Ações dela. Sem Ação ativa, nada roda aqui.
 import { rascunhosDaSaida } from './mesa-plugin.js';
 import { chave } from './projetos.js';
+import { relogio } from './acoes.js';
 
 const MIN = 60_000;
 export const RITMO = Object.freeze({ executando: MIN, confirmando: 30_000 });
@@ -26,7 +27,7 @@ export function fatoDaLeitura(acao, { passos, rascunhos, sessaoEncerrada = false
 }
 
 /**
- * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao }), medicao ({ passosAgora, rodar }), raias(), aplicarNaAcao(id,
+ * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar }), raias(), aplicarNaAcao(id,
  *   fato) (src/mesa-acoes.js; null se o fato não mudou nada), agora(), onError(contexto, erro)
  */
 export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora = Date.now, onError = () => {} }) {
@@ -40,10 +41,12 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
     try {
       passos = await medicao.passosAgora(raia.id);
     } catch (error) {
-      // shortcut: o Dev-flow fora só adia a leitura; parar o relógio do prazo e a Sincronia vêm com os prazos (#118).
-      if (error.tipo !== 'fora') onError(`a conferência das Ações de ${raia.id} não leu as Sessões de passo`, error);
+      // O Dev-flow fora para o relógio do prazo (spec 3.1): o tempo fora não conta. Outra falha só adia a leitura.
+      if (error.tipo === 'fora') ajustarRelogios(acoes, true);
+      else onError(`a conferência das Ações de ${raia.id} não leu as Sessões de passo`, error);
       return;
     }
+    ajustarRelogios(acoes, false);
     const rascunhosDe = new Map();
     for (const a of acoes.filter((x) => x.maquina)) {
       if (!rascunhosDe.has(a.maquina)) {
@@ -63,6 +66,17 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, agora 
         if (!aplicarNaAcao(atual.id, fato)) break;
         atual = banco.lerAcao(atual.id);
       }
+    }
+    // Com o Dev-flow respondendo, a que segue confirmando depois da leitura e passou do prazo vira Divergência.
+    for (const a of acoes) {
+      if (banco.lerAcao(a.id)?.estado === 'confirmando') aplicarNaAcao(a.id, { tipo: 'prazo' });
+    }
+  }
+
+  function ajustarRelogios(acoes, fora) {
+    for (const a of acoes) {
+      const campos = relogio(banco.lerAcao(a.id) ?? a, fora, agora());
+      if (campos) banco.ajustarPrazo(a.id, campos);
     }
   }
 

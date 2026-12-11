@@ -191,6 +191,12 @@ function acoesFalsas({ erro = null } = {}) {
     dispensar: (ids) => { pedidos.push(['dispensar', ids]); return ids.length; },
     daRaia: (r) => [{ id: 'a1', acao: 'review', maquina: 'mac', estado: 'rodando', raia: r.id }],
     andamentoDaRaia: (r) => [{ id: 'n1', tipo: 'review', estado: 'executando', efeito: 'em revisão', raia: r.id }],
+    refazer: async (id, aparelho) => { pedidos.push(['refazer', id, aparelho]); return { acoes: [{ id: 'n2', refeitaDe: id }] }; },
+    resolver: (id, nota) => {
+      pedidos.push(['resolver', id, nota]);
+      if (!String(nota).trim()) throw Object.assign(new Error('dar por resolvida pede uma nota'), { status: 400 });
+      return { id, estado: 'resolvida', nota };
+    },
     verAcao: (id) => { pedidos.push(['ver', id]); return id === 'n1' ? { id, historico: [{ de: null, para: 'registrada' }] } : null; },
   };
 }
@@ -264,6 +270,24 @@ test('GET /api/mesa/acao/<id>: a Ação com o histórico; id torto dá 400 antes
   assert.equal((await app.pedir('/api/mesa/acao/nada')).status, 404);
   assert.deepEqual((await app.pedir('/api/mesa/acao/n1')).body.data, { id: 'n1', historico: [{ de: null, para: 'registrada' }] });
   assert.equal((await (await montar(t, { launch: false, mesaAcoes: falsas })).pedir('/api/mesa/acao/n1')).status, 403);
+});
+
+test('POST /api/mesa/acao/<id>/refazer e /resolver: token, launch, corpo e nota; a nota vazia dá 400', async (t) => {
+  const falsas = acoesFalsas();
+  const app = await montar(t, { mesaAcoes: falsas });
+  assert.equal((await app.pedir('/api/mesa/acao/n1/resolver', { token: null, corpo: { nota: 'x' } })).status, 401);
+  assert.equal((await (await montar(t, { launch: false, mesaAcoes: falsas })).pedir('/api/mesa/acao/n1/refazer', { corpo: {} })).status, 403);
+  assert.equal((await app.pedir('/api/mesa/acao/a%20b/refazer', { corpo: {} })).status, 400);
+  for (const corpo of [{}, { nota: 1 }, { nota: 'x'.repeat(1001) }]) {
+    assert.equal((await app.pedir('/api/mesa/acao/n1/resolver', { corpo })).status, 400, JSON.stringify(corpo).slice(0, 30));
+  }
+  assert.equal((await app.pedir('/api/mesa/acao/n1/refazer', { corpo: { aparelho: 'tablet' } })).status, 400);
+  assert.deepEqual(falsas.pedidos, [], 'nada torto chegou às ações');
+  assert.equal((await app.pedir('/api/mesa/acao/n1/resolver', { corpo: { nota: '   ' } })).status, 400, 'a nota só de espaços');
+  assert.deepEqual((await app.pedir('/api/mesa/acao/n1/resolver', { corpo: { nota: 'subi à mão' } })).body.data, { id: 'n1', estado: 'resolvida', nota: 'subi à mão' });
+  assert.deepEqual((await app.pedir('/api/mesa/acao/n1/refazer', { corpo: { aparelho: 'celular' } })).body.data, { acoes: [{ id: 'n2', refeitaDe: 'n1' }] });
+  assert.deepEqual(falsas.pedidos.at(-1), ['refazer', 'n1', 'celular']);
+  assert.equal((await app.pedir('/api/mesa/acao/n1/resolver')).status, 404, 'GET não é rota');
 });
 
 test('train: o plano do jp no clone do Mac, o Pipeline de quem está em curso e as que subiram desde o começo', async (t) => {

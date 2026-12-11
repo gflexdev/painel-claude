@@ -10,11 +10,39 @@ const FINAIS = new Set(['validada', 'cancelada', 'resolvida']);
 
 /** Por tipo: como executa e o Efeito esperado. Os outros tipos entram nos próximos tickets (#118 a #127). */
 export const CATALOGO = Object.freeze({
-  review: Object.freeze({ executa: 'sessao', modo: 'revisao', efeito: () => 'em revisão' }),
+  review: Object.freeze({
+    executa: 'sessao', modo: 'revisao', efeito: () => 'em revisão',
+    esperado: (a) => `#${a.changes[0].change} com o review pronto: rascunho salvo ou publicado`,
+  }),
 });
+
+const MIN = 60_000;
+/**
+ * O prazo de confirmação por tipo (spec 3.2), contado da entrada em confirmando. São chutes: ficam numa tabela só,
+ * para ajustar depois de usar (spec 5).
+ */
+export const PRAZO_MS = Object.freeze({
+  review: 10 * MIN, publicar_review: 10 * MIN, descartar_rascunho: 2 * MIN, release: 30 * MIN, train: 30 * MIN,
+  reexecutar_pipeline: 30 * MIN, conferir: 10 * MIN, conferir_todas: 10 * MIN, validar: 2 * MIN, reprovar: 2 * MIN, login: 5 * MIN,
+});
+const minutosDo = (a) => Math.round((PRAZO_MS[a.tipo] ?? 0) / MIN);
+/** O prazo venceu? Com o relógio parado (Dev-flow fora) ou sem prazo, nunca. */
+const vencido = (a, agora) => a.prazoAte != null && a.prazoParadoEm == null && agora >= a.prazoAte;
+
+/**
+ * O relógio do prazo com o Dev-flow fora (spec 3.1): o tempo fora não conta. Devolve os campos a gravar (sem evento:
+ * não é transição) ou null.
+ */
+export function relogio(acao, fora, agora) {
+  if (fora) return acao.estado === 'confirmando' && acao.prazoAte != null && acao.prazoParadoEm == null ? { prazoParadoEm: agora } : null;
+  if (acao.prazoParadoEm == null) return null;
+  return { prazoAte: acao.prazoAte + (agora - acao.prazoParadoEm), prazoParadoEm: null };
+}
 
 /** O texto do selo da Ação: o Efeito esperado do tipo, ou null num tipo fora do catálogo. */
 export const efeitoDe = (acao) => CATALOGO[acao.tipo]?.efeito(acao) ?? null;
+/** O que a Ação espera ver no Dev-flow, por extenso (a Ação aberta), ou null. */
+export const esperadoDe = (acao) => CATALOGO[acao.tipo]?.esperado(acao) ?? null;
 
 const falha400 = (texto) => Object.assign(new Error(texto), { status: 400 });
 const lista = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(', ')} e ${ns.at(-1)}` : ns[0]);
@@ -56,6 +84,11 @@ const REGRAS = {
     const motivo = faltam(a, f.confirmadas);
     return { estado: 'confirmando', motivo, porQue: motivo };
   }],
+  prazo: [['confirmando'], (a, f, agora) => {
+    if (!vencido(a, agora)) return { estado: a.estado, motivo: a.motivo };
+    const motivo = `${minutosDo(a)} min sem o Dev-flow confirmar${a.motivo ? `: ${a.motivo}` : ''}`;
+    return { estado: 'divergencia', motivo, porQue: `o prazo de ${minutosDo(a)} min venceu sem o Dev-flow confirmar` };
+  }],
   refazer: [['divergencia'], () => ({ estado: 'resolvida', porQue: 'tentar de novo: uma Ação nova foi pedida' })],
   resolver: [['divergencia'], (a, f, agora) => {
     const nota = String(f.nota ?? '').trim();
@@ -74,5 +107,9 @@ export function aplicar(acao, fato, agora) {
   if (!de?.includes(acao.estado)) return null;
   const { porQue, ...campos } = regra(acao, fato, agora);
   if (campos.estado === acao.estado && (campos.motivo ?? null) === (acao.motivo ?? null)) return null;
+  // Entrar em confirmando liga o prazo do tipo (spec 3.2); seguir confirmando não o reinicia.
+  if (campos.estado === 'confirmando' && acao.estado !== 'confirmando') {
+    Object.assign(campos, { prazoAte: PRAZO_MS[acao.tipo] ? agora + PRAZO_MS[acao.tipo] : null, prazoParadoEm: null });
+  }
   return { campos, evento: { em: agora, de: acao.estado, para: campos.estado, porQue } };
 }

@@ -7,7 +7,7 @@
 // registradas antes de abrir, com sessão sem Demanda, e confirmadas pela conferência (src/acoes-conferencia.js). Os
 // outros seguem pela mesa_acao até os próximos tickets.
 import { randomUUID } from 'node:crypto';
-import { CATALOGO, aplicar, efeitoDe } from './acoes.js';
+import { CATALOGO, aplicar, efeitoDe, esperadoDe } from './acoes.js';
 import { MODOS } from './modos.js';
 import { AVISO, avisoOf } from './vigia.js';
 import { raiaPeloId } from './mesa-raias.js';
@@ -167,13 +167,14 @@ export function vistaDaAcao(a, sessao = null, situacao = null) {
 /**
  * @param {object} deps banco, medicao (src/mesa-medicao.js), raias(), maquinas() ([{ id, nome }]), abrirDemanda
  *   (src/actions.js), abrirSessaoDaAcao (src/actions.js), conferir(acaoId) (pede a conferência da Ação já), escolher(raia, { recusas }) → id da máquina ou null, motor ({ concluir, conversa, enviar }), store
- *   ({ get }), avisar(aviso), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
+ *   ({ get }), avisar(aviso), avisarDivergencia(aviso) (o Aviso da Ação que vira Divergência: { status: 'acao', name, raia,
+ *   acaoId }), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
  *   pedidos(sessionId) → os pedidos pendentes da sessão (permissions.forSession), para a pergunta com opções,
  *   agora(), log(linha), onError(contexto, erro)
  */
 export function createMesaAcoes(deps) {
   const {
-    banco, medicao, raias, maquinas, abrirDemanda, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisar, prompts, modelo = null, pedidos = () => [],
+    banco, medicao, raias, maquinas, abrirDemanda, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisar, avisarDivergencia = () => {}, prompts, modelo = null, pedidos = () => [],
     agora = Date.now, log = () => {}, onError = () => {},
   } = deps;
   let fila = Promise.resolve();
@@ -382,6 +383,8 @@ export function createMesaAcoes(deps) {
     banco.transitarAcao(id, { ...r.campos, ...extra }, r.evento);
     log(`mesa: ação ${a.tipo} ${id.slice(0, 8)} ${r.evento.de} → ${r.evento.para} (${r.evento.porQue})`);
     medicao.mudou();
+    // A Divergência avisa sempre e o Aviso abre a Ação (spec 3.10); a validada não avisa: só sai do Andamento.
+    if (r.campos.estado === 'divergencia') avisarDivergencia({ status: 'acao', name: a.titulo, raia: raiaDa(a)?.id ?? null, acaoId: id });
     // A Ação validada pede a Fila da raia já, fora do ritmo de 20 min (spec 3.3).
     const raia = r.campos.estado === 'validada' ? raiaDa(a) : null;
     if (raia) medicao.pedir(raia.id, 'tudo');
@@ -659,10 +662,39 @@ export function createMesaAcoes(deps) {
     },
     /** Para o GET /api/mesa: as Ações ativas da raia (o Andamento e os selos). */
     andamentoDaRaia: (raia) => banco.acoesEmCurso().filter((a) => raiaDa(a)?.id === raia.id).map(vista),
-    /** A Ação com o histórico (GET /api/mesa/acao/<id>), ou null. */
+    /**
+     * A Ação aberta (GET /api/mesa/acao/<id>), ou null: o esperado ao lado do que o Dev-flow mostra (o motivo do estado
+     * ou a última transição, com a hora da leitura da raia), quem, quando, como, por quê, o contexto, o histórico e as
+     * Ações ligadas pelo "tentar de novo".
+     */
     verAcao(id) {
       const a = banco.lerAcao(id);
-      return a ? { ...vista(a), porQue: a.porQue, comando: a.comando, contexto: a.contexto, historico: banco.historicoDaAcao(id) } : null;
+      if (!a) return null;
+      const historico = banco.historicoDaAcao(id);
+      const raia = raiaDa(a);
+      return {
+        ...vista(a), raia: raia?.id ?? null, porQue: a.porQue, comando: a.comando, contexto: a.contexto, nota: a.nota,
+        esperado: esperadoDe(a), mostra: a.motivo ?? historico.at(-1)?.porQue ?? null, lidaEm: raia ? medicao.estado(raia.id).leitura?.em ?? null : null,
+        prazoAte: a.prazoAte, refeitaDe: a.refeitaDe, refeitaPor: banco.refeitaPor(id), historico,
+      };
+    },
+    /** Tentar de novo (POST /api/mesa/acao/<id>/refazer): só da Divergência; o pedido igual cria a Ação nova ligada a ela. */
+    async refazer(id, aparelho) {
+      const a = banco.lerAcao(id);
+      if (!a) throw falha(404, 'a Ação não existe');
+      if (a.estado !== 'divergencia') throw falha(409, 'só a Ação em Divergência pode ser tentada de novo');
+      const raia = raiaDa(a);
+      if (!raia) throw falha(409, 'a raia da Ação saiu da Mesa');
+      return this.pedir({ raia: raia.id, acao: a.tipo, caixa: a.caixa, prs: a.changes.map((c) => c.change), aparelho });
+    },
+    /** Dar por resolvida (POST /api/mesa/acao/<id>/resolver): só da Divergência e só com nota (400 sem ela). */
+    resolver(id, nota) {
+      const a = banco.lerAcao(id);
+      if (!a) throw falha(404, 'a Ação não existe');
+      if (a.estado !== 'divergencia') throw falha(409, 'só a Ação em Divergência pode ser dada por resolvida');
+      aplicarNaAcao(id, { tipo: 'resolver', nota });
+      const resolvida = banco.lerAcao(id);
+      return { ...vista(resolvida), nota: resolvida.nota };
     },
     /** Um fato numa Ação (a conferência): a transição gravada, ou null. */
     aplicar: aplicarNaAcao,

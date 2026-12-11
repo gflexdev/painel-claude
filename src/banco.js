@@ -440,6 +440,13 @@ export function createBanco({ arquivo }) {
         db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES (?, ?, ?, ?, ?)').run(id, evento.em, evento.de ?? null, evento.para, evento.porQue);
       });
     },
+    /** O relógio do prazo (Dev-flow fora e de volta): só prazoAte e prazoParadoEm, sem evento, porque não é transição. */
+    ajustarPrazo(id, { prazoAte, prazoParadoEm }) {
+      const pares = Object.entries({ prazo_ate: prazoAte, prazo_parado_em: prazoParadoEm }).filter(([, v]) => v !== undefined);
+      if (pares.length) db.prepare(`UPDATE acao SET ${pares.map(([k]) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...pares.map(([, v]) => v), id);
+    },
+    /** A Ação nova do "tentar de novo" desta, ou null. */
+    refeitaPor: (id) => db.prepare('SELECT id FROM acao WHERE refeita_de = ? ORDER BY pedida_em DESC LIMIT 1').get(id)?.id ?? null,
     lerAcao: (id) => acaoNovaDaLinha(db.prepare(`${ACAO_NOVA} WHERE id = ?`).get(id)),
     /** As Ações ativas (com a Divergência aberta), da mais antiga para a mais nova. */
     acoesEmCurso: () => db.prepare(`${ACAO_NOVA} WHERE estado IN ${ATIVAS} ORDER BY pedida_em, rowid`).all().map(acaoNovaDaLinha),

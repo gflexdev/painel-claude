@@ -9,7 +9,9 @@
 //   POST /api/mesa/chaves              { projeto, repositorio, na_mesa?, vigiado?, auto?, ordem? }
 //   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina?, aparelho? }: o ▶ (PR 9, src/mesa-acoes.js);
 //                                      o review vira Ação (devolve `acoes`, com o selo) e o pedido igual dá 409 com `acao`
-//   GET  /api/mesa/acao/<id>           a Ação com o histórico
+//   GET  /api/mesa/acao/<id>           a Ação aberta: o esperado, o que o Dev-flow mostra, o contexto e o histórico
+//   POST /api/mesa/acao/<id>/refazer   { aparelho? }: tentar de novo a Divergência (a Ação nova, ligada)
+//   POST /api/mesa/acao/<id>/resolver  { nota }: dar a Divergência por resolvida; sem nota, 400
 //   POST /api/mesa/script              { raia, script, alvo }: os descartes, sem sessão
 //   POST /api/mesa/cancelar            { id }: a ação que espera vaga
 //   POST /api/mesa/dispensar           { ids }: tira da gaveta as ações terminadas que você leu
@@ -25,13 +27,14 @@ import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js'
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+))?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(refazer|resolver))?)?$/;
 const PR = /^\d{1,7}$/;
 const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar', 'dispensar', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
 const ID = /^[\w-]{1,80}$/;
 const AMBIENTE_DA_CAIXA = { staging: 'staging', production: 'production' };
 const MAX_PRS = 100;
+const MAX_NOTA = 1000;
 const numeroDePr = (n) => Number.isInteger(n) && n > 0 && n <= 9_999_999;
 const OFF = 'desligado nos Ajustes';
 const STATUS_DO_ERRO = { 'sem-clone': 409, 'sem-plugin': 409, recusa: 404 };
@@ -244,6 +247,23 @@ export function createMesaRoutes(deps) {
     return acao ? sendJson(res, 200, { success: true, data: acao }) : erro(res, 404, 'a Ação não existe');
   }
 
+  /** As duas saídas da Divergência: tentar de novo e dar por resolvida (com nota). */
+  async function saidaDaAcao(req, res, id, saida) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (!ID.test(id)) return erro(res, 400, 'id inválido');
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    if (saida === 'resolver' && (typeof corpo.nota !== 'string' || corpo.nota.length > MAX_NOTA)) return erro(res, 400, 'a nota é um texto de até 1000 letras');
+    if (saida === 'refazer' && corpo.aparelho !== undefined && !['mac', 'celular'].includes(corpo.aparelho)) return erro(res, 400, 'aparelho inválido');
+    try {
+      const data = saida === 'resolver' ? mesaAcoes.resolver(id, corpo.nota) : await mesaAcoes.refazer(id, corpo.aparelho);
+      return sendJson(res, 200, { success: true, data });
+    } catch (error) {
+      if (error.acao) return erro(res, 409, error.message, { acao: error.acao });
+      return erroDaAcao(res, error);
+    }
+  }
+
   function repositorios(res) {
     const chaves = banco?.chavesDaMesa() ?? [];
     const doPar = (r) => chaves.find((c) => chave(c.projeto) === chave(r.projeto) && chave(c.repositorio) === chave(r.repositorio));
@@ -279,8 +299,8 @@ export function createMesaRoutes(deps) {
     async handle(req, res, url) {
       const rota = ROTA.exec(url.pathname);
       if (!rota) return false;
-      const [, nome, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao] = rota;
-      const post = POST.has(nome);
+      const [, nome, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao, saida] = rota;
+      const post = POST.has(nome) || Boolean(saida);
       if (req.method !== (post ? 'POST' : 'GET')) return false;
       const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain && !idDaAcao;
       if (!hasToken(req, url) || (!leitura && !isOn('launch'))) {
@@ -295,6 +315,7 @@ export function createMesaRoutes(deps) {
       else if (nome === 'dispensar') await dispensar(req, res);
       else if (nome === 'decisao') await decisao(req, res);
       else if (nome === 'repositorios') repositorios(res);
+      else if (saida) await saidaDaAcao(req, res, idDaAcao, saida);
       else if (idDaAcao) verAcao(res, idDaAcao);
       else if (raiaDaTrain) await train(res, raiaDaTrain, caixaDaTrain, url.searchParams.get('desde'));
       else if (prDaBusca) {

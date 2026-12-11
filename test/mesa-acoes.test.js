@@ -25,6 +25,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const abertas = [];
   const concluidas = [];
   const avisos = [];
+  const divergencias = [];
   const pedidas = [];
   const esquecidas = [];
   const pedidosDe = {};
@@ -86,13 +87,21 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   });
   const acoes = createMesaAcoes({
     banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
-    avisar: (a) => avisos.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
+    avisar: (a) => avisos.push(a), avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
     pedidos: (sessionId) => pedidosDe[sessionId] ?? [],
   });
-  return { conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, store, medicao, estado, relogio, registros };
+  return { divergencias, conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, store, medicao, estado, relogio, registros };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
+const erroSync = (fn) => {
+  try {
+    fn();
+    return null;
+  } catch (e) {
+    return e;
+  }
+};
 const stop = (s, nome = 'Stop') => [{ id: s.id, status: 'working' }, { ...s, status: 'idle', unseen: true }, { hook_event_name: nome, session_id: s.id }];
 
 test('pedidoDaAcao: o pedido, o modo e o título de cada ação (spec 3.8)', () => {
@@ -460,4 +469,58 @@ test('aplicar: a Ação validada pede a Fila da raia na hora; o fato sem efeito 
   assert.deepEqual(app.pedidas, [['BETA', 'tudo']]);
   assert.deepEqual(app.acoes.andamentoDaRaia(RAIA), [], 'a validada sai do Andamento');
   assert.equal(app.banco.historicoDaAcao(a.id).length, 4);
+});
+
+test('a Divergência gera um Aviso que abre a Ação; a validada não gera Aviso', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'sessaoFim' });
+  app.acoes.aplicar(a.id, { tipo: 'leitura', confirmadas: [1016], contradiz: null });
+  assert.deepEqual(app.divergencias, [], 'validada: nenhum Aviso');
+  const { acoes: [b] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1018] });
+  app.acoes.aplicar(b.id, { tipo: 'semRascunho' });
+  assert.deepEqual(app.divergencias, [{ status: 'acao', name: 'Review #1017 · BETA', raia: 'BETA', acaoId: b.id }]);
+  app.acoes.aplicar(b.id, { tipo: 'semRascunho' });
+  assert.equal(app.divergencias.length, 1, 'o fato repetido não avisa de novo');
+});
+
+test('refazer: só da Divergência, com a Ação nova ligada; 404 e 409 nos outros casos', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  assert.equal((await erroDe(app.acoes.refazer(a.id, 'mac'))).status, 409, 'executando');
+  assert.equal((await erroDe(app.acoes.refazer('nada', 'mac'))).status, 404);
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  app.store.sessoes.s1.status = 'ended';
+  const r = await app.acoes.refazer(a.id, 'celular');
+  const [nova] = r.acoes;
+  assert.deepEqual([app.banco.lerAcao(a.id).estado, nova.estado, app.banco.lerAcao(nova.id).refeitaDe, nova.quem], ['resolvida', 'executando', a.id, 'celular']);
+  assert.equal(app.acoes.verAcao(a.id).refeitaPor, nova.id);
+  assert.equal(app.acoes.verAcao(nova.id).refeitaDe, a.id);
+});
+
+test('resolver: só da Divergência e só com nota (400 sem ela, sem mudar nada)', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  assert.equal(erroSync(() => app.acoes.resolver(a.id, 'subi à mão')).status, 409, 'executando');
+  assert.equal(erroSync(() => app.acoes.resolver('nada', 'x')).status, 404);
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  assert.equal(erroSync(() => app.acoes.resolver(a.id, '   ')).status, 400);
+  assert.equal(app.banco.lerAcao(a.id).estado, 'divergencia');
+  const r = app.acoes.resolver(a.id, ' publiquei o review à mão ');
+  assert.deepEqual([r.estado, r.nota], ['resolvida', 'publiquei o review à mão']);
+  assert.equal(app.banco.historicoDaAcao(a.id).at(-1).porQue, 'dada por resolvida: publiquei o review à mão');
+  assert.deepEqual(app.acoes.andamentoDaRaia(RAIA), []);
+});
+
+test('verAcao: o esperado ao lado do que o Dev-flow mostra, o comando, o contexto e o histórico', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  const v = app.acoes.verAcao(a.id);
+  assert.equal(v.esperado, '#1016 com o review pronto: rascunho salvo ou publicado');
+  assert.equal(v.mostra, 'a sessão acabou sem rascunho do review');
+  assert.equal(v.comando, '/jp:pr-review 1015 --session');
+  assert.equal(v.contexto.prod, 1016);
+  assert.equal(v.raia, 'BETA');
+  assert.deepEqual(v.historico.map((e) => e.para), ['registrada', 'executando', 'divergencia']);
 });

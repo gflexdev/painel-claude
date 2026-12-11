@@ -436,6 +436,20 @@ test('a Ação nasce com o primeiro evento, e cada transição grava de, para, q
   assert.equal(banco.lerAcao('a2'), null);
 });
 
+test('o relógio do prazo muda sem evento e só nos campos do prazo; a Ação refeita aponta a nova', () => {
+  const banco = novo();
+  banco.registrarAcao(ACAO, 'pedida por você no Mac');
+  banco.ajustarPrazo('a1', { prazoAte: 9000, prazoParadoEm: 8000, estado: 'validada' });
+  const a = banco.lerAcao('a1');
+  assert.equal(a.prazoAte, 9000);
+  assert.equal(a.prazoParadoEm, 8000);
+  assert.equal(a.estado, 'registrada', 'o estado só muda por transição');
+  assert.equal(banco.historicoDaAcao('a1').length, 1);
+  assert.equal(banco.refeitaPor('a1'), null);
+  banco.registrarAcao({ ...ACAO, id: 'a2', refeitaDe: 'a1' }, 'tentar de novo');
+  assert.equal(banco.refeitaPor('a1'), 'a2');
+});
+
 test('a migração 10 arquiva a mesa_acao: a esperando e a rodando viram canceladas com o resumo; a terminada fica', () => {
   const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v9-'));
   const arquivo = join(dir, 'painel.db');

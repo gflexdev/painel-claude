@@ -2,7 +2,7 @@
 // A máquina de estado da Ação (spec da Mesa com Ações, 3.1 e 3.2): pura, um teste por linha da tabela.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ATIVOS, CATALOGO, ESTADOS, aplicar, efeitoDe } from '../src/acoes.js';
+import { ATIVOS, CATALOGO, ESTADOS, PRAZO_MS, aplicar, efeitoDe, relogio } from '../src/acoes.js';
 
 const AGORA = 50_000;
 const acao = (estado, o = {}) => ({ id: 'a1', tipo: 'review', estado, motivo: null, changes: [{ change: 1185, pr: 1184 }], ...o });
@@ -91,4 +91,38 @@ test('nada sai de validada, cancelada ou resolvida, e o fato repetido não muda 
   assert.equal(aplicar(acao('aguardando', { motivo: 'sem máquina livre' }), { tipo: 'espera', motivo: 'sem máquina livre' }, AGORA), null);
   assert.equal(para(acao('confirmando'), { tipo: 'sessaoFim' }), null);
   assert.equal(para(acao('executando'), { tipo: 'desconhecido' }), null);
+});
+
+test('entrar em confirmando liga o prazo do tipo; o review tem 10 min', () => {
+  assert.equal(PRAZO_MS.review, 10 * 60_000);
+  const r = aplicar(acao('executando'), { tipo: 'sessaoFim' }, AGORA);
+  assert.equal(r.campos.prazoAte, AGORA + PRAZO_MS.review);
+  assert.equal(r.campos.prazoParadoEm, null);
+  // Seguir confirmando (parte das Changes) não reinicia o prazo.
+  const train = acao('confirmando', { prazoAte: 99, changes: [{ change: 1, pr: 1 }, { change: 2, pr: 2 }] });
+  assert.equal(aplicar(train, { tipo: 'leitura', confirmadas: [1] }, AGORA).campos.prazoAte, undefined);
+});
+
+test('o prazo vencido em confirmando vira divergência com o motivo; antes do prazo, nada muda', () => {
+  const a = acao('confirmando', { prazoAte: AGORA - 1 });
+  const r = aplicar(a, { tipo: 'prazo' }, AGORA);
+  assert.equal(r.campos.estado, 'divergencia');
+  assert.equal(r.campos.motivo, '10 min sem o Dev-flow confirmar');
+  assert.equal(r.evento.porQue, 'o prazo de 10 min venceu sem o Dev-flow confirmar');
+  assert.equal(aplicar(acao('confirmando', { prazoAte: AGORA + 1 }), { tipo: 'prazo' }, AGORA), null);
+  assert.equal(aplicar(acao('confirmando', { prazoAte: null }), { tipo: 'prazo' }, AGORA), null);
+  // A leitura parcial vira o motivo: a Divergência nomeia as Changes que faltam.
+  const parcial = acao('confirmando', { prazoAte: 1, motivo: '#2 sem confirmação; #1 confirmada' });
+  assert.equal(aplicar(parcial, { tipo: 'prazo' }, AGORA).campos.motivo, '10 min sem o Dev-flow confirmar: #2 sem confirmação; #1 confirmada');
+});
+
+test('com o Dev-flow fora o relógio para: o prazo não vence e, na volta, anda o tempo que ficou parado', () => {
+  const a = acao('confirmando', { prazoAte: AGORA + 1000, prazoParadoEm: null });
+  assert.deepEqual(relogio(a, true, AGORA), { prazoParadoEm: AGORA });
+  const parada = { ...a, prazoParadoEm: AGORA };
+  assert.equal(relogio(parada, true, AGORA + 5000), null);
+  assert.equal(aplicar({ ...parada, prazoAte: AGORA - 1 }, { tipo: 'prazo' }, AGORA + 5000), null);
+  assert.deepEqual(relogio(parada, false, AGORA + 5000), { prazoAte: AGORA + 6000, prazoParadoEm: null });
+  assert.equal(relogio(a, false, AGORA), null);
+  assert.equal(relogio(acao('executando'), true, AGORA), null);
 });

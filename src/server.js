@@ -529,6 +529,11 @@ if (banco) {
       log(avisoLine(aviso));
       push.notify(pushAviso(aviso));
     },
+    // A Ação que vira Divergência avisa sempre (spec 3.10), sem depender da vigia da sessão.
+    avisarDivergencia: (aviso) => {
+      log(`aviso da Mesa: Divergência em ${aviso.name}`);
+      push.notify(aviso);
+    },
     prompts: async () => {
       const jp = await medicao.caminhoDoJp();
       if (!jp) throw Object.assign(new Error('o plugin jp não está no Mac'), { status: 409 });
