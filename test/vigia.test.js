@@ -18,9 +18,9 @@ const tick = () => new Promise((resolve) => { setImmediate(resolve); });
  * Store de verdade (lógica de estado real) ligado à Vigia pelo ponto único `onSessionChange`,
  * com um envio falso que anota os Avisos.
  */
-function setup({ dir = mkdtempSync(join(tmpdir(), 'painel-vigia-')), decorateAfter = (s) => s } = {}) {
+function setup({ dir = mkdtempSync(join(tmpdir(), 'painel-vigia-')), decorateAfter = (s) => s, fimPorFora } = {}) {
   const avisos = [];
-  const vigia = createVigia({ file: join(dir, 'vigia.json'), send: (aviso) => { avisos.push(aviso); } });
+  const vigia = createVigia({ file: join(dir, 'vigia.json'), send: (aviso) => { avisos.push(aviso); }, fimPorFora });
   const store = createStore({
     stateFile: join(dir, 'state.json'),
     eventsLog: join(dir, 'eventos.log'),
@@ -60,6 +60,23 @@ test('terminou avisa e encerra a vigia', () => {
   app.hook('UserPromptSubmit', 's1', { prompt: 'mais uma' });
   app.hook('Stop', 's1');
   assert.equal(app.avisos.length, 1, 'depois de terminou, só vigiando de novo');
+});
+
+test('sessão da Mesa: o terminou é da Mesa (sem Aviso, a vigia fica); o pedido e o erro avisam e a vigia fica', () => {
+  const app = setup({ fimPorFora: (id) => id === 'mesa' });
+  watchedSession(app, 'mesa');
+  app.hook('Stop', 'mesa');
+  assert.deepEqual(app.avisos, []);
+  assert.equal(app.vigia.isWatched('mesa'), true);
+  app.hook('UserPromptSubmit', 'mesa', { prompt: 'sim' });
+  app.hook('PermissionRequest', 'mesa', { tool_name: 'Bash', tool_input: { command: 'gh pr view' } });
+  app.hook('PostToolUse', 'mesa');
+  app.hook('StopFailure', 'mesa', { error: 'rate limit' });
+  assert.deepEqual(app.avisos.map((a) => a.situation), ['waiting', 'error']);
+  assert.equal(app.vigia.isWatched('mesa'), true, 'a Demanda da Mesa segue aberta depois do erro');
+  watchedSession(app, 'outra');
+  app.hook('Stop', 'outra');
+  assert.deepEqual(app.avisos.map((a) => a.situation), ['waiting', 'error', 'done'], 'as outras seguem como antes');
 });
 
 test('erro avisa e encerra a vigia', () => {

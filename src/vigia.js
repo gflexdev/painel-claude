@@ -88,10 +88,12 @@ export function loadWatched(file) {
 
 /**
  * @param {{ file: string, send?: (aviso: object) => (void | Promise<void>), onChange?: () => void,
- *   onError?: (context: string, error: unknown) => void }} deps
- *   send: recebe cada Aviso (sem bloquear a ingestão); onChange: a vigia mudou (para reenviar a lista às Telas).
+ *   onError?: (context: string, error: unknown) => void, fimPorFora?: (id: string) => boolean }} deps
+ *   send: recebe cada Aviso (sem bloquear a ingestão); onChange: a vigia mudou (para reenviar a lista às Telas);
+ *   fimPorFora: a sessão é de uma ação da Mesa, que diz o fim pelo registro do passo (spec do PR 8, 3.10). Nela a
+ *   vigia não avisa o terminou e não se desliga no terminou nem no erro: a Demanda segue aberta.
  */
-export function createVigia({ file, send = () => {}, onChange = () => {}, onError = () => {} }) {
+export function createVigia({ file, send = () => {}, onChange = () => {}, onError = () => {}, fimPorFora = () => false }) {
   let watched = loadWatched(file);
 
   const save = () => {
@@ -150,8 +152,10 @@ export function createVigia({ file, send = () => {}, onChange = () => {}, onErro
       }
       const kind = avisoKind(before, after, event);
       if (!kind) return null;
+      const daMesa = fimPorFora(id);
+      if (kind === AVISO.DONE && daMesa) return null;
       const aviso = avisoOf(kind, after, event);
-      if (ENDS_WATCH.has(kind)) unwatch(id);
+      if (ENDS_WATCH.has(kind) && !daMesa) unwatch(id);
       deliver(aviso);
       return aviso;
     },
