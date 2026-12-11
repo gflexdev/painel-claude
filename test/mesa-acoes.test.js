@@ -552,8 +552,11 @@ test('nota obrigatória: a mesma Ação sobre a mesma Change no mesmo dia; no di
   app.banco.transitarAcao(id, { estado: 'validada' }, { em: app.relogio.agora, de: 'executando', para: 'validada', porQue: 'x' });
   const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] }));
   assert.deepEqual([e.status, e.tipo, e.message], [400, 'nota', 'a mesma Ação sobre o #1172 já foi pedida hoje: repetir pede uma nota']);
+  const prod = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'production' }));
+  assert.equal(prod, null, 'outro tipo e outra caixa não são repetição');
+  app.banco.transitarAcao(app.banco.acoesEmCurso()[0].id, { estado: 'validada' }, { em: app.relogio.agora, de: 'executando', para: 'validada', porQue: 'x' });
   const t = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging' }));
-  assert.equal(t, null, 'outro tipo não é repetição');
+  assert.equal(t, null, 'a Train depois da release da mesma Change: outro tipo');
   const app2 = montar();
   app2.relogio.agora = new Date(2026, 11, 11, 23).getTime();
   const r2 = await app2.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] });

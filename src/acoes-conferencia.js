@@ -46,7 +46,7 @@ export function prsDosEventos(acao, passos) {
  *   prazo decide.
  * - descartar_rascunho: confirmando, o rascunho saiu da lista da máquina. descartar_registro: o passo saiu do Dev-flow.
  * - release e Train: por Change, o `deploy_*` do ambiente depois do pedido. A sessão termina quando o passo da Train
- *   sumiu e uma Change subiu (ou a sessão parou); confirmando, cada leitura diz quais já subiram.
+ *   sumiu e uma Change subiu (ou a sessão foi encerrada); confirmando, cada leitura diz quais já subiram.
  * - conferir e conferir_todas: a sessão parou; confirmando, a Fila lida depois disso (a Espera saiu ou segue confirmada).
  * - login: o `whoami` responde na máquina da Ação.
  * `eventos` levam o `pr` de onde vieram; `sessaoParada` é a sessão fora do turno (espera você ou acabou).
@@ -55,22 +55,23 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
   const [{ change, pr } = {}] = acao.changes;
   const confirma = { tipo: 'leitura', confirmadas: [change], contradiz: null };
   const { estado } = acao;
-  const terminou = sessaoParada || sessaoEncerrada;
   if (PUBLICACAO.has(acao.tipo)) {
     const ambiente = acao.caixa === 'production' ? 'production' : 'staging';
     if (passos.some((p) => p.passo === 'train' && p.ambiente === ambiente)) return null;
     const confirmadas = subiram(acao, eventos);
-    if (estado === 'executando') return confirmadas.length || terminou ? { tipo: 'sessaoFim' } : null;
+    // Parada não é fim: a Train pede o seu OK antes do primeiro merge, às vezes antes de o passo aparecer.
+    if (estado === 'executando') return confirmadas.length || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
     return estado === 'confirmando' ? { tipo: 'leitura', confirmadas, contradiz: null } : null;
   }
   if (acao.tipo === 'conferir' || acao.tipo === 'conferir_todas') {
-    if (estado === 'executando') return terminou ? { tipo: 'sessaoFim' } : null;
+    if (estado === 'executando') return sessaoParada || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
     const lida = estado === 'confirmando' && fila && confirmandoDesde != null && fila.em >= confirmandoDesde;
     return lida ? { tipo: 'leitura', confirmadas: acao.changes.map((c) => c.change), contradiz: null } : null;
   }
   if (acao.tipo === 'login') {
     const ok = login?.estado === 'ok';
-    if (estado === 'executando') return ok || terminou ? { tipo: 'sessaoFim' } : null;
+    // O login parado espera você entrar (o código no navegador): só o whoami ou a sessão encerrada o tiram daqui.
+    if (estado === 'executando') return ok || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
     return estado === 'confirmando' && ok ? confirma : null;
   }
   if (acao.tipo === 'review') {
@@ -146,9 +147,10 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, situac
       // Só o review, a publicação dele e o descarte do rascunho leem rascunhos: a falha deles não segura os outros.
       const rascunhos = precisaRascunhos ? rascunhosDe.get(a.maquina) : [];
       if (!rascunhos) continue;
+      const prs = prsDosEventos(a, passos);
       const eventos = [];
-      for (const pr of prsDosEventos(a, passos)) eventos.push(...(await eventosDoPr(pr) ?? []).map((e) => ({ ...e, pr })));
-      if (prsDosEventos(a, passos).some((pr) => !eventosDe.get(pr))) continue;
+      for (const pr of prs) eventos.push(...(await eventosDoPr(pr) ?? []).map((e) => ({ ...e, pr })));
+      if (prs.some((pr) => !eventosDe.get(pr))) continue;
       let login = null;
       if (a.tipo === 'login') {
         try {

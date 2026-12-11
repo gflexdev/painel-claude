@@ -359,14 +359,16 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   release e a Train levam uma Change por linha (a Train, todas as livres da caixa), cada uma com o PR do ambiente (o
   de HML em Staging, o de PROD em Production), e o selo "subindo para Staging/Production" desde o clique. Validam
   **por Change**, pelo `deploy_staging`/`deploy_production` no `events` do PR dela depois do pedido; a sessão termina
-  quando o passo `train` do ambiente some e uma Change subiu (ou a sessão parou). Parte delas no prazo (30 min) vira
+  quando o passo `train` do ambiente some e uma Change subiu (ou a sessão foi encerrada): parada, ela pode estar pedindo o
+  seu OK antes do merge. Parte delas no prazo (30 min) vira
   Divergência com as que faltam e as confirmadas. Uma release ou Train ativa (fora a Divergência) segura outra no
   repositório; parada com o `run` vivo na máquina, ela anda em segundo plano, e a pergunta da sessão (o OK antes do
   merge) vai no Andamento (`pergunta`), com uma resposta por botão na linha. O conferir e o conferir todas validam
-  pela Fila lida depois de a sessão parar (o Stop pede a Fila já); o login, pelo `whoami` da máquina
+  pela Fila lida depois de a sessão parar (o Stop pede a Fila já); o login, pelo `whoami` da máquina, mesmo com a sessão
+  parada esperando você entrar
   (`medicao.loginAgora`, que também atualiza o login da Escolha).
 - **Nota obrigatória**: o "publicar assim mesmo" (a release de uma Change em Espera) e a mesma Ação sobre a mesma
-  Change no mesmo dia (fora a cancelada e o "tentar de novo") pedem `nota`; sem ela, 400 com `tipo: 'nota'`, nada
+  Change e na mesma caixa no mesmo dia do Mac (fora a cancelada e o "tentar de novo") pedem `nota`; sem ela, 400 com `tipo: 'nota'`, nada
   gravado, e a tela reabre a confirmação com o campo. A nota fica na Ação e no primeiro evento do histórico.
 - **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?, alvo?, nota?}` devolve `{abertas, esperando,
   recusadas, falhas}` (e `acoes`, nas Ações; uma só: 409 se bloqueada, 502 se não abriu). `descartar_rascunho` leva

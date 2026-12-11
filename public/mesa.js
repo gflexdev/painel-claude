@@ -63,10 +63,10 @@ const daMesa = (raia, p) => (raia.acoes ?? []).some((a) => a.estado === 'rodando
   || (raia.andamento ?? []).some((a) => a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr
     : p.passo === 'train' && (a.tipo === 'train' || a.tipo === 'release') && a.caixa === p.ambiente));
 const passosDeFora = (raia) => (raia.passos ?? []).filter((p) => !daMesa(raia, p));
-/** A Train viva no repositório, de fora ou da Mesa: o nome do ambiente, ou null. Uma por repositório (regra do jp). */
 /** A release ou a Train da Mesa em curso (a Divergência não segura a esteira), ou undefined. */
 const publicacaoDa = (raia, caixaId = null) => (raia.andamento ?? []).find((a) => (a.tipo === 'release' || a.tipo === 'train')
   && a.estado !== 'divergencia' && (!caixaId || a.caixa === caixaId));
+/** A Train viva no repositório, de fora ou da Mesa: o nome do ambiente, ou null. Uma por repositório (regra do jp). */
 function trainViva(raia) {
   const fora = (raia.passos ?? []).find((p) => p.passo === 'train');
   if (fora) return AMBIENTE[fora.ambiente] ?? fora.ambiente;
@@ -355,13 +355,15 @@ export function pulso(raias, maquinas, agora) {
   return [{ n: soma(0), nome: 'para revisar' }, { n: soma(1), nome: 'para Staging' }, { n: soma(3), nome: 'para Production' }];
 }
 
-/** Quantos rascunhos prontos esperam o seu OK, em todas as raias. */
-/** As ações da Mesa paradas esperando você; o review com rascunho já conta como pronto. */
-/** As sessões da Mesa paradas esperando você: as antigas (o pipeline) e as Ações com uma pergunta (o OK da Train). */
+/**
+ * As sessões da Mesa paradas esperando você: as antigas (o pipeline) e as Ações com uma pergunta (o OK da Train). O
+ * review com rascunho já conta como pronto.
+ */
 const paradasDa = (r) => [
   ...(r.acoes ?? []).filter(parada).filter((a) => !(a.acao === 'review' && (r.rascunhos ?? []).some((x) => x.pr === a.pr))),
   ...(r.andamento ?? []).filter((a) => a.estado === 'executando' && a.pergunta && !a.emFundo),
 ];
+/** Quantos rascunhos prontos e sessões paradas esperam o seu OK, em todas as raias. */
 export function suaVez(raias) {
   return raias.reduce((t, r) => t + prontos(r).length + paradasDa(r).length, 0);
 }
@@ -762,6 +764,7 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
           { t: '▶ conferir a linha', acao: 'conferir', caixa: caixa.id, prs: [numero(l)], classe: 'aceso' },
           AMBIENTE[caixa.id] && !trainViva(raia) && {
             t: 'publicar assim mesmo', acao: 'release', caixa: caixa.id, prs: [numero(l)], classe: 'so-hover', nota: true, botao: 'Publicar',
+            titulo: `Publicar o #${numero(l)} mesmo em Espera?`,
             confirma: `Publicar o #${numero(l)} em ${caixa.nome} mesmo em Espera? Ele ${porqueDaEspera(l.espera, raia.leitura.github)}.`,
           },
         ].filter(Boolean) : [],
@@ -937,7 +940,8 @@ function fraseDa(a, maquinas) {
 
 /** As Changes da Ação na segunda linha: o título da Change, ou os números ("#1185, #1172 e mais 2"). */
 function changesDa(a) {
-  if (a.changes.length === 1) return a.assunto ?? `#${a.change}`;
+  // O login e o descarte do registro de uma Train não têm Change: só o título diz o que é.
+  if (a.changes.length === 1) return a.assunto ?? (a.change == null ? '' : `#${a.change}`);
   const ns = a.changes.map((c) => `#${c.change}`);
   return ns.length > 2 ? `${ns.slice(0, 2).join(', ')} e mais ${ns.length - 2}` : ns.join(' e ');
 }

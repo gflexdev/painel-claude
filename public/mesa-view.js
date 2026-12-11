@@ -289,6 +289,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
             ...confirmacao, manter: descarte ? 'Manter' : 'Cancelar', botao: confirmacao.botao ?? (descarte ? 'Descartar' : 'Seguir'),
             corpo,
             agir: async () => {
+              // A nota vazia para aqui, dentro da confirmação: nenhum pedido sai, e o Cancelar fecha sem erro.
+              nota?.ler();
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
               // Com a nota, a confirmação espera a resposta: a nota vazia ou recusada aparece nela, sem perder o texto.
@@ -302,7 +304,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     } catch (error) {
       // A Ação repetida no mesmo dia (o servidor sabe, a tela não): a confirmação volta, agora com o campo da nota.
       if (error.tipo === 'nota' && !b.nota) {
-        return agir(raia, { ...b, nota: true, titulo: confirmacao?.titulo ?? b.t.replace(/^▶ /, ''), botao: confirmacao?.botao, confirma: `${error.message[0].toUpperCase()}${error.message.slice(1)}.` }, no);
+        return agir(raia, {
+          ...b, nota: true, titulo: confirmacao?.titulo ?? `${b.t.replace(/^▶ /, '')} de novo?`, botao: confirmacao?.botao ?? 'Pedir de novo',
+          confirma: `${error.message[0].toUpperCase()}${error.message.slice(1)}.`,
+        }, no);
       }
       erroDaAcao = `Não deu: ${error.message}`;
     }

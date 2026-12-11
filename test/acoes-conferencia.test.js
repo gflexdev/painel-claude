@@ -219,7 +219,8 @@ test('fatoDaLeitura da Train: confirma por Change, pelo deploy_* de cada uma dep
   assert.equal(fatoDaLeitura(train('executando'), { passos: vivo, rascunhos: [], eventos: tres }), null, 'a Train ainda roda');
   assert.equal(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [] }), null, 'nada subiu e a sessão segue');
   assert.deepEqual(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: tres }), { tipo: 'sessaoFim' });
-  assert.deepEqual(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [], sessaoParada: true }), { tipo: 'sessaoFim' }, 'parou sem subir: o prazo decide');
+  assert.equal(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [], sessaoParada: true }), null, 'parada pedindo o OK, antes do passo: segue');
+  assert.deepEqual(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [], sessaoEncerrada: true }), { tipo: 'sessaoFim' }, 'encerrada sem subir: o prazo decide');
   assert.deepEqual(fatoDaLeitura(train('confirmando'), { passos: [], rascunhos: [], eventos: tres }), { tipo: 'leitura', confirmadas: [1172, 1170, 1168], contradiz: null });
   const fora = [deploy(1272, 'deploy_production'), deploy(1270, 'deploy_staging', 1_000 - 5 * 60_000), deploy(1185 /* PR errado */)];
   assert.deepEqual(fatoDaLeitura(train('confirmando'), { passos: [], rascunhos: [], eventos: fora }).confirmadas, [], 'outro ambiente, antes do pedido ou de outro PR');
@@ -257,7 +258,8 @@ test('fatoDaLeitura do login: o whoami respondendo na máquina da Ação', () =>
   const login = (estado) => ({ ...train(estado), tipo: 'login', caixa: null, changes: [{ change: null, pr: null }] });
   assert.equal(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: { estado: 'vencido' } }), null);
   assert.deepEqual(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: { estado: 'ok' } }), { tipo: 'sessaoFim' });
-  assert.deepEqual(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: null, sessaoParada: true }), { tipo: 'sessaoFim' });
+  assert.equal(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: null, sessaoParada: true }), null, 'parada esperando você entrar');
+  assert.deepEqual(fatoDaLeitura(login('executando'), { passos: [], rascunhos: [], login: null, sessaoEncerrada: true }), { tipo: 'sessaoFim' });
   assert.equal(fatoDaLeitura(login('confirmando'), { passos: [], rascunhos: [], login: { estado: 'vencido' } }), null);
   assert.deepEqual(fatoDaLeitura(login('confirmando'), { passos: [], rascunhos: [], login: { estado: 'ok' } }), { tipo: 'leitura', confirmadas: [null], contradiz: null });
 });

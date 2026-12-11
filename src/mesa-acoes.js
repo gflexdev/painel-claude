@@ -98,7 +98,12 @@ export function acoesDoPedido(raia, corpo, leitura) {
     const delas = linhas.filter((l) => (acao === 'train' ? !emEspera(l) : emEspera(l)));
     if (!delas.length) throw falha(409, acao === 'train' ? 'nada para subir nesta caixa' : 'nada em Espera nesta caixa');
     // A Train confirma por Change, cada uma pelo PR do ambiente (o evento deploy_* dela).
-    const prDa = (l) => (acao === 'train' ? (caixa === 'staging' ? l.hml : l.prod) ?? numeroDaChange(l) : numeroDaChange(l));
+    const prDa = (l) => {
+      if (acao !== 'train') return numeroDaChange(l);
+      const pr = caixa === 'staging' ? l.hml : l.prod;
+      if (pr == null) throw falha(409, `a Change #${numeroDaChange(l)} não tem o PR de ${AMBIENTE[caixa] === 'prod' ? 'PROD' : 'HML'}`);
+      return pr;
+    };
     return [{ acao, caixa, pr: null, change: null, changes: delas.map((l) => ({ change: numeroDaChange(l), pr: prDa(l) })) }];
   }
   if (!prs.length || (UM_PR.has(acao) && prs.length !== 1)) throw falha(400, UM_PR.has(acao) ? 'a ação pede um PR' : 'a ação pede os PRs');
@@ -388,8 +393,12 @@ export function createMesaAcoes(deps) {
     if (refeita || !changesDa(nova).length) return null;
     const hoje = new Date(agora());
     hoje.setHours(0, 0, 0, 0);
-    const antes = banco.acoesDesde(raia.projeto, raia.repositorio, hoje.getTime()).find((a) => a.tipo === nova.acao && a.estado !== 'cancelada' && tocaAs(a, nova));
-    return antes ? `a mesma Ação sobre o #${antes.changes.find((c) => tocaAs({ changes: [c] }, nova)).change} já foi pedida hoje: repetir pede uma nota` : null;
+    // O dia é o do Mac, onde o painel roda. A mesma caixa: subir para Staging e depois para Production não é repetir.
+    const antes = banco.acoesDesde(raia.projeto, raia.repositorio, hoje.getTime())
+      .find((a) => a.tipo === nova.acao && a.caixa === nova.caixa && a.estado !== 'cancelada' && tocaAs(a, nova));
+    if (!antes) return null;
+    const repetida = changesDa(nova).find((n) => antes.changes.some((c) => c.change === n.change));
+    return `a mesma Ação sobre o #${repetida.change} já foi pedida hoje: repetir pede uma nota`;
   };
 
   /** Grava a Ação como registrada, antes de qualquer efeito; devolve o id. */
