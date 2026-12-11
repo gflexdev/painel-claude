@@ -46,7 +46,7 @@ const servidor = createServer({ key: readFileSync(chave), cert: readFileSync(cer
   const json = (status, corpo) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(corpo)); };
   console.log(`${req.method} ${req.url} ${req.headers.authorization === `Bearer ${token}` ? 'token certo' : 'token errado'}`);
   if (req.headers.authorization !== `Bearer ${token}`) return json(401, { message: 'Unauthorized' });
-  if (req.url === '/api/repos/5/pipelines/17') return json(200, PIPELINE);
+  if (req.method === 'GET' && req.url === '/api/repos/5/pipelines/17') return json(200, PIPELINE);
   if (req.url === '/api/repos/5/logs/17/103') return json(200, LOG);
   if (req.method === 'POST' && req.url === '/api/repos/5/pipelines/17') {
     reexecutadaEm = Date.now();
