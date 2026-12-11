@@ -29,6 +29,8 @@ const MINUTO = 60_000;
 const MAX_RESUMO = 2000;
 const VENCIDO = 'o login do Dev-flow venceu';
 const FORA = 'o Dev-flow não respondeu; os ▶ voltam quando ele responder';
+/** A Ação pedida com o Dev-flow fora fica aguardando com este motivo (spec 3.4, crit. 6) e só abre quando ele volta. */
+export const ESPERA_FORA = 'o Dev-flow não respondeu: a Ação abre quando ele voltar';
 
 const falha = (status, texto) => Object.assign(new Error(texto), { status });
 const emEspera = (l) => Boolean(l.espera?.em_espera);
@@ -521,7 +523,8 @@ export function createMesaAcoes(deps) {
       const refeita = igual?.estado === 'divergencia' ? igual : null;
       if (refeita) igual = null;
       if (igual && novas.length === 1) throw Object.assign(falha(409, 'esta Ação já está em curso'), { acao: vista(igual) });
-      let motivo = igual ? 'já pedida pela Mesa' : bloqueio({ ...nova, chave: chaveDaAcao(nova) }, { passos, ativas: esteirasDa(raia), maquinas: maquinas() });
+      // Sem os passos (o Dev-flow fora), o bloqueio deles se confere quando ele voltar (aguardandoAgora).
+      let motivo = igual ? 'já pedida pela Mesa' : bloqueio({ ...nova, chave: chaveDaAcao(nova) }, { passos: passos ?? [], ativas: esteirasDa(raia), maquinas: maquinas() });
       // O review valida quando o rascunho aparece: um rascunho de antes confirmaria a Ação sem ela ter feito nada.
       if (!motivo && nova.acao === 'review' && medicao.estado(raia.id).rascunhos.some((r) => r.pr === nova.pr)) motivo = 'o review já tem rascunho; publique ou descarte antes';
       if (motivo) {
@@ -543,7 +546,10 @@ export function createMesaAcoes(deps) {
       if (refeita) aplicarNaAcao(refeita.id, { tipo: 'refazer' });
       criadas.push(id);
     }
-    for (const id of criadas) await executar(banco.lerAcao(id), raia);
+    for (const id of criadas) {
+      if (passos) await executar(banco.lerAcao(id), raia);
+      else aplicarNaAcao(id, { tipo: 'espera', motivo: ESPERA_FORA });
+    }
     const fim = criadas.map((id) => banco.lerAcao(id));
     const falhas = fim.filter((a) => a.estado === 'divergencia').map((a) => ({ pr: a.changes[0]?.change ?? null, erro: a.motivo }));
     if (novas.length === 1 && falhas.length) throw falha(502, falhas[0].erro);
@@ -561,9 +567,23 @@ export function createMesaAcoes(deps) {
    * uma queda do servidor (gravada, sem sessão) também: o pedido roda na mesma fila, então nenhuma está a meio caminho.
    */
   async function aguardandoAgora() {
+    const passosDe = new Map();
     for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'aguardando' || x.estado === 'registrada')) {
       const raia = raiaDa(a);
       if (!raia) continue;
+      // A pedida com o Dev-flow fora: só abre quando ele responde, e com o bloqueio dos passos que ficou para agora.
+      if (a.motivo === ESPERA_FORA) {
+        if (!passosDe.has(raia.id)) passosDe.set(raia.id, await medicao.passosAgora(raia.id).catch(() => null));
+        const passos = passosDe.get(raia.id);
+        if (!passos) continue;
+        const [{ change, pr } = {}] = a.changes;
+        const linha = { id: a.id, acao: a.tipo, caixa: a.caixa, change, pr, chave: chaveDaAcao({ acao: a.tipo, caixa: a.caixa, pr }) };
+        const motivo = bloqueio(linha, { passos, ativas: esteirasDa(raia), maquinas: maquinas() });
+        if (motivo) {
+          aplicarNaAcao(a.id, { tipo: 'falhou', texto: motivo, porQue: `o Dev-flow voltou e ela não abriu: ${motivo}` });
+          continue;
+        }
+      }
       await executar(a, raia);
       if (banco.lerAcao(a.id).estado === 'aguardando') return;
     }
@@ -584,8 +604,15 @@ export function createMesaAcoes(deps) {
         return emFila(() => pedirAcoes(raia, descartesDoPedido(raia, corpo, passos), passos, corpo));
       }
       const novas = acoesDoPedido(raia, corpo, medicao.estado(raia.id).leitura);
-      const passos = corpo.acao === 'login' ? [] : await passosAgora(raia);
-      if (CATALOGO[corpo.acao]) return emFila(() => pedirAcoes(raia, novas, passos, corpo));
+      if (CATALOGO[corpo.acao]) {
+        // O Dev-flow fora não recusa o ▶: as Ações dele ficam aguardando até ele voltar (spec 3.4, crit. 6).
+        const passos = corpo.acao === 'login' ? [] : await passosAgora(raia).catch((e) => {
+          if (e.message === FORA) return null;
+          throw e;
+        });
+        return emFila(() => pedirAcoes(raia, novas, passos, corpo));
+      }
+      const passos = await passosAgora(raia);
       return emFila(async () => {
         const recusadas = [];
         const criadas = [];

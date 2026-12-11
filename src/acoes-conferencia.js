@@ -111,8 +111,8 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, situac
     try {
       passos = await medicao.passosAgora(raia.id);
     } catch (error) {
-      // O Dev-flow fora para o relógio do prazo (spec 3.1): o tempo fora não conta. Outra falha só adia a leitura.
-      // shortcut: a Raia ainda não aparece como desatualizada nem segura as Ações novas; vem com a Sincronia da Raia (spec 3.4).
+      // O Dev-flow fora para o relógio do prazo (spec 3.1): o tempo fora não conta. Outra falha só adia a leitura. A
+      // medição marca a Raia como desatualizada, e o pedido deixa as Ações novas dela aguardando (spec 3.4).
       if (error.tipo === 'fora') ajustarRelogios(acoes, true);
       else onError(`a conferência das Ações de ${raia.id} não leu as Sessões de passo`, error);
       return;

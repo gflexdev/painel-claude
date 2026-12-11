@@ -24,6 +24,8 @@ const AVISAM = ['revisar', 'publicarHml', 'publicarProd'];
  * e o plano se relê por trás; mais velho que isso, espera o novo.
  */
 const TEMPO_DA_TRAIN = 60_000;
+/** O motivo da Raia desatualizada com o Dev-flow fora (o cliente saiu com 3). */
+export const FORA = 'o Dev-flow não respondeu';
 const VELHO_DEMAIS = 10 * MIN;
 
 const chaveDa = (l) => l.prod ?? l.hml;
@@ -76,10 +78,20 @@ export function createMedicao(deps) {
   let corrente = Promise.resolve();
   let timer = null;
 
-  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, semClone: [], passos: [], rascunhos: {}, registros: {}, filaEm: null, passosEm: null });
+  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, fora: false, semClone: [], passos: [], rascunhos: {}, registros: {}, filaEm: null, passosEm: null });
   const estadoDe = (id) => {
     if (!estados.has(id)) estados.set(id, vazio());
     return estados.get(id);
+  };
+
+  /**
+   * O Dev-flow da raia respondeu ou não (saída 3, a Sincronia da Raia, spec 3.4): a última chamada a ele decide, seja
+   * da medição, da conferência das Ações ou do pedido. Mudar sobe a versão, para a página reler.
+   */
+  const marcarFora = (e, fora) => {
+    if (e.fora === fora) return;
+    e.fora = fora;
+    onChange();
   };
 
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -152,11 +164,13 @@ export function createMedicao(deps) {
       const anterior = e.leitura;
       e.leitura = { ...nova, versao: plugin.versao, setas: setas(anterior, nova) };
       e.erro = null;
+      e.fora = false;
       guardar(raia.id, e.leitura);
       const aviso = raia.vigiado && anterior ? avisoDaMesa(raia, anterior, nova) : null;
       if (aviso) onAviso(aviso);
     } catch (error) {
       e.erro = { ...erroDoPlugin(error), versao: plugin.versao, maquina: 'mac', em: agora() };
+      e.fora = e.erro.tipo === 'fora';
     }
   }
 
@@ -181,7 +195,14 @@ export function createMedicao(deps) {
    * plugin (com `tipo`); quem mede guarda a última boa.
    */
   async function passosDoDevflow(raia, e, mac, plugin) {
-    const saida = await run(mac, scriptDaMesa('passos', { clone: raia.clones.mac, plugin: plugin.installPath }), { timeout: TEMPOS.passos });
+    let saida;
+    try {
+      saida = await run(mac, scriptDaMesa('passos', { clone: raia.clones.mac, plugin: plugin.installPath }), { timeout: TEMPOS.passos });
+    } catch (error) {
+      if (erroDoPlugin(error).tipo === 'fora') marcarFora(e, true);
+      throw error;
+    }
+    marcarFora(e, false);
     e.passos = passosDaSaida(saida, e.leitura?.github ?? null).map((p) => ({ ...p, maquina: maquinaDoHost(p.host) }));
     return e.passos;
   }
@@ -218,11 +239,13 @@ export function createMedicao(deps) {
 
   /** Roda uma chamada da Mesa no clone da raia naquela máquina; a falha volta com o `tipo` do erroDoPlugin. */
   async function rodar(id, maquinaId, chamada, extra = {}) {
-    const { m, onde } = await ondeRodar(id, maquinaId);
+    const { raia, m, onde } = await ondeRodar(id, maquinaId);
     try {
       return await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada] });
     } catch (error) {
-      throw Object.assign(new Error(erroDoPlugin(error).texto), { tipo: erroDoPlugin(error).tipo });
+      const { tipo, texto } = erroDoPlugin(error);
+      if (tipo === 'fora') marcarFora(estadoDe(raia.id), true);
+      throw Object.assign(new Error(texto), { tipo });
     }
   }
 
@@ -439,9 +462,14 @@ export function createMedicao(deps) {
     },
     /** O estado de uma raia como o GET /api/mesa o entrega (as listas das máquinas juntas). */
     estado(id) {
-      const { leitura, erro, medindo, naFila, semClone, passos, rascunhos, registros } = estadoDe(id);
+      const { leitura, erro, medindo, naFila, fora, semClone, passos, rascunhos, registros } = estadoDe(id);
+      // A Sincronia da Raia (spec 3.4): "sincronizando…" só na leitura da Fila (o tique dos passos não pisca), e o
+      // motivo da última falha; a idade da leitura, a página conta.
+      const lendo = Boolean(medindo) || fila.some((f) => f.id === id && f.tipo === 'tudo');
+      const motivo = fora || erro?.tipo === 'fora' ? FORA : erro?.texto ?? null;
       return {
         leitura, erro, medindo, naFila, semClone, passos, rascunhos: Object.values(rascunhos).flat(), registros: Object.values(registros).flat(),
+        sincronia: { lidaEm: leitura?.em ?? null, lendo, motivo, fora },
       };
     },
     /**

@@ -161,6 +161,32 @@ test('confirmando com o prazo vencido vira Divergência; com o Dev-flow fora o r
   assert.match(acoes[0].motivo, /10 min sem o Dev-flow confirmar/);
 });
 
+test('Dev-flow fora por 40 min (crit. 6): nenhuma Divergência, e o prazo anda só o tempo com ele no ar', async () => {
+  const MIN = 60_000;
+  // O review confirmando com o prazo de 10 min, e o passo ainda vivo: só o prazo decide.
+  const acoes = [review('confirmando', { prazoAte: 100_000 + 10 * MIN, prazoParadoEm: null })];
+  const app = montar(acoes);
+  app.relogio.agora += 2 * MIN;
+  await app.conferencia.tique();
+  app.medicao.fora = true;
+  for (let t = 0; t < 40 * 2; t += 1) {
+    app.relogio.agora += 30_000;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual(app.fatos, [], '40 min fora: nada vence');
+  assert.equal(acoes[0].estado, 'confirmando');
+  app.medicao.fora = false;
+  app.relogio.agora += 30_000;
+  await app.conferencia.tique();
+  assert.equal(acoes[0].prazoAte, 100_000 + 10 * MIN + 40 * MIN, 'os 40 min fora somam ao prazo');
+  app.relogio.agora = 100_000 + 10 * MIN + 40 * MIN - 30_000;
+  await app.conferencia.tique();
+  assert.deepEqual(app.fatos, [], '8 min com ele no ar: ainda no prazo');
+  app.relogio.agora += 30_000;
+  await app.conferencia.tique();
+  assert.deepEqual([app.fatos, acoes[0].estado], [[['a1', 'prazo']], 'divergencia'], 'os 10 min com o Dev-flow no ar venceram');
+});
+
 test('os eventos: lidos no Mac uma vez por PR, só depois de o passo do review sumir; o review publicado na sessão valida', async () => {
   const acoes = [review('executando', { pedidaEm: 50_000 }), review('executando', { id: 'a2', pedidaEm: 50_000 })];
   const app = montar(acoes);

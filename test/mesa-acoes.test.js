@@ -233,9 +233,29 @@ test('bloqueio (crit. 17): a Train viva recusa release e train; a mesma chave du
   const e3 = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] }));
   assert.deepEqual([e3.status, e3.message, e3.acao.change, e3.acao.efeito], [409, 'esta Ação já está em curso', 1016, 'em revisão']);
   app.medicao.fora = true;
-  const e4 = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1020] }));
-  assert.deepEqual([e4.status, e4.message], [409, 'o Dev-flow não respondeu; os ▶ voltam quando ele responder']);
+  const e4 = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'descartar_registro', alvo: 'r' }));
+  assert.deepEqual([e4.status, e4.message], [409, 'o Dev-flow não respondeu; os ▶ voltam quando ele responder'], 'o descarte do registro precisa ler o passo');
   assert.equal(app.abertas.length, 1);
+});
+
+test('Dev-flow fora (crit. 6): a Ação nova fica aguardando com o motivo e só abre quando ele volta, conferindo o bloqueio', async () => {
+  const app = montar();
+  app.medicao.fora = true;
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018] });
+  assert.deepEqual(r.acoes.map((a) => [a.change, a.estado, a.motivo]), [
+    [1016, 'aguardando', 'o Dev-flow não respondeu: a Ação abre quando ele voltar'],
+    [1018, 'aguardando', 'o Dev-flow não respondeu: a Ação abre quando ele voltar'],
+  ]);
+  assert.deepEqual([r.esperando, app.abertas.length], [2, 0]);
+  await app.acoes.tentarEspera();
+  assert.equal(app.abertas.length, 0, 'segue fora: nada abre');
+  // Enquanto estava fora, alguém abriu o review do #1018 por fora da Mesa.
+  app.medicao.fora = false;
+  app.estado.passos = [{ id: 'p', passo: 'review', pr: 1017, login: 'batista', maquina: 'vps-dev' }];
+  await app.acoes.tentarEspera();
+  const [a1, a2] = r.acoes.map((a) => app.banco.lerAcao(a.id));
+  assert.deepEqual([a1.estado, app.abertas.map((o) => o.pedido)], ['executando', ['/jp:pr-review 1015 --session']]);
+  assert.deepEqual([a2.estado, a2.motivo], ['divergencia', 'em review por @batista na vps-dev']);
 });
 
 test('login vencido (crit. 18): as ações só vão ao Mac; o login abre uma Livre na vps-dev', async () => {

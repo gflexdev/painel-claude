@@ -777,9 +777,22 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   };
 }
 
-/** O texto do botão de medir, no topo. */
-export function idadeDaLeitura(em, agora) {
-  return em ? `medido ${quandoFoi(em, agora)}` : 'ainda não medido';
+/** A leitura mais velha que isto deixa a Raia desatualizada (spec 3.4). */
+const SINCRONIA_VELHA_MS = 25 * 60_000;
+/**
+ * A Sincronia da Raia (spec 3.4), pelo `sincronia` que o servidor manda ({ lidaEm, lendo, motivo }): sincronizando…,
+ * sincronizado há X (leitura com até 25 min) ou desatualizada · motivo (a última leitura falhou, ou é velha). `curto`
+ * é o texto do cartão do celular, que não cabe o motivo.
+ */
+export function sincroniaDaRaia(raia, agora) {
+  const { lidaEm = null, lendo = false, motivo = null } = raia.sincronia ?? {};
+  if (lendo) return { tipo: 'lendo', t: 'sincronizando…', curto: 'sincronizando…' };
+  const velha = (porque) => ({ tipo: 'velha', t: `desatualizada · ${porque}`, curto: 'desatualizada' });
+  if (motivo) return velha(motivo);
+  if (!lidaEm) return velha('ainda não lida');
+  if (agora - lidaEm > SINCRONIA_VELHA_MS) return velha(`lida ${ha(lidaEm, agora)}`);
+  const t = `sincronizado ${ha(lidaEm, agora)}`;
+  return { tipo: 'ok', t, curto: t };
 }
 
 /**
@@ -792,11 +805,12 @@ export function mapaOuEstado(raia, estado) {
   return { estado: estado ?? null, nota: null };
 }
 
-/** Os selos da coluna do nome: Repositório vigiado e Medição automática. */
-export function selosDaRaia(raia) {
+/** Os selos da coluna do nome: Repositório vigiado e a Sincronia da Raia (no lugar do "auto 20 min", spec 3.9). */
+export function selosDaRaia(raia, agora) {
+  const { tipo, t } = sincroniaDaRaia(raia, agora);
   return [
     raia.vigiado && { tipo: 'vigiado', t: 'vigiado', dica: 'Repositório vigiado: Aviso quando entra Change nova' },
-    raia.auto && { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
+    { tipo: 'sync', estado: tipo, t, dica: 'Sincronia da Raia: quando ela leu o Dev-flow' },
   ].filter(Boolean);
 }
 
@@ -868,15 +882,18 @@ export function achadosDoDevflow(pr, { achados, falhas }) {
 
 /**
  * O cartão de uma raia no celular (Cel-Mesa): a nota ao lado do nome e as quatro caixas pequenas, cada uma com o
- * número e o que sobra (as em Espera). Com estado, a nota é o caso dele.
+ * número e o que sobra (as em Espera). A nota: o caso do estado, a Raia desatualizada, sua vez, a Train rodando ou,
+ * sem nada disso, a Sincronia (Cel-Mesa-Acoes).
  */
-export function raiaNoCelular(raia, caixas, estado) {
+export function raiaNoCelular(raia, caixas, estado, agora) {
   const vez = caixas.flatMap((c) => c.selos).find((s) => s.tipo === 'vez');
   const train = (raia.passos ?? []).some((p) => p.passo === 'train');
-  let nota = null;
-  if (estado) nota = { t: estado.caso, tipo: estado.tipo };
-  else if (vez) nota = { t: vez.t, tipo: 'vez' };
-  else if (train) nota = { t: 'Train rodando', tipo: 'run' };
+  const sync = sincroniaDaRaia(raia, agora);
+  const nota = estado ? { t: estado.caso, tipo: estado.tipo }
+    : sync.tipo === 'velha' ? { t: sync.curto, tipo: 'sync-velha', dica: sync.t }
+      : vez ? { t: vez.t, tipo: 'vez' }
+        : train ? { t: 'Train rodando', tipo: 'run' }
+          : { t: sync.curto, tipo: `sync-${sync.tipo}`, dica: sync.t };
   return {
     nota,
     caixas: caixas.map((c) => ({
@@ -887,10 +904,9 @@ export function raiaNoCelular(raia, caixas, estado) {
   };
 }
 
-/** A linha de baixo do título no celular: a idade da leitura mais velha e quantos repositórios a Mesa tem. */
-export function resumoNoCelular(raias, agora) {
-  const ems = raias.map((r) => r.leitura?.em).filter(Boolean);
-  return `${idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora)} · ${contar(raias.length, 'repositório', 'repositórios')}`;
+/** A linha de baixo do título no celular: quantos repositórios a Mesa tem (a idade da leitura vai na Sincronia de cada um). */
+export function resumoNoCelular(raias) {
+  return contar(raias.length, 'repositório', 'repositórios');
 }
 
 // ---------- as Ações (spec da Mesa com Ações, 3.9; quadros Web-Mesa-Acoes e Cel-Mesa-Acoes) ----------

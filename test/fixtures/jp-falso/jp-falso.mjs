@@ -4,6 +4,7 @@
 // CLAUDE_PROJECT_DIR; os dados de cada um ficam em dados/<repositório>.json, compactos, e as linhas da Fila saem
 // completas daqui. Os horários são relativos a agora, menos os da Ficha, que são os do canvas.
 //   JP_FALSO_FORA=1     o Dev-flow não responde: o que fala com ele sai com código 3
+//   JP_FALSO_FORA=<arquivo>  o mesmo, só enquanto o arquivo existir (liga e desliga com o painel de pé)
 //   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
 //   JP_FALSO_SEM_LOGIN=<arquivo>  enquanto o arquivo existir, o `whoami` recusa: o login da máquina venceu
 // O que muda com o uso (PR 9) fica no clone, em <clone>/.jp-falso/: o registro local das Sessões de passo
@@ -117,7 +118,8 @@ export function rodar(qual, args) {
   const repo = basename(process.env.CLAUDE_PROJECT_DIR ?? '');
   const arquivo = `${repo}.json`;
   const doRepo = () => (repo && existsSync(join(DADOS, arquivo)) ? ler(arquivo) : null);
-  const fora = process.env.JP_FALSO_FORA === '1' && !['rascunho', 'registro'].includes(qual);
+  const botaoFora = process.env.JP_FALSO_FORA;
+  const fora = (botaoFora === '1' || (Boolean(botaoFora) && existsSync(botaoFora))) && !['rascunho', 'registro'].includes(qual);
   const local = join(process.env.CLAUDE_PROJECT_DIR ?? '.', '.jp-falso');
   const lista = (nome) => (existsSync(join(local, nome)) ? JSON.parse(readFileSync(join(local, nome), 'utf8')) : []);
   const guardar = (nome, valor) => {
@@ -125,7 +127,7 @@ export function rodar(qual, args) {
     writeFileSync(join(local, nome), JSON.stringify(valor));
   };
   const registros = join(local, 'registros');
-  if (fora) return sair(3, '🛑 o Dev-flow não respondeu (jp falso, JP_FALSO_FORA=1)');
+  if (fora) return sair(3, '🛑 o Dev-flow não respondeu (jp falso, JP_FALSO_FORA)');
   const comando = args.join(' ');
   if (qual === 'fila' && comando === '--summary') {
     const dados = doRepo();

@@ -139,6 +139,8 @@
 }
 .mesa-raia-selo[data-tipo='vigiado'] { color: var(--cb-link); background: rgb(var(--cb-terminou-rgb) / .1); border-color: rgb(var(--cb-terminou-rgb) / .28); }
 .mesa-raia-selo[data-tipo='vigiado']::before { content: '◉'; font-size: var(--cb-letra-mini); }
+.mesa-raia-selo[data-estado='lendo'] { color: var(--cb-link); background: rgb(var(--cb-terminou-rgb) / .1); border-color: rgb(var(--cb-terminou-rgb) / .3); }
+.mesa-raia-selo[data-estado='velha'] { color: var(--cb-rodando-claro); background: rgb(var(--cb-rodando-rgb) / .08); border-color: rgb(var(--cb-rodando-rgb) / .35); white-space: normal; height: auto; min-height: 24px; padding-block: var(--cb-esp-1); line-height: 1.3; }
 .mesa-raia-nota { font-size: var(--cb-letra-p); line-height: 1.35; color: var(--cb-terminou-claro); }
 
 .mesa-seta { position: relative; display: grid; place-items: center; }
@@ -439,6 +441,8 @@ body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
 .mesa-cartao-nota { flex: none; max-width: 50%; font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); text-align: right; }
 .mesa-cartao-nota[data-tipo='vez'] { color: var(--cb-esperando-texto); }
 .mesa-cartao-nota[data-tipo='run'] { color: var(--cb-rodando); }
+.mesa-cartao-nota[data-tipo='sync-lendo'] { color: var(--cb-link); }
+.mesa-cartao-nota[data-tipo='sync-velha'] { color: var(--cb-rodando-claro); }
 .mesa-cartao[data-tipo] .mesa-cartao-nota { color: var(--estado-caso); font-weight: 600; }
 .mesa-cartao-caixas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cb-esp-1-5); }
 .mesa-cartao-caixa {

@@ -8,8 +8,8 @@ import { SITUACOES, situacaoDe } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, inicioDaTrain,
-  mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia,
+  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
+  mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { rotaDoProjeto } from './projetos.js';
@@ -119,8 +119,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   // A pílula ⚠ N (Web-Mesa-Acoes): as Ações em Divergência, ao lado de "sua vez".
   const divergencias = el('a', 'mesa-vez mesa-divergencias');
   divergencias.hidden = true;
+  // "sincronizar tudo" (spec 3.4): no lugar do "medido há…", que agora é a Sincronia de cada raia.
   const medir = botao('', 'leve mesa-medir', () => pedirMedicao({}));
-  medir.setAttribute('aria-label', 'Medir de novo');
+  medir.setAttribute('aria-label', 'Sincronizar todas as raias');
+  medir.append('sincronizar tudo', icone(TRACOS.medir, 15));
   const maisCaixa = el('div', 'mesa-mais-caixa');
   const maisBotao = botao('', 'mesa-mais', () => alternarMais());
   maisBotao.append(icone(TRACOS.mais, 15), 'repositório');
@@ -128,7 +130,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   const maisLista = el('div', 'mesa-mais-lista');
   maisLista.hidden = true;
   maisCaixa.append(maisBotao, maisLista);
-  // Celular (Cel-Mesa): no lugar do pulso, da busca e do ↻, a idade da leitura e quantos repositórios.
+  // Celular (Cel-Mesa): no lugar do pulso, da busca e do ↻, quantos repositórios.
   const resumoCelular = el('span', 'mesa-resumo-celular');
   cabeca.append(pulsoNo, el('span', 'mesa-espaco'), buscaCaixa, vez, divergencias, medir, maisCaixa, resumoCelular);
   const alerta = el('p', 'mesa-alerta');
@@ -420,11 +422,20 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     maisCaixa.hidden = !pode();
   }
 
-  /** O ↻ do topo diz a idade da leitura mais velha (a que mais precisa de outra medição). */
+  /** A cada segundo: o texto da Sincronia de cada raia (a idade da leitura anda) e o resumo do celular. */
   function pintarMedir() {
-    const ems = raias().map((r) => r.leitura?.em).filter(Boolean);
-    medir.replaceChildren(idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora()), icone(TRACOS.medir, 15));
-    resumoCelular.textContent = resumoNoCelular(raias(), agora());
+    resumoCelular.textContent = resumoNoCelular(raias());
+    for (const no of corpo.querySelectorAll('[data-sync]')) {
+      const raia = raias().find((r) => r.id === no.dataset.sync);
+      if (!raia) continue;
+      const s = sincroniaDaRaia(raia, agora());
+      if (!no.matches('.mesa-cartao-nota')) {
+        Object.assign(no, { textContent: s.t }).dataset.estado = s.tipo;
+        continue;
+      }
+      Object.assign(no, { textContent: s.curto, title: s.t }).dataset.tipo = `sync-${s.tipo}`;
+      no.setAttribute('aria-label', s.t);
+    }
   }
 
   async function alternarMais() {
@@ -662,13 +673,14 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       }
     }
     if (linha.childElementCount) no.append(linha);
-    const selos = selosDaRaia(raia);
+    const selos = selosDaRaia(raia, agora());
     if (selos.length && !caso) {
       const linha = el('div', 'mesa-raia-selos');
       linha.append(...selos.map((s) => {
         const chip = el('span', 'mesa-raia-selo', s.t);
         chip.dataset.tipo = s.tipo;
         chip.title = s.dica;
+        if (s.tipo === 'sync') Object.assign(chip.dataset, { sync: raia.id, estado: s.estado });
         return chip;
       }));
       no.append(linha);
@@ -761,7 +773,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   /** A raia no celular: um cartão com a nota, as quatro caixas pequenas (cada uma abre a gaveta) e o estado embaixo. */
   function cartaoNo(raia) {
     const { estado } = mapaOuEstado(raia, estadoDaRaia(raia, dados.logins, maquinas(), agora()));
-    const cartao = raiaNoCelular(raia, caixasDaRaia(raia, maquinas(), agora(), opcoes()), estado);
+    const cartao = raiaNoCelular(raia, caixasDaRaia(raia, maquinas(), agora(), opcoes()), estado, agora());
     const secao = el('section', 'mesa-cartao');
     secao.dataset.raia = raia.id;
     secao.setAttribute('aria-label', raia.nome);
@@ -772,6 +784,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (cartao.nota) {
       const nota = el('span', 'mesa-cartao-nota', cartao.nota.t);
       nota.dataset.tipo = cartao.nota.tipo;
+      if (cartao.nota.dica) Object.assign(nota, { title: cartao.nota.dica }).setAttribute('aria-label', cartao.nota.dica);
+      // A Sincronia ok ou lendo anda a cada segundo; a desatualizada fica (o motivo não muda sem a página reler).
+      if (cartao.nota.tipo === 'sync-ok' || cartao.nota.tipo === 'sync-lendo') nota.dataset.sync = raia.id;
       topo.append(nota);
     }
     const grade = el('div', 'mesa-cartao-caixas');
@@ -1454,7 +1469,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       aberta = false;
       if (!gavetaNo.hidden) document.body.removeAttribute('data-mesa-gaveta');
     },
-    /** A cada segundo, com a Mesa aberta: a idade do ↻ e os segundos de uma medição em curso. */
+    /** A cada segundo, com a Mesa aberta: a Sincronia de cada raia e os segundos de uma medição em curso. */
     atualizarTempos() {
       if (!dados) return;
       pintarMedir();

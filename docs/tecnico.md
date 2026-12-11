@@ -382,6 +382,14 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   (saída 3) grava `prazo_parado_em` e, na volta, empurra o `prazo_ate` pelo tempo parado (`banco.ajustarPrazo`, sem
   evento: não é transição). A Divergência dá sempre um Aviso `{ status: 'acao', name, raia, acaoId }`, que abre
   `#/mesa/<raia>/acao/<id>`; a validada não avisa.
+- **Sincronia da Raia** (#121, spec 3.4): o estado de cada raia no `GET /api/mesa` leva `sincronia { lidaEm, lendo,
+  motivo, fora }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca); `fora` é a
+  última chamada ao Dev-flow da raia (Fila, passos, `events`, `whoami`) ter saído com 3, e vale para a medição, a
+  conferência e o pedido. A tela conta a idade: até 25 min "sincronizado há X", depois ou com `motivo` "desatualizada ·
+  motivo". O ▶ com o Dev-flow fora grava a Ação e a deixa aguardando ("o Dev-flow não respondeu: a Ação abre quando
+  ele voltar"); a cada minuto ela lê os passos e, com o Dev-flow de volta, abre ou vira Divergência pelo bloqueio (um
+  review ou uma Train aberta por fora enquanto ele estava fora). O descarte do registro segue com 409. No jp falso,
+  `JP_FALSO_FORA=<arquivo>` liga o Dev-flow fora só enquanto o arquivo existir.
 - **Rotas da Ação**: `GET /api/mesa/acao/<id>` (o esperado, o que o Dev-flow mostra, quem, como, o contexto, o
   histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com
   `refeita_de`, que volta na resposta mesmo se não abrir) e `POST /api/mesa/acao/<id>/resolver {nota}` (só da

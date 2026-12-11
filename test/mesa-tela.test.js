@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, acaoAberta, andamento, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
-  maquinasDaRaia, mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, suaVez,
+  CAIXAS, acaoAberta, andamento, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
+  maquinasDaRaia, mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
 const MIN = 60_000;
@@ -30,6 +30,7 @@ const raia = (o = {}) => ({
   erro: null,
   medindo: null,
   naFila: false,
+  sincronia: { lidaEm: AGORA - 8 * MIN, lendo: false, motivo: null, fora: false },
   semClone: [],
   passos: [{ id: 'p1', passo: 'review', pr: 1175, ambiente: null, login: 'batista', maquina: 'vps-dev', desde: new Date(AGORA - 12 * MIN).toISOString(), rascunhoPronto: false }],
   rascunhos: [{ pr: 1163, veredito: 'aprovado', achados: 1, em: '2026-12-10T10:00:00Z', maquina: 'mac' }, { pr: 525, veredito: 'review', achados: 1, em: '2026-10-13T19:08:23Z', maquina: 'mac' }],
@@ -194,9 +195,15 @@ test('gaveta de Staging: a Train de fora em cima, o Bundle, e as em Espera à pa
   assert.equal(gaveta(raia({ leitura: null }), 'revisar', MAQUINAS, AGORA), null);
 });
 
-test('idadeDaLeitura: o botão do topo', () => {
-  assert.equal(idadeDaLeitura(AGORA - 8 * MIN, AGORA), 'medido há 8 min');
-  assert.equal(idadeDaLeitura(null, AGORA), 'ainda não medido');
+test('sincroniaDaRaia (spec 3.4): sincronizando…, sincronizado há X até 25 min, ou desatualizada · motivo', () => {
+  const s = (sincronia) => sincroniaDaRaia(raia({ sincronia }), AGORA);
+  assert.deepEqual(s({ lidaEm: AGORA - 40_000, lendo: false, motivo: null }), { tipo: 'ok', t: 'sincronizado há 40 s', curto: 'sincronizado há 40 s' });
+  assert.equal(s({ lidaEm: AGORA - 25 * MIN, lendo: false, motivo: null }).t, 'sincronizado há 25 min');
+  assert.deepEqual(s({ lidaEm: AGORA - 26 * MIN, lendo: false, motivo: null }), { tipo: 'velha', t: 'desatualizada · lida há 26 min', curto: 'desatualizada' });
+  assert.equal(s({ lidaEm: AGORA - MIN, lendo: false, motivo: 'o Dev-flow não respondeu' }).t, 'desatualizada · o Dev-flow não respondeu', 'a falha vale mesmo com a leitura nova');
+  assert.equal(s({ lidaEm: null, lendo: false, motivo: null }).t, 'desatualizada · ainda não lida');
+  assert.deepEqual(s({ lidaEm: AGORA - 40 * MIN, lendo: true, motivo: 'x' }), { tipo: 'lendo', t: 'sincronizando…', curto: 'sincronizando…' });
+  assert.equal(sincroniaDaRaia(raia({ sincronia: undefined }), AGORA).t, 'desatualizada · ainda não lida', 'sem a sincronia (servidor velho)');
 });
 
 test('caixas: o endereço da gaveta e o nome para o leitor de tela; as colunas do mapa', () => {
@@ -215,12 +222,12 @@ test('mapaOuEstado: medindo com leitura fica no mapa, com a frase ao lado; o res
   assert.deepEqual(mapaOuEstado(raia(), null), { estado: null, nota: null });
 });
 
-test('selosDaRaia: vigiado e a medição automática, na coluna do nome', () => {
-  assert.deepEqual(selosDaRaia(raia()), [
+test('selosDaRaia: vigiado e a Sincronia (no lugar do "auto 20 min"), na coluna do nome', () => {
+  assert.deepEqual(selosDaRaia(raia(), AGORA), [
     { tipo: 'vigiado', t: 'vigiado', dica: 'Repositório vigiado: Aviso quando entra Change nova' },
-    { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
+    { tipo: 'sync', estado: 'ok', t: 'sincronizado há 8 min', dica: 'Sincronia da Raia: quando ela leu o Dev-flow' },
   ]);
-  assert.deepEqual(selosDaRaia(raia({ vigiado: false, auto: false })), []);
+  assert.deepEqual(selosDaRaia(raia({ vigiado: false, auto: false }), AGORA).map((x) => x.tipo), ['sync']);
 });
 
 test('pilulaDaVez: quantos rascunhos esperam o seu OK e a gaveta da primeira raia com um', () => {
@@ -292,8 +299,8 @@ test('busca: o tom da situação de cada resultado (sua vez, em review fora, em 
   assert.equal(tom('1016'), null);
 });
 
-test('raiaNoCelular: o cartão da raia empilhada, com a nota (sua vez, Train rodando ou o caso do estado) e as quatro caixas', () => {
-  const cartao = raiaNoCelular(raia(), caixasDaRaia(raia(), MAQUINAS, AGORA), null);
+test('raiaNoCelular: o cartão da raia empilhada, com a nota (o caso do estado, desatualizada, sua vez, Train rodando ou a Sincronia) e as quatro caixas', () => {
+  const cartao = raiaNoCelular(raia(), caixasDaRaia(raia(), MAQUINAS, AGORA), null, AGORA);
   assert.deepEqual(cartao.nota, { t: '1 sua vez', tipo: 'vez' });
   assert.deepEqual(cartao.caixas.map((c) => [c.nome, c.n, c.tipo, c.extra]), [
     ['Revisar', 3, 'wait', ''], ['Staging', 1, 'livre', '‖1'], ['Validação', 1, 'autor', ''], ['Production', 0, 'vazia', ''],
@@ -301,19 +308,21 @@ test('raiaNoCelular: o cartão da raia empilhada, com a nota (sua vez, Train rod
   assert.equal(cartao.caixas[0].href, '#/mesa/BETA/revisar');
   assert.equal(cartao.caixas[0].rotulo, 'Revisar: 3');
   const comTrain = raia({ rascunhos: [], passos: [{ id: 't', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', maquina: 'mac', desde: null }] });
-  assert.deepEqual(raiaNoCelular(comTrain, caixasDaRaia(comTrain, MAQUINAS, AGORA), null).nota, { t: 'Train rodando', tipo: 'run' });
+  assert.deepEqual(raiaNoCelular(comTrain, caixasDaRaia(comTrain, MAQUINAS, AGORA), null, AGORA).nota, { t: 'Train rodando', tipo: 'run' });
   const calma = raia({ rascunhos: [], passos: [] });
-  assert.equal(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), null).nota, null);
+  assert.deepEqual(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), null, AGORA).nota, { t: 'sincronizado há 8\u00a0min', tipo: 'sync-ok', dica: 'sincronizado há 8\u00a0min' });
   const estado = { tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', texto: 'x', botao: null };
-  assert.deepEqual(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), estado).nota, { t: 'DEV-FLOW FORA DO AR', tipo: 'fora' });
+  assert.deepEqual(raiaNoCelular(calma, caixasDaRaia(calma, MAQUINAS, AGORA), estado, AGORA).nota, { t: 'DEV-FLOW FORA DO AR', tipo: 'fora' });
+  const fora = raia({ sincronia: { lidaEm: AGORA - MIN, lendo: false, motivo: 'o Dev-flow não respondeu', fora: true } });
+  assert.deepEqual(raiaNoCelular(fora, caixasDaRaia(fora, MAQUINAS, AGORA), null, AGORA).nota,
+    { t: 'desatualizada', tipo: 'sync-velha', dica: 'desatualizada · o Dev-flow não respondeu' }, 'desatualizada vem antes de sua vez');
   const semLeitura = raia({ leitura: null });
-  assert.equal(raiaNoCelular(semLeitura, caixasDaRaia(semLeitura, MAQUINAS, AGORA), null).caixas[0].rotulo, 'Revisar: sem leitura');
+  assert.equal(raiaNoCelular(semLeitura, caixasDaRaia(semLeitura, MAQUINAS, AGORA), null, AGORA).caixas[0].rotulo, 'Revisar: sem leitura');
 });
 
-test('resumoNoCelular: a idade da leitura mais velha e quantos repositórios', () => {
-  const outra = raia({ id: 'FRONT', leitura: { ...raia().leitura, em: AGORA - 30 * MIN } });
-  assert.equal(resumoNoCelular([raia(), outra], AGORA), 'medido há 30 min · 2 repositórios');
-  assert.equal(resumoNoCelular([raia({ leitura: null })], AGORA), 'ainda não medido · 1 repositório');
+test('resumoNoCelular: quantos repositórios (a idade da leitura foi para a Sincronia de cada raia)', () => {
+  assert.equal(resumoNoCelular([raia(), raia({ id: 'FRONT' })]), '2 repositórios');
+  assert.equal(resumoNoCelular([raia({ leitura: null })]), '1 repositório');
 });
 
 const acao = (o) => ({ id: 'a', acao: 'review', caixa: 'revisar', pr: 1015, change: 1016, chave: 'review-1015', maquina: 'mac', estado: 'rodando',
