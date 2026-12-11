@@ -632,9 +632,8 @@ export function createMotor(deps) {
     semear() {
       store.all().filter((sessao) => sessao.motor && banco.sessao(sessao.id)?.encerradaEm).forEach((sessao) => store.end(sessao.id));
       banco.sessoesAbertas().forEach((sessao) => {
-        // shortcut: a sessão da Ação volta sem título (fica o nome do store); o #117 lê o título da tabela acao.
-        const demanda = banco.demanda(sessao.demandaId);
-        if (demanda) titulos.set(sessao.id, demanda.titulo);
+        const dono = sessao.acaoId ? banco.lerAcao(sessao.acaoId) : banco.demanda(sessao.demandaId);
+        if (dono) titulos.set(sessao.id, dono.titulo);
         if (!store.get(sessao.id)) emitir(sessao.id, { hook_event_name: 'SessionStart' });
         store.marcarMotor(sessao.id, { desligada: true });
       });

@@ -102,6 +102,33 @@ export const MIGRACOES = Object.freeze([
    ALTER TABLE sessao_nova RENAME TO sessao;
    CREATE INDEX sessao_por_demanda ON sessao(demanda_id, aberta_em);
    CREATE INDEX sessao_por_acao ON sessao(acao_id, aberta_em);`,
+  // 10: a Ação e o histórico dela (spec da Mesa com Ações, 3.5). O projeto da Ação é texto, sem chave: apagar o projeto
+  // não pode levar o histórico. A sessão é reconstruída de novo só para o acao_id ganhar o REFERENCES. A mesa_acao vira
+  // arquivo: o que esperava é cancelado e o que rodava deixa de ser rastreado (a sessão e a Demanda seguem).
+  `CREATE TABLE acao (
+     id TEXT PRIMARY KEY, projeto TEXT NOT NULL, repositorio TEXT NOT NULL DEFAULT '', tipo TEXT NOT NULL, caixa TEXT,
+     changes TEXT NOT NULL, titulo TEXT NOT NULL,
+     estado TEXT NOT NULL CHECK (estado IN ('registrada', 'aguardando', 'executando', 'confirmando', 'validada', 'divergencia', 'cancelada', 'resolvida')),
+     motivo TEXT, por_que TEXT, nota TEXT, quem TEXT NOT NULL CHECK (quem IN ('mac', 'celular', 'auto')),
+     maquina TEXT, comando TEXT, modelo TEXT, contexto TEXT,
+     pedida_em INTEGER NOT NULL, prazo_ate INTEGER, prazo_parado_em INTEGER, refeita_de TEXT REFERENCES acao(id), resolvida_em INTEGER);
+   CREATE INDEX acao_estado ON acao (estado, pedida_em);
+   CREATE TABLE acao_evento (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, acao_id TEXT NOT NULL REFERENCES acao(id), em INTEGER NOT NULL,
+     de TEXT, para TEXT NOT NULL, por_que TEXT NOT NULL);
+   CREATE INDEX acao_evento_por_acao ON acao_evento (acao_id, id);
+   CREATE TABLE sessao_nova (
+     id TEXT PRIMARY KEY, demanda_id TEXT REFERENCES demanda(id), acao_id TEXT REFERENCES acao(id), modo TEXT NOT NULL,
+     maquina TEXT NOT NULL, modelo TEXT NOT NULL, cwd TEXT NOT NULL, aberta_em INTEGER NOT NULL, encerrada_em INTEGER,
+     proposta_modo TEXT, proposta_motivo TEXT,
+     CHECK ((demanda_id IS NULL) <> (acao_id IS NULL)));
+   INSERT INTO sessao_nova SELECT id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em, encerrada_em, proposta_modo, proposta_motivo FROM sessao;
+   DROP TABLE sessao;
+   ALTER TABLE sessao_nova RENAME TO sessao;
+   CREATE INDEX sessao_por_demanda ON sessao(demanda_id, aberta_em);
+   CREATE INDEX sessao_por_acao ON sessao(acao_id, aberta_em);
+   UPDATE mesa_acao SET estado = 'cancelada', terminada_em = CAST(unixepoch('subsec') * 1000 AS INTEGER),
+     resumo = 'a Mesa passou a usar Ações; a sessão segue aberta' WHERE estado IN ('esperando', 'rodando');`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -131,6 +158,17 @@ const COLUNA_DA_ACAO = Object.freeze({
   estado: 'estado', maquina: 'maquina', demandaId: 'demanda_id', vista: 'vista', terminadaEm: 'terminada_em', resumo: 'resumo',
   dispensadaEm: 'dispensada_em',
 });
+/** A Ação (tabela acao, spec da Mesa com Ações 3.5): changes e contexto são JSON. */
+const ACAO_NOVA = `SELECT id, projeto, repositorio, tipo, caixa, changes, titulo, estado, motivo, por_que AS porQue, nota, quem, maquina,
+  comando, modelo, contexto, pedida_em AS pedidaEm, prazo_ate AS prazoAte, prazo_parado_em AS prazoParadoEm, refeita_de AS refeitaDe,
+  resolvida_em AS resolvidaEm FROM acao`;
+const acaoNovaDaLinha = (l) => (l ? { ...l, changes: JSON.parse(l.changes), contexto: l.contexto ? JSON.parse(l.contexto) : null } : null);
+/** Os campos que uma transição muda e a coluna de cada um. */
+const COLUNA_DA_ACAO_NOVA = Object.freeze({
+  estado: 'estado', motivo: 'motivo', nota: 'nota', maquina: 'maquina', modelo: 'modelo', comando: 'comando', prazoAte: 'prazo_ate',
+  prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em',
+});
+const ATIVAS = "('registrada', 'aguardando', 'executando', 'confirmando', 'divergencia')";
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
 const bit = (valor) => (valor ? 1 : 0);
 
@@ -369,6 +407,34 @@ export function createBanco({ arquivo }) {
     /** As ações de uma raia: as ativas e as que terminaram (ou foram canceladas) depois de `desde`, menos as dispensadas. */
     acoesDaRaia: (projeto, repositorio, desde) => db.prepare(`${ACAO} WHERE projeto = ? AND repositorio = ?
       AND (estado IN ('esperando', 'rodando') OR (terminada_em >= ? AND dispensada_em IS NULL)) ORDER BY pedida_em, rowid`).all(projeto, repositorio, desde).map(acaoDaLinha),
+    /** Grava a Ação nova e o primeiro evento juntos (spec 3.1: o histórico antes de qualquer efeito). */
+    registrarAcao(a, porQue) {
+      transacao(db, () => {
+        db.prepare(`INSERT INTO acao (id, projeto, repositorio, tipo, caixa, changes, titulo, estado, motivo, por_que, quem, maquina, comando,
+          modelo, contexto, pedida_em, refeita_de) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          a.id, a.projeto, a.repositorio ?? '', a.tipo, a.caixa ?? null, JSON.stringify(a.changes), a.titulo, a.estado, a.motivo ?? null,
+          a.porQue ?? null, a.quem, a.maquina ?? null, a.comando ?? null, a.modelo ?? null, a.contexto ? JSON.stringify(a.contexto) : null,
+          a.pedidaEm, a.refeitaDe ?? null,
+        );
+        db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES (?, ?, NULL, ?, ?)').run(a.id, a.pedidaEm, a.estado, porQue);
+      });
+    },
+    /** Uma transição: os campos e o evento na mesma transação. Sem evento, lança (nenhuma mudança sem histórico). */
+    transitarAcao(id, campos, evento) {
+      if (!evento?.para || !evento.porQue) throw new Error('a transição da Ação pede o evento');
+      const pares = Object.entries(campos).filter(([k]) => Object.hasOwn(COLUNA_DA_ACAO_NOVA, k));
+      transacao(db, () => {
+        if (pares.length) {
+          db.prepare(`UPDATE acao SET ${pares.map(([k]) => `${COLUNA_DA_ACAO_NOVA[k]} = ?`).join(', ')} WHERE id = ?`).run(...pares.map(([, v]) => v), id);
+        }
+        db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES (?, ?, ?, ?, ?)').run(id, evento.em, evento.de ?? null, evento.para, evento.porQue);
+      });
+    },
+    lerAcao: (id) => acaoNovaDaLinha(db.prepare(`${ACAO_NOVA} WHERE id = ?`).get(id)),
+    /** As Ações ativas (com a Divergência aberta), da mais antiga para a mais nova. */
+    acoesEmCurso: () => db.prepare(`${ACAO_NOVA} WHERE estado IN ${ATIVAS} ORDER BY pedida_em, rowid`).all().map(acaoNovaDaLinha),
+    /** O histórico da Ação, na ordem em que aconteceu. Só recebe INSERT: nenhuma função apaga linha daqui. */
+    historicoDaAcao: (id) => db.prepare('SELECT em, de, para, por_que AS porQue FROM acao_evento WHERE acao_id = ? ORDER BY id').all(id).map(plano),
     acaoDaDemanda: (demandaId) => acaoDaLinha(db.prepare(`${ACAO} WHERE demanda_id = ? ORDER BY pedida_em DESC LIMIT 1`).get(demandaId)),
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
