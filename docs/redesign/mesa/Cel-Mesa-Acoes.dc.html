@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular, Mesa com o Andamento</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 12px rgba(255,107,122,0)}}
+@keyframes pontos{0%,100%{opacity:.3}50%{opacity:1}}
+.halo{animation:halo 1.6s ease-out infinite}
+.pt{width:4px;height:4px;border-radius:50%;background:currentColor;animation:pontos 1.2s ease-in-out infinite}
+.pt:nth-child(2){animation-delay:.2s}.pt:nth-child(3){animation-delay:.4s}
+.est{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.and{display:flex;flex-direction:column;gap:6px;min-height:44px;padding:10px 12px;border-radius:16px;text-decoration:none;color:inherit}
+.rz:focus-visible,.ch:focus-visible,.and:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA;background:radial-gradient(80% 40% at 80% 0%,#262B6C 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F)">
+  <div style="padding:24px 16px 0;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <h1 style="margin:0;flex:1;font-family:'Unbounded',sans-serif;font-weight:500;font-size:22px;color:#F4F2FF">Mesa</h1>
+      <a href="Cel-Mesa-Acao.dc.html" aria-label="1 divergência" style="display:flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:999px;text-decoration:none;background:rgba(224,112,255,.14);border:1px solid rgba(224,112,255,.5);color:#E9A0FF;font-weight:600;font-size:15px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18h.01"></path></svg><span style="font-family:'Unbounded',sans-serif;font-size:17px">1</span></a>
+      <a href="Cel-Mesa-Caixa.dc.html" class="halo" style="display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;text-decoration:none;background:rgba(255,107,122,.16);border:1px solid rgba(255,107,122,.55);color:#FF8A96;font-weight:600;font-size:15px"><span style="font-family:'Unbounded',sans-serif;font-size:17px">2</span>sua vez</a>
+    </div>
+
+    <section aria-label="Andamento" style="display:flex;flex-direction:column;gap:4px;padding:12px 6px 8px;border-radius:22px;background:linear-gradient(170deg,rgba(233,230,255,.07),rgba(233,230,255,.02));border:1px solid rgba(233,230,255,.12)">
+      <div style="display:flex;align-items:baseline;gap:8px;padding:0 8px 4px">
+        <h2 style="margin:0;flex:1;font-family:'Unbounded',sans-serif;font-weight:500;font-size:15px;color:#F4F2FF">Andamento</h2>
+        <span style="font-size:12px;color:#9C9BBC">5 Ações · 1 de fora</span>
+      </div>
+      <sc-for list="{{andamento}}" as="a" hint-placeholder-count="3">
+        <a class="and" href="{{a.href}}" style="background:{{a.fundo}}">
+          <span style="display:flex;align-items:center;gap:8px">
+            <span class="est" style="background:{{a.e.bg}};color:{{a.e.fg}};border-color:{{a.e.borda}}"><sc-if value="{{a.e.alerta}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3zM12 10v5M12 18h.01"></path></svg></sc-if><sc-if value="{{a.e.pontos}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display:inline-flex;gap:3px"><span class="pt"></span><span class="pt"></span><span class="pt"></span></span></sc-if>{{a.e.t}}</span>
+            <span style="flex:1;min-width:0;font-size:14px;font-weight:600;color:#F4F2FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{a.titulo}}</span>
+            <span style="flex:none;font-size:12px;color:#9C9BBC">{{a.tempo}}</span>
+          </span>
+          <span style="font-size:13px;line-height:1.35;color:{{a.fraseCor}}">{{a.frase}}</span>
+        </a>
+      </sc-for>
+      <a href="#" style="align-self:center;display:flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px;text-decoration:none">mais 3 Ações</a>
+    </section>
+
+    <sc-for list="{{raias}}" as="r" hint-placeholder-count="3">
+      <section aria-label="{{r.nome}}" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:22px;background:linear-gradient(165deg,rgba(233,230,255,.07),rgba(233,230,255,.015));border:1px solid {{r.borda}}">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="width:10px;height:10px;border-radius:3px;background:{{r.cor}}"></span>
+          <h2 style="margin:0;flex:1;font-size:16px;font-weight:600;color:#F4F2FF">{{r.nome}}</h2>
+          <span style="font-size:12px;color:{{r.syncCor}}">{{r.sync}}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+          <sc-for list="{{r.caixas}}" as="c" hint-placeholder-count="4">
+            <a class="ch" href="{{c.href}}" aria-label="{{c.nome}}: {{c.n}} {{c.extra}}" style="min-height:62px;box-sizing:border-box;padding:8px;border-radius:14px;text-decoration:none;display:flex;flex-direction:column;justify-content:space-between;background:{{c.bg}};border:1px solid {{c.borda}}">
+              <span style="font-size:11px;color:#B9B7D6">{{c.nome}}</span>
+              <span style="display:flex;align-items:baseline;gap:4px"><span style="font-family:'Unbounded',sans-serif;font-weight:600;font-size:20px;color:{{c.cor}}">{{c.n}}</span><span style="font-size:11px;color:{{c.extraCor}}">{{c.extra}}</span></span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const E = {
+      div: { t: 'Divergência', bg: 'rgba(224,112,255,.16)', fg: '#E9A0FF', borda: 'rgba(224,112,255,.5)', alerta: true },
+      conf: { t: 'Confirmando', bg: 'rgba(127,178,255,.12)', fg: '#9FC2FF', borda: 'rgba(127,178,255,.35)', pontos: true },
+      exec: { t: 'Executando', bg: 'rgba(255,194,77,.14)', fg: '#FFC24D', borda: 'rgba(255,194,77,.4)' },
+    };
+    const T = {
+      wait: { bg: 'linear-gradient(160deg,rgba(255,107,122,.2),rgba(255,107,122,.05))', borda: 'rgba(255,107,122,.55)', cor: '#FF8A96' },
+      run: { bg: 'rgba(255,194,77,.07)', borda: 'rgba(255,194,77,.32)', cor: '#FFC24D' },
+      div: { bg: 'rgba(224,112,255,.08)', borda: 'rgba(224,112,255,.55)', cor: '#E9A0FF' },
+      livre: { bg: 'rgba(233,230,255,.05)', borda: 'rgba(233,230,255,.12)', cor: '#F4F2FF' },
+      vazia: { bg: 'rgba(233,230,255,.02)', borda: 'rgba(233,230,255,.07)', cor: '#6E6F92' },
+    };
+    const NOMES = ['Revisar', 'Staging', 'Validação', 'Production'];
+    const cx = (lista) => lista.map(([k, n, extra, href, extraCor], i) => ({ ...T[k], nome: NOMES[i], n, extra: extra || '', href: href || '#', extraCor: extraCor || '#C8C6E4' }));
+    return {
+      andamento: [
+        { e: E.div, titulo: 'Train Staging · BETA', tempo: '42 min', frase: 'O Dev-flow não confirmou o #1185: o Pipeline falhou no Woodpecker', fraseCor: '#E9A0FF', href: 'Cel-Mesa-Acao.dc.html', fundo: 'rgba(224,112,255,.06)' },
+        { e: E.conf, titulo: 'Review #1163 · BETA', tempo: '40 s', frase: 'aprovada; esperando o Dev-flow', fraseCor: '#C8C6E4', href: '#', fundo: 'transparent' },
+        { e: E.exec, titulo: 'Review #1175 · BETA', tempo: '12 min', frase: 'em revisão na VPS', fraseCor: '#C8C6E4', href: '#', fundo: 'transparent' },
+      ],
+      raias: [
+        { nome: 'BETA', cor: '#F0844C', borda: 'rgba(224,112,255,.4)', sync: 'sincronizado há 40 s', syncCor: '#9C9BBC', caixas: cx([['wait', 14, '', 'Cel-Mesa-Caixa.dc.html'], ['div', 13, '⚠ 1', 'Cel-Mesa-Acao.dc.html', '#E9A0FF'], ['livre', 6], ['livre', 2, '‖1']]) },
+        { nome: 'FRONTEND', cor: '#7FB2FF', borda: 'rgba(233,230,255,.12)', sync: 'sincronizando…', syncCor: '#9FC2FF', caixas: cx([['vazia', 0], ['run', 4, '2/4'], ['livre', 3], ['vazia', 0, '‖2']]) },
+        { nome: 'HER · BETA', cor: '#5BD6A0', borda: 'rgba(255,107,122,.3)', sync: 'sincronizado há 6 min', syncCor: '#9C9BBC', caixas: cx([['wait', 3], ['livre', 1, 'subindo', '#', '#9FC2FF'], ['vazia', 0], ['vazia', 0]]) },
+        { nome: 'HER · FRONTEND', cor: '#E070FF', borda: 'rgba(255,194,77,.35)', sync: 'desatualizada', syncCor: '#FFD27A', caixas: cx([['livre', 1, 'na fila'], ['vazia', 0], ['livre', 1], ['livre', 1]]) },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>
