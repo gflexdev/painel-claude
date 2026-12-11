@@ -40,7 +40,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     },
     registrosAgora: async (raia, maquina) => {
       if (medicao.semSsh) throw new Error('ssh fora');
-      return (registros[maquina] ?? []).map((chave) => ({ chave }));
+      return (registros[maquina] ?? []).map((chave) => (typeof chave === 'string' ? { chave } : chave));
     },
     rodar: async (raia, maquina, chamada, extra) => { rodadas.push([maquina, chamada, extra]); return medicao.saidaDe?.[chamada] ?? 'ok\n'; },
     pedir: (raia, tipo) => pedidas.push([raia, tipo]),
@@ -359,4 +359,17 @@ test('a Train que roda em segundo plano (o run do jp vivo) não é parada: some 
   await app.acoes.tique();
   assert.equal(app.acoes.paradas(), 1);
   assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).emFundo, false);
+});
+
+test('review com o turno acabado e só o segundo plano rodando: parada, e o rascunho pronto no registro relê os rascunhos', async () => {
+  const app = montar({ registros: { 'vps-dev': [{ chave: 'review-1015', rascunhoPronto: true }] } });
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016], maquina: 'vps-dev' });
+  app.store.sessoes.s1 = { ...app.store.sessoes.s1, status: 'working', awaiting: true };
+  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).situacao, 'idle');
+  assert.equal(app.acoes.paradas(), 1);
+  app.pedidas.length = 0;
+  await app.acoes.aoMudarSessao({ status: 'working' }, app.store.sessoes.s1, { hook_event_name: 'Stop' });
+  await app.acoes.ocioso();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.ok(app.pedidas.some(([raia, tipo]) => raia === 'BETA' && tipo === 'passos'), JSON.stringify(app.pedidas));
 });
