@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa, estados da Ação</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0D1F}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+.est{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.bt{height:34px;padding:0 12px;border-radius:11px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent;color:#C8C6E4;font-weight:500}
+.bt:focus-visible,textarea:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.painel{display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:24px;background:linear-gradient(170deg,rgba(233,230,255,.07),rgba(233,230,255,.02));border:1px solid rgba(233,230,255,.12)}
+h2{margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:17px;color:#F4F2FF}
+textarea::placeholder{color:#8E8FB0}
+</style>
+</helmet>
+<div style="width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;padding:40px;background:linear-gradient(180deg,#10132B,#0B0D1F);font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <h1 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:28px;color:#F4F2FF">Estados da Ação</h1>
+    <p style="margin:0;max-width:880px;font-size:15px;line-height:1.5;color:#B9B7D6">Do clique até o Dev-flow confirmar, a Change mostra o Efeito esperado e o selo do estado no lugar do ▶. Assim a mesma Ação não é pedida duas vezes. A cor é a do sentido: rodando para Executando, terminou para Confirmando, erro para Divergência.</p>
+  </div>
+
+  <section class="painel" aria-label="Selos">
+    <h2>O selo no lugar do ▶</h2>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <sc-for list="{{linhas}}" as="l" hint-placeholder-count="8">
+        <div style="display:grid;grid-template-columns:132px minmax(0,1fr) minmax(0,1.3fr) auto;align-items:center;gap:16px;padding:12px 14px;border-radius:16px;background:{{l.bg}};border:1px solid {{l.borda}}">
+          <span class="est" style="justify-self:start;background:{{l.e.bg}};color:{{l.e.fg}};border-color:{{l.e.borda}};border-style:{{l.e.estilo}}">{{l.e.t}}</span>
+          <span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;color:#EDEBFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="color:#9FC2FF">#{{l.pr}}</b> {{l.titulo}}</span><span style="font-size:12px;color:#9C9BBC">{{l.quando}}</span></span>
+          <span style="min-width:0;font-size:13px;line-height:1.4;color:{{l.e.fg}}">{{l.frase}}</span>
+          <span style="display:flex;gap:6px;justify-self:end"><sc-for list="{{l.botoes}}" as="b" hint-placeholder-count="1"><button type="button" class="bt {{b.cls}}">{{b.t}}</button></sc-for></span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:20px">
+    <section class="painel" aria-label="Sincronia da Raia">
+      <h2>Sincronia da Raia</h2>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#B9B7D6">No lugar do "medido há 8 min" do topo, cada Raia diz quando leu o Dev-flow. Uma Change só muda de Caixa depois de uma leitura que este selo mostrou.</p>
+      <sc-for list="{{sync}}" as="s" hint-placeholder-count="3">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="est" style="background:{{s.bg}};color:{{s.fg}};border-color:{{s.borda}}">{{s.t}}</span>
+          <span style="font-size:13px;color:#9C9BBC">{{s.quando}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section class="painel" aria-label="Validar e Reprovar">
+      <h2>Validação ganha ações</h2>
+      <div style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.1)">
+        <span style="font-size:14px;color:#EDEBFA"><b style="color:#9FC2FF">#1120</b> fix(allocation): rateio respeita o mínimo da loja</span>
+        <span style="font-size:12px;color:#9C9BBC">subiu em Staging há 1d · @mariomendonca-1beat</span>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end"><button type="button" class="bt leve">Reprovar</button><button type="button" class="bt cheio">Validar</button></div>
+      </div>
+      <label for="motivo" style="font-size:13px;font-weight:600;color:#D6D4EE">Por que reprova? <span style="font-weight:400;color:#9C9BBC">O motivo volta para o autor.</span></label>
+      <textarea id="motivo" rows="2" placeholder="Ex.: o rateio ainda zera a loja 12 com estoque mínimo" style="box-sizing:border-box;width:100%;resize:vertical;padding:10px 12px;border-radius:12px;background:rgba(8,9,23,.5);border:1px solid rgba(233,230,255,.18);color:#F4F2FF;font:400 16px 'Instrument Sans',sans-serif"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="bt leve">Manter</button><button type="button" class="bt">Reprovar #1120</button></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const E = {
+      reg: { t: 'Registrada', bg: 'rgba(233,230,255,.08)', fg: '#D6D4EE', borda: 'rgba(233,230,255,.2)', estilo: 'solid' },
+      agu: { t: 'Aguardando', bg: 'transparent', fg: '#C8C6E4', borda: 'rgba(233,230,255,.32)', estilo: 'dashed' },
+      exec: { t: 'Executando', bg: 'rgba(255,194,77,.14)', fg: '#FFC24D', borda: 'rgba(255,194,77,.4)', estilo: 'solid' },
+      conf: { t: 'Confirmando', bg: 'rgba(127,178,255,.12)', fg: '#9FC2FF', borda: 'rgba(127,178,255,.35)', estilo: 'solid' },
+      val: { t: '✓ Validada', bg: 'rgba(91,214,160,.14)', fg: '#7FE0B5', borda: 'rgba(91,214,160,.4)', estilo: 'solid' },
+      div: { t: '⚠ Divergência', bg: 'rgba(224,112,255,.16)', fg: '#E9A0FF', borda: 'rgba(224,112,255,.5)', estilo: 'solid' },
+      can: { t: 'Cancelada', bg: 'transparent', fg: '#9C9FBF', borda: 'rgba(233,230,255,.14)', estilo: 'solid' },
+      fora: { t: 'De fora', bg: 'transparent', fg: '#9C9BBC', borda: 'rgba(233,230,255,.2)', estilo: 'dashed' },
+    };
+    const comum = { bg: 'rgba(233,230,255,.04)', borda: 'rgba(233,230,255,.1)', botoes: [] };
+    const l = (o) => ({ ...comum, ...o });
+    return {
+      linhas: [
+        l({ e: E.reg, pr: 1016, titulo: 'fix(select): Root do Radix controlado pelo valor', quando: 'você · Mac · agora', frase: 'em revisão · guardada, abrindo a sessão' }),
+        l({ e: E.agu, pr: 88, titulo: 'fix(login): volta para a tela pedida depois do SSO', quando: 'você · Mac · há 4 min', frase: 'aguardando máquina livre · 1 na frente', botoes: [{ t: 'Cancelar', cls: 'leve' }] }),
+        l({ e: E.exec, pr: 1175, titulo: 'feat(smart-replenishment): mínimo em valor por loja', quando: 'você · Mac · há 12 min', frase: 'em revisão · VPS · Opus', botoes: [{ t: 'Abrir a sessão', cls: '' }] }),
+        l({ e: E.conf, pr: 1163, titulo: 'fix(catalog-management): tooltip do First In Date', quando: 'você · celular · há 40 s', frase: 'aprovada · esperando o approved no Dev-flow' }),
+        l({ e: E.val, pr: 1101, titulo: 'feat(assortment): export do sortimento por cluster', quando: 'você · Mac · 13:10', frase: 'em Production · confirmado pelo Dev-flow às 13:24; sai do Andamento e fica no histórico' }),
+        l({ e: E.div, pr: 1185, titulo: 'fix(business-rules): lista mostra o valor 0 da condição', quando: 'você · Mac · há 42 min', frase: 'subindo para Staging: o Dev-flow não confirmou em 30 min', bg: 'rgba(224,112,255,.06)', borda: 'rgba(224,112,255,.4)', botoes: [{ t: 'Abrir a Ação', cls: 'cheio' }] }),
+        l({ e: E.can, pr: 1089, titulo: 'fix(feature-management): abas editáveis', quando: 'você · Mac · 11:02', frase: 'cancelada por você enquanto aguardava; o ▶ voltou' }),
+        l({ e: E.fora, pr: 118, titulo: 'feat(compras): aprovação em lote dos pedidos', quando: 'movimento de fora · 13:50', frase: 'Train Production aberta fora da Mesa por @igormeloonebeat; sem ▶ até ela terminar' }),
+      ],
+      sync: [
+        { t: 'sincronizado há 40 s', fg: '#C8C6E4', bg: 'rgba(233,230,255,.06)', borda: 'rgba(233,230,255,.12)', quando: 'leitura recente; com Ação ativa, a cada 30 s' },
+        { t: 'sincronizando…', fg: '#9FC2FF', bg: 'rgba(127,178,255,.1)', borda: 'rgba(127,178,255,.3)', quando: 'lendo agora; as Caixas ficam paradas até terminar' },
+        { t: 'desatualizada · o Dev-flow não respondeu', fg: '#FFD27A', bg: 'rgba(255,194,77,.08)', borda: 'rgba(255,194,77,.35)', quando: 'última leitura há 31 min; Ações novas desta Raia aguardam' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

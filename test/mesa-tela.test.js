@@ -210,7 +210,7 @@ test('caixas: o endereço da gaveta e o nome para o leitor de tela; as colunas d
   const [revisar, staging] = caixasDaRaia(raia({ id: 'HER · BETA', nome: 'HER · BETA' }), MAQUINAS, AGORA);
   assert.equal(revisar.href, '#/mesa/HER%20%C2%B7%20BETA/revisar');
   assert.equal(staging.rotulo, 'Abrir Staging de HER · BETA');
-  assert.deepEqual(CAIXAS.map((c) => c.coluna), ['self-review feito, esperando você', 'aprovadas, falta o merge', 'vez do autor', 'validadas em Staging']);
+  assert.deepEqual(CAIXAS.map((c) => c.coluna), ['self-review feito, esperando você', 'aprovadas, falta o merge', 'validar ou reprovar', 'validadas em Staging']);
 });
 
 test('mapaOuEstado: medindo com leitura fica no mapa, com a frase ao lado; o resto troca o mapa pela linha', () => {
@@ -710,4 +710,23 @@ test('a Ação aberta: esperado × o que o Dev-flow mostra, quem, quando, como, 
   const resolvida = acaoAberta({ ...a, estado: 'resolvida', nota: 'subi à mão', refeitaPor: 'n9', lidaEm: null }, MAQUINAS, AGORA);
   assert.deepEqual([resolvida.saidas, resolvida.nota, resolvida.refeitaPor, resolvida.lido], [false, 'subi à mão', rotaDaAcao('BETA', 'n9'), null]);
   assert.equal(resolvida.selo.t, 'Resolvida');
+});
+
+test('Validação (#124, Web-Mesa-Acao-Estados): Reprovar e Validar na linha; Reprovar pede o motivo; a coluna diz "validar ou reprovar"', () => {
+  assert.equal(CAIXAS.find((c) => c.id === 'validacao').coluna, 'validar ou reprovar');
+  const [l] = gaveta(raia(), 'validacao', MAQUINAS, AGORA, AGIR).linhas;
+  assert.deepEqual(l.botoes.map((b) => [b.t, b.acao, b.caixa, b.prs, b.classe]), [
+    ['Reprovar', 'reprovar', 'validacao', [1120], 'leve'],
+    ['Validar', 'validar', 'validacao', [1120], 'cheio'],
+  ]);
+  const [reprovar, validar] = l.botoes;
+  assert.deepEqual([reprovar.botao, reprovar.manter], ['Reprovar #1120', 'Manter']);
+  assert.deepEqual(reprovar.nota, { rotulo: 'Por que reprova?', dica: 'O motivo volta para o autor.', exemplo: 'Ex.: o rateio ainda zera a loja 12 com estoque mínimo' });
+  assert.equal(validar.botao, 'Validar #1120');
+  assert.match(validar.confirma, /Grava a Validação do #1120 no Dev-flow/);
+  assert.deepEqual(gaveta(raia(), 'validacao', MAQUINAS, AGORA).linhas[0].botoes, [], 'sem poder agir, nada');
+  const pedida = raia({ andamento: [nova({ tipo: 'reprovar', caixa: 'validacao', changes: [{ change: 1120, pr: 1120 }], change: 1120, pr: 1120, efeito: 'reprovada', estado: 'confirmando' })] });
+  const [comAcao] = gaveta(pedida, 'validacao', MAQUINAS, AGORA, AGIR).linhas;
+  assert.equal(comAcao.selo.t, 'reprovada', 'o selo no lugar dos botões');
+  assert.deepEqual(comAcao.botoes.filter((b) => b.acao === 'validar' || b.acao === 'reprovar'), []);
 });

@@ -716,3 +716,58 @@ test('religar sem a sessão: a executando passa a confirmando; a que esperava a 
   await app.acoes.tique();
   assert.equal(app.banco.lerAcao(a.id).estado, 'confirmando');
 });
+
+/** A Mesa com o #1120 na Validação (state 6), com o PR de PROD 1120. */
+function naValidacao(o) {
+  const app = montar(o);
+  app.estado.leitura = { grupos: { ...LEITURA.grupos, validacao: [linha(1120, { state: '6' })] } };
+  return app;
+}
+
+test('validar e reprovar (#124) rodam o script do jp no Mac, sem sessão; reprovar sem motivo é 400 e não grava nada', async () => {
+  const app = naValidacao();
+  const v = await app.acoes.pedir({ raia: 'BETA', acao: 'validar', caixa: 'validacao', prs: [1120] });
+  assert.deepEqual(v.acoes.map((a) => [a.tipo, a.estado, a.change, a.pr, a.maquina, a.efeito]), [['validar', 'confirmando', 1120, 1120, 'mac', 'validada']]);
+  assert.equal(app.abertas.length, 0, 'nenhuma sessão');
+  assert.deepEqual(app.rodadas, [['mac', 'validar', { pr: 1120, nota: 'validado pela Mesa' }]]);
+  assert.equal(app.banco.lerAcao(v.acoes[0].id).comando, 'flow-validated.sh 1120 --note');
+
+  const sem = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: '  ' }));
+  assert.deepEqual([sem.status, sem.tipo, sem.message], [400, 'nota', 'reprovar pede o motivo']);
+  assert.equal(app.banco.acoesEmCurso().filter((a) => a.tipo === 'reprovar').length, 0);
+
+  const motivo = 'o rateio zera a loja 12; "aspas" $(id)';
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: motivo });
+  assert.deepEqual(r.acoes.map((a) => [a.tipo, a.estado, a.efeito]), [['reprovar', 'confirmando', 'reprovada']]);
+  assert.deepEqual(app.rodadas.at(-1), ['mac', 'reprovar', { pr: 1120, nota: motivo }], 'o motivo vai como dado, para o stdin');
+  const a = app.banco.lerAcao(r.acoes[0].id);
+  assert.deepEqual([a.nota, a.comando], [motivo, 'event.sh 1120 rejected --note']);
+  assert.match(app.acoes.verAcao(a.id).esperado, /o evento rejected do #1120 no Dev-flow depois do pedido/);
+
+  const fora = naValidacao();
+  assert.equal((await erroDe(fora.acoes.pedir({ raia: 'BETA', acao: 'validar', caixa: 'validacao', prs: [1016] }))).status, 409, 'a Change tem de estar na Validação');
+});
+
+test('validar e reprovar (#124): a recusa do Dev-flow (saída 1) vira Divergência com o texto dele; fora (saída 3), aguardando', async () => {
+  const app = naValidacao();
+  app.medicao.falhaDe = { validar: Object.assign(new Error('the Change is at 5c: the Staging Pipeline is running; validate after it finishes'), { tipo: 'recusa' }) };
+  const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'validar', caixa: 'validacao', prs: [1120] }));
+  assert.deepEqual([e.status, e.message], [502, 'o Dev-flow recusou: the Change is at 5c: the Staging Pipeline is running; validate after it finishes']);
+  const [div] = app.banco.acoesEmCurso();
+  assert.deepEqual([div.tipo, div.estado], ['validar', 'divergencia']);
+  assert.equal(app.divergencias.length, 1, 'a Divergência avisa');
+
+  const fora = naValidacao();
+  fora.medicao.falhaDe = { reprovar: Object.assign(new Error('o Dev-flow não respondeu'), { tipo: 'fora' }) };
+  const r = await fora.acoes.pedir({ raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: 'quebrou' });
+  assert.deepEqual(r.acoes.map((a) => a.estado), ['aguardando']);
+
+  // Tentar de novo leva o motivo junto: o reprovar sem ele seria recusado.
+  const refeita = naValidacao();
+  refeita.medicao.falhaDe = { reprovar: Object.assign(new Error('recusou'), { tipo: 'recusa' }) };
+  await erroDe(refeita.acoes.pedir({ raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: 'quebrou' }));
+  refeita.medicao.falhaDe = {};
+  const nova = await refeita.acoes.refazer(refeita.banco.acoesEmCurso()[0].id);
+  assert.deepEqual(nova.acoes.map((a) => [a.tipo, a.estado]), [['reprovar', 'confirmando']]);
+  assert.deepEqual(refeita.rodadas.at(-1), ['mac', 'reprovar', { pr: 1120, nota: 'quebrou' }]);
+});

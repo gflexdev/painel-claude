@@ -224,6 +224,8 @@ test('POST /api/mesa/acao e /decisao (as rotas script, cancelar e dispensar saí
     { raia: 'BETA', acao: 'descartar_registro', alvo: '../x' },
     { raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1], nota: 7 },
     { raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1], nota: 'x'.repeat(1001) },
+    { raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120] },
+    { raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: '   ' },
   ];
   for (const corpo of tortos) assert.equal((await app.pedir('/api/mesa/acao', { corpo })).status, 400, JSON.stringify(corpo));
   for (const velha of ['/api/mesa/script', '/api/mesa/cancelar', '/api/mesa/dispensar']) {
@@ -240,6 +242,10 @@ test('POST /api/mesa/acao e /decisao (as rotas script, cancelar e dispensar saí
   assert.deepEqual(falsas.pedidos[0], ['pedir', { raia: 'BETA', acao: 'review', caixa: undefined, prs: [1016], maquina: undefined, alvo: undefined, aparelho: undefined, nota: undefined }]);
   assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1170], nota: 'o autor liberou' } })).status, 200);
   assert.equal(falsas.pedidos.at(-1)[1].nota, 'o autor liberou', 'a nota chega às ações');
+  const reprovar = await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120] } });
+  assert.deepEqual([reprovar.status, reprovar.body.error], [400, 'reprovar pede o motivo'], 'sem motivo, nada chega às ações');
+  assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: 'zera a loja 12' } })).status, 200);
+  assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'validar', caixa: 'validacao', prs: [1120] } })).status, 200, 'validar não pede nota');
   assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'descartar_registro', alvo: 'falso-train-beta' } })).status, 200);
   assert.equal(falsas.pedidos.at(-1)[1].alvo, 'falso-train-beta');
   assert.equal((await app.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'descartar_rascunho', prs: [1163, 1164] } })).status, 200, 'o descarte aceita vários PRs');

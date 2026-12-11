@@ -7,6 +7,7 @@
 //   JP_FALSO_FORA=<arquivo>  o mesmo, só enquanto o arquivo existir (liga e desliga com o painel de pé)
 //   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
 //   JP_FALSO_SEM_LOGIN=<arquivo>  enquanto o arquivo existir, o `whoami` recusa: o login da máquina venceu
+//   JP_FALSO_RECUSA=1 (ou <arquivo>)  o `validated` e o `rejected` são recusados (saída 1), como com o Pipeline em curso
 // O que muda com o uso (PR 9) fica no clone, em <clone>/.jp-falso/: o registro local das Sessões de passo
 // (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga), o que foi descartado, os eventos
 // de cada PR (eventos.json, o `events <pr>`).
@@ -143,6 +144,18 @@ export function rodar(qual, args) {
   if (qual === 'devflow' && doPr) {
     const eventos = lista('eventos.json').filter((e) => e.pr === Number(doPr)).map(({ pr: _, ...e }, i) => ({ id: i + 1, origin: 'marked', marker: { type: e.type }, body: null, ...e }));
     return json({ pr: { number: Number(doPr) }, events: eventos });
+  }
+  // event.sh <pr> validated|rejected --note "<texto>" (o flow-validated.sh chama o mesmo): grava em eventos.json.
+  if (qual === 'evento') {
+    const [pr, tipo, opcao, nota = ''] = args;
+    if (!/^\d+$/.test(pr ?? '') || !['validated', 'rejected'].includes(tipo) || (opcao !== undefined && opcao !== '--note')) return sair(2, `jp falso: event.sh torto: ${comando}`);
+    const botaoRecusa = process.env.JP_FALSO_RECUSA;
+    if (botaoRecusa === '1' || (Boolean(botaoRecusa) && existsSync(botaoRecusa))) {
+      return sair(1, '🛑 the Change is at 5c: the Staging Pipeline is running; validate after it finishes');
+    }
+    if (tipo === 'rejected' && !nota.trim()) return sair(1, "🛑 the reason is required: it goes in the event's `note`");
+    guardar('eventos.json', [...lista('eventos.json'), { pr: Number(pr), type: tipo, at: iso(agora), actor: VOCE, note: nota }]);
+    return process.stdout.write(`event  : ${tipo} on #${pr}\nnote   : ${nota}\nwritten: yes\n`);
   }
   const passo = /^step-session discard ([\w-]+)$/.exec(comando)?.[1];
   if (qual === 'devflow' && passo) {

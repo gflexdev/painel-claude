@@ -8,7 +8,7 @@ const PREFIXO = '#/mesa';
 export const CAIXAS = [
   { id: 'revisar', nome: 'Revisar', grupo: 'revisar', vazia: 'nada esperando review', frase: 'self-review feito, esperando você', coluna: 'self-review feito, esperando você' },
   { id: 'staging', nome: 'Staging', grupo: 'publicarHml', vazia: 'nada aprovado', frase: 'aprovadas, esperando subir para Staging', coluna: 'aprovadas, falta o merge' },
-  { id: 'validacao', nome: 'Validação', grupo: 'validacao', vazia: 'ninguém validando', frase: 'com os autores, validando em Staging', coluna: 'vez do autor' },
+  { id: 'validacao', nome: 'Validação', grupo: 'validacao', vazia: 'ninguém validando', frase: 'com os autores, validando em Staging', coluna: 'validar ou reprovar' },
   { id: 'production', nome: 'Production', grupo: 'publicarProd', vazia: 'nada para subir', frase: 'validadas, esperando subir para Production', coluna: 'validadas em Staging' },
 ];
 const AMBIENTE = { staging: 'Staging', production: 'Production' };
@@ -580,6 +580,19 @@ function decisaoDoReview(raia, l, a, maquinas, agir) {
   };
 }
 
+/** Reprovar e Validar na linha da Validação (Web-Mesa-Acao-Estados): sem sessão; o Reprovar pede o motivo. */
+const botoesDaValidacao = (n) => [
+  {
+    t: 'Reprovar', acao: 'reprovar', caixa: 'validacao', prs: [n], classe: 'leve', titulo: `Reprovar o #${n}?`, botao: `Reprovar #${n}`, manter: 'Manter',
+    confirma: 'Grava o rejected no Dev-flow e abre uma rodada nova de Staging para o autor.',
+    nota: { rotulo: 'Por que reprova?', dica: 'O motivo volta para o autor.', exemplo: 'Ex.: o rateio ainda zera a loja 12 com estoque mínimo' },
+  },
+  {
+    t: 'Validar', acao: 'validar', caixa: 'validacao', prs: [n], classe: 'cheio', titulo: `Validar o #${n}?`, botao: `Validar #${n}`,
+    confirma: `Grava a Validação do #${n} no Dev-flow: a Change fica pronta para subir para Production. O Dev-flow recusa se o Pipeline não acabou ou se falta o QA.`,
+  },
+];
+
 /** Os botões de uma Change da gaveta, como no canvas (Task 11 do plano do PR 9). */
 function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   const n = numero(l);
@@ -608,7 +621,8 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
     const onde = maquinasDaRaia(raia, maquinas).map((m) => m.id);
     return { status: '', statusTipo: null, botoes: abre ? [{ t: '▶ review', acao: 'review', prs: [n], classe: 'cheio', maquinas: onde }] : [] };
   }
-  if (!abre || caixa.id === 'validacao') return { status: '', statusTipo: null, botoes: [] };
+  if (caixa.id === 'validacao') return { status: '', statusTipo: null, botoes: abre ? botoesDaValidacao(n) : [] };
+  if (!abre) return { status: '', statusTipo: null, botoes: [] };
   if (String(l.acao ?? '').startsWith('follow_')) return { status: '', statusTipo: null, botoes: [{ t: '▶ pipeline', acao: 'pipeline', caixa: caixa.id, prs: [n], classe: 'aceso' }] };
   return { status: '', statusTipo: null, botoes: trainViva(raia) ? [] : [{ t: '▶ release', acao: 'release', caixa: caixa.id, prs: [n], classe: 'aceso', ...confirmaRelease(n, caixa.id) }] };
 }

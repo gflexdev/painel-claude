@@ -174,6 +174,7 @@ export function createMesaRoutes(deps) {
     if (corpo.aparelho !== undefined && !['mac', 'celular'].includes(corpo.aparelho)) return 'aparelho inválido';
     if (corpo.acao === 'descartar_registro' && (typeof corpo.alvo !== 'string' || !ID.test(corpo.alvo))) return 'o descarte do registro pede o id do passo';
     if (corpo.nota !== undefined && (typeof corpo.nota !== 'string' || corpo.nota.length > MAX_NOTA)) return 'a nota é um texto de até 1000 letras';
+    if (corpo.acao === 'reprovar' && !corpo.nota?.trim()) return 'reprovar pede o motivo';
     return null;
   }
 

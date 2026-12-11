@@ -3,7 +3,7 @@
 // as quatro raias com as contagens do canvas (spec do PR 8, 4.2 critérios 6 a 10).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -210,4 +210,30 @@ test('o jp falso: o plano da Train de Staging, com o Pipeline que falhou na Chan
   assert.equal(plano.ordem.at(-1).encosta, true);
   assert.deepEqual(plano.espera.map((p) => p.prod).sort(), [1019, 1168, 1170, 542, 955].sort());
   assert.deepEqual(plano.subiram, []);
+});
+
+test('o jp falso (#124): validar e reprovar gravam o evento com a nota pelo stdin; a recusa sai com 1 e o Dev-flow fora com 3', async (t) => {
+  const { medicao, medir, raias } = montar(t);
+  await medir();
+  const clone = raias[0].clones.mac;
+  const motivo = `o rateio zera a loja 12; "aspas" 'simples' $(touch ${clone}/invadiu) \`touch ${clone}/invadiu\``;
+  assert.match(await medicao.rodar('BETA', 'mac', 'reprovar', { pr: 1120, nota: motivo }), /written: yes/);
+  await medicao.rodar('BETA', 'mac', 'validar', { pr: 1121, nota: 'conferido em Staging' });
+  const gravados = JSON.parse(readFileSync(join(clone, '.jp-falso', 'eventos.json'), 'utf8'));
+  assert.deepEqual(gravados.map((e) => [e.pr, e.type, e.note]), [[1120, 'rejected', motivo], [1121, 'validated', 'conferido em Staging']]);
+  assert.equal(existsSync(join(clone, 'invadiu')), false, 'a nota não passou pelo shell');
+  assert.match(await medicao.rodar('BETA', 'mac', 'eventos', { pr: 1120 }), /"type":"rejected"/, 'o events <pr> mostra o evento');
+
+  const recusaSem = await medicao.rodar('BETA', 'mac', 'reprovar', { pr: 1120, nota: '' }).catch((e) => e);
+  assert.deepEqual([recusaSem.tipo, recusaSem.message], ['recusa', 'the reason is required: it goes in the event\'s `note`']);
+
+  process.env.JP_FALSO_RECUSA = '1';
+  const recusa = await medicao.rodar('BETA', 'mac', 'validar', { pr: 1120, nota: 'x' }).catch((e) => e);
+  delete process.env.JP_FALSO_RECUSA;
+  assert.deepEqual([recusa.tipo, recusa.message], ['recusa', 'the Change is at 5c: the Staging Pipeline is running; validate after it finishes']);
+
+  botao(t, 'JP_FALSO_FORA');
+  const fora = await medicao.rodar('BETA', 'mac', 'reprovar', { pr: 1120, nota: 'x' }).catch((e) => e);
+  assert.equal(fora.tipo, 'fora');
+  assert.equal(JSON.parse(readFileSync(join(clone, '.jp-falso', 'eventos.json'), 'utf8')).length, 2, 'recusa e fora não gravam nada');
 });

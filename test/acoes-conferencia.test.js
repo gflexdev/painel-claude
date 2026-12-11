@@ -2,7 +2,7 @@
 // A conferência das Ações no Dev-flow (spec da Mesa com Ações, 3.3): o fato de cada leitura e o laço por raia.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createConferencia, fatoDaLeitura } from '../src/acoes-conferencia.js';
+import { createConferencia, fatoDaLeitura, prsDosEventos } from '../src/acoes-conferencia.js';
 import { aplicar } from '../src/acoes.js';
 
 const review = (estado, o = {}) => ({ id: 'a1', tipo: 'review', estado, projeto: 'BETA', repositorio: '', maquina: 'mac', changes: [{ change: 1016, pr: 1015 }], ...o });
@@ -40,6 +40,19 @@ test('fatoDaLeitura de publicar_review: valida pelo evento de review depois do p
   assert.deepEqual(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [{ tipo: 'approved', em: 3_000 }] }), { tipo: 'sessaoFim' }, 'pelo ▶: a sessão publicou');
   assert.deepEqual(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [], sessaoEncerrada: true }), { tipo: 'sessaoFim' }, 'a sessão acabou: o prazo decide');
   assert.equal(fatoDaLeitura(publicar('executando'), { passos: [], rascunhos: [], eventos: [] }), null);
+});
+
+test('fatoDaLeitura de validar e reprovar (#124): o evento validated / rejected no PR de PROD depois do pedido', () => {
+  const de = (tipo, estado) => review(estado, { tipo, pedidaEm: 100_000, caixa: 'validacao', changes: [{ change: 1120, pr: 1120 }] });
+  const confirma = { tipo: 'leitura', confirmadas: [1120], contradiz: null };
+  const ev = (tipo, em = 200_000) => [{ tipo, em, pr: 1120 }];
+  assert.deepEqual(fatoDaLeitura(de('validar', 'confirmando'), { passos: [], rascunhos: [], eventos: ev('validated') }), confirma);
+  assert.deepEqual(fatoDaLeitura(de('reprovar', 'confirmando'), { passos: [], rascunhos: [], eventos: ev('rejected') }), confirma);
+  assert.equal(fatoDaLeitura(de('validar', 'confirmando'), { passos: [], rascunhos: [], eventos: ev('rejected') }), null, 'o outro evento não conta');
+  assert.equal(fatoDaLeitura(de('reprovar', 'confirmando'), { passos: [], rascunhos: [], eventos: ev('rejected', 100_000 - 120_000) }), null, 'o de antes do pedido não conta');
+  assert.equal(fatoDaLeitura(de('validar', 'executando'), { passos: [], rascunhos: [], eventos: ev('validated') }), null, 'o script diz quando sai');
+  assert.deepEqual(prsDosEventos(de('validar', 'confirmando'), []), [1120]);
+  assert.deepEqual(prsDosEventos(de('reprovar', 'confirmando'), []), [1120]);
 });
 
 test('fatoDaLeitura dos descartes: o rascunho fora da lista da máquina; o passo fora do Dev-flow', () => {

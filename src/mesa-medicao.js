@@ -241,7 +241,8 @@ export function createMedicao(deps) {
   async function rodar(id, maquinaId, chamada, extra = {}) {
     const { raia, m, onde } = await ondeRodar(id, maquinaId);
     try {
-      const saida = await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada] });
+      // A nota (validar, reprovar) vai pelo stdin do script, nunca no texto do shell.
+      const saida = await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada], input: extra.nota });
       // O events e o whoami falam com o Dev-flow: a resposta deles também diz que ele voltou.
       if (chamada === 'eventos' || chamada === 'login') marcarFora(estadoDe(raia.id), false);
       return saida;

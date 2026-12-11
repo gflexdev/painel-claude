@@ -21,6 +21,8 @@ const depois = (acao, e) => e.em >= acao.pedidaEm - FOLGA_MS;
 const reviewDepois = (acao, eventos) => eventos.some((e) => EVENTOS_DE_REVIEW.includes(e.tipo) && depois(acao, e));
 const passoVivo = (passos, pr) => passos.some((p) => p.passo === 'review' && p.pr === pr);
 const PUBLICACAO = new Set(['release', 'train']);
+/** O evento do ciclo que confirma a Validação (#124), no PR de PROD. */
+const EVENTO_DA_VALIDACAO = Object.freeze({ validar: 'validated', reprovar: 'rejected' });
 /** As Changes da release ou da Train com o `deploy_<ambiente>` no PR dela depois do pedido. */
 const subiram = (acao, eventos) => {
   const tipo = acao.caixa === 'production' ? 'deploy_production' : 'deploy_staging';
@@ -32,6 +34,7 @@ const subiram = (acao, eventos) => {
  */
 export function prsDosEventos(acao, passos) {
   if (PUBLICACAO.has(acao.tipo)) return acao.changes.map((c) => c.pr);
+  if (EVENTO_DA_VALIDACAO[acao.tipo]) return [acao.changes[0].pr];
   if (acao.tipo === 'publicar_review' || (acao.tipo === 'review' && !passoVivo(passos, acao.changes[0].pr))) return [acao.changes[0].pr];
   return [];
 }
@@ -49,6 +52,7 @@ export function prsDosEventos(acao, passos) {
  *   sumiu e uma Change subiu (ou a sessão foi encerrada); confirmando, cada leitura diz quais já subiram.
  * - conferir e conferir_todas: a sessão parou; confirmando, a Fila lida depois disso (a Espera saiu ou segue confirmada).
  * - login: o `whoami` responde na máquina da Ação.
+ * - validar e reprovar: confirmando, o evento `validated` / `rejected` no PR de PROD depois do pedido.
  * `eventos` levam o `pr` de onde vieram; `sessaoParada` é a sessão fora do turno (espera você ou acabou).
  */
 export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEncerrada = false, sessaoParada = false, fila = null, confirmandoDesde = null, login = null }) {
@@ -88,6 +92,7 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
     return estado === 'confirmando' && publicado ? confirma : null;
   }
   if (estado !== 'confirmando') return null;
+  if (EVENTO_DA_VALIDACAO[acao.tipo]) return eventos.some((e) => e.tipo === EVENTO_DA_VALIDACAO[acao.tipo] && depois(acao, e)) ? confirma : null;
   if (acao.tipo === 'descartar_rascunho') return rascunhos.some((r) => r.pr === pr) ? null : confirma;
   if (acao.tipo === 'descartar_registro') return passos.some((p) => p.id === acao.contexto?.id) ? null : confirma;
   return null;

@@ -14,6 +14,7 @@ import { chave as chaveDoNome } from './projetos.js';
 
 export const ACOES = Object.freeze([
   'review', 'publicar_review', 'release', 'train', 'pipeline', 'conferir', 'conferir_todas', 'login', 'descartar_rascunho', 'descartar_registro',
+  'validar', 'reprovar',
 ]);
 export const DECISOES = Object.freeze(['publicar', 'trocar', 'descartar']);
 const GRUPO = Object.freeze({ revisar: 'revisar', staging: 'publicarHml', validacao: 'validacao', production: 'publicarProd' });
@@ -23,7 +24,10 @@ const MODO = Object.freeze({
   review: 'revisao', publicar_review: 'revisao', release: 'publicacao', train: 'publicacao', pipeline: 'publicacao',
   conferir: 'publicacao', conferir_todas: 'publicacao', login: 'livre',
 });
-const UM_PR = new Set(['publicar_review', 'release', 'pipeline', 'conferir']);
+const UM_PR = new Set(['publicar_review', 'release', 'pipeline', 'conferir', 'validar', 'reprovar']);
+const VALIDACAO = new Set(['validar', 'reprovar']);
+/** A nota que o validar leva quando você não escreve uma: o `--note` diz o que foi validado. */
+const NOTA_DO_VALIDAR = 'validado pela Mesa';
 const DIA = 24 * 60 * 60_000;
 const MINUTO = 60_000;
 const MAX_RESUMO = 2000;
@@ -57,6 +61,8 @@ export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) 
     conferir: prompt,
     conferir_todas: prompt,
     login: '/jp:devflow login',
+    validar: `flow-validated.sh ${pr} --note`,
+    reprovar: `event.sh ${pr} rejected --note`,
   }[acao];
   const titulo = {
     review: `Review #${pr} · ${raia}`,
@@ -67,6 +73,8 @@ export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) 
     conferir: `Conferir a Espera #${pr} · ${raia}`,
     conferir_todas: `Conferir a Espera (${n}) · ${raia}`,
     login: `Login do Dev-flow · ${maquinaNome}`,
+    validar: `Validar #${pr} · ${raia}`,
+    reprovar: `Reprovar #${pr} · ${raia}`,
   }[acao];
   return { modo: MODO[acao], pedido, titulo };
 }
@@ -74,6 +82,7 @@ export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) 
 /** A caixa que a ação usa: a fixa (Revisar) ou a do corpo, conferida. Lança 400. */
 function caixaDoPedido(acao, caixa) {
   if (acao === 'review' || acao === 'publicar_review') return 'revisar';
+  if (VALIDACAO.has(acao)) return 'validacao';
   if (acao === 'login') return null;
   const aceitas = acao.startsWith('conferir') ? Object.keys(GRUPO) : ['staging', 'production'];
   if (!aceitas.includes(caixa)) throw falha(400, 'caixa inválida para a ação');
@@ -116,7 +125,10 @@ export function acoesDoPedido(raia, corpo, leitura) {
     let pr = change;
     if (acao === 'review' || acao === 'publicar_review') pr = l.review ?? l.hml ?? l.prod;
     else if (acao === 'release') pr = caixa === 'staging' ? l.hml : l.prod;
-    if (pr == null) throw falha(409, `a Change #${change} não tem o PR de ${AMBIENTE[caixa] === 'prod' ? 'PROD' : 'HML'}`);
+    // A Validação grava no PR de PROD (o `flow validate` e o `flow reject` do jp), sem sessão, pelo Mac.
+    else if (VALIDACAO.has(acao)) pr = l.prod;
+    if (pr == null) throw falha(409, `a Change #${change} não tem o PR de ${AMBIENTE[caixa] === 'hml' ? 'HML' : 'PROD'}`);
+    if (VALIDACAO.has(acao)) return { acao, caixa, pr, change, maquina: 'mac' };
     // A release de uma Change em Espera é o "publicar assim mesmo": pede nota.
     return acao === 'release' && emEspera(l) ? { acao, caixa, pr, change, assimMesmo: true } : { acao, caixa, pr, change };
   });
@@ -451,7 +463,10 @@ export function createMesaAcoes(deps) {
   /** O script do descarte (spec 3.2): roda pela medição na máquina da Ação; a saída diz confirmando ou Divergência. */
   async function executarScript(a, raia) {
     aplicarNaAcao(a.id, { tipo: 'comecou', maquina: a.maquina });
-    const [chamada, extra] = a.tipo === 'descartar_rascunho' ? ['descartar_rascunho', { pr: a.changes[0].pr }] : [a.contexto.chamada, a.contexto.extra];
+    const { pr } = a.changes[0] ?? {};
+    const [chamada, extra] = a.tipo === 'descartar_rascunho' ? ['descartar_rascunho', { pr }]
+      : VALIDACAO.has(a.tipo) ? [a.tipo, { pr, nota: a.nota ?? NOTA_DO_VALIDAR }]
+        : [a.contexto.chamada, a.contexto.extra];
     try {
       await medicao.rodar(raia.id, a.maquina, chamada, extra);
     } catch (error) {
@@ -524,6 +539,8 @@ export function createMesaAcoes(deps) {
     const criadas = [];
     const quem = corpo.aparelho === 'celular' ? 'celular' : 'mac';
     const nota = typeof corpo.nota === 'string' && corpo.nota.trim() ? corpo.nota.trim() : null;
+    // O motivo do reprovar é o `--note` do evento rejected: o que o autor lê (spec 3.9).
+    if (corpo.acao === 'reprovar' && !nota) throw Object.assign(falha(400, 'reprovar pede o motivo'), { tipo: 'nota' });
     // A nota se confere antes de gravar qualquer Ação do pedido: sem ela, 400 e nada muda.
     // A que já está em curso volta com o 409 dela, não pede nota.
     const semNota = nota ? null : novas.map((nova) => {
@@ -876,7 +893,9 @@ export function createMesaAcoes(deps) {
       const raia = raiaDa(a);
       if (!raia) throw falha(409, 'a raia da Ação saiu da Mesa');
       try {
-        return await this.pedir({ raia: raia.id, acao: a.tipo, caixa: a.caixa, prs: a.changes.map((c) => c.change), alvo: a.contexto?.id, aparelho });
+        // A Validação refeita leva a nota de antes: o motivo do reprovar é obrigatório.
+        const nota = VALIDACAO.has(a.tipo) ? a.nota ?? undefined : undefined;
+        return await this.pedir({ raia: raia.id, acao: a.tipo, caixa: a.caixa, prs: a.changes.map((c) => c.change), alvo: a.contexto?.id, aparelho, nota });
       } catch (error) {
         // A Ação nova foi gravada e não abriu (502): ela é a resposta, já em Divergência, para a tela abrir.
         const nova = error.status === 502 ? banco.refeitaPor(id) : null;

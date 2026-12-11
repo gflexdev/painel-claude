@@ -36,7 +36,7 @@ export function createRunner({ controlDir: wanted }) {
   const controlDir = socketDir(wanted);
   mkdirSync(controlDir, { recursive: true, mode: 0o700 });
   const nodeDir = dirname(process.execPath);
-  const exec = (bin, args, timeout) => new Promise((resolve, reject) => {
+  const exec = (bin, args, timeout, input = '') => new Promise((resolve, reject) => {
     const child = execFile(bin, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       const detail = String(stderr || error.message).trim().split('\n').slice(-2).join(' ').slice(0, 300);
@@ -46,16 +46,17 @@ export function createRunner({ controlDir: wanted }) {
         stderr: String(stderr ?? ''),
       }));
     });
-    child.stdin?.end();
+    child.stdin?.end(input);
   });
-  return (maquina, script, { timeout }) => {
-    if (maquina.tipo === 'mac') return exec('/bin/sh', ['-c', `${scriptPath(nodeDir)}\n${script}`], timeout);
+  /** `input` vai para o stdin do script (no ssh, do comando remoto): o dado que não pode entrar no texto do shell. */
+  return (maquina, script, { timeout, input }) => {
+    if (maquina.tipo === 'mac') return exec('/bin/sh', ['-c', `${scriptPath(nodeDir)}\n${script}`], timeout, input);
     return exec('ssh', [
       '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ClearAllForwardings=yes',
       '-o', 'ControlMaster=auto', '-o', `ControlPath=${join(controlDir, '%C')}`, '-o', 'ControlPersist=120',
       '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',
       '--', maquina.ssh, script,
-    ], timeout);
+    ], timeout, input);
   };
 }
 

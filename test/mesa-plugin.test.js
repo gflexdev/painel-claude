@@ -272,3 +272,14 @@ test('events <pr> (o cliente do Dev-flow, como os outros scripts): o comando e a
   ], 'o evento sem tipo ou sem data fica de fora');
   assert.throws(() => eventosDaSaida('{"pr":{}}'), (e) => e.tipo === 'formato');
 });
+
+test('scriptDaMesa: validar e reprovar (#124) rodam o script do jp com a nota pelo stdin, nunca no comando', () => {
+  const onde = { clone: '/m/jaguar-beta', plugin: '/p/jp' };
+  const validar = scriptDaMesa('validar', { ...onde, pr: 1120, nota: 'conferido' });
+  assert.match(validar, /\{ NOTA=\$\(cat\); bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/flow-validated\.sh" 1120 --note "\$NOTA"; \}/);
+  const reprovar = scriptDaMesa('reprovar', { ...onde, pr: 1120, nota: "x'; rm -rf ~ $(id)" });
+  assert.match(reprovar, /\{ NOTA=\$\(cat\); bash "\$CLAUDE_PLUGIN_ROOT\/scripts\/lib\/event\.sh" 1120 rejected --note "\$NOTA"; \}/);
+  assert.doesNotMatch(reprovar, /rm -rf|conferido|\(id\)/, 'a nota não entra no texto do shell');
+  assert.throws(() => scriptDaMesa('reprovar', { ...onde, pr: '1; ls' }), /número do PR inválido/);
+  assert.throws(() => scriptDaMesa('validar', onde), /número do PR inválido/);
+});

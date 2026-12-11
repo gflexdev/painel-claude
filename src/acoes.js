@@ -47,6 +47,15 @@ export const CATALOGO = Object.freeze({
     executa: 'sessao', modo: 'publicacao', efeito: () => 'conferindo a linha',
     esperado: (a) => `a Fila lida depois da conferência, com ${nomesDas(a)} fora da Espera ou com a Espera confirmada`,
   }),
+  // A Validação (#124): scripts no Mac, sem sessão; confirmados pelo evento do ciclo no PR de PROD (acoes-conferencia).
+  validar: Object.freeze({
+    executa: 'script', efeito: () => 'validada',
+    esperado: (a) => `o evento validated do #${a.changes[0].pr} no Dev-flow depois do pedido`,
+  }),
+  reprovar: Object.freeze({
+    executa: 'script', efeito: () => 'reprovada',
+    esperado: (a) => `o evento rejected do #${a.changes[0].pr} no Dev-flow depois do pedido`,
+  }),
   login: Object.freeze({
     executa: 'sessao', modo: 'livre', efeito: () => 'entrando',
     esperado: (a) => `o whoami do Dev-flow respondendo na máquina ${a.maquina ?? '?'}`,

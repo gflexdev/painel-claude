@@ -79,7 +79,7 @@ As leituras são todas sem git, exceto a Fila.
 | reexecutar_pipeline | API do Woodpecker (3.7) | Pipeline rodando de novo | execução nova verde e evento `deploy_*` | 30 min |
 | conferir, conferir_todas | sessão Publicação (prompt do `flow-actions.mjs`) | conferindo a linha | a Fila seguinte não tem mais a Espera, ou a confirma | 10 min |
 | validar | script `flow-validated.sh <prod> --note` | validada | evento `validated` depois do pedido | 2 min |
-| reprovar | script `event.sh <prod> rejected --note` | reprovada | evento `rejected` depois do pedido | 2 min |
+| reprovar | script `event.sh <prod> rejected --note` (o `flow reject` do jp, conferido no #124) | reprovada | evento `rejected` depois do pedido | 2 min |
 | login | sessão Livre (`/jp:devflow login`) | entrando | `whoami` responde na máquina | 5 min |
 
 A Train valida **por Change**. Se só parte delas confirmar, a Ação vira Divergência com as que faltam nomeadas
@@ -264,8 +264,14 @@ O canvas manda. A fileira "Mesa com estado das Ações" é o contrato; as cópia
   Train viram Divergência no prazo: trocar o `pr` de cada Change em `acoesDoPedido` (`src/mesa-acoes.js`).
 - O que é a Espera "confirmada" no conferir (3.2, #120): a Mesa valida o conferir com a Fila lida depois de a sessão
   parar, saindo ou não da Espera; a Fila não diz se a sessão conferiu.
-- Se `event.sh <pr> rejected --note` é o caminho do `flow reject`, ou se ele faz mais (a skill o chama de
-  `flow reject "reason"`).
+- ~~Se `event.sh <pr> rejected --note` é o caminho do `flow reject`~~ **Conferido em 11/12/2026** (#124), só lendo a
+  skill `flow` do jp 0.51.0 (`SKILL.md`, passo 4, e `reference-events.md`): o `flow reject "reason"` mede a Change
+  (estado `6`, ou `6p` sem Staging), acha o PR de PROD e roda `scripts/lib/event.sh <PROD> reprovado --note "<motivo>"`.
+  O `event.sh` traduz `reprovado` para `rejected` e grava pelo `devflow event`; o Dev-flow decide e recusa com a saída 1,
+  sem gravar nada. Além disso, a skill só faz duas coisas: recusa sem motivo e, num Bundle, avisa os outros membros (a
+  reprovação não se replica). A Mesa grava `rejected` direto, exige o motivo na tela e na rota e não dá o aviso do
+  Bundle. O `validated` vai pelo `flow-validated.sh <PROD> --note`, que também chama o `event.sh`. A nota vai pelo
+  stdin do script (`NOTA=$(cat)`) e nunca entra no texto do shell.
 - As rotas da API do Woodpecker da versão que a Onebeat roda (`/api/repos/<id>/pipelines/<n>` vale da 1.x à 3.x):
   conferir com o token antes do código do 3.7.
 - O caso de Bundle no Validar: a skill pergunta a rede de segurança do `pr-open` antes do `validated`. A Mesa grava

@@ -181,18 +181,19 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   }
 
   /**
-   * O campo da nota obrigatória (spec 3.9): o "publicar assim mesmo" e a Ação repetida sobre a mesma Change no mesmo
-   * dia. Devolve o nó e quem lê a nota; vazia, o pedido para com o aviso dentro da confirmação.
+   * O campo da nota obrigatória (spec 3.9): o "publicar assim mesmo", a Ação repetida sobre a mesma Change no mesmo
+   * dia e o motivo do Reprovar (com os textos dele em `b.nota`). Devolve o nó e quem lê a nota; vazia, o pedido para
+   * com o aviso dentro da confirmação.
    */
-  function campoDaNota() {
+  function campoDaNota({ rotulo: texto = 'Por que fazer assim?', dica = 'Obrigatório: fica no histórico da Ação.', exemplo = 'Ex.: o autor liberou a Espera no Slack' } = {}) {
     const campo = el('div', 'mesa-confirma-nota');
     const area = el('textarea', 'mesa-acao-nota');
     area.id = 'mesa-confirma-nota';
     area.rows = 2;
-    area.placeholder = 'Ex.: o autor liberou a Espera no Slack';
-    const rotulo = el('label', '', 'Por que fazer assim? ');
+    area.placeholder = exemplo;
+    const rotulo = el('label', '', `${texto} `);
     rotulo.htmlFor = area.id;
-    rotulo.append(el('span', '', 'Obrigatório: fica no histórico da Ação.'));
+    rotulo.append(el('span', '', dica));
     campo.append(rotulo, area);
     return {
       no: campo,
@@ -236,9 +237,11 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       return '';
     }
     const confirmacao = confirmacaoDe(b);
+    // O descarte e a Validação rodam um script, sem sessão: sem o "abrindo…", e a confirmação espera a resposta.
     const descarte = Boolean(b.acao?.startsWith('descartar_'));
+    const script = descarte || b.acao === 'validar' || b.acao === 'reprovar';
     const escolha = b.acao === 'review' ? escolhaDaMaquina(b.maquinas ?? []) : { no: null, escolhida: () => null };
-    const nota = b.nota ? campoDaNota() : null;
+    const nota = b.nota ? campoDaNota(typeof b.nota === 'object' ? b.nota : undefined) : null;
     // O que vai entre o porquê e os botões: a escolha da máquina (review) e a nota, quando há.
     let corpo = null;
     if (escolha.no || nota) {
@@ -254,7 +257,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         : b.cancelar ? [`/api/mesa/acao/${encodeURIComponent(b.cancelar)}/cancelar`, {}]
           : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina, alvo: b.alvo, aparelho, nota: textoDaNota }];
       // O POST leva uns segundos (lê as Sessões de passo e abre a sessão): até ele voltar, a linha diz "abrindo…".
-      const chaves = b.acao && !descarte ? (b.prs ?? []).map((n) => chaveDeAbrindo(raia.id, n)) : [];
+      const chaves = b.acao && !script ? (b.prs ?? []).map((n) => chaveDeAbrindo(raia.id, n)) : [];
       chaves.forEach((k) => abrindo.set(k, maquina ?? null));
       if (no) {
         no.disabled = true;
@@ -287,7 +290,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         let pedido = null;
         await new Promise((feito) => {
           confirmar(confirmaNo, {
-            ...confirmacao, manter: descarte ? 'Manter' : 'Cancelar', botao: confirmacao.botao ?? (descarte ? 'Descartar' : 'Seguir'),
+            ...confirmacao, manter: b.manter ?? (descarte ? 'Manter' : 'Cancelar'), botao: confirmacao.botao ?? (descarte ? 'Descartar' : 'Seguir'),
             corpo,
             agir: async () => {
               // A nota vazia para aqui, dentro da confirmação: nenhum pedido sai, e o Cancelar fecha sem erro.
@@ -295,7 +298,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
               // Com a nota, a confirmação espera a resposta: a nota vazia ou recusada aparece nela, sem perder o texto.
-              if (descarte || b.decisao || b.responder || nota) await pedido;
+              if (script || b.decisao || b.responder || nota) await pedido;
             },
           });
           confirmaNo.addEventListener('close', feito, { once: true });
