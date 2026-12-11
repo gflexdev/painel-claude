@@ -189,7 +189,8 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
 
 **Como entrou (#127):** o `GET /api/mesa/acoes?raia=` dá o Andamento da raia; com `ate` (ms), também `historico` (as
 encerradas antes dele, validada, cancelada e resolvida, 20 por vez, a mais recente primeiro, com `encerradaEm`, a hora
-do último evento) e `proximo` (o `ate` da página seguinte, ou null). Os movimentos de fora continuam saindo da
+do último evento) e `proximo` (o `ate` da página seguinte, `<ms>:<id>`, para duas encerradas no mesmo ms não se
+perderem na virada, ou null). Os movimentos de fora continuam saindo da
 leitura no front (#123), e a Mesa segue lendo o Andamento pelo `GET /api/mesa`; a rota nova serve o histórico. A
 página do Projeto recebe `acoes` em `GET /api/projetos/<nome>`: as 20 mais novas de todas as raias do projeto.
 

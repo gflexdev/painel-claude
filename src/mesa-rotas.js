@@ -13,7 +13,7 @@
 //                                      e os descartes (descartar_rascunho com prs, descartar_registro com o alvo: o id do
 //                                      passo); as Ações devolvem `acoes`, com o selo, e o pedido igual dá 409 com `acao`
 //   GET  /api/mesa/acoes?raia=&ate=    o Andamento da raia e, com `ate` (ms), o histórico: as Ações encerradas antes
-//                                      dele, 20 por vez, e `proximo` (o `ate` da página seguinte, ou null) (#127)
+//                                      dele, 20 por vez, e `proximo` (o `ate` da página seguinte, `<ms>:<id>`, ou null) (#127)
 //   GET  /api/mesa/acao/<id>           a Ação aberta: o esperado, o que o Dev-flow mostra, o contexto e o histórico
 //   POST /api/mesa/acao/<id>/cancelar  a Ação que aguarda
 //   POST /api/mesa/acao/<id>/refazer   { aparelho? }: tentar de novo a Divergência (a Ação nova, ligada)
@@ -255,11 +255,12 @@ export function createMesaRoutes(deps) {
     const raia = raiaDaRota(url.searchParams.get('raia') ?? '');
     if (!raia) return erro(res, 400, 'a raia não está na Mesa');
     const ate = url.searchParams.get('ate');
-    if (ate !== null && !/^\d{1,15}$/.test(ate)) return erro(res, 400, 'ate é uma hora em ms');
+    // O cursor é a hora em ms ou, do `proximo`, a hora e o id da última lida (`<ms>:<id>`).
+    if (ate !== null && !/^\d{1,15}(:[\w-]{1,80})?$/.test(ate)) return erro(res, 400, 'ate é uma hora em ms');
     if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
     const andamento = mesaAcoes.andamentoDaRaia(raia);
     if (ate === null) return sendJson(res, 200, { success: true, data: { andamento } });
-    const { acoes: historico, proximo } = mesaAcoes.historicoDaRaia(raia, { ate: Number(ate) });
+    const { acoes: historico, proximo } = mesaAcoes.historicoDaRaia(raia, { ate });
     return sendJson(res, 200, { success: true, data: { andamento, historico, proximo } });
   }
 

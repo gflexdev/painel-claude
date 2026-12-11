@@ -551,6 +551,7 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-acao-selo[data-estado='executando'] { background: rgb(var(--cb-rodando-rgb) / .14); border-color: rgb(var(--cb-rodando-rgb) / .4); color: var(--cb-rodando-texto); }
 .mesa-acao-selo[data-estado='confirmando'] { background: rgb(var(--cb-terminou-rgb) / .12); border-color: rgb(var(--cb-terminou-rgb) / .35); color: var(--cb-terminou-texto); }
 .mesa-acao-selo[data-estado='divergencia'] { background: rgb(var(--cb-erro-rgb) / .16); border-color: rgb(var(--cb-erro-rgb) / .5); color: var(--cb-erro-texto); }
+.mesa-acao-selo[data-estado='validada'] { border-color: rgb(var(--cb-parada-rgb) / .45); color: var(--cb-parada-texto); }
 .mesa-acao-selo[data-estado='fora'] { background: transparent; border-color: rgb(var(--cb-vidro-rgb) / .14); color: var(--cb-tinta-apagada); }
 .mesa-pontos { display: inline-flex; gap: 3px; }
 .mesa-pontos i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: mesa-pontos 1.2s ease-in-out infinite; }

@@ -426,12 +426,14 @@ export function createBanco({ arquivo }) {
     acoesDesde: (projeto, repositorio, desde) => db.prepare(`${ACAO_NOVA} WHERE projeto = ? AND repositorio = ? AND pedida_em >= ? ORDER BY pedida_em, rowid`)
       .all(projeto, repositorio ?? '', desde).map(acaoNovaDaLinha),
     /**
-     * As Ações encerradas (validada, cancelada, resolvida) da raia antes de `ate`, a mais recente primeiro, com
-     * `encerradaEm` (a hora do último evento). O histórico da Raia (#127).
+     * As Ações encerradas (validada, cancelada, resolvida) da raia antes do cursor (`ate`, a hora do último evento, e
+     * `depois`, o id: no mesmo ms, só as de id menor), a mais recente primeiro, com `encerradaEm`. O histórico da
+     * Raia (#127).
      */
-    acoesEncerradas: (projeto, repositorio, ate, limite) => db.prepare(`SELECT * FROM (SELECT x.*, (SELECT MAX(em) FROM acao_evento WHERE acao_id = x.id) AS encerradaEm
-      FROM (${ACAO_NOVA} WHERE projeto = ? AND repositorio = ? AND estado IN ('validada', 'cancelada', 'resolvida')) x) WHERE encerradaEm < ?
-      ORDER BY encerradaEm DESC, pedidaEm DESC LIMIT ?`).all(projeto, repositorio ?? '', ate, limite).map(acaoNovaDaLinha),
+    acoesEncerradas: (projeto, repositorio, { ate, depois = '' }, limite) => db.prepare(`SELECT * FROM (SELECT x.*, (SELECT MAX(em) FROM acao_evento WHERE acao_id = x.id) AS encerradaEm
+      FROM (${ACAO_NOVA} WHERE projeto = ? AND repositorio = ? AND estado IN ('validada', 'cancelada', 'resolvida')) x)
+      WHERE encerradaEm < ? OR (encerradaEm = ? AND id < ?)
+      ORDER BY encerradaEm DESC, id DESC LIMIT ?`).all(projeto, repositorio ?? '', ate, ate, depois, limite).map(acaoNovaDaLinha),
     /**
      * As Ações do projeto (todas as raias, sem diferença de maiúsculas), a mais nova primeiro, até `limite`; a
      * encerrada leva `encerradaEm`. A página do Projeto (#127).

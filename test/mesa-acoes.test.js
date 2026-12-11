@@ -800,7 +800,23 @@ test('historicoDaRaia (#127): as Ações encerradas da raia, a mais recente prim
   assert.ok(!h.acoes.some((x) => x.id === ativa.id), 'a ativa fica no Andamento');
   assert.equal(h.proximo, null, 'sem mais antigas');
   const pagina = app.acoes.historicoDaRaia(RAIA, { ate: 20_000, limite: 1 });
-  assert.deepEqual([pagina.acoes.map((x) => x.id), pagina.proximo], [[b.id], 9_000]);
+  assert.deepEqual([pagina.acoes.map((x) => x.id), pagina.proximo], [[b.id], `9000:${b.id}`]);
   assert.deepEqual(app.acoes.historicoDaRaia(RAIA, { ate: pagina.proximo, limite: 1 }).acoes.map((x) => x.id), [a.id]);
   assert.deepEqual(app.acoes.historicoDaRaia({ ...RAIA, projeto: 'OUTRO' }, { ate: 20_000 }).acoes, []);
+});
+
+test('historicoDaRaia (#127): duas Ações encerradas no mesmo ms na virada da página aparecem as duas', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  const { acoes: [b] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1018] });
+  app.relogio.agora = 5_000;
+  for (const [x, pr] of [[a, 1016], [b, 1018]]) {
+    app.acoes.aplicar(x.id, { tipo: 'sessaoFim' });
+    app.acoes.aplicar(x.id, { tipo: 'leitura', confirmadas: [pr], contradiz: null });
+  }
+  const primeira = app.acoes.historicoDaRaia(RAIA, { ate: 20_000, limite: 1 });
+  assert.notEqual(primeira.proximo, null);
+  const segunda = app.acoes.historicoDaRaia(RAIA, { ate: primeira.proximo, limite: 1 });
+  assert.deepEqual([...primeira.acoes, ...segunda.acoes].map((x) => x.id).sort(), [a.id, b.id].sort());
+  assert.equal(segunda.proximo, null);
 });

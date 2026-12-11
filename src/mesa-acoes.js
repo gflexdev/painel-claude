@@ -696,9 +696,11 @@ export function createMesaAcoes(deps) {
      * `encerradaEm`; `proximo` é o `ate` da página seguinte, ou null.
      */
     historicoDaRaia(raia, { ate, limite = 20 }) {
-      const linhas = banco.acoesEncerradas(raia.projeto, raia.repositorio, ate, limite + 1);
+      const [hora, depois] = String(ate).split(':');
+      const linhas = banco.acoesEncerradas(raia.projeto, raia.repositorio, { ate: Number(hora), depois }, limite + 1);
       const acoes = linhas.slice(0, limite).map((a) => ({ ...vistaDaAcao(a), encerradaEm: a.encerradaEm }));
-      return { acoes, proximo: linhas.length > limite ? acoes.at(-1).encerradaEm : null };
+      // O cursor leva o id: duas Ações encerradas no mesmo ms (a Train) não se perdem na virada da página.
+      return { acoes, proximo: linhas.length > limite ? `${acoes.at(-1).encerradaEm}:${acoes.at(-1).id}` : null };
     },
     /** Para o GET /api/mesa: as Ações ativas da raia (o Andamento e os selos). */
     andamentoDaRaia: (raia) => banco.acoesEmCurso().filter((a) => raiaDa(a)?.id === raia.id).map(vista),

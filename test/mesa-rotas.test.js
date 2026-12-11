@@ -324,7 +324,9 @@ test('GET /api/mesa/acoes?raia=&ate= (#127): o Andamento da raia e, com ate, o h
   assert.deepEqual((await app.pedir('/api/mesa/acoes?raia=beta')).body.data, { andamento: [{ id: 'n1', tipo: 'review', estado: 'executando', efeito: 'em revisão', raia: 'BETA' }] });
   const { data } = (await app.pedir('/api/mesa/acoes?raia=BETA&ate=1000')).body;
   assert.deepEqual([data.historico, data.proximo], [[{ id: 'v1', estado: 'validada', encerradaEm: 90 }], null]);
-  assert.deepEqual(falsas.pedidos, [['historico', 'BETA', { ate: 1000 }]]);
+  assert.equal((await app.pedir('/api/mesa/acoes?raia=BETA&ate=1000:a%20b')).status, 400, 'o id do cursor é um id');
+  await app.pedir('/api/mesa/acoes?raia=BETA&ate=1000:v1');
+  assert.deepEqual(falsas.pedidos, [['historico', 'BETA', { ate: '1000' }], ['historico', 'BETA', { ate: '1000:v1' }]]);
 });
 
 test('POST /api/mesa/acao/<id>/cancelar: só a Ação aguardando; o id torto dá 400', async (t) => {

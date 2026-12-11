@@ -580,7 +580,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   /** Mais linhas do Andamento abertas no celular (o "mais N Ações"). */
   let andamentoAberto = false;
-  /** O Andamento entre o topo e as raias: some quando nenhuma Ação está em curso nem há Movimento de fora. */
+  /** O Andamento entre o topo e as raias; sem Ação em curso nem Movimento de fora, só o topo, com o link do histórico. */
   function andamentoNo() {
     const linhas = andamento(raias(), maquinas(), agora());
     const [primeira] = raias();
@@ -1397,7 +1397,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   // ---------- o histórico das Ações da raia (#127): a mesma gaveta, lida uma vez por abertura ----------
 
-  /** { raia, acoes, proximo, lendo, erro } do endereço, ou null. */
+  /** { raia, acoes, proximo, lendo, erro, focar } do endereço, ou null; `focar` é a linha que recebe o foco no "mais antigas". */
   let historico = null;
 
   /** Uma página do histórico (GET /api/mesa/acoes?ate=): a primeira desde agora, as outras desde a última lida. */
@@ -1407,7 +1407,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     h.erro = '';
     try {
       const ate = h.proximo ?? Date.now();
-      const d = await api.get(`/api/mesa/acoes?raia=${encodeURIComponent(h.raia)}&ate=${ate}`);
+      const d = await api.get(`/api/mesa/acoes?raia=${encodeURIComponent(h.raia)}&ate=${encodeURIComponent(ate)}`);
       if (historico !== h) return;
       h.acoes.push(...d.historico);
       h.proximo = d.proximo;

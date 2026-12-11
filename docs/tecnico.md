@@ -185,7 +185,7 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
 | `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: por cliente (sem cliente por último), sua vez primeiro. 409 "o motor está desligado" sem o banco |
-| `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, pastas }` (as pastas cadastradas, as da escolha primeiro); 400 nome inválido; 404 sem o projeto |
+| `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, acoes, pastas }` (as pastas cadastradas, as da escolha primeiro; `acoes`: as 20 Ações da Mesa mais novas de todas as raias, `{ id, raia, titulo, estado, quem, pedidaEm, encerradaEm }`); 400 nome inválido; 404 sem o projeto |
 | `GET /api/projetos/sem-projeto` | a gaveta: `?todos=1` traz também os sem atividade em 90 dias. `{ linhas: [{ nome, cliente, pastas: [{ maquina, caminho }], ultimaAtividade }], total, aviso }`; `aviso` é o motivo do log-job (`desligado`, `fora do ar`…) quando ele não respondeu, e aí vêm só as pastas. Só o token |
 | `GET /api/projetos/:nome/registros` | os 20 registros mais novos de todos os nomes do projeto (o dele, o das pastas, os repositórios e os apelidos, até 10) no log-job: `{ registros: [{ description, status, machine, branch, loggedAt }], aviso? }` (`aviso`: um dos nomes falhou) ou `{ erro }` (todos falharam: `desligado`, `chave recusada`, `fora do ar`, `resposta inválida`), sempre 200 |
 | `POST /api/projetos` | cria: `{ nome, cliente?, pastas: { <máquina>: <caminho> }, repositorios?, apelidos?, escondido? }`. Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo (nome em uso ou `sem-projeto`, pasta ou nome que já é de outro projeto, nenhuma pasta, máquina fora dos Ajustes, caminho inválido); 409 se outro pedido mudou os projetos no meio |
@@ -414,6 +414,10 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com
   `refeita_de`, que volta na resposta mesmo se não abrir) e `POST /api/mesa/acao/<id>/resolver {nota}` (só da
   Divergência; a nota vazia dá 400, até 1000 letras). Ambas pedem o Ajuste Abrir sessões.
+- **Histórico da Raia** (#127): `GET /api/mesa/acoes?raia=` devolve `{ andamento }`; com `ate` (a hora em ms, ou o
+  `proximo` da página anterior, `<ms>:<id>`), também `{ historico, proximo }`: as Ações encerradas antes do cursor,
+  20 por vez, cada uma com `encerradaEm` (o último evento). Raia fora da Mesa ou `ate` torto: 400. Pede o Ajuste
+  Abrir sessões.
 - **`PAINEL_MESA_MODELO`** (opus, sonnet ou haiku) troca o modelo das sessões da Mesa; a prova com sessões reais usa
   haiku. `node scripts/mesa-teste.mjs --home-real` sobe o painel de teste com o HOME de verdade, para as sessões
   abrirem; o clone falso leva um `CLAUDE.md` que manda a sessão só responder.
