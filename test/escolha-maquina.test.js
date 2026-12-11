@@ -21,7 +21,7 @@ const maquina = (id, extra = {}) => ({ id, nome: id === 'mac' ? 'Mac' : id, past
 const OAB = Object.freeze({ rede: 'oab-vpn' });
 const resumoDos = (motivos) => Object.fromEntries(Object.entries(motivos).map(([id, m]) => [id, [m.elegivel, m.filtro, m.motivo]]));
 
-test('escolherMaquina: cada filtro tira a máquina e diz o motivo, na ordem pasta, rede, limite, Carga', () => {
+test('escolherMaquina: cada filtro tira a máquina e diz o motivo, na ordem pasta, rede, Carga; sessões demais não tiram', () => {
   const { sugerida, motivos } = escolherMaquina({ projeto: OAB, maquinas: [
     maquina('mac', { rede: 'nao-alcanca' }),
     maquina('vps-a', { pasta: null, rede: 'nao-alcanca' }),
@@ -29,11 +29,11 @@ test('escolherMaquina: cada filtro tira a máquina e diz o motivo, na ordem past
     maquina('vps-c', { carga: { nivel: 'critica', puxou: 'mem' } }),
     maquina('vps-d', { sessoes: 1 }),
   ] });
-  assert.equal(sugerida, 'vps-d');
+  assert.equal(sugerida, 'vps-d', 'a menos ocupada');
   assert.deepEqual(resumoDos(motivos), {
     mac: [false, 'rede', 'sem oab-vpn agora'],
     'vps-a': [false, 'pasta', 'a pasta não existe aqui'],
-    'vps-b': [false, 'limite', '6 de 6 sessões'],
+    'vps-b': [true, null, null],
     'vps-c': [false, 'carga', 'memória crítica'],
     'vps-d': [true, null, null],
   });
@@ -55,9 +55,11 @@ test('escolherMaquina: no empate, o Mac', () => {
 });
 
 test('escolherMaquina: nenhuma passa → sugerida null e o motivo de todas; rede não testada não tira', () => {
-  const nenhuma = escolherMaquina({ projeto: OAB, maquinas: [maquina('mac', { rede: 'nao-alcanca' }), maquina('vps-dev', { sessoes: 4 })] });
+  const nenhuma = escolherMaquina({ projeto: OAB, maquinas: [maquina('mac', { rede: 'nao-alcanca' }), maquina('vps-dev', { carga: { nivel: 'critica', puxou: 'cpu' } })] });
   assert.equal(nenhuma.sugerida, null);
-  assert.deepEqual(Object.values(nenhuma.motivos).map((m) => m.motivo), ['sem oab-vpn agora', '4 de 4 sessões']);
+  assert.deepEqual(Object.values(nenhuma.motivos).map((m) => m.motivo), ['sem oab-vpn agora', 'CPU crítica']);
+  // Acima do limite ainda abre: o Mac com 10 de 4 e a vps-dev com 5 de 4 → a vps-dev (5/4 < 10/4).
+  assert.equal(escolherMaquina({ projeto: OAB, maquinas: [maquina('mac', { sessoes: 10 }), maquina('vps-dev', { sessoes: 5 })] }).sugerida, 'vps-dev');
   assert.equal(escolherMaquina({ projeto: OAB, maquinas: [maquina('mac', { rede: 'nao-testada' })] }).sugerida, 'mac');
 });
 

@@ -140,12 +140,12 @@ export function createAjustesEscolha({ api }) {
       const rotulo = el('label', 'escolha-limite', m.nome);
       const numero = el('input', 'escolha-campo escolha-numero');
       Object.assign(numero, { type: 'number', min: '1', max: '50', placeholder: String(LIMITE_PADRAO), value: String(limites[m.id] ?? ''), readOnly: !dados.canChange });
-      numero.setAttribute('aria-label', `Limite de sessões do ${m.nome}`);
+      numero.setAttribute('aria-label', `Sessões do ${m.nome} que contam como cheia`);
       numero.addEventListener('input', () => { limites = { ...limites, [m.id]: numero.value }; });
       rotulo.append(numero);
       linha.append(rotulo);
     });
-    return secao('Limite de sessões', `Contam as sessões vivas na máquina, do painel e de fora dele. Máquina sem valor: ${LIMITE_PADRAO}.`, linha);
+    return secao('Sessões por máquina', `Quantas sessões vivas, do painel e de fora dele, contam como máquina cheia na hora de sugerir a menos ocupada. Passar disso não impede abrir. Máquina sem valor: ${LIMITE_PADRAO}.`, linha);
   }
 
   function rodape() {
