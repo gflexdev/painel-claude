@@ -34,7 +34,7 @@ const CHAMADAS = Object.freeze({
   login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
 });
 export const TEMPOS = Object.freeze({
-  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 60_000, login: 30_000,
+  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 120_000, login: 30_000,
   registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000,
 });
 /** A chave do registro local de uma Sessão de passo (session.sh): `review-<PR>` ou `esteira-hml|prod`. */

@@ -265,9 +265,14 @@ test('train: o plano do jp no clone do Mac, o Pipeline de quem está em curso e 
   // A 1071 e a 825 saíram do plano: subiram. A 542 saiu da Espera para a ordem.
   plano = JSON.stringify({ em_curso: [], ordem: [passoDoPlano(735, 736), passoDoPlano(542, 554)], espera: [], motivo: null });
   assert.equal((await app.pedir('/api/mesa/train/BETA/staging?desde=1000')).body.data.ordem.length, 2, 'ainda o guardado');
-  relogio += 30_000;
+  relogio += 2 * 60_000;
+  assert.equal((await app.pedir('/api/mesa/train/BETA/staging?desde=1000')).body.data.ordem.length, 2, 'o guardado na hora, relendo por trás');
+  await new Promise((resolve) => { setTimeout(resolve, 50); });
   const depois = (await app.pedir('/api/mesa/train/BETA/staging?desde=1000')).body.data;
   assert.deepEqual(depois.subiram.map((p) => p.prod), [1071, 825]);
+  relogio += 11 * 60_000;
+  plano = PLANO;
+  assert.equal((await app.pedir('/api/mesa/train/BETA/staging?desde=1000')).body.data.emCurso.length, 1, 'velho demais: espera o novo');
   assert.deepEqual((await app.pedir('/api/mesa/train/BETA/staging?desde=2000')).body.data.subiram, [], 'outra Train recomeça a conta');
   assert.deepEqual((await app.pedir('/api/mesa/train/BETA/staging')).body.data.subiram, [], 'sem desde, sem conta');
   const antes = app.scripts.length;

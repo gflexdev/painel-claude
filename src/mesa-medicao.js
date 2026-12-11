@@ -19,8 +19,12 @@ export const INTERVALOS = Object.freeze({ fila: 20 * MIN, passos: 5 * MIN, velha
 const GRUPOS = ['revisar', 'publicarHml', 'validacao', 'publicarProd'];
 const CAIXA = { revisar: 'revisar', publicarHml: 'staging', validacao: 'validacao', publicarProd: 'production' };
 const AVISAM = ['revisar', 'publicarHml', 'publicarProd'];
-/** O plano da Train guardado: a gaveta aberta relê a cada 30 s, e o plano custa alguns segundos do Dev-flow. */
-const TEMPO_DA_TRAIN = 20_000;
+/**
+ * O plano da Train custa ~45 s do Dev-flow. Até 1 min ele vale como está; até 10 min a gaveta recebe o guardado na hora
+ * e o plano se relê por trás; mais velho que isso, espera o novo.
+ */
+const TEMPO_DA_TRAIN = 60_000;
+const VELHO_DEMAIS = 10 * MIN;
 
 const chaveDa = (l) => l.prod ?? l.hml;
 const chavesDo = (leitura, grupo) => new Set((leitura?.grupos?.[grupo] ?? []).map(chaveDa));
@@ -65,6 +69,7 @@ export function createMedicao(deps) {
   const logins = new Map();
   const fichas = new Map();
   const trens = new Map();
+  const lendo = new Map();
   const bases = new Map();
   const fila = [];
   let rodando = null;
@@ -260,23 +265,37 @@ export function createMedicao(deps) {
    * O plano da Train de um ambiente, com o Pipeline de cada Change em curso (da Ficha). Com `desde` (quando a Train
    * começou), guarda a ordem vista desde então: as que saíram do plano sem ir para a Espera são as que subiram.
    */
-  async function train(id, ambiente, desde = null) {
-    const raia = raiaDoMac(id);
-    const chaveDaTrain = `${raia.id}:${ambiente}`;
-    const guardado = trens.get(chaveDaTrain);
-    let plano = guardado && agora() - guardado.em < TEMPO_DA_TRAIN ? guardado.plano : null;
-    if (!plano) {
-      plano = planoDaTrain(await noMac(raia, 'train', { ambiente }));
+  /** Uma leitura do plano por vez para cada Train: quem chega no meio espera a mesma. */
+  function lerTrain(raia, ambiente, chaveDaTrain) {
+    if (lendo.has(chaveDaTrain)) return lendo.get(chaveDaTrain);
+    const leitura = (async () => {
+      const plano = planoDaTrain(await noMac(raia, 'train', { ambiente }));
       for (const p of plano.emCurso) {
         const pr = ambiente === 'staging' ? p.hml : p.prod;
         try {
-          p.pipeline = pipelineDaFicha(await ficha(id, p.prod), pr);
+          p.pipeline = pipelineDaFicha(await ficha(raia.id, p.prod), pr);
         } catch {
           p.pipeline = null;
         }
       }
       trens.set(chaveDaTrain, { em: agora(), plano });
-    }
+      return plano;
+    })().finally(() => lendo.delete(chaveDaTrain));
+    lendo.set(chaveDaTrain, leitura);
+    return leitura;
+  }
+
+  async function train(id, ambiente, desde = null) {
+    const raia = raiaDoMac(id);
+    const chaveDaTrain = `${raia.id}:${ambiente}`;
+    const guardado = trens.get(chaveDaTrain);
+    const idade = guardado ? agora() - guardado.em : Infinity;
+    let plano;
+    if (idade < TEMPO_DA_TRAIN) plano = guardado.plano;
+    else if (idade < VELHO_DEMAIS) {
+      plano = guardado.plano;
+      lerTrain(raia, ambiente, chaveDaTrain).catch(() => {});
+    } else plano = await lerTrain(raia, ambiente, chaveDaTrain);
     // shortcut: a ordem vista fica na memória; o painel reiniciado no meio da Train conta só dali em diante.
     let base = desde == null ? null : bases.get(chaveDaTrain);
     if (desde != null && base?.desde !== desde) bases.set(chaveDaTrain, base = { desde, vistas: new Map() });
