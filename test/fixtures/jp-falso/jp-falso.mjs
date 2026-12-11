@@ -5,7 +5,9 @@
 // completas daqui. Os horários são relativos a agora, menos os da Ficha, que são os do canvas.
 //   JP_FALSO_FORA=1     o Dev-flow não responde: o que fala com ele sai com código 3
 //   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
-import { existsSync, readFileSync } from 'node:fs';
+// O que muda com o uso (PR 9) fica no clone, em <clone>/.jp-falso/: o registro local das Sessões de passo
+// (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga) e o que foi descartado.
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -113,19 +115,53 @@ export function rodar(qual, args) {
   const repo = basename(process.env.CLAUDE_PROJECT_DIR ?? '');
   const arquivo = `${repo}.json`;
   const doRepo = () => (repo && existsSync(join(DADOS, arquivo)) ? ler(arquivo) : null);
-  const fora = process.env.JP_FALSO_FORA === '1' && qual !== 'rascunho';
+  const fora = process.env.JP_FALSO_FORA === '1' && !['rascunho', 'registro'].includes(qual);
+  const local = join(process.env.CLAUDE_PROJECT_DIR ?? '.', '.jp-falso');
+  const lista = (nome) => (existsSync(join(local, nome)) ? JSON.parse(readFileSync(join(local, nome), 'utf8')) : []);
+  const guardar = (nome, valor) => {
+    mkdirSync(local, { recursive: true });
+    writeFileSync(join(local, nome), JSON.stringify(valor));
+  };
+  const registros = join(local, 'registros');
   if (fora) return sair(3, '🛑 o Dev-flow não respondeu (jp falso, JP_FALSO_FORA=1)');
   const comando = args.join(' ');
   if (qual === 'fila' && comando === '--summary') {
     const dados = doRepo();
     return dados ? json(fila(repo, dados, agora)) : sair(1, `flow-queue: ${repo || '?'} não tem topologia do fluxo`);
   }
-  if (qual === 'devflow' && comando === 'step-session list --json') return json(passos(agora));
+  if (qual === 'devflow' && comando === 'step-session list --json') {
+    const fora = new Set(lista('passos-descartados.json'));
+    return json({ ...passos(agora), sessions: passos(agora).sessions.filter((s) => !fora.has(s.id)) });
+  }
+  const passo = /^step-session discard ([\w-]+)$/.exec(comando)?.[1];
+  if (qual === 'devflow' && passo) {
+    guardar('passos-descartados.json', [...lista('passos-descartados.json'), passo]);
+    return process.stdout.write(`in the Dev-flow: Step session ${passo} discarded\n`);
+  }
+  if (qual === 'registro' && comando === 'list --json') {
+    const nomes = existsSync(registros) ? readdirSync(registros).filter((n) => n.endsWith('.json')).sort() : [];
+    return json(nomes.map((n) => JSON.parse(readFileSync(join(registros, n), 'utf8'))));
+  }
+  const chave = /^discard (review-[1-9]\d*|esteira-(?:hml|prod))$/.exec(comando)?.[1];
+  if (qual === 'registro' && chave) {
+    const arquivo = join(registros, `${chave}.json`);
+    if (!existsSync(arquivo)) return process.stdout.write(`there was no record of the Step session ${chave}.\n`);
+    rmSync(arquivo);
+    return process.stdout.write(`Step session record discarded: ${chave}\n`);
+  }
+  const rascunho = /^discard (\d+)$/.exec(comando)?.[1];
+  if (qual === 'rascunho' && rascunho) {
+    guardar('rascunhos-descartados.json', [...lista('rascunhos-descartados.json'), Number(rascunho)]);
+    return process.stdout.write(`Pending review of PR #${rascunho} discarded\n`);
+  }
   if (qual === 'devflow' && comando === 'whoami') {
     const repos = ['hering-jaguar-beta', 'hering-jaguar-plus-frontend', 'jaguar-beta', 'jaguar-plus-frontend'].map((r) => `${DONO}/${r}`);
     return process.stdout.write(`you    : @${VOCE}\nmaintainer: ${repos.join(', ')}\nsession: valid until ${iso(agora + 3 * 24 * 60 * MIN)}\n`);
   }
-  if (qual === 'rascunho' && comando === 'list --json') return json(doRepo()?.rascunhos ?? []);
+  if (qual === 'rascunho' && comando === 'list --json') {
+    const fora = new Set(lista('rascunhos-descartados.json'));
+    return json((doRepo()?.rascunhos ?? []).filter((r) => !fora.has(r.pr)));
+  }
   const pr = /^--json --pr (\d+)$/.exec(comando)?.[1];
   if (qual === 'flow' && pr) {
     const ficha = join(DADOS, 'fichas', `${repo}-${pr}.json`);

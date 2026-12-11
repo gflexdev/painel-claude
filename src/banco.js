@@ -74,6 +74,18 @@ const MIGRACOES = Object.freeze([
      na_mesa INTEGER NOT NULL DEFAULT 1, vigiado INTEGER NOT NULL DEFAULT 0, auto INTEGER NOT NULL DEFAULT 1,
      ordem INTEGER NOT NULL,
      PRIMARY KEY (projeto, repositorio));`,
+  // 7: as ações da Mesa (PR 9). Uma linha por ação; `pr` é o número que vai no comando e `change` o da Change (o prod),
+  // `caixa` a caixa do pedido. `vista` liga quando a chave do registro local apareceu (o fim do passo é ela sumir).
+  `CREATE TABLE mesa_acao (
+     id TEXT PRIMARY KEY,
+     projeto TEXT NOT NULL COLLATE NOCASE REFERENCES projeto(nome) ON UPDATE CASCADE ON DELETE CASCADE,
+     repositorio TEXT NOT NULL COLLATE NOCASE DEFAULT '',
+     acao TEXT NOT NULL, caixa TEXT, pr INTEGER, change INTEGER, chave TEXT, maquina TEXT,
+     estado TEXT NOT NULL CHECK (estado IN ('esperando', 'rodando', 'terminada', 'cancelada')),
+     vista INTEGER NOT NULL DEFAULT 0,
+     pedida_em INTEGER NOT NULL, demanda_id TEXT REFERENCES demanda(id) ON DELETE SET NULL,
+     terminada_em INTEGER, resumo TEXT);
+   CREATE INDEX mesa_acao_estado ON mesa_acao (estado, pedida_em);`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -95,6 +107,13 @@ const projetoDaLinha = (linha) => (linha ? { ...linha, escondido: linha.escondid
 const PASTAS = 'SELECT projeto, maquina, caminho FROM projeto_pasta';
 const NOMES = 'SELECT nome, projeto, tipo FROM projeto_nome ORDER BY nome';
 const CHAVES = `SELECT projeto, repositorio, na_mesa AS naMesa, vigiado, auto, ordem FROM mesa_repo`;
+const ACAO = `SELECT id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em AS pedidaEm,
+  demanda_id AS demandaId, terminada_em AS terminadaEm, resumo FROM mesa_acao`;
+const acaoDaLinha = (l) => (l ? { ...l, vista: l.vista === 1 } : null);
+/** Os campos de mudarAcao e a coluna de cada um. */
+const COLUNA_DA_ACAO = Object.freeze({
+  estado: 'estado', maquina: 'maquina', demandaId: 'demanda_id', vista: 'vista', terminadaEm: 'terminada_em', resumo: 'resumo',
+});
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
 const bit = (valor) => (valor ? 1 : 0);
 
@@ -311,6 +330,25 @@ export function createBanco({ arquivo }) {
       return db.prepare(`${CHAVES} WHERE projeto = ?`).all(projeto).filter((l) => !fica.has(chave(l.repositorio)))
         .reduce((total, l) => total + apagar.run(projeto, l.repositorio).changes, 0);
     },
+    /** Uma ação da Mesa nova (spec 3.5). */
+    criarAcao({ id, projeto, repositorio = '', acao, caixa = null, pr = null, change = null, chave: chaveDoRegistro = null, maquina = null, estado, pedidaEm }) {
+      db.prepare(`INSERT INTO mesa_acao (id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, pedida_em)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, projeto, repositorio, acao, caixa, pr, change, chaveDoRegistro, maquina, estado, pedidaEm);
+    },
+    acao: (id) => acaoDaLinha(db.prepare(`${ACAO} WHERE id = ?`).get(id)),
+    /** Muda só os campos dados (estado, maquina, demandaId, vista, terminadaEm, resumo). */
+    mudarAcao(id, campos) {
+      const pares = Object.entries(campos).filter(([k]) => Object.hasOwn(COLUNA_DA_ACAO, k));
+      if (!pares.length) return;
+      db.prepare(`UPDATE mesa_acao SET ${pares.map(([k]) => `${COLUNA_DA_ACAO[k]} = ?`).join(', ')} WHERE id = ?`)
+        .run(...pares.map(([k, v]) => (k === 'vista' ? bit(v) : v)), id);
+    },
+    /** As que esperam vaga ou rodam, da mais antiga para a mais nova. */
+    acoesAtivas: () => db.prepare(`${ACAO} WHERE estado IN ('esperando', 'rodando') ORDER BY pedida_em, rowid`).all().map(acaoDaLinha),
+    /** As ações de uma raia: as ativas e as que terminaram (ou foram canceladas) depois de `desde`. */
+    acoesDaRaia: (projeto, repositorio, desde) => db.prepare(`${ACAO} WHERE projeto = ? AND repositorio = ?
+      AND (estado IN ('esperando', 'rodando') OR terminada_em >= ?) ORDER BY pedida_em, rowid`).all(projeto, repositorio, desde).map(acaoDaLinha),
+    acaoDaDemanda: (demandaId) => acaoDaLinha(db.prepare(`${ACAO} WHERE demanda_id = ? ORDER BY pedida_em DESC LIMIT 1`).get(demandaId)),
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
     ligacaoDe: (sessaoId) => plano(db.prepare(`${LIGACAO} WHERE sessao_id = ?`).get(sessaoId)),

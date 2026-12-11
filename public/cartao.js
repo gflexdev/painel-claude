@@ -8,7 +8,7 @@ import { fraseDaLinha, modeloETokens } from './linha-sessao.js';
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-const MODO = Object.freeze({ livre: 'Livre', investigacao: 'Investigação', analise: 'Análise' });
+const MODO = Object.freeze({ livre: 'Livre', investigacao: 'Investigação', analise: 'Análise', revisao: 'Revisão', publicacao: 'Publicação' });
 
 /** A linha sob o nome: "Investigação · opus 5.5, 182 mil tokens" (o modo só na sessão do motor; o que faltar sai). */
 export const metaDoCartao = (sessao) => [MODO[sessao.modo], modeloETokens(sessao)].filter(Boolean).join(' · ');

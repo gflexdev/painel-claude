@@ -44,10 +44,12 @@ function comPontos(itens) {
 }
 
 /**
- * @param {{ api: object, agora: () => number, leitura: (raia: string) => object | null }} opcoes
- *   leitura: a raia de GET /api/mesa (a linha da Change, a caixa e a Espera), ou null.
+ * @param {{ api: object, agora: () => number, leitura: (raia: string) => object | null,
+ *   agir?: (raia: string, botao: object) => Promise<void>, daMesa?: () => { maquinas: object[], podeAgir: boolean } }} opcoes
+ *   leitura: a raia de GET /api/mesa (a linha da Change, a caixa e a Espera), ou null; agir e daMesa: os botões da
+ *   Mesa (os mesmos da gaveta, pela vista da Mesa).
  */
-export function createFichaView({ api, agora, leitura }) {
+export function createFichaView({ api, agora, leitura, agir = null, daMesa = () => ({ maquinas: [], podeAgir: false }) }) {
   const veu = el('div', 'ficha-veu');
   veu.hidden = true;
   const folha = el('article', 'ficha');
@@ -56,6 +58,7 @@ export function createFichaView({ api, agora, leitura }) {
   let alvo = null;
   let pedido = 0;
   let volta = null;
+  let erroDaMesa = '';
 
   const sair = () => { if (volta) location.hash = volta.href; };
   veu.addEventListener('click', sair);
@@ -304,6 +307,34 @@ export function createFichaView({ api, agora, leitura }) {
     return no;
   }
 
+  /** "Demandas da Mesa sobre esta Change" e os botões da linha dela (Desvio 7). */
+  function mesaNo(f) {
+    const no = cartao('Mesa', 'Demandas da Mesa sobre esta Change', 'ficha-mesa');
+    if (f.mesa.acoes.length && agir) {
+      const linha = el('div', 'mesa-botoes');
+      linha.append(...f.mesa.acoes.map((b) => {
+        const bt = el('button', `mesa-botao mesa-bt ${b.classe === 'so-hover' ? 'leve' : b.classe ?? ''}`.trim(), b.t);
+        bt.type = 'button';
+        bt.addEventListener('click', async () => {
+          bt.disabled = true;
+          erroDaMesa = await agir(alvo.raia, b);
+          carregar();
+        });
+        return bt;
+      }));
+      no.append(linha);
+    }
+    if (erroDaMesa) no.append(el('p', 'mesa-gaveta-erro', erroDaMesa));
+    no.append(...f.mesa.demandas.map((d) => {
+      const item = el('div', 'ficha-mesa-demanda');
+      item.append(d.href ? Object.assign(el('a', '', d.titulo), { href: d.href }) : el('strong', '', d.titulo), el('span', 'ficha-rot', d.estado));
+      if (d.resumo) item.append(el('p', '', d.resumo));
+      return item;
+    }));
+    if (!f.mesa.demandas.length) no.append(el('span', 'ficha-rot', 'nenhuma ainda'));
+    return no;
+  }
+
   function pintarFicha(f) {
     folha.setAttribute('aria-label', `Ficha da Change #${f.pr}`);
     const esquerda = el('div', 'ficha-coluna');
@@ -313,6 +344,7 @@ export function createFichaView({ api, agora, leitura }) {
     if (f.espera) direita.append(espera(f.espera));
     if (f.bundle) direita.append(bundle(f.bundle));
     if (f.avisos.length) direita.append(avisos(f.avisos));
+    if (f.mesa.acoes.length || f.mesa.demandas.length) direita.append(mesaNo(f));
     const colunas = el('div', 'ficha-colunas');
     colunas.append(esquerda, direita);
     mostrar([topo(f.github), cabeca(f), situacao(f), trilha(f), colunas, el('span', 'ficha-rodape', f.rodape)]);
@@ -328,7 +360,7 @@ export function createFichaView({ api, agora, leitura }) {
       if (meu !== pedido) return;
       const mesa = leitura(raia);
       volta = voltaDaFicha(raia, pr, mesa);
-      pintarFicha(fichaDaChange(dados, { raia, pr, agora: agora(), mesa }));
+      pintarFicha(fichaDaChange(dados, { raia, pr, agora: agora(), mesa, ...daMesa() }));
     } catch (error) {
       if (meu === pedido) pintarAviso(erroDaFicha(error, pr), true);
     }
@@ -340,6 +372,7 @@ export function createFichaView({ api, agora, leitura }) {
       if (!folha.isConnected) raiz.append(veu, folha);
       if (alvo?.raia === raia && alvo?.pr === pr && !folha.hidden) return;
       alvo = { raia, pr };
+      erroDaMesa = '';
       volta = voltaDaFicha(raia, pr, leitura(raia));
       veu.hidden = false;
       folha.hidden = false;

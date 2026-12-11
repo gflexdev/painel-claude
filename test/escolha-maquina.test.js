@@ -112,3 +112,17 @@ test('escolhaDoProjeto: rede pelas pastas de todas as máquinas, só as máquina
   });
   assert.deepEqual([loja.rede.rede, loja.sugerida, loja.maquinas[0].estadoRede, loja.maquinas[0].resumo, loja.porque], ['internet', 'mac', null, '0 de 4 sessões · sem leitura da Carga', null]);
 });
+
+test('escolhaDoProjeto: a recusa por máquina (o login do Dev-flow vencido) tira a máquina com o motivo', () => {
+  const base = {
+    projeto: { nome: 'BETA', pastas: { mac: '/u/dev/jaguar-beta', 'vps-dev': '/home/dev/projects/jaguar-beta' } },
+    padroes: PADROES_DE_PARTIDA,
+    maquinas: [{ id: 'mac', nome: 'Mac', tipo: 'mac' }, { id: 'vps-dev', nome: 'vps-dev', tipo: 'linux' }],
+    contagem: { mac: 3 }, limites: {}, niveis: { mac: NORMAL, 'vps-dev': NORMAL }, estadoDaRede: () => 'alcanca',
+  };
+  assert.equal(escolhaDoProjeto(base).sugerida, 'vps-dev', 'sem recusa, a menos ocupada');
+  const escolha = escolhaDoProjeto({ ...base, recusas: { 'vps-dev': 'o login do Dev-flow venceu' } });
+  assert.equal(escolha.sugerida, 'mac');
+  const vps = escolha.maquinas.find((m) => m.id === 'vps-dev');
+  assert.deepEqual([vps.elegivel, vps.filtro, vps.motivo], [false, 'recusa', 'o login do Dev-flow venceu']);
+});

@@ -2,7 +2,8 @@
 // repositório com as quatro caixas (ou a linha de estado dela) e a gaveta de uma caixa. Camada de DOM sobre mesa.js,
 // que diz os textos e as regras. Os dados vêm de GET /api/mesa ao abrir e de novo quando o carimbo do snapshot muda.
 import { el } from './format.js';
-import { SITUACOES } from './aparencia.js';
+import { SITUACOES, situacaoDe } from './aparencia.js';
+import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
   CAIXAS, achadosDoDevflow, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura,
@@ -57,6 +58,16 @@ function clawd(tipo, titulo) {
   const astro = astroDe(tipo === 'wait' ? SITUACOES.esperando : DE_FORA);
   astro.classList.add('mesa-clawd');
   astro.dataset.tipo = tipo;
+  if (titulo) astro.title = titulo;
+  return astro;
+}
+
+/** O Clawd de uma sessão da Mesa: cheio, com a cor da Situação e a borda do modo (Revisão verde, Publicação laranja). */
+function clawdDaMesa({ modo, situacao, titulo }) {
+  const astro = astroDe(SITUACOES[situacaoDe({ status: situacao ?? 'working' })] ?? SITUACOES.rodando);
+  astro.classList.add('mesa-clawd');
+  astro.dataset.tipo = 'mesa';
+  astro.dataset.modo = modo;
   if (titulo) astro.title = titulo;
   return astro;
 }
@@ -126,6 +137,62 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   const raias = () => dados?.raias ?? [];
   const maquinas = () => dados?.maquinas ?? [];
   const pode = () => Boolean(dados?.podeMedir);
+  /** Os ▶ pedem o launch, o claude e o jp do Mac servindo. */
+  const podeAgir = () => Boolean(dados?.podeAgir && dados?.plugin?.serve);
+  const opcoes = () => ({ podeAgir: podeAgir() });
+  /** A recusa da última ação (o 409 do bloqueio diz a máquina), na gaveta aberta ou no alerta do topo. */
+  let erroDaAcao = '';
+  const confirmaNo = el('dialog', 'carga-confirm');
+  confirmaNo.id = 'mesa-confirm';
+  document.body.append(confirmaNo);
+
+  /** O "revisar N" com mais de 4 pede confirmação: abre uma Demanda por Change. */
+  const confirmacaoDe = (b) => b.confirma ?? (b.acao === 'review' && b.prs?.length > 4
+    ? `Abrir ${b.prs.length} Demandas de review, uma por Change? Elas abrem uma por vez, onde a máquina sugerir; o resto espera vaga.`
+    : null);
+
+  /**
+   * Um botão da Mesa: Abrir a sessão, o ▶ (POST /api/mesa/acao), um descarte (/script) ou o Cancelar da espera.
+   * Resolve depois de reler a Mesa, com o erro da ação (ou '').
+   */
+  async function agir(raia, b, no) {
+    if (b.href) {
+      location.hash = b.href;
+      return;
+    }
+    const [caminho, corpoDoPedido] = b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
+      : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
+        : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina: b.maquina }];
+    const pedir = async () => {
+      const r = await api.post(caminho, corpoDoPedido);
+      const recusadas = r?.recusadas?.length ? ` ${r.recusadas.length} ficaram de fora: ${r.recusadas.map((x) => `#${x.pr} ${x.motivo}`).join('; ')}.` : '';
+      erroDaAcao = recusadas.trim();
+    };
+    const texto = confirmacaoDe(b);
+    try {
+      if (texto) {
+        await new Promise((feito) => {
+          confirmar(confirmaNo, { titulo: b.t.replace(/^▶ /, ''), texto, manter: 'Voltar', botao: b.script ? 'Descartar' : 'Seguir', perigo: Boolean(b.script), agir: async () => { await pedir(); feito(); } });
+          confirmaNo.addEventListener('close', feito, { once: true });
+        });
+      } else {
+        if (no) no.disabled = true;
+        await pedir();
+      }
+    } catch (error) {
+      erroDaAcao = `Não deu: ${error.message}`;
+    }
+    pintarAlerta();
+    pintarGaveta();
+    await carregar();
+    return erroDaAcao;
+  }
+
+  /** O botão desenhado de um item de mesa.js ({ t, classe, acao | script | cancelar | href }). */
+  function botaoDaMesa(raia, b) {
+    const no = botao(b.t, `mesa-bt ${b.classe ?? ''}`.trim(), () => agir(raia, b, no));
+    return no;
+  }
   /** Até 720 px as raias empilham em cartões (Cel-Mesa) e a gaveta vira a folha de baixo (Cel-Mesa-Caixa). */
   const celular = window.matchMedia(MIDIA_DO_CELULAR);
   celular.addEventListener('change', () => { if (dados) pintarCorpo(); });
@@ -158,8 +225,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   }
 
   function pintarAlerta() {
-    alerta.textContent = aviso;
-    alerta.hidden = !aviso;
+    const texto = aviso || (gavetaNo.hidden ? erroDaAcao : '');
+    alerta.textContent = texto;
+    alerta.hidden = !texto;
   }
 
   // ---------- cabeçalho ----------
@@ -327,8 +395,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     selos.append(...c.selos.map(selo));
     topo.append(numero, selos);
     const pe = el('div', 'mesa-caixa-pe');
-    pe.append(...c.sessoes.map((s) => clawd(s.tipo, s.titulo)));
+    pe.append(...c.sessoes.map((s) => (s.tipo === 'mesa' ? clawdDaMesa(s) : clawd(s.tipo, s.titulo))));
     if (c.quem) pe.append(el('span', 'mesa-caixa-quem', c.quem));
+    if (c.botao) pe.append(botaoDaMesa(raia, { ...c.botao, t: `▶ ${c.botao.t}`, classe: 'cheio mesa-caixa-bt' }));
     no.append(topo, el('span', 'mesa-caixa-linha', c.linha), pe);
     return no;
   }
@@ -406,7 +475,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   function raiaNo(raia) {
     const { estado, nota } = mapaOuEstado(raia, estadoDaRaia(raia, dados.logins, maquinas(), agora()));
-    const caixas = caixasDaRaia(raia, maquinas(), agora());
+    const caixas = caixasDaRaia(raia, maquinas(), agora(), opcoes());
     const secao = el('section', estado ? 'mesa-estado' : 'mesa-raia');
     secao.dataset.raia = raia.id;
     secao.setAttribute('aria-label', estado ? `${raia.nome}, ${estado.caso}` : raia.nome);
@@ -436,8 +505,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     return secao;
   }
 
-  /** O botão de um estado: medir a raia de novo, ou a página do projeto (cadastrar a pasta). */
-  function botaoDoEstado({ t, acao }, raia) {
+  /** O botão de um estado: medir a raia de novo, a página do projeto (cadastrar a pasta) ou o login do Dev-flow na VPS. */
+  function botaoDoEstado({ t, acao, maquina }, raia) {
+    if (acao === 'login') return podeAgir() ? botaoDaMesa(raia, { t, acao, maquina }) : el('span');
     return botao(t, '', () => {
       if (acao === 'medir') pedirMedicao({ raia: raia.id });
       else location.hash = rotaDoProjeto(raia.projeto);
@@ -447,7 +517,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   /** A raia no celular: um cartão com a nota, as quatro caixas pequenas (cada uma abre a gaveta) e o estado embaixo. */
   function cartaoNo(raia) {
     const { estado } = mapaOuEstado(raia, estadoDaRaia(raia, dados.logins, maquinas(), agora()));
-    const cartao = raiaNoCelular(raia, caixasDaRaia(raia, maquinas(), agora()), estado);
+    const cartao = raiaNoCelular(raia, caixasDaRaia(raia, maquinas(), agora(), opcoes()), estado);
     const secao = el('section', 'mesa-cartao');
     secao.dataset.raia = raia.id;
     secao.setAttribute('aria-label', raia.nome);
@@ -567,15 +637,35 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     no.append(topo, sub);
     if (l.status) {
       const status = el('div', 'mesa-linha-status');
-      status.append(clawd(l.statusTipo), el('span', '', l.status));
+      if (l.statusTipo !== 'vaga') status.append(l.statusTipo === 'mesa' ? clawdDaMesa({ modo: 'revisao' }) : clawd(l.statusTipo));
+      status.append(el('span', '', l.status));
       no.append(status);
     }
+    if (l.botoes?.length) no.append(botoesNo(raia, l.botoes));
+    return no;
+  }
+
+  function botoesNo(raia, botoes) {
+    const no = el('div', 'mesa-botoes');
+    no.append(...botoes.map((b) => botaoDaMesa(raia, b)));
+    return no;
+  }
+
+  /** O cartão do fim do passo (o do quadro Estados): título, onde, o começo do resumo e Abrir a sessão. */
+  function fimNo(raia, f) {
+    const no = el('div', 'mesa-fim');
+    no.dataset.situacao = f.situacao;
+    const topo = el('div', 'mesa-fim-topo');
+    topo.append(clawdSvg(f.situacao === 'erro' ? SITUACOES.erro : SITUACOES.terminou), el('strong', '', f.titulo));
+    no.append(topo, el('span', 'mesa-nota', f.onde));
+    if (f.resumo) no.append(el('p', 'mesa-fim-resumo', f.resumo));
+    if (f.botoes.length) no.append(botoesNo(raia, f.botoes));
     return no;
   }
 
   function pintarGaveta() {
     const raia = alvo.caixa ? raias().find((r) => r.id === alvo.raia) : null;
-    const g = raia ? gaveta(raia, alvo.caixa, maquinas(), agora()) : null;
+    const g = raia ? gaveta(raia, alvo.caixa, maquinas(), agora(), opcoes()) : null;
     const abrindo = gavetaNo.hidden && Boolean(g);
     gavetaNo.hidden = !g;
     veu.hidden = !g;
@@ -591,13 +681,37 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (g.emEspera) cabecaDaGaveta.append(el('span', 'mesa-nota', g.emEspera));
     cabecaDaGaveta.append(el('span', 'mesa-espaco'), fechar);
     const partes = [cabecaDaGaveta, el('p', 'mesa-gaveta-frase', g.frase)];
+    // Celular (Cel-Mesa-Caixa): o ▶ da caixa vai no pé da folha, com a nota de como ele abre, e sai do topo.
+    const doPe = celular.matches ? caixasDaRaia(raia, maquinas(), agora(), opcoes()).find((c) => c.id === caixa.id)?.botao : null;
+    if (g.cabeca && !doPe) {
+      const acao = el('div', 'mesa-gaveta-acao');
+      acao.append(botaoDaMesa(raia, g.cabeca.botao));
+      if (g.cabeca.nota) acao.append(el('span', 'mesa-nota', g.cabeca.nota));
+      partes.push(acao);
+    }
+    if (erroDaAcao) {
+      const erro = el('p', 'mesa-gaveta-erro', erroDaAcao);
+      erro.setAttribute('role', 'alert');
+      partes.push(erro);
+    }
+    partes.push(...g.fins.map((f) => fimNo(raia, f)));
     if (g.train) {
       const train = el('div', 'mesa-train');
       const texto = el('div', 'mesa-train-texto');
       texto.append(el('strong', '', g.train.titulo), el('span', '', g.train.sub));
       train.append(clawd('fora'), texto);
+      if (g.train.botoes.length) train.append(botoesNo(raia, g.train.botoes));
       partes.push(train);
     }
+    partes.push(...g.mesa.map((m) => {
+      const no = el('div', 'mesa-train');
+      no.dataset.status = m.statusTipo;
+      const texto = el('div', 'mesa-train-texto');
+      texto.append(el('strong', '', m.titulo), el('span', '', m.status));
+      no.append(m.statusTipo === 'mesa' ? clawdDaMesa({ modo: 'publicacao' }) : el('span', 'mesa-vaga', '⧗'), texto);
+      if (m.botoes.length) no.append(botoesNo(raia, m.botoes));
+      return no;
+    }));
     const lista = el('div', 'mesa-gaveta-lista');
     lista.append(...g.linhas.map((l) => linhaDaGaveta(raia, l)));
     if (!g.linhas.length) lista.append(el('p', 'mesa-nota', caixa.vazia));
@@ -608,6 +722,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       sobras.append(titulo, ...g.sobras.map((s) => {
         const linha = el('div', 'mesa-sobra');
         linha.append(el('span', 'mesa-linha-pr', `#${s.pr}`), el('span', '', s.texto));
+        if (s.botoes.length) linha.append(botoesNo(raia, s.botoes));
         return linha;
       }));
       lista.append(sobras);
@@ -615,6 +730,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (g.espera.length) {
       const titulo = el('div', 'mesa-bloco-titulo mesa-espera-titulo');
       titulo.append(el('b', '', `‖ Em Espera · ${g.espera.length}`), el('span', 'mesa-nota', 'esperando uma dependência de Release'));
+      if (g.conferirTodas) titulo.append(botaoDaMesa(raia, g.conferirTodas));
       lista.append(titulo, ...g.espera.map((e) => {
         const linha = el('div', 'mesa-linha');
         linha.dataset.status = 'espera';
@@ -622,10 +738,18 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         topo.append(link(`#${e.pr}`, 'mesa-linha-pr', rotaDaMesa(raia.id, null, e.pr)), el('span', 'mesa-linha-titulo', e.titulo),
           el('span', 'mesa-linha-idade', e.idade ?? ''));
         linha.append(topo, el('span', 'mesa-linha-porque', e.porque));
+        if (e.status) linha.append(el('div', 'mesa-linha-status', e.status));
+        if (e.botoes.length) linha.append(botoesNo(raia, e.botoes));
         return linha;
       }));
     }
     partes.push(lista);
+    if (doPe) {
+      const pe = el('div', 'mesa-gaveta-pe');
+      pe.append(botaoDaMesa(raia, { ...doPe, t: `▶ ${doPe.t}`, classe: 'cheio' }),
+        el('span', 'mesa-nota', 'abre uma Demanda por Change, na máquina que a Escolha sugerir'));
+      partes.push(pe);
+    }
     gavetaNo.replaceChildren(...partes);
     if (abrindo) fechar.focus();
   }
@@ -663,6 +787,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   return {
     /** A raia de GET /api/mesa com este id, ou null: a ficha lê dela a linha da Change e a Espera. */
     raia: (id) => raias().find((r) => r.id === id) ?? null,
+    /** Os botões da Ficha: o mesmo agir da gaveta, e as máquinas e o podeAgir da última leitura. */
+    agir: (id, b) => agir(raias().find((r) => r.id === id) ?? { id }, b),
+    daMesa: () => ({ maquinas: maquinas(), podeAgir: podeAgir() }),
     /** Cada render: a primeira vez (e a cada volta à visão) lê a Mesa e pede as medições velhas; depois, só quando o carimbo muda. */
     desenhar() {
       if (!aberta) {
@@ -674,6 +801,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     /** O endereço mudou (ou a visão abriu): `alvo` é o de mesaDoEndereco, null para a Mesa inteira. */
     abrir(novo) {
       alvo = novo ?? { raia: null, caixa: null, pr: null };
+      erroDaAcao = '';
       if (!dados) return;
       pintarGaveta();
       mostrarAlvo();

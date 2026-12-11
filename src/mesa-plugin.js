@@ -13,15 +13,31 @@ export const SCRIPT_DOS_PLUGINS = 'head -c 1000000 "$HOME/.claude/plugins/instal
 /** Na VPS o node vem do nvm, que o ssh sem login não carrega. Sem nvm, fica o node do PATH. */
 const NVM = '. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; ';
 
+const SESSAO = 'bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/session.sh"';
+const RASCUNHO = 'bash "$CLAUDE_PLUGIN_ROOT/skills/pr-review/scripts/rascunho.sh"';
+const DEVFLOW = 'bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh"';
 const CHAMADAS = Object.freeze({
   fila: () => 'node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs" --summary',
-  passos: () => 'bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" step-session list --json',
-  rascunhos: () => 'bash "$CLAUDE_PLUGIN_ROOT/skills/pr-review/scripts/rascunho.sh" list --json',
-  ficha: (pr) => `FLOW_SEM_FETCH=1 bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
+  passos: () => `${DEVFLOW} step-session list --json`,
+  rascunhos: () => `${RASCUNHO} list --json`,
+  ficha: ({ pr }) => `FLOW_SEM_FETCH=1 bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
+  // O registro local das Sessões de passo (o fim do passo, spec 3.10) e os descartes que rodam sem sessão (PR 9).
+  registros: () => `${SESSAO} list --json`,
+  descartar_rascunho: ({ pr }) => `${RASCUNHO} discard ${pr}`,
+  descartar_registro: ({ chave }) => `${SESSAO} discard ${chave}`,
+  descartar_passo: ({ id }) => `${DEVFLOW} step-session discard ${id}`,
   // O whoami responde mesmo com o login vencido: a saída diz o código, e o hostname traduz o `machine` do Dev-flow.
   login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
 });
-export const TEMPOS = Object.freeze({ fila: 300_000, passos: 30_000, rascunhos: 30_000, ficha: 60_000, login: 30_000 });
+export const TEMPOS = Object.freeze({
+  fila: 300_000, passos: 30_000, rascunhos: 30_000, ficha: 60_000, login: 30_000,
+  registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000,
+});
+/** A chave do registro local de uma Sessão de passo (session.sh): `review-<PR>` ou `esteira-hml|prod`. */
+export const CHAVE_DO_REGISTRO = /^(review-[1-9]\d{0,6}|esteira-(hml|prod))$/;
+const ID_DO_PASSO = /^[\w-]{1,80}$/;
+const PR = /^\d{1,7}$/;
+const PEDEM_PR = new Set(['ficha', 'descartar_rascunho']);
 
 /** Os campos de uma linha da Fila que a Mesa lê (spec 2). O resto da linha fica de fora da leitura guardada. */
 const CAMPOS = Object.freeze([
@@ -104,13 +120,17 @@ export function escolherPlugin(candidatos, nomes) {
 
 /**
  * O script de uma chamada da Mesa: cd no clone, as variáveis do plugin e, na VPS, o nvm antes. O clone e o plugin
- * vêm do cadastro e da medição, nunca de quem pede; mesmo assim só entram válidos e entre aspas.
- * @param {'fila' | 'passos' | 'rascunhos' | 'ficha' | 'login'} chamada
- * @param {{ clone?: string, plugin: string, vps?: boolean, pr?: number | string }} onde o login não precisa de clone
+ * vêm do cadastro e da medição, nunca de quem pede; mesmo assim só entram válidos e entre aspas. O número do PR, a
+ * chave do registro e o id do passo entram no comando sem aspas: só passam depois de conferidos aqui.
+ * @param {string} chamada uma de CHAMADAS
+ * @param {{ clone?: string, plugin: string, vps?: boolean, pr?: number | string, chave?: string, id?: string }} onde o
+ *   login não precisa de clone
  */
-export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr }) {
+export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr, chave, id }) {
   if (!Object.hasOwn(CHAMADAS, chamada)) throw new Error(`chamada desconhecida: ${chamada}`);
-  if (chamada === 'ficha' && !/^\d{1,7}$/.test(String(pr))) throw new Error('número do PR inválido');
+  if (PEDEM_PR.has(chamada) && !PR.test(String(pr))) throw new Error('número do PR inválido');
+  if (chamada === 'descartar_registro' && !CHAVE_DO_REGISTRO.test(String(chave ?? ''))) throw new Error('chave inválida');
+  if (chamada === 'descartar_passo' && !ID_DO_PASSO.test(String(id ?? ''))) throw new Error('id inválido');
   const caminhos = chamada === 'login' ? [plugin] : [clone, plugin];
   if (!caminhos.every(caminhoValido)) throw new Error('caminho inválido para o plugin');
   const onde = chamada === 'login'
@@ -118,7 +138,7 @@ export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr }) {
     : `cd ${aspas(clone)} && export CLAUDE_PROJECT_DIR=${aspas(clone)} CLAUDE_PLUGIN_ROOT=${aspas(plugin)}`;
   if (chamada === 'login') return `${vps ? NVM : ''}${onde} && ${CHAMADAS.login()}`;
   // A saída passa por um arquivo: os scripts do jp saem por process.exit, que num pipe corta o que passa de 64 KB.
-  return `${vps ? NVM : ''}${onde} || exit $?; f=$(mktemp) || exit 1; ${CHAMADAS[chamada](pr)} >"$f"; s=$?; cat "$f"; rm -f "$f"; exit $s`;
+  return `${vps ? NVM : ''}${onde} || exit $?; f=$(mktemp) || exit 1; ${CHAMADAS[chamada]({ pr, chave, id })} >"$f"; s=$?; cat "$f"; rm -f "$f"; exit $s`;
 }
 
 /** `https://github.com/<dono>/<nome>` → `<dono>/<nome>`; outro endereço dá null. */
@@ -175,7 +195,17 @@ export function passosDaSaida(texto, github) {
     login: s.login ?? null,
     host: s.machine ?? null,
     desde: s.since ?? null,
+    sinal: s.heartbeat_at ?? null,
     rascunhoPronto: s.draft_ready === true,
+  }));
+}
+
+/** `session.sh list --json` → os registros locais da máquina: { chave, tipo, alvo, em, devflowId, rascunhoPronto }. */
+export function registrosDaSaida(texto) {
+  const dados = json(texto);
+  if (!Array.isArray(dados)) throw formato('o registro local não veio como lista');
+  return dados.filter((r) => objeto(r) && CHAVE_DO_REGISTRO.test(String(r.chave))).map((r) => ({
+    chave: r.chave, tipo: r.tipo ?? null, alvo: r.alvo ?? null, em: r.at ?? null, devflowId: r.devflow_id ?? null, rascunhoPronto: r.rascunho_pronto === true,
   }));
 }
 

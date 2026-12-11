@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida, passosDaSaida,
-  rascunhosDaSaida, repoDaUrl, scriptDaMesa, scriptDosNomes, versaoServe,
+  rascunhosDaSaida, registrosDaSaida, repoDaUrl, scriptDaMesa, scriptDosNomes, versaoServe,
 } from '../src/mesa-plugin.js';
 import { aspas } from '../src/remoto.js';
 
@@ -127,8 +127,8 @@ test('as listas das Sessões de passo e dos rascunhos', () => {
     ],
   });
   assert.deepEqual(passosDaSaida(passos, 'onebeatco/jaguar-beta'), [
-    { id: 'a', passo: 'review', pr: 1175, ambiente: null, login: 'batista', host: 'vps-dev', desde: '2026-12-10T18:00:00Z', rascunhoPronto: false },
-    { id: 'b', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', host: 'MacBook-Pro.local', desde: '2026-12-10T17:00:00Z', rascunhoPronto: false },
+    { id: 'a', passo: 'review', pr: 1175, ambiente: null, login: 'batista', host: 'vps-dev', desde: '2026-12-10T18:00:00Z', sinal: 'x', rascunhoPronto: false },
+    { id: 'b', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', host: 'MacBook-Pro.local', desde: '2026-12-10T17:00:00Z', sinal: null, rascunhoPronto: false },
   ]);
   assert.deepEqual(passosDaSaida(passos, null), [], 'sem o repositório (antes da primeira Fila), nenhuma');
   assert.throws(() => passosDaSaida('nada', 'x'), (e) => e.tipo === 'formato');
@@ -180,4 +180,36 @@ test('scriptDaMesa: a resposta passa de 64 KB inteira, mesmo com o plugin saindo
   const run = createRunner({ controlDir: join(pasta, 'ssh') });
   const saida = await run({ id: 'mac', tipo: 'mac' }, scriptDaMesa('fila', { clone: join(pasta, 'clone'), plugin: join(pasta, 'jp') }), { timeout: 30_000 });
   assert.equal(JSON.parse(saida).pad.length, 200000);
+});
+
+test('scriptDaMesa: o registro local e os três descartes, com o número, a chave e o id validados', () => {
+  const onde = { clone: '/c', plugin: '/p' };
+  assert.match(scriptDaMesa('registros', { ...onde, vps: true }), /^\. "\$HOME\/\.nvm\/nvm\.sh".*bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/session\.sh" list --json >"\$f"; /);
+  assert.match(scriptDaMesa('descartar_rascunho', { ...onde, pr: 1163 }), /bash "\$CLAUDE_PLUGIN_ROOT\/skills\/pr-review\/scripts\/rascunho\.sh" discard 1163 >"\$f"; /);
+  assert.match(scriptDaMesa('descartar_registro', { ...onde, chave: 'esteira-hml' }), /session\.sh" discard esteira-hml >"\$f"; /);
+  assert.match(scriptDaMesa('descartar_registro', { ...onde, chave: 'review-1175' }), /session\.sh" discard review-1175 >/);
+  assert.match(scriptDaMesa('descartar_passo', { ...onde, id: 'abc-123_x' }), /devflow\.sh" step-session discard abc-123_x >"\$f"; /);
+  assert.throws(() => scriptDaMesa('descartar_rascunho', { ...onde, pr: '1; rm' }), /número do PR/);
+  for (const chave of ['review-0', 'esteira-x', 'review-1;x', '', undefined]) {
+    assert.throws(() => scriptDaMesa('descartar_registro', { ...onde, chave }), /chave inválida/, String(chave));
+  }
+  for (const id of ['a b', 'a;b', '$x', 'x'.repeat(81), undefined]) {
+    assert.throws(() => scriptDaMesa('descartar_passo', { ...onde, id }), /id inválido/, String(id));
+  }
+  assert.equal(TEMPOS.registros, 30_000);
+});
+
+test('registrosDaSaida: as chaves do session.sh list --json; o resto fica de fora', () => {
+  const saida = JSON.stringify([
+    { chave: 'review-1175', tipo: 'review', alvo: 1175, titulo: 'Review #1175', at: '2026-12-10T18:00:00Z', devflow_id: 'x', rascunho_pronto: false },
+    { chave: 'esteira-hml', tipo: 'train', alvo: 'hml', at: '2026-12-10T17:00:00Z', devflow_id: null, rascunho_pronto: null },
+    { chave: 'outra-coisa', tipo: 'x' },
+    null,
+  ]);
+  assert.deepEqual(registrosDaSaida(saida), [
+    { chave: 'review-1175', tipo: 'review', alvo: 1175, em: '2026-12-10T18:00:00Z', devflowId: 'x', rascunhoPronto: false },
+    { chave: 'esteira-hml', tipo: 'train', alvo: 'hml', em: '2026-12-10T17:00:00Z', devflowId: null, rascunhoPronto: false },
+  ]);
+  assert.throws(() => registrosDaSaida('{}'), (e) => e.tipo === 'formato');
+  assert.throws(() => registrosDaSaida('nada'), (e) => e.tipo === 'formato');
 });

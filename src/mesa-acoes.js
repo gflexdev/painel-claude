@@ -1,0 +1,418 @@
+// src/mesa-acoes.js
+// As ações da Mesa (spec do PR 8, 3.8 a 3.10): o ▶ de uma caixa ou gaveta vira uma Demanda do motor no clone da raia,
+// com o comando do jp. Cada pedido é uma linha da `mesa_acao`: espera por vaga, roda, termina pelo registro local
+// das Sessões de passo (a chave apareceu e sumiu) ou é cancelada na espera. Os scripts sem sessão (os descartes)
+// rodam pela medição. A parte pura fica exportada para os testes.
+import { randomUUID } from 'node:crypto';
+import { MODOS } from './modos.js';
+import { AVISO, avisoOf } from './vigia.js';
+import { raiaPeloId } from './mesa-raias.js';
+import { chave as chaveDoNome } from './projetos.js';
+
+export const ACOES = Object.freeze(['review', 'publicar_review', 'release', 'train', 'pipeline', 'conferir', 'conferir_todas', 'login']);
+export const SCRIPTS = Object.freeze(['descartar_rascunho', 'descartar_registro']);
+const GRUPO = Object.freeze({ revisar: 'revisar', staging: 'publicarHml', validacao: 'validacao', production: 'publicarProd' });
+const AMBIENTE = Object.freeze({ staging: 'hml', production: 'prod' });
+const NOME_DO_AMBIENTE = Object.freeze({ staging: 'Staging', production: 'Production' });
+const MODO = Object.freeze({
+  review: 'revisao', publicar_review: 'revisao', release: 'publicacao', train: 'publicacao', pipeline: 'publicacao',
+  conferir: 'publicacao', conferir_todas: 'publicacao', login: 'livre',
+});
+const UM_PR = new Set(['publicar_review', 'release', 'pipeline', 'conferir']);
+const DIA = 24 * 60 * 60_000;
+const MINUTO = 60_000;
+const MAX_RESUMO = 2000;
+const VENCIDO = 'o login do Dev-flow venceu';
+const FORA = 'o Dev-flow não respondeu; os ▶ voltam quando ele responder';
+
+const falha = (status, texto) => Object.assign(new Error(texto), { status });
+const emEspera = (l) => Boolean(l.espera?.em_espera);
+/** O número da Change, o que a Mesa mostra: o `prod`, ou o que houver. */
+export const numeroDaChange = (l) => l.prod ?? l.hml ?? l.review;
+const nomeDa = (maquinas, id) => maquinas.find((m) => m.id === id)?.nome ?? id;
+const noNa = (maquinas, id) => `${id === 'mac' ? 'no' : 'na'} ${nomeDa(maquinas, id)}`;
+
+/** A chave do registro local que a ação cria (só review, release e train), ou null. */
+export function chaveDaAcao({ acao, pr, caixa }) {
+  if (acao === 'review') return `review-${pr}`;
+  if (acao === 'release' || acao === 'train') return `esteira-${AMBIENTE[caixa]}`;
+  return null;
+}
+
+/** O que cada ação pede (spec 3.8): { modo, pedido, titulo }. `n` conta as Changes; `prompt` vem do flow-actions do jp. */
+export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) {
+  const amb = caixa === 'production' ? 'production' : 'staging';
+  const pedido = {
+    review: `/jp:pr-review ${pr} --session`,
+    publicar_review: `/jp:pr-review ${pr} --publish`,
+    release: `/jp:flow train ${amb} --only ${pr} --session`,
+    train: `/jp:flow train ${amb} --session`,
+    pipeline: `/jp:flow pipeline --pr ${pr}`,
+    conferir: prompt,
+    conferir_todas: prompt,
+    login: '/jp:devflow login',
+  }[acao];
+  const titulo = {
+    review: `Review #${pr} · ${raia}`,
+    publicar_review: `Publicar review #${pr} · ${raia}`,
+    release: `Publicar #${pr} em ${AMBIENTE[caixa] === 'prod' ? 'PROD' : 'HML'} · ${raia}`,
+    train: `Train ${NOME_DO_AMBIENTE[amb]} · ${raia} (${n})`,
+    pipeline: `Pipeline #${pr} · ${raia}`,
+    conferir: `Conferir a Espera #${pr} · ${raia}`,
+    conferir_todas: `Conferir a Espera (${n}) · ${raia}`,
+    login: `Login do Dev-flow · ${maquinaNome}`,
+  }[acao];
+  return { modo: MODO[acao], pedido, titulo };
+}
+
+/** A caixa que a ação usa: a fixa (Revisar) ou a do corpo, conferida. Lança 400. */
+function caixaDoPedido(acao, caixa) {
+  if (acao === 'review' || acao === 'publicar_review') return 'revisar';
+  if (acao === 'login') return null;
+  const aceitas = acao.startsWith('conferir') ? Object.keys(GRUPO) : ['staging', 'production'];
+  if (!aceitas.includes(caixa)) throw falha(400, 'caixa inválida para a ação');
+  return caixa;
+}
+
+/**
+ * As ações de um pedido da rota, cada uma { acao, caixa, pr, change }: o `review` com vários PRs vira várias, na ordem
+ * da caixa. Cada Change tem de estar na caixa da última leitura (Desvio 4). Lança 400 (pedido torto) ou 409.
+ */
+export function acoesDoPedido(raia, corpo, leitura) {
+  const { acao } = corpo;
+  if (!ACOES.includes(acao)) throw falha(400, 'ação desconhecida');
+  const caixa = caixaDoPedido(acao, corpo.caixa);
+  if (acao === 'login') {
+    if (!raia.clones[corpo.maquina]) throw falha(409, 'a raia não tem o clone nesta máquina');
+    return [{ acao, caixa, pr: null, change: null }];
+  }
+  if (!leitura) throw falha(409, 'a raia ainda não foi medida');
+  const linhas = leitura.grupos?.[GRUPO[caixa]] ?? [];
+  const prs = corpo.prs ?? [];
+  if (acao === 'train' || acao === 'conferir_todas') {
+    const n = linhas.filter((l) => (acao === 'train' ? !emEspera(l) : emEspera(l))).length;
+    if (!n) throw falha(409, acao === 'train' ? 'nada para subir nesta caixa' : 'nada em Espera nesta caixa');
+    return [{ acao, caixa, pr: null, change: null }];
+  }
+  if (!prs.length || (UM_PR.has(acao) && prs.length !== 1)) throw falha(400, UM_PR.has(acao) ? 'a ação pede um PR' : 'a ação pede os PRs');
+  const achadas = linhas.filter((l) => prs.includes(numeroDaChange(l)));
+  if (achadas.length !== new Set(prs).size) throw falha(409, 'a Change saiu da caixa; meça de novo');
+  return achadas.map((l) => {
+    const change = numeroDaChange(l);
+    if (acao === 'conferir' && !emEspera(l)) throw falha(409, 'a Change não está em Espera');
+    let pr = change;
+    if (acao === 'review' || acao === 'publicar_review') pr = l.review ?? l.hml ?? l.prod;
+    else if (acao === 'release') pr = caixa === 'staging' ? l.hml : l.prod;
+    if (pr == null) throw falha(409, `a Change #${change} não tem o PR de ${AMBIENTE[caixa] === 'prod' ? 'PROD' : 'HML'}`);
+    return { acao, caixa, pr, change };
+  });
+}
+
+/** O bloqueio de uma ação (spec 3.8 e Desvio 13): o texto da recusa, ou null. `ativas` são as linhas da Mesa. */
+export function bloqueio(acao, { passos, ativas, maquinas }) {
+  const outras = ativas.filter((a) => a.id !== acao.id);
+  if (acao.chave && outras.some((a) => a.chave === acao.chave)) return 'já pedida pela Mesa';
+  if (acao.acao === 'review') {
+    const vivo = passos.find((p) => p.passo === 'review' && p.pr === acao.pr);
+    if (vivo) return `em review por @${vivo.login} ${noNa(maquinas, vivo.maquina)}`;
+  }
+  if (acao.acao === 'release' || acao.acao === 'train') {
+    const train = passos.find((p) => p.passo === 'train');
+    if (train) return `Train de ${NOME_DO_AMBIENTE[train.ambiente] ?? train.ambiente} viva ${noNa(maquinas, train.maquina)}`;
+    const daMesa = outras.find((a) => a.chave?.startsWith('esteira-'));
+    if (daMesa) return `Train de ${daMesa.chave === 'esteira-prod' ? 'Production' : 'Staging'} pedida pela Mesa`;
+  }
+  return null;
+}
+
+/** O fim do passo pelo registro (Desvio 1): 'fim' (vista e sumiu), 'vivo' (está lá) ou 'antes' (ainda não apareceu). */
+export function fimPeloRegistro(acao, chaves) {
+  if (chaves.includes(acao.chave)) return 'vivo';
+  return acao.vista ? 'fim' : 'antes';
+}
+
+/**
+ * @param {object} deps banco, medicao (src/mesa-medicao.js), raias(), maquinas() ([{ id, nome }]), abrirDemanda
+ *   (src/actions.js), escolher(raia, { recusas }) → id da máquina ou null, motor ({ concluir, conversa }), store
+ *   ({ get }), avisar(aviso), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
+ *   agora(), log(linha), onError(contexto, erro)
+ */
+export function createMesaAcoes(deps) {
+  const {
+    banco, medicao, raias, maquinas, abrirDemanda, escolher, motor, store, avisar, prompts, modelo = null,
+    agora = Date.now, log = () => {}, onError = () => {},
+  } = deps;
+  let fila = Promise.resolve();
+  const decidindo = new Set();
+  const lidaEm = new Map();
+  /** Uma vez de cada: a espera, o pedido e o tique não abrem sessões juntos. */
+  const emFila = (fn) => {
+    const vez = fila.then(fn);
+    fila = vez.catch(() => {});
+    return vez;
+  };
+
+  const raiaDa = (a) => raias().find((r) => chaveDoNome(r.projeto) === chaveDoNome(a.projeto) && chaveDoNome(r.repositorio) === chaveDoNome(a.repositorio)) ?? null;
+  const sessaoDa = (a) => (a.demandaId ? banco.sessoesDaDemanda(a.demandaId).at(-1) ?? null : null);
+  const recusas = () => Object.fromEntries(Object.entries(medicao.logins()).filter(([, l]) => l.estado === 'vencido').map(([id]) => [id, VENCIDO]));
+
+  /** As Sessões de passo agora; o Dev-flow fora vira 409 (Desvio 14). */
+  async function passosAgora(raia) {
+    try {
+      return await medicao.passosAgora(raia.id);
+    } catch (error) {
+      throw falha(409, error.tipo === 'fora' ? FORA : `as Sessões de passo não vieram: ${error.message}`);
+    }
+  }
+
+  /** O pedido da sessão com a leitura de agora (train e conferir contam as Changes na hora de abrir). */
+  async function montar(a, raia, m) {
+    const linhas = medicao.estado(raia.id).leitura?.grupos?.[GRUPO[a.caixa]] ?? [];
+    let n = null;
+    let prompt = null;
+    if (a.acao === 'train') n = linhas.filter((l) => !emEspera(l)).length;
+    if (a.acao === 'conferir' || a.acao === 'conferir_todas') {
+      const { checkPrompt, batchCheckPrompt } = await prompts();
+      const espera = linhas.filter(emEspera);
+      n = espera.length;
+      prompt = a.acao === 'conferir' ? checkPrompt(espera.find((l) => numeroDaChange(l) === a.change)) : batchCheckPrompt(espera);
+      if (!prompt) throw falha(409, 'nada em Espera para conferir');
+    }
+    return pedidoDaAcao(a.acao, { pr: a.pr, caixa: a.caixa, n, raia: raia.nome, prompt, maquinaNome: nomeDa(maquinas(), m) });
+  }
+
+  /** Abre a Demanda de uma linha esperando; false se não há máquina (fica esperando). Falha cancela a linha. */
+  async function abrir(a, raia) {
+    const m = a.maquina ?? escolher(raia, { recusas: recusas() });
+    if (!m) return false;
+    try {
+      const { modo, pedido, titulo } = await montar(a, raia, m);
+      const { demandaId, sessionId } = await abrirDemanda({
+        titulo, pasta: raia.clones[m], projeto: raia.projeto, maquina: m, modelo: modo === 'livre' ? modelo ?? 'sonnet' : modelo ?? MODOS[modo].modelo,
+        modo, pedido, vigiar: true,
+      });
+      banco.mudarAcao(a.id, { estado: 'rodando', maquina: m, demandaId });
+      log(`mesa: ${a.acao} aberta (${titulo}, sessão ${sessionId.slice(0, 8)}, ${m})`);
+    } catch (error) {
+      banco.mudarAcao(a.id, { estado: 'cancelada', terminadaEm: agora(), resumo: error.message });
+      onError(`a ação ${a.acao} da Mesa não abriu`, error);
+    }
+    return true;
+  }
+
+  /**
+   * A espera por vaga (spec 3.9): a mais antiga primeiro, os bloqueios de novo; na primeira sem máquina, a Escolha para
+   * e só as de máquina dada por você (vão mesmo no limite) seguem.
+   */
+  async function esperaAgora(passosDe = new Map()) {
+    let semVaga = false;
+    for (const a of banco.acoesAtivas().filter((x) => x.estado === 'esperando')) {
+      if (semVaga && !a.maquina) continue;
+      const raia = raiaDa(a);
+      if (!raia) {
+        banco.mudarAcao(a.id, { estado: 'cancelada', terminadaEm: agora(), resumo: 'a raia saiu da Mesa' });
+        continue;
+      }
+      if (a.acao !== 'login') {
+        if (!passosDe.has(raia.id)) {
+          try {
+            passosDe.set(raia.id, await passosAgora(raia));
+          } catch {
+            return; // o Dev-flow fora: tenta no próximo minuto
+          }
+        }
+        const motivo = bloqueio(a, { passos: passosDe.get(raia.id), ativas: banco.acoesAtivas(), maquinas: maquinas() });
+        if (motivo) {
+          banco.mudarAcao(a.id, { estado: 'cancelada', terminadaEm: agora(), resumo: motivo });
+          continue;
+        }
+      }
+      if (!await abrir(a, raia)) semVaga = true;
+    }
+  }
+
+  /** A máquina do rascunho do PR, pela lista guardada de cada máquina; lança 409 sem ela. */
+  function maquinaDoRascunho(raia, pr) {
+    const r = medicao.estado(raia.id).rascunhos.find((x) => x.pr === pr);
+    if (!r) throw falha(409, 'o rascunho não está em nenhuma máquina; meça de novo');
+    return r.maquina;
+  }
+
+  /** O último texto do Claude na sessão, até 2000 caracteres. */
+  async function ultimoTexto(sessionId) {
+    try {
+      return (await motor.conversa(sessionId)).filter((i) => i.tipo === 'claude').at(-1)?.texto?.slice(0, MAX_RESUMO) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function terminar(a, sessionId, resumo = undefined) {
+    const texto = resumo === undefined ? await ultimoTexto(sessionId) : resumo;
+    banco.mudarAcao(a.id, { estado: 'terminada', terminadaEm: agora(), resumo: texto });
+    if (a.demandaId) motor.concluir(a.demandaId);
+    const raia = raiaDa(a);
+    if (raia) medicao.pedir(raia.id, 'tudo');
+    log(`mesa: ${a.acao} terminada (${a.chave ?? 'sem chave'})`);
+  }
+
+  /** Lê o registro da máquina da ação e decide (spec 3.10). `avisa` dá o Aviso do fim do turno. */
+  async function decidir(a, sessao, { avisa }) {
+    if (decidindo.has(a.id)) return;
+    decidindo.add(a.id);
+    try {
+      const raia = raiaDa(a);
+      if (!raia) return;
+      let chaves;
+      try {
+        chaves = (await medicao.registrosAgora(raia.id, a.maquina)).map((r) => r.chave);
+      } catch (error) {
+        onError(`o registro local da ${a.maquina} não veio (a ação ${a.acao} segue)`, error);
+        return; // ssh fora: não decide
+      }
+      lidaEm.set(a.id, agora());
+      const atual = banco.acao(a.id);
+      if (atual.estado !== 'rodando') return;
+      const fim = fimPeloRegistro(atual, chaves);
+      if (fim === 'vivo' && !atual.vista) banco.mudarAcao(a.id, { vista: true });
+      if (fim === 'fim') {
+        await terminar(atual, sessao?.id);
+        if (avisa && sessao) avisar(avisoOf(AVISO.DONE, sessao));
+      } else if (avisa && sessao) avisar(avisoOf(AVISO.WAITING, sessao));
+    } finally {
+      decidindo.delete(a.id);
+    }
+  }
+
+  const tentarEspera = () => emFila(() => esperaAgora());
+
+  return {
+    /** O ▶ (a rota): as linhas esperando, abertas uma por vez. Devolve { abertas, esperando, recusadas, falhas }. */
+    async pedir(corpo) {
+      const raia = raiaPeloId(raias(), corpo.raia);
+      if (!raia) throw falha(400, 'a raia não está na Mesa');
+      const novas = acoesDoPedido(raia, corpo, medicao.estado(raia.id).leitura);
+      const passos = corpo.acao === 'login' ? [] : await passosAgora(raia);
+      return emFila(async () => {
+        const recusadas = [];
+        const criadas = [];
+        for (const nova of novas) {
+          const linha = { ...nova, id: randomUUID(), chave: chaveDaAcao(nova) };
+          const motivo = corpo.acao === 'login' ? null : bloqueio(linha, { passos, ativas: banco.acoesAtivas(), maquinas: maquinas() });
+          if (motivo) {
+            if (novas.length === 1) throw falha(409, motivo);
+            recusadas.push({ pr: nova.change, motivo });
+            continue;
+          }
+          let maquina = corpo.maquina ?? null;
+          if (nova.acao === 'publicar_review') maquina = maquinaDoRascunho(raia, nova.pr);
+          if (maquina && !raia.clones[maquina]) throw falha(409, 'a raia não tem o clone nesta máquina');
+          banco.criarAcao({ ...linha, projeto: raia.projeto, repositorio: raia.repositorio, maquina, estado: 'esperando', pedidaEm: agora() });
+          criadas.push(linha.id);
+        }
+        await esperaAgora(new Map([[raia.id, passos]]));
+        const fim = criadas.map((id) => banco.acao(id));
+        const falhas = fim.filter((a) => a.estado === 'cancelada').map((a) => ({ pr: a.change, erro: a.resumo }));
+        if (novas.length === 1 && falhas.length) throw falha(502, falhas[0].erro);
+        return {
+          abertas: fim.filter((a) => a.estado === 'rodando').map((a) => a.id),
+          esperando: fim.filter((a) => a.estado === 'esperando').length,
+          recusadas,
+          falhas,
+        };
+      });
+    },
+    /** No fim de cada sessão do motor e a cada minuto. */
+    tentarEspera,
+    /** Do onSessionChange: o fim do turno de uma sessão da Mesa e a vaga que uma encerrada deixa. */
+    aoMudarSessao(antes, depois, evento) {
+      if (depois?.status === 'ended' && antes?.status !== 'ended') tentarEspera().catch((e) => onError('a espera por vaga da Mesa', e));
+      if (evento?.hook_event_name !== 'Stop' || !depois?.id) return;
+      const demandaId = banco.sessao(depois.id)?.demandaId;
+      const a = demandaId ? banco.acaoDaDemanda(demandaId) : null;
+      if (a?.estado !== 'rodando') return;
+      if (!a.chave) {
+        const raia = raiaDa(a);
+        if (raia) medicao.pedir(raia.id, 'tudo');
+        return;
+      }
+      decidir(a, depois, { avisa: true }).catch((e) => onError('o fim do passo da Mesa', e));
+    },
+    /** A cada minuto: a espera, o registro das que trabalham (cada minuto) e das paradas (cada 5), e as largadas. */
+    async tique() {
+      await tentarEspera();
+      for (const a of banco.acoesAtivas().filter((x) => x.estado === 'rodando')) {
+        const sessoes = a.demandaId ? banco.sessoesDaDemanda(a.demandaId) : [];
+        if (banco.demanda(a.demandaId)?.concluidaEm) {
+          banco.mudarAcao(a.id, { estado: 'terminada', terminadaEm: agora(), resumo: a.chave ? 'a Demanda foi concluída antes do fim do passo' : await ultimoTexto(sessoes.at(-1)?.id) });
+          continue;
+        }
+        if (sessoes.length && sessoes.every((s) => s.encerradaEm)) {
+          banco.mudarAcao(a.id, { estado: 'terminada', terminadaEm: agora(), resumo: 'a sessão foi encerrada antes do fim do passo' });
+          continue;
+        }
+        if (!a.chave) continue;
+        const sessao = sessoes.at(-1);
+        const trabalhando = store.get(sessao?.id)?.status === 'working';
+        const lida = lidaEm.get(a.id);
+        if (lida === undefined || agora() - lida >= (trabalhando ? MINUTO : 5 * MINUTO)) {
+          await decidir(a, store.get(sessao?.id) ?? null, { avisa: false });
+        }
+      }
+    },
+    /** Só a que espera vira cancelada. */
+    cancelar(id) {
+      const a = banco.acao(id);
+      if (!a) throw falha(404, 'a ação não existe');
+      if (a.estado !== 'esperando') throw falha(409, 'só a ação esperando vaga pode ser cancelada');
+      banco.mudarAcao(id, { estado: 'cancelada', terminadaEm: agora(), resumo: 'cancelada por você' });
+    },
+    /** Os scripts sem sessão (Desvio 9): o descarte do rascunho e do registro de uma Sessão de passo. */
+    async script({ raia: id, script, alvo }) {
+      const raia = raiaPeloId(raias(), id);
+      if (!raia) throw falha(400, 'a raia não está na Mesa');
+      const estado = medicao.estado(raia.id);
+      let saida;
+      try {
+        if (script === 'descartar_rascunho') {
+          saida = await medicao.rodar(raia.id, maquinaDoRascunho(raia, alvo), 'descartar_rascunho', { pr: alvo });
+        } else if (script === 'descartar_registro') {
+          const p = estado.passos.find((x) => x.id === alvo);
+          if (!p) throw falha(409, 'a Sessão de passo não está mais no Dev-flow; meça de novo');
+          const minha = maquinas().some((m) => m.id === p.maquina) && medicao.logins()[p.maquina]?.login === p.login;
+          const chave = p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`;
+          saida = minha
+            ? await medicao.rodar(raia.id, p.maquina, 'descartar_registro', { chave })
+            : await medicao.rodar(raia.id, 'mac', 'descartar_passo', { id: p.id });
+        } else throw falha(400, 'script desconhecido');
+      } catch (error) {
+        if (error.status) throw error;
+        throw falha(error.tipo === 'sem-clone' || error.tipo === 'sem-plugin' ? 409 : 502, error.message);
+      }
+      medicao.pedir(raia.id, 'passos');
+      log(`mesa: ${script} ${alvo} em ${raia.id}`);
+      return { saida: String(saida ?? '').trim().split('\n').at(-1) ?? '' };
+    },
+    /** Para o GET /api/mesa: as ativas e as das últimas 24 h, com a sessão, a situação e a posição na espera. */
+    daRaia(raia) {
+      const espera = banco.acoesAtivas().filter((a) => a.estado === 'esperando').map((a) => a.id);
+      return banco.acoesDaRaia(raia.projeto, raia.repositorio, agora() - DIA).map((a) => {
+        const sessao = sessaoDa(a);
+        return {
+          id: a.id, acao: a.acao, caixa: a.caixa, pr: a.pr, change: a.change, chave: a.chave, maquina: a.maquina, estado: a.estado,
+          modo: MODO[a.acao], pedidaEm: a.pedidaEm, terminadaEm: a.terminadaEm, resumo: a.resumo,
+          titulo: a.demandaId ? banco.demanda(a.demandaId)?.titulo ?? null : null,
+          demandaId: a.demandaId, sessionId: sessao?.id ?? null, situacao: sessao ? store.get(sessao.id)?.status ?? null : null,
+          posicao: a.estado === 'esperando' ? espera.indexOf(a.id) + 1 : null,
+        };
+      });
+    },
+    /** A sessão é de uma ação com chave? Nela o terminou é da Mesa (a vigia não avisa). */
+    fimPorFora(sessionId) {
+      const demandaId = banco.sessao(sessionId)?.demandaId;
+      return Boolean(demandaId && banco.acaoDaDemanda(demandaId)?.chave);
+    },
+    /** Para os testes: espera o que está na fila. */
+    ocioso: () => fila,
+  };
+}

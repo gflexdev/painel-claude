@@ -18,7 +18,7 @@ const FILA = JSON.stringify({ souRevisor: true, urlRepo: 'https://github.com/one
 const FICHA = JSON.stringify({ state: { state: '5', label: 'aprovada, esperando a Release de Staging', trilha: { passos: [] } }, obs: { events: [], prs: [] } });
 
 /** Servidor de verdade com as rotas da Mesa, banco em memória, medição de verdade e runner falso. */
-async function montar(t, { launch = true, respostas = {} } = {}) {
+async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, motorDisponivel = () => true } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'BETA', cliente: null, pastas: { mac: '/m/jaguar-beta', 'vps-dev': '/home/dev/projects/jaguar-beta' }, repositorios: [], apelidos: [] }, 1);
   banco.salvarProjeto(null, { nome: 'Hering', cliente: null, pastas: { mac: '/m/hering' }, repositorios: ['hering-beta', 'hering-front'], apelidos: [] }, 1);
@@ -55,6 +55,8 @@ async function montar(t, { launch = true, respostas = {} } = {}) {
     aoMudarChaves: () => { mudou += 1; },
     isOn: (chave) => chave === 'launch' && launch,
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
+    mesaAcoes,
+    motorDisponivel,
   });
   const server = createServer((req, res) => {
     routes.handle(req, res, new URL(req.url, 'http://x')).then((tratou) => { if (!tratou) sendJson(res, 404, { success: false, error: 'rota não existe' }); });
@@ -162,4 +164,61 @@ test('repositórios e chaves: as candidatas com o Mac e a topologia; o POST vali
   const sem = await montar(t, { launch: false });
   assert.equal((await sem.pedir('/api/mesa/repositorios')).status, 403);
   assert.equal((await sem.pedir('/api/mesa/chaves', { corpo: { projeto: 'BETA', repositorio: '' } })).status, 403);
+});
+
+/** As ações falsas: anotam o que chega; `erro` faz o pedir lançar. */
+function acoesFalsas({ erro = null } = {}) {
+  const pedidos = [];
+  return {
+    pedidos,
+    pedir: async (corpo) => { pedidos.push(['pedir', corpo]); if (erro) throw erro; return { abertas: ['a1'], esperando: 0, recusadas: [], falhas: [] }; },
+    script: async (corpo) => { pedidos.push(['script', corpo]); return { saida: 'ok' }; },
+    cancelar: (id) => { pedidos.push(['cancelar', id]); if (id === 'rodando') throw Object.assign(new Error('só a ação esperando vaga pode ser cancelada'), { status: 409 }); },
+    daRaia: (r) => [{ id: 'a1', acao: 'review', maquina: 'mac', estado: 'rodando', raia: r.id }],
+  };
+}
+
+test('POST /api/mesa/acao, /script e /cancelar: token, launch e corpo torto antes de chegar às ações', async (t) => {
+  const falsas = acoesFalsas();
+  const sem = await montar(t, { launch: false, mesaAcoes: falsas });
+  assert.equal((await sem.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'review', prs: [1] } })).status, 403);
+  assert.equal((await sem.pedir('/api/mesa/script', { token: null, corpo: {} })).status, 401);
+  const app = await montar(t, { mesaAcoes: falsas });
+  const tortos = [
+    { raia: 'nada', acao: 'review', prs: [1] },
+    { raia: 'BETA', acao: 'apagar' },
+    { raia: 'BETA', acao: 'release', caixa: 'lixo', prs: [1] },
+    { raia: 'BETA', acao: 'review', prs: ['1; rm -rf'] },
+    { raia: 'BETA', acao: 'review', prs: [12345678] },
+    { raia: 'BETA', acao: 'review', prs: 1 },
+    { raia: 'BETA', acao: 'review', prs: [1], maquina: 'vps-b' },
+    { raia: 'BETA', acao: 'login' },
+  ];
+  for (const corpo of tortos) assert.equal((await app.pedir('/api/mesa/acao', { corpo })).status, 400, JSON.stringify(corpo));
+  for (const corpo of [{ raia: 'BETA', script: 'rm', alvo: 1 }, { raia: 'BETA', script: 'descartar_rascunho', alvo: 'x' }, { raia: 'BETA', script: 'descartar_registro', alvo: '../x' }]) {
+    assert.equal((await app.pedir('/api/mesa/script', { corpo })).status, 400, JSON.stringify(corpo));
+  }
+  assert.equal((await app.pedir('/api/mesa/cancelar', { corpo: { id: 'a b' } })).status, 400);
+  assert.deepEqual(falsas.pedidos, [], 'nada torto chegou às ações');
+  assert.deepEqual(app.scripts, [], 'nem ao runner');
+  const bom = await app.pedir('/api/mesa/acao', { corpo: { raia: 'beta', acao: 'review', prs: [1016], extra: 'fora' } });
+  assert.deepEqual(bom.body, { success: true, data: { abertas: ['a1'], esperando: 0, recusadas: [], falhas: [] } });
+  assert.deepEqual(falsas.pedidos[0], ['pedir', { raia: 'BETA', acao: 'review', caixa: undefined, prs: [1016], maquina: undefined }]);
+  assert.equal((await app.pedir('/api/mesa/script', { corpo: { raia: 'BETA', script: 'descartar_registro', alvo: 'falso-train-beta' } })).status, 200);
+  assert.equal((await app.pedir('/api/mesa/cancelar', { corpo: { id: 'rodando' } })).status, 409);
+  const recusa = await montar(t, { mesaAcoes: acoesFalsas({ erro: Object.assign(new Error('Train de Staging viva na vps-dev'), { status: 409 }) }) });
+  assert.deepEqual((await recusa.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'train', caixa: 'staging' } })).body,
+    { success: false, error: 'Train de Staging viva na vps-dev' });
+  const semBanco = await montar(t);
+  assert.equal((await semBanco.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'train', caixa: 'staging' } })).status, 409);
+});
+
+test('GET /api/mesa: podeAgir (launch e o claude) e as ações de cada raia', async (t) => {
+  const app = await montar(t, { mesaAcoes: acoesFalsas() });
+  const { body } = await app.pedir('/api/mesa');
+  assert.equal(body.data.podeAgir, true);
+  assert.deepEqual(body.data.raias[0].acoes.map((a) => [a.id, a.raia]), [['a1', 'BETA']]);
+  assert.equal((await (await montar(t, { mesaAcoes: acoesFalsas(), motorDisponivel: () => false })).pedir('/api/mesa')).body.data.podeAgir, false);
+  assert.equal((await (await montar(t, { launch: false, mesaAcoes: acoesFalsas() })).pedir('/api/mesa')).body.data.podeAgir, false);
+  assert.deepEqual((await (await montar(t)).pedir('/api/mesa')).body.data.raias[0].acoes, []);
 });

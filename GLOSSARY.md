@@ -196,6 +196,11 @@ _Evitar_: status, situação, saúde
 **Sem leitura**:
 Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como normal.
 
+**Espera por vaga**:
+O pedido de uma ação da **Mesa** que não achou **Máquina** livre: fica na fila, na ordem em que foi pedido, e abre
+na primeira que liberar. Dá para cancelar enquanto espera.
+_Evitar_: fila de jobs, backlog
+
 **Escolha da máquina**:
 A sugestão de onde abrir uma demanda nova: entre as **Máquinas** que têm a pasta do projeto, alcançam a rede dele
 e não estão no limite de sessões nem com **Carga** crítica, a de menor **Ocupação**; no empate, o Mac. Dá para abrir

@@ -327,6 +327,40 @@
 .mesa-espera-titulo b { color: var(--cb-rodando); }
 .mesa-sobra { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--cb-tinta-dim); }
 
+/* ---------- as ações (PR 9): o ▶, os botões da gaveta, o fim do passo ---------- */
+/* A sessão da Mesa: o Clawd cheio, com a borda do modo (Revisão verde, Publicação laranja). */
+.mesa .astro.mesa-clawd[data-tipo='mesa'] { border: 2px solid var(--cb-mesa-revisao); }
+.mesa .astro.mesa-clawd[data-tipo='mesa'][data-modo='publicacao'] { border-color: var(--cb-mesa-publicacao); }
+.mesa-selo[data-tipo='vaga'] { background: rgba(233, 230, 255, .08); color: var(--cb-tinta-suave); }
+.mesa-bt.cheio { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); border-color: transparent; }
+.mesa-bt.cheio:hover { background: var(--cb-tinta-forte); }
+.mesa-bt.aceso { border-color: rgba(127, 178, 255, .55); color: var(--cb-link); }
+/* O ▶ toma o espaço vazio do pé da caixa, na largura dela (canvas: .bt de 34 px). */
+.mesa-caixa-pe:has(.mesa-caixa-bt) { flex-wrap: wrap; row-gap: 8px; }
+.mesa-caixa-pe .mesa-caixa-bt { flex: 1 1 100%; justify-content: center; min-width: 0; }
+.mesa-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mesa-sobra .mesa-botoes, .mesa-train .mesa-botoes, .mesa-espera-titulo .mesa-bt { margin-left: auto; }
+/* "no <outra máquina>" e "publicar assim mesmo" só aparecem com o ponteiro na linha (ou o foco nele). */
+@media (hover: hover) {
+  .mesa-linha .mesa-bt.so-hover { opacity: 0; transition: opacity .15s; }
+  .mesa-linha:is(:hover, :focus-within) .mesa-bt.so-hover { opacity: 1; }
+}
+.mesa-linha[data-status='mesa'] { border-color: rgba(195, 232, 141, .4); }
+.mesa-linha[data-status='vaga'] .mesa-linha-status { color: var(--cb-tinta-suave); }
+.mesa-vaga { flex: none; width: 34px; text-align: center; font-size: 20px; color: var(--cb-tinta-suave); }
+.mesa-gaveta-acao { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.mesa-gaveta-erro { margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(255, 107, 122, .1); color: var(--cb-esperando-texto); font-size: 13px; }
+.mesa-fim {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(127, 178, 255, .14), rgba(127, 178, 255, .03)); border: 1px solid rgba(127, 178, 255, .45);
+}
+.mesa-fim[data-situacao='erro'] { background: rgba(224, 112, 255, .08); border-color: rgba(224, 112, 255, .45); }
+.mesa-fim-topo { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mesa-fim-topo svg { flex: none; width: 30px; height: 30px; }
+.mesa-fim-topo strong { min-width: 0; font-size: 15px; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.mesa-fim-resumo { margin: 0; font-size: 13px; line-height: 1.45; color: var(--cb-tinta-suave); overflow-wrap: anywhere; white-space: pre-line; }
+.mesa-gaveta-pe { display: none; }
+
 /* ---------- pílula do menu ---------- */
 .menu-item-conta {
   min-width: 22px; height: 22px; margin-left: auto; padding: 0 6px; box-sizing: border-box; border-radius: 11px; display: grid; place-items: center;
@@ -399,4 +433,7 @@ body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
   .mesa-gaveta-cabeca h2 { font-size: 19px; }
   .mesa-gaveta-cabeca > svg:first-child { display: none; }
   .mesa-fechar { width: 44px; height: 44px; border-radius: 14px; }
+  .mesa-gaveta-pe { display: flex; flex-direction: column; gap: 8px; position: sticky; bottom: 0; padding-top: 8px; background: inherit; }
+  .mesa-gaveta-pe .mesa-bt { height: 48px; justify-content: center; font-size: 15px; }
+  .mesa-gaveta-pe .mesa-nota { text-align: center; }
 }

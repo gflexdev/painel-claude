@@ -194,9 +194,9 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
       return v;
     };
     createBanco({ arquivo });
-    assert.equal(versao(), 6);
+    assert.equal(versao(), 7);
     verifica(createBanco({ arquivo }));
-    assert.equal(versao(), 6);
+    assert.equal(versao(), 7);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

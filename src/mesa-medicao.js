@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import { join } from 'node:path';
 import {
   SCRIPT_DOS_PLUGINS, TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida,
-  passosDaSaida, rascunhosDaSaida, scriptDaMesa, scriptDosNomes, versaoServe,
+  passosDaSaida, rascunhosDaSaida, registrosDaSaida, scriptDaMesa, scriptDosNomes, versaoServe,
 } from './mesa-plugin.js';
 import { raiaPeloId } from './mesa-raias.js';
 import { suaVez } from '../public/mesa.js';
@@ -66,7 +66,7 @@ export function createMedicao(deps) {
   let corrente = Promise.resolve();
   let timer = null;
 
-  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, semClone: [], passos: {}, rascunhos: {}, filaEm: null, passosEm: null });
+  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, semClone: [], passos: [], rascunhos: {}, registros: {}, filaEm: null, passosEm: null });
   const estadoDe = (id) => {
     if (!estados.has(id)) estados.set(id, vazio());
     return estados.get(id);
@@ -155,27 +155,61 @@ export function createMedicao(deps) {
     if (visto && agora() - visto.em < INTERVALOS.fila) return;
     try {
       const saida = await run(m, scriptDaMesa('login', { plugin: plugin.installPath, vps: m.tipo !== 'mac' }), { timeout: TEMPOS.login });
-      const { estado, login, validoAte } = loginDaSaida(saida);
-      logins.set(m.id, { estado, login, validoAte, em: agora() });
+      const { host, estado, login, validoAte } = loginDaSaida(saida);
+      logins.set(m.id, { estado, login, validoAte, host, em: agora() });
     } catch (error) {
-      logins.set(m.id, { estado: 'falha', login: null, validoAte: null, em: agora() });
+      logins.set(m.id, { estado: 'falha', login: null, validoAte: null, host: visto?.host ?? null, em: agora() });
       onError(`o login do Dev-flow não foi conferido em ${m.nome}`, error);
     }
   }
 
-  async function lerPassos(raia, e, m, plugin) {
+  /** O `machine` do Dev-flow é o hostname: vira a máquina do painel pelo host que o login de cada uma leu; sem par, fica o host. */
+  const maquinaDoHost = (host) => [...logins].find(([, l]) => l.host && l.host === host)?.[0] ?? host;
+
+  /**
+   * As Sessões de passo do repositório, de todos, pelo Dev-flow: uma leitura só, no Mac (spec 3.3). Lança o erro do
+   * plugin (com `tipo`); quem mede guarda a última boa.
+   */
+  async function passosDoDevflow(raia, e, mac, plugin) {
+    const saida = await run(mac, scriptDaMesa('passos', { clone: raia.clones.mac, plugin: plugin.installPath }), { timeout: TEMPOS.passos });
+    e.passos = passosDaSaida(saida, e.leitura?.github ?? null).map((p) => ({ ...p, maquina: maquinaDoHost(p.host) }));
+    return e.passos;
+  }
+
+  /** O que é de cada máquina: os rascunhos e o registro local das Sessões de passo. */
+  async function lerDaMaquina(raia, e, m, plugin) {
     const onde = { clone: raia.clones[m.id], plugin: plugin.installPath, vps: m.tipo !== 'mac' };
-    try {
-      const saida = await run(m, scriptDaMesa('passos', onde), { timeout: TEMPOS.passos });
-      e.passos[m.id] = passosDaSaida(saida, e.leitura?.github ?? null).map((p) => ({ ...p, maquina: m.id }));
-    } catch (error) {
-      onError(`as Sessões de passo de ${raia.id} não vieram de ${m.nome}`, error);
-    }
     try {
       const saida = await run(m, scriptDaMesa('rascunhos', onde), { timeout: TEMPOS.rascunhos });
       e.rascunhos[m.id] = rascunhosDaSaida(saida).map((r) => ({ ...r, maquina: m.id }));
     } catch (error) {
       onError(`os rascunhos de ${raia.id} não vieram de ${m.nome}`, error);
+    }
+    try {
+      const saida = await run(m, scriptDaMesa('registros', onde), { timeout: TEMPOS.registros });
+      e.registros[m.id] = registrosDaSaida(saida).map((r) => ({ ...r, maquina: m.id }));
+    } catch (error) {
+      onError(`o registro local de ${raia.id} não veio de ${m.nome}`, error);
+    }
+  }
+
+  /** A máquina e o jp dela para rodar um script no clone da raia; lança se a raia, o clone ou o jp faltam. */
+  async function ondeRodar(id, maquinaId) {
+    const raia = raiaPeloId(raias(), id);
+    const m = maquinas().find((x) => x.id === maquinaId);
+    if (!raia || !m || !raia.clones[m.id]) throw Object.assign(new Error('a raia não tem o clone nesta máquina'), { tipo: 'sem-clone' });
+    const plugin = await localizar(m);
+    if (!plugin) throw Object.assign(new Error(`o plugin jp não está ${m.id === 'mac' ? 'no' : 'na'} ${m.nome}`), { tipo: 'sem-plugin' });
+    return { raia, m, onde: { clone: raia.clones[m.id], plugin: plugin.installPath, vps: m.tipo !== 'mac' } };
+  }
+
+  /** Roda uma chamada da Mesa no clone da raia naquela máquina; a falha volta com o `tipo` do erroDoPlugin. */
+  async function rodar(id, maquinaId, chamada, extra = {}) {
+    const { m, onde } = await ondeRodar(id, maquinaId);
+    try {
+      return await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada] });
+    } catch (error) {
+      throw Object.assign(new Error(erroDoPlugin(error).texto), { tipo: erroDoPlugin(error).tipo });
     }
   }
 
@@ -223,15 +257,24 @@ export function createMedicao(deps) {
     if (tipo === 'tudo' && mac) await lerFila(raia, e, mac);
     for (const m of lista) {
       if (!comClone.includes(m)) {
-        delete e.passos[m.id];
         delete e.rascunhos[m.id];
+        delete e.registros[m.id];
         continue;
       }
       const plugin = await localizar(m);
       if (!plugin) continue;
-      await lerPassos(raia, e, m, plugin);
+      // O login antes dos passos: o host que ele lê traduz o `machine` de cada Sessão de passo.
       if (tipo === 'tudo') await conferirLogin(m, plugin);
+      await lerDaMaquina(raia, e, m, plugin);
     }
+    const jpDoMac = mac && await localizar(mac);
+    if (jpDoMac) {
+      try {
+        await passosDoDevflow(raia, e, mac, jpDoMac);
+      } catch (error) {
+        onError(`as Sessões de passo de ${raia.id} não vieram do Dev-flow`, error);
+      }
+    } else e.passos = [];
     e.passosEm = agora();
   }
 
@@ -291,6 +334,27 @@ export function createMedicao(deps) {
       }
     },
     ocioso: () => corrente,
+    /**
+     * As Sessões de passo do repositório lidas agora (o bloqueio de uma ação, spec 3.8). Lança com o `tipo` do
+     * erroDoPlugin: 'fora' quando o Dev-flow não responde.
+     */
+    async passosAgora(id) {
+      const { raia, m, onde } = await ondeRodar(id, 'mac');
+      const e = estadoDe(raia.id);
+      try {
+        return await passosDoDevflow(raia, e, m, { installPath: onde.plugin });
+      } catch (error) {
+        const { tipo, texto } = erroDoPlugin(error);
+        throw Object.assign(new Error(texto), { tipo });
+      }
+    },
+    /** O registro local da máquina, lido agora (o fim do passo, spec 3.10). Lança se a leitura falha. */
+    async registrosAgora(id, maquinaId) {
+      const lidos = registrosDaSaida(await rodar(id, maquinaId, 'registros')).map((r) => ({ ...r, maquina: maquinaId }));
+      estadoDe(raiaPeloId(raias(), id).id).registros[maquinaId] = lidos;
+      return lidos;
+    },
+    rodar,
     iniciar() {
       timer ??= setInterval(tique, MIN);
       timer.unref?.();
@@ -301,8 +365,10 @@ export function createMedicao(deps) {
     },
     /** O estado de uma raia como o GET /api/mesa o entrega (as listas das máquinas juntas). */
     estado(id) {
-      const { leitura, erro, medindo, naFila, semClone, passos, rascunhos } = estadoDe(id);
-      return { leitura, erro, medindo, naFila, semClone, passos: Object.values(passos).flat(), rascunhos: Object.values(rascunhos).flat() };
+      const { leitura, erro, medindo, naFila, semClone, passos, rascunhos, registros } = estadoDe(id);
+      return {
+        leitura, erro, medindo, naFila, semClone, passos, rascunhos: Object.values(rascunhos).flat(), registros: Object.values(registros).flat(),
+      };
     },
     logins: () => Object.fromEntries(logins),
     /** O carimbo do snapshot: a versão e os rascunhos prontos de todas as raias (o selo do menu). */
@@ -310,6 +376,11 @@ export function createMedicao(deps) {
       return { versao, suaVez: suaVez(raias().map((r) => ({ ...this.estado(r.id), id: r.id }))) };
     },
     /** O jp do Mac: { versao, serve }, null se não está lá, undefined se ainda não foi procurado. */
+    /** O caminho do jp do Mac (os prompts do ▶ conferir vêm do flow-actions.mjs dele); null sem o plugin. */
+    async caminhoDoJp() {
+      const mac = maquinas().find((m) => m.tipo === 'mac');
+      return (mac && (await localizar(mac))?.installPath) ?? null;
+    },
     plugin() {
       const visto = plugins.get('mac');
       if (!visto) return undefined;

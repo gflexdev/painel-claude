@@ -2,17 +2,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODOS, ehLeitura, instrucaoDoModo, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido,
+  MODOS, daMesa, ehLeitura, instrucaoDoModo, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido,
 } from '../src/modos.js';
 
 test('três modos: Livre sem trava; Investigação e Análise de leitura, com Opus de partida', () => {
-  assert.deepEqual(Object.keys(MODOS), ['livre', 'investigacao', 'analise']);
+  assert.deepEqual(Object.keys(MODOS), ['livre', 'investigacao', 'analise', 'revisao', 'publicacao']);
   assert.equal(ehLeitura('livre'), false);
   assert.equal(ehLeitura('investigacao'), true);
   assert.equal(ehLeitura('analise'), true);
   assert.equal(ehLeitura('inventado'), false);
   assert.equal(MODOS.investigacao.modelo, 'opus');
   assert.equal(nomeDoModo('analise'), 'Análise');
+});
+
+test('Revisão e Publicação: só pela Mesa, sem trava nem instrução, Opus e Sonnet de partida', () => {
+  assert.equal(nomeDoModo('revisao'), 'Revisão');
+  assert.equal(nomeDoModo('publicacao'), 'Publicação');
+  assert.equal(MODOS.revisao.modelo, 'opus');
+  assert.equal(MODOS.publicacao.modelo, 'sonnet');
+  for (const modo of ['revisao', 'publicacao']) {
+    assert.equal(ehLeitura(modo), false);
+    assert.equal(daMesa(modo), true);
+    assert.equal(primeiroPedido(modo, '/jp:pr-review 1015 --session'), '/jp:pr-review 1015 --session');
+  }
+  assert.equal(daMesa('livre'), false);
 });
 
 test('a instrução diz o que entregar, por qual ferramenta, e que propor encerra o turno', () => {

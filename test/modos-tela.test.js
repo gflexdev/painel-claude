@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MODELO_DO_MODO, MODOS_DA_TELA, MODO_DE_PARTIDA, cabecaDaEntrega, ehLeitura, erroDoLivre, fraseDaFaixa, linhaDaDemanda,
-  mostraFaixa, outroModo, pilulaDoEstado, pilulaDoModo, textoDaProposta, textoDoLivre,
+  mostraFaixa, nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, textoDaProposta, textoDoLivre,
 } from '../public/modos.js';
 import { MODOS } from '../src/modos.js';
 
@@ -11,8 +11,12 @@ const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit',
 const ENTREGA = { tipo: 'achados', modo: 'investigacao', criadaEm: Date.UTC(2026, 11, 7, 12, 41), respondidaEm: null };
 
 test('os mesmos modos do servidor, com a linha de cada um; Livre de partida e Opus nos de leitura', () => {
-  assert.deepEqual(MODOS_DA_TELA.map((m) => m.valor), Object.keys(MODOS));
-  assert.deepEqual(MODOS_DA_TELA.map((m) => m.leitura), Object.values(MODOS).map((m) => m.leitura));
+  const daTela = Object.entries(MODOS).filter(([, m]) => !m.mesa);
+  assert.deepEqual(MODOS_DA_TELA.map((m) => m.valor), daTela.map(([valor]) => valor), 'Revisão e Publicação ficam fora da Nova demanda');
+  assert.deepEqual(MODOS_DA_TELA.map((m) => m.leitura), daTela.map(([, m]) => m.leitura));
+  assert.equal(nomeDoModo('revisao'), 'Revisão');
+  assert.equal(nomeDoModo('publicacao'), 'Publicação');
+  assert.equal(pilulaDoModo('revisao'), 'Revisão');
   assert.equal(MODO_DE_PARTIDA, 'livre');
   assert.deepEqual(MODELO_DO_MODO, { investigacao: 'opus', analise: 'opus' });
   assert.equal(ehLeitura('analise'), true);

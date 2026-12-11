@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadConfig, saveEscolha, saveFeatures, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
 import { createUsage } from './usage.js';
 import { createAppLinks } from './app-links.js';
@@ -11,11 +11,11 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createActionRoutes, pastaVistaDe } from './actions.js';
+import { createAbrirDemanda, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede } from './redes.js';
-import { maquinasDaEscolha } from './escolha-maquina.js';
+import { escolhaDoProjeto, maquinasDaEscolha, sessoesPorMaquina } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
 import { STATUS, projectRoot, toView } from './state.js';
@@ -46,6 +46,7 @@ import { createProjetosRoutes } from './projetos-rotas.js';
 import { createMedicao } from './mesa-medicao.js';
 import { raiasDaMesa } from './mesa-raias.js';
 import { createMesaRoutes } from './mesa-rotas.js';
+import { createMesaAcoes } from './mesa-acoes.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 
@@ -177,8 +178,11 @@ const withLigacao = (session) => {
 /** Sessão vigiada leva `watched: true` (só quando verdadeiro), também as de outras máquinas. */
 const decorate = (session) => withProjetoCadastrado(withProjectColor(vigia.decorate(withLigacao(withMotor(withPanelFlags(withPermission(withParent(session))))))));
 /** Vigia: cada Aviso vai ao log e, por Web Push, a todos os aparelhos inscritos (sem esperar o envio). */
+/** As ações da Mesa (src/mesa-acoes.js): montadas mais abaixo, com o banco e a medição. */
+let mesaAcoes = null;
 const vigia = createVigia({
   file: join(DATA_DIR, 'vigia.json'),
+  fimPorFora: (id) => mesaAcoes?.fimPorFora(id) ?? false,
   send: (aviso) => {
     log(avisoLine(aviso));
     push.notify(pushAviso(aviso));
@@ -208,6 +212,7 @@ const store = createStore({
   onSessionChange: (before, after, event) => {
     guardarPasta(before, after);
     vigia.observe(before, after, event);
+    mesaAcoes?.aoMudarSessao(before, after, event);
     // Sessão encerrada ou esquecida (inclusive a que morreu sem SessionEnd): solta o hook do chat e descarta a fila.
     if (!after || after.status === STATUS.ENDED) chat.drop((after ?? before).id);
   },
@@ -481,6 +486,49 @@ const medicao = createMedicao({
   onError: logError,
 });
 resumoDaMesa = () => medicao.resumo();
+/** PAINEL_MESA_MODELO troca o modelo das sessões da Mesa (a prova com sessões reais usa haiku); o resto é ignorado. */
+const modeloDaMesa = (() => {
+  const pedido = process.env.PAINEL_MESA_MODELO;
+  if (!pedido) return null;
+  if (['opus', 'sonnet', 'haiku'].includes(pedido)) return pedido;
+  log(`PAINEL_MESA_MODELO ignorado: só opus, sonnet ou haiku (veio "${pedido}")`);
+  return null;
+})();
+/** A Escolha da Mesa: a mesma da Nova demanda, com o clone de cada máquina no lugar da pasta cadastrada. */
+const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
+  projeto: { nome: raia.projeto, pastas: raia.clones },
+  padroes: ajustesDaEscolha.padroesDeRede,
+  maquinas: maquinasEscolha,
+  contagem: sessoesPorMaquina(store.all()),
+  limites: ajustesDaEscolha.limiteDeSessoes,
+  niveis: Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
+  estadoDaRede: redes.estado,
+  recusas,
+}).sugerida;
+if (banco) {
+  mesaAcoes = createMesaAcoes({
+    banco,
+    medicao,
+    raias: raiasDaMesaAgora,
+    maquinas: () => maquinasEscolha,
+    abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho), vigia, log }),
+    escolher: escolherParaMesa,
+    motor,
+    store,
+    avisar: (aviso) => {
+      log(avisoLine(aviso));
+      push.notify(pushAviso(aviso));
+    },
+    prompts: async () => {
+      const jp = await medicao.caminhoDoJp();
+      if (!jp) throw Object.assign(new Error('o plugin jp não está no Mac'), { status: 409 });
+      return import(pathToFileURL(join(jp, 'skills', 'flow', 'scripts', 'flow-actions.mjs')).href);
+    },
+    modelo: modeloDaMesa,
+    log,
+    onError: logError,
+  });
+}
 const mesaRoutes = createMesaRoutes({
   banco,
   cadastro: () => cadastroEmMemoria,
@@ -491,6 +539,8 @@ const mesaRoutes = createMesaRoutes({
   aoMudarChaves: () => store.notify(),
   isOn: (chave) => features[chave] === true,
   hasToken,
+  mesaAcoes,
+  motorDisponivel: () => motor.disponivel(),
 });
 
 async function readLocalEvent(req, res) {
@@ -712,6 +762,8 @@ if (process.env.PAINEL_CARGA !== '0') {
 }
 // PAINEL_MESA=0 desliga a Medição automática da Mesa (o ↻ e a abertura seguem medindo).
 if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
+// As ações da Mesa: a espera por vaga e o registro das que rodam, a cada minuto (mesmo sem a Medição automática).
+if (mesaAcoes) setInterval(() => mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e)), 60_000).unref();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.

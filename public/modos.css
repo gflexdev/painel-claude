@@ -47,6 +47,8 @@
 .motor-pilula.estado-concluida { border-color: var(--cb-parada); color: var(--cb-parada-texto); }
 .motor-pilula.modo-investigacao { border-color: var(--cb-investigacao); color: var(--cb-investigacao-texto); }
 .motor-pilula.modo-analise { border-color: var(--cb-analise); color: var(--cb-analise-texto); }
+.motor-pilula.modo-revisao { border-color: var(--cb-mesa-revisao); color: var(--cb-mesa-revisao); }
+.motor-pilula.modo-publicacao { border-color: var(--cb-mesa-publicacao); color: var(--cb-mesa-publicacao); }
 
 .motor-faixa {
   display: flex;
