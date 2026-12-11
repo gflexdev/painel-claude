@@ -118,9 +118,23 @@ function botaoDaCaixa(raia, caixa, podeAgir, maquinas, abrindo) {
     return { t: livres.length === 1 ? 'review' : `revisar ${livres.length}`, acao: 'review', prs: livres, maquinas: maquinasDaRaia(raia, maquinas).map((m) => m.id) };
   }
   if (trainViva(raia)) return null;
-  if (caixa.id === 'staging' && livres.length === 1) return { t: 'release', acao: 'release', caixa: 'staging', prs: livres };
-  return { t: `Train (${livres.length})`, acao: 'train', caixa: caixa.id };
+  if (caixa.id === 'staging' && livres.length === 1) return { t: 'release', acao: 'release', caixa: 'staging', prs: livres, ...confirmaRelease(livres[0], caixa.id) };
+  return { t: `Train (${livres.length})`, acao: 'train', caixa: caixa.id, ...confirmaTrain(livres.length, caixa.id) };
 }
+
+/** O que a Train faz, dito antes de abrir: quantas sobem, uma por vez, e o seu OK antes do primeiro merge. */
+const confirmaTrain = (n, caixaId) => ({
+  titulo: `Subir ${contar(n, 'Change aprovada', 'Changes aprovadas')} para ${AMBIENTE[caixaId]}?`, botao: `Train (${n})`,
+  confirma: n === 1
+    ? 'A Train sobe a Change desta caixa, com o seu Pipeline; as em Espera ficam de fora. A sessão confere e espera o seu OK antes do merge.'
+    : `A Train sobe as ${n} Changes desta caixa, uma por vez, cada uma com o seu Pipeline; as em Espera ficam de fora. `
+      + 'A sessão monta a ordem, confere todas e espera o seu OK antes do primeiro merge. Para subir uma só, use o ▶ release da linha.',
+});
+/** O release de uma linha: só essa Change, com o mesmo OK antes do merge. */
+const confirmaRelease = (pr, caixaId) => ({
+  titulo: `Subir só o #${pr} para ${AMBIENTE[caixaId]}?`, botao: 'Subir este',
+  confirma: `Sobe só esta Change, depois das que já estão subindo. A sessão confere e espera o seu OK antes do merge.`,
+});
 
 /** A duração de uma ação, de pedida a terminada. */
 function duracao(ms) {
@@ -439,7 +453,7 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   }
   if (!abre || caixa.id === 'validacao') return { status: '', statusTipo: null, botoes: [] };
   if (String(l.acao ?? '').startsWith('follow_')) return { status: '', statusTipo: null, botoes: [{ t: '▶ pipeline', acao: 'pipeline', caixa: caixa.id, prs: [n], classe: 'aceso' }] };
-  return { status: '', statusTipo: null, botoes: trainViva(raia) ? [] : [{ t: '▶ release', acao: 'release', caixa: caixa.id, prs: [n], classe: 'aceso' }] };
+  return { status: '', statusTipo: null, botoes: trainViva(raia) ? [] : [{ t: '▶ release', acao: 'release', caixa: caixa.id, prs: [n], classe: 'aceso', ...confirmaRelease(n, caixa.id) }] };
 }
 
 /**
@@ -502,7 +516,8 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
       }
       : null,
     cabeca: botao && (caixa.id !== 'revisar' || botao.prs.length > 1)
-      ? { botao: { ...botao, t: `▶ ${botao.t}`, classe: 'cheio' }, nota: caixa.id === 'revisar' ? 'uma Demanda por Change; a máquina se escolhe antes de abrir' : null }
+      ? { botao: { ...botao, t: `▶ ${botao.t}`, classe: 'cheio' }, nota: caixa.id === 'revisar' ? 'uma Demanda por Change; a máquina se escolhe antes de abrir'
+        : botao.acao === 'train' ? 'sobe todas, uma por vez; a ordem espera o seu OK antes do primeiro merge' : null }
       : null,
     mesa: mesaSemChange.map((a) => ({ titulo: a.titulo ?? `${a.acao} · ${caixa.nome}`, ...daAcao(a, maquinas, agir) })),
     fins: finsDa(raia, caixa.id, maquinas),

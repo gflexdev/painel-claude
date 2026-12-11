@@ -318,9 +318,10 @@ test('o ▶ da caixa (Desvio 5): review / revisar N, release / Train (N), Train 
   r.leitura.grupos.publicarProd = [linha(1150), linha(1152)];
   const [revisar, staging, validacao, production] = caixasDaRaia(r, MAQUINAS, AGORA, AGIR);
   assert.deepEqual(revisar.botao, { t: 'review', acao: 'review', prs: [1016], maquinas: ['mac', 'vps-dev'] }, 'só a 1016 está livre (1164 tem rascunho, 1176 está em review)');
-  assert.deepEqual(staging.botao, { t: 'release', acao: 'release', caixa: 'staging', prs: [1185] });
+  assert.deepEqual([staging.botao.t, staging.botao.prs, staging.botao.titulo], ['release', [1185], 'Subir só o #1185 para Staging?']);
   assert.equal(validacao.botao, null);
-  assert.deepEqual(production.botao, { t: 'Train (2)', acao: 'train', caixa: 'production' });
+  assert.deepEqual([production.botao.t, production.botao.acao, production.botao.titulo], ['Train (2)', 'train', 'Subir 2 Changes aprovadas para Production?']);
+  assert.match(production.botao.confirma, /uma por vez.*em Espera ficam de fora.*espera o seu OK antes do primeiro merge/);
   const varias = raia({ passos: [], rascunhos: [] });
   assert.deepEqual(caixasDaRaia(varias, MAQUINAS, AGORA, AGIR)[0].botao, { t: 'revisar 3', acao: 'review', prs: [1016, 1164, 1176], maquinas: ['mac', 'vps-dev'] }, 'mais antigas primeiro');
   assert.ok(caixasDaRaia(r, MAQUINAS, AGORA).every((c) => c.botao === null), 'sem podeAgir');
@@ -404,7 +405,7 @@ test('gaveta de Staging com podeAgir: release, pipeline nas follow_*, conferir e
   assert.deepEqual(g.espera[0].botoes.map((b) => [b.t, b.acao, b.classe]), [['▶ conferir a linha', 'conferir', 'aceso'], ['publicar assim mesmo', 'release', 'so-hover']]);
   assert.match(g.espera[0].botoes[1].confirma, /mesmo em Espera\? Ele espera jaguar-plus#3649\./);
   assert.deepEqual(g.conferirTodas, { t: '▶ conferir todas 2', acao: 'conferir_todas', caixa: 'staging', classe: 'aceso' });
-  assert.deepEqual(g.cabeca.botao, { t: '▶ Train (2)', acao: 'train', caixa: 'staging', classe: 'cheio' });
+  assert.deepEqual([g.cabeca.botao.t, g.cabeca.botao.classe, g.cabeca.nota], ['▶ Train (2)', 'cheio', 'sobe todas, uma por vez; a ordem espera o seu OK antes do primeiro merge']);
   const comTrain = raia({ passos: [{ id: 't', passo: 'train', ambiente: 'staging', login: 'eu', maquina: 'vps-dev', desde: '2026-12-10T12:00:00Z' }] });
   const gt = gaveta(comTrain, 'staging', MAQUINAS, AGORA, AGIR);
   assert.deepEqual(gt.linhas[0].botoes, [], 'a Train viva esconde o release');
