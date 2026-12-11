@@ -30,7 +30,7 @@ const FICHA_EM_CURSO = JSON.stringify({
 });
 
 /** Servidor de verdade com as rotas da Mesa, banco em memória, medição de verdade e runner falso. */
-async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, motorDisponivel = () => true, agora = Date.now } = {}) {
+async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, motorDisponivel = () => true, agora = Date.now, woodpecker } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'BETA', cliente: null, pastas: { mac: '/m/jaguar-beta', 'vps-dev': '/home/dev/projects/jaguar-beta' }, repositorios: [], apelidos: [] }, 1);
   banco.salvarProjeto(null, { nome: 'Hering', cliente: null, pastas: { mac: '/m/hering' }, repositorios: ['hering-beta', 'hering-front'], apelidos: [] }, 1);
@@ -70,6 +70,7 @@ async function montar(t, { launch = true, respostas = {}, mesaAcoes = null, moto
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
     mesaAcoes,
     motorDisponivel,
+    woodpecker,
   });
   const server = createServer((req, res) => {
     routes.handle(req, res, new URL(req.url, 'http://x')).then((tratou) => { if (!tratou) sendJson(res, 404, { success: false, error: 'rota não existe' }); });
@@ -123,6 +124,24 @@ test('POST /api/mesa/medir: o launch, a raia pelo id e as velhas', async (t) => 
   await app.medicao.ocioso();
   assert.equal(app.medicao.estado('BETA').leitura.github, 'onebeatco/jaguar-beta');
   assert.equal((await app.pedir('/api/mesa/medir', { corpo: { velhas: true } })).status, 200);
+});
+
+test('pipeline: as execuções de cada PR da Ficha e, com token, os passos do Woodpecker', async (t) => {
+  const lidas = [];
+  const woodpecker = { configurado: () => true, pipeline: async (url) => { lidas.push(url); return { workflows: [{ nome: 'staging-frontend', situacao: 'falhou', passos: [] }], log: null }; } };
+  const app = await montar(t, { respostas: { 'flow.sh': () => FICHA_EM_CURSO }, woodpecker });
+  const { status, body } = await app.pedir('/api/mesa/pipeline/BETA/1071');
+  assert.equal(status, 200);
+  assert.equal(body.data.configurado, true);
+  assert.deepEqual(body.data.prs.map((p) => [p.pr, p.execucoes.length, p.detalhe.workflows[0].nome]), [[1070, 1, 'staging-frontend']]);
+  assert.deepEqual(lidas, ['https://ci/p/17']);
+  // Sem token: as execuções (status e link) e nada do Woodpecker.
+  const sem = await montar(t, { respostas: { 'flow.sh': () => FICHA_EM_CURSO }, woodpecker: { configurado: () => false, pipeline: async () => null } });
+  const semToken = (await sem.pedir('/api/mesa/pipeline/BETA/1071')).body.data;
+  assert.equal(semToken.configurado, false);
+  assert.equal(semToken.prs[0].detalhe, null);
+  assert.equal((await app.pedir('/api/mesa/pipeline/BETA/1a')).status, 400);
+  assert.equal((await app.pedir('/api/mesa/pipeline/Nada/1071')).status, 400);
 });
 
 test('ficha: flow.sh no clone do Mac com cache de 60 s; raia e PR inválidos dão 400 sem chegar ao runner', async (t) => {

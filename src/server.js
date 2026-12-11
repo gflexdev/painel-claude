@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadConfig, saveEscolha, saveFeatures, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
+import { loadConfig, saveEscolha, saveFeatures, saveWoodpecker, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
 import { createUsage } from './usage.js';
 import { createAppLinks } from './app-links.js';
 import { createAppUsage } from './app-usage.js';
@@ -46,6 +46,7 @@ import { createProjetosRoutes } from './projetos-rotas.js';
 import { createMedicao } from './mesa-medicao.js';
 import { raiasDaMesa } from './mesa-raias.js';
 import { createMesaRoutes } from './mesa-rotas.js';
+import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './woodpecker.js';
 import { createMesaAcoes } from './mesa-acoes.js';
 import { createConferencia } from './acoes-conferencia.js';
 import { createComandos } from './comandos.js';
@@ -373,6 +374,21 @@ const escolhaRoutes = createEscolhaRoutes({
   log,
 });
 
+/** O Woodpecker da Mesa: a cópia em memória muda junto com o config.json (POST /api/ajustes/woodpecker). */
+let ajusteDoWoodpecker = hostDoWoodpecker(config.woodpecker?.host) && typeof config.woodpecker?.token === 'string'
+  ? { host: hostDoWoodpecker(config.woodpecker.host), token: config.woodpecker.token } : null;
+const woodpecker = createWoodpecker({ config: () => ajusteDoWoodpecker });
+const woodpeckerRoutes = createWoodpeckerRoutes({
+  ler: () => ajusteDoWoodpecker,
+  gravar(valor) {
+    saveWoodpecker(valor);
+    ajusteDoWoodpecker = valor;
+  },
+  isLoopback,
+  hasToken: hasDisplayToken,
+  log,
+});
+
 const actions = createActionRoutes({
   store,
   chat,
@@ -565,6 +581,7 @@ const mesaRoutes = createMesaRoutes({
   hasToken,
   mesaAcoes,
   motorDisponivel: () => motor.disponivel(),
+  woodpecker,
 });
 
 async function readLocalEvent(req, res) {
@@ -739,6 +756,7 @@ async function route(req, res) {
   if (await pushRoutes.handle(req, res, url)) return undefined;
   if (await pairingRoutes.handle(req, res, url)) return undefined;
   if (await escolhaRoutes.handle(req, res, url)) return undefined;
+  if (await woodpeckerRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   if (await projetosRoutes.handle(req, res, url)) return undefined;
   if (await cadastroRoutes.handle(req, res, url)) return undefined;

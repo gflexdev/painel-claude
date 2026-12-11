@@ -3,6 +3,8 @@
 //   GET  /api/mesa                     as raias com a última leitura, as máquinas com clone, o login e o plugin do Mac
 //   POST /api/mesa/medir               { raia? , velhas? }: põe na fila; sem raia, todas; velhas, as de mais de 2 min
 //   GET  /api/mesa/ficha/<raia>/<pr>   flow.sh --json --pr N no clone do Mac, guardado por 60 s
+//   GET  /api/mesa/pipeline/<raia>/<pr>  as execuções do Pipeline de cada PR da Ficha e, com o token do Woodpecker, os
+//                                      passos e o log do passo que falhou (src/woodpecker.js); a Ação aberta e a Ficha leem
 //   GET  /api/mesa/pr/<pr>             a busca fora da Mesa: flow.sh em cada raia, uma por vez
 //   GET  /api/mesa/train/<raia>/<caixa>[?desde=ms]  o plano da Train de staging ou production, com o Pipeline em curso
 //   GET  /api/mesa/repositorios        as raias candidatas com pasta no Mac, a topologia e as chaves
@@ -23,11 +25,12 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBody, sendJson } from './http.js';
 import { ACOES, DECISOES } from './mesa-acoes.js';
+import { pipelineDaFicha } from './mesa-plugin.js';
 import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js';
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(cancelar|refazer|resolver))?)?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|decisao)|\/(ficha|pipeline)\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(cancelar|refazer|resolver))?)?$/;
 const PR = /^\d{1,7}$/;
 const POST = new Set(['medir', 'chaves', 'acao', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
@@ -52,7 +55,7 @@ export const temTopologiaNoMac = (clone) => existsSync(join(clone, '.claude', 'f
 export function createMesaRoutes(deps) {
   const {
     banco, cadastro, raias, medicao, maquinas, corDe, temTopologia = temTopologiaNoMac, aoMudarChaves, isOn, hasToken,
-    mesaAcoes = null, motorDisponivel = () => false,
+    mesaAcoes = null, motorDisponivel = () => false, woodpecker = null,
   } = deps;
   const erro = (res, status, texto, extra = {}) => sendJson(res, status, { success: false, error: texto, ...extra });
 
@@ -117,6 +120,24 @@ export function createMesaRoutes(deps) {
   async function ficha(res, raia, pr) {
     try {
       return sendJson(res, 200, { success: true, data: await medicao.ficha(raia.id, Number(pr)) });
+    } catch (error) {
+      return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
+    }
+  }
+
+  /** O Pipeline de cada PR da Ficha que tem execução: o status e o link, e os passos do Woodpecker quando há token. */
+  async function pipeline(res, raia, pr) {
+    try {
+      const dados = await medicao.ficha(raia.id, Number(pr));
+      const configurado = Boolean(woodpecker?.configurado());
+      const prs = await Promise.all((dados.obs?.prs ?? []).map(async (p) => {
+        const { execucoes } = pipelineDaFicha(dados, p.number);
+        if (!execucoes.length) return null;
+        // As execuções de um PR são workflows do mesmo Pipeline: uma leitura traz todos.
+        const url = execucoes.find((e) => e.url)?.url;
+        return { pr: p.number, base: p.base ?? null, execucoes, detalhe: configurado && url ? await woodpecker.pipeline(url) : null };
+      }));
+      return sendJson(res, 200, { success: true, data: { configurado, prs: prs.filter(Boolean) } });
     } catch (error) {
       return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
     }
@@ -271,7 +292,7 @@ export function createMesaRoutes(deps) {
     async handle(req, res, url) {
       const rota = ROTA.exec(url.pathname);
       if (!rota) return false;
-      const [, nome, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao, saida] = rota;
+      const [, nome, daFicha, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao, saida] = rota;
       const post = POST.has(nome) || Boolean(saida);
       if (req.method !== (post ? 'POST' : 'GET')) return false;
       const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain && !idDaAcao;
@@ -294,6 +315,7 @@ export function createMesaRoutes(deps) {
         const raia = raiaDaRota(raiaCrua);
         if (!raia) erro(res, 400, 'a raia não está na Mesa');
         else if (!PR.test(prDaFicha)) erro(res, 400, 'número do PR inválido');
+        else if (daFicha === 'pipeline') await pipeline(res, raia, prDaFicha);
         else await ficha(res, raia, prDaFicha);
       }
       return true;

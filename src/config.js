@@ -233,6 +233,12 @@ export function saveFeatures(features) {
   return next;
 }
 
+/** O Woodpecker da Mesa (src/woodpecker.js): `{ host, token }` em config.json, ou null para tirar. */
+export function saveWoodpecker(valor) {
+  const { woodpecker: _old, ...rest } = readStored();
+  writeStored(valor ? { ...rest, woodpecker: { host: valor.host, token: valor.token } } : rest);
+}
+
 /** Substitui as três chaves da escolha da máquina, validadas (chave omitida volta ao padrão), e devolve o que ficou valendo. */
 export function saveEscolha(escolha) {
   const next = normalizeEscolha(escolha);
