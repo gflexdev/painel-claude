@@ -728,3 +728,22 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-pipeline-log:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .ficha-pipeline-item { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
 @media (max-width: 720px) { .mesa-pipeline-link { min-height: 44px; } }
+
+/* ---------- o histórico das Ações (#127): o link no Andamento e a gaveta ---------- */
+.mesa-andamento-historico { margin-left: auto; font-size: var(--cb-letra); color: var(--cb-terminou-texto); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+@media (hover: hover) { .mesa-andamento-historico:hover { text-decoration: underline; } }
+.mesa-andamento-historico:focus-visible { outline: 2px solid var(--cb-terminou-texto); outline-offset: 2px; }
+.mesa-historico-raias { display: flex; flex-wrap: wrap; gap: var(--cb-esp-1-5); }
+.mesa-historico-raia {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--cb-esp-3); border: 1px solid rgb(var(--cb-vidro-rgb) / .14);
+  border-radius: var(--cb-raio-pilula); font-size: var(--cb-letra); color: var(--cb-tinta-suave); text-decoration: none;
+}
+.mesa-historico-raia[aria-current='page'] { border-color: var(--cb-terminou-texto); color: var(--cb-tinta-forte); }
+.mesa-historico-raia:focus-visible { outline: 2px solid var(--cb-terminou-texto); outline-offset: 2px; }
+/* Na gaveta (640 px) a linha tem 4 colunas: o selo, o título, quem e quando. */
+.mesa-historico-linha { grid-template-columns: 110px minmax(0, 1fr) minmax(0, auto) 64px; }
+@media (max-width: 720px) {
+  .mesa-andamento-historico { font-size: var(--cb-letra-p); }
+  .mesa-historico-linha { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .mesa-historico-linha .mesa-andamento-titulo span { display: block; }
+}

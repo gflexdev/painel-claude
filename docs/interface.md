@@ -54,6 +54,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   o campo do motivo embaixo da linha; a tela o põe na confirmação, como a nota obrigatória, com o rótulo "Por que
   reprova?", "Manter" e "Reprovar #N". O Validar também confirma antes ("Validar #N"), porque grava no Dev-flow e não
   tem volta pela Mesa.
+- **Histórico das Ações** (#127): o link "histórico das Ações" fica no topo do Andamento, como no quadro
+  Web-Mesa-Acoes. O quadro não desenha o histórico; ele abre na mesma gaveta (folha no celular) da Ação aberta, por
+  raia, com as raias em pílulas no topo e "mais antigas" no pé. A linha é a do Andamento sem a frase, com o estado
+  final no selo (validada no parada, cancelada e resolvida neutras). Sem nada em curso, o Andamento fica só com o topo
+  ("nada em curso") para o link não sumir. Na página do Projeto, o bloco "Ações da Mesa" usa os mesmos chips: a
+  Divergência no erro, executando no rodando, confirmando no terminou e a validada com a borda do parada.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.

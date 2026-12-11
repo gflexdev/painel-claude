@@ -8,7 +8,7 @@ import { SITUACOES, situacaoDe } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
+  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, historicoDaRaia, rotaDoHistorico, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
   mapaOuEstado, ordemNova, pilulaDaVez, pipelineDaVista, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -594,11 +594,15 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   /** O Andamento entre o topo e as raias: some quando nenhuma Ação está em curso nem há Movimento de fora. */
   function andamentoNo() {
     const linhas = andamento(raias(), maquinas(), agora());
-    if (!linhas.length) return null;
+    const [primeira] = raias();
+    if (!primeira) return null;
     const secao = el('section', 'mesa-andamento');
     secao.setAttribute('aria-label', 'Andamento');
     const topo = el('div', 'mesa-andamento-topo');
-    topo.append(el('h2', '', 'Andamento'), el('span', '', celular.matches ? resumoDasLinhas(linhas) : 'o que você pediu, até o Dev-flow confirmar'));
+    let resumo = celular.matches ? resumoDasLinhas(linhas) : 'o que você pediu, até o Dev-flow confirmar';
+    if (!linhas.length) resumo = 'nada em curso';
+    // O histórico abre na raia do endereço, ou na primeira; lá dentro se troca de raia.
+    topo.append(el('h2', '', 'Andamento'), el('span', '', resumo), link('histórico das Ações', 'mesa-andamento-historico', rotaDoHistorico(alvo.raia ?? primeira.id)));
     secao.append(topo);
     const visiveis = celular.matches && !andamentoAberto ? linhas.slice(0, LINHAS_DO_ANDAMENTO_NO_CELULAR) : linhas;
     secao.append(...visiveis.map((a) => {
@@ -1117,6 +1121,11 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       return;
     }
     delete gavetaNo.dataset.acao;
+    if (alvo.historico) {
+      pintarHistorico();
+      return;
+    }
+    delete gavetaNo.dataset.historico;
     const raia = alvo.caixa ? raias().find((r) => r.id === alvo.raia) : null;
     const doPlano = raia ? planoDa(raia, alvo.caixa) : null;
     const g = raia ? gaveta(raia, alvo.caixa, maquinas(), agora(), { ...opcoes(), plano: doPlano?.plano ?? null }) : null;
@@ -1440,6 +1449,90 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (abrindo || foco) ((!abrindo && gavetaNo.querySelector(`[data-foco="${foco}"]:not(:disabled)`)) || fechar).focus();
   }
 
+  // ---------- o histórico das Ações da raia (#127): a mesma gaveta, lida uma vez por abertura ----------
+
+  /** { raia, acoes, proximo, lendo, erro } do endereço, ou null. */
+  let historico = null;
+
+  /** Uma página do histórico (GET /api/mesa/acoes?ate=): a primeira desde agora, as outras desde a última lida. */
+  async function lerHistorico() {
+    const h = historico;
+    h.lendo = true;
+    h.erro = '';
+    try {
+      const ate = h.proximo ?? Date.now();
+      const d = await api.get(`/api/mesa/acoes?raia=${encodeURIComponent(h.raia)}&ate=${ate}`);
+      if (historico !== h) return;
+      h.acoes.push(...d.historico);
+      h.proximo = d.proximo;
+    } catch (error) {
+      if (historico === h) h.erro = `Não deu para ler o histórico: ${error.message}.`;
+    }
+    if (historico !== h) return;
+    h.lendo = false;
+    pintarGaveta();
+  }
+
+  function pintarHistorico() {
+    const abrindo = gavetaNo.hidden || gavetaNo.dataset.historico !== historico.raia;
+    if (gavetaNo.hidden) abriuGaveta = quemAbre();
+    const foco = gavetaNo.contains(document.activeElement) ? document.activeElement.dataset?.foco : null;
+    gavetaNo.hidden = false;
+    veu.hidden = false;
+    gavetaNo.dataset.historico = historico.raia;
+    document.body.toggleAttribute('data-mesa-gaveta', true);
+    const raia = raias().find((r) => r.id === historico.raia);
+    gavetaNo.setAttribute('aria-label', `Histórico das Ações, ${raia?.nome ?? historico.raia}`);
+    const fechar = link('', 'mesa-fechar', rotaDaMesa(alvo.raia));
+    fechar.setAttribute('aria-label', 'Fechar');
+    fechar.dataset.foco = 'fechar';
+    fechar.append(icone(FECHAR, 16));
+    const cabeca = el('div', 'mesa-gaveta-cabeca');
+    cabeca.append(el('h2', '', 'Histórico das Ações'), el('span', 'mesa-espaco'), fechar);
+    const partes = [cabeca, el('p', 'mesa-gaveta-frase', 'As Ações encerradas da raia: validadas, canceladas e resolvidas. Cada uma abre com o histórico dela.')];
+    if (raias().length > 1) {
+      const nav = el('nav', 'mesa-historico-raias');
+      nav.setAttribute('aria-label', 'Raia');
+      nav.append(...raias().map((r) => {
+        const a = link(r.nome, 'mesa-historico-raia', rotaDoHistorico(r.id));
+        if (r.id === historico.raia) a.setAttribute('aria-current', 'page');
+        return a;
+      }));
+      partes.push(nav);
+    }
+    const lista = el('div', 'mesa-gaveta-lista mesa-historico-lista');
+    lista.append(...historicoDaRaia(historico.raia, historico.acoes, agora()).map((a, i) => {
+      const no = link('', 'mesa-andamento-linha mesa-historico-linha', a.href);
+      no.dataset.estado = a.selo.estado;
+      no.dataset.foco = `linha-${i}`;
+      const titulo = el('span', 'mesa-andamento-titulo');
+      titulo.append(el('b', '', a.titulo), el('span', '', a.changes));
+      no.append(seloDaAcaoNo(a.selo), titulo, el('span', 'mesa-andamento-quem', a.quem), el('span', 'mesa-andamento-tempo', a.quando));
+      return no;
+    }));
+    if (historico.erro) {
+      const erro = el('p', 'mesa-gaveta-erro', historico.erro);
+      erro.setAttribute('role', 'alert');
+      lista.append(erro);
+    } else if (historico.lendo) lista.append(el('p', 'mesa-nota', 'lendo o histórico…'));
+    else if (!historico.acoes.length) lista.append(el('p', 'mesa-nota', 'Nenhuma Ação encerrada nesta raia ainda.'));
+    if (historico.proximo && !historico.lendo) {
+      const mais = botao('mais antigas', 'mesa-andamento-mais', () => {
+        historico.focar = historico.acoes.length;
+        lerHistorico();
+      });
+      mais.dataset.foco = 'mais';
+      lista.append(mais);
+    }
+    partes.push(lista);
+    gavetaNo.replaceChildren(...partes);
+    // As mais antigas chegam no lugar do botão: o foco vai à primeira delas, como no "mais N Ações" do Andamento.
+    const nova = !historico.lendo && historico.focar !== undefined ? gavetaNo.querySelector(`[data-foco="linha-${historico.focar}"]`) : null;
+    if (!historico.lendo) delete historico.focar;
+    if (abrindo) fechar.focus();
+    else if (nova || foco) (nova ?? gavetaNo.querySelector(`[data-foco="${foco}"]`) ?? fechar).focus();
+  }
+
   const fecharGaveta = () => { location.hash = rotaDaMesa(alvo.raia); };
   veu.addEventListener('click', fecharGaveta);
   gavetaNo.addEventListener('keydown', (event) => {
@@ -1498,6 +1591,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         notaNo.value = '';
         lerAcao();
       } else if (!alvo.acao) acao = null;
+      if (alvo.historico && historico?.raia !== alvo.raia) {
+        historico = { raia: alvo.raia, acoes: [], proximo: null, lendo: true, erro: '' };
+        lerHistorico();
+      } else if (!alvo.historico) historico = null;
       if (!dados) return;
       pintarGaveta();
       mostrarAlvo();

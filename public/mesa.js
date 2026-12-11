@@ -277,6 +277,8 @@ export function rotaDaMesa(raia, caixa, pr) {
 const ID_DA_ACAO = /^[\w-]{1,80}$/;
 /** O endereço da Ação aberta (a gaveta no painel largo, a folha no celular), sobre a raia dela. */
 export const rotaDaAcao = (raia, id) => `${rotaDaMesa(raia)}/acao/${id}`;
+/** O endereço do histórico das Ações da raia (a gaveta no painel largo, a folha no celular). */
+export const rotaDoHistorico = (raia) => `${rotaDaMesa(raia)}/historico`;
 
 /** O que o endereço abre na Mesa, ou null se ele não é da Mesa. Caixa desconhecida abre só a raia. */
 export function mesaDoEndereco(hash) {
@@ -290,6 +292,7 @@ export function mesaDoEndereco(hash) {
     return null;
   }
   if (caixa === 'ficha' && /^\d+$/.test(pr ?? '')) return { raia, caixa: null, pr: Number(pr) };
+  if (caixa === 'historico' && raia && !pr) return { raia, caixa: null, pr: null, historico: true };
   if (caixa === 'acao' && raia && ID_DA_ACAO.test(pr ?? '') && h.split('/').length === 5) return { raia, caixa: null, pr: null, acao: pr };
   return { raia, caixa: CAIXAS.some((c) => c.id === caixa) ? caixa : null, pr: null };
 }
@@ -1063,6 +1066,18 @@ export function pilulaDaDivergencia(raias) {
   if (!todas.length) return null;
   const { a, raia } = todas.reduce((x, y) => (y.a.pedidaEm < x.a.pedidaEm ? y : x));
   return { n: todas.length, rotulo: `${resumoDoAndamento(todas.length)} em Divergência`, href: rotaDaAcao(raia, a.id) };
+}
+
+/**
+ * O histórico das Ações da raia (GET /api/mesa/acoes?ate=): cada encerrada com o estado final no selo, as Changes,
+ * quem pediu e há quanto terminou. A linha abre a Ação.
+ */
+export function historicoDaRaia(raiaId, acoes, agora) {
+  return acoes.map((a) => ({
+    id: a.id, selo: { ...seloDaAcao(a), t: ROTULO_DO_ESTADO[a.estado] ?? a.estado }, titulo: a.titulo, changes: changesDa(a),
+    quem: a.quem === 'auto' ? 'automática' : `você · ${QUEM_PEDIU[a.quem] ?? a.quem}`,
+    quando: ha(a.encerradaEm ?? a.pedidaEm, agora), href: rotaDaAcao(raiaId, a.id),
+  }));
 }
 
 /** "hoje, 14:02", ou a data quando não foi hoje. */

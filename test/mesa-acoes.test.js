@@ -807,3 +807,24 @@ test('validar e reprovar (#124): a recusa do Dev-flow (saída 1) vira Divergênc
   assert.deepEqual(nova.acoes.map((a) => [a.tipo, a.estado]), [['reprovar', 'confirmando']]);
   assert.deepEqual(refeita.rodadas.at(-1), ['mac', 'reprovar', { pr: 1120, nota: 'quebrou' }]);
 });
+
+test('historicoDaRaia (#127): as Ações encerradas da raia, a mais recente primeiro, com quem e quando; `ate` pagina', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  const { acoes: [b] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1018], aparelho: 'celular' });
+  const { acoes: [ativa] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1020] });
+  app.relogio.agora = 5_000;
+  app.acoes.aplicar(a.id, { tipo: 'sessaoFim' });
+  app.acoes.aplicar(a.id, { tipo: 'leitura', confirmadas: [1016], contradiz: null });
+  app.relogio.agora = 9_000;
+  app.acoes.aplicar(b.id, { tipo: 'semRascunho' });
+  app.acoes.resolver(b.id, 'publiquei à mão');
+  const h = app.acoes.historicoDaRaia(RAIA, { ate: 20_000 });
+  assert.deepEqual(h.acoes.map((x) => [x.id, x.estado, x.quem, x.encerradaEm]), [[b.id, 'resolvida', 'celular', 9_000], [a.id, 'validada', 'mac', 5_000]]);
+  assert.ok(!h.acoes.some((x) => x.id === ativa.id), 'a ativa fica no Andamento');
+  assert.equal(h.proximo, null, 'sem mais antigas');
+  const pagina = app.acoes.historicoDaRaia(RAIA, { ate: 20_000, limite: 1 });
+  assert.deepEqual([pagina.acoes.map((x) => x.id), pagina.proximo], [[b.id], 9_000]);
+  assert.deepEqual(app.acoes.historicoDaRaia(RAIA, { ate: pagina.proximo, limite: 1 }).acoes.map((x) => x.id), [a.id]);
+  assert.deepEqual(app.acoes.historicoDaRaia({ ...RAIA, projeto: 'OUTRO' }, { ate: 20_000 }).acoes, []);
+});

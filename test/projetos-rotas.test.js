@@ -160,6 +160,26 @@ test('GET /api/projetos/<nome>: sessões abertas (do motor e de fora), demandas 
   }
 });
 
+test('GET /api/projetos/<nome>: as Ações da Mesa do projeto (#127), a mais nova primeiro, com a raia, o estado, quem e quando', async () => {
+  const app = await montar();
+  try {
+    const acao = (id, projeto, repositorio, pedidaEm, quem = 'mac') => app.banco.registrarAcao({
+      id, projeto, repositorio, tipo: 'review', caixa: 'revisar', changes: [{ change: 1016, pr: 1015 }], titulo: `Review ${id}`, estado: 'registrada', quem, pedidaEm,
+    }, 'pedida por você');
+    acao('a1', 'Loja', '', 10);
+    acao('a2', 'loja', 'loja-api', 20, 'celular');
+    acao('a3', 'site', '', 30);
+    app.banco.transitarAcao('a1', { estado: 'validada' }, { em: 15, de: 'registrada', para: 'validada', porQue: 'o Dev-flow confirmou' });
+    const { body } = await app.pedir('/api/projetos/loja');
+    assert.deepEqual(body.data.acoes, [
+      { id: 'a2', raia: 'loja-api', titulo: 'Review a2', estado: 'registrada', quem: 'celular', pedidaEm: 20, encerradaEm: null },
+      { id: 'a1', raia: 'Loja', titulo: 'Review a1', estado: 'validada', quem: 'mac', pedidaEm: 10, encerradaEm: 15 },
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
 test('registros: junta os nomes do projeto, os mais novos primeiro; um nome que falha vira aviso; todos falhando, { erro }', async () => {
   const app = await montar();
   try {

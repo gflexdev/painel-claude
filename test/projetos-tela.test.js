@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  avisoDaGaveta, avisoDosRegistros, avisoSemPasta, cabecaDeLigar, chipDoEstado, chipsDaSessao, clienteDaGaveta, clientesConhecidos,
+  avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, avisoSemPasta, cabecaDeLigar, chipDoEstado, chipsDaSessao, clienteDaGaveta, clientesConhecidos,
   comApelido, contaDoProjeto, estadoDaPasta, linhasDoDevflow, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
   projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
 } from '../public/projetos.js';
@@ -158,4 +158,15 @@ test('bloco Dev-flow: só as raias com topologia deste projeto (sem diferença d
     ],
   }]);
   assert.deepEqual(linhasDoDevflow(repositorios, 'Sem raia'), []);
+});
+
+test('Ações da Mesa na página (#127): o chip do estado, quem e quando; o resumo conta as em curso', () => {
+  const acao = (estado, o = {}) => ({ id: 'a1', raia: 'BETA', titulo: 'Review #1015 · BETA', estado, quem: 'mac', pedidaEm: AGORA - 30 * MIN, encerradaEm: null, ...o });
+  assert.deepEqual(linhaDaAcao(acao('executando'), AGORA), { titulo: 'Review #1015 · BETA', chip: { classe: 'anda', texto: 'Executando' }, meta: 'você, pelo Mac · pedida há 30\u00a0min' });
+  assert.deepEqual(linhaDaAcao(acao('divergencia', { quem: 'celular' }), AGORA).chip, { classe: 'erro', texto: '⚠ Divergência' });
+  assert.equal(linhaDaAcao(acao('confirmando'), AGORA).chip.classe, 'entregue');
+  assert.deepEqual(linhaDaAcao(acao('validada', { quem: 'auto', encerradaEm: AGORA - 120 * MIN }), AGORA), { titulo: 'Review #1015 · BETA', chip: { classe: 'validada', texto: 'Validada' }, meta: 'automática · validada há 2\u00a0h' });
+  assert.equal(linhaDaAcao(acao('resolvida', { encerradaEm: AGORA - 120 * MIN }), AGORA).meta, 'você, pelo Mac · resolvida há 2\u00a0h');
+  assert.equal(resumoDasAcoes([acao('executando'), acao('divergencia'), acao('validada')]), '2 em curso');
+  assert.equal(resumoDasAcoes([acao('validada')]), 'nenhuma em curso');
 });

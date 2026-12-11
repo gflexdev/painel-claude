@@ -862,6 +862,15 @@ export function createMesaAcoes(deps) {
         };
       });
     },
+    /**
+     * O histórico da Raia (GET /api/mesa/acoes?ate=): as Ações encerradas antes de `ate`, a mais recente primeiro, com
+     * `encerradaEm`; `proximo` é o `ate` da página seguinte, ou null.
+     */
+    historicoDaRaia(raia, { ate, limite = 20 }) {
+      const linhas = banco.acoesEncerradas(raia.projeto, raia.repositorio, ate, limite + 1);
+      const acoes = linhas.slice(0, limite).map((a) => ({ ...vistaDaAcao(a), encerradaEm: a.encerradaEm }));
+      return { acoes, proximo: linhas.length > limite ? acoes.at(-1).encerradaEm : null };
+    },
     /** Para o GET /api/mesa: as Ações ativas da raia (o Andamento e os selos). */
     andamentoDaRaia: (raia) => banco.acoesEmCurso().filter((a) => raiaDa(a)?.id === raia.id).map(vista),
     /**

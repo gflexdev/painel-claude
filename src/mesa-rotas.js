@@ -12,6 +12,8 @@
 //   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina?, alvo?, aparelho? }: o ▶ (PR 9, src/mesa-acoes.js)
 //                                      e os descartes (descartar_rascunho com prs, descartar_registro com o alvo: o id do
 //                                      passo); as Ações devolvem `acoes`, com o selo, e o pedido igual dá 409 com `acao`
+//   GET  /api/mesa/acoes?raia=&ate=    o Andamento da raia e, com `ate` (ms), o histórico: as Ações encerradas antes
+//                                      dele, 20 por vez, e `proximo` (o `ate` da página seguinte, ou null) (#127)
 //   GET  /api/mesa/acao/<id>           a Ação aberta: o esperado, o que o Dev-flow mostra, o contexto e o histórico
 //   POST /api/mesa/acao/<id>/cancelar  a Ação que aguarda
 //   POST /api/mesa/acao/<id>/refazer   { aparelho? }: tentar de novo a Divergência (a Ação nova, ligada)
@@ -30,7 +32,7 @@ import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js'
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|decisao)|\/(ficha|pipeline)\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(cancelar|refazer|resolver))?)?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|acoes|decisao)|\/(ficha|pipeline)\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(cancelar|refazer|resolver))?)?$/;
 const PR = /^\d{1,7}$/;
 const POST = new Set(['medir', 'chaves', 'acao', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
@@ -248,6 +250,19 @@ export function createMesaRoutes(deps) {
     return acao ? sendJson(res, 200, { success: true, data: acao }) : erro(res, 404, 'a Ação não existe');
   }
 
+  /** O Andamento da raia e, com `ate`, o histórico das Ações encerradas (spec 3.8). */
+  function acoesDaRaia(res, url) {
+    const raia = raiaDaRota(url.searchParams.get('raia') ?? '');
+    if (!raia) return erro(res, 400, 'a raia não está na Mesa');
+    const ate = url.searchParams.get('ate');
+    if (ate !== null && !/^\d{1,15}$/.test(ate)) return erro(res, 400, 'ate é uma hora em ms');
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const andamento = mesaAcoes.andamentoDaRaia(raia);
+    if (ate === null) return sendJson(res, 200, { success: true, data: { andamento } });
+    const { acoes: historico, proximo } = mesaAcoes.historicoDaRaia(raia, { ate: Number(ate) });
+    return sendJson(res, 200, { success: true, data: { andamento, historico, proximo } });
+  }
+
   /** Cancelar a que aguarda e as duas saídas da Divergência: tentar de novo e dar por resolvida (com nota). */
   async function saidaDaAcao(req, res, id, saida) {
     const corpo = await lerCorpo(req, res);
@@ -314,6 +329,7 @@ export function createMesaRoutes(deps) {
       else if (nome === 'acao') await acao(req, res);
       else if (nome === 'decisao') await decisao(req, res);
       else if (nome === 'repositorios') repositorios(res);
+      else if (nome === 'acoes') acoesDaRaia(res, url);
       else if (saida) await saidaDaAcao(req, res, idDaAcao, saida);
       else if (idDaAcao) verAcao(res, idDaAcao);
       else if (raiaDaTrain) await train(res, raiaDaTrain, caixaDaTrain, url.searchParams.get('desde'));

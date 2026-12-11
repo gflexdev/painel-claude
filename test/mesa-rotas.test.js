@@ -228,6 +228,7 @@ function acoesFalsas({ erro = null } = {}) {
       return { id, estado: 'resolvida', nota };
     },
     verAcao: (id) => { pedidos.push(['ver', id]); return id === 'n1' ? { id, historico: [{ de: null, para: 'registrada' }] } : null; },
+    historicoDaRaia: (r, o) => { pedidos.push(['historico', r.id, o]); return { acoes: [{ id: 'v1', estado: 'validada', encerradaEm: 90 }], proximo: null }; },
   };
 }
 
@@ -312,6 +313,20 @@ test('GET /api/mesa/acao/<id>: a Ação com o histórico; id torto dá 400 antes
   assert.equal((await app.pedir('/api/mesa/acao/nada')).status, 404);
   assert.deepEqual((await app.pedir('/api/mesa/acao/n1')).body.data, { id: 'n1', historico: [{ de: null, para: 'registrada' }] });
   assert.equal((await (await montar(t, { launch: false, mesaAcoes: falsas })).pedir('/api/mesa/acao/n1')).status, 403);
+});
+
+test('GET /api/mesa/acoes?raia=&ate= (#127): o Andamento da raia e, com ate, o histórico; raia e ate tortos dão 400', async (t) => {
+  const falsas = acoesFalsas();
+  const app = await montar(t, { mesaAcoes: falsas });
+  assert.equal((await app.pedir('/api/mesa/acoes?raia=BETA', { token: null })).status, 401);
+  assert.equal((await (await montar(t, { launch: false, mesaAcoes: falsas })).pedir('/api/mesa/acoes?raia=BETA')).status, 403);
+  assert.equal((await app.pedir('/api/mesa/acoes?raia=nada')).status, 400);
+  assert.equal((await app.pedir('/api/mesa/acoes?raia=BETA&ate=ontem')).status, 400);
+  assert.deepEqual(falsas.pedidos, []);
+  assert.deepEqual((await app.pedir('/api/mesa/acoes?raia=beta')).body.data, { andamento: [{ id: 'n1', tipo: 'review', estado: 'executando', efeito: 'em revisão', raia: 'BETA' }] });
+  const { data } = (await app.pedir('/api/mesa/acoes?raia=BETA&ate=1000')).body;
+  assert.deepEqual([data.historico, data.proximo], [[{ id: 'v1', estado: 'validada', encerradaEm: 90 }], null]);
+  assert.deepEqual(falsas.pedidos, [['historico', 'BETA', { ate: 1000 }]]);
 });
 
 test('POST /api/mesa/acao/<id>/cancelar: só a Ação aguardando; o id torto dá 400', async (t) => {

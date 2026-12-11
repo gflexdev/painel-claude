@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, acaoAberta, andamento, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
+  CAIXAS, acaoAberta, andamento, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -774,4 +774,22 @@ test('pipelineDaVista: sem token, status e link de cada workflow; com token, os 
   // O PR que não está na lista: mostra todos.
   assert.equal(pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: null }] }, 99).length, 1);
   assert.deepEqual(pipelineDaVista(null), []);
+});
+
+test('o histórico das Ações (#127): o endereço da gaveta e as linhas encerradas, com o estado, quem, quando e o link da Ação', () => {
+  assert.equal(rotaDoHistorico('HER · BETA'), '#/mesa/HER%20%C2%B7%20BETA/historico');
+  assert.deepEqual(mesaDoEndereco('#/mesa/BETA/historico'), { raia: 'BETA', caixa: null, pr: null, historico: true });
+  assert.deepEqual(mesaDoEndereco('#/mesa/historico'), { raia: 'historico', caixa: null, pr: null }, 'sem raia é só uma raia com esse nome');
+  const acao = (id, estado, o = {}) => ({
+    id, tipo: 'review', estado, changes: [{ change: 1016, pr: 1015 }], change: 1016, titulo: `Review #1015 · BETA`, assunto: 'Ajusta o frete', quem: 'mac', pedidaEm: AGORA - 3 * 60 * MIN, ...o,
+  });
+  const linhas = historicoDaRaia('BETA', [
+    acao('v1', 'validada', { encerradaEm: AGORA - 2 * 60 * MIN }),
+    acao('r1', 'resolvida', { quem: 'celular', encerradaEm: AGORA - 5 * MIN, changes: [{ change: 1, pr: 1 }, { change: 2, pr: 2 }, { change: 3, pr: 3 }] }),
+  ], AGORA);
+  assert.deepEqual(linhas.map((l) => [l.selo.t, l.selo.estado, l.changes, l.quem, l.quando, l.href]), [
+    ['Validada', 'validada', 'Ajusta o frete', 'você · Mac', 'há 2\u00a0h', '#/mesa/BETA/acao/v1'],
+    ['Resolvida', 'resolvida', '#1, #2 e mais 1', 'você · celular', 'há 5\u00a0min', '#/mesa/BETA/acao/r1'],
+  ]);
+  assert.equal(historicoDaRaia('BETA', [acao('a1', 'cancelada', { quem: 'auto', encerradaEm: AGORA - MIN })], AGORA)[0].quem, 'automática');
 });

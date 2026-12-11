@@ -451,6 +451,20 @@ export function createBanco({ arquivo }) {
     /** As Ações da raia pedidas desde `desde` (a Ação repetida no mesmo dia pede nota), em qualquer estado. */
     acoesDesde: (projeto, repositorio, desde) => db.prepare(`${ACAO_NOVA} WHERE projeto = ? AND repositorio = ? AND pedida_em >= ? ORDER BY pedida_em, rowid`)
       .all(projeto, repositorio ?? '', desde).map(acaoNovaDaLinha),
+    /**
+     * As Ações encerradas (validada, cancelada, resolvida) da raia antes de `ate`, a mais recente primeiro, com
+     * `encerradaEm` (a hora do último evento). O histórico da Raia (#127).
+     */
+    acoesEncerradas: (projeto, repositorio, ate, limite) => db.prepare(`SELECT * FROM (SELECT x.*, (SELECT MAX(em) FROM acao_evento WHERE acao_id = x.id) AS encerradaEm
+      FROM (${ACAO_NOVA} WHERE projeto = ? AND repositorio = ? AND estado IN ('validada', 'cancelada', 'resolvida')) x) WHERE encerradaEm < ?
+      ORDER BY encerradaEm DESC, pedidaEm DESC LIMIT ?`).all(projeto, repositorio ?? '', ate, limite).map(acaoNovaDaLinha),
+    /**
+     * As Ações do projeto (todas as raias, sem diferença de maiúsculas), a mais nova primeiro, até `limite`; a
+     * encerrada leva `encerradaEm`. A página do Projeto (#127).
+     */
+    acoesDoProjeto: (nome, limite) => db.prepare(`SELECT x.*, CASE WHEN x.estado IN ('validada', 'cancelada', 'resolvida')
+      THEN (SELECT MAX(em) FROM acao_evento WHERE acao_id = x.id) END AS encerradaEm FROM (${ACAO_NOVA}) x ORDER BY pedidaEm DESC`).all()
+      .filter((a) => chave(a.projeto) === chave(nome)).slice(0, limite).map(acaoNovaDaLinha),
     /** As Ações ativas (com a Divergência aberta), da mais antiga para a mais nova. */
     acoesEmCurso: () => db.prepare(`${ACAO_NOVA} WHERE estado IN ${ATIVAS} ORDER BY pedida_em, rowid`).all().map(acaoNovaDaLinha),
     /** O histórico da Ação, na ordem em que aconteceu. Só recebe INSERT: nenhuma função apaga linha daqui. */

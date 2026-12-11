@@ -112,6 +112,24 @@ export function chipDoEstado(estado, entregaNova) {
   return { classe: CLASSE_DO_ESTADO[estado?.estado] ?? 'parada', texto: pilulaDoEstado(estado, entregaNova ? { respondidaEm: null } : null) };
 }
 
+// As Ações da Mesa (spec da Mesa com Ações, 3.9): no lugar das Demandas que a Mesa abria. A cor segue a do selo na Mesa.
+const CHIP_DA_ACAO = {
+  registrada: ['', 'Registrada'], aguardando: ['', 'Aguardando'], executando: ['anda', 'Executando'], confirmando: ['entregue', 'Confirmando'],
+  divergencia: ['erro', '⚠ Divergência'], validada: ['validada', 'Validada'], cancelada: ['', 'Cancelada'], resolvida: ['', 'Resolvida'],
+};
+const QUEM_DA_ACAO = { mac: 'você, pelo Mac', celular: 'você, pelo celular', auto: 'automática' };
+/** Uma Ação da Mesa na página do projeto: o chip do estado e "você, pelo Mac · validada há 2 h". */
+export function linhaDaAcao(a, agora) {
+  const [classe, texto] = CHIP_DA_ACAO[a.estado] ?? ['', a.estado];
+  const quando = a.encerradaEm ? `${texto.toLowerCase()} ${quandoFoi(a.encerradaEm, agora)}` : `pedida ${quandoFoi(a.pedidaEm, agora)}`;
+  return { titulo: a.titulo, chip: { classe, texto }, meta: `${QUEM_DA_ACAO[a.quem] ?? a.quem} · ${quando}` };
+}
+/** O resumo do bloco Ações da Mesa: quantas estão em curso (a Divergência conta). */
+export function resumoDasAcoes(acoes) {
+  const n = acoes.filter((a) => !['validada', 'cancelada', 'resolvida'].includes(a.estado)).length;
+  return n ? `${n} em curso` : 'nenhuma em curso';
+}
+
 /** A linha da demanda: "2 sessões (1 de fora) · 1 entrega · aberta há 2 h". */
 export function metaDaDemanda({ sessoes, entregas, criadaEm }, agora) {
   const deFora = sessoes.filter((s) => s.deFora).length;

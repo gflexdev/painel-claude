@@ -5,11 +5,12 @@
 // abertura da lista (ou depois de salvar). O bloco Dev-flow (PR 8) lê GET /api/mesa/repositorios uma vez por abertura
 // da página e depois de cada chave, só com o Ajuste Abrir sessões.
 import { el } from './format.js';
+import { rotaDaAcao } from './mesa.js';
 import { rotaDaDemanda } from './modos.js';
 import {
   avisoDaGaveta, avisoDosRegistros, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, linhaCurtaDoProjeto,
-  linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes,
-  rotaDoProjeto, subtituloDoGrupo,
+  linhaDaAcao, linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes,
+  resumoDasAcoes, rotaDoProjeto, subtituloDoGrupo,
 } from './projetos.js';
 
 const ESPERA_MS = 2000;
@@ -376,6 +377,26 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return item;
   }
 
+  /** Uma Ação da Mesa: o título abre a Ação na Mesa (a gaveta, ou a folha no celular). */
+  function itemDaAcao(a) {
+    const v = linhaDaAcao(a, agora());
+    const item = el('div', 'projeto-item');
+    const texto = el('div', 'projeto-item-texto');
+    const meta = el('div', 'projeto-meta');
+    meta.append(chip(v.chip), v.meta);
+    texto.append(link(v.titulo, 'projeto-item-titulo', rotaDaAcao(a.raia, a.id)), meta);
+    item.append(texto);
+    return item;
+  }
+
+  /** As Ações da Mesa (spec 3.9), no lugar das Demandas que a Mesa abria: só com alguma Ação no projeto. */
+  function blocoDasAcoes(acoes = []) {
+    if (!acoes.length) return [];
+    const bloco = secao('projeto-vidro', 'Ações da Mesa', resumoDasAcoes(acoes));
+    bloco.append(...acoes.map(itemDaAcao), el('span', 'projeto-nota', 'Mostra as 20 mais novas, de todas as raias do projeto.'));
+    return [bloco];
+  }
+
   function concluidas({ concluidas: lista, totalConcluidas }) {
     if (!totalConcluidas) return [];
     const caixa = el('details', 'projeto-concluidas');
@@ -464,14 +485,14 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return [bloco];
   }
 
-  function pintarPagina({ projeto, sessoes, demandas, pastas }) {
+  function pintarPagina({ projeto, sessoes, demandas, acoes, pastas }) {
     const principal = el('div', 'projeto-principal');
     const blocoSessoes = secao('projeto-vidro', 'Sessões abertas', resumoDasSessoes(sessoes));
     blocoSessoes.append(...sessoes.map((s) => itemDaSessao(s, projeto, demandas.abertas)));
     if (!sessoes.length) blocoSessoes.append(el('p', 'projeto-resumo', 'Nenhuma sessão aberta neste projeto.'));
     const blocoDemandas = secao('projeto-vidro', 'Demandas', resumoDasDemandas(demandas.abertas.length));
     blocoDemandas.append(...demandas.abertas.map(itemDaDemanda), ...concluidas(demandas));
-    principal.append(blocoSessoes, blocoDemandas);
+    principal.append(blocoSessoes, blocoDemandas, ...blocoDasAcoes(acoes));
     const lado = el('aside', 'projeto-aside');
     lado.append(...blocoDoDevflow(), blocoDasPastas(pastas), blocoDosRegistros());
     const corpo = el('div', 'projeto-corpo');

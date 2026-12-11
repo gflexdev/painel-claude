@@ -146,7 +146,7 @@ function sessoesDaDemanda(demanda, { sessoesDoMotor, ligacoes, sessoes }) {
  *   decoradas, com projetoCadastrado) e maquinas (os ids da escolha)
  */
 export function paginaDoProjeto(dados) {
-  const { projeto, demandas, estadoDe, entrega, contarEntregas, sessoes, maquinas } = dados;
+  const { projeto, demandas, acoes = [], estadoDe, entrega, contarEntregas, sessoes, maquinas } = dados;
   const abertas = demandas.filter((d) => !d.concluidaEm).map((d) => ({
     id: d.id,
     titulo: d.titulo,
@@ -182,6 +182,10 @@ export function paginaDoProjeto(dados) {
       concluidas: concluidas.slice(0, MAX_CONCLUIDAS).map(({ id, titulo, concluidaEm }) => ({ id, titulo, concluidaEm })),
       totalConcluidas: concluidas.length,
     },
+    // As Ações da Mesa no lugar da Demanda (spec 3.9): o id da raia é o repositório, ou o projeto sem repositórios.
+    acoes: acoes.map((a) => ({
+      id: a.id, raia: a.repositorio || a.projeto, titulo: a.titulo, estado: a.estado, quem: a.quem, pedidaEm: a.pedidaEm, encerradaEm: a.encerradaEm ?? null,
+    })),
     pastas,
   };
 }

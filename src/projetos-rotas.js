@@ -22,6 +22,7 @@ import { projectRoot, sessionName } from './state.js';
 
 const MAX_BODY = 16 * 1024;
 const MAX_REGISTROS = 20;
+const MAX_ACOES = 20;
 const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
 const OFF = 'desligado nos Ajustes';
@@ -70,6 +71,7 @@ export function createProjetosRoutes(deps) {
       data: paginaDoProjeto({
         projeto,
         demandas: banco.demandasDoProjeto(projeto.nome),
+        acoes: banco.acoesDoProjeto(projeto.nome, MAX_ACOES),
         estadoDe,
         sessoesDoMotor: banco.sessoesDaDemanda,
         ligacoes: banco.ligacoesDaDemanda,

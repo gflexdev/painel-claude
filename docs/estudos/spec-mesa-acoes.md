@@ -187,6 +187,12 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
 | `POST /api/mesa/acao/<id>/refazer` | só de divergência: cria a Ação nova ligada |
 | `POST /api/mesa/acao/<id>/resolver` | `{ nota }`, só de divergência e só com nota |
 
+**Como entrou (#127):** o `GET /api/mesa/acoes?raia=` dá o Andamento da raia; com `ate` (ms), também `historico` (as
+encerradas antes dele, validada, cancelada e resolvida, 20 por vez, a mais recente primeiro, com `encerradaEm`, a hora
+do último evento) e `proximo` (o `ate` da página seguinte, ou null). Os movimentos de fora continuam saindo da
+leitura no front (#123), e a Mesa segue lendo o Andamento pelo `GET /api/mesa`; a rota nova serve o histórico. A
+página do Projeto recebe `acoes` em `GET /api/projetos/<nome>`: as 20 mais novas de todas as raias do projeto.
+
 Saem as rotas `cancelar`, `dispensar` e `script` antigas: o descarte vira Ação. O descarte do registro de uma Sessão
 de passo, que a tabela do 3.2 não trazia, também vira Ação (`descartar_registro`, por script, valida quando o passo
 sai do `step-session list`, prazo de 2 min), para a rota `script` sair inteira (#119). A `decisao` fica e passa a criar a Ação
