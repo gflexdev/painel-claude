@@ -22,6 +22,8 @@ test('com PAINEL_MOTOR, esperar-mensagem.sh sai na hora mesmo sem painel (sem as
   await new Promise((resolve, reject) => {
     const filho = execFile('/bin/sh', [caminho('esperar-mensagem.sh')], { env: { PATH: process.env.PATH, PAINEL_MOTOR: '1', PAINEL_PORT: '1' }, timeout: 4000 },
       (erro) => (erro ? reject(erro) : resolve()));
+    // O hook sai antes de ler o stdin (a guarda vem primeiro): se ele ganhar a corrida, a escrita dá EPIPE, e isso é o esperado.
+    filho.stdin.on('error', () => {});
     filho.stdin.end('{}');
   });
   assert.ok(Date.now() - inicio < 2000);
