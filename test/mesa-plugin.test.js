@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida, passosDaSaida,
-  rascunhosDaSaida, registrosDaSaida, repoDaUrl, scriptDaMesa, scriptDosNomes, versaoServe,
+  motivosDoRelatorio, rascunhosDaSaida, registrosDaSaida, relatoriosDaSaida, repoDaUrl, scriptDaMesa, scriptDosNomes, versaoServe,
 } from '../src/mesa-plugin.js';
 import { aspas } from '../src/remoto.js';
 
@@ -212,4 +212,21 @@ test('registrosDaSaida: as chaves do session.sh list --json; o resto fica de for
   ]);
   assert.throws(() => registrosDaSaida('{}'), (e) => e.tipo === 'formato');
   assert.throws(() => registrosDaSaida('nada'), (e) => e.tipo === 'formato');
+});
+
+test('motivosDoRelatorio: o Veredito, os ### de Bloqueadores, Achados e Ressalvas e o que pede o Revisor (Desvio 16)', () => {
+  const relatorio = [
+    '# `pr-review` — PR #797', '- **Veredito:** review (1 achado a tratar, MEDIUM)', '## A rodada anterior', '### 1. já corrigido',
+    '## Bloqueadores', '### 1. `src/a.ts:50` — override fica âmbar — MEDIUM', '## Ressalvas', '### 2. `b.ts` — totalCount — LOW',
+    '**Para o Revisor decidir (não muda o veredito): as 4 colunas são da Ethos.**', '## Verificado e OK', '### tudo certo',
+  ].join('\n');
+  assert.deepEqual(motivosDoRelatorio(relatorio), {
+    resumo: 'review (1 achado a tratar, MEDIUM)',
+    motivos: [{ texto: 'src/a.ts:50 — override fica âmbar — MEDIUM', bloqueia: true }, { texto: 'b.ts — totalCount — LOW', bloqueia: false }],
+    decidir: ['as 4 colunas são da Ethos.'],
+  });
+  assert.deepEqual(motivosDoRelatorio(null), { resumo: null, motivos: [], decidir: [] });
+  const porPr = relatoriosDaSaida(`${JSON.stringify({ pr: 797, relatorio })}\nnão é json\n${JSON.stringify({ pr: 1, relatorio: null })}\n`);
+  assert.deepEqual([...porPr.keys()], [797], 'linha torta e rascunho sem texto ficam de fora');
+  assert.equal(porPr.get(797).relatorio, relatorio);
 });

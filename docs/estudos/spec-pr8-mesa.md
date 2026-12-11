@@ -410,6 +410,10 @@ ficam no servidor.
 - **Na tela, depois do clique** (Desvio 15): a linha diz "abrindo a sessão… no <máquina>" até o POST voltar. A gaveta de
   Revisar põe as em review em cima ("Em review") e as livres embaixo ("Para revisar"), e a linha de cada Change abre a
   Ficha.
+- **O review pronto se decide na linha** (Desvio 16): com o rascunho salvo e a sessão de review parada, a linha mostra o
+  veredito, o resumo, os motivos do relatório e o que pede você, com "Publicar aprovado" (ou "pedindo mudanças"),
+  trocar o veredito e "Descartar". O botão escreve o OK na sessão de review (`POST /api/mesa/decisao`), que publica e
+  fecha o passo.
 
 ### 3.9 Espera por vaga — PR 9
 

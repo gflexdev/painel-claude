@@ -471,3 +471,28 @@ body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
   .mesa-gaveta-pe .mesa-bt { height: 48px; justify-content: center; font-size: 15px; }
   .mesa-gaveta-pe .mesa-nota { text-align: center; }
 }
+
+/* O review pronto (Desvio 16): o veredito numa régua à esquerda, verde ou vermelha, e os motivos em leitura curta. */
+.mesa-rascunho {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 10px 14px; border-left: 3px solid var(--cb-parada-texto);
+  border-radius: 0 12px 12px 0; background: rgba(91, 214, 160, .06);
+}
+.mesa-rascunho[data-veredito='mudancas'] { border-left-color: var(--cb-esperando-texto); background: rgba(255, 107, 122, .06); }
+.mesa-rascunho-veredito, .mesa-rascunho-decidir { margin: 0; font-size: var(--cb-letra-m); color: var(--cb-tinta); overflow-wrap: anywhere; }
+.mesa-rascunho-veredito b { color: var(--cb-parada-texto); }
+.mesa-rascunho[data-veredito='mudancas'] .mesa-rascunho-veredito b { color: var(--cb-esperando-texto); }
+.mesa-rascunho-decidir { font-size: var(--cb-letra-p); }
+.mesa-rascunho-decidir b { color: var(--cb-tinta-forte); }
+.mesa-rascunho-motivos { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
+.mesa-rascunho-motivos li {
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.mesa-rascunho-motivos li[data-bloqueia] { color: var(--cb-tinta); }
+.mesa-rascunho-motivos li[data-bloqueia]::marker { color: var(--cb-esperando-texto); }
+.mesa-rascunho-mais { list-style: none; margin-left: -18px; color: var(--cb-tinta-apagada); }
+.mesa-rascunho-todo summary { cursor: pointer; width: fit-content; font-size: var(--cb-letra-p); font-weight: 600; color: var(--cb-link); }
+.mesa-rascunho-todo summary:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: 4px; }
+.mesa-rascunho-texto {
+  margin: 6px 0 0; padding: 10px 12px; max-height: 340px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  border-radius: 10px; background: rgba(8, 9, 23, .45); font: 12px/1.5 var(--cb-fonte-codigo); color: var(--cb-tinta-suave);
+}

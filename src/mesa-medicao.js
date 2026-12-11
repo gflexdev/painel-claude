@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import { join } from 'node:path';
 import {
   SCRIPT_DOS_PLUGINS, TEMPOS, candidatosDoInstalled, erroDoPlugin, escolherPlugin, leituraDaFila, loginDaSaida, nomesDaSaida,
-  passosDaSaida, rascunhosDaSaida, registrosDaSaida, scriptDaMesa, scriptDosNomes, versaoServe,
+  passosDaSaida, rascunhosDaSaida, registrosDaSaida, relatoriosDaSaida, scriptDaMesa, scriptDosNomes, versaoServe,
 } from './mesa-plugin.js';
 import { raiaPeloId } from './mesa-raias.js';
 import { suaVez } from '../public/mesa.js';
@@ -181,7 +181,10 @@ export function createMedicao(deps) {
     const onde = { clone: raia.clones[m.id], plugin: plugin.installPath, vps: m.tipo !== 'mac' };
     try {
       const saida = await run(m, scriptDaMesa('rascunhos', onde), { timeout: TEMPOS.rascunhos });
-      e.rascunhos[m.id] = rascunhosDaSaida(saida).map((r) => ({ ...r, maquina: m.id }));
+      const lista = rascunhosDaSaida(saida);
+      // Os motivos só se há rascunho: a máquina sem nenhum não paga a segunda chamada.
+      const textos = lista.length ? relatoriosDaSaida(await run(m, scriptDaMesa('relatorios', onde), { timeout: TEMPOS.relatorios }).catch(() => '')) : new Map();
+      e.rascunhos[m.id] = lista.map((r) => ({ ...r, ...textos.get(r.pr), maquina: m.id }));
     } catch (error) {
       onError(`os rascunhos de ${raia.id} não vieram de ${m.nome}`, error);
     }

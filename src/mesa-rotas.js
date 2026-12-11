@@ -9,20 +9,21 @@
 //   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina? }: o ▶ (PR 9, src/mesa-acoes.js)
 //   POST /api/mesa/script              { raia, script, alvo }: os descartes, sem sessão
 //   POST /api/mesa/cancelar            { id }: a ação que espera vaga
+//   POST /api/mesa/decisao             { raia, pr, decisao }: o review pronto, decidido pela linha (vai à sessão)
 // Todas pedem o token. As que rodam script ou mudam algo pedem também o Ajuste Abrir sessões (launch); o GET /api/mesa
 // não pede, e por isso sem o launch não devolve caminho de máquina. <raia> é o id de uma raia da Mesa e <pr> só dígitos:
 // o resto é recusado com 400 antes de chegar a qualquer script.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBody, sendJson } from './http.js';
-import { ACOES, SCRIPTS } from './mesa-acoes.js';
+import { ACOES, DECISOES, SCRIPTS } from './mesa-acoes.js';
 import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js';
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
 const PR = /^\d{1,7}$/;
-const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar']);
+const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
 const ID = /^[\w-]{1,80}$/;
 const MAX_PRS = 100;
@@ -188,6 +189,21 @@ export function createMesaRoutes(deps) {
     }
   }
 
+  async function decisao(req, res) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const raia = typeof corpo.raia === 'string' ? raiaPeloId(raias(), corpo.raia) : null;
+    if (!raia) return erro(res, 400, 'a raia não está na Mesa');
+    if (!numeroDePr(corpo.pr)) return erro(res, 400, 'número do PR inválido');
+    if (!DECISOES.includes(corpo.decisao)) return erro(res, 400, 'decisão desconhecida');
+    try {
+      return sendJson(res, 200, { success: true, data: await mesaAcoes.decidirReview({ raia: raia.id, pr: corpo.pr, decisao: corpo.decisao }) });
+    } catch (error) {
+      return erroDaAcao(res, error);
+    }
+  }
+
   function repositorios(res) {
     const chaves = banco?.chavesDaMesa() ?? [];
     const doPar = (r) => chaves.find((c) => chave(c.projeto) === chave(r.projeto) && chave(c.repositorio) === chave(r.repositorio));
@@ -236,6 +252,7 @@ export function createMesaRoutes(deps) {
       else if (nome === 'acao') await acao(req, res);
       else if (nome === 'script') await script(req, res);
       else if (nome === 'cancelar') await cancelar(req, res);
+      else if (nome === 'decisao') await decisao(req, res);
       else if (nome === 'repositorios') repositorios(res);
       else if (prDaBusca) {
         if (!PR.test(prDaBusca)) erro(res, 400, 'número do PR inválido');

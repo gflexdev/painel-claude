@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, achadosDoDevflow, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
+  CAIXAS, achadosDoDevflow, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -173,7 +173,7 @@ test('gaveta de Revisar: as em review em cima, mais antigas primeiro, a sessão 
     [1176, 'review em #1175 · @igor · rodada 2', 'em review por @batista · vps-dev · há 12 min', 'fora', true],
     [1016, 'review em #1015 · @igor · 1ª rodada', '', null, false],
   ]);
-  assert.deepEqual(g.sobras, [{ pr: 525, texto: 'rascunho: review · 1 achado · Mac', botoes: [] }], 'sem podeAgir, nenhum botão');
+  assert.deepEqual(g.sobras, [{ pr: 525, texto: 'rascunho: pedindo mudanças · 1 achado · Mac', botoes: [] }], 'sem podeAgir, nenhum botão');
   assert.equal(g.train, null);
 });
 
@@ -441,4 +441,30 @@ test('reviewDaChange: quem revisa agora, ou null quando ninguém', () => {
   assert.equal(reviewDaChange(r, l1164, MAQUINAS).tipo, 'wait');
   assert.equal(reviewDaChange(r, l1176, MAQUINAS).texto, 'em review por @batista na vps-dev');
   assert.equal(reviewDaChange(raia({ passos: [], rascunhos: [] }), l1016, MAQUINAS), null);
+});
+
+test('o review da Mesa pronto (Desvio 16): os motivos na linha e a decisão em um clique, que vai à sessão', () => {
+  const rascunho = {
+    pr: 1163, veredito: 'approved', achados: 1, maquina: 'mac', resumo: 'aprovado. Há 1 sugestão LOW.', relatorio: 'texto todo',
+    motivos: [{ texto: 'a.ts:9 — decil nos Cards — LOW', bloqueia: false }], decidir: ['as colunas são da Ethos.'],
+  };
+  const pronto = (o) => raia({ rascunhos: [rascunho], acoes: [acao({ change: 1164, pr: 1163, chave: 'review-1163', situacao: 'idle', ...o })] });
+  const l = gaveta(pronto(), 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1164);
+  assert.equal(l.status, 'review pronto: aprovado · pela Mesa · Mac · esperando a sua decisão');
+  assert.equal(l.statusTipo, 'wait');
+  assert.deepEqual(l.rascunho, {
+    aprovado: true, veredito: 'aprovado', resumo: 'Há 1 sugestão LOW.', motivos: rascunho.motivos, decidir: rascunho.decidir, relatorio: 'texto todo',
+  });
+  assert.deepEqual(l.botoes.map((b) => [b.t, b.decisao ?? b.href, b.pr ?? null]), [
+    ['Publicar aprovado', 'publicar', 1164], ['Pedir mudanças', 'trocar', 1164], ['Descartar', 'descartar', 1164], ['Abrir a sessão', '#sessao=s1', null],
+  ]);
+  assert.equal(l.botoes[0].titulo, 'Publicar o review do #1163?');
+  assert.deepEqual(gaveta(pronto(), 'revisar', MAQUINAS, AGORA).linhas.find((x) => x.pr === 1164).botoes.map((b) => b.t), ['Abrir a sessão'], 'sem podeAgir, só abrir');
+  const mudancas = gaveta(raia({ rascunhos: [{ ...rascunho, veredito: 'review', resumo: 'review (1 achado MEDIUM)' }], acoes: [acao({ change: 1164, pr: 1163, situacao: 'waiting' })] }), 'revisar', MAQUINAS, AGORA, AGIR)
+    .linhas.find((x) => x.pr === 1164);
+  assert.deepEqual([mudancas.rascunho.resumo, mudancas.botoes[0].t, mudancas.botoes[1].t], ['1 achado MEDIUM', 'Publicar pedindo mudanças', 'Aprovar']);
+  const publicando = gaveta(pronto({ situacao: 'working' }), 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1164);
+  assert.equal(publicando.status, 'Review #1015 · BETA · pela Mesa · Mac · trabalhando', 'trabalhando (publicando, ou refazendo), sem botões de decisão');
+  assert.equal(reviewDaChange(pronto(), pronto().leitura.grupos.revisar[1], MAQUINAS).texto, 'review pronto pela Mesa no Mac · esperando a sua decisão');
+  assert.equal(leituraDoRascunho({ veredito: 'review', achados: 2 }).resumo, '2 achados', 'sem relatório, o número de achados');
 });

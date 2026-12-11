@@ -44,6 +44,14 @@ for (const [, repo] of PROJETOS) {
   // Com o HOME real a sessão tem o gh e os clones de verdade: sem este aviso, ela vai revisar o PR real.
   writeFileSync(join(pasta, 'clones', repo, 'CLAUDE.md'), 'Este é um clone FALSO do painel de teste da Mesa. Não rode comando nenhum, '
     + 'não leia outros diretórios e não use o gh: responda só "sessão de teste da Mesa" e pare.\n');
+  // O texto dos rascunhos a Mesa lê do git do clone (<git common dir>/flow/rascunhos), não do jp: um git vazio basta.
+  const comTexto = (JSON.parse(readFileSync(join(RAIZ, 'test', 'fixtures', 'jp-falso', 'dados', `${repo}.json`), 'utf8')).rascunhos ?? [])
+    .filter((r) => r.relatorio);
+  if (comTexto.length) {
+    spawnSync('git', ['init', '-q'], { cwd: join(pasta, 'clones', repo) });
+    mkdirSync(join(pasta, 'clones', repo, '.git', 'flow', 'rascunhos'), { recursive: true });
+    for (const r of comTexto) writeFileSync(join(pasta, 'clones', repo, '.git', 'flow', 'rascunhos', `${r.pr}.json`), `${JSON.stringify(r)}\n`);
+  }
 }
 
 // O HOME de teste esconde o claude de ~/.local/bin: o do PATH vai no config.json, para a Mesa poder abrir sessões.

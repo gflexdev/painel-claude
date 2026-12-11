@@ -68,6 +68,23 @@ const podeAbrir = (raia, podeAgir) => Boolean(podeAgir && raia.leitura && !raia.
 const livre = (raia, caixa, l, abrindo) => !emEspera(l) && !acaoDe(raia, l) && !abrindoDe(raia, l, abrindo)
   && !(caixa.id === 'revisar' && (passoDe(raia, l) || rascunhoDe(raia, l)));
 
+/** O veredito do rascunho: o jp grava `approved` (antes `aprovado`) ou `review`, que é pedir mudanças. */
+const aprovadoDe = (r) => /^(approved|aprovado)$/i.test(String(r?.veredito ?? ''));
+/**
+ * O rascunho em leitura rápida (Desvio 16): o veredito em palavras, o resumo da linha do Veredito, os motivos (os `###`
+ * de Bloqueadores, Achados e Ressalvas), o que o review pede você decidir e o texto todo.
+ */
+export function leituraDoRascunho(r) {
+  const aprovado = aprovadoDe(r);
+  const resumo = String(r.resumo ?? '').replace(/^(approved|aprovado|review)\b[.:]?\s*/i, '').replace(/^\((.*)\)$/, '$1').trim();
+  return {
+    aprovado, veredito: aprovado ? 'aprovado' : 'pedindo mudanças', resumo: resumo || contar(r.achados, 'achado', 'achados'),
+    motivos: r.motivos ?? [], decidir: r.decidir ?? [], relatorio: r.relatorio ?? null,
+  };
+}
+/** O review da Mesa terminou a análise e espera você: rodando, com o rascunho salvo e a sessão parada. */
+const prontoParaDecidir = (raia, l, a) => a.acao === 'review' && a.estado === 'rodando' && a.situacao !== 'working' && Boolean(rascunhoDe(raia, l));
+
 /**
  * Em que pé está o review de uma Change de Revisar, ou null quando ninguém está revisando: abrindo (o ▶ acabou de ir),
  * esperando vaga, pela Mesa, fora da Mesa ou com o rascunho pronto. `curto` é o da trilha da Ficha.
@@ -78,6 +95,9 @@ export function reviewDaChange(raia, l, maquinas, abrindo = null) {
   }
   const a = acaoDe(raia, l);
   if (a?.estado === 'esperando') return { tipo: 'vaga', curto: 'review esperando vaga', texto: 'review esperando vaga' };
+  if (a && prontoParaDecidir(raia, l, a)) {
+    return { tipo: 'wait', curto: 'review feito, esperando a sua decisão', texto: `review pronto pela Mesa ${noNa(maquinas, a.maquina)} · esperando a sua decisão` };
+  }
   if (a) {
     const como = SITUACAO_DA_SESSAO[a.situacao];
     return { tipo: 'mesa', curto: `em review pela Mesa · ${nomeDa(maquinas, a.maquina)}`, texto: `em review pela Mesa ${noNa(maquinas, a.maquina)}${como ? ` · ${como}` : ''}` };
@@ -363,18 +383,49 @@ function daAcao(a, maquinas, agir) {
   };
 }
 
+/**
+ * O review da Mesa pronto (Desvio 16): os motivos na linha e a decisão em um clique. Os botões escrevem na sessão de
+ * review, que espera o seu OK; ela publica, põe as dependências no corpo e fecha o passo.
+ */
+function decisaoDoReview(raia, l, a, maquinas, agir) {
+  const d = leituraDoRascunho(rascunhoDe(raia, l));
+  const n = numero(l);
+  const outro = d.aprovado ? 'pedindo mudanças' : 'aprovado';
+  return {
+    status: `review pronto: ${d.veredito} · pela Mesa · ${nomeDa(maquinas, a.maquina)} · esperando a sua decisão`, statusTipo: 'wait',
+    situacao: a.situacao ?? null, rascunho: d,
+    botoes: [
+      agir && {
+        t: d.aprovado ? 'Publicar aprovado' : 'Publicar pedindo mudanças', decisao: 'publicar', pr: n, classe: 'cheio', titulo: `Publicar o review do #${a.pr}?`, botao: 'Publicar',
+        confirma: `Vai ao GitHub ${d.aprovado ? 'aprovando o PR' : 'pedindo mudanças ao autor'}. A sessão de review publica, põe as dependências no corpo e fecha o passo.`,
+      },
+      agir && {
+        t: d.aprovado ? 'Pedir mudanças' : 'Aprovar', decisao: 'trocar', pr: n, classe: 'leve', titulo: `Publicar o #${a.pr} ${outro}?`, botao: 'Trocar e publicar',
+        confirma: `O review diz ${d.veredito}; a sessão troca o veredito para ${outro}, salva o rascunho de novo e publica. Se o GitHub recusar, ela para e diz por quê.`,
+      },
+      agir && {
+        t: 'Descartar', decisao: 'descartar', pr: n, classe: 'leve', titulo: `Descartar o review do #${a.pr}?`, botao: 'Descartar',
+        confirma: 'A sessão apaga o rascunho e fecha o registro sem publicar nada. O review não volta.',
+      },
+      abrirSessao(a),
+    ].filter(Boolean),
+  };
+}
+
 /** Os botões de uma Change da gaveta, como no canvas (Task 11 do plano do PR 9). */
 function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   const n = numero(l);
   if (abrindoDe(raia, l, abrindo)) return { status: abrindoEm(maquinas, abrindo.get(chaveDeAbrindo(raia.id, n)), caixa.id === 'revisar'), statusTipo: 'abrindo', botoes: [] };
   const a = acaoDe(raia, l);
+  if (a && caixa.id === 'revisar' && prontoParaDecidir(raia, l, a)) return decisaoDoReview(raia, l, a, maquinas, agir);
   if (a) return daAcao(a, maquinas, agir);
   if (caixa.id === 'revisar') {
     const r = rascunhoDe(raia, l);
     const p = passoDe(raia, l);
     if (r) {
+      const d = leituraDoRascunho(r);
       return {
-        status: `rascunho pronto: ${r.veredito} · ${contar(r.achados, 'achado', 'achados')} · ${nomeDa(maquinas, r.maquina)}`, statusTipo: 'wait',
+        status: `rascunho pronto: ${d.veredito} · ${contar(r.achados, 'achado', 'achados')} · ${nomeDa(maquinas, r.maquina)}`, statusTipo: 'wait', rascunho: d,
         botoes: [
           abre && { t: 'Publicar review', acao: 'publicar_review', prs: [n], classe: 'cheio' },
           agir && descartarRascunho(r.pr, r.maquina, maquinas),
@@ -418,10 +469,10 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   const emReview = (l) => caixa.id === 'revisar' && Boolean(reviewDaChange(raia, l, maquinas, abrindo));
   const ordem = [...ativas.filter(emReview), ...ativas.filter((l) => !emReview(l))];
   const linhas = ordem.map((l) => {
-    const { status, statusTipo, situacao: sit = null, botoes, passo } = botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo });
+    const { status, statusTipo, situacao: sit = null, botoes, passo, rascunho = null } = botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo });
     const fora = passo ? { status: `em review por @${passo.login} · ${nomeDa(maquinas, passo.maquina)} · ${quandoFoi(passo.desde, agora)}`, statusTipo: 'fora' } : {};
     return {
-      pr: l.prod, titulo: l.titulo, autor: l.autor, idade: l.parada, alerta: l.alerta, status, statusTipo, situacao: sit, ...fora, botoes,
+      pr: l.prod, titulo: l.titulo, autor: l.autor, idade: l.parada, alerta: l.alerta, status, statusTipo, situacao: sit, ...fora, botoes, rascunho,
       emReview: emReview(l),
       sub: caixa.id === 'revisar' ? `review em #${l.review} · @${l.autor} · ${l.rotulo}` : `review em #${l.review} · @${l.autor}`,
       bundle: l.conjunto ? `Bundle de ${l.conjunto.membros}` : null,
@@ -437,7 +488,7 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
     linhas,
     sobras: caixa.id === 'revisar'
       ? sobras(raia).map((r) => ({
-        pr: r.pr, texto: `rascunho: ${r.veredito} · ${contar(r.achados, 'achado', 'achados')} · ${nomeDa(maquinas, r.maquina)}`,
+        pr: r.pr, texto: `rascunho: ${leituraDoRascunho(r).veredito} · ${contar(r.achados, 'achado', 'achados')} · ${nomeDa(maquinas, r.maquina)}`,
         botoes: agir ? [descartarRascunho(r.pr, r.maquina, maquinas)] : [],
       }))
       : [],

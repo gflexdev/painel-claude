@@ -173,7 +173,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   /** O texto da confirmação de um botão, ou null para agir direto. O ▶ review sempre confirma. */
   function confirmacaoDe(b) {
-    if (b.confirma) return { titulo: b.t.replace(/^▶ /, ''), texto: b.confirma };
+    if (b.confirma) return { titulo: b.titulo ?? b.t.replace(/^▶ /, ''), texto: b.confirma, botao: b.botao };
     if (b.acao !== 'review') return null;
     const ids = b.maquinas ?? [];
     const onde = ids.length === 1 ? ` ${ids[0] === 'mac' ? 'no' : 'na'} ${maquinas().find((m) => m.id === ids[0])?.nome ?? ids[0]}` : '';
@@ -203,6 +203,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const pedir = async () => {
       const maquina = escolha.escolhida() ?? b.maquina;
       const [caminho, corpoDoPedido] = b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
+        : b.decisao ? ['/api/mesa/decisao', { raia: raia.id, pr: b.pr, decisao: b.decisao }]
         : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
           : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina }];
       // O POST leva uns segundos (lê as Sessões de passo e abre a sessão): até ele voltar, a linha diz "abrindo…".
@@ -227,11 +228,11 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         let pedido = null;
         await new Promise((feito) => {
           confirmar(confirmaNo, {
-            ...confirmacao, manter: 'Voltar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), perigo: Boolean(b.script), corpo: escolha.no,
+            ...confirmacao, manter: 'Voltar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), perigo: Boolean(b.script) || b.decisao === 'descartar', corpo: escolha.no,
             agir: async () => {
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
-              if (b.script) await pedido;
+              if (b.script || b.decisao) await pedido;
             },
           });
           confirmaNo.addEventListener('close', feito, { once: true });
@@ -711,7 +712,39 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       status.append(el('span', '', l.status));
       no.append(status);
     }
+    if (l.rascunho) no.append(rascunhoNo(l.rascunho));
     if (l.botoes?.length) no.append(botoesNo(raia, l.botoes));
+    return no;
+  }
+
+  /** O review pronto, para decidir sem abrir a sessão (Desvio 16): veredito, motivos, o que pede você e o texto todo. */
+  function rascunhoNo(d) {
+    const MAX_MOTIVOS = 4;
+    const no = el('div', 'mesa-rascunho');
+    no.dataset.veredito = d.aprovado ? 'aprovado' : 'mudancas';
+    const veredito = el('p', 'mesa-rascunho-veredito');
+    veredito.append(el('b', '', d.aprovado ? 'Aprovado.' : 'Pede mudanças.'), ` ${d.resumo}`);
+    no.append(veredito);
+    if (d.motivos.length) {
+      const lista = el('ul', 'mesa-rascunho-motivos');
+      lista.append(...d.motivos.slice(0, MAX_MOTIVOS).map((m) => {
+        const item = el('li', '', m.texto);
+        if (m.bloqueia) item.dataset.bloqueia = '';
+        return item;
+      }));
+      if (d.motivos.length > MAX_MOTIVOS) lista.append(el('li', 'mesa-rascunho-mais', `e mais ${d.motivos.length - MAX_MOTIVOS} no texto`));
+      no.append(lista);
+    }
+    d.decidir.forEach((t) => {
+      const pede = el('p', 'mesa-rascunho-decidir');
+      pede.append(el('b', '', 'Para você decidir:'), ` ${t}`);
+      no.append(pede);
+    });
+    if (d.relatorio) {
+      const texto = el('details', 'mesa-rascunho-todo');
+      texto.append(el('summary', '', 'Ler o review inteiro'), el('pre', 'mesa-rascunho-texto', d.relatorio));
+      no.append(texto);
+    }
     return no;
   }
 
