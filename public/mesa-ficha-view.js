@@ -331,7 +331,13 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
       if (d.resumo) item.append(el('p', '', d.resumo));
       return item;
     }));
-    if (!f.mesa.demandas.length) no.append(el('span', 'ficha-rot', 'nenhuma ainda'));
+    // O Movimento de fora: tirado da leitura, com a borda tracejada do Andamento.
+    no.append(...f.mesa.fora.map((m) => {
+      const item = el('div', 'ficha-mesa-demanda ficha-mesa-fora');
+      item.append(el('strong', '', m.titulo), el('span', 'ficha-rot', m.quem), el('p', '', m.frase));
+      return item;
+    }));
+    if (!f.mesa.demandas.length && !f.mesa.fora.length) no.append(el('span', 'ficha-rot', 'nenhuma ainda'));
     return no;
   }
 
@@ -344,7 +350,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     if (f.espera) direita.append(espera(f.espera));
     if (f.bundle) direita.append(bundle(f.bundle));
     if (f.avisos.length) direita.append(avisos(f.avisos));
-    if (f.mesa.acoes.length || f.mesa.demandas.length) direita.append(mesaNo(f));
+    if (f.mesa.acoes.length || f.mesa.demandas.length || f.mesa.fora.length) direita.append(mesaNo(f));
     const colunas = el('div', 'ficha-colunas');
     colunas.append(esquerda, direita);
     mostrar([topo(f.github), cabeca(f), situacao(f), trilha(f), colunas, el('span', 'ficha-rodape', f.rodape)]);

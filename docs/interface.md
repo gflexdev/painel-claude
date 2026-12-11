@@ -43,7 +43,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - As cores das Situações (esperando você, rodando, terminou, erro, parada, encerrada) só representam Situação. A
   variante `-texto` é a de letra pequena.
 - A exceção é o estado da Ação na Mesa (selo e Andamento), que é o mesmo trabalho visto de fora: executando usa o
-  rodando, confirmando o terminou, Divergência o erro com ⚠, e aguardando e registrada ficam neutros. O selo sempre
+  rodando, confirmando o terminou, Divergência o erro com ⚠, e aguardando e registrada ficam neutros. O Movimento de
+  fora também é neutro, com a borda tracejada, no Andamento e na Ficha. O selo sempre
   traz o texto (o Efeito esperado ou o estado), nunca só a cor. A pílula ⚠ N do topo da Mesa usa o erro e não tem o
   halo do coral: a Divergência pede atenção, mas não é "espera você".
 - A Sincronia da Raia (o selo na coluna do nome e a nota do cartão no celular, Web-Mesa-Acoes e Cel-Mesa-Acoes) é a

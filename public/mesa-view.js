@@ -587,14 +587,16 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   /** Mais linhas do Andamento abertas no celular (o "mais N Ações"). */
   let andamentoAberto = false;
-  /** O Andamento entre o topo e as raias: some quando nenhuma Ação está em curso. */
+  /** O Andamento entre o topo e as raias: some quando nenhuma Ação está em curso nem há Movimento de fora. */
   function andamentoNo() {
     const linhas = andamento(raias(), maquinas(), agora());
     if (!linhas.length) return null;
     const secao = el('section', 'mesa-andamento');
     secao.setAttribute('aria-label', 'Andamento');
     const topo = el('div', 'mesa-andamento-topo');
-    topo.append(el('h2', '', 'Andamento'), el('span', '', celular.matches ? resumoDoAndamento(linhas.length) : 'o que você pediu, até o Dev-flow confirmar'));
+    const deFora = linhas.filter((a) => a.fora).length;
+    const resumo = `${resumoDoAndamento(linhas.length - deFora)}${deFora ? ` · ${deFora} de fora` : ''}`;
+    topo.append(el('h2', '', 'Andamento'), el('span', '', celular.matches ? resumo : 'o que você pediu, até o Dev-flow confirmar'));
     secao.append(topo);
     const visiveis = celular.matches && !andamentoAberto ? linhas.slice(0, LINHAS_DO_ANDAMENTO_NO_CELULAR) : linhas;
     secao.append(...visiveis.map((a) => {

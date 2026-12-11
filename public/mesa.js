@@ -62,7 +62,11 @@ const chaveDoPasso = (p) => (p.passo === 'review' ? `review-${p.pr}` : `esteira-
 const daMesa = (raia, p) => (raia.acoes ?? []).some((a) => a.estado === 'rodando' && a.chave === chaveDoPasso(p) && a.maquina === p.maquina)
   || (raia.andamento ?? []).some((a) => a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr
     : p.passo === 'train' && (a.tipo === 'train' || a.tipo === 'release') && a.caixa === p.ambiente));
-const passosDeFora = (raia) => (raia.passos ?? []).filter((p) => !daMesa(raia, p));
+/**
+ * O Movimento de fora: as Sessões de passo vivas da leitura que não são de uma Ação nossa com a mesma chave. Sai só da
+ * leitura e não é gravado; tira o ▶ da Change pelo passoDe (review) e pela trainViva (esteira).
+ */
+export const movimentosDeFora = (raia) => (raia.passos ?? []).filter((p) => !daMesa(raia, p));
 /** A release ou a Train da Mesa em curso (a Divergência não segura a esteira), ou undefined. */
 const publicacaoDa = (raia, caixaId = null) => (raia.andamento ?? []).find((a) => (a.tipo === 'release' || a.tipo === 'train')
   && a.estado !== 'divergencia' && (!caixaId || a.caixa === caixaId));
@@ -273,7 +277,7 @@ function sobras(raia) {
 
 /** As Sessões de passo que rodam fora da Mesa, na caixa de cada uma. */
 function sessoesDa(raia, caixa, maquinas) {
-  return passosDeFora(raia).flatMap((p) => {
+  return movimentosDeFora(raia).flatMap((p) => {
     const onde = nomeDa(maquinas, p.maquina);
     if (caixa.id === 'revisar' && p.passo === 'review') {
       return [{ tipo: 'fora', modo: 'revisao', titulo: `Review #${p.pr} · @${p.login} · ${onde} · fora da Mesa`, passo: p }];
@@ -701,7 +705,7 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
     if (l.em_preparo && !linha.statusTipo) Object.assign(linha, { status: 'PR em rascunho no GitHub: o autor ainda não liberou', statusTipo: 'preparo' });
     return { ...linha, grupo: l.em_preparo ? 'nao' : GRUPO_DO_STATUS[linha.statusTipo] ?? (linha.statusTipo === 'pipeline' ? 'anda' : 'livre') };
   });
-  const train = passosDeFora(raia).find((p) => p.passo === 'train' && p.ambiente === caixa.id);
+  const train = movimentosDeFora(raia).find((p) => p.passo === 'train' && p.ambiente === caixa.id);
   const botao = botaoDaCaixa(raia, caixa, podeAgir, maquinas, abrindo);
   const mesaSemChange = acoesDa(raia, caixa.id).filter((a) => ativa(a) && a.change == null);
   const fins = finsDa(raia, caixa.id, maquinas);
@@ -959,7 +963,8 @@ function changesDa(a) {
 
 /**
  * O Andamento (entre o topo e as raias): as Ações ativas de todas as raias, na ordem do quadro, com o selo, o título,
- * as Changes, a frase de agora, quem pediu e há quanto tempo. A linha abre a gaveta da caixa da Ação.
+ * as Changes, a frase de agora, quem pediu e há quanto tempo. A linha abre a gaveta da caixa da Ação. Os Movimentos de
+ * fora vêm por último.
  */
 export function andamento(raias, maquinas, agora) {
   const comRaia = raias.flatMap((r) => (r.andamento ?? []).map((a) => ({ a, raia: r })));
@@ -971,7 +976,22 @@ export function andamento(raias, maquinas, agora) {
       quem: a.quem === 'auto' ? `automática, pedida às ${hora(a.pedidaEm)}` : `você · ${QUEM_PEDIU[a.quem] ?? a.quem} · ${hora(a.pedidaEm)}`,
       tempo: ha(a.pedidaEm, agora), href: hrefDoSelo(raia.id, a) ?? rotaDaMesa(raia.id, a.caixa),
     };
-  });
+  }).concat(raias.flatMap((r) => movimentosDeFora(r).map((p) => linhaDeFora(r, p, maquinas, agora))));
+}
+
+/** Um Movimento de fora como linha do Andamento e da Ficha: borda tracejada, "movimento de fora · HH:MM", sem selo de estado. */
+export function linhaDeFora(raia, p, maquinas, agora) {
+  const desde = typeof p.desde === 'string' ? Date.parse(p.desde) : p.desde;
+  const review = p.passo === 'review';
+  const l = review ? linhasDe(raia, CAIXAS[0]).find((x) => daLinha(x, p.pr)) : null;
+  return {
+    id: `fora-${p.id}`, fora: true, selo: { t: 'De fora', estado: 'fora', rotulo: 'De fora', alerta: false, pontos: false },
+    titulo: review ? `Review #${p.pr} · ${raia.nome}` : `Train ${AMBIENTE[p.ambiente] ?? p.ambiente} · ${raia.nome}`,
+    changes: review ? `#${l ? numero(l) : p.pr}` : '',
+    frase: `aberta fora da Mesa por @${p.login} ${noNa(maquinas, p.maquina)}; o ▶ volta quando ela terminar`,
+    quem: Number.isFinite(desde) ? `movimento de fora · ${hora(desde)}` : 'movimento de fora',
+    tempo: Number.isFinite(desde) ? ha(desde, agora) : '', href: rotaDaMesa(raia.id, review ? 'revisar' : p.ambiente),
+  };
 }
 
 /** No celular, as 3 primeiras linhas do Andamento e quantas ficaram ("mais N Ações"). */

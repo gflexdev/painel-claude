@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CAIXAS, acaoAberta, andamento, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
-  maquinasDaRaia, mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
+  maquinasDaRaia, mesaDoEndereco, movimentosDeFora, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
 const MIN = 60_000;
@@ -633,7 +633,7 @@ test('a caixa com Ação mostra o selo no lugar do ▶, e a Change da Ação sai
 
 test('o Andamento: Divergência primeiro, a mais antiga antes, com quem pediu, há quanto tempo e aonde leva', () => {
   const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  const linhas = andamento([raia({ andamento: [
+  const linhas = andamento([raia({ passos: [], andamento: [
     nova({ id: 'exe', pedidaEm: AGORA - 30_000 }),
     nova({ id: 'div', estado: 'divergencia', motivo: 'o Dev-flow recusou: sem rascunho', quem: 'celular', pedidaEm: AGORA - 5 * MIN }),
     nova({ id: 'con', estado: 'confirmando', quem: 'auto', changes: [{ change: 1 }, { change: 2 }, { change: 3 }], pedidaEm: AGORA - 2 * MIN }),
@@ -645,6 +645,30 @@ test('o Andamento: Divergência primeiro, a mais antiga antes, com quem pediu, h
   assert.deepEqual([linhas[1].tempo, linhas[1].changes, linhas[2].changes], ['há 30 s', 'feat: mínimo em valor', '#1, #2 e mais 1']);
   assert.equal(linhas[0].href, rotaDaAcao(raia().id, 'div'), 'a Divergência abre a Ação');
   assert.equal(linhas[1].href, rotaDaMesa(raia().id, 'revisar'));
+});
+
+test('o movimento de fora: a Sessão de passo viva sem Ação nossa entra por último no Andamento e tira o ▶ da Change', () => {
+  const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const desde = AGORA - 54 * MIN;
+  const train = { id: 't', passo: 'train', pr: null, ambiente: 'staging', login: 'igor', maquina: 'mac', desde: new Date(desde).toISOString() };
+  const nossa = { id: 'p2', passo: 'review', pr: 1015, login: 'eu', maquina: 'mac', desde: new Date(AGORA - MIN).toISOString() };
+  const r = raia({ passos: [...raia().passos, train, nossa], andamento: [nova()] });
+  assert.deepEqual(movimentosDeFora(r).map((p) => p.id), ['p1', 't'], 'o review #1015 é da Ação nossa (mesma chave e máquina)');
+  assert.deepEqual(movimentosDeFora(raia({ passos: [{ ...nossa, maquina: 'vps-dev' }], andamento: [nova()] })).map((p) => p.id), ['p2'], 'outra máquina é de fora');
+
+  const linhas = andamento([r], MAQUINAS, AGORA);
+  assert.deepEqual(linhas.map((l) => [l.selo.t, Boolean(l.fora)]), [['Executando', false], ['De fora', true], ['De fora', true]], 'os de fora por último');
+  const [, review, deFora] = linhas;
+  assert.deepEqual([review.titulo, review.changes, review.frase], ['Review #1175 · BETA', '#1176', 'aberta fora da Mesa por @batista na vps-dev; o ▶ volta quando ela terminar']);
+  assert.deepEqual([deFora.titulo, deFora.quem, deFora.tempo.replace(/\s/g, ' '), deFora.href], ['Train Staging · BETA', `movimento de fora · ${hora(desde)}`, 'há 54 min', rotaDaMesa('BETA', 'staging')]);
+  assert.equal(review.href, rotaDaMesa('BETA', 'revisar'));
+
+  const [revisar, staging, , production] = caixasDaRaia(r, MAQUINAS, AGORA, AGIR);
+  assert.equal(revisar.botao, null, 'a 1016 tem a Ação, a 1164 o rascunho e a 1176 o review de fora');
+  assert.deepEqual([staging.botao, production.botao], [null, null], 'a Train de fora segura a esteira');
+  const l1176 = gaveta(r, 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1176);
+  assert.ok(!l1176.botoes.some((b) => b.acao === 'review'));
+  assert.ok(!gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).linhas.some((x) => x.botoes.some((b) => b.acao === 'release')));
 });
 
 test('a Divergência: a pílula ⚠ N leva à mais antiga; o selo da caixa, da linha e do Andamento abrem a Ação', () => {
