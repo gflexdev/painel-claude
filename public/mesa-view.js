@@ -995,7 +995,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const daTrain = g.esteira ? g.mesa.find((m) => /^Train/.test(m.titulo)) ?? null : null;
     const deFora = g.esteira && g.train && !daTrain ? { titulo: g.train.titulo, onde: g.train.sub, botoes: g.train.botoes } : null;
     if (g.esteira) lista.append(esteiraNo(raia, g.esteira, daTrain ?? deFora));
-    else if (doPlano?.pedindo && !doPlano.plano) lista.append(el('p', 'mesa-nota', 'lendo a ordem da Train no Dev-flow…'));
+    else if (doPlano?.pedindo && !doPlano.plano) lista.append(el('p', 'mesa-nota', 'lendo a ordem da Train no Dev-flow (leva cerca de 1 min)…'));
     else if (doPlano?.erro && !doPlano.plano) lista.append(el('p', 'mesa-nota', `não deu para ler a ordem da Train: ${doPlano.erro}`));
     lista.append(...g.mesa.filter((m) => m !== daTrain).map((m) => mesaNo(raia, m)));
     for (const grupo of g.grupos) {
