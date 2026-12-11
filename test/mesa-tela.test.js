@@ -540,3 +540,11 @@ test('a Esteira com a Train viva: as que subiram, a em curso com cada workflow, 
   const presa = esteiraDaTrain({ emCurso: [noPlano(1071, { pipeline: FALHOU })], ordem: [], espera: [], motivo: null }, 'production');
   assert.deepEqual([presa.passos[0].estado, presa.passos[0].botoes[0].href, presa.progresso.texto], ['falhou', 'https://ci/p/17', '0 de 1 subiram · 1 falta']);
 });
+
+test('a Train da Mesa em segundo plano: andando, sem sua vez, e a gaveta diz que ela roda', () => {
+  const r = raia({ rascunhos: [], acoes: [acao({ acao: 'train', caixa: 'staging', chave: 'esteira-hml', change: null, pr: null, situacao: 'idle', emFundo: true, titulo: 'Train Staging · BETA (2)', resumo: 'Primeiro registro a sessão.' })] });
+  assert.equal(suaVez([r]), 0);
+  assert.equal(pilulaDaVez([r]), null);
+  const m = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).mesa[0];
+  assert.deepEqual([m.onde, m.statusTipo, m.pergunta ?? null], ['pela Mesa · Mac · a Train roda em segundo plano', 'mesa', null]);
+});

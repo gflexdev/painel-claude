@@ -38,7 +38,7 @@ const abrindoEm = (maquinas, m, review) => `abrindo a sessão${review ? ' de rev
 /** A sessão de uma ação da Mesa em palavras: o que o Clawd dela mostra (trabalhando, pede você, o turno acabou). */
 const SITUACAO_DA_SESSAO = { working: 'trabalhando', waiting: 'pede você', error: 'deu erro', idle: 'espera você', ended: 'sessão encerrada' };
 /** A sessão da ação da Mesa parou e espera você (o OK da Train, uma pergunta, um erro): a linha mostra a última fala dela. */
-const parada = (a) => a.estado === 'rodando' && ['idle', 'waiting', 'error'].includes(a.situacao);
+const parada = (a) => a.estado === 'rodando' && !a.emFundo && ['idle', 'waiting', 'error'].includes(a.situacao);
 /** A última fala termina numa pergunta? Senão a sessão parou no meio do trabalho, sem pedir nada. */
 const perguntou = (a) => /\?\s*$/.test(String(a.resumo ?? '').trim());
 const CORTE = 240;
@@ -467,7 +467,9 @@ function daAcao(a, maquinas, agir) {
       botoes: agir ? [{ t: 'Cancelar', cancelar: a.id, classe: 'leve' }] : [],
     };
   }
-  const como = a.situacao === 'idle' && parada(a) ? (perguntou(a) ? 'pergunta a você' : 'parou no meio, sem perguntar') : SITUACAO_DA_SESSAO[a.situacao];
+  let como = SITUACAO_DA_SESSAO[a.situacao];
+  if (a.emFundo) como = 'a Train roda em segundo plano';
+  else if (a.situacao === 'idle' && parada(a)) como = perguntou(a) ? 'pergunta a você' : 'parou no meio, sem perguntar';
   const onde = `pela Mesa · ${nomeDa(maquinas, a.maquina)}${como ? ` · ${como}` : ''}`;
   const status = `${a.titulo ?? a.acao} · ${onde}`;
   if (parada(a)) {

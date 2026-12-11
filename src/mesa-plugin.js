@@ -25,6 +25,9 @@ const CHAMADAS = Object.freeze({
   ficha: ({ pr }) => `FLOW_SEM_FETCH=1 bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
   // A Train de um ambiente (ADR 0010 do jp): o que está em curso, a ordem e o que fica de fora, só lendo.
   train: ({ ambiente }) => `node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-train-collect.mjs" plan --environment ${ambiente} --json`,
+  // A Train roda em segundo plano (o `run` do jp) enquanto a sessão espera o aviso: o processo vivo diz que ela anda.
+  // O [.] impede o pgrep de achar o próprio comando.
+  train_rodando: ({ ambiente }) => `{ pgrep -f 'flow-train-collect[.]mjs run .*--environment ${ambiente}' >/dev/null && echo sim || echo nao; }`,
   // O registro local das Sessões de passo (o fim do passo, spec 3.10) e os descartes que rodam sem sessão (PR 9).
   registros: () => `${SESSAO} list --json`,
   descartar_rascunho: ({ pr }) => `${RASCUNHO} discard ${pr}`,
@@ -34,7 +37,7 @@ const CHAMADAS = Object.freeze({
   login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
 });
 export const TEMPOS = Object.freeze({
-  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 120_000, login: 30_000,
+  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 120_000, train_rodando: 30_000, login: 30_000,
   registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000,
 });
 /** A chave do registro local de uma Sessão de passo (session.sh): `review-<PR>` ou `esteira-hml|prod`. */
@@ -136,7 +139,7 @@ export function scriptDaMesa(chamada, { clone, plugin, vps = false, pr, chave, i
   if (PEDEM_PR.has(chamada) && !PR.test(String(pr))) throw new Error('número do PR inválido');
   if (chamada === 'descartar_registro' && !CHAVE_DO_REGISTRO.test(String(chave ?? ''))) throw new Error('chave inválida');
   if (chamada === 'descartar_passo' && !ID_DO_PASSO.test(String(id ?? ''))) throw new Error('id inválido');
-  if (chamada === 'train' && !AMBIENTES.has(ambiente)) throw new Error('ambiente inválido');
+  if ((chamada === 'train' || chamada === 'train_rodando') && !AMBIENTES.has(ambiente)) throw new Error('ambiente inválido');
   const caminhos = chamada === 'login' ? [plugin] : [clone, plugin];
   if (!caminhos.every(caminhoValido)) throw new Error('caminho inválido para o plugin');
   const onde = chamada === 'login'
