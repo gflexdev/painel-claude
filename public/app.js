@@ -479,6 +479,8 @@ function abrirProjetoDoEndereco() {
 
 /** #/mesa… (o Aviso da Mesa, a gaveta, a ficha) abre a Mesa na raia e na caixa que o endereço diz. */
 function abrirMesaDoEndereco() {
+  // O "Abrir a sessão" da Mesa põe #sessao=: o detalhe abre por cima, e a gaveta fica onde estava.
+  if (sessionFromHash(location.hash)) return;
   const alvo = mesaDoEndereco(location.hash);
   if (alvo && menu.atual() !== 'mesa') escolherVisao('mesa');
   else if (menu.atual() === 'mesa') mesa.abrir(alvo);

@@ -376,9 +376,11 @@ test('gaveta com podeAgir: os botões de cada linha, a cabeça, a Espera e os fi
   assert.deepEqual(g.sobras[0].botoes.map((b) => [b.script, b.alvo]), [['descartar_rascunho', 525]]);
   assert.equal(g.cabeca, null, 'uma só livre: o ▶ fica na linha');
   assert.deepEqual(g.fins, [{
-    titulo: 'Review #1015 · BETA', onde: 'BETA · Revisão · Mac · 15 min', resumo: 'Review aprovado com 1 achado.', situacao: 'terminou',
-    botoes: [{ t: 'Abrir a sessão', href: '#sessao=s1', classe: 'leve' }],
+    titulo: 'Review #1015 · BETA', onde: 'BETA · Revisão · Mac · 15 min', resumo: 'Review aprovado com 1 achado.', inteiro: null, situacao: 'terminou',
   }]);
+  // A sessão de uma ação terminada sai do painel com a Demanda concluída: o fim não aponta para ela e mostra a resposta inteira.
+  const longo = gaveta(raia({ acoes: [acao({ id: 'f', estado: 'terminada', terminadaEm: AGORA - MIN, resumo: 'x'.repeat(300) })] }), 'revisar', MAQUINAS, AGORA, AGIR).fins[0];
+  assert.deepEqual([longo.resumo.length, longo.inteiro.length, 'botoes' in longo], [240, 300, false]);
   const fora = gaveta(raia({ rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
   assert.equal(fora.status, 'em review por @batista · vps-dev · há 12 min');
   assert.deepEqual(fora.botoes.map((b) => [b.script, b.alvo]), [['descartar_registro', 'p1']]);

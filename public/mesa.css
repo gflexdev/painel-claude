@@ -289,6 +289,7 @@
 }
 .mesa-gaveta-frase { margin: 0; font-size: 13px; color: var(--cb-tinta-apagada); }
 .mesa-gaveta-lista { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding-right: 4px; }
+.mesa-gaveta-lista > * { flex: none; }
 .mesa-linha {
   display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: rgba(233, 230, 255, .04);
   border: 1px solid rgba(233, 230, 255, .1);
@@ -393,6 +394,9 @@
 .mesa-fim-topo svg { flex: none; width: 30px; height: 30px; }
 .mesa-fim-topo strong { min-width: 0; font-size: 15px; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
 .mesa-fim-resumo { margin: 0; font-size: 13px; line-height: 1.45; color: var(--cb-tinta-suave); overflow-wrap: anywhere; white-space: pre-line; }
+.mesa-fim-todo summary { cursor: pointer; font-size: 13px; color: var(--cb-tinta); }
+.mesa-fim-todo[open] summary { margin-bottom: 6px; }
+.mesa-fim:has(.mesa-fim-todo[open]) > .mesa-fim-resumo { display: none; }
 .mesa-gaveta-pe { display: none; }
 
 /* ---------- pílula do menu ---------- */
