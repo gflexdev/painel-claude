@@ -783,6 +783,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   return {
     /** A raia de GET /api/mesa com este id, ou null: a ficha lê dela a linha da Change e a Espera. */
     raia: (id) => raias().find((r) => r.id === id) ?? null,
+    /** Os botões da Ficha: o mesmo agir da gaveta, e as máquinas e o podeAgir da última leitura. */
+    agir: (id, b) => agir(raias().find((r) => r.id === id) ?? { id }, b),
+    daMesa: () => ({ maquinas: maquinas(), podeAgir: podeAgir() }),
     /** Cada render: a primeira vez (e a cada volta à visão) lê a Mesa e pede as medições velhas; depois, só quando o carimbo muda. */
     desenhar() {
       if (!aberta) {

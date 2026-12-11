@@ -319,7 +319,9 @@ const projetos = createProjetosView({
 });
 
 /** A Mesa do Dev-flow (PR 8): lê GET /api/mesa ao abrir e quando o carimbo `snapshot.mesa.versao` muda. */
-const ficha = createFichaView({ api, agora: serverNow, leitura: (raia) => mesa.raia(raia) });
+const ficha = createFichaView({
+  api, agora: serverNow, leitura: (raia) => mesa.raia(raia), agir: (raia, botao) => mesa.agir(raia, botao), daMesa: () => mesa.daMesa(),
+});
 const mesa = createMesaView({ raiz: $('mesa'), api, agora: serverNow, versao: () => snapshot.mesa?.versao ?? null, ficha });
 
 const TELAS = {

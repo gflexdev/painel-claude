@@ -191,3 +191,15 @@ test('ficha: o erro de GET /api/mesa/ficha em português, pelo tipo', () => {
   assert.equal(erroDaFicha({ tipo: 'login' }, 1170), 'O Dev-flow pediu login no Mac.');
   assert.equal(erroDaFicha({ message: 'HTTP 500' }, 1170), 'Não deu para ler a ficha do #1170 (HTTP 500).');
 });
+
+test('a Ficha age: os botões da linha da Change na gaveta e as Demandas da Mesa sobre ela', () => {
+  const raia = { ...RAIA, leitura: { ...RAIA.leitura, souRevisor: true }, acoes: [
+    { id: 'a1', acao: 'conferir', caixa: 'staging', change: 1170, estado: 'terminada', titulo: 'Conferir a Espera #1170 · BETA', resumo: 'vale', sessionId: 's9' },
+    { id: 'a2', acao: 'review', caixa: 'revisar', change: 1, estado: 'rodando', titulo: 'Review #1 · BETA', sessionId: 's1' },
+  ] };
+  const f = fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: raia, maquinas: [{ id: 'mac', nome: 'Mac' }], podeAgir: true });
+  assert.deepEqual(f.mesa.acoes.map((b) => [b.t, b.acao]), [['▶ conferir a Espera', 'conferir'], ['publicar assim mesmo', 'release']]);
+  assert.deepEqual(f.mesa.demandas, [{ titulo: 'Conferir a Espera #1170 · BETA', estado: 'terminou', resumo: 'vale', href: '#sessao=s9' }]);
+  assert.deepEqual(fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: raia }).mesa.acoes, [], 'sem podeAgir, só lê');
+  assert.deepEqual(foraDaMesa().mesa, { acoes: [], demandas: [] });
+});

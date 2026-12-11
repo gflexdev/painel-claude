@@ -24,7 +24,8 @@ const rascunhoDe = (raia, l) => (raia.rascunhos ?? []).find((r) => r.pr === l.re
 const passoDe = (raia, l) => (raia.passos ?? []).find((p) => p.passo === 'review' && daLinha(l, p.pr));
 const maisAntiga = (linhas) => [...linhas].sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde));
 /** O número da Change, o que a Mesa mostra e o POST /api/mesa/acao recebe em `prs`. */
-const numero = (l) => l.prod ?? l.hml ?? l.review;
+export const numeroDaChange = (l) => l.prod ?? l.hml ?? l.review;
+const numero = numeroDaChange;
 const MODO_DA_ACAO = { review: 'revisao', publicar_review: 'revisao', login: 'livre' };
 const modoDa = (a) => MODO_DA_ACAO[a.acao] ?? 'publicacao';
 const NOME_DO_MODO = { revisao: 'Revisão', publicacao: 'Publicação', livre: 'Livre' };

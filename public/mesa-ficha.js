@@ -3,7 +3,7 @@
 // na Mesa, a raia de GET /api/mesa; devolve os textos e as medidas que mesa-ficha-view.js desenha. Os textos do plugin
 // em inglês (avisos, `destrava`, nomes dos passos) não aparecem: saem das tabelas daqui, pelo código.
 import { maiuscula } from './format.js';
-import { CAIXAS, rotaDaMesa } from './mesa.js';
+import { CAIXAS, gaveta, numeroDaChange, rotaDaMesa } from './mesa.js';
 
 const DIA = 86_400_000;
 
@@ -273,7 +273,25 @@ function estadoDoPrCitado(obs, repo, numero) {
  * @param {{state: object, obs: object, comando?: string, url?: string, github?: object}} dados  a saída de flow.sh --json
  * @param {{raia: string, pr: number, agora: number, mesa: object | null}} contexto  mesa: a raia de GET /api/mesa, se houver
  */
-export function fichaDaChange(dados, { raia, pr, agora, mesa = null }) {
+/** As ações da Mesa sobre a Change, na Ficha: os botões da linha dela na gaveta e as Demandas que a Mesa abriu. */
+function mesaDaChange(mesa, achada, { agora, maquinas, podeAgir }) {
+  if (!mesa || !achada) return { acoes: [], demandas: [] };
+  const n = numeroDaChange(achada.linha);
+  const g = gaveta(mesa, achada.caixa.id, maquinas, agora, { podeAgir });
+  const linha = g && [...g.linhas, ...g.espera].find((l) => l.pr === achada.linha.prod);
+  const ESTADO = { esperando: 'esperando vaga', rodando: 'rodando', terminada: 'terminou', cancelada: 'cancelada' };
+  return {
+    acoes: (linha?.botoes ?? []).map((b) => (b.acao === 'conferir' ? { ...b, t: '▶ conferir a Espera' } : b)),
+    demandas: (mesa.acoes ?? []).filter((a) => a.change === n).map((a) => ({
+      titulo: a.titulo ?? a.acao, estado: ESTADO[a.estado] ?? a.estado, resumo: a.resumo ?? null, href: a.sessionId ? `#sessao=${a.sessionId}` : null,
+    })),
+  };
+}
+
+/**
+ * `maquinas` e `podeAgir` (do GET /api/mesa) dão os botões da Mesa sobre a Change; sem eles, a Ficha só lê.
+ */
+export function fichaDaChange(dados, { raia, pr, agora, mesa = null, maquinas = [], podeAgir = false }) {
   const { state, obs } = dados;
   const trilha = state.trilha ?? { passos: [] };
   const atual = trilha.atual ?? null;
@@ -492,6 +510,7 @@ export function fichaDaChange(dados, { raia, pr, agora, mesa = null }) {
     espera: corrente,
     bundle,
     avisos,
+    mesa: mesaDaChange(mesa, achada, { agora, maquinas, podeAgir }),
     rodape: [lido != null ? `GitHub lido pelo Dev-flow até ${horaMin(lido)}${github.partial ? ' (leitura parcial)' : ''}` : null, `fonte: flow.sh --json --pr ${pr}`]
       .filter(Boolean).join(' · '),
   };
