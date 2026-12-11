@@ -762,7 +762,11 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     topo.append(clawdSvg(f.situacao === 'erro' ? SITUACOES.erro : SITUACOES.terminou), el('strong', '', f.titulo));
     no.append(topo, el('span', 'mesa-nota', f.onde));
     if (f.resumo) no.append(el('p', 'mesa-fim-resumo', f.resumo));
-    if (f.botoes.length) no.append(botoesNo(raia, f.botoes));
+    if (f.inteiro) {
+      const todo = el('details', 'mesa-fim-todo');
+      todo.append(el('summary', '', 'Ler a resposta inteira'), el('p', 'mesa-fim-resumo', f.inteiro));
+      no.append(todo);
+    }
     return no;
   }
 
@@ -797,16 +801,18 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       erro.setAttribute('role', 'alert');
       partes.push(erro);
     }
-    partes.push(...g.fins.map((f) => fimNo(raia, f)));
+    // Os fins, a Train e as ações da Mesa rolam junto com as linhas: fora da lista, muitos fins empurravam o resto para fora da gaveta.
+    const lista = el('div', 'mesa-gaveta-lista');
+    lista.append(...g.fins.map((f) => fimNo(raia, f)));
     if (g.train) {
       const train = el('div', 'mesa-train');
       const texto = el('div', 'mesa-train-texto');
       texto.append(el('strong', '', g.train.titulo), el('span', '', g.train.sub));
       train.append(clawd('fora'), texto);
       if (g.train.botoes.length) train.append(botoesNo(raia, g.train.botoes));
-      partes.push(train);
+      lista.append(train);
     }
-    partes.push(...g.mesa.map((m) => {
+    lista.append(...g.mesa.map((m) => {
       const no = el('div', 'mesa-train');
       no.dataset.status = m.statusTipo;
       const texto = el('div', 'mesa-train-texto');
@@ -815,7 +821,6 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (m.botoes.length) no.append(botoesNo(raia, m.botoes));
       return no;
     }));
-    const lista = el('div', 'mesa-gaveta-lista');
     // Em Revisar, dois blocos: as em review em cima e as disponíveis embaixo, cada um com o seu título e quantas.
     const emReview = g.linhas.filter((l) => l.emReview);
     const blocos = caixa.id === 'revisar' && emReview.length

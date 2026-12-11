@@ -442,14 +442,17 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   return { status: '', statusTipo: null, botoes: trainViva(raia) ? [] : [{ t: '▶ release', acao: 'release', caixa: caixa.id, prs: [n], classe: 'aceso' }] };
 }
 
-/** O fim do passo (Desvio 7): as ações terminadas nas últimas 24 h, com título, onde, o começo do resumo e a sessão. */
+/**
+ * O fim do passo (Desvio 7): as ações terminadas nas últimas 24 h, com título, onde, o começo do resumo e, se ele foi
+ * cortado, o resumo inteiro. Sem "Abrir a sessão": a Demanda concluída tira a sessão do painel.
+ */
 function finsDa(raia, caixaId, maquinas) {
   return acoesDa(raia, caixaId).filter((a) => a.estado === 'terminada').map((a) => ({
     titulo: a.titulo ?? a.acao,
     onde: `${raia.nome} · ${NOME_DO_MODO[modoDa(a)]} · ${nomeDa(maquinas, a.maquina)} · ${duracao((a.terminadaEm ?? a.pedidaEm) - a.pedidaEm)}`,
     resumo: a.resumo ? (a.resumo.length > 240 ? `${a.resumo.slice(0, 239)}…` : a.resumo) : null,
+    inteiro: a.resumo?.length > 240 ? a.resumo : null,
     situacao: a.situacao === 'error' ? 'erro' : 'terminou',
-    botoes: [abrirSessao(a)].filter(Boolean),
   })).reverse();
 }
 
