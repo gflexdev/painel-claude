@@ -20,7 +20,7 @@ test('mesa_acao: criar, ler, mudar só os campos dados e a vista', () => {
   banco.criarAcao(acao());
   assert.deepEqual(banco.acao('a1'), {
     id: 'a1', projeto: 'BETA', repositorio: '', acao: 'review', caixa: 'revisar', pr: 1015, change: 1016, chave: 'review-1015',
-    maquina: null, estado: 'esperando', vista: false, pedidaEm: 100, demandaId: null, terminadaEm: null, resumo: null,
+    maquina: null, estado: 'esperando', vista: false, pedidaEm: 100, demandaId: null, terminadaEm: null, resumo: null, dispensadaEm: null,
   });
   banco.criarDemanda({ id: 'd1', titulo: 'Review #1015 · BETA', pasta: '/u/dev/jaguar-beta', projeto: 'BETA', criadaEm: 110 });
   banco.mudarAcao('a1', { estado: 'rodando', demandaId: 'd1', maquina: 'mac' });
