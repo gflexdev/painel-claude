@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
+  CAIXAS, andamento, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -317,6 +317,12 @@ test('resumoNoCelular: a idade da leitura mais velha e quantos repositórios', (
 const acao = (o) => ({ id: 'a', acao: 'review', caixa: 'revisar', pr: 1015, change: 1016, chave: 'review-1015', maquina: 'mac', estado: 'rodando',
   modo: 'revisao', pedidaEm: AGORA - 20 * MIN, terminadaEm: null, resumo: null, titulo: 'Review #1015 · BETA', sessionId: 's1', situacao: 'working', posicao: null, ...o });
 const AGIR = { podeAgir: true };
+/** Uma Ação (tabela acao) como o GET /api/mesa a entrega em `andamento`. */
+const nova = (o) => ({
+  id: 'n1', tipo: 'review', estado: 'executando', caixa: 'revisar', changes: [{ change: 1016, pr: 1015 }], change: 1016, pr: 1015, titulo: 'Review #1163 · BETA',
+  assunto: 'feat: mínimo em valor', efeito: 'em revisão', motivo: null, quem: 'mac', maquina: 'mac', modelo: 'opus', pedidaEm: AGORA - 12 * MIN,
+  sessionId: 's1', situacao: 'working', ...o,
+});
 
 test('o ▶ da caixa (Desvio 5): review / revisar N, release / Train (N), Train (N); nenhum na Validação nem sem podeAgir', () => {
   const r = raia();
@@ -464,7 +470,7 @@ test('o review da Mesa pronto (Desvio 16): os motivos na linha e a decisão em u
     pr: 1163, veredito: 'approved', achados: 1, maquina: 'mac', resumo: 'aprovado. Há 1 sugestão LOW.', relatorio: 'texto todo',
     motivos: [{ texto: 'a.ts:9 — decil nos Cards — LOW', bloqueia: false }], decidir: ['as colunas são da Ethos.'],
   };
-  const pronto = (o) => raia({ rascunhos: [rascunho], acoes: [acao({ change: 1164, pr: 1163, chave: 'review-1163', situacao: 'idle', ...o })] });
+  const pronto = (o) => raia({ rascunhos: [rascunho], andamento: [nova({ changes: [{ change: 1164, pr: 1163 }], change: 1164, pr: 1163, situacao: 'idle', ...o })] });
   const l = gaveta(pronto(), 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1164);
   assert.equal(l.status, 'review pronto: aprovado · pela Mesa · Mac · esperando a sua decisão');
   assert.equal(l.statusTipo, 'wait');
@@ -476,11 +482,11 @@ test('o review da Mesa pronto (Desvio 16): os motivos na linha e a decisão em u
   ]);
   assert.equal(l.botoes[0].titulo, 'Publicar o review do #1163?');
   assert.deepEqual(gaveta(pronto(), 'revisar', MAQUINAS, AGORA).linhas.find((x) => x.pr === 1164).botoes.map((b) => b.t), ['Abrir a sessão'], 'sem podeAgir, só abrir');
-  const mudancas = gaveta(raia({ rascunhos: [{ ...rascunho, veredito: 'review', resumo: 'review (1 achado MEDIUM)' }], acoes: [acao({ change: 1164, pr: 1163, situacao: 'waiting' })] }), 'revisar', MAQUINAS, AGORA, AGIR)
+  const mudancas = gaveta(raia({ rascunhos: [{ ...rascunho, veredito: 'review', resumo: 'review (1 achado MEDIUM)' }], andamento: [nova({ changes: [{ change: 1164, pr: 1163 }], change: 1164, pr: 1163, situacao: 'waiting' })] }), 'revisar', MAQUINAS, AGORA, AGIR)
     .linhas.find((x) => x.pr === 1164);
   assert.deepEqual([mudancas.rascunho.resumo, mudancas.botoes[0].t, mudancas.botoes[1].t], ['1 achado MEDIUM', 'Publicar pedindo mudanças', 'Aprovar']);
   const publicando = gaveta(pronto({ situacao: 'working' }), 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1164);
-  assert.equal(publicando.status, 'Review #1015 · BETA · pela Mesa · Mac · trabalhando', 'trabalhando (publicando, ou refazendo), sem botões de decisão');
+  assert.deepEqual([publicando.status, publicando.statusTipo, publicando.selo.t], ['Review #1163 · BETA · Mac', 'acao', 'em revisão'], 'trabalhando: o selo, sem botões de decisão');
   assert.equal(reviewDaChange(pronto(), pronto().leitura.grupos.revisar[1], MAQUINAS).texto, 'review pronto pela Mesa no Mac · esperando a sua decisão');
   assert.equal(leituraDoRascunho({ veredito: 'review', achados: 2 }).resumo, '2 achados', 'sem relatório, o número de achados');
 });
@@ -573,4 +579,34 @@ test('a publicação de uma Change pela Mesa anda a Esteira: o cartão dela vira
   assert.equal(g.daEsteira.titulo, 'Publicar #677 em HML · BETA');
   assert.equal(g.daEsteira.statusTipo, 'mesa');
   assert.equal(gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).daEsteira, null, 'sem plano, sem Esteira: o cartão fica na linha');
+});
+
+test('o selo da Ação: o Efeito esperado em texto, a cor pelo estado, ⚠ na Divergência e os pontos de quem confirma', () => {
+  assert.deepEqual(seloDaAcao(nova()), { t: 'em revisão', estado: 'executando', alerta: false, pontos: false });
+  assert.deepEqual(seloDaAcao(nova({ estado: 'confirmando' })), { t: 'em revisão', estado: 'confirmando', alerta: false, pontos: true });
+  assert.deepEqual(seloDaAcao(nova({ estado: 'divergencia' })), { t: 'Divergência', estado: 'divergencia', alerta: true, pontos: false });
+});
+
+test('a caixa com Ação mostra o selo no lugar do ▶, e a Change da Ação sai do ▶ e da linha "fora da Mesa"', () => {
+  const r = raia({ andamento: [nova({ id: 'n2', pedidaEm: AGORA - MIN }), nova({ id: 'n3', estado: 'confirmando', change: 1164, pr: 1163, changes: [{ change: 1164, pr: 1163 }] })] });
+  const revisar = caixasDaRaia(r, MAQUINAS, AGORA, AGIR).find((c) => c.id === 'revisar');
+  assert.equal(revisar.botao, null);
+  assert.deepEqual([revisar.estado.t, revisar.estado.estado, revisar.estado.href], ['em revisão · mais 1', 'executando', rotaDaMesa(r.id, 'revisar')]);
+  const l = gaveta(r, 'revisar', MAQUINAS, AGORA, AGIR).linhas.find((x) => x.pr === 1016);
+  assert.deepEqual([l.statusTipo, l.selo.t, l.botoes.map((b) => b.href)], ['acao', 'em revisão', ['#sessao=s1']]);
+});
+
+test('o Andamento: Divergência primeiro, a mais antiga antes, com quem pediu, há quanto tempo e a gaveta da caixa', () => {
+  const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const linhas = andamento([raia({ andamento: [
+    nova({ id: 'exe', pedidaEm: AGORA - 30_000 }),
+    nova({ id: 'div', estado: 'divergencia', motivo: 'o Dev-flow recusou: sem rascunho', quem: 'celular', pedidaEm: AGORA - 5 * MIN }),
+    nova({ id: 'con', estado: 'confirmando', quem: 'auto', changes: [{ change: 1 }, { change: 2 }, { change: 3 }], pedidaEm: AGORA - 2 * MIN }),
+  ] })], MAQUINAS, AGORA);
+  assert.deepEqual(linhas.map((l) => [l.id, l.selo.t, l.frase]), [
+    ['div', 'Divergência', 'o Dev-flow recusou: sem rascunho'], ['exe', 'Executando', 'em revisão no Mac · Opus'], ['con', 'Confirmando', 'em revisão; esperando o Dev-flow'],
+  ]);
+  assert.deepEqual(linhas.map((l) => l.quem), [`você · celular · ${hora(AGORA - 5 * MIN)}`, `você · Mac · ${hora(AGORA - 30_000)}`, `automática, pedida às ${hora(AGORA - 2 * MIN)}`]);
+  assert.deepEqual([linhas[1].tempo, linhas[1].changes, linhas[2].changes], ['há 30 s', 'feat: mínimo em valor', '#1, #2 e mais 1']);
+  assert.equal(linhas[0].href, rotaDaMesa(raia().id, 'revisar'));
 });

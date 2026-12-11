@@ -555,3 +555,67 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-estacao[data-estado='agora'] { --estacao: var(--cb-rodando); background: rgb(var(--cb-vidro-rgb) / .05); }
 .mesa-estacao[data-estado='falhou'] { --estacao: var(--cb-esperando); background: rgb(var(--cb-esperando-rgb) / .08); }
 .mesa-estacao .mesa-linha-sub { font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
+
+/* ---------- as Ações (Web-Mesa-Acoes, Cel-Mesa-Acoes): o selo e o Andamento ---------- */
+/* A cor da Ação segue o sentido da Situação (executando = rodando, confirmando = terminou, Divergência = erro com ⚠);
+   o selo sempre traz o texto. Aguardando e registrada são neutras. */
+.mesa-acao-selo {
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); height: 24px; padding: 0 var(--cb-esp-2); border-radius: var(--cb-raio-pilula);
+  font-size: var(--cb-letra-p); font-weight: 600; white-space: nowrap; border: 1px solid rgb(var(--cb-vidro-rgb) / .28); color: var(--cb-tinta-suave);
+}
+.mesa-acao-selo[data-estado='executando'] { background: rgb(var(--cb-rodando-rgb) / .14); border-color: rgb(var(--cb-rodando-rgb) / .4); color: var(--cb-rodando-texto); }
+.mesa-acao-selo[data-estado='confirmando'] { background: rgb(var(--cb-terminou-rgb) / .12); border-color: rgb(var(--cb-terminou-rgb) / .35); color: var(--cb-terminou-texto); }
+.mesa-acao-selo[data-estado='divergencia'] { background: rgb(var(--cb-erro-rgb) / .16); border-color: rgb(var(--cb-erro-rgb) / .5); color: var(--cb-erro-texto); }
+.mesa-pontos { display: inline-flex; gap: 3px; }
+.mesa-pontos i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: mesa-pontos 1.2s ease-in-out infinite; }
+.mesa-pontos i:nth-child(2) { animation-delay: .2s; }
+.mesa-pontos i:nth-child(3) { animation-delay: .4s; }
+@keyframes mesa-pontos { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+/* No pé da caixa, no lugar do ▶: por cima do link do número, que cobre a caixa. */
+.mesa-caixa-pe .mesa-caixa-acao {
+  position: relative; z-index: 1; flex: 1 1 100%; min-width: 0; justify-content: center; height: 34px; border-radius: var(--cb-raio-pm);
+  text-decoration: none; overflow: hidden; text-overflow: ellipsis;
+}
+.mesa-caixa-pe:has(.mesa-caixa-acao) { flex-wrap: wrap; row-gap: var(--cb-esp-2); }
+.mesa-linha-status .mesa-acao-selo { flex: none; }
+
+.mesa-andamento {
+  display: flex; flex-direction: column; gap: var(--cb-esp-1-5); padding: var(--cb-esp-3-5) var(--cb-esp-3) var(--cb-esp-2-5); margin-bottom: var(--cb-esp-3-5);
+  border-radius: var(--cb-raio-topo); background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / .07), rgb(var(--cb-vidro-rgb) / .02));
+  border: 1px solid rgb(var(--cb-vidro-rgb) / .12);
+}
+.mesa-andamento-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2-5); padding: 0 var(--cb-esp-3) var(--cb-esp-1); }
+.mesa-andamento-topo h2 { margin: 0; font: 500 var(--cb-letra-g) var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+.mesa-andamento-topo span { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+.mesa-andamento-linha {
+  display: grid; grid-template-columns: 150px minmax(0, 1.3fr) minmax(0, 1.6fr) minmax(0, 1fr) 72px; align-items: center; gap: var(--cb-esp-3-5);
+  min-height: 44px; padding: var(--cb-esp-1-5) var(--cb-esp-3); border-radius: var(--cb-raio-m); text-decoration: none; color: inherit;
+}
+.mesa-andamento-linha[data-estado='divergencia'] { background: rgb(var(--cb-erro-rgb) / .06); }
+@media (hover: hover) { .mesa-andamento-linha:hover { background: rgb(var(--cb-vidro-rgb) / .06); } }
+.mesa-andamento-linha:focus-visible { outline: 2px solid var(--cb-terminou-texto); outline-offset: 2px; }
+.mesa-andamento-linha .mesa-acao-selo { justify-self: start; }
+.mesa-andamento-titulo { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mesa-andamento-titulo b, .mesa-andamento-titulo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mesa-andamento-titulo b { font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-forte); }
+.mesa-andamento-titulo span { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
+.mesa-andamento-frase { min-width: 0; font-size: var(--cb-letra); line-height: 1.35; color: var(--cb-tinta-suave); }
+.mesa-andamento-linha[data-estado='divergencia'] .mesa-andamento-frase { color: var(--cb-erro-texto); }
+.mesa-andamento-quem { min-width: 0; font-size: var(--cb-letra-p); line-height: 1.35; color: var(--cb-tinta-apagada); }
+.mesa-andamento-tempo { justify-self: end; font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); white-space: nowrap; }
+.mesa-andamento-mais {
+  align-self: center; min-height: 44px; padding: 0 var(--cb-esp-3); border: 0; background: none; font: inherit; font-size: var(--cb-letra-m);
+  color: var(--cb-terminou-texto); cursor: pointer;
+}
+
+/* Cel-Mesa-Acoes: o selo, o título e o tempo numa linha; a frase embaixo. */
+@media (max-width: 720px) {
+  .mesa-andamento { gap: var(--cb-esp-1); padding: var(--cb-esp-3) var(--cb-esp-1-5) var(--cb-esp-2); margin-bottom: 0; border-radius: var(--cb-raio-cartao); }
+  .mesa-andamento-topo { flex-wrap: nowrap; align-items: baseline; gap: var(--cb-esp-2); padding: 0 var(--cb-esp-2) var(--cb-esp-1); }
+  .mesa-andamento-topo h2 { flex: 1; font-size: var(--cb-letra-nome); }
+  .mesa-andamento-topo span { font-size: var(--cb-letra-p); }
+  .mesa-andamento-linha { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--cb-esp-1-5) var(--cb-esp-2); padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-ajuste); }
+  .mesa-andamento-titulo span, .mesa-andamento-quem { display: none; }
+  .mesa-andamento-tempo { grid-column: 3; grid-row: 1; }
+  .mesa-andamento-frase { grid-column: 1 / -1; }
+}

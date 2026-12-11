@@ -159,7 +159,7 @@ export function vistaDaAcao(a, sessao = null, situacao = null) {
   const [primeira] = a.changes;
   return {
     id: a.id, tipo: a.tipo, estado: a.estado, caixa: a.caixa, changes: a.changes, change: primeira?.change ?? null, pr: primeira?.pr ?? null,
-    titulo: a.titulo, efeito: efeitoDe(a), motivo: a.motivo, quem: a.quem, maquina: a.maquina, modelo: a.modelo, pedidaEm: a.pedidaEm,
+    titulo: a.titulo, assunto: a.contexto?.titulo ?? null, efeito: efeitoDe(a), motivo: a.motivo, quem: a.quem, maquina: a.maquina, modelo: a.modelo, pedidaEm: a.pedidaEm,
     sessionId: sessao?.id ?? null, situacao,
   };
 }

@@ -8,7 +8,7 @@ import { SITUACOES, situacaoDe } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, achadosDoDevflow, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, inicioDaTrain,
+  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, achadosDoDevflow, andamento, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, inicioDaTrain,
   mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -26,6 +26,7 @@ const TRACOS = Object.freeze({
   medir: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   mais: 'M12 5v14M5 12h14',
   seguir: 'M9 6l6 6-6 6',
+  alerta: 'M12 3 2 21h20L12 3zM12 10v5M12 18h.01',
 });
 /** A Sessão de passo de fora da Mesa: o Clawd parado, de borda tracejada (Web-Mesa-Estados-2). */
 const DE_FORA = Object.freeze({ situacao: 'fora', cor: '#B9B7D6', corTexto: '#C8C6E4', pose: 'parado', anel: 'nenhum' });
@@ -214,7 +215,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         : b.decisao ? ['/api/mesa/decisao', { raia: raia.id, pr: b.pr, decisao: b.decisao }]
         : b.responder ? [`/api/permissions/${encodeURIComponent(b.responder.id)}`, { decision: 'allow', answers: { [b.responder.pergunta]: b.responder.opcao } }]
         : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
-          : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina }];
+          : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina, aparelho: celular.matches ? 'celular' : 'mac' }];
       // O POST leva uns segundos (lê as Sessões de passo e abre a sessão): até ele voltar, a linha diz "abrindo…".
       const chaves = b.acao && !b.script ? (b.prs ?? []).map((n) => chaveDeAbrindo(raia.id, n)) : [];
       chaves.forEach((k) => abrindo.set(k, maquina ?? null));
@@ -225,6 +226,11 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (chaves.length) pintar();
       try {
         const r = await api.post(caminho, corpoDoPedido);
+        // A resposta já traz as Ações com o selo: a Change mostra o Efeito esperado sem esperar a releitura.
+        if (r?.acoes?.length) {
+          raia.andamento = [...(raia.andamento ?? []).filter((a) => !r.acoes.some((x) => x.id === a.id)), ...r.acoes];
+          pintar();
+        }
         const recusadas = r?.recusadas?.length ? ` ${r.recusadas.length} ficaram de fora: ${r.recusadas.map((x) => `#${x.pr} ${x.motivo}`).join('; ')}.` : '';
         erroDaAcao = recusadas.trim();
       } finally {
@@ -478,6 +484,51 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     return no;
   }
 
+  /** O selo de uma Ação (Web-Mesa-Acoes): o ⚠ da Divergência ou os três pontos de quem confirma, e o texto. */
+  function seloDaAcaoNo({ t, estado, alerta, pontos }, no = el('span')) {
+    no.classList.add('mesa-acao-selo');
+    no.dataset.estado = estado;
+    if (alerta) no.append(icone(TRACOS.alerta, 13));
+    if (pontos) {
+      const tres = el('span', 'mesa-pontos');
+      tres.setAttribute('aria-hidden', 'true');
+      tres.append(el('i'), el('i'), el('i'));
+      no.append(tres);
+    }
+    no.append(t);
+    return no;
+  }
+
+  /** Mais linhas do Andamento abertas no celular (o "mais N Ações"). */
+  let andamentoAberto = false;
+  /** O Andamento entre o topo e as raias: some quando nenhuma Ação está em curso. */
+  function andamentoNo() {
+    const linhas = andamento(raias(), maquinas(), agora());
+    if (!linhas.length) return null;
+    const secao = el('section', 'mesa-andamento');
+    secao.setAttribute('aria-label', 'Andamento');
+    const topo = el('div', 'mesa-andamento-topo');
+    topo.append(el('h2', '', 'Andamento'), el('span', '', celular.matches ? resumoDoAndamento(linhas.length) : 'o que você pediu, até o Dev-flow confirmar'));
+    secao.append(topo);
+    const visiveis = celular.matches && !andamentoAberto ? linhas.slice(0, LINHAS_DO_ANDAMENTO_NO_CELULAR) : linhas;
+    secao.append(...visiveis.map((a) => {
+      const no = link('', 'mesa-andamento-linha', a.href);
+      no.dataset.estado = a.selo.estado;
+      const titulo = el('span', 'mesa-andamento-titulo');
+      titulo.append(el('b', '', a.titulo), el('span', '', a.changes));
+      no.append(seloDaAcaoNo(a.selo), titulo, el('span', 'mesa-andamento-frase', a.frase), el('span', 'mesa-andamento-quem', a.quem), el('span', 'mesa-andamento-tempo', a.tempo));
+      return no;
+    }));
+    const resto = linhas.length - visiveis.length;
+    if (resto > 0) {
+      secao.append(botao(`mais ${resumoDoAndamento(resto)}`, 'mesa-andamento-mais', () => {
+        andamentoAberto = true;
+        pintarCorpo();
+      }));
+    }
+    return secao;
+  }
+
   function seta(acesa) {
     const no = el('div', 'mesa-seta');
     no.setAttribute('aria-hidden', 'true');
@@ -500,6 +551,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     pe.append(...c.sessoes.map((s) => (s.tipo === 'mesa' ? clawdDaMesa(s) : clawd(s.tipo, s.titulo))));
     if (c.quem) pe.append(el('span', 'mesa-caixa-quem', c.quem));
     if (c.botao) pe.append(botaoDaMesa(raia, { ...c.botao, t: `▶ ${c.botao.t}`, classe: 'cheio mesa-caixa-bt' }));
+    if (c.estado) pe.append(seloDaAcaoNo(c.estado, link('', 'mesa-caixa-acao', c.estado.href)));
     no.append(topo, el('span', 'mesa-caixa-linha', c.linha), pe);
     return no;
   }
@@ -726,9 +778,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       corpo.replaceChildren(blocoDoAviso(bloco));
       return;
     }
+    const emCurso = andamentoNo();
     if (celular.matches) {
       const pilha = el('div', 'mesa-pilha');
-      pilha.append(...raias().map(cartaoNo));
+      pilha.append(...[emCurso, ...raias().map(cartaoNo)].filter(Boolean));
       corpo.replaceChildren(pilha);
       return;
     }
@@ -736,7 +789,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const mapa = el('div', 'mesa-mapa');
     mapa.append(colunas(), ...raias().map(raiaNo), legenda());
     rolo.append(mapa);
-    corpo.replaceChildren(rolo);
+    corpo.replaceChildren(...[emCurso, rolo].filter(Boolean));
   }
 
   // ---------- gaveta ----------
@@ -764,6 +817,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (l.status) {
       const status = el('div', 'mesa-linha-status');
       if (l.statusTipo === 'abrindo') status.append(el('span', 'mesa-girando'));
+      else if (l.statusTipo === 'acao') status.append(seloDaAcaoNo(l.selo));
       else if (l.statusTipo === 'mesa') status.append(clawdDaMesa({ modo: 'revisao', situacao: l.situacao }));
       else if (l.statusTipo === 'pipeline') status.append(el('span', 'mesa-girando'));
       else if (!['vaga', 'preparo'].includes(l.statusTipo)) status.append(clawd(l.statusTipo));

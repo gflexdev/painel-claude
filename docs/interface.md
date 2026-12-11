@@ -42,6 +42,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 
 - As cores das Situações (esperando você, rodando, terminou, erro, parada, encerrada) só representam Situação. A
   variante `-texto` é a de letra pequena.
+- A exceção é o estado da Ação na Mesa (selo e Andamento), que é o mesmo trabalho visto de fora: executando usa o
+  rodando, confirmando o terminou, Divergência o erro com ⚠, e aguardando e registrada ficam neutros. O selo sempre
+  traz o texto (o Efeito esperado ou o estado), nunca só a cor.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.

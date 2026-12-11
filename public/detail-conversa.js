@@ -67,7 +67,7 @@ export function createConversa() {
     fill(data) {
       const doMotor = Array.isArray(data.conversa);
       secao.hidden = !doMotor;
-      demanda.hidden = !doMotor;
+      demanda.hidden = !doMotor || !data.demanda; // a sessão de uma Ação não tem Demanda: sem o bloco
       resumo.hidden = doMotor;
       if (!doMotor) return;
       desligada.hidden = data.desligada !== true;

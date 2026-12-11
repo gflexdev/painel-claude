@@ -54,10 +54,13 @@ export function maquinasDaRaia(raia, maquinas) {
 }
 const acoesDa = (raia, caixaId) => (raia.acoes ?? []).filter((a) => a.caixa === caixaId);
 /** A ação da Mesa em curso sobre a Change (esperando ou rodando), ou undefined. */
+/** A Ação ativa (tabela acao, o Andamento) da Change, ou null: no lugar do ▶ vem o selo dela. */
+const novaDe = (raia, l) => (raia.andamento ?? []).find((a) => a.changes.some((c) => c.change === numero(l))) ?? null;
 const acaoDe = (raia, l) => (raia.acoes ?? []).find((a) => ativa(a) && a.change != null && a.change === numero(l));
 const chaveDoPasso = (p) => (p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`);
 /** O passo do Dev-flow é de uma ação da Mesa (mesma chave e mesma máquina)? Ele não aparece de novo como "fora". */
-const daMesa = (raia, p) => (raia.acoes ?? []).some((a) => a.estado === 'rodando' && a.chave === chaveDoPasso(p) && a.maquina === p.maquina);
+const daMesa = (raia, p) => (raia.acoes ?? []).some((a) => a.estado === 'rodando' && a.chave === chaveDoPasso(p) && a.maquina === p.maquina)
+  || (raia.andamento ?? []).some((a) => a.tipo === 'review' && p.passo === 'review' && a.pr === p.pr && a.maquina === p.maquina);
 const passosDeFora = (raia) => (raia.passos ?? []).filter((p) => !daMesa(raia, p));
 /** A Train viva no repositório, de fora ou da Mesa: o nome do ambiente, ou null. Uma por repositório (regra do jp). */
 function trainViva(raia) {
@@ -133,7 +136,7 @@ export function esteiraDaTrain(plano, caixaId, github = null) {
  */
 const podeAbrir = (raia, podeAgir) => Boolean(podeAgir && raia.leitura && !raia.erro && raia.leitura.souRevisor);
 /** A Change não tem nada andando: fora da Espera, sem Sessão de passo, sem ação da Mesa (nem pedida agora) e, em Revisar, sem rascunho. */
-const livre = (raia, caixa, l, abrindo) => !emEspera(l) && !acaoDe(raia, l) && !abrindoDe(raia, l, abrindo)
+const livre = (raia, caixa, l, abrindo) => !emEspera(l) && !acaoDe(raia, l) && !novaDe(raia, l) && !abrindoDe(raia, l, abrindo)
   && !(caixa.id === 'revisar' && (passoDe(raia, l) || rascunhoDe(raia, l)));
 
 /** O veredito do rascunho: o jp grava `approved` (antes `aprovado`) ou `review`, que é pedir mudanças. */
@@ -150,8 +153,9 @@ export function leituraDoRascunho(r) {
     motivos: r.motivos ?? [], decidir: r.decidir ?? [], relatorio: r.relatorio ?? null,
   };
 }
-/** O review da Mesa terminou a análise e espera você: rodando, com o rascunho salvo e a sessão parada. */
-const prontoParaDecidir = (raia, l, a) => a.acao === 'review' && a.estado === 'rodando' && a.situacao !== 'working' && Boolean(rascunhoDe(raia, l));
+/** O review da Mesa (uma Ação) terminou a análise e espera você: executando, com o rascunho salvo e a sessão parada. */
+const prontoParaDecidir = (raia, l, a) => a.tipo === 'review' && a.estado === 'executando' && Boolean(a.situacao) && a.situacao !== 'working'
+  && Boolean(rascunhoDe(raia, l));
 
 /**
  * Em que pé está o review de uma Change de Revisar, ou null quando ninguém está revisando: abrindo (o ▶ acabou de ir),
@@ -161,11 +165,16 @@ export function reviewDaChange(raia, l, maquinas, abrindo = null) {
   if (abrindoDe(raia, l, abrindo)) {
     return { tipo: 'abrindo', curto: 'abrindo o review', texto: abrindoEm(maquinas, abrindo.get(chaveDeAbrindo(raia.id, numero(l))), true) };
   }
+  const nova = novaDe(raia, l);
+  if (nova && prontoParaDecidir(raia, l, nova)) {
+    return { tipo: 'wait', curto: 'review feito, esperando a sua decisão', texto: `review pronto pela Mesa ${noNa(maquinas, nova.maquina)} · esperando a sua decisão` };
+  }
+  if (nova) {
+    const selo = seloDaAcao(nova);
+    return { tipo: 'acao', curto: selo.t, texto: `${selo.t}${nova.maquina ? ` ${noNa(maquinas, nova.maquina)}` : ''}` };
+  }
   const a = acaoDe(raia, l);
   if (a?.estado === 'esperando') return { tipo: 'vaga', curto: 'review esperando vaga', texto: 'review esperando vaga' };
-  if (a && prontoParaDecidir(raia, l, a)) {
-    return { tipo: 'wait', curto: 'review feito, esperando a sua decisão', texto: `review pronto pela Mesa ${noNa(maquinas, a.maquina)} · esperando a sua decisão` };
-  }
   if (a && parada(a)) {
     return { tipo: 'wait', curto: `em review pela Mesa · espera você`, texto: `em review pela Mesa ${noNa(maquinas, a.maquina)} · a sessão espera você` };
   }
@@ -294,10 +303,11 @@ export function caixasDaRaia(raia, maquinas, agora, { podeAgir = false, abrindo 
       sobrou && { tipo: 'sobras', t: contar(sobrou, 'rascunho sem uso', 'rascunhos sem uso') },
       alerta && { tipo: 'alerta', t: `${alerta} em alerta` },
     ].filter(Boolean);
+    const acoesDaCaixa = ordemDoAndamento((raia.andamento ?? []).filter((a) => a.caixa === caixa.id));
     let tipo = 'vazia';
     if (caixa.id === 'validacao' && n) tipo = 'autor';
     else if (vez) tipo = 'wait';
-    else if (sessoes.length) tipo = 'run';
+    else if (sessoes.length || acoesDaCaixa.length) tipo = 'run';
     else if (n) tipo = 'livre';
     const maquinasFora = [...new Set(comPasso.map((s) => nomeDa(maquinas, s.passo.maquina)))];
     return {
@@ -306,7 +316,9 @@ export function caixasDaRaia(raia, maquinas, agora, { podeAgir = false, abrindo 
       linha: raia.leitura ? linhaDaCaixa(caixa, ativas, comPasso, vez, maquinas, {
         mesa: daMesaAqui.length, parados, train: podeAbrir(raia, podeAgir) && trainViva(raia), abrindo: ativas.filter((l) => abrindoDe(raia, l, abrindo)).length,
       }) : '',
-      botao: botaoDaCaixa(raia, caixa, podeAgir, maquinas, abrindo),
+      // A Ação em curso no pé da caixa, no lugar do ▶ (Web-Mesa-Acoes): a mais urgente, e quantas mais.
+      estado: acoesDaCaixa.length ? seloDaCaixa(acoesDaCaixa, raia.id, caixa.id) : null,
+      botao: acoesDaCaixa.length ? null : botaoDaCaixa(raia, caixa, podeAgir, maquinas, abrindo),
       quem: maquinasFora.length ? `fora da Mesa · ${maquinasFora.join(', ')}` : null,
       seta: Boolean(raia.leitura?.setas?.[i]),
     };
@@ -532,8 +544,15 @@ function decisaoDoReview(raia, l, a, maquinas, agir) {
 function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   const n = numero(l);
   if (abrindoDe(raia, l, abrindo)) return { status: abrindoEm(maquinas, abrindo.get(chaveDeAbrindo(raia.id, n)), caixa.id === 'revisar'), statusTipo: 'abrindo', botoes: [] };
+  const nova = novaDe(raia, l);
+  // O review da Ação terminou a análise e a sessão espera o seu OK: a decisão pela linha, como antes.
+  if (nova && caixa.id === 'revisar' && prontoParaDecidir(raia, l, nova)) return decisaoDoReview(raia, l, nova, maquinas, agir);
+  if (nova) {
+    const selo = seloDaAcao(nova);
+    const onde = nova.maquina ? ` · ${nomeDa(maquinas, nova.maquina)}` : '';
+    return { status: `${nova.titulo}${onde}`, statusTipo: 'acao', selo, botoes: [abrirSessao(nova)].filter(Boolean) };
+  }
   const a = acaoDe(raia, l);
-  if (a && caixa.id === 'revisar' && prontoParaDecidir(raia, l, a)) return decisaoDoReview(raia, l, a, maquinas, agir);
   if (a) return daAcao(a, maquinas, agir);
   if (caixa.id === 'revisar') {
     const r = rascunhoDe(raia, l);
@@ -591,7 +610,7 @@ function ondeEsta(raia, change) {
  * A gaveta de uma caixa: as Changes mais antigas primeiro, com a sessão de fora, o rascunho, a ação da Mesa e os botões
  * de cada uma; no topo, os fins das últimas 24 h. `podeAgir` como em caixasDaRaia.
  */
-const GRUPO_DO_STATUS = { wait: 'vez', mesa: 'anda', vaga: 'anda', abrindo: 'anda', fora: 'anda' };
+const GRUPO_DO_STATUS = { wait: 'vez', acao: 'anda', mesa: 'anda', vaga: 'anda', abrindo: 'anda', fora: 'anda' };
 /** Os blocos da gaveta Por vez, na ordem em que aparecem. */
 export const GRUPOS_DA_GAVETA = Object.freeze([
   { id: 'vez', nome: 'Sua vez', nota: 'decida pela linha' },
@@ -637,11 +656,11 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   };
   if (plano && AMBIENTE[caixa.id]) ordem.sort((a, b) => naOrdem(a) - naOrdem(b));
   const linhas = ordem.map((l) => {
-    const { status, statusTipo, situacao: sit = null, botoes, passo, rascunho = null, pergunta = null } = botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo });
+    const { status, statusTipo, situacao: sit = null, botoes, passo, rascunho = null, pergunta = null, selo = null } = botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo });
     const fora = passo ? { status: `em review por @${passo.login} · ${nomeDa(maquinas, passo.maquina)} · ${quandoFoi(passo.desde, agora)}`, statusTipo: 'fora' } : {};
     const encosta = plano?.ordem.find((p) => p.prod === l.prod)?.encosta;
     const linha = comPipeline({
-      pr: l.prod, titulo: l.titulo, autor: l.autor, idade: l.parada, alerta: l.alerta, status, statusTipo, situacao: sit, ...fora, botoes, rascunho, pergunta,
+      pr: l.prod, titulo: l.titulo, autor: l.autor, idade: l.parada, alerta: l.alerta, status, statusTipo, situacao: sit, ...fora, botoes, rascunho, pergunta, selo,
       workflows: null,
       sub: [caixa.id === 'revisar' ? `review em #${l.review} · @${l.autor} · ${l.rotulo}` : `review em #${l.review} · @${l.autor}`,
         encosta && 'por último na Train: mexe nos arquivos de outra'].filter(Boolean).join(' · '),
@@ -841,3 +860,70 @@ export function resumoNoCelular(raias, agora) {
   const ems = raias.map((r) => r.leitura?.em).filter(Boolean);
   return `${idadeDaLeitura(ems.length ? Math.min(...ems) : null, agora)} · ${contar(raias.length, 'repositório', 'repositórios')}`;
 }
+
+// ---------- as Ações (spec da Mesa com Ações, 3.9; quadros Web-Mesa-Acoes e Cel-Mesa-Acoes) ----------
+
+/** A ordem do Andamento: Divergência, aguardando (com a registrada), executando, confirmando; a mais antiga primeiro. */
+const ORDEM_DO_ESTADO = { divergencia: 0, registrada: 1, aguardando: 1, executando: 2, confirmando: 3 };
+const ROTULO_DO_ESTADO = { divergencia: 'Divergência', registrada: 'Registrada', aguardando: 'Aguardando', executando: 'Executando', confirmando: 'Confirmando' };
+const ordemDoAndamento = (acoes) => [...acoes].sort((a, b) => (ORDEM_DO_ESTADO[a.estado] ?? 9) - (ORDEM_DO_ESTADO[b.estado] ?? 9) || a.pedidaEm - b.pedidaEm);
+const NOME_DO_MODELO = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
+const QUEM_PEDIU = { mac: 'Mac', celular: 'celular' };
+
+/**
+ * O selo de uma Ação: o Efeito esperado (o texto, nunca só a cor), o estado (a cor), o ⚠ da Divergência e os três
+ * pontos de quem confirma.
+ */
+export function seloDaAcao(a) {
+  return {
+    t: a.estado === 'divergencia' ? 'Divergência' : a.efeito ?? ROTULO_DO_ESTADO[a.estado] ?? a.estado,
+    estado: a.estado, alerta: a.estado === 'divergencia', pontos: a.estado === 'confirmando',
+  };
+}
+
+/** O selo no pé da caixa: a Ação mais urgente dela, com quantas mais há, e o link para a gaveta. */
+function seloDaCaixa(acoes, raiaId, caixaId) {
+  const selo = seloDaAcao(acoes[0]);
+  return { ...selo, t: acoes.length > 1 ? `${selo.t} · mais ${acoes.length - 1}` : selo.t, href: rotaDaMesa(raiaId, caixaId) };
+}
+
+const ha = (ms, agora) => (agora - ms < 60_000 ? `há ${Math.max(1, Math.round((agora - ms) / 1000))} s` : quandoFoi(ms, agora));
+const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** O que a Ação diz agora, na linha do Andamento. */
+function fraseDa(a, maquinas) {
+  if (a.estado === 'divergencia' || a.estado === 'aguardando') return a.motivo ?? ROTULO_DO_ESTADO[a.estado];
+  if (a.estado === 'registrada') return 'registrada; abrindo a sessão';
+  if (a.estado === 'confirmando') return `${a.efeito}; esperando o Dev-flow`;
+  const onde = a.maquina ? ` ${noNa(maquinas, a.maquina)}` : '';
+  const modelo = NOME_DO_MODELO[a.modelo] ? ` · ${NOME_DO_MODELO[a.modelo]}` : '';
+  return `${a.efeito}${onde}${modelo}`;
+}
+
+/** As Changes da Ação na segunda linha: o título da Change, ou os números ("#1185, #1172 e mais 2"). */
+function changesDa(a) {
+  if (a.changes.length === 1) return a.assunto ?? `#${a.change}`;
+  const ns = a.changes.map((c) => `#${c.change}`);
+  return ns.length > 2 ? `${ns.slice(0, 2).join(', ')} e mais ${ns.length - 2}` : ns.join(' e ');
+}
+
+/**
+ * O Andamento (entre o topo e as raias): as Ações ativas de todas as raias, na ordem do quadro, com o selo, o título,
+ * as Changes, a frase de agora, quem pediu e há quanto tempo. A linha abre a gaveta da caixa da Ação.
+ */
+export function andamento(raias, maquinas, agora) {
+  const comRaia = raias.flatMap((r) => (r.andamento ?? []).map((a) => ({ a, raia: r })));
+  const ordem = ordemDoAndamento(comRaia.map((x) => x.a));
+  return ordem.map((a) => {
+    const { raia } = comRaia.find((x) => x.a === a);
+    return {
+      id: a.id, selo: { ...seloDaAcao(a), t: ROTULO_DO_ESTADO[a.estado] ?? a.estado }, titulo: a.titulo, changes: changesDa(a), frase: fraseDa(a, maquinas),
+      quem: a.quem === 'auto' ? `automática, pedida às ${hora(a.pedidaEm)}` : `você · ${QUEM_PEDIU[a.quem] ?? a.quem} · ${hora(a.pedidaEm)}`,
+      tempo: ha(a.pedidaEm, agora), href: rotaDaMesa(raia.id, a.caixa),
+    };
+  });
+}
+
+/** No celular, as 3 primeiras linhas do Andamento e quantas ficaram ("mais N Ações"). */
+export const LINHAS_DO_ANDAMENTO_NO_CELULAR = 3;
+export const resumoDoAndamento = (n) => contar(n, 'Ação', 'Ações');
