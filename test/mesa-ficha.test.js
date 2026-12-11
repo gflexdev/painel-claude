@@ -211,6 +211,9 @@ test('a Ficha mostra o movimento de fora sobre a Change (a Train viva da caixa d
     { id: 'p', passo: 'review', pr: 9, login: 'igor', maquina: 'mac', desde: new Date(desde).toISOString() }] };
   const f = fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: raia, maquinas: [{ id: 'mac', nome: 'Mac' }] });
   assert.deepEqual(f.mesa.fora, [{ titulo: 'Train Staging · BETA', frase: 'aberta fora da Mesa por @igor no Mac; o ▶ volta quando ela terminar', quem: `movimento de fora · ${hora}` }]);
+  const deProd = { ...raia, passos: [{ ...raia.passos[0], ambiente: 'production' }] };
+  assert.deepEqual(fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: deProd, maquinas: [{ id: 'mac', nome: 'Mac' }] }).mesa.fora.map((m) => m.titulo),
+    ['Train Production · BETA'], 'a Train de Production também tira o ▶ de Staging (uma por repositório)');
   assert.deepEqual(naMesa().mesa.fora, []);
 });
 

@@ -8,7 +8,7 @@ import { SITUACOES, situacaoDe } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
+  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, resumoDoAndamento, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
   mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -594,9 +594,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const secao = el('section', 'mesa-andamento');
     secao.setAttribute('aria-label', 'Andamento');
     const topo = el('div', 'mesa-andamento-topo');
-    const deFora = linhas.filter((a) => a.fora).length;
-    const resumo = `${resumoDoAndamento(linhas.length - deFora)}${deFora ? ` · ${deFora} de fora` : ''}`;
-    topo.append(el('h2', '', 'Andamento'), el('span', '', celular.matches ? resumo : 'o que você pediu, até o Dev-flow confirmar'));
+    topo.append(el('h2', '', 'Andamento'), el('span', '', celular.matches ? resumoDasLinhas(linhas) : 'o que você pediu, até o Dev-flow confirmar'));
     secao.append(topo);
     const visiveis = celular.matches && !andamentoAberto ? linhas.slice(0, LINHAS_DO_ANDAMENTO_NO_CELULAR) : linhas;
     secao.append(...visiveis.map((a) => {
@@ -607,9 +605,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       no.append(seloDaAcaoNo(a.selo), titulo, el('span', 'mesa-andamento-frase', a.frase), el('span', 'mesa-andamento-quem', a.quem), el('span', 'mesa-andamento-tempo', a.tempo));
       return no;
     }));
-    const resto = linhas.length - visiveis.length;
-    if (resto > 0) {
-      secao.append(botao(`mais ${resumoDoAndamento(resto)}`, 'mesa-andamento-mais', () => {
+    const resto = linhas.slice(visiveis.length);
+    if (resto.length) {
+      secao.append(botao(`mais ${resumoDasLinhas(resto)}`, 'mesa-andamento-mais', () => {
         andamentoAberto = true;
         pintarCorpo();
         // O botão saiu com a lista aberta: o foco vai à primeira linha que apareceu.

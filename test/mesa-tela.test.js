@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CAIXAS, acaoAberta, andamento, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
-  maquinasDaRaia, mesaDoEndereco, movimentosDeFora, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
+  maquinasDaRaia, mesaDoEndereco, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
 const MIN = 60_000;
@@ -656,8 +656,13 @@ test('o movimento de fora: a Sessão de passo viva sem Ação nossa entra por ú
   assert.deepEqual(movimentosDeFora(r).map((p) => p.id), ['p1', 't'], 'o review #1015 é da Ação nossa (mesma chave e máquina)');
   assert.deepEqual(movimentosDeFora(raia({ passos: [{ ...nossa, maquina: 'vps-dev' }], andamento: [nova()] })).map((p) => p.id), ['p2'], 'outra máquina é de fora');
 
+  for (const estado of ['aguardando', 'divergencia']) {
+    assert.deepEqual(movimentosDeFora(raia({ passos: [nossa], andamento: [nova({ estado })] })).map((p) => p.id), ['p2'], `a ${estado} não tem sessão viva`);
+  }
   const linhas = andamento([r], MAQUINAS, AGORA);
   assert.deepEqual(linhas.map((l) => [l.selo.t, Boolean(l.fora)]), [['Executando', false], ['De fora', true], ['De fora', true]], 'os de fora por último');
+  assert.equal(resumoDasLinhas(linhas), '1 Ação · 2 de fora', 'o Movimento de fora não é uma Ação');
+  assert.equal(resumoDasLinhas(linhas.slice(1)), '2 de fora');
   const [, review, deFora] = linhas;
   assert.deepEqual([review.titulo, review.changes, review.frase], ['Review #1175 · BETA', '#1176', 'aberta fora da Mesa por @batista na vps-dev; o ▶ volta quando ela terminar']);
   assert.deepEqual([deFora.titulo, deFora.quem, deFora.tempo.replace(/\s/g, ' '), deFora.href], ['Train Staging · BETA', `movimento de fora · ${hora(desde)}`, 'há 54 min', rotaDaMesa('BETA', 'staging')]);

@@ -3,7 +3,7 @@
 // na Mesa, a raia de GET /api/mesa; devolve os textos e as medidas que mesa-ficha-view.js desenha. Os textos do plugin
 // em inglês (avisos, `destrava`, nomes dos passos) não aparecem: saem das tabelas daqui, pelo código.
 import { maiuscula } from './format.js';
-import { CAIXAS, gaveta, linhaDeFora, movimentosDeFora, numeroDaChange, reviewDaChange, rotaDaMesa } from './mesa.js';
+import { CAIXAS, daLinha, gaveta, linhaDeFora, movimentosDeFora, numeroDaChange, reviewDaChange, rotaDaMesa } from './mesa.js';
 
 const DIA = 86_400_000;
 
@@ -285,8 +285,8 @@ function mesaDaChange(mesa, achada, { agora, maquinas, podeAgir }) {
     demandas: (mesa.acoes ?? []).filter((a) => a.change === n).map((a) => ({
       titulo: a.titulo ?? a.acao, estado: ESTADO[a.estado] ?? a.estado, resumo: a.resumo ?? null, href: a.sessionId ? `#sessao=${a.sessionId}` : null,
     })),
-    // O review de fora desta Change, ou a Train de fora viva na caixa dela.
-    fora: movimentosDeFora(mesa).filter((p) => (p.passo === 'review' ? [achada.linha.review, achada.linha.hml, achada.linha.prod].includes(p.pr) : p.ambiente === achada.caixa.id))
+    // O review de fora desta Change, ou a Train de fora viva no repositório (uma por repositório: tira o ▶ das duas esteiras).
+    fora: movimentosDeFora(mesa).filter((p) => (p.passo === 'review' ? daLinha(achada.linha, p.pr) : ['staging', 'production'].includes(achada.caixa.id)))
       .map((p) => linhaDeFora(mesa, p, maquinas, agora)).map(({ titulo, frase, quem }) => ({ titulo, frase, quem })),
   };
 }

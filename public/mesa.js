@@ -19,7 +19,7 @@ const noNa = (maquinas, id) => `${id === 'mac' ? 'no' : 'na'} ${nomeDa(maquinas,
 const artigo = (maquinas, id) => `${id === 'mac' ? 'O' : 'A'} ${nomeDa(maquinas, id)}`;
 const emEspera = (l) => Boolean(l.espera?.em_espera);
 const linhasDe = (raia, caixa) => raia.leitura?.grupos?.[caixa.grupo] ?? [];
-const daLinha = (l, pr) => pr != null && (l.review === pr || l.hml === pr || l.prod === pr);
+export const daLinha = (l, pr) => pr != null && (l.review === pr || l.hml === pr || l.prod === pr);
 const rascunhoDe = (raia, l) => (raia.rascunhos ?? []).find((r) => r.pr === l.review || r.pr === l.hml);
 const passoDe = (raia, l) => (raia.passos ?? []).find((p) => p.passo === 'review' && daLinha(l, p.pr));
 const maisAntiga = (linhas) => [...linhas].sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde));
@@ -60,7 +60,8 @@ const acaoDe = (raia, l) => (raia.acoes ?? []).find((a) => ativa(a) && a.change 
 const chaveDoPasso = (p) => (p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`);
 /** O passo do Dev-flow é de uma ação da Mesa (mesma chave e mesma máquina)? Ele não aparece de novo como "fora". */
 const daMesa = (raia, p) => (raia.acoes ?? []).some((a) => a.estado === 'rodando' && a.chave === chaveDoPasso(p) && a.maquina === p.maquina)
-  || (raia.andamento ?? []).some((a) => a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr
+  // A aguardando e a Divergência não têm sessão viva: o passo vivo na máquina delas é de fora (é ele que segura a aguardando).
+  || (raia.andamento ?? []).some((a) => !['aguardando', 'divergencia'].includes(a.estado) && a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr
     : p.passo === 'train' && (a.tipo === 'train' || a.tipo === 'release') && a.caixa === p.ambiente));
 /**
  * O Movimento de fora: as Sessões de passo vivas da leitura que não são de uma Ação nossa com a mesma chave. Sai só da
@@ -979,7 +980,7 @@ export function andamento(raias, maquinas, agora) {
   }).concat(raias.flatMap((r) => movimentosDeFora(r).map((p) => linhaDeFora(r, p, maquinas, agora))));
 }
 
-/** Um Movimento de fora como linha do Andamento e da Ficha: borda tracejada, "movimento de fora · HH:MM", sem selo de estado. */
+/** Um Movimento de fora como linha do Andamento e da Ficha: borda tracejada, "movimento de fora · HH:MM" e o selo neutro "De fora". */
 export function linhaDeFora(raia, p, maquinas, agora) {
   const desde = typeof p.desde === 'string' ? Date.parse(p.desde) : p.desde;
   const review = p.passo === 'review';
@@ -997,6 +998,12 @@ export function linhaDeFora(raia, p, maquinas, agora) {
 /** No celular, as 3 primeiras linhas do Andamento e quantas ficaram ("mais N Ações"). */
 export const LINHAS_DO_ANDAMENTO_NO_CELULAR = 3;
 export const resumoDoAndamento = (n) => contar(n, 'Ação', 'Ações');
+/** O resumo do Andamento no celular ("5 Ações · 1 de fora"): o Movimento de fora não é uma Ação e conta à parte. */
+export function resumoDasLinhas(linhas) {
+  const fora = linhas.filter((a) => a.fora).length;
+  const acoes = linhas.length - fora;
+  return [acoes && resumoDoAndamento(acoes), fora && `${fora} de fora`].filter(Boolean).join(' · ');
+}
 
 /** A pílula ⚠ N do topo, ao lado de "sua vez": as Ações em Divergência de todas as raias, levando à mais antiga. */
 export function pilulaDaDivergencia(raias) {

@@ -571,7 +571,7 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-acao-selo[data-estado='executando'] { background: rgb(var(--cb-rodando-rgb) / .14); border-color: rgb(var(--cb-rodando-rgb) / .4); color: var(--cb-rodando-texto); }
 .mesa-acao-selo[data-estado='confirmando'] { background: rgb(var(--cb-terminou-rgb) / .12); border-color: rgb(var(--cb-terminou-rgb) / .35); color: var(--cb-terminou-texto); }
 .mesa-acao-selo[data-estado='divergencia'] { background: rgb(var(--cb-erro-rgb) / .16); border-color: rgb(var(--cb-erro-rgb) / .5); color: var(--cb-erro-texto); }
-.mesa-acao-selo[data-estado='fora'] { background: transparent; color: var(--cb-tinta-apagada); }
+.mesa-acao-selo[data-estado='fora'] { background: transparent; border-color: rgb(var(--cb-vidro-rgb) / .14); color: var(--cb-tinta-apagada); }
 .mesa-pontos { display: inline-flex; gap: 3px; }
 .mesa-pontos i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: mesa-pontos 1.2s ease-in-out infinite; }
 .mesa-pontos i:nth-child(2) { animation-delay: .2s; }
@@ -595,11 +595,12 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-andamento-topo span { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
 .mesa-andamento-linha {
   display: grid; grid-template-columns: 150px minmax(0, 1.3fr) minmax(0, 1.6fr) minmax(0, 1fr) 72px; align-items: center; gap: var(--cb-esp-3-5);
-  min-height: 44px; padding: var(--cb-esp-1-5) var(--cb-esp-3); border-radius: var(--cb-raio-m); text-decoration: none; color: inherit;
+  min-height: 44px; padding: var(--cb-esp-1-5) var(--cb-esp-3); border: 1px solid transparent; border-radius: var(--cb-raio-m);
+  text-decoration: none; color: inherit;
 }
 .mesa-andamento-linha[data-estado='divergencia'] { background: rgb(var(--cb-erro-rgb) / .06); }
 /* O Movimento de fora (spec 3.9): borda tracejada e selo neutro, sem a cor de um estado. */
-.mesa-andamento-linha[data-estado='fora'] { border: 1px dashed rgb(var(--cb-vidro-rgb) / .14); }
+.mesa-andamento-linha[data-estado='fora'] { border-style: dashed; border-color: rgb(var(--cb-vidro-rgb) / .14); }
 @media (hover: hover) { .mesa-andamento-linha:hover { background: rgb(var(--cb-vidro-rgb) / .06); } }
 .mesa-andamento-linha:focus-visible { outline: 2px solid var(--cb-terminou-texto); outline-offset: 2px; }
 .mesa-andamento-linha .mesa-acao-selo { justify-self: start; }
