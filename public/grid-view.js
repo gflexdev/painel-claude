@@ -43,7 +43,8 @@ export function createGridView({ grid, tiles, onChange }) {
     openFamilies = toggleIn(openFamilies, id, true);
     saveSet(OPEN_FAMILIES_KEY, openFamilies);
     onChange();
-    families.get(id)?.section.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    families.get(id)?.section.scrollIntoView({ block: 'nearest', behavior: suave ? 'smooth' : 'auto' });
   }
   function closeFamily(id) {
     openFamilies = toggleIn(openFamilies, id, false);

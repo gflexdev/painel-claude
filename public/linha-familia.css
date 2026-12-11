@@ -67,7 +67,7 @@
   font: 500 var(--cb-letra) var(--cb-fonte-texto);
   cursor: pointer;
 }
-.lf-familia:hover { color: var(--cb-tinta-forte); border-color: var(--cb-linha-forte); }
+@media (hover: hover) { .lf-familia:hover { color: var(--cb-tinta-forte); border-color: var(--cb-linha-forte); } }
 .lf-familia:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .lf-familia[aria-pressed='true'] { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
 
@@ -91,7 +91,7 @@
   cursor: pointer;
   transition: background var(--cb-rapido) var(--cb-ease-saida), color var(--cb-rapido) var(--cb-ease-saida);
 }
-.lf-modo:hover { color: var(--cb-tinta-forte); background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); }
+@media (hover: hover) { .lf-modo:hover { color: var(--cb-tinta-forte); background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); } }
 .lf-modo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .lf-modo[aria-pressed='true'] { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
 
@@ -120,7 +120,7 @@
   background: linear-gradient(160deg, color-mix(in srgb, var(--cb-vidro-tinta) 9%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 2%, transparent));
   transition: border-color var(--cb-rapido) var(--cb-ease-saida), transform var(--cb-rapido) var(--cb-ease-saida);
 }
-.lf-abrir:hover { border-color: color-mix(in srgb, var(--cb-vidro-tinta) 26%, transparent); transform: translateY(-1px); }
+@media (hover: hover) { .lf-abrir:hover { border-color: color-mix(in srgb, var(--cb-vidro-tinta) 26%, transparent); transform: translateY(-1px); } }
 .lf-abrir:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 3px; }
 .lf-abrir[data-em-curso] { border-color: color-mix(in srgb, var(--cb-rodando) 50%, transparent); }
 .lf-abrir:is([data-situacao='esperando'], [data-tipo='decisao'], [data-pedindo]) {
@@ -226,7 +226,7 @@
 }
 .lf-no .lf-abrir[data-em-curso] { border-color: var(--cb-linha); }
 .lf-no .lf-abrir:is([data-situacao='esperando'], [data-pedindo]) { background: var(--cb-aceso-fundo); border: var(--cb-aceso-borda); }
-.lf-no .lf-abrir:hover { border-color: color-mix(in srgb, var(--cb-vidro-tinta) 24%, transparent); }
+@media (hover: hover) { .lf-no .lf-abrir:hover { border-color: color-mix(in srgb, var(--cb-vidro-tinta) 24%, transparent); } }
 .lf-no .astro { --astro: 44px; flex: none; }
 .lf-icone {
   flex: none;
@@ -292,5 +292,5 @@
   .lf-fio[data-fio='vivo'], .lf-no-fio[data-vivo]::before, .lf-cartao[data-em-curso],
   .lf-cartao:is([data-situacao='esperando'], [data-tipo='decisao']) { animation: none; }
   .lf-abrir { transition: none; }
-  .lf-abrir:hover { transform: none; }
+  @media (hover: hover) { .lf-abrir:hover { transform: none; } }
 }

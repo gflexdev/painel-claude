@@ -156,7 +156,7 @@
   text-shadow: 0 1px 8px var(--cb-ceu-fundo);
 }
 .orb-sub { display: block; font-size: var(--cb-letra-p); color: var(--sit-texto); }
-.orb:hover .astro { border-color: rgba(233, 230, 255, 0.32); }
+@media (hover: hover) { .orb:hover .astro { border-color: rgba(233, 230, 255, 0.32); } }
 .orb:focus-visible { outline: none; }
 .orb:focus-visible .orb-disc { outline: 2px solid var(--cb-link); outline-offset: 6px; border-radius: 50%; }
 .orb[data-selected] .orb-disc { outline: 2px solid var(--cb-tinta); outline-offset: 6px; border-radius: 50%; }
@@ -194,7 +194,7 @@
 .orb[data-kind='project'] .orb-name { font: 600 var(--cb-letra-m) / 1.3 var(--cb-fonte-texto); color: var(--cb-tinta-forte); text-shadow: none; }
 /* Fixado nos quadros: a borda âmbar diz que ele vem primeiro, do alto. */
 .orb[data-kind='project'][data-pinned] { border-color: color-mix(in srgb, var(--cb-rodando) 55%, transparent); }
-.orb[data-kind='project']:hover { border-color: var(--cb-linha-forte); background-color: var(--cb-ceu); }
+@media (hover: hover) { .orb[data-kind='project']:hover { border-color: var(--cb-linha-forte); background-color: var(--cb-ceu); } }
 .orb[data-kind='project']:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 3px; }
 
 /* Controles: barra de vidro embaixo, no meio. */
@@ -235,7 +235,7 @@
   cursor: pointer;
   transition: background-color var(--cb-rapido), color var(--cb-rapido);
 }
-.orbit-btn:hover { background: rgba(233, 230, 255, 0.08); color: var(--cb-tinta-forte); }
+@media (hover: hover) { .orbit-btn:hover { background: rgba(233, 230, 255, 0.08); color: var(--cb-tinta-forte); } }
 .orbit-btn:active { background: rgba(233, 230, 255, 0.14); }
 .orbit-levels .orbit-btn[aria-pressed='true'] { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
 .orbit-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 3px; }
@@ -290,9 +290,9 @@
   transition: background-color var(--cb-rapido), filter var(--cb-rapido);
 }
 .mapa-pedido-negar { border: 1.5px solid var(--cb-mapa-negar-borda); background: transparent; color: var(--cb-esperando-texto); }
-.mapa-pedido-negar:hover { background: color-mix(in srgb, var(--cb-esperando) 14%, transparent); }
+@media (hover: hover) { .mapa-pedido-negar:hover { background: color-mix(in srgb, var(--cb-esperando) 14%, transparent); } }
 .mapa-pedido-permitir { border: 0; background: var(--cb-parada); color: var(--cb-mapa-permitir-tinta); }
-.mapa-pedido-permitir:hover { filter: brightness(1.08); }
+@media (hover: hover) { .mapa-pedido-permitir:hover { filter: brightness(1.08); } }
 .mapa-pedido-acoes button:active { filter: brightness(0.92); }
 .mapa-pedido-acoes button:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .mapa-pedido-acoes button:disabled { opacity: 0.5; cursor: default; filter: none; }

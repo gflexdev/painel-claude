@@ -22,7 +22,7 @@
   border-radius: 11px; border: 1px solid rgba(233, 230, 255, .18); background: rgba(233, 230, 255, .08);
   color: var(--cb-tinta); font: 600 13px var(--cb-fonte-texto); white-space: nowrap; cursor: pointer;
 }
-.mesa-botao:hover { background: rgba(233, 230, 255, .14); }
+@media (hover: hover) { .mesa-botao:hover { background: rgba(233, 230, 255, .14); } }
 .mesa-botao:disabled { opacity: .5; cursor: default; }
 .mesa-botao.leve { background: transparent; color: var(--cb-tinta-suave); font-weight: 500; }
 .mesa :is(.mesa-botao, a):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
@@ -101,7 +101,7 @@
 .mesa-mais-lista[hidden] { display: none; }
 .mesa-mais-titulo { font-size: 13px; font-weight: 600; color: #D6D4EE; }
 .mesa-mais-linha { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; color: inherit; text-decoration: none; }
-.mesa-mais-linha:hover { background: rgba(233, 230, 255, .08); }
+@media (hover: hover) { .mesa-mais-linha:hover { background: rgba(233, 230, 255, .08); } }
 .mesa-mais-linha code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 13px var(--cb-fonte-codigo); color: var(--cb-tinta); }
 .mesa-alerta { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--mesa-roxo-fundo); border: 1px solid var(--mesa-roxo-borda); color: var(--cb-erro-texto); font-size: 13px; }
 .mesa-alerta[hidden] { display: none; }
@@ -129,7 +129,7 @@
 .mesa-raia-titulo h2[data-longo] { font-size: 15px; }
 .mesa-raia-linha { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mesa-raia-medir { flex: none; width: 26px; height: 26px; padding: 0; justify-content: center; border-color: transparent; border-radius: 8px; }
-.mesa-raia-medir:hover { border-color: rgba(233, 230, 255, .18); }
+@media (hover: hover) { .mesa-raia-medir:hover { border-color: rgba(233, 230, 255, .18); } }
 .mesa-raia-repo { min-width: 0; font: 12px var(--cb-fonte-codigo); color: var(--cb-tinta-apagada); overflow-wrap: anywhere; }
 .mesa-raia-selos { display: flex; flex-wrap: wrap; gap: 6px; }
 .mesa-raia-selo {
@@ -156,7 +156,7 @@
   display: flex; flex-direction: column; gap: 8px; background: rgba(233, 230, 255, .05); border: 1px solid rgba(233, 230, 255, .12);
   transition: transform .15s ease, border-color .15s ease;
 }
-.mesa-caixa:hover { transform: translateY(-2px); border-color: rgba(233, 230, 255, .32); }
+@media (hover: hover) { .mesa-caixa:hover { transform: translateY(-2px); border-color: rgba(233, 230, 255, .32); } }
 .mesa-caixa[data-tipo='wait'] {
   background: linear-gradient(160deg, rgba(255, 107, 122, .18), rgba(255, 107, 122, .04)); border-color: rgba(255, 107, 122, .55);
   box-shadow: 0 0 28px rgba(255, 107, 122, .22);
@@ -165,7 +165,7 @@
 .mesa-caixa[data-tipo='vazia'] { background: rgba(233, 230, 255, .02); border-color: rgba(233, 230, 255, .07); }
 .mesa-caixa[data-tipo='autor'] { background: rgba(233, 230, 255, .025); border-color: rgba(233, 230, 255, .07); opacity: .78; }
 .mesa-caixa.achada { outline: 2px solid var(--cb-tinta); outline-offset: 4px; animation: mesa-acha 1.4s ease-in-out infinite; }
-.mesa-caixa-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.mesa-caixa-topo { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .mesa-caixa-n { font: 600 32px / 1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); text-decoration: none; }
 .mesa-caixa-n::after { content: ''; position: absolute; inset: 0; border-radius: 20px; }
 .mesa-caixa[data-tipo='wait'] .mesa-caixa-n { color: var(--cb-esperando-texto); }
@@ -302,9 +302,9 @@
   display: flex; align-items: baseline; gap: 10px; min-width: 0; margin: -6px -8px; padding: 6px 8px; border-radius: 10px;
   color: inherit; text-decoration: none;
 }
-.mesa-linha-topo:hover { background: rgba(127, 178, 255, .08); }
+@media (hover: hover) { .mesa-linha-topo:hover { background: rgba(127, 178, 255, .08); } }
 .mesa-linha-topo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 0; }
-.mesa-linha-topo:hover .mesa-linha-titulo { text-decoration: underline; text-decoration-color: rgba(127, 178, 255, .5); text-underline-offset: 3px; }
+@media (hover: hover) { .mesa-linha-topo:hover .mesa-linha-titulo { text-decoration: underline; text-decoration-color: rgba(127, 178, 255, .5); text-underline-offset: 3px; } }
 .mesa-linha-ficha { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 2px; font-size: var(--cb-letra-p); color: var(--cb-link); opacity: .7; }
 .mesa-linha-topo:is(:hover, :focus-visible) .mesa-linha-ficha { opacity: 1; }
 .mesa-linha-pr { flex: none; font-weight: 700; font-size: var(--cb-letra-m); color: var(--cb-link); text-decoration: none; }
@@ -345,7 +345,7 @@
 .mesa .astro.mesa-clawd[data-tipo='mesa'][data-modo='publicacao'] { border-color: var(--cb-mesa-publicacao); }
 .mesa-selo[data-tipo='vaga'] { background: rgba(233, 230, 255, .08); color: var(--cb-tinta-suave); }
 .mesa-bt.cheio { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); border-color: transparent; }
-.mesa-bt.cheio:hover { background: var(--cb-tinta-forte); }
+@media (hover: hover) { .mesa-bt.cheio:hover { background: var(--cb-tinta-forte); } }
 .mesa-bt.aceso { border-color: rgba(127, 178, 255, .55); color: var(--cb-link); }
 /* O ▶ toma o espaço vazio do pé da caixa, na largura dela (canvas: .bt de 34 px). */
 .mesa-caixa-pe:has(.mesa-caixa-bt) { flex-wrap: wrap; row-gap: 8px; }
@@ -375,7 +375,7 @@
   cursor: pointer;
 }
 .mesa-escolha-opcao input { position: absolute; opacity: 0; pointer-events: none; }
-.mesa-escolha-opcao:hover { background: rgba(233, 230, 255, .05); }
+@media (hover: hover) { .mesa-escolha-opcao:hover { background: rgba(233, 230, 255, .05); } }
 .mesa-escolha-opcao:has(input:checked) { border: 2px solid var(--cb-marca); padding: 9px 11px; background: color-mix(in srgb, var(--cb-marca) 12%, transparent); }
 .mesa-escolha-opcao:has(input:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .mesa-escolha-nome { font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-forte); }

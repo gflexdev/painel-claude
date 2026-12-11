@@ -95,7 +95,7 @@
     color: var(--cb-tinta-suave);
     cursor: pointer;
   }
-  .topbar .topo-busca:hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); }
+  @media (hover: hover) { .topbar .topo-busca:hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); } }
   .topbar .topo-busca:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
   .top-btn .long { display: none; }
   .top-btn .short { display: inline; }
@@ -122,6 +122,9 @@
     white-space: normal;
   }
   .counter b { font-size: var(--cb-letra-titulo); line-height: 1.2; }
+
+  /* O Tab não deixa o item focado atrás da barra de baixo (68 px mais a margem dela). */
+  html { scroll-padding-block-end: calc(68px + var(--barra-margem, var(--cb-esp-6)) + var(--cb-esp-3)); }
 
   /* ---------- barra de baixo ---------- */
   .barra {
@@ -187,7 +190,7 @@
   .barra-nome { overflow-wrap: anywhere; font-size: var(--cb-letra-mini); }
   .barra-item[aria-current='page'] { color: var(--cb-tinta-forte); font-weight: 600; }
   .barra-item[aria-current='page'] .barra-pilula { background: color-mix(in srgb, var(--cb-tinta) 90%, transparent); color: var(--cb-ceu); }
-  .barra-item:hover { color: var(--cb-tinta-forte); }
+  @media (hover: hover) { .barra-item:hover { color: var(--cb-tinta-forte); } }
   .barra-item:active .barra-pilula { transform: scale(0.92); }
   .barra-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 

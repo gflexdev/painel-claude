@@ -69,15 +69,22 @@ export function createSseParser(onEvent) {
 const SILENCIO_MS = 70_000;
 
 export function createApi(getToken) {
+  // Quem chama mostra "Não deu: <mensagem>": sem rede ou sem corpo, a mensagem diz o que fazer, nunca "Failed to fetch".
   const request = async (path, options = {}) => {
-    const response = await fetch(path, {
-      ...options,
-      headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json', ...options.headers },
-    });
+    let response;
+    try {
+      response = await fetch(path, {
+        ...options,
+        headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json', ...options.headers },
+      });
+    } catch {
+      throw Object.assign(new Error('o Mac não respondeu. Confira a conexão e tente de novo'), { status: 0 });
+    }
     let body = {};
     try { body = await response.json(); } catch { /* corpo vazio */ }
     if (!response.ok || !body.success) {
-      throw Object.assign(new Error(body.error ?? `HTTP ${response.status}`), { status: response.status, tipo: body.tipo });
+      const mensagem = body.error ?? `o painel respondeu ${response.status}. Tente de novo em instantes`;
+      throw Object.assign(new Error(mensagem), { status: response.status, tipo: body.tipo });
     }
     return body.data;
   };

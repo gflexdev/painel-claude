@@ -5,10 +5,10 @@ import { el } from './format.js';
 /**
  * Abre a confirmação em `dialog` e chama `agir` só no botão do verbo. Falhou: mostra o erro e deixa tentar de novo.
  * @param {HTMLDialogElement} dialog
- * @param {{ titulo: string, texto: string, manter: string, botao: string, perigo?: boolean, corpo?: Node,
+ * @param {{ titulo: string, texto: string, manter: string, botao: string, corpo?: Node,
  *   agir: () => Promise<void> }} opcoes
  */
-export function confirmar(dialog, { titulo, texto, manter, botao, perigo = false, corpo = null, agir }) {
+export function confirmar(dialog, { titulo, texto, manter, botao, corpo = null, agir }) {
   const tituloId = `${dialog.id}-title`;
   const h = el('h2', '', titulo);
   h.id = tituloId;
@@ -17,7 +17,7 @@ export function confirmar(dialog, { titulo, texto, manter, botao, perigo = false
   const cancel = el('button', 'carga-ghost', manter);
   cancel.type = 'button';
   cancel.addEventListener('click', () => dialog.close());
-  const go = el('button', `carga-go${perigo ? ' perigo' : ''}`, botao);
+  const go = el('button', 'carga-go', botao);
   go.type = 'button';
   go.addEventListener('click', async () => {
     go.disabled = true;

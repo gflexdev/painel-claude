@@ -51,7 +51,7 @@
   cursor: pointer;
   transition: transform var(--cb-rapido) ease, border-color var(--cb-rapido) ease;
 }
-.agora-linha:hover { border-color: var(--cb-agora-borda-hover); transform: translateY(-1px); }
+@media (hover: hover) { .agora-linha:hover { border-color: var(--cb-agora-borda-hover); transform: translateY(-1px); } }
 .agora-linha:active { transform: translateY(0); }
 .agora-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .agora-linha[data-selected] { outline: 2px solid var(--cb-tinta); outline-offset: 2px; }
@@ -70,8 +70,10 @@
   border-color: var(--cb-agora-borda-quieta);
   background: var(--cb-agora-fundo-quieto);
 }
-.agora-linha:is([data-situacao='esperando'], [data-situacao='terminou'], [data-situacao='erro']):hover {
-  border-color: color-mix(in srgb, var(--sit) 75%, transparent);
+@media (hover: hover) {
+  .agora-linha:is([data-situacao='esperando'], [data-situacao='terminou'], [data-situacao='erro']):hover {
+    border-color: color-mix(in srgb, var(--sit) 75%, transparent);
+  }
 }
 
 .agora-astro { display: grid; place-items: center; width: 46px; height: 46px; }
@@ -130,5 +132,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .agora-linha { transition: none; }
-  .agora-linha:hover { transform: none; }
+  @media (hover: hover) { .agora-linha:hover { transform: none; } }
 }

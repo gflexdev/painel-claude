@@ -63,7 +63,7 @@
   min-width: 0; overflow: hidden; color: var(--cb-tinta-forte); font: 600 18px / 1.25 var(--cb-fonte-texto);
   text-decoration: none; text-overflow: ellipsis; white-space: nowrap;
 }
-.group-name[href]:hover { text-decoration: underline; }
+@media (hover: hover) { .group-name[href]:hover { text-decoration: underline; } }
 .group-name:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 4px; border-radius: var(--cb-raio-p); }
 /* A seta de recolher só aparece ao passar o ponteiro, com foco ou com o quadro recolhido. */
 /* Fora do fluxo, à esquerda do ponto: escondida, não abre espaço entre o nome e "2 sessões". */
@@ -114,7 +114,7 @@
   cursor: pointer;
   transition: opacity var(--cb-rapido) ease;
 }
-.group-pin:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-suave); }
+@media (hover: hover) { .group-pin:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-suave); } }
 .group-pin[aria-pressed='true'] { color: var(--cb-rodando); }
 .group-pin:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .group-bar:is(:hover, :focus-within) :is(.group-chevron, .group-pin),

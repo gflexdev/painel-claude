@@ -1,11 +1,10 @@
 /*
  * Nova demanda, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro de 420 sobre o céu, chaves
  * de 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale para #launch, #settings e a janela de projeto do
- * PR 6 (#projeto-janela, que usa os campos e os botões da Nova demanda); a de Arquivadas segue com a moldura de
- * panel.css até o ticket dela.
+ * PR 6 (#projeto-janela, que usa os campos e os botões da Nova demanda) e a de Arquivadas (#archived).
  */
 
-:is(#launch, #settings, #projeto-janela).picker {
+:is(#launch, #settings, #projeto-janela, #archived).picker {
   width: min(420px, calc(100vw - 32px));
   max-width: none; /* o showModal põe max-width: calc(100% - 38px), que come a largura do celular */
   max-height: calc(100dvh - 48px);
@@ -19,28 +18,28 @@
   scrollbar-width: thin;
   scrollbar-color: var(--cb-linha-forte) transparent;
 }
-:is(#launch, #settings, #projeto-janela).picker::backdrop {
+:is(#launch, #settings, #projeto-janela, #archived).picker::backdrop {
   background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-:is(#launch, #settings, #projeto-janela) .picker-card { padding: 26px; }
+:is(#launch, #settings, #projeto-janela, #archived) .picker-card { padding: 26px; }
 /* O quadro empilha tudo com um passo só: 18 na Nova demanda, 14 nos Ajustes (título, subtítulo e cada linha). */
 :is(#launch, #projeto-janela) { --passo: 18px; }
-#settings { --passo: 14px; }
-:is(#launch, #settings, #projeto-janela) .picker-head { margin-bottom: var(--passo); }
-:is(#launch, #settings, #projeto-janela) .picker-head h2 {
+:is(#settings, #archived) { --passo: 14px; }
+:is(#launch, #settings, #projeto-janela, #archived) .picker-head { margin-bottom: var(--passo); }
+:is(#launch, #settings, #projeto-janela, #archived) .picker-head h2 {
   font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo);
   color: var(--cb-tinta-forte);
 }
-:is(#launch, #settings, #projeto-janela) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
+:is(#launch, #settings, #projeto-janela, #archived) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
 /* O quadro não tem ✕: aqui ele fica (no toque é o jeito de fechar), pequeno ao lado do título, e o subtítulo
    corre a largura toda embaixo dos dois. */
 #settings .picker-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--cb-esp-3); }
 #settings .picker-head > div { display: contents; }
 #settings .picker-head .picker-sub { grid-column: 1 / -1; }
 #settings .picker-head form { grid-row: 1; grid-column: 2; margin: -6px -6px -6px 0; }
-:is(#launch, #settings, #projeto-janela) .close {
+:is(#launch, #settings, #projeto-janela, #archived) .close {
   flex: none;
   width: 36px;
   height: 36px;
@@ -51,8 +50,8 @@
   font-size: var(--cb-letra-m);
   transition: background var(--cb-rapido), color var(--cb-rapido);
 }
-:is(#launch, #settings, #projeto-janela) .close:hover { background: var(--cb-linha-forte); color: var(--cb-tinta-forte); }
-:is(#launch, #settings, #projeto-janela) .close:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (hover: hover) { :is(#launch, #settings, #projeto-janela, #archived) .close:hover { background: var(--cb-linha-forte); color: var(--cb-tinta-forte); } }
+:is(#launch, #settings, #projeto-janela, #archived) .close:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* Chave liga/desliga (checkbox com role="switch"): 46×28, bolinha branca de 22. */
 :is(#launch, #settings, #projeto-janela, .projeto-devflow) .setting-switch {
@@ -90,7 +89,7 @@
   font: 400 var(--cb-letra-nome) / 1.45 var(--cb-fonte-texto);
   transition: border-color var(--cb-rapido);
 }
-:is(#launch, #projeto-janela) .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
+@media (hover: hover) { :is(#launch, #projeto-janela) .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); } }
 :is(#launch, #projeto-janela) .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
 /* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
 #launch textarea.launch-input { resize: none; min-height: 113px; padding: 12px; }
@@ -109,7 +108,7 @@
   cursor: pointer;
   transition: background var(--cb-rapido), color var(--cb-rapido);
 }
-#launch .launch-pilula:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+@media (hover: hover) { #launch .launch-pilula:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); } }
 #launch .launch-pilula[aria-pressed="true"] { border-color: transparent; background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
 #launch .launch-pilula:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 /* O caminho da pasta na máquina marcada, debaixo dos cartões. */
@@ -136,7 +135,7 @@
   transition: background var(--cb-rapido), border-color var(--cb-rapido);
 }
 #launch .launch-maquina[data-filtrada="true"] { border-style: dashed; background: transparent; }
-#launch .launch-maquina:hover { background: var(--cb-fosco-fundo); }
+@media (hover: hover) { #launch .launch-maquina:hover { background: var(--cb-fosco-fundo); } }
 #launch .launch-maquina:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 #launch .launch-maquina[aria-pressed="true"] { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
 #launch .launch-maquina[aria-pressed="true"][data-filtrada="true"] { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
@@ -180,7 +179,7 @@
   transition: background var(--cb-rapido), transform var(--cb-rapido), opacity var(--cb-rapido);
 }
 .launch-cancelar { flex: 1; border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent); background: transparent; color: var(--cb-tinta-suave); }
-.launch-cancelar:not(:disabled):hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+@media (hover: hover) { .launch-cancelar:not(:disabled):hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); } }
 .launch-cancelar:disabled { opacity: 0.4; cursor: default; }
 :is(#launch, #projeto-janela) .launch-submit {
   flex: 2;
@@ -189,7 +188,7 @@
   background: var(--cb-tinta);
   color: var(--cb-tinta-sobre-claro);
 }
-:is(#launch, #projeto-janela) .launch-submit:not(:disabled):hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+@media (hover: hover) { :is(#launch, #projeto-janela) .launch-submit:not(:disabled):hover { background: var(--cb-tinta-forte); transform: translateY(-1px); } }
 :is(#launch, #projeto-janela) .launch-submit:disabled { opacity: 0.4; }
 .launch-cancelar:not(:disabled):active, :is(#launch, #projeto-janela) .launch-submit:not(:disabled):active { transform: translateY(0) scale(0.98); }
 .launch-cancelar:focus-visible, :is(#launch, #projeto-janela) .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
@@ -218,7 +217,7 @@
   background: var(--cb-fosco-fundo);
   transition: background var(--cb-rapido), border-color var(--cb-rapido);
 }
-#settings label.setting:not([data-so-ler]):has(.setting-switch:not(:disabled)):hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); border-color: var(--cb-linha-forte); }
+@media (hover: hover) { #settings label.setting:not([data-so-ler]):has(.setting-switch:not(:disabled)):hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); border-color: var(--cb-linha-forte); } }
 #settings .setting-text strong { font-size: var(--cb-letra-nome); font-weight: 600; color: var(--cb-tinta-forte); }
 #settings .setting-text small { font-size: var(--cb-letra); line-height: 1.4; color: var(--cb-tinta-dim); }
 /* Só para ler (fora do Mac): a chave mostra como está, sem parecer quebrada. */
@@ -270,11 +269,11 @@
   cursor: pointer;
   transition: background var(--cb-rapido), transform var(--cb-rapido);
 }
-#settings .push-btn:hover { background: var(--cb-tinta-forte); }
+@media (hover: hover) { #settings .push-btn:hover { background: var(--cb-tinta-forte); } }
 #settings .push-btn:active { transform: scale(0.97); }
 #settings .push-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 #settings .push-btn.push-quiet { border: 1px solid var(--cb-linha-forte); background: transparent; color: var(--cb-tinta-suave); }
-#settings .push-btn.push-quiet:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+@media (hover: hover) { #settings .push-btn.push-quiet:hover { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); } }
 #settings .pair-qr { border-radius: var(--cb-raio-m); }
 
 #settings .sobre {
@@ -343,7 +342,7 @@
   font: 400 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
   transition: border-color var(--cb-rapido);
 }
-#settings .escolha-campo:hover:read-write { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); }
+@media (hover: hover) { #settings .escolha-campo:hover:read-write { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); } }
 #settings .escolha-campo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
 #settings .escolha-campo:read-only { opacity: 0.6; }
 #settings .escolha [inert] { opacity: 0.7; }
@@ -360,7 +359,7 @@
 }
 #settings .escolha-remover { display: flex; align-items: center; justify-content: center; width: 44px; height: 40px; border-radius: var(--cb-raio-m); }
 #settings .escolha-mais { align-self: flex-start; height: 40px; padding: 0 14px; border-style: dashed; border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); border-radius: var(--cb-raio-pilula); font-size: var(--cb-letra); }
-#settings :is(.escolha-remover, .escolha-mais):hover:not(:disabled) { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); }
+@media (hover: hover) { #settings :is(.escolha-remover, .escolha-mais):hover:not(:disabled) { background: var(--cb-fosco-fundo); color: var(--cb-tinta-forte); } }
 #settings .escolha-remover:disabled { opacity: 0.5; cursor: default; }
 #settings .escolha-estado { display: flex; align-items: center; gap: 6px; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
 #settings .escolha-estado::before { content: ''; flex: none; width: 7px; height: 7px; box-sizing: border-box; border: 1.5px dashed currentColor; border-radius: 999px; }
@@ -384,7 +383,7 @@
   cursor: pointer;
   transition: background var(--cb-rapido), transform var(--cb-rapido);
 }
-#settings .escolha-salvar:hover:not(:disabled) { background: var(--cb-marca-claro); }
+@media (hover: hover) { #settings .escolha-salvar:hover:not(:disabled) { background: var(--cb-marca-claro); } }
 #settings .escolha-salvar:active:not(:disabled) { transform: scale(0.97); }
 #settings .escolha-salvar:disabled { opacity: 0.5; cursor: default; }
 #settings :is(.escolha-remover, .escolha-mais, .escolha-salvar):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }

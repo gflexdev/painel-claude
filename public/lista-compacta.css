@@ -39,7 +39,7 @@
   border-color: color-mix(in srgb, var(--sit) 45%, transparent);
   background: color-mix(in srgb, var(--sit) 12%, transparent);
 }
-.compacta-linha:hover { border-color: color-mix(in srgb, var(--sit) 60%, transparent); }
+@media (hover: hover) { .compacta-linha:hover { border-color: color-mix(in srgb, var(--sit) 60%, transparent); } }
 .compacta-linha[aria-current='true'] { border-color: var(--cb-compacta-aberta); }
 .compacta-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 

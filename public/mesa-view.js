@@ -228,7 +228,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         let pedido = null;
         await new Promise((feito) => {
           confirmar(confirmaNo, {
-            ...confirmacao, manter: 'Voltar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), perigo: Boolean(b.script) || b.decisao === 'descartar', corpo: escolha.no,
+            ...confirmacao, manter: 'Voltar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), corpo: escolha.no,
             agir: async () => {
               pedido = pedir();
               pedido.catch(() => {}); // o erro é lido no await de baixo
@@ -481,6 +481,16 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       refazer.setAttribute('aria-label', `Medir ${raia.nome} de novo`);
       refazer.title = 'Medir de novo';
       linha.append(refazer);
+      // Subir e descer pelo teclado (e pelo toque): arrastar o nome é só para quem tem ponteiro.
+      const lista = raias();
+      const i = lista.findIndex((r) => r.id === raia.id);
+      for (const [seta, vizinha, verbo] of [['↑', lista[i - 1], 'Subir'], ['↓', lista[i + 1], 'Descer']]) {
+        if (!vizinha) continue;
+        const mover = botao(seta, 'leve mesa-raia-medir', () => moverRaia(raia.id, vizinha.id));
+        mover.setAttribute('aria-label', `${verbo} ${raia.nome}`);
+        mover.title = `${verbo} na ordem`;
+        linha.append(mover);
+      }
     }
     if (linha.childElementCount) no.append(linha);
     const selos = selosDaRaia(raia);
@@ -517,20 +527,25 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       secao.toggleAttribute('data-alvo', true);
     });
     secao.addEventListener('dragleave', () => secao.removeAttribute('data-alvo'));
-    secao.addEventListener('drop', async (event) => {
+    secao.addEventListener('drop', (event) => {
       event.preventDefault();
       secao.removeAttribute('data-alvo');
-      const mudancas = ordemNova(raias(), arrastada, raia.id);
+      const de = arrastada;
       arrastada = null;
-      try {
-        for (const corpoDaChave of mudancas) await api.post('/api/mesa/chaves', corpoDaChave);
-        aviso = '';
-      } catch (error) {
-        aviso = `Não deu para mudar a ordem: ${error.message}.`;
-      }
-      pintarAlerta();
-      carregar();
+      moverRaia(de, raia.id);
     });
+  }
+
+  /** Põe a raia `de` no lugar da `para` (arrastando ou pelas setas): grava a ordem nova e lê a Mesa de novo. */
+  async function moverRaia(de, para) {
+    try {
+      for (const corpoDaChave of ordemNova(raias(), de, para)) await api.post('/api/mesa/chaves', corpoDaChave);
+      aviso = '';
+    } catch (error) {
+      aviso = `Não deu para mudar a ordem: ${error.message}.`;
+    }
+    pintarAlerta();
+    carregar();
   }
 
   function raiaNo(raia) {

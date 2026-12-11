@@ -398,7 +398,6 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       texto: `O projeto sai do painel e os nomes dele voltam para a gaveta Sem projeto. ${quantas}: cadastrando de novo como ${projeto.nome}, elas voltam. Nada muda nas pastas das máquinas.`,
       manter: 'Cancelar',
       botao: 'Apagar',
-      perigo: true,
       agir: async () => {
         await api.post(rotaNaApi(projeto.nome, '/apagar'));
         fechar({ apagado: projeto.nome });

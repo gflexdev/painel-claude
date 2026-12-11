@@ -15,7 +15,7 @@
 }
 .ficha > * { flex: none; }
 .ficha a { color: var(--cb-link); }
-.ficha a:hover { color: var(--cb-link-foco); }
+@media (hover: hover) { .ficha a:hover { color: var(--cb-link-foco); } }
 .ficha :is(a, button):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .ficha h2 { margin: 0; }
 
@@ -27,7 +27,7 @@
   border: 1px solid rgba(233, 230, 255, .18); background: transparent; color: var(--cb-tinta-suave) !important;
   font: 500 13px var(--cb-fonte-texto); white-space: nowrap; text-decoration: none;
 }
-.ficha-bt:hover { background: rgba(233, 230, 255, .14); }
+@media (hover: hover) { .ficha-bt:hover { background: rgba(233, 230, 255, .14); } }
 .ficha-cabeca { display: flex; flex-direction: column; gap: 10px; }
 .ficha-titulo { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .ficha-titulo h2 { font: 600 30px var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
@@ -158,7 +158,7 @@
   position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; box-sizing: border-box; border-radius: 50%;
   border: 2px solid #10132B; background: var(--ficha-cinza);
 }
-.ficha-ev:hover { transform: scale(1.35); }
+@media (hover: hover) { .ficha-ev:hover { transform: scale(1.35); } }
 .ficha-dias { position: relative; height: 14px; font-size: 11px; color: var(--cb-tinta-rotulo); }
 .ficha-dias span { position: absolute; top: 0; white-space: nowrap; }
 .ficha-historico { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }

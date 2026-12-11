@@ -175,13 +175,14 @@ export function createDetail({
     const promptText = fromPanel ? fromPanel.text : summary.lastPrompt || data.lastPrompt;
     $('detail-prompt-title').textContent = fromPanel ? 'Último pedido seu, pelo painel' : 'Último pedido seu';
     const prompt = $('detail-prompt');
-    if (prompt.textContent !== (promptText || 'sem pedido registrado')) collapsePrompt();
-    prompt.textContent = promptText || 'sem pedido registrado';
-    prompt.classList.toggle('muted', !promptText);
+    if (prompt.textContent !== (promptText ?? '')) collapsePrompt();
+    prompt.textContent = promptText ?? '';
+    // Sem pedido, o bloco some: um texto de marcador no balão parecia uma mensagem mandada por você.
+    prompt.closest('.detalhe-pedido').hidden = !promptText;
     syncPromptMore();
     const answer = $('detail-answer');
     if (summary.answer) answer.replaceChildren(renderMarkdown(summary.answer));
-    else answer.textContent = loading ? 'carregando…' : 'ainda sem resposta em texto';
+    else answer.textContent = loading ? 'Lendo a conversa…' : 'Ainda sem resposta em texto';
     answer.classList.toggle('muted', !summary.answer);
     answer.classList.toggle('md', Boolean(summary.answer));
     // Passos como no quadro: ícone, verbo e o alvo em letra de código. Sem passo, o bloco some.

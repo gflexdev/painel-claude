@@ -367,7 +367,7 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
   /** Fechar e apagar: a janela pergunta; só o botão do verbo age. */
   const pedirConfirmacao = (acao) => {
     if (!current) return;
-    confirmar(confirmDialog, { ...CONFIRMAR[verboDe(acao, current)](current.name), perigo: true, agir: () => run(acao, { lancar: true }) });
+    confirmar(confirmDialog, { ...CONFIRMAR[verboDe(acao, current)](current.name), agir: () => run(acao, { lancar: true }) });
   };
 
   watch.addEventListener('click', () => {

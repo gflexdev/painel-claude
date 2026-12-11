@@ -162,7 +162,7 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
   cursor: pointer;
   transition: background 160ms, border-color 160ms, transform 160ms var(--cb-ease-saida);
 }
-.push-btn:hover { border-color: var(--unseen); }
+@media (hover: hover) { .push-btn:hover { border-color: var(--unseen); } }
 .push-btn:active { transform: scale(0.97); }
 .push-btn:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
 .push-btn.push-quiet { background: transparent; color: var(--ink-dim); }
@@ -171,15 +171,15 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
 .archived-item { display: flex; gap: 8px; align-items: stretch; }
 .archived-open {
   flex: 1; min-width: 0; display: grid; gap: 3px; padding: 10px 12px; text-align: left;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--tile-hi); color: var(--ink); font: inherit; cursor: pointer;
+  border: var(--cb-fosco-borda); border-radius: var(--cb-raio-item); background: var(--cb-fosco-fundo); color: var(--cb-tinta); font: inherit; cursor: pointer;
 }
-.archived-name { font: 600 14px/1.3 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.archived-meta { font-size: 11px; color: var(--ink-faint); }
+.archived-name { font: 600 var(--cb-letra-m) / 1.3 var(--cb-fonte-texto); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.archived-meta { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
 .archived-back {
-  flex: none; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
-  background: none; color: var(--unseen); font: 600 12px/1 var(--font-mono); cursor: pointer;
+  flex: none; padding: 0 12px; border: var(--cb-fosco-borda); border-radius: var(--cb-raio-item);
+  background: none; color: var(--cb-link); font: 600 var(--cb-letra) / 1 var(--cb-fonte-texto); cursor: pointer;
 }
-.archived-open:focus-visible, .archived-back:focus-visible { outline: 2px solid var(--unseen); outline-offset: 2px; }
+.archived-open:focus-visible, .archived-back:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- celular e tela estreita ---------- */
 @media (max-width: 899px) {

@@ -74,7 +74,7 @@ main { padding: clamp(14px, 2vw, 24px); }
 }
 .tile:is([data-situacao='parada'], [data-situacao='encerrada']) { border-color: var(--cb-agora-borda-quieta); background: var(--cb-agora-fundo-quieto); }
 .tile[data-situacao='encerrada'] { opacity: 0.6; }
-.tile:hover { border-color: var(--cb-agora-borda-hover); transform: translateY(-1px); }
+@media (hover: hover) { .tile:hover { border-color: var(--cb-agora-borda-hover); transform: translateY(-1px); } }
 .tile:active { transform: translateY(0); }
 .tile:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
@@ -167,7 +167,7 @@ main { padding: clamp(14px, 2vw, 24px); }
 .answer { padding-right: 6px; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .tools li { padding: 5px 9px; border-radius: 7px; background: var(--tile-hi); font-size: 12px; color: var(--ink-dim); }
-.muted { color: var(--ink-faint); font-style: italic; }
+.muted { color: var(--cb-tinta-apagada); font-style: italic; }
 
 /* ---------- movimento ---------- */
 @keyframes blink { 0%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
@@ -177,5 +177,5 @@ main { padding: clamp(14px, 2vw, 24px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .tile:hover { transform: none; }
+  @media (hover: hover) { .tile:hover { transform: none; } }
 }

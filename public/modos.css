@@ -24,7 +24,7 @@
 }
 #launch .launch-modo.modo-investigacao { --cor-do-modo: var(--cb-investigacao); }
 #launch .launch-modo.modo-analise { --cor-do-modo: var(--cb-analise); }
-#launch .launch-modo:hover { background: var(--cb-fosco-fundo); }
+@media (hover: hover) { #launch .launch-modo:hover { background: var(--cb-fosco-fundo); } }
 #launch .launch-modo:has(:checked) { border: 2px solid var(--cor-do-modo); background: color-mix(in srgb, var(--cor-do-modo) 10%, transparent); color: var(--cb-tinta-forte); }
 #launch .launch-modo:has(:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 #launch .launch-modo input { grid-row: span 2; margin: 0; accent-color: var(--cor-do-modo); }

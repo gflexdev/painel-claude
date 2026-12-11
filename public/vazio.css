@@ -68,7 +68,7 @@
   transition: transform var(--cb-rapido) var(--cb-ease-saida), background var(--cb-rapido) ease;
 }
 .vazio-acao[hidden] { display: none; }
-.vazio-acao:hover { background: var(--cb-tinta-forte); transform: translateY(-1px); }
+@media (hover: hover) { .vazio-acao:hover { background: var(--cb-tinta-forte); transform: translateY(-1px); } }
 .vazio-acao:active { transform: translateY(0); }
 .vazio-acao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 

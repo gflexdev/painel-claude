@@ -34,7 +34,7 @@
   background: color-mix(in srgb, var(--cb-vidro-tinta) 30%, transparent);
   transition: background-color var(--cb-rapido) ease, transform var(--cb-rapido) var(--cb-ease-saida);
 }
-:is(.detail, .carga, .folha-familia) .sheet-grip:hover::before { background: var(--cb-tinta-apagada); }
+@media (hover: hover) { :is(.detail, .carga, .folha-familia) .sheet-grip:hover::before { background: var(--cb-tinta-apagada); } }
 :is(.detail, .carga, .folha-familia) .sheet-grip:active { cursor: grabbing; }
 :is(.detail, .carga, .folha-familia) .sheet-grip:active::before { transform: scaleX(1.15); }
 :is(.detail, .carga, .folha-familia) .sheet-grip:focus-visible { outline: 2px solid var(--cb-link); outline-offset: -4px; }
@@ -201,7 +201,7 @@
   color: var(--cb-tinta-suave);
   cursor: pointer;
 }
-.ff-fechar:hover { color: var(--cb-tinta-forte); }
+@media (hover: hover) { .ff-fechar:hover { color: var(--cb-tinta-forte); } }
 .ff-fechar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .ff-corpo {
   flex: 1;
@@ -236,7 +236,7 @@
   }
   .agora-familia-texto { flex: 1; min-width: 0; }
   .agora-familia-seta { font-size: 18px; color: var(--cb-tinta-apagada); }
-  .agora-familia-ver:hover { color: var(--cb-tinta-forte); }
+  @media (hover: hover) { .agora-familia-ver:hover { color: var(--cb-tinta-forte); } }
   .agora-familia-ver:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 }
 

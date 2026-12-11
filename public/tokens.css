@@ -31,6 +31,8 @@
 }
 
 :root {
+  /* Tema só escuro: os controles nativos (checkbox, rádio, select, barras de rolagem) também. */
+  color-scheme: dark;
   /* Tipos: Unbounded só em números grandes, contadores e títulos; Instrument Sans no texto; JetBrains Mono só em código. */
   --cb-fonte-titulo: 'Unbounded', system-ui, sans-serif;
   --cb-fonte-texto: 'Instrument Sans', system-ui, sans-serif;
@@ -84,7 +86,7 @@
   --cb-tinta-dim: #B9B7D6;
   --cb-tinta-apagada: #9C9BBC;
   /* Títulos pequenos de grupo e de coluna (comando ⌘K, Linha da família). */
-  --cb-tinta-rotulo: #8E8FB0;
+  --cb-tinta-rotulo: #9798BA;
   /* Letra escura sobre pílula clara (botão apertado). */
   --cb-tinta-sobre-claro: #14132B;
   --cb-link: #9FC2FF;
@@ -97,6 +99,8 @@
   --cb-vidro-borda: 1px solid rgba(233, 230, 255, 0.18);
   --cb-vidro-brilho: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --cb-vidro-desfoque: blur(24px);
+  /* O pé do menu de vidro sobre o céu: fundo do rodapé preso, que some quando nada rola por baixo. */
+  --cb-menu-pe: color-mix(in srgb, var(--cb-vidro-tinta) 4%, var(--cb-ceu-fundo));
   /* Vidro fosco: quadros e cartões de sessão. */
   --cb-fosco-fundo: rgba(233, 230, 255, 0.05);
   --cb-fosco-borda: 1px solid rgba(233, 230, 255, 0.1);

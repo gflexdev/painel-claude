@@ -29,7 +29,7 @@
   font: 400 var(--cb-letra-p) / 1.3 var(--cb-fonte-texto);
   color: var(--cb-tinta-apagada);
 }
-.menu-busca:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-suave); }
+@media (hover: hover) { .menu-busca:hover { border-color: var(--cb-linha-forte); color: var(--cb-tinta-suave); } }
 .menu-busca:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- a janela ---------- */
