@@ -21,7 +21,7 @@ function falso(respostas = {}) {
   const chamadas = [];
   const run = async (maquina, script) => {
     const qual = [['installed_plugins.json', 'plugins'], ['.claude-plugin/plugin.json', 'nomes'], ['flow-queue', 'fila'],
-      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['whoami', 'login']].find(([trecho]) => script.includes(trecho))[1];
+      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['session.sh', 'registros'], ['whoami', 'login']].find(([trecho]) => script.includes(trecho))[1];
     chamadas.push([maquina.id, qual]);
     const resposta = respostas[qual]?.(maquina);
     if (resposta instanceof Error) throw resposta;
@@ -30,9 +30,13 @@ function falso(respostas = {}) {
       plugins: JSON.stringify({ plugins: { 'jaguar-plus@onebeat': [{ installPath: PLUGIN, version: '0.49.2' }] } }),
       nomes: `== ${PLUGIN}\n{"name":"jp","version":"0.49.2"}\n`,
       fila: fila({ revisar: [linha(1016)] }),
-      passos: JSON.stringify({ sessions: [{ id: 'p1', step: 'review', pr: 1015, repo: 'onebeatco/jaguar-beta', login: 'batista', since: '2026-12-10T12:48:00Z' }] }),
+      passos: JSON.stringify({ sessions: [
+        { id: 'p1', step: 'review', pr: 1015, repo: 'onebeatco/jaguar-beta', login: 'batista', machine: 'vps-dev-host', since: '2026-12-10T12:48:00Z' },
+        { id: 'p2', step: 'train', environment: 'staging', repo: 'onebeatco/jaguar-beta', login: 'outro', machine: 'notebook-do-outro', since: '2026-12-10T12:00:00Z' },
+      ] }),
       rascunhos: JSON.stringify([{ pr: 1015, veredito: 'aprovado', achados: 1, at: '2026-12-10T10:00:00Z' }]),
-      login: 'host mac\nyou    : @eu\nsession: valid until 2026-12-11T00:00:00Z\nsaida 0\n',
+      registros: JSON.stringify(maquina.id === 'mac' ? [{ chave: 'review-1015', tipo: 'review', alvo: 1015, at: '2026-12-10T12:48:00Z' }] : []),
+      login: `host ${maquina.id}-host\nyou    : @eu\nsession: valid until 2026-12-11T00:00:00Z\nsaida 0\n`,
     }[qual];
   };
   return { run, chamadas, de: (qual) => chamadas.filter(([, q]) => q === qual) };
@@ -71,11 +75,14 @@ test('uma medição: a Fila no Mac, Sessões de passo e rascunhos em cada máqui
   assert.equal(beta.leitura.grupos.revisar[0].prod, 1016);
   assert.equal(beta.leitura.versao, '0.49.2');
   assert.equal(beta.leitura.github, 'onebeatco/jaguar-beta');
-  assert.deepEqual(beta.passos.map((p) => [p.pr, p.maquina]), [[1015, 'mac'], [1015, 'vps-dev']]);
+  assert.deepEqual(beta.passos.map((p) => [p.id, p.maquina]), [['p1', 'vps-dev'], ['p2', 'notebook-do-outro']],
+    'uma leitura só, no Mac; o hostname vira a máquina do painel pelo login, e o de fora fica com o host');
+  assert.deepEqual(runner.de('passos').map(([m]) => m), ['mac', 'mac'], 'as Sessões de passo só no Mac (uma por raia)');
   assert.deepEqual(beta.rascunhos.map((r) => [r.pr, r.maquina]), [[1015, 'mac'], [1015, 'vps-dev']]);
+  assert.deepEqual(beta.registros.map((r) => [r.chave, r.maquina]), [['review-1015', 'mac']], 'o registro local de cada máquina');
   assert.deepEqual([beta.erro, beta.medindo, beta.naFila, beta.semClone], [null, null, false, []]);
   assert.deepEqual(runner.de('fila').map(([m]) => m), ['mac', 'mac'], 'a Fila só no Mac');
-  assert.deepEqual(mesa.logins().mac, { estado: 'ok', login: 'eu', validoAte: '2026-12-11T00:00:00Z', em: Date.UTC(2026, 11, 10, 13, 0) });
+  assert.deepEqual(mesa.logins().mac, { estado: 'ok', login: 'eu', validoAte: '2026-12-11T00:00:00Z', host: 'mac-host', em: Date.UTC(2026, 11, 10, 13, 0) });
   assert.deepEqual(mesa.plugin(), { versao: '0.49.2', serve: true });
   assert.equal(runner.de('plugins').filter(([m]) => m === 'mac').length, 1, 'o plugin é procurado uma vez');
   assert.ok(mudou() >= 2);
@@ -202,7 +209,7 @@ test('o tique: Fila a cada 20 min e passos a cada 5 nas raias com Medição auto
   mesa.tique();
   await mesa.ocioso();
   assert.equal(runner.de('fila').length, 1);
-  assert.equal(runner.de('passos').length, 4, 'os passos de novo, nas duas máquinas');
+  assert.equal(runner.de('passos').length, 2, 'os passos de novo, lidos no Mac');
   relogio.agora += 15 * MIN;
   mesa.tique();
   await mesa.ocioso();
@@ -211,4 +218,26 @@ test('o tique: Fila a cada 20 min e passos a cada 5 nas raias com Medição auto
   mesa.pedirVelhas();
   await mesa.ocioso();
   assert.equal(runner.de('fila').length, 3, 'só o HER · BETA, nunca medido; o BETA tem 1 min');
+});
+
+test('sob pedido: os passos e o registro local lidos agora, e um script no clone de uma máquina', async (t) => {
+  const { mesa, runner } = montar(t);
+  mesa.pedir('BETA');
+  await mesa.ocioso();
+  const antes = runner.de('passos').length;
+  assert.deepEqual((await mesa.passosAgora('BETA')).map((p) => p.maquina), ['vps-dev', 'notebook-do-outro']);
+  assert.equal(runner.de('passos').length, antes + 1);
+  assert.deepEqual((await mesa.registrosAgora('BETA', 'mac')).map((r) => r.chave), ['review-1015']);
+  assert.deepEqual(await mesa.registrosAgora('BETA', 'vps-dev'), []);
+  const fora = montar(t, { respostas: { passos: () => Object.assign(new Error('fora'), { codigo: 3, stderr: '🛑 o Dev-flow não respondeu' }) } });
+  fora.mesa.pedir('BETA');
+  await fora.mesa.ocioso();
+  await assert.rejects(fora.mesa.passosAgora('BETA'), (e) => e.tipo === 'fora');
+  const visto = [];
+  const base = falso();
+  const roda = montar(t, { runner: { ...base, run: async (m, s, o) => (s.includes('discard') ? (visto.push([m.id, s]), 'ok') : base.run(m, s, o)) } });
+  assert.equal(await roda.mesa.rodar('BETA', 'vps-dev', 'descartar_registro', { chave: 'esteira-hml' }), 'ok');
+  assert.equal(visto.at(-1)[0], 'vps-dev');
+  assert.match(visto.at(-1)[1], /cd '\/home\/dev\/projects\/jaguar-beta'.*session\.sh" discard esteira-hml/);
+  await assert.rejects(roda.mesa.rodar('HER · BETA', 'vps-dev', 'registros'), (e) => e.tipo === 'sem-clone');
 });

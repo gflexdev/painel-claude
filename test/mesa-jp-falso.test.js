@@ -3,7 +3,7 @@
 // as quatro raias com as contagens do canvas (spec do PR 8, 4.2 critérios 6 a 10).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,7 @@ function montar(t) {
     await medicao.ocioso();
   };
   const raiasDaApi = () => raias.map((r) => ({ ...r, ...medicao.estado(r.id) }));
-  return { medicao, medir, raiasDaApi, erros };
+  return { medicao, medir, raiasDaApi, erros, raias };
 }
 
 /** O env do processo vale para o /bin/sh do runner: liga um botão do jp falso só neste teste. */
@@ -127,4 +127,26 @@ test('o jp falso com JP_FALSO_FORMATO=1: "formato novo do plugin", e a leitura a
   assert.equal(beta.erro.tipo, 'formato');
   assert.equal(beta.leitura.grupos.revisar.length, 14);
   assert.equal(estadoDaRaia(beta, medicao.logins(), MAQUINAS, Date.now()).caso, 'FORMATO NOVO DO PLUGIN');
+});
+
+test('o jp falso (PR 9): o registro local no clone, os descartes e o pedido de conferir a Espera', async (t) => {
+  const { medicao, medir, raias } = montar(t);
+  await medir();
+  const clone = raias[0].clones.mac;
+  assert.deepEqual(await medicao.registrosAgora('BETA', 'mac'), []);
+  mkdirSync(join(clone, '.jp-falso', 'registros'), { recursive: true });
+  writeFileSync(join(clone, '.jp-falso', 'registros', 'esteira-hml.json'),
+    JSON.stringify({ chave: 'esteira-hml', tipo: 'train', alvo: 'hml', at: '2026-12-10T12:00:00Z', devflow_id: null, rascunho_pronto: false }));
+  assert.deepEqual((await medicao.registrosAgora('BETA', 'mac')).map((r) => r.chave), ['esteira-hml']);
+  assert.match(await medicao.rodar('BETA', 'mac', 'descartar_registro', { chave: 'esteira-hml' }), /discarded: esteira-hml/);
+  assert.deepEqual(await medicao.registrosAgora('BETA', 'mac'), []);
+  await medicao.rodar('BETA', 'mac', 'descartar_rascunho', { pr: 525 });
+  await medicao.rodar('BETA', 'mac', 'descartar_passo', { id: 'falso-train-beta' });
+  await medir('BETA');
+  const beta = medicao.estado('BETA');
+  assert.deepEqual(beta.rascunhos.map((r) => r.pr), [1164, 797]);
+  assert.deepEqual(beta.passos.map((p) => p.id), ['falso-review-1163', 'falso-review-1175']);
+  const { checkPrompt, batchCheckPrompt } = await import(join(JP, 'skills', 'flow', 'scripts', 'flow-actions.mjs'));
+  assert.equal(checkPrompt({ prod: 1170, hml: 1171 }), '/jp:flow check-wait --pr 1170');
+  assert.match(batchCheckPrompt([{ prod: 1 }, { prod: 2 }]), /--pr 1, --pr 2/);
 });
