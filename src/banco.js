@@ -344,10 +344,10 @@ export function createBanco({ arquivo }) {
         .run(...pares.map(([k, v]) => (k === 'vista' ? bit(v) : v)), id);
     },
     /** As que esperam vaga ou rodam, da mais antiga para a mais nova. */
-    acoesAtivas: () => db.prepare(`${ACAO} WHERE estado IN ('esperando', 'rodando') ORDER BY pedida_em, id`).all().map(acaoDaLinha),
+    acoesAtivas: () => db.prepare(`${ACAO} WHERE estado IN ('esperando', 'rodando') ORDER BY pedida_em, rowid`).all().map(acaoDaLinha),
     /** As ações de uma raia: as ativas e as que terminaram (ou foram canceladas) depois de `desde`. */
     acoesDaRaia: (projeto, repositorio, desde) => db.prepare(`${ACAO} WHERE projeto = ? AND repositorio = ?
-      AND (estado IN ('esperando', 'rodando') OR terminada_em >= ?) ORDER BY pedida_em, id`).all(projeto, repositorio, desde).map(acaoDaLinha),
+      AND (estado IN ('esperando', 'rodando') OR terminada_em >= ?) ORDER BY pedida_em, rowid`).all(projeto, repositorio, desde).map(acaoDaLinha),
     acaoDaDemanda: (demandaId) => acaoDaLinha(db.prepare(`${ACAO} WHERE demanda_id = ? ORDER BY pedida_em DESC LIMIT 1`).get(demandaId)),
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
