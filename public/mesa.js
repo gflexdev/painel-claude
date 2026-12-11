@@ -278,7 +278,7 @@ export function caixasDaRaia(raia, maquinas, agora, { podeAgir = false, abrindo 
     const ativas = todas.filter((l) => !emEspera(l));
     const n = raia.leitura ? ativas.length : null;
     // As paradas esperando você; o review com rascunho já conta em prontos.
-    const parados = acoesDa(raia, caixa.id).filter((a) => parada(a) && !(a.acao === 'review' && (raia.rascunhos ?? []).some((r) => r.pr === a.pr))).length;
+    const parados = paradasDa(raia).filter((a) => a.caixa === caixa.id).length;
     const vez = (caixa.id === 'revisar' ? prontos(raia).length : 0) + parados;
     const espera = todas.length - ativas.length;
     const sobrou = caixa.id === 'revisar' ? sobras(raia).length : 0;
@@ -336,8 +336,10 @@ export function pulso(raias, maquinas, agora) {
 }
 
 /** Quantos rascunhos prontos esperam o seu OK, em todas as raias. */
+/** As ações da Mesa paradas esperando você; o review com rascunho já conta como pronto. */
+const paradasDa = (r) => (r.acoes ?? []).filter(parada).filter((a) => !(a.acao === 'review' && (r.rascunhos ?? []).some((x) => x.pr === a.pr)));
 export function suaVez(raias) {
-  return raias.reduce((t, r) => t + prontos(r).length + (r.acoes ?? []).filter(parada).filter((a) => !(a.acao === 'review' && (r.rascunhos ?? []).some((x) => x.pr === a.pr))).length, 0);
+  return raias.reduce((t, r) => t + prontos(r).length + paradasDa(r).length, 0);
 }
 
 /**
@@ -726,8 +728,11 @@ export function selosDaRaia(raia) {
 export function pilulaDaVez(raias) {
   const n = suaVez(raias);
   if (!n) return null;
-  const raia = raias.find((r) => prontos(r).length);
-  return { n, texto: 'sua vez', href: rotaDaMesa(raia.id, 'revisar') };
+  // O rascunho pronto leva ao Revisar; sem ele, a caixa da primeira sessão parada (a Train de Staging, por exemplo).
+  const pronta = raias.find((r) => prontos(r).length);
+  if (pronta) return { n, texto: 'sua vez', href: rotaDaMesa(pronta.id, 'revisar') };
+  const raia = raias.find((r) => paradasDa(r).length);
+  return { n, texto: 'sua vez', href: rotaDaMesa(raia.id, paradasDa(raia)[0].caixa ?? null) };
 }
 
 /**
