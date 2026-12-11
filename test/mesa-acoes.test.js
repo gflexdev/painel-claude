@@ -26,6 +26,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const concluidas = [];
   const avisos = [];
   const pedidas = [];
+  const esquecidas = [];
   const rodadas = [];
   const enviadas = [];
   const estado = { leitura: LEITURA, passos, rascunhos, registros: [] };
@@ -44,6 +45,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     },
     rodar: async (raia, maquina, chamada, extra) => { rodadas.push([maquina, chamada, extra]); return medicao.saidaDe?.[chamada] ?? 'ok\n'; },
     pedir: (raia, tipo) => pedidas.push([raia, tipo]),
+    esquecer: (raia, a) => esquecidas.push([raia, a.chave, a.maquina]),
   };
   const abrirDemanda = async (o) => {
     if (falhaAbrir) throw new Error(falhaAbrir);
@@ -74,7 +76,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, escolher, motor, store,
     avisar: (a) => avisos.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
   });
-  return { banco, acoes, abertas, concluidas, avisos, pedidas, rodadas, enviadas, store, medicao, estado, relogio, registros };
+  return { banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, rodadas, enviadas, store, medicao, estado, relogio, registros };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -83,7 +85,7 @@ const stop = (s, nome = 'Stop') => [{ id: s.id, status: 'working' }, { ...s, sta
 test('pedidoDaAcao: o pedido, o modo e o título de cada ação (spec 3.8)', () => {
   assert.deepEqual(pedidoDaAcao('review', { pr: 1015, raia: 'BETA' }), { modo: 'revisao', pedido: '/jp:pr-review 1015 --session', titulo: 'Review #1015 · BETA' });
   assert.equal(pedidoDaAcao('release', { pr: 1171, caixa: 'staging', raia: 'BETA' }).pedido, '/jp:flow train staging --only 1171 --session');
-  assert.equal(pedidoDaAcao('release', { pr: 1150, caixa: 'production', raia: 'BETA' }).titulo, 'Publicar #1150 em PROD · BETA');
+  assert.equal(pedidoDaAcao('release', { pr: 1150, caixa: 'production', raia: 'BETA' }).titulo, 'Publicar #1150 em Production · BETA');
   assert.deepEqual(pedidoDaAcao('train', { caixa: 'production', n: 2, raia: 'BETA' }), { modo: 'publicacao', pedido: '/jp:flow train production --session', titulo: 'Train Production · BETA (2)' });
   assert.equal(pedidoDaAcao('login', { maquinaNome: 'vps-dev' }).titulo, 'Login do Dev-flow · vps-dev');
   assert.equal(pedidoDaAcao('login', {}).modo, 'livre');
@@ -174,6 +176,7 @@ test('o fim também pelo tique; o ssh fora não decide; a sessão encerrada sem 
   app.relogio.agora += 60_000;
   await app.acoes.tique();
   assert.equal(app.banco.acoesAtivas().length, 0);
+  assert.deepEqual(app.esquecidas, [['BETA', 'review-1015', 'mac']], 'o passo fechado sai já do que foi medido');
   assert.deepEqual(app.avisos, [], 'o tique não manda o Aviso do turno');
   const outra = montar();
   const r = await outra.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
