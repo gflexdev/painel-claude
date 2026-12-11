@@ -31,6 +31,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const pedidosDe = {};
   const rodadas = [];
   const enviadas = [];
+  const religadas = [];
   const estado = { leitura: LEITURA, passos, rascunhos, registros: [] };
   const store = { sessoes: {}, get: (id) => store.sessoes[id] };
   let n = 0;
@@ -84,6 +85,10 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     concluir: (id) => { concluidas.push(id); banco.concluirDemanda(id, relogio.agora); return true; },
     conversa: async () => [{ tipo: 'voce', texto: 'oi' }, { tipo: 'claude', texto: 'Review aprovado com 1 achado.' }],
     enviar: async (id, texto) => { enviadas.push([id, texto]); return 'delivered'; },
+    religar: async (id) => {
+      if (motor.semResposta?.has(id)) throw new Error('o claude não abriu: ssh: connect timed out');
+      religadas.push(id);
+    },
   };
   const prompts = async () => ({
     checkPrompt: (c) => `/jp:flow check-wait --pr ${c.prod}`,
@@ -94,7 +99,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     avisar: (a) => avisos.push(a), avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
     pedidos: (sessionId) => pedidosDe[sessionId] ?? [],
   });
-  return { divergencias, conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, store, medicao, estado, relogio, registros };
+  return { divergencias, conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio, registros };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -622,4 +627,58 @@ test('nota obrigatória: a mesma Ação sobre a mesma Change no mesmo dia; no di
   app2.banco.transitarAcao(refeita.acoes[0].id, { estado: 'validada' }, { em: app2.relogio.agora, de: 'executando', para: 'validada', porQue: 'x' });
   app2.relogio.agora = new Date(2026, 11, 12, 8).getTime();
   assert.equal((await app2.acoes.pedir({ raia: 'BETA', acao: 'release', caixa: 'staging', prs: [1172] })).acoes.length, 1, 'no dia seguinte, sem nota');
+});
+
+test('recuperar (crit. 7): a executando com a sessão aberta é religada; a sem sessão vai a confirmando; confirmando segue com o prazo', async () => {
+  const app = montar();
+  const [viva, morta, confirmando] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018, 1020] })).acoes;
+  app.banco.encerrarSessao(app.banco.sessoesDaAcao(morta.id)[0].id, 1_500);
+  app.acoes.aplicar(confirmando.id, { tipo: 'sessaoFim' });
+  const prazo = app.banco.lerAcao(confirmando.id).prazoAte;
+  app.relogio.agora = 5_000;
+
+  await app.acoes.recuperar();
+  assert.deepEqual(app.religadas, [app.banco.sessoesDaAcao(viva.id)[0].id]);
+  assert.deepEqual([viva, morta, confirmando].map((a) => app.banco.lerAcao(a.id).estado), ['executando', 'confirmando', 'confirmando']);
+  assert.match(app.banco.historicoDaAcao(morta.id).at(-1).porQue, /reiniciou/);
+  assert.equal(app.banco.lerAcao(confirmando.id).prazoAte, prazo);
+  assert.equal(app.abertas.length, 3, 'nenhuma sessão nova');
+});
+
+test('recuperar: a aguardando volta para a fila e abre', async () => {
+  const app = montar();
+  app.medicao.fora = true;
+  const [a] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] })).acoes;
+  assert.equal(app.banco.lerAcao(a.id).estado, 'aguardando');
+  app.medicao.fora = false;
+  await app.acoes.recuperar();
+  assert.equal(app.banco.lerAcao(a.id).estado, 'executando');
+});
+
+test('a máquina que não responde: aguardando com o motivo; volta religada; 15 min sem ela, Divergência, sem abrir em outra máquina', async () => {
+  const app = montar();
+  const [a, b] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018], maquina: 'vps-dev' })).acoes;
+  const abertas = app.abertas.length;
+  const [sa, sb] = [a, b].map((x) => app.banco.sessoesDaAcao(x.id)[0].id);
+  app.motor.semResposta = new Set([sa, sb]);
+  await app.acoes.recuperar();
+  assert.deepEqual([a, b].map((x) => [app.banco.lerAcao(x.id).estado, app.banco.lerAcao(x.id).motivo]),
+    [['aguardando', 'a máquina vps-dev não responde'], ['aguardando', 'a máquina vps-dev não responde']]);
+
+  // Ela volta antes dos 15 min: a mesma sessão é religada.
+  app.relogio.agora += 5 * 60_000;
+  app.motor.semResposta.delete(sa);
+  await app.acoes.tentarEspera();
+  assert.equal(app.banco.lerAcao(a.id).estado, 'executando');
+  assert.match(app.banco.historicoDaAcao(a.id).at(-1).porQue, /religada na máquina vps-dev/);
+  app.acoes.aplicar(a.id, { tipo: 'sessaoFim' });
+
+  // A outra segue sem máquina: aos 15 min, Divergência.
+  app.relogio.agora += 9 * 60_000;
+  await app.acoes.tentarEspera();
+  assert.equal(app.banco.lerAcao(b.id).estado, 'aguardando');
+  app.relogio.agora += 60_000;
+  await app.acoes.tentarEspera();
+  assert.deepEqual([app.banco.lerAcao(b.id).estado, app.banco.lerAcao(b.id).motivo], ['divergencia', 'a máquina da Ação sumiu']);
+  assert.equal(app.abertas.length, abertas, 'abrir nunca é chamado: a Ação não reabre em outra máquina');
 });

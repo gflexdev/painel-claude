@@ -795,6 +795,8 @@ if (conferencia) setInterval(() => conferencia.tique().catch((e) => logError('a 
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.
 motor.semear();
+// As Ações da Mesa que a queda pegou no meio, depois do motor (spec 3.6): religa, confirma ou volta para a fila.
+mesaAcoes?.recuperar().catch((e) => logError('a recuperação das Ações da Mesa', e));
 if (!usageProbe.available) process.stderr.write('[painel] não achei o `claude`: o uso do plano vem só da status line e do app do Claude\n');
 
 const shutdown = () => {

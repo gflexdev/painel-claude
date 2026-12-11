@@ -6,7 +6,7 @@
 // Ações (spec da Mesa com Ações, 3.6): gravadas como registradas antes de abrir, com sessão sem Demanda ou com o script
 // pela medição, e confirmadas pela conferência (src/acoes-conferencia.js). Só o pipeline segue pela mesa_acao (#126).
 import { randomUUID } from 'node:crypto';
-import { CATALOGO, ESPERA_FORA, aplicar, efeitoDe, esperadoDe } from './acoes.js';
+import { CATALOGO, ESPERA_FORA, SUMIDA_MS, aplicar, efeitoDe, esperadoDe, semResposta } from './acoes.js';
 import { MODOS } from './modos.js';
 import { AVISO, avisoOf } from './vigia.js';
 import { raiaPeloId } from './mesa-raias.js';
@@ -575,12 +575,32 @@ export function createMesaAcoes(deps) {
   }
 
   /**
+   * Religa a sessão da Ação na máquina dela (spec 3.6). Sem resposta, a Ação fica aguardando com o motivo e, 15 min
+   * assim, vira Divergência. Nunca abre outra sessão: a Ação não reabre em outra máquina.
+   */
+  async function religar(a) {
+    try {
+      await motor.religar(sessaoDaAcao(a.id)?.id);
+    } catch (error) {
+      aplicarNaAcao(a.id, { tipo: 'maquinaNaoResponde' });
+      if (agora() - banco.historicoDaAcao(a.id).at(-1).em >= SUMIDA_MS) aplicarNaAcao(a.id, { tipo: 'maquinaSumiu' });
+      log(`mesa: a sessão da ação ${a.tipo} ${a.id.slice(0, 8)} não religou: ${error.message}`);
+      return;
+    }
+    aplicarNaAcao(a.id, { tipo: 'comecou', maquina: a.maquina, porQue: `a sessão foi religada na máquina ${a.maquina}` });
+  }
+
+  /**
    * As aguardando tentam de novo, a mais antiga primeiro; a primeira sem máquina para a fila. A registrada que sobrou de
    * uma queda do servidor (gravada, sem sessão) também: o pedido roda na mesma fila, então nenhuma está a meio caminho.
    */
   async function aguardandoAgora() {
     const passosDe = new Map();
     for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'aguardando' || x.estado === 'registrada')) {
+      if (a.motivo === semResposta(a)) {
+        await religar(a);
+        continue;
+      }
       const raia = raiaDa(a);
       if (!raia) continue;
       // Com o Dev-flow fora, nenhuma abre: espera (spec 3.4). A que esperava por ele confere na volta o impedimento
@@ -660,6 +680,20 @@ export function createMesaAcoes(deps) {
     },
     /** No fim de cada sessão do motor e a cada minuto. */
     tentarEspera,
+    /**
+     * Ao subir o servidor, depois do motor (spec 3.6, crit. 7): a executando com a sessão aberta no banco é religada; a
+     * sem sessão (encerrada, ou o script que a queda cortou) passa a confirmando, e a conferência decide; a aguardando
+     * volta para a fila. A confirmando segue conferindo, com o prazo intacto.
+     */
+    recuperar: () => emFila(async () => {
+      for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'executando')) {
+        const script = CATALOGO[a.tipo]?.executa === 'script';
+        const sessao = script ? null : sessaoDaAcao(a.id);
+        if (sessao && !sessao.encerradaEm) await religar(a);
+        else aplicarNaAcao(a.id, { tipo: 'sessaoFim', porQue: `o servidor reiniciou ${script ? 'no meio do script' : 'sem a sessão viva'}: a conferência decide` });
+      }
+      await aguardandoAgora();
+    }),
     /** Do onSessionChange: o fim do turno de uma sessão da Mesa e a vaga que uma encerrada deixa. */
     aoMudarSessao(antes, depois, evento) {
       if (depois?.status === 'ended' && antes?.status !== 'ended') tentarEspera().catch((e) => onError('a espera por vaga da Mesa', e));

@@ -485,6 +485,13 @@ export function createMotor(deps) {
     return mandar(id, vivas.get(id) ?? await retomar(id), texto);
   }
 
+  /** Religa a sessão Desligada sem mandar nada (a recuperação da Mesa, spec 3.6); a viva fica. Lança se não retomou. */
+  async function religar(id) {
+    const sessao = banco.sessao(id);
+    if (!sessao || sessao.encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
+    if (!vivas.has(id)) await retomar(id);
+  }
+
   /** Fecha o processo, nega o pedido pendente e encerra no banco (a proposta sai junto). true se ela estava aberta. */
   function encerrar(id) {
     const viva = vivas.get(id);
@@ -600,6 +607,7 @@ export function createMotor(deps) {
       return { interrompida: true, naFila };
     },
     encerrar,
+    religar,
     async conversa(id) {
       await carregarHistorico(id);
       return conversas.get(id).itens;

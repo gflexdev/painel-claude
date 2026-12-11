@@ -310,6 +310,22 @@ test('depois de reiniciar: volta Desligada; duas mensagens seguidas retomam um p
   assert.deepEqual(tipos(await depois.motor.conversa(id)), ['voce', 'claude', 'voce', 'voce']);
 });
 
+test('religar (a recuperação da Mesa): retoma a Desligada sem mandar nada; a viva fica; a encerrada recusa', async () => {
+  const primeiro = montar();
+  const id = await abrir(primeiro.motor, 'primeiro');
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco });
+  depois.motor.semear();
+  await Promise.all([depois.motor.religar(id), depois.motor.religar(id)]);
+  await depois.motor.religar(id);
+  assert.equal(depois.abertas.length, 1);
+  assert.equal(depois.abertas[0].options.resume, id);
+  assert.deepEqual(depois.abertas[0].recebidas, []);
+  assert.deepEqual(depois.store.marcas.at(-1), [id, false]);
+  depois.motor.encerrar(id);
+  await assert.rejects(depois.motor.religar(id), /sessão não encontrada/);
+});
+
 test('processo que cai deixa a sessão Desligada; erro no stream vira situação de erro', async () => {
   const caiu = montar();
   const id = await abrir(caiu.motor);

@@ -98,6 +98,11 @@ function faltam(acao, confirmadas) {
  */
 export const ESPERA_FORA = 'o Dev-flow não respondeu: a Ação abre quando ele voltar';
 
+/** O motivo da Ação cuja máquina não respondeu (spec 3.6): só a mesma sessão, na mesma máquina, a tira de aguardando. */
+export const semResposta = (a) => `a máquina ${a.maquina} não responde`;
+/** Quanto a Ação espera a máquina dela voltar antes de virar Divergência (fato `maquinaSumiu`). */
+export const SUMIDA_MS = 15 * MIN;
+
 /** [estados de origem, fato] → (acao, fato) → { estado, motivo?, ..., porQue } | null. */
 const REGRAS = {
   espera: [['registrada', 'aguardando'], (a, f) => ({ estado: 'aguardando', motivo: f.motivo, porQue: f.motivo })],
@@ -116,14 +121,11 @@ const REGRAS = {
     return { estado: 'divergencia', motivo, porQue: motivo };
   }],
   maquinaSumiu: [['aguardando'], () => ({ estado: 'divergencia', motivo: 'a máquina da Ação sumiu', porQue: 'a máquina da Ação sumiu há 15 min' })],
-  sessaoFim: [['executando'], () => ({ estado: 'confirmando', motivo: null, porQue: 'a sessão terminou o passo' })],
+  sessaoFim: [['executando'], (a, f) => ({ estado: 'confirmando', motivo: null, porQue: f.porQue ?? 'a sessão terminou o passo' })],
   saiu: [['executando'], (a, f) => (f.codigo === 0
     ? { estado: 'confirmando', motivo: null, porQue: f.porQue ?? 'o script saiu com 0' }
     : { estado: 'divergencia', motivo: `o Dev-flow recusou: ${f.texto}`, porQue: `o script saiu com ${f.codigo}` })],
-  maquinaNaoResponde: [['executando'], (a) => {
-    const motivo = `a máquina ${a.maquina} não responde`;
-    return { estado: 'aguardando', motivo, porQue: motivo };
-  }],
+  maquinaNaoResponde: [['executando'], (a) => ({ estado: 'aguardando', motivo: semResposta(a), porQue: semResposta(a) })],
   falhou: [['registrada', 'aguardando', 'executando'], (a, f) => ({ estado: 'divergencia', motivo: f.texto, porQue: f.porQue ?? `não abriu: ${f.texto}` })],
   leitura: [['confirmando'], (a, f) => {
     if (f.contradiz) return { estado: 'divergencia', motivo: f.contradiz, porQue: `a leitura contradiz: ${f.contradiz}` };
