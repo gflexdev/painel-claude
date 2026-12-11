@@ -66,6 +66,9 @@ export function palavraDaLinha(sessao) {
     const verbo = textosDoPedido(pedido).naAgora;
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
+  // A Desligada (GLOSSARY) não é a Situação parada: o turno que rodava se perdeu. Sem sinal, a Situação é velha.
+  if (sessao.desligada) return 'Desligada';
+  if (sessao.stale) return 'Sem sinal';
   const situacao = situacaoDe(sessao);
   if (situacao === 'terminou') return 'Ver';
   if (situacao === 'rodando' && palavraDaAtividade(sessao)) return maiuscula(palavraDaAtividade(sessao));

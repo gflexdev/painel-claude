@@ -1,33 +1,7 @@
 // Menu de vidro (quadro "Web · Quadros"): as visões, com a gota clara na visão aberta, que escorre até a nova
 // quando o dono troca. Camada fina de DOM sobre navegacao.js, que decide a visão e o teclado.
 import { VISOES, visaoPelaTecla } from './navegacao.js';
-
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** Ícones das visões (traço de 2 px em 24×24, como no canvas). */
-const ICONES = Object.freeze({
-  quadros: [['rect', { x: 3, y: 4, width: 8, height: 7, rx: 2 }], ['rect', { x: 13, y: 4, width: 8, height: 7, rx: 2 }],
-    ['rect', { x: 3, y: 13, width: 8, height: 7, rx: 2 }], ['rect', { x: 13, y: 13, width: 8, height: 7, rx: 2 }]],
-  agora: [['path', { d: 'M4 6h16M4 12h16M4 18h16' }]],
-  mapa: [['circle', { cx: 12, cy: 12, r: 3 }], ['ellipse', { cx: 12, cy: 12, rx: 10, ry: 5 }]],
-  familias: [['circle', { cx: 5, cy: 12, r: 2.5 }], ['circle', { cx: 19, cy: 6, r: 2.5 }], ['circle', { cx: 19, cy: 18, r: 2.5 }],
-    ['path', { d: 'M7.5 12h4l5-5M11.5 12l5 5' }]],
-  projetos: [['path', { d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' }]],
-  mesa: [['rect', { x: 2, y: 6, width: 5, height: 12, rx: 1.5 }], ['rect', { x: 9.5, y: 6, width: 5, height: 12, rx: 1.5 }],
-    ['rect', { x: 17, y: 6, width: 5, height: 12, rx: 1.5 }]],
-});
-
-function icone(nome) {
-  const svg = document.createElementNS(SVG, 'svg');
-  Object.entries({ width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'aria-hidden': 'true' })
-    .forEach(([k, v]) => svg.setAttribute(k, String(v)));
-  ICONES[nome].forEach(([tag, attrs]) => {
-    const forma = document.createElementNS(SVG, tag);
-    Object.entries(attrs).forEach(([k, v]) => forma.setAttribute(k, String(v)));
-    svg.append(forma);
-  });
-  return svg;
-}
+import { ICONES_DAS_VISOES as ICONES, icone } from './icone.js';
 
 /**
  * @param {{ lista: HTMLElement, liquido: HTMLElement, inicial: string, aoEscolher: (id: string) => void }} opcoes
@@ -36,7 +10,15 @@ function icone(nome) {
 export function createMenu({ lista, liquido, inicial, aoEscolher }) {
   let atual = inicial;
 
-  const botoes = new Map(VISOES.map((visao) => {
+  const botoes = new Map(VISOES.map((visao, i) => {
+    // Uma seção nova (Trabalho) ganha o seu título dentro da mesma lista: a gota escorre por todas as visões.
+    if (visao.secao && visao.secao !== VISOES[i - 1]?.secao) {
+      const titulo = document.createElement('li');
+      titulo.className = 'menu-rotulo menu-rotulo-dentro';
+      titulo.setAttribute('role', 'presentation');
+      titulo.textContent = visao.secao;
+      lista.append(titulo);
+    }
     const botao = document.createElement('button');
     botao.type = 'button';
     botao.className = 'menu-item';
@@ -50,7 +32,7 @@ export function createMenu({ lista, liquido, inicial, aoEscolher }) {
     const conta = document.createElement('span');
     conta.className = 'menu-item-conta';
     conta.hidden = true;
-    botao.append(icone(visao.icone), nome, conta);
+    botao.append(icone(ICONES[visao.icone]), nome, conta);
     const item = document.createElement('li');
     item.append(botao);
     lista.append(item);

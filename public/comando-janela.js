@@ -1,6 +1,8 @@
 // Janela do comando ⌘K: camada fina de DOM sobre comando.js, que decide a busca, as ações e o teclado.
 // Combobox com listbox (aria-activedescendant): o foco fica sempre no campo; as setas escolhem, Enter age, Esc fecha.
 import { JA_RESPONDIDO, jaRespondido } from './acoes.js';
+import { atalhosLigados } from './preferencias-aparelho.js';
+import { ICONES_DAS_VISOES, icone as iconeSvg } from './icone.js';
 import { SITUACOES, situacaoDe } from './aparencia.js';
 import { atalhoDoPainel, ehAtalhoDoComando, ehMac, itensDoComando, teclaDoComando } from './comando.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
@@ -49,7 +51,9 @@ function linhaDaSessao(item) {
 }
 
 function linhaDeAcao(item, teclaPrincipal) {
-  const icone = el('span', 'comando-icone', item.icone);
+  // As visões levam o ícone do menu; as ações, o sinal curto delas.
+  const icone = el('span', 'comando-icone', item.iconeDaVisao ? '' : item.icone);
+  if (item.iconeDaVisao) icone.append(iconeSvg(ICONES_DAS_VISOES[item.iconeDaVisao], 16));
   icone.setAttribute('aria-hidden', 'true');
   if (item.tom) icone.dataset.tom = item.tom;
   const partes = [icone, el('span', 'comando-texto', item.rotulo)];
@@ -213,7 +217,7 @@ export function createComando({ api, sessoes, features, visao, aoAbrirSessao, ao
   document.addEventListener('keydown', (event) => {
     const alvo = event.target;
     const escrevendo = alvo instanceof Element && (alvo.isContentEditable || alvo.closest('input, textarea, select'));
-    if (event.defaultPrevented || event.isComposing || escrevendo || document.querySelector('dialog:modal')) return;
+    if (event.defaultPrevented || event.isComposing || escrevendo || document.querySelector('dialog:modal') || !atalhosLigados()) return;
     const atalho = atalhoDoPainel(event, { depoisDoG: Date.now() < gAte });
     gAte = atalho?.tipo === 'g' ? Date.now() + ESPERA_DO_G_MS : 0;
     if (atalho?.tipo === 'visao' && atalho.visao !== visao()) {

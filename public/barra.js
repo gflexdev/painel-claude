@@ -1,8 +1,7 @@
 // Barra de baixo do celular (quadros "Celular, lista" e CelularLista): Agora, Mapa, Nova, Famílias, Projetos e Aparelho.
 // Camada fina de DOM sobre navegacao.js, que diz os itens e quais aparecem. No celular ela substitui o menu de vidro.
 import { ITENS_DA_BARRA, itensDaBarra } from './navegacao.js';
-
-const SVG = 'http://www.w3.org/2000/svg';
+import { icone } from './icone.js';
 
 /** Ícones da barra (traço em 24×24, como no canvas). */
 const ICONES = Object.freeze({
@@ -15,18 +14,6 @@ const ICONES = Object.freeze({
   aparelho: [['circle', { cx: 12, cy: 12, r: 3 }],
     ['path', { d: 'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1' }]],
 });
-
-function icone(nome) {
-  const svg = document.createElementNS(SVG, 'svg');
-  Object.entries({ width: 19, height: 19, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'aria-hidden': 'true' })
-    .forEach(([k, v]) => svg.setAttribute(k, String(v)));
-  ICONES[nome].forEach(([tag, attrs]) => {
-    const forma = document.createElementNS(SVG, tag);
-    Object.entries(attrs).forEach(([k, v]) => forma.setAttribute(k, String(v)));
-    svg.append(forma);
-  });
-  return svg;
-}
 
 /** Um botão da barra: ícone na pílula e nome curto embaixo; o nome inteiro (titulo) vai ao leitor de tela e à dica. */
 function botaoDoItem(item) {
@@ -41,7 +28,7 @@ function botaoDoItem(item) {
   if (item.tipo === 'acao') botao.setAttribute('aria-haspopup', 'dialog');
   const pilula = document.createElement('span');
   pilula.className = 'barra-pilula';
-  pilula.append(icone(item.id));
+  pilula.append(icone(ICONES[item.id], 19));
   const nome = document.createElement('span');
   nome.className = 'barra-nome';
   nome.textContent = item.nome;

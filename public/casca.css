@@ -36,19 +36,19 @@ body { --menu-largura: 256px; }
   top: var(--casca-margem);
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--cb-esp-5-5);
   height: calc(100dvh - 2 * var(--casca-margem));
   min-height: 0;
   padding: var(--cb-esp-5) 0 var(--cb-esp-5) var(--cb-esp-3);
   border: 1px solid var(--cb-linha-forte);
-  border-radius: 28px;
+  border-radius: var(--cb-raio-menu);
   background: linear-gradient(170deg, color-mix(in srgb, var(--cb-vidro-tinta) 11%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 3%, transparent));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 30px 60px rgba(0, 0, 0, 0.35);
   backdrop-filter: var(--cb-vidro-desfoque);
   -webkit-backdrop-filter: var(--cb-vidro-desfoque);
   color: var(--cb-tinta);
   font-family: var(--cb-fonte-texto);
-  overflow: hidden auto;
+  overflow: hidden auto; overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .menu-filtros { position: absolute; width: 0; height: 0; }
@@ -58,7 +58,7 @@ body { --menu-largura: 256px; }
   .menu { gap: var(--cb-esp-4); }
 }
 
-.menu-marca { display: flex; align-items: center; gap: 10px; padding: 0 var(--cb-esp-3); }
+.menu-marca { display: flex; align-items: center; gap: var(--cb-esp-2-5); padding: 0 var(--cb-esp-3); }
 /* Abrir e fechar o menu (o dono escolhe; app.js#marcarTrilho guarda). A seta aponta para onde o menu vai. */
 .menu-alternar {
   display: grid;
@@ -69,7 +69,7 @@ body { --menu-largura: 256px; }
   margin-left: auto;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--cb-raio-pm);
   background: transparent;
   color: var(--cb-tinta-apagada);
   cursor: pointer;
@@ -77,8 +77,8 @@ body { --menu-largura: 256px; }
 }
 @media (hover: hover) { .menu-alternar:hover { color: var(--cb-tinta-forte); background: color-mix(in srgb, var(--cb-vidro-tinta) 6%, transparent); border-color: var(--cb-linha-forte); } }
 .menu-alternar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
-.menu-alternar:active { transform: scale(0.94); }
-.menu-alternar-seta { transform-origin: 14px 12px; transition: transform 0.2s var(--cb-ease-saida); }
+.menu-alternar:active { transform: scale(var(--cb-aperto)); }
+.menu-alternar-seta { transform-origin: 14px 12px; transition: transform var(--cb-rapido) var(--cb-ease-saida); }
 body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 /* CB de poeira (marca.js): 12×11 células; o brilho de cada quadradinho vem do drop-shadow. */
 .brand-mark {
@@ -92,11 +92,12 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .menu-nome { font: 500 var(--cb-letra-g) / 1 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
 
 .menu-secao { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
-.menu-rotulo { padding: 0 14px 6px; font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
+.menu-rotulo { padding: 0 var(--cb-esp-3-5) var(--cb-esp-1-5); font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
 
 /* As visões. A gota (e o rastro dela, fundidos pelo filtro goo) marca a visão aberta e escorre até a nova.
    Ela fica dentro do menu, com a mesma folga da busca, das Filas e do uso, sem encostar na borda. */
-.menu-visoes { position: relative; margin-right: 14px; }
+.menu-visoes { position: relative; margin-right: var(--cb-esp-3-5); }
+.menu-rotulo-dentro { margin-top: var(--cb-esp-4); }
 .menu-lista { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: 0; padding: 0; list-style: none; }
 .menu-item {
   position: relative;
@@ -105,7 +106,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   gap: var(--cb-esp-3);
   width: 100%;
   height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--cb-esp-3-5);
   border: 0;
   border-radius: var(--cb-raio-m);
   background: transparent;
@@ -135,7 +136,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 }
 /* O rastro é menor e chega depois: entre os dois o filtro estica o líquido. */
 .menu-rastro { transform: translate(var(--gota-x, 0), var(--gota-y, 0)) scale(0.5, 0.6); transform-origin: right center; }
-.menu-visoes[data-pronta] .menu-gota { transition: transform 420ms var(--cb-ease-saida); }
+.menu-visoes[data-pronta] .menu-gota { transition: transform var(--cb-lento) var(--cb-ease-saida); }
 .menu-visoes[data-pronta] .menu-rastro { transition: transform 700ms var(--cb-ease-saida); }
 
 /*
@@ -146,7 +147,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   justify-content: flex-start;
   width: auto;
   height: 42px;
-  margin: 0 14px 0 0;
+  margin: 0 var(--cb-esp-3-5) 0 0;
   padding: 0 var(--cb-esp-3);
   border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 12%, transparent);
   background: color-mix(in srgb, var(--cb-ceu-fundo) 45%, transparent);
@@ -154,10 +155,10 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 }
 /* comando.css ainda esconde o texto até 1100 px (o trilho de antes); o menu inteiro agora vai até 901 px. */
 .menu .menu-busca-texto, .menu .menu-busca-tecla { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-.menu .menu-busca-tecla { padding: 1px 6px; }
+.menu .menu-busca-tecla { padding: 1px var(--cb-esp-1-5); }
 
 /* Filas: ponto na cor da fila, nome e o número numa pílula (coral em Esperando você, quando tem). */
-.menu-filas { margin-right: 14px; }
+.menu-filas { margin-right: var(--cb-esp-3-5); }
 .menu .fila { border-radius: var(--cb-raio-m); }
 .fila-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fila, var(--cb-tinta-suave)); }
 .fila[data-fila='esperando'] { --fila: var(--cb-esperando); }
@@ -165,20 +166,21 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .fila[data-fila='agendadas'] { --fila: var(--cb-tinta-suave); }
 .fila[data-fila='arquivadas'] { --fila: var(--cb-encerrada); }
 .fila-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fila-n {
+.fila-n, .menu-item-conta {
   display: grid;
   place-items: center;
   flex: none;
   min-width: 22px;
   height: 22px;
-  padding: 0 6px;
-  border-radius: 11px;
+  padding: 0 var(--cb-esp-1-5);
+  border-radius: var(--cb-raio-pm);
   background: var(--cb-linha);
   color: var(--cb-tinta);
   font: 600 var(--cb-letra-p) / 1 var(--cb-fonte-texto);
   font-variant-numeric: tabular-nums;
 }
-.fila[data-acesa] .fila-n { background: var(--cb-esperando); color: var(--cb-tinta-sobre-esperando); }
+.menu-item-conta { margin-left: auto; }
+.fila[data-acesa] .fila-n, .menu-item-conta { background: var(--cb-esperando); color: var(--cb-tinta-sobre-esperando); }
 /* Fila ligada (a visão mostra só ela): o vidro claro de item escolhido e o ponto aceso; tocar de novo desliga. */
 .menu .fila[aria-pressed='true'] {
   background: color-mix(in srgb, var(--cb-vidro-tinta) 10%, transparent);
@@ -189,7 +191,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .fila[aria-pressed='true'] .fila-ponto { box-shadow: 0 0 8px var(--fila); }
 
 /* #55: o cartão Uso do plano (uso.css) mora aqui e empurra o rodapé para baixo. */
-.menu-uso { margin: auto 14px 0 0; }
+.menu-uso { margin: auto var(--cb-esp-3-5) 0 0; }
 
 .menu-rodape {
   /* Preso no pé do menu: numa janela baixa o menu rola sem barra, e Ajustes e a conexão não podem sumir junto.
@@ -203,7 +205,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   justify-content: space-between;
   gap: var(--cb-esp-2);
   margin: calc(-1 * var(--cb-esp-3)) 0 calc(-1 * var(--cb-esp-5)) calc(-1 * var(--cb-esp-3));
-  padding: var(--cb-esp-3) 20px var(--cb-esp-5) calc(var(--cb-esp-3) + 6px);
+  padding: var(--cb-esp-3) var(--cb-esp-5) var(--cb-esp-5) calc(var(--cb-esp-3) + var(--cb-esp-1-5));
   background: var(--cb-menu-pe);
   box-shadow: 0 calc(-1 * var(--cb-esp-4)) var(--cb-esp-4) calc(-1 * var(--cb-esp-1)) var(--cb-menu-pe);
   font-size: var(--cb-letra);
@@ -241,7 +243,10 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 @media (min-width: 721px) and (max-height: 600px) {
   .palco > .topbar { position: static; }
 }
-.palco { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+/* Na Mesa a cabeça dela é o topo (quadro Web-Mesa): os contadores das sessões, a Carga e a Nova demanda
+   ficam no menu, no ⌘K e nas outras visões. */
+@media (min-width: 721px) { body[data-visao='mesa'] .palco > .topbar { display: none; } }
+.palco { display: flex; flex-direction: column; gap: var(--cb-esp-5-5); min-width: 0; }
 .palco main { padding: 0; }
 
 .topbar {
@@ -253,8 +258,8 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   align-items: center;
   /* Como no quadro Web-Quadros a 1024: o que não cabe desce de linha alinhado à esquerda, sem deixar o título sozinho à direita. */
   justify-content: flex-start;
-  gap: var(--cb-esp-3) 14px;
-  padding: 18px 22px;
+  gap: var(--cb-esp-3) var(--cb-esp-3-5);
+  padding: var(--cb-esp-4-5) var(--cb-esp-5-5);
   border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent);
   border-radius: var(--cb-esp-6);
   background: linear-gradient(170deg, color-mix(in srgb, var(--cb-vidro-tinta) 9%, transparent), color-mix(in srgb, var(--cb-vidro-tinta) 2.5%, transparent)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
@@ -268,7 +273,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .topo-espaco { flex: 1; }
 
 /* Contadores: um por Situação, com --sit (cor) e --sit-texto postos pelo app.js a partir de contadores.js. */
-.counters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.counters { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2-5); margin: 0; padding: 0; list-style: none; }
 .counter {
   display: flex;
   align-items: baseline;
@@ -287,7 +292,8 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 .counter[data-situacao='esperando']:not([data-zero]) {
   border-color: color-mix(in srgb, var(--sit) 50%, transparent);
   background: color-mix(in srgb, var(--sit) 14%, transparent);
-  animation: topo-halo 1.6s ease-out infinite;
+  --halo-cor: var(--sit);
+  animation: cb-halo 1.6s ease-out infinite;
 }
 .counter[data-situacao='rodando'] {
   border-color: color-mix(in srgb, var(--sit) 22%, transparent);
@@ -295,17 +301,8 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 }
 .counter[data-situacao='parada'], .counter[data-zero] { border-color: var(--cb-linha); background: color-mix(in srgb, var(--cb-vidro-tinta) 4%, transparent); }
 .counter[data-zero] b { color: var(--cb-tinta-apagada); }
-@keyframes topo-halo {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
-  100% { box-shadow: 0 0 0 14px transparent; }
-}
-/* No celular o halo abre menos (12 px, quadro Cel-Lista): os chips ficam lado a lado, com pouco respiro. */
-@keyframes topo-halo-celular {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sit) 60%, transparent); }
-  100% { box-shadow: 0 0 0 12px transparent; }
-}
 @media (max-width: 720px) {
-  .counter[data-situacao='esperando']:not([data-zero]) { animation-name: topo-halo-celular; }
+  .counter[data-situacao='esperando']:not([data-zero]) { --halo-raio: 12px; }
 }
 
 /* Arquivadas no celular (na tela larga elas abrem pela fila do menu): botão de vidro fosco. */
@@ -314,7 +311,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 @media (min-width: 721px) { .topbar #archived-button { display: none; } }
 .topbar .top-btn {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 var(--cb-esp-3-5);
   border: var(--cb-fosco-borda);
   border-radius: var(--cb-raio-m);
   background: var(--cb-fosco-fundo);
@@ -349,7 +346,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 @media (hover: hover) { .topo-fila:hover { border-color: var(--fila); background: color-mix(in srgb, var(--fila) 20%, transparent); } }
 @media (hover: hover) { .topo-fila:hover .topo-fila-x { color: var(--cb-tinta-forte); } }
 .topo-fila:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
-.topo-fila:active { transform: scale(0.97); }
+.topo-fila:active { transform: scale(var(--cb-aperto)); }
 @media (max-width: 720px) { .topo-fila { display: none; } }
 /* Sobre o Mapa (sem o cartão do topo), o chip leva o vidro escuro das pílulas de lá. */
 @media (min-width: 721px) {
@@ -370,7 +367,7 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
   align-items: center;
   gap: var(--cb-esp-2);
   height: 44px;
-  padding: 0 18px;
+  padding: 0 var(--cb-esp-4-5);
   border: 0;
   border-radius: var(--cb-raio-m);
   background: var(--cb-tinta);
@@ -394,23 +391,25 @@ body[data-trilho] .menu-alternar { margin: 0; }
 body[data-trilho] .menu-nome, body[data-trilho] .menu-rotulo, body[data-trilho] .menu-item-nome, body[data-trilho] .menu-conexao, body[data-trilho] .menu-virgula, body[data-trilho] .menu .menu-busca-texto, body[data-trilho] .menu .menu-busca-tecla {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+/* No trilho o título some; um fio separa as seções. */
+body[data-trilho] .menu-rotulo-dentro { position: static; display: block; width: auto; clip-path: none; height: 1px; margin: var(--cb-esp-2) var(--cb-esp-3); padding: 0; overflow: hidden; color: transparent; background: var(--cb-linha); }
 body[data-trilho] .menu .menu-busca { justify-content: center; width: 44px; margin: 0 auto; padding: 0; }
 /* Como no quadro Web-Mapa: cada visão é um quadrado de 48 × 44 no meio do trilho, e a gota vira o quadrado claro
    da visão aberta. O rastro (que estica a gota na troca de visão) sai. */
-body[data-trilho] .menu-item { justify-content: center; width: 48px; height: 44px; margin: 0 auto; padding: 0; border-radius: 14px; }
-body[data-trilho] .menu-gota { border-radius: 14px; background: var(--cb-tinta); }
+body[data-trilho] .menu-item { justify-content: center; width: 48px; height: 44px; margin: 0 auto; padding: 0; border-radius: var(--cb-raio-m); }
+body[data-trilho] .menu-gota { border-radius: var(--cb-raio-m); background: var(--cb-tinta); }
 body[data-trilho] .menu-rastro { display: none; }
 body[data-trilho] .menu-visoes { margin-right: 0; }
 /* Sem o rastro não há o que fundir: sem o filtro goo, a gota fica com a borda nítida do quadro. */
 body[data-trilho] .menu-liquido { filter: none; }
 /* O cartão de uso (janela estreita) no meio do trilho, não encostado na esquerda. */
-body[data-trilho] .menu-uso { margin: auto 8px 0; }
+body[data-trilho] .menu-uso { margin: auto var(--cb-esp-2) 0; }
 /* Fila no trilho: o ponto e o número, um sobre o outro. */
-body[data-trilho] .menu-filas { margin: 0 14px; }
+body[data-trilho] .menu-filas { margin: 0 var(--cb-esp-3-5); }
 body[data-trilho] .menu .fila { flex-direction: column; justify-content: center; gap: 3px; height: 48px; padding: 0; }
-body[data-trilho] .fila-n { min-width: 20px; height: 18px; padding: 0 5px; font-size: var(--cb-letra-mini); }
-body[data-trilho] .menu-rodape { bottom: calc(-1 * var(--cb-esp-4)); flex-direction: column; gap: 10px; margin: calc(-1 * var(--cb-esp-3)) 0 calc(-1 * var(--cb-esp-4)); padding: var(--cb-esp-3) 0 var(--cb-esp-4); font-size: var(--cb-letra-p); }
-body[data-trilho] .menu-conexao-linha { flex-direction: column; gap: 6px; }
+body[data-trilho] .fila-n { min-width: 20px; height: 18px; padding: 0 var(--cb-esp-1); font-size: var(--cb-letra-mini); }
+body[data-trilho] .menu-rodape { bottom: calc(-1 * var(--cb-esp-4)); flex-direction: column; gap: var(--cb-esp-2-5); margin: calc(-1 * var(--cb-esp-3)) 0 calc(-1 * var(--cb-esp-4)); padding: var(--cb-esp-3) 0 var(--cb-esp-4); font-size: var(--cb-letra-p); }
+body[data-trilho] .menu-conexao-linha { flex-direction: column; gap: var(--cb-esp-1-5); }
 body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
 
 /*

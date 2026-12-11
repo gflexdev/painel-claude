@@ -161,7 +161,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
   function renderModal() {
     if (!resumo) return;
     const now = Date.now();
-    // "lido há 4 s" no largo, "há 4 s" no celular (quadros Web-Maquinas e Cel-Maquinas).
+    // "lido há 4 s" no largo, "há 4 s" no celular (quadros Web-Maquinas e Cel-Maquinas).
     when.replaceChildren(el('span', 'carga-so-largo', 'lido '), ha(Math.max(...resumo.maquinas.map((m) => m.lidoEm ?? 0)), now));
     const ordem = resumo.maquinas;
     const atual = ordem.find((m) => m.id === aberta) ?? ordem[0];

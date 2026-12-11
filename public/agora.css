@@ -7,19 +7,19 @@
  */
 
 /* A lista: 10 px entre um grupo e outro, como entre as linhas, e o título com 8 px a mais em cima. */
-.agora { display: flex; flex-direction: column; gap: 10px; font-family: var(--cb-fonte-texto); }
+.agora { display: flex; flex-direction: column; gap: var(--cb-esp-2-5); font-family: var(--cb-fonte-texto); }
 .agora[hidden] { display: none; }
 
-.agora-grupo { display: flex; flex-direction: column; gap: 10px; }
+.agora-grupo { display: flex; flex-direction: column; gap: var(--cb-esp-2-5); }
 .agora-titulo {
   margin: var(--cb-esp-2) var(--cb-esp-1) 2px;
   font: 600 var(--cb-letra-m) / 1.2 var(--cb-fonte-texto);
   color: var(--sit-texto);
 }
-.agora-itens { display: flex; flex-direction: column; gap: 10px; }
+.agora-itens { display: flex; flex-direction: column; gap: var(--cb-esp-2-5); }
 
 /* A família: a principal e as filhas num bloco, as filhas recuadas com um fio até a principal. */
-.agora-familia { display: flex; flex-direction: column; gap: 6px; }
+.agora-familia { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
 .agora-linha[data-filha] { margin-left: calc(var(--nivel, 1) * var(--cb-esp-8)); }
 .agora-linha[data-filha]::before {
   content: '';
@@ -37,9 +37,9 @@
 .agora-linha {
   position: relative;
   display: grid;
-  grid-template-columns: 46px minmax(0, 18rem) minmax(0, 1fr) auto;
+  grid-template-columns: 46px minmax(0, 1.4fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: var(--cb-esp-3-5);
   width: auto;
   padding: var(--cb-esp-4);
   border: var(--cb-fosco-borda);
@@ -97,7 +97,9 @@
 .agora-fazendo { font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-suave); }
 
 .agora-lado { display: flex; flex-direction: column; align-items: flex-end; gap: var(--cb-esp-1); }
-.agora-palavra { font: 600 var(--cb-letra-m) / 1.2 var(--cb-fonte-texto); color: var(--sit-texto); white-space: nowrap; }
+.agora-palavra { font: 600 var(--cb-letra-m) / 1.2 var(--cb-fonte-texto); color: var(--sit-texto); text-align: end; }
+/* Sem sinal: a palavra apaga, como nos Quadros. */
+.agora-linha[data-stale] .agora-palavra { color: var(--cb-tinta-apagada); }
 .agora-tempo { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /*
@@ -109,7 +111,7 @@
     grid-template-columns: 44px minmax(0, 1fr) auto;
     grid-template-areas: 'astro texto lado' 'astro fazendo lado';
     row-gap: 3px;
-    padding: 14px;
+    padding: var(--cb-esp-3-5);
   }
   .agora-astro { grid-area: astro; width: 44px; height: 44px; }
   .agora-astro .astro { --astro: 44px; }

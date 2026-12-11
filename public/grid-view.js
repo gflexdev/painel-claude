@@ -2,6 +2,7 @@
 // A Grade (a lista plana) saiu: a Agora tomou o lugar dela (#48). Famílias abertas, quadros recolhidos e fixados
 // valem por aparelho.
 import { groupFamilies } from './families.js';
+import { movimentoReduzido } from './movimento.js';
 import { createFamilyBlock } from './family-view.js';
 import { groupItems, pinnedFirst } from './groups.js';
 import { createBoard } from './boards.js';
@@ -43,7 +44,7 @@ export function createGridView({ grid, tiles, onChange }) {
     openFamilies = toggleIn(openFamilies, id, true);
     saveSet(OPEN_FAMILIES_KEY, openFamilies);
     onChange();
-    const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const suave = !movimentoReduzido();
     families.get(id)?.section.scrollIntoView({ block: 'nearest', behavior: suave ? 'smooth' : 'auto' });
   }
   function closeFamily(id) {

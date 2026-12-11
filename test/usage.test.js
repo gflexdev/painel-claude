@@ -9,7 +9,7 @@ import { WINDOWS, paceOf } from '../public/pace.js';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-test('parseRateLimits: pega 5 h e 7 dias, resets_at em segundos vira ms', () => {
+test('parseRateLimits: pega 5 h e 7 dias, resets_at em segundos vira ms', () => {
   const parsed = parseRateLimits({
     cwd: '/x',
     rate_limits: {
@@ -106,7 +106,7 @@ test('updateFromApp: usa a amostra mais nova, com o reset empurrado; ignora amos
   const view = usage.view();
   assert.equal(view.sevenDay.usedPercentage, 81);
   assert.equal(view.sevenDay.resetsAt, base - DAY + WEEK);
-  assert.equal(view.fiveHour, undefined, 'sem reset conhecido das 5 h, não inventa');
+  assert.equal(view.fiveHour, undefined, 'sem reset conhecido das 5 h, não inventa');
   assert.equal(view.source, 'app');
 });
 
@@ -122,7 +122,7 @@ test('paceOf: sem reset conhecido fica "unknown" e não inventa ritmo', () => {
   assert.equal(pace.ideal, null);
 });
 
-test('updateFromProbe: vira a fonte, guarda os limites por modelo e não deixa janela de 5 h vencida', () => {
+test('updateFromProbe: vira a fonte, guarda os limites por modelo e não deixa janela de 5 h vencida', () => {
   const file = join(mkdtempSync(join(tmpdir(), 'painel-uso-')), 'uso.json');
   const clock = 1_795_000_000_000;
   const usage = createUsage({ file, onChange: () => {}, now: () => clock });
@@ -131,7 +131,7 @@ test('updateFromProbe: vira a fonte, guarda os limites por modelo e não deixa j
   const view = usage.view();
   assert.equal(view.source, 'cli');
   assert.equal(view.sevenDay.usedPercentage, 86);
-  assert.equal(view.fiveHour, undefined, 'a de 5 h da status line já tinha zerado');
+  assert.equal(view.fiveHour, undefined, 'a de 5 h da status line já tinha zerado');
   assert.equal(view.scoped[0].label, 'Fable');
   assert.equal(usage.updateFromProbe(null), false);
 });

@@ -81,6 +81,7 @@ const ESTILO_ANIMADO = [
   '@keyframes cb-cintila{0%,100%{opacity:.55}50%{opacity:1}}',
   '@keyframes cb-solta{0%{transform:translate(0,0);opacity:.9}100%{transform:translate(var(--dx),var(--dy));opacity:0}}',
   '@media (prefers-reduced-motion: reduce){.cb-animado .cb-q,.cb-animado .cb-solto{animation:none}.cb-animado .cb-solto{opacity:0}}',
+  '.cb-animado .cb-q:is([data-quieto] *),.cb-animado .cb-solto:is([data-quieto] *){animation:none}.cb-animado .cb-solto:is([data-quieto] *){opacity:0}',
   '</style>',
 ].join('');
 

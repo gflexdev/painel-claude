@@ -1,37 +1,15 @@
-:root {
-  --bg: #0e0f12;
-  --bg-grain: #15171c;
-  --tile: #181a20;
-  --tile-hi: #20232b;
-  --line: #2a2e38;
-  --ink: #eceae4;
-  --ink-dim: #8d919c;
-  --ink-faint: #5b606c;
-
-  --working: #ffb238;
-  --waiting: #ff4f6a;
-  --idle: #4fd18b;
-  --error: #d36cff;
-  --ended: #5b606c;
-  --unseen: #7aa2ff;
-  --question: #5fe0d0;
-
-  --font-display: 'Space Grotesk', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-
-}
-
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
   min-height: 100%;
-  background:
-    radial-gradient(120% 80% at 10% 0%, #1a1c23 0%, transparent 60%),
-    repeating-linear-gradient(0deg, transparent 0 3px, rgba(255, 255, 255, 0.012) 3px 4px),
-    var(--bg);
-  color: var(--ink);
-  font-family: var(--font-mono);
+  background: var(--cb-ceu-fundo);
+  color: var(--cb-tinta);
+  font-family: var(--cb-fonte-texto);
+  /* Letra clara sobre fundo escuro: sem o antialias o macOS a engrossa. */
+  -webkit-font-smoothing: antialiased;
+  /* Dígitos da mesma largura: contador que muda de 1 para 0 não empurra o que vem ao lado. */
+  font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
@@ -39,7 +17,7 @@ html, body {
 /* A barra do topo, a marca, os contadores e o relógio moraram aqui; agora são da casca (casca.css). */
 
 /* ---------- cartão de sessão (Quadros, quadro "Web · Quadros") ---------- */
-main { padding: clamp(14px, 2vw, 24px); }
+main { padding: clamp(var(--cb-esp-3-5), 2vw, var(--cb-esp-6)); }
 
 /*
  * Borda inteira e fundo tingidos pela Situação (--sit e --sit-texto, postos por tiles.js a partir de aparencia.js):
@@ -49,7 +27,7 @@ main { padding: clamp(14px, 2vw, 24px); }
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--cb-esp-3-5);
   min-width: 0;
   min-height: 150px;
   padding: var(--cb-esp-4);
@@ -61,8 +39,9 @@ main { padding: clamp(14px, 2vw, 24px); }
   text-align: left;
   cursor: pointer;
   transition: transform var(--cb-rapido) ease, border-color var(--cb-rapido) ease;
-  animation: arrive 420ms var(--cb-ease-saida) both;
 }
+/* Só o cartão que acabou de chegar entra deslizando; trocar de visão ou de ordem não refaz a entrada (marcaNova). */
+:is(.tile, .family-open)[data-nova] { animation: arrive var(--cb-lento) var(--cb-ease-saida) both; }
 .tile[data-situacao='esperando'] {
   border: 1px solid color-mix(in srgb, var(--sit) 55%, transparent);
   background: linear-gradient(160deg, color-mix(in srgb, var(--sit) 18%, transparent), color-mix(in srgb, var(--sit) 4%, transparent));
@@ -79,7 +58,7 @@ main { padding: clamp(14px, 2vw, 24px); }
 .tile:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* Em cima: o Clawd no anel, o nome e o modelo, e as marcas (vigiada, agendada) no canto. */
-.tile-topo { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.tile-topo { display: flex; align-items: flex-start; gap: var(--cb-esp-3-5); min-width: 0; }
 .bot { flex: none; }
 .tile-texto { display: flex; flex-direction: column; gap: var(--cb-esp-1); min-width: 0; }
 .name {
@@ -90,7 +69,7 @@ main { padding: clamp(14px, 2vw, 24px); }
 }
 .project { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
 .project[hidden] { display: none; }
-.tile-marcas { display: flex; gap: 6px; margin-left: auto; font-size: var(--cb-letra-g); line-height: 1.25; color: var(--cb-link); }
+.tile-marcas { display: flex; gap: var(--cb-esp-1-5); margin-left: auto; font-size: var(--cb-letra-g); line-height: 1.25; color: var(--cb-link); }
 .tile-marcas:empty { display: none; }
 
 /* O que faz agora, em frase, e embaixo a ação na cor da Situação com o tempo. */
@@ -104,35 +83,35 @@ main { padding: clamp(14px, 2vw, 24px); }
 /* sem resposta do Mac */
 .offline {
   margin: 0;
-  padding: 10px clamp(16px, 2vw, 28px);
-  background: color-mix(in srgb, var(--waiting) 18%, var(--bg));
-  border-bottom: 1px solid var(--waiting);
-  color: var(--ink);
-  font-size: 13px;
+  padding: var(--cb-esp-2-5) clamp(var(--cb-esp-4), 2vw, var(--cb-esp-7));
+  background: color-mix(in srgb, var(--cb-esperando) 18%, var(--cb-ceu-fundo));
+  border-bottom: 1px solid var(--cb-esperando);
+  color: var(--cb-tinta);
+  font-size: var(--cb-letra);
 }
-.offline::before { content: '● '; color: var(--waiting); animation: blink 1s steps(2) infinite; }
+.offline::before { content: '● '; color: var(--cb-esperando); animation: blink 1s steps(2) infinite; }
 
 
 .token-form {
   max-width: 420px;
   margin: 18vh auto 0;
   text-align: center;
-  color: var(--ink-dim);
-  font: 500 20px/1.4 var(--font-display);
+  color: var(--cb-tinta-apagada);
+  font: 500 var(--cb-letra-titulo-p)/1.4 var(--cb-fonte-titulo);
 }
-.token-form h2 { margin: 0 0 8px; color: var(--ink); }
-.token-form p { font: 400 13px/1.6 var(--font-mono); }
+.token-form h2 { margin: 0 0 var(--cb-esp-2); color: var(--cb-tinta); }
+.token-form p { font: 400 var(--cb-letra)/1.6 var(--cb-fonte-texto); }
 .token-form input, .token-form button {
   width: 100%;
-  margin-top: 10px;
-  padding: 14px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--tile);
-  color: var(--ink);
-  font: 600 16px var(--font-mono);
+  margin-top: var(--cb-esp-2-5);
+  padding: var(--cb-esp-3-5);
+  border-radius: var(--cb-raio-pm);
+  border: 1px solid var(--cb-linha-forte);
+  background: var(--cb-ceu);
+  color: var(--cb-tinta);
+  font: 600 var(--cb-letra-g) var(--cb-fonte-texto);
 }
-.token-form button { background: var(--working); color: #1a1205; border: 0; }
+.token-form button { background: var(--cb-rodando); color: var(--cb-tinta-sobre-claro); border: 0; }
 
 /* ---------- detalhe ---------- */
 /* A caixa do detalhe; a moldura (vidro, cantos, lugar) é do detail.css e a folha de baixo, do folhas.css. */
@@ -149,29 +128,51 @@ main { padding: clamp(14px, 2vw, 24px); }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.detail[open] { animation: sheet-in 240ms var(--cb-ease-saida); }
+.detail[open] { animation: sheet-in var(--cb-normal) var(--cb-ease-saida); }
 .detail article { display: flex; flex-direction: column; min-height: 100%; }
 .detail-title { flex: 1; min-width: 0; }
-/* O ✕ das Arquivadas (Nova demanda e Ajustes têm o deles em ajustes.css). */
-.close {
-  width: 48px; height: 48px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--tile-hi);
-  color: var(--ink);
-  font-size: 18px;
+/* O ✕ de fechar, o mesmo em toda janela, folha, gaveta e ficha: 40 px no painel largo, 44 px no toque. */
+:is(.close, .detalhe-fechar, .carga-fechar, .ff-fechar, .mesa-fechar) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--cb-detalhe-botao-borda);
+  border-radius: var(--cb-raio-item);
+  background: var(--cb-detalhe-botao-fundo);
+  color: var(--cb-tinta-suave);
+  text-decoration: none;
   cursor: pointer;
+  transition: color var(--cb-rapido) ease, border-color var(--cb-rapido) ease, background-color var(--cb-rapido) ease;
 }
-.prompt, .answer { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.prompt { color: var(--ink-dim); }
-.answer { padding-right: 6px; }
-.tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.tools li { padding: 5px 9px; border-radius: 7px; background: var(--tile-hi); font-size: 12px; color: var(--ink-dim); }
+@media (hover: hover) { :is(.close, .detalhe-fechar, .carga-fechar, .ff-fechar, .mesa-fechar):hover { color: var(--cb-tinta-forte); border-color: var(--cb-borda-hover); } }
+:is(.close, .detalhe-fechar, .carga-fechar, .ff-fechar, .mesa-fechar):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (max-width: 720px) { :is(.close, .detalhe-fechar, .carga-fechar, .ff-fechar, .mesa-fechar) { width: 44px; height: 44px; border-radius: var(--cb-raio-m); } }
+/* Botões: os estados são os mesmos em toda Tela; a altura e o canto seguem o quadro de cada uma. */
+:is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn):active:not(:disabled) { transform: scale(var(--cb-aperto)); }
+:is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+:is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn):disabled { opacity: .5; cursor: default; }
+.prompt, .answer { margin: 0; font-size: var(--cb-letra-m); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt { color: var(--cb-tinta-apagada); }
+.answer { padding-right: var(--cb-esp-1-5); }
+.tools { display: flex; flex-wrap: wrap; gap: var(--cb-esp-1-5); margin: 0; padding: 0; list-style: none; }
+.tools li { padding: var(--cb-esp-1) var(--cb-esp-2); border-radius: var(--cb-raio-tecla); background: var(--cb-ceu-alto); font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
 .muted { color: var(--cb-tinta-apagada); font-style: italic; }
 
 /* ---------- movimento ---------- */
 @keyframes blink { 0%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+/* Saída das janelas que deslizam (detalhe, Carga, folha da família): somem pelo caminho por onde entraram,
+   em vez de sumir seco no ✕. display e overlay com allow-discrete seguram a janela no topo até o fim. */
+:is(.detail, .carga, .folha-familia) {
+  transition: opacity var(--cb-rapido) ease, translate var(--cb-rapido) ease,
+    display var(--cb-rapido) allow-discrete, overlay var(--cb-rapido) allow-discrete;
+}
+:is(.detail, .carga, .folha-familia):not([open]) { opacity: 0; translate: 0 12px; }
+@media (min-width: 721px) { .detail:not([open]) { translate: 28px 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes sheet-in { from { opacity: 0; transform: translateX(28px); } }
 
@@ -179,3 +180,6 @@ main { padding: clamp(14px, 2vw, 24px); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   @media (hover: hover) { .tile:hover { transform: none; } }
 }
+/* As Animações desligadas neste aparelho (Ajustes, Este aparelho) valem o mesmo que o "reduzir movimento". */
+html[data-quieto] *, html[data-quieto] *::before, html[data-quieto] *::after { animation: none !important; transition: none !important; }
+@media (hover: hover) { html[data-quieto] .tile:hover { transform: none; } }

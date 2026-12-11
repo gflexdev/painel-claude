@@ -4,10 +4,9 @@
 // Fechar volta ao endereço da gaveta (ou da raia), e o endereço fecha a ficha (mesa-view.js chama fechar()).
 import { el } from './format.js';
 import { erroDaFicha, fichaDaChange, voltaDaFicha } from './mesa-ficha.js';
-import { icone } from './mesa-view.js';
+import { FECHAR, icone } from './icone.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const FECHAR = 'M6 6l12 12M18 6 6 18';
 
 function link(texto, classe, href, fora = false) {
   const no = el('a', classe, texto);
@@ -73,7 +72,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     const no = el('div', 'ficha-topo');
     const fechar = link('', 'mesa-fechar', volta.href);
     fechar.setAttribute('aria-label', 'Fechar');
-    fechar.append(icone(FECHAR, 16, 2.2));
+    fechar.append(icone(FECHAR, 16));
     no.append(link(volta.texto, 'ficha-volta', volta.href), el('span', 'mesa-espaco'));
     if (github) no.append(link('GitHub ↗', 'ficha-bt', github, true));
     no.append(fechar);

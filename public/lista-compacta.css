@@ -20,7 +20,7 @@
 .compacta-linha {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--cb-esp-3-5);
   width: 100%;
   min-height: 62px;
   margin-left: calc(var(--nivel, 0) * var(--cb-esp-5));

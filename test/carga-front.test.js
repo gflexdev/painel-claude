@@ -20,9 +20,9 @@ test('números em pt-BR: bytes, vezes e há quanto tempo', () => {
   assert.equal(bytes(null), '?');
   assert.equal(vezes(3.78), '3,8×');
   assert.equal(vezes(0.35), '0,4×');
-  assert.equal(ha(10_000, 14_000), 'há 4 s');
+  assert.equal(ha(10_000, 14_000), 'há 4 s');
   assert.equal(ha(0, 1), 'nunca');
-  assert.equal(ha(1_000, 181_000), 'há 3 min');
+  assert.equal(ha(1_000, 181_000), 'há 3 min');
 });
 
 test('medidor: texto do que puxou a pior Máquina e altura de cada barra', () => {
@@ -137,7 +137,7 @@ test('selo: o nível e a medida que puxou', () => {
 });
 
 test('sem leitura: o motivo e há quanto tempo', () => {
-  assert.equal(textoSemLeitura(openclaw, 120_000), 'Sem leitura: o SSH não respondeu há 2 min.');
+  assert.equal(textoSemLeitura(openclaw, 120_000), 'Sem leitura: o SSH não respondeu há 2 min.');
   assert.equal(textoSemLeitura({ ...openclaw, lidoEm: null, erro: 'lendo pela primeira vez' }, 5), 'Sem leitura: lendo pela primeira vez.');
 });
 
@@ -155,14 +155,14 @@ test('linha fechada: subtítulo e os três números (web)', () => {
   assert.equal(linhaFechada(vpsDev, 0).sub, 'Ubuntu 24.04, AMD EPYC 7763, 4 núcleos', 'fechada, sem os containers: cabe na coluna');
   assert.deepEqual(linhaFechada(vpsDev, 0).numeros.map((n) => [n.texto, n.nivel]), [['proc. 0,9×', 'normal'], ['mem. 9% livre', 'alta'], ['disco 48 GB', 'normal']]);
   const semLer = linhaFechada(openclaw, 120_000);
-  assert.equal(semLer.sub, 'Sem leitura: o SSH não respondeu há 2 min.');
+  assert.equal(semLer.sub, 'Sem leitura: o SSH não respondeu há 2 min.');
   assert.deepEqual(semLer.numeros, []);
 });
 
 test('resumo curto das fechadas no celular', () => {
   assert.equal(resumoCurto(macM3, 0), 'Normal: proc. 0,6×, disco 212 GB');
   assert.equal(resumoCurto(vpsDev, 0), 'Alta: proc. 0,9×, mem. 9% livre, disco 48 GB');
-  assert.equal(resumoCurto(openclaw, 120_000), 'Sem leitura há 2 min');
+  assert.equal(resumoCurto(openclaw, 120_000), 'Sem leitura há 2 min');
   assert.equal(resumoCurto({ ...openclaw, lidoEm: null, erro: 'lendo pela primeira vez' }, 5), 'Sem leitura: lendo pela primeira vez.');
 });
 
@@ -197,7 +197,7 @@ test('encerrar e reiniciar: textos do quadro Textos', () => {
   assert.equal(confirmarEncerrar({ nome: 'Slack', n: 1, cpu: 4 }).texto, 'Usa 4% de um núcleo agora. Ele recebe o pedido para fechar; nada é forçado.');
   assert.deepEqual(confirmarReiniciar({ name: 'jaguar-api' }, vpsDev), {
     titulo: 'Reiniciar o jaguar-api na vps-dev?',
-    texto: 'O Docker pede para ele parar, força depois de 10 s e sobe de novo.',
+    texto: 'O Docker pede para ele parar, força depois de 10 s e sobe de novo.',
     manter: 'Manter',
     botao: 'Reiniciar',
   });

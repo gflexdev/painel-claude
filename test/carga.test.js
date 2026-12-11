@@ -276,7 +276,7 @@ test('Carga: sistema e chip lidos uma vez por conexão, não a cada leitura', as
   now += 30_000;
   await carga.lerAgora('vps-dev');
   await carga.esperarSistema('vps-dev');
-  assert.deepEqual(pedidos, ['base', 'sistema', 'base', 'base'], 'a cada 30 s só a leitura de sempre');
+  assert.deepEqual(pedidos, ['base', 'sistema', 'base', 'base'], 'a cada 30 s só a leitura de sempre');
 
   baseFalha = true;
   now += 30_000;

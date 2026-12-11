@@ -102,21 +102,21 @@ test('estado da raia: a ordem dos casos e o texto de cada um', () => {
   const caso = (o, logins = {}) => estadoDaRaia(raia(o), logins, MAQUINAS, AGORA);
   assert.equal(caso({}), null, 'raia comum: o mapa');
   assert.deepEqual(caso({ leitura: null, medindo: { desde: AGORA - 24_000 } }), {
-    tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila pela primeira vez, 24 s.', botao: null,
+    tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila pela primeira vez, 24 s.', botao: null,
   });
   assert.deepEqual(caso({ medindo: { desde: AGORA - 24_000 } }), {
-    tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila, 24 s. Os números são da leitura de há 8 min.', botao: null,
+    tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila, 24 s. Os números são da leitura de há 8 min.', botao: null,
   });
   assert.deepEqual(caso({ erro: { tipo: 'formato', texto: 'x', versao: '0.50.0', em: AGORA } }), {
     tipo: 'formato', caso: 'FORMATO NOVO DO PLUGIN', botao: { t: '↻ medir de novo', acao: 'medir' },
-    texto: 'O jp 0.50.0 mudou a Fila e a Mesa não entendeu a resposta. Ficam os números da última leitura boa (0.49.2, há 8 min).',
+    texto: 'O jp 0.50.0 mudou a Fila e a Mesa não entendeu a resposta. Ficam os números da última leitura boa (0.49.2, há 8 min).',
   });
   assert.deepEqual(caso({ erro: { tipo: 'fora', texto: 'x', em: AGORA } }), {
     tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', botao: { t: '↻ tentar de novo', acao: 'medir' },
-    texto: 'Dados de há 8 min: o Dev-flow não respondeu.',
+    texto: 'Dados de há 8 min: o Dev-flow não respondeu.',
   });
-  assert.equal(caso({ erro: { tipo: 'login', texto: 'x', em: AGORA } }).texto, 'O Dev-flow pediu login no Mac. Ficam os números de há 8 min.');
-  assert.equal(caso({ erro: { tipo: 'recusa', texto: 'sem acesso', em: AGORA } }).texto, 'A medição falhou: sem acesso. Ficam os números de há 8 min.');
+  assert.equal(caso({ erro: { tipo: 'login', texto: 'x', em: AGORA } }).texto, 'O Dev-flow pediu login no Mac. Ficam os números de há 8 min.');
+  assert.equal(caso({ erro: { tipo: 'recusa', texto: 'sem acesso', em: AGORA } }).texto, 'A medição falhou: sem acesso. Ficam os números de há 8 min.');
   const soLer = raia();
   soLer.leitura.souRevisor = false;
   assert.deepEqual(estadoDaRaia(soLer, {}, MAQUINAS, AGORA), { tipo: 'so-ler', caso: 'SÓ PARA LER', texto: 'Você não é Maintainer aqui: dá para ver a Fila.', botao: null });
@@ -170,7 +170,7 @@ test('gaveta de Revisar: as em review em cima, mais antigas primeiro, a sessão 
   assert.equal(g.frase, 'self-review feito, esperando você · mais antigas primeiro');
   assert.deepEqual(g.linhas.map((l) => [l.pr, l.sub, l.status, l.statusTipo, l.emReview]), [
     [1164, 'review em #1163 · @igor · 1ª rodada', 'rascunho pronto: aprovado · 1 achado · Mac', 'wait', true],
-    [1176, 'review em #1175 · @igor · rodada 2', 'em review por @batista · vps-dev · há 12 min', 'fora', true],
+    [1176, 'review em #1175 · @igor · rodada 2', 'em review por @batista · vps-dev · há 12 min', 'fora', true],
     [1016, 'review em #1015 · @igor · 1ª rodada', '', null, false],
   ]);
   assert.deepEqual(g.sobras, [{ pr: 525, texto: 'rascunho: pedindo mudanças · 1 achado · Mac', botoes: [] }], 'sem podeAgir, nenhum botão');
@@ -183,7 +183,7 @@ test('gaveta de Staging: a Train de fora em cima, o Bundle, e as em Espera à pa
   assert.equal(g.titulo, 'Staging · BETA');
   assert.equal(g.n, 1);
   assert.equal(g.emEspera, '+ 1 em Espera');
-  assert.deepEqual(g.train, { titulo: 'Train de Staging · vps-dev', sub: 'de @eu · fora da Mesa · há 1 h', botoes: [] });
+  assert.deepEqual(g.train, { titulo: 'Train de Staging · vps-dev', sub: 'de @eu · fora da Mesa · há 1 h', botoes: [] });
   assert.deepEqual(g.linhas.map((l) => [l.pr, l.sub, l.bundle]), [[1185, 'review em #1184 · @igor', 'Bundle de 2']]);
   assert.deepEqual(g.espera, [{ pr: 1170, titulo: 'PR 1170', idade: '2d', porque: 'espera jaguar-plus#3649', status: null, botoes: [] }]);
   assert.equal(gaveta(raia(), 'validacao', MAQUINAS, AGORA).linhas.length, 1);
@@ -191,7 +191,7 @@ test('gaveta de Staging: a Train de fora em cima, o Bundle, e as em Espera à pa
 });
 
 test('idadeDaLeitura: o botão do topo', () => {
-  assert.equal(idadeDaLeitura(AGORA - 8 * MIN, AGORA), 'medido há 8 min');
+  assert.equal(idadeDaLeitura(AGORA - 8 * MIN, AGORA), 'medido há 8 min');
   assert.equal(idadeDaLeitura(null, AGORA), 'ainda não medido');
 });
 
@@ -203,8 +203,8 @@ test('caixas: o endereço da gaveta e o nome para o leitor de tela; as colunas d
 });
 
 test('mapaOuEstado: medindo com leitura fica no mapa, com a frase ao lado; o resto troca o mapa pela linha', () => {
-  const medindo = { tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila, 24 s.', botao: null };
-  assert.deepEqual(mapaOuEstado(raia(), medindo), { estado: null, nota: 'Medindo a Fila, 24 s.' });
+  const medindo = { tipo: 'medindo', caso: 'MEDINDO', texto: 'Medindo a Fila, 24 s.', botao: null };
+  assert.deepEqual(mapaOuEstado(raia(), medindo), { estado: null, nota: 'Medindo a Fila, 24 s.' });
   assert.deepEqual(mapaOuEstado(raia({ leitura: null }), medindo), { estado: medindo, nota: null });
   const fora = { tipo: 'fora', caso: 'DEV-FLOW FORA DO AR', texto: 'x', botao: null };
   assert.deepEqual(mapaOuEstado(raia(), fora), { estado: fora, nota: null });
@@ -214,7 +214,7 @@ test('mapaOuEstado: medindo com leitura fica no mapa, com a frase ao lado; o res
 test('selosDaRaia: vigiado e a medição automática, na coluna do nome', () => {
   assert.deepEqual(selosDaRaia(raia()), [
     { tipo: 'vigiado', t: 'vigiado', dica: 'Repositório vigiado: Aviso quando entra Change nova' },
-    { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
+    { tipo: 'auto', t: 'auto 20 min', dica: 'Medição automática' },
   ]);
   assert.deepEqual(selosDaRaia(raia({ vigiado: false, auto: false })), []);
 });
@@ -305,7 +305,7 @@ test('raiaNoCelular: o cartão da raia empilhada, com a nota (sua vez, Train rod
 
 test('resumoNoCelular: a idade da leitura mais velha e quantos repositórios', () => {
   const outra = raia({ id: 'FRONT', leitura: { ...raia().leitura, em: AGORA - 30 * MIN } });
-  assert.equal(resumoNoCelular([raia(), outra], AGORA), 'medido há 30 min · 2 repositórios');
+  assert.equal(resumoNoCelular([raia(), outra], AGORA), 'medido há 30 min · 2 repositórios');
   assert.equal(resumoNoCelular([raia({ leitura: null })], AGORA), 'ainda não medido · 1 repositório');
 });
 
@@ -377,13 +377,13 @@ test('gaveta com podeAgir: os botões de cada linha, a cabeça, a Espera e os fi
   assert.deepEqual(g.sobras[0].botoes.map((b) => [b.script, b.alvo]), [['descartar_rascunho', 525]]);
   assert.equal(g.cabeca, null, 'uma só livre: o ▶ fica na linha');
   assert.deepEqual(g.fins, [{
-    titulo: 'Review #1015 · BETA', onde: 'BETA · Revisão · Mac · 15 min', resumo: 'Review aprovado com 1 achado.', inteiro: null, situacao: 'terminou',
+    titulo: 'Review #1015 · BETA', onde: 'BETA · Revisão · Mac · 15 min', resumo: 'Review aprovado com 1 achado.', inteiro: null, situacao: 'terminou',
   }]);
   // A sessão de uma ação terminada sai do painel com a Demanda concluída: o fim não aponta para ela e mostra a resposta inteira.
   const longo = gaveta(raia({ acoes: [acao({ id: 'f', estado: 'terminada', terminadaEm: AGORA - MIN, resumo: 'x'.repeat(300) })] }), 'revisar', MAQUINAS, AGORA, AGIR).fins[0];
   assert.deepEqual([longo.resumo.length, longo.inteiro.length, 'botoes' in longo], [240, 300, false]);
   const fora = gaveta(raia({ rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
-  assert.equal(fora.status, 'em review por @batista · vps-dev · há 12 min');
+  assert.equal(fora.status, 'em review por @batista · vps-dev · há 12 min');
   assert.deepEqual(fora.botoes.map((b) => [b.script, b.alvo]), [['descartar_registro', 'p1']]);
   const todas = gaveta(raia({ passos: [], rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR);
   assert.deepEqual(todas.cabeca, {

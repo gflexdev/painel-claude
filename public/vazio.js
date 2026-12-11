@@ -24,11 +24,11 @@ const SEGUNDO = 1000;
 const MINUTO = 60 * SEGUNDO;
 const HORA = 60 * MINUTO;
 
-/** 5000 → "5 s", 125000 → "2 min", 3 h → "3 h" (como nos Textos do canvas: "Tento de novo em 8 s"). */
+/** 5000 → "5 s", 125000 → "2 min", 3 h → "3 h" (como nos Textos do canvas: "Tento de novo em 8 s"). */
 function duracao(ms) {
-  if (ms < MINUTO) return `${Math.max(1, Math.round(ms / SEGUNDO))} s`;
-  if (ms < HORA) return `${Math.floor(ms / MINUTO)} min`;
-  return `${Math.floor(ms / HORA)} h`;
+  if (ms < MINUTO) return `${Math.max(1, Math.round(ms / SEGUNDO))} s`;
+  if (ms < HORA) return `${Math.floor(ms / MINUTO)} min`;
+  return `${Math.floor(ms / HORA)} h`;
 }
 
 const CONFERIR = 'Confira se ele está acordado e na rede.';
@@ -38,7 +38,7 @@ function textoSemConexao({ agora, jaConectou, semConexaoDesde, proximaTentativaE
     ? `O painel não fala com o Mac há ${duracao(agora - semConexaoDesde)}.`
     : 'O painel ainda não falou com o Mac.';
   const espera = proximaTentativaEm === null ? 0 : proximaTentativaEm - agora;
-  const tentativa = espera > 0 ? `Tento de novo em ${Math.ceil(espera / SEGUNDO)} s.` : 'Tentando de novo agora.';
+  const tentativa = espera > 0 ? `Tento de novo em ${Math.ceil(espera / SEGUNDO)} s.` : 'Tentando de novo agora.';
   return { titulo: 'Mac sem resposta', texto: `${desde} ${CONFERIR} ${tentativa}`, acao: null };
 }
 

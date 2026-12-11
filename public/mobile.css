@@ -5,22 +5,22 @@
 
 /* ---------- celular ---------- */
 @media (max-width: 520px) {
-  main { padding: 10px; }
+  main { padding: var(--cb-esp-2-5); }
 
   /* Quadros: cabeçalho numa linha só (nome à esquerda, contadores à direita). */
   .group { grid-column: 1 / -1; }
   /* Sem espaço para os dois, o nome fica inteiro e os contadores descem para a linha de baixo. */
-  .group-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 10px 10px 12px; }
+  .group-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-1) var(--cb-esp-2-5); padding: var(--cb-esp-2-5) var(--cb-esp-2-5) var(--cb-esp-2-5) var(--cb-esp-3); }
   .group-head > .group-line:first-child { flex: 1 0 auto; max-width: 100%; }
   .group-meta { flex: 0 1 auto; height: auto; margin-left: auto; padding-left: 0; }
-  .group-name { font-size: 15px; }
+  .group-name { font-size: var(--cb-letra-nome); }
   .group-total, .group-scheduled, .group-bars { display: none; }
-  .group-counts { gap: 8px; }
-  .group-pin { width: 28px; height: 28px; margin-right: 10px; font-size: 12px; }
+  .group-counts { gap: var(--cb-esp-2); }
+  .group-pin { width: 28px; height: 28px; margin-right: var(--cb-esp-2-5); font-size: var(--cb-letra-p); }
 
   /* Sessões viram lista: uma linha por sessão, personagem à esquerda, situação e tempo à direita. */
-  .grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .group .group-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0 8px 8px; }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: var(--cb-esp-2); }
+  .group .group-grid { grid-template-columns: minmax(0, 1fr); gap: var(--cb-esp-1-5); padding: 0 var(--cb-esp-2) var(--cb-esp-2); }
   .grid > .tile, .group-grid > .tile,
   .grid > .tile[data-family], .group-grid > .tile[data-family] { height: auto; }
   .tile {
@@ -28,15 +28,15 @@
     grid-template-rows: none;
     align-items: center;
     align-content: center;
-    column-gap: 10px;
+    column-gap: var(--cb-esp-2-5);
     row-gap: 0;
     min-height: 58px;
-    padding: 9px 12px 9px 14px;
-    border-radius: 12px;
+    padding: var(--cb-esp-2) var(--cb-esp-3) var(--cb-esp-2) var(--cb-esp-3-5);
+    border-radius: var(--cb-raio-item);
   }
   .tile .bot { grid-column: 1; grid-row: 1 / span 4; width: 30px; margin: 0; padding: 0; align-self: center; }
   .tile .bot .astro { --astro: 30px; }
-  .tile .name { grid-column: 2; font-size: 14px; -webkit-line-clamp: 1; }
+  .tile .name { grid-column: 2; font-size: var(--cb-letra-m); -webkit-line-clamp: 1; }
   .tile .project { grid-column: 2; margin-top: 2px; }
   .group-grid .tile .project { display: none; }
   .tile .detail-line { grid-column: 2; margin-top: 2px; }
@@ -49,25 +49,25 @@
     gap: 3px;
     max-width: 36vw;
     margin: 0;
-    font-size: 11px;
+    font-size: var(--cb-letra-mini);
   }
   .tile .status-word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.04em; }
   .tile:not([data-member]) .lineage, .tile .agent-chips { display: none; }
-  .tile .tile-strip { grid-column: 2; margin-top: 5px; padding: 0; background: none; }
+  .tile .tile-strip { grid-column: 2; margin-top: var(--cb-esp-1); padding: 0; background: none; }
   .strip-bar { width: 12px; height: 6px; }
   .strip-label { display: none; }
   /* família fechada: uma carta só atrás, embaixo, e o selo de quem espera no canto do personagem */
-  .tile[data-family] { margin: 0 0 5px; box-shadow: 0 5px 0 -1px #16181e, 0 5px 0 0 var(--line); }
-  .tile-badge { top: 4px; right: auto; left: 30px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
+  .tile[data-family] { margin: 0 0 var(--cb-esp-1); box-shadow: 0 5px 0 -1px var(--cb-ceu-fundo), 0 5px 0 0 var(--cb-linha-forte); }
+  .tile-badge { top: 4px; right: auto; left: 30px; min-width: 18px; height: 18px; padding: 0 var(--cb-esp-1); font-size: var(--cb-letra-mini); line-height: 18px; }
 
   /* família aberta: a principal em cima e as filhas recuadas */
-  .family-open { padding: 10px; }
-  .family-head { margin-bottom: 10px; }
-  .family-body { display: flex; flex-direction: column; gap: 6px; }
+  .family-open { padding: var(--cb-esp-2-5); }
+  .family-head { margin-bottom: var(--cb-esp-2-5); }
+  .family-body { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
   .family-link { display: none; }
-  .family-kids { display: flex; flex-direction: column; gap: 6px; margin-left: 12px; padding-left: 10px; border-left: 2px solid #343a4a; }
+  .family-kids { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); margin-left: var(--cb-esp-3); padding-left: var(--cb-esp-2-5); border-left: 2px solid var(--cb-linha-forte); }
   .family-open .tile { min-height: 0; }
   .family-open .detail-line { display: none; }
-  .family-open .lineage { grid-column: 2; margin-bottom: 3px; font-size: 9px; }
-  .family-open .agent-chips { display: flex; grid-column: 2; margin-top: 4px; }
+  .family-open .lineage { grid-column: 2; margin-bottom: 3px; font-size: var(--cb-letra-mini); }
+  .family-open .agent-chips { display: flex; grid-column: 2; margin-top: var(--cb-esp-1); }
 }

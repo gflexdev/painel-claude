@@ -6,15 +6,16 @@
  * - id: o que fica guardado no aparelho e no `body[data-visao]`;
  * - tela: quem desenha a visão no app.js (a tabela TELAS de lá). Visão nova: a função dela entra na tabela do
  *   app.js e o `tela` daqui aponta para ela.
- * - icone: o desenho do menu.js.
+ * - icone: o desenho do menu.js;
+ * - secao: o título do menu sob o qual ela fica (Web-Mesa): as maneiras de ver as sessões, e o Trabalho.
  */
 export const VISOES = Object.freeze([
   Object.freeze({ id: 'quadros', nome: 'Quadros', icone: 'quadros', tela: 'quadros' }),
   Object.freeze({ id: 'agora', nome: 'Agora', icone: 'agora', tela: 'agora' }),
   Object.freeze({ id: 'mapa', nome: 'Mapa', icone: 'mapa', tela: 'mapa' }),
   Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
-  Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos' }),
-  Object.freeze({ id: 'mesa', nome: 'Mesa', icone: 'mesa', tela: 'mesa' }),
+  Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos', secao: 'Trabalho' }),
+  Object.freeze({ id: 'mesa', nome: 'Mesa', icone: 'mesa', tela: 'mesa', secao: 'Trabalho' }),
 ]);
 
 export const VISAO_INICIAL = 'quadros';

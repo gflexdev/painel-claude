@@ -22,9 +22,9 @@ test('cartaoDoUso: com dado novo mostra as duas janelas e o limite por modelo, s
   }, agora);
 
   assert.equal(cartao.visivel, true);
-  assert.deepEqual(cartao.janelas.map((j) => [j.nome, j.pct]), [['Janela de 5 h', '38%'], ['Semana', '72%']]);
+  assert.deepEqual(cartao.janelas.map((j) => [j.nome, j.pct]), [['Janela de 5 h', '38%'], ['Semana', '72%']]);
   // Os nomes do trilho e do celular (quadro Cel-Lista).
-  assert.deepEqual(cartao.janelas.map((j) => [j.curto, j.noCelular]), [['5 h', '5 h'], ['Sem.', 'Semana']]);
+  assert.deepEqual(cartao.janelas.map((j) => [j.curto, j.noCelular]), [['5 h', '5 h'], ['Sem.', 'Semana']]);
   const [cinco, semana] = cartao.janelas;
   assert.equal(cinco.nota, 'Dá para usar mais. Nesse ritmo fecha em 49%. Zera às 15:38.');
   assert.equal(semana.nota, 'No ritmo. Zera domingo às 14:26.');
@@ -59,7 +59,7 @@ test('cartaoDoUso: sem o motivo, o aviso diz só desde quando; parado desde outr
   assert.equal(cartaoDoUso(base, agora).aviso, 'Limite por modelo sem dado novo.');
 });
 
-test('cartaoDoUso: nota de cada ritmo da janela de 5 h, em frases curtas e sem ponto do meio', () => {
+test('cartaoDoUso: nota de cada ritmo da janela de 5 h, em frases curtas e sem ponto do meio', () => {
   const nota = (fiveHour) => cartaoDoUso({ fiveHour }, agora).janelas[0];
   // 80% com 3 h passadas: acaba às 15:17 (≈ 3 h 45 de janela), antes do reset das 16:32.
   const apertado = nota({ usedPercentage: 80, resetsAt: as(4, 16, 32) });
@@ -81,7 +81,7 @@ test('cartaoDoUso: semana que acaba noutro dia diz o dia', () => {
   assert.match(semana.nota, /^Vai acabar antes do reset, amanhã perto das \d\d:\d\d\.$/);
 });
 
-test('cartaoDoUso: limite por modelo ainda valendo mas de mais de 45 min diz de quando é; reset passado some', () => {
+test('cartaoDoUso: limite por modelo ainda valendo mas de mais de 45 min diz de quando é; reset passado some', () => {
   const sevenDay = { usedPercentage: 72, resetsAt: as(6, 14, 26) };
   const scoped = [
     { label: 'Fable', usedPercentage: 41, resetsAt: as(6, 14, 26) },
@@ -97,12 +97,12 @@ test('cartaoDoUso: uso velho para a origem diz há quanto e de onde veio; recent
   const sevenDay = { usedPercentage: 72, resetsAt: as(6, 14, 26) };
   // A status line só roda com sessão aberta: passou de 30 min, avisa.
   assert.equal(cartaoDoUso({ sevenDay, updatedAt: agora - 40 * MIN, source: 'statusline' }, agora).atualizado,
-    'Atualizado há 40 min, pela status line de uma sessão aberta.');
+    'Atualizado há 40 min, pela status line de uma sessão aberta.');
   assert.equal(cartaoDoUso({ sevenDay, updatedAt: agora - 20 * MIN, source: 'statusline' }, agora).atualizado, null);
   // O app do Claude atualiza devagar: só depois de 3 h.
   assert.equal(cartaoDoUso({ sevenDay, updatedAt: agora - 2 * HORA, source: 'app' }, agora).atualizado, null);
   assert.equal(cartaoDoUso({ sevenDay, updatedAt: agora - 4 * HORA, source: 'app' }, agora).atualizado,
-    'Atualizado há 4 h 00, pelo app do Claude.');
+    'Atualizado há 4 h 00, pelo app do Claude.');
 });
 
 test('cartaoDoUso: sem nenhuma janela o cartão some', () => {

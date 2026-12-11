@@ -8,7 +8,7 @@ export const CHAVES = Object.freeze([
   {
     key: 'closeRemove',
     titulo: 'Fechar e apagar sessões',
-    dica: 'Só as de segundo plano. Apagar remove a worktree e pede um segundo toque.',
+    dica: 'Só as abertas com claude --bg. Apagar remove a worktree e pede um segundo toque.',
   },
   {
     key: 'machines',

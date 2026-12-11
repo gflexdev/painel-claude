@@ -11,7 +11,6 @@
   border: 1px solid var(--cb-linha-forte);
   border-radius: var(--cb-raio-g);
   background: color-mix(in srgb, var(--cb-ceu-fundo) 35%, transparent);
-  animation: arrive 320ms var(--cb-ease-saida) both;
 }
 .family-open[data-waiting] { border-color: color-mix(in srgb, var(--cb-esperando) 45%, transparent); }
 .family-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-2) var(--cb-esp-3); }
@@ -53,11 +52,11 @@
 .link-row {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 8px;
+  gap: var(--cb-esp-2);
   align-items: baseline;
   width: 100%;
   min-height: 44px;
-  padding: 10px 12px;
+  padding: var(--cb-esp-2-5) var(--cb-esp-3);
   border: 0;
   background: transparent;
   color: var(--cb-tinta);
@@ -71,4 +70,4 @@
 .link-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-row small { color: var(--cb-tinta-apagada); }
 .link-row[data-status='waiting'] small { color: var(--cb-esperando-texto); }
-.link-list .muted { padding: 10px 12px; }
+.link-list .muted { padding: var(--cb-esp-2-5) var(--cb-esp-3); }

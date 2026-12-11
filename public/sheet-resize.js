@@ -1,6 +1,7 @@
 // Largura do painel lateral do detalhe (tela larga): arrasta a borda esquerda, ou usa as setas com ela em foco;
 // dois cliques voltam ao padrão. O aparelho lembra a largura.
 import { readPref, writePref } from './prefs.js';
+import { movimentoReduzido } from './movimento.js';
 
 const KEY = 'painel-claude-largura-painel';
 /** Como no canvas "Web · Detalhe": largo o bastante para o pedido e a conversa, com a visão ainda ao lado. */
@@ -38,6 +39,8 @@ const TOPO_DA_FOLHA = Object.freeze({ pedido: 92, pergunta: 92, carga: 120, deta
 /** Pedido, pergunta e Carga abrem inteiros: é para agir neles. Detalhe e família abrem pela metade. */
 const ABRE_INTEIRA = Object.freeze(new Set(['pedido', 'pergunta', 'carga']));
 const METADE = 0.6;
+/** Tela baixa (celular deitado, 320×640): a metade não mostra o corpo da folha, então ela abre inteira. */
+const TELA_BAIXA = 700;
 /** px/ms: mais rápido que isto o dedo jogou a folha, e ela segue o puxão em vez de ir para a mais perto. */
 const PUXAO = 0.5;
 /** A metade só vale como parada se a folha inteira for bem maior que ela. */
@@ -49,7 +52,7 @@ export function alturasDaFolha({ tipo, tela }) {
   return {
     meia: Math.round(tela * METADE),
     cheia: tela - topo,
-    inicial: ABRE_INTEIRA.has(tipo) ? 'cheia' : 'meia',
+    inicial: ABRE_INTEIRA.has(tipo) || tela < TELA_BAIXA ? 'cheia' : 'meia',
   };
 }
 
@@ -117,7 +120,7 @@ const ARRASTE_MINIMO = 6;
 /** A velocidade da soltura é medida nos últimos tantos ms do arraste. */
 const JANELA_DA_VELOCIDADE = 90;
 /** O mesmo tempo do --cb-normal: a folha desliza até a parada e só então fecha. */
-const DESLIZE_MS = 260;
+const DESLIZE_MS = 300;
 /** O que se toca dentro da alça sem arrastar (o fechar do cabeçalho, por exemplo). */
 const NAO_ARRASTA = 'a, input, textarea, select, button:not(.sheet-grip)';
 
@@ -130,7 +133,6 @@ const NAO_ARRASTA = 'a, input, textarea, select, button:not(.sheet-grip)';
  */
 export function setupSheetDrag({ folha, alcas, midia = 'all', aoFechar = () => folha.close() }) {
   const comoFolha = window.matchMedia(midia);
-  const reduzido = window.matchMedia('(prefers-reduced-motion: reduce)');
   const grip = alcas.find((a) => a.classList.contains('sheet-grip'));
   let tipo = 'detalhe';
   let parada = 'meia';
@@ -163,7 +165,7 @@ export function setupSheetDrag({ folha, alcas, midia = 'all', aoFechar = () => f
   function fecharDeslizando(alturaCheia) {
     delete folha.dataset.arrastando;
     mover(alturaCheia);
-    setTimeout(() => { if (folha.open) aoFechar(); }, reduzido.matches ? 0 : DESLIZE_MS);
+    setTimeout(() => { if (folha.open) aoFechar(); }, movimentoReduzido() ? 0 : DESLIZE_MS);
   }
 
   function comecar(event) {

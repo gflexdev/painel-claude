@@ -5,7 +5,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 export const WINDOWS = Object.freeze({
-  fiveHour: Object.freeze({ key: 'fiveHour', label: '5 h', ms: 5 * HOUR, unitMs: HOUR, unit: 'h' }),
+  fiveHour: Object.freeze({ key: 'fiveHour', label: '5 h', ms: 5 * HOUR, unitMs: HOUR, unit: 'h' }),
   sevenDay: Object.freeze({ key: 'sevenDay', label: 'semana', ms: 7 * DAY, unitMs: DAY, unit: 'dia' }),
 });
 

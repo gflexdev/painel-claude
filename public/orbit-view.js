@@ -130,7 +130,10 @@ export function createOrbit({ stage, onOpenSession, pinned = () => [], api = cre
   [zoomOut, zoomIn, zoomFit].forEach((button) => { button.type = 'button'; });
   zoomOut.setAttribute('aria-label', 'Diminuir o zoom');
   zoomIn.setAttribute('aria-label', 'Aumentar o zoom');
-  tools.append(levelBox, el('span', 'orbit-tools-sep'), zoomOut, zoomIn, zoomFit);
+  // O zoom vai junto num grupo: quando a barra quebra, quebra entre os níveis e o zoom, nunca no meio do zoom.
+  const zoomBox = el('div', 'orbit-levels orbit-zoom');
+  zoomBox.append(zoomOut, zoomIn, zoomFit);
+  tools.append(levelBox, el('span', 'orbit-tools-sep'), zoomBox);
   stage.append(ceuDoMapa(), world, tools);
   const cartaoDoPedido = createPedidoDoMapa({ raiz: stage, api });
 

@@ -19,7 +19,7 @@ function fakeStreamFetch() {
   return (text) => push(text);
 }
 
-test('openStream: 70 s sem nada do Mac derruba a conexão e avisa; cada pedaço recebido renova o prazo', async (t) => {
+test('openStream: 70 s sem nada do Mac derruba a conexão e avisa; cada pedaço recebido renova o prazo', async (t) => {
   mock.timers.enable({ apis: ['setTimeout'] });
   t.after(() => mock.timers.reset());
   const push = fakeStreamFetch();

@@ -5,7 +5,7 @@
 import { aparenciaDe } from './aparencia.js';
 import { acaoDoCartao, fazendoAgora, fraseDaFamilia, metaDoCartao, vozDaFamilia } from './cartao.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
-import { el, pintarSituacao } from './format.js';
+import { el, marcaNova, pintarSituacao } from './format.js';
 import { tempoCurto } from './linha-sessao.js';
 
 /** Uma marca do canto de cima (vigiada, agendada): o texto vai no aria-label do cartão, a dica no title. */
@@ -23,7 +23,7 @@ export function createTiles({ serverNow, onClick }) {
   const tiles = new Map();
 
   function createTile(session) {
-    const button = el('button', 'tile');
+    const button = marcaNova(el('button', 'tile'));
     button.type = 'button';
     const topo = el('div', 'tile-topo');
     const bot = el('div', 'bot');

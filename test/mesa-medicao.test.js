@@ -203,7 +203,7 @@ test('o plugin: sem o jp no Mac não há Fila; PAINEL_JP_DIR troca o do Mac sem 
   assert.deepEqual(falsoJp.runner.de('plugins').map(([m]) => m), ['vps-dev']);
 });
 
-test('o tique: Fila a cada 20 min e passos a cada 5 nas raias com Medição automática; velhas ao abrir', async (t) => {
+test('o tique: Fila a cada 20 min e passos a cada 5 nas raias com Medição automática; velhas ao abrir', async (t) => {
   const { mesa, relogio, runner } = montar(t);
   mesa.tique();
   await mesa.ocioso();
@@ -220,7 +220,7 @@ test('o tique: Fila a cada 20 min e passos a cada 5 nas raias com Medição auto
   relogio.agora += 1 * MIN;
   mesa.pedirVelhas();
   await mesa.ocioso();
-  assert.equal(runner.de('fila').length, 3, 'só o HER · BETA, nunca medido; o BETA tem 1 min');
+  assert.equal(runner.de('fila').length, 3, 'só o HER · BETA, nunca medido; o BETA tem 1 min');
 });
 
 test('sob pedido: os passos e o registro local lidos agora, e um script no clone de uma máquina', async (t) => {

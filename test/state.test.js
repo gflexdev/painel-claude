@@ -223,7 +223,7 @@ test('primeiro pedido fica guardado; os seguintes não trocam o nome', () => {
   assert.equal(view.project, 'app');
 });
 
-test('sessão do motor: marca, Desligada para o turno e não é esquecida em 12 h', () => {
+test('sessão do motor: marca, Desligada para o turno e não é esquecida em 12 h', () => {
   const agora = 1_000_000;
   let sessions = applyEvent({}, { hook_event_name: 'UserPromptSubmit', session_id: 'm1', cwd: '/u/dev/loja', prompt: 'oi' }, agora);
   sessions = marcarMotor(sessions, 'm1', { desligada: false }, agora);
@@ -241,7 +241,7 @@ test('sessão do motor: marca, Desligada para o turno e não é esquecida em 12 
   assert.equal(view.desligada, true);
 });
 
-test('sessão do motor encerrada sai em 10 min como as outras; sessão comum não leva os campos novos', () => {
+test('sessão do motor encerrada sai em 10 min como as outras; sessão comum não leva os campos novos', () => {
   const agora = 1_000_000;
   let sessions = applyEvent({}, { hook_event_name: 'SessionStart', session_id: 'm1', cwd: '/u/dev/loja' }, agora);
   sessions = marcarMotor(sessions, 'm1', { desligada: false }, agora);

@@ -114,7 +114,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
         <button id="launch-button" class="topo-nova" type="button" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova demanda</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova demanda</span>
         </button>
       </header>
 
@@ -298,7 +298,7 @@
             <textarea id="chat-text" class="chat-text" rows="2" maxlength="4000" placeholder="Escreva uma mensagem."></textarea>
             <button id="chat-send" class="chat-send" type="submit" disabled>Enviar</button>
           </div>
-          <label id="chat-watch-row" class="watch-check"><input id="chat-watch" type="checkbox"> Vigiar também: Aviso quando ela terminar, der erro ou esperar você</label>
+          <label id="chat-watch-row" class="watch-check"><input id="chat-watch" class="setting-switch" type="checkbox" role="switch"> Vigiar também: Aviso quando ela terminar, der erro ou esperar você</label>
           <p id="chat-note" class="chat-note" role="status"></p>
         </form>
       </section>
@@ -316,6 +316,7 @@
           <h2 id="launch-title">Nova demanda</h2>
           <p id="launch-sub" class="picker-sub">Abre uma sessão no modo que você escolher. <b>Livre</b>, você conduz; <b>Investigação</b> e <b>Análise</b> só leem e entregam à demanda.</p>
         </div>
+        <form method="dialog"><button class="close" type="submit" aria-label="Fechar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
       </header>
       <form id="launch-form" class="launch-form">
         <label class="launch-field">Título
@@ -437,7 +438,7 @@
           <h2 id="settings-title">Ajustes</h2>
           <p id="settings-sub" class="picker-sub">Valem para todas as Telas e só mudam aqui no Mac. Desligado, o botão some das Telas.</p>
         </div>
-        <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
+        <form method="dialog"><button class="close" aria-label="Fechar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
       </header>
       <div id="settings-blocos" class="ajustes-blocos">
         <section class="ajustes-bloco" data-bloco="chaves" aria-labelledby="settings-chaves-titulo">
@@ -460,6 +461,7 @@
         <section class="ajustes-bloco" data-bloco="aparelho" aria-labelledby="settings-aparelho-titulo">
           <h3 id="settings-aparelho-titulo" class="settings-section" hidden></h3>
           <div id="settings-push" class="settings-push"></div>
+          <div id="settings-preferencias" class="settings-push" aria-label="Preferências deste aparelho" role="group"></div>
         </section>
         <div class="ajustes-bloco" data-bloco="sobre">
           <h3 class="settings-section">Sobre</h3>
@@ -483,7 +485,7 @@
           <h2 id="archived-title">Sessões arquivadas</h2>
           <p class="picker-sub">Ficam fora dos quadros e do mapa (só no painel). Voltam sozinhas se pedirem algo a você.</p>
         </div>
-        <form method="dialog"><button class="close" aria-label="Fechar">✕</button></form>
+        <form method="dialog"><button class="close" aria-label="Fechar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
       </header>
       <ul id="archived-list" class="archived-list"></ul>
     </div>

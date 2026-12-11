@@ -1,6 +1,7 @@
 // Painel: conexão com o Mac, a casca (menu de vidro, topo com os contadores, hora no rodapé do menu) e as visões.
 // Cada visão do menu (navegacao.js) abre uma tela da tabela TELAS daqui.
 import { ligarClawd } from './clawd-estrelas.js';
+import { aplicarAnimacoes, montarPreferencias } from './preferencias-aparelho.js';
 import { accessLoginNeeded, createApi, readToken, saveToken } from './api.js';
 import { createDetail } from './detail.js';
 import { renderUso } from './uso-cartao.js';
@@ -88,6 +89,7 @@ function reloadIfOutdated(serverVersion) {
 }
 
 esquecerPreferenciasAntigas();
+aplicarAnimacoes();
 ligarClawd();
 // A marca: CB animado no menu (e no topo do celular) e parado no Sobre. O SVG é uma constante do próprio painel, sem dado de fora.
 document.querySelectorAll('.brand-mark').forEach((marca) => { marca.innerHTML = cbSvg({ animado: true }); });
@@ -238,6 +240,7 @@ $('topo-busca').addEventListener('click', () => comando.abrir());
 const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */
 const pushSettings = createPushSettings({ api, root: $('settings-push') });
+montarPreferencias($('settings-preferencias'));
 const pairSettings = createPairSettings({ api, root: $('settings-pair'), dialog: $('settings') });
 /** Ajustes no Mac, Este aparelho fora dele: pelo ⚙ do menu ou pela barra de baixo do celular. */
 function abrirAjustes() {

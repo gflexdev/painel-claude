@@ -1,11 +1,11 @@
 // A família aberta nos Quadros: fechada ela é um cartão só (tiles.js); tocada, abre no lugar um bloco com a
 // principal, o fio até as filhas e o cartão de cada filha.
-import { el } from './format.js';
+import { el, marcaNova } from './format.js';
 import { fraseDaFamilia } from './cartao.js';
 
 /** Bloco da família aberta: cabeçalho (nome, frase, fechar), a principal, o fio e as filhas. */
 export function createFamilyBlock(onClose) {
-  const section = el('section', 'family-open');
+  const section = marcaNova(el('section', 'family-open'));
   const head = el('header', 'family-head');
   const title = el('h3', 'family-title');
   const resumo = el('span', 'family-alert');

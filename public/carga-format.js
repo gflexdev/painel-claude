@@ -68,13 +68,13 @@ export function medidorDe(resumo) {
   };
 }
 
-/** "há 4 s", "há 3 min". */
+/** "há 4 s", "há 3 min". */
 export function ha(at, now) {
   if (!at) return 'nunca';
   const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return `há ${s} s`;
+  if (s < 60) return `há ${s} s`;
   const min = Math.round(s / 60);
-  return min < 60 ? `há ${min} min` : `há ${Math.round(min / 60)} h`;
+  return min < 60 ? `há ${min} min` : `há ${Math.round(min / 60)} h`;
 }
 
 /** Linha de baixo da memória: livre de quanto, e a pressão do macOS ou o swap em uso ("1,4 GB de 16 GB, swap 2 GB"). */
@@ -107,7 +107,7 @@ export function selo(maquina) {
   return `${palavra}: ${MEDIDA_NOME[maquina.puxou]}`;
 }
 
-/** "Sem leitura: o SSH não respondeu há 2 min." (sem o "há" quando nunca leu). */
+/** "Sem leitura: o SSH não respondeu há 2 min." (sem o "há" quando nunca leu). */
 export function textoSemLeitura(maquina, now) {
   const quando = maquina.lidoEm ? ` ${ha(maquina.lidoEm, now)}` : '';
   return `Sem leitura: ${maquina.erro ?? 'sem resposta'}${quando}.`;
@@ -189,7 +189,7 @@ export function confirmarEncerrar(grupo) {
 export function confirmarReiniciar(container, maquina) {
   return {
     titulo: `Reiniciar o ${container.name} ${naMaquina(maquina)}?`,
-    texto: 'O Docker pede para ele parar, força depois de 10 s e sobe de novo.',
+    texto: 'O Docker pede para ele parar, força depois de 10 s e sobe de novo.',
     manter: 'Manter',
     botao: 'Reiniciar',
   };

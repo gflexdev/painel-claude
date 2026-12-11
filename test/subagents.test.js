@@ -81,7 +81,7 @@ test('o subagente leva o início e o fim: o que roda tem fim null, o terminado t
   assert.deepEqual({ startedAt: visto.startedAt, endedAt: visto.endedAt }, { startedAt: T0 + 20, endedAt: T0 + 140_000 });
 });
 
-test('Stop da sessão fecha os subagentes que ficaram abertos e sem sinal há mais de 15 min', () => {
+test('Stop da sessão fecha os subagentes que ficaram abertos e sem sinal há mais de 15 min', () => {
   const sessions = run([...START, [{ hook_event_name: 'Stop' }, 16 * 60_000]]);
   assert.equal(activeSubagents(sessions[S]).length, 0);
   assert.equal(sessions[S].status, 'idle');

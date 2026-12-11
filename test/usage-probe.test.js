@@ -21,7 +21,7 @@ test('parseUsageReport: semana, limite por modelo e reset em ms', () => {
   assert.deepEqual(report.scoped, [{ label: 'Fable', usedPercentage: 75, resetsAt: Date.parse('2026-11-20T11:59:59Z') }]);
 });
 
-test('parseUsageReport: janela de sessão (5 h) quando o plano tem', () => {
+test('parseUsageReport: janela de sessão (5 h) quando o plano tem', () => {
   const report = parseUsageReport(stream([{ kind: 'session', group: 'session', percent: 12.5, resets_at: '2026-11-18T18:00:00Z' }, WEEKLY]));
   assert.equal(report.fiveHour.usedPercentage, 12.5);
 });
@@ -70,7 +70,7 @@ test('createUsageProbe: com sessão rodando consulta mais vezes; sem claude não
   if (!missing.available) assert.equal(await missing.probe(), false);
 });
 
-test('createUsageProbe: depois de falhar, uma sessão começando ainda consulta (no máximo a cada 5 min)', async () => {
+test('createUsageProbe: depois de falhar, uma sessão começando ainda consulta (no máximo a cada 5 min)', async () => {
   const workDir = join(mkdtempSync(join(tmpdir(), 'painel-sonda-')), 'sonda');
   let clock = 1_000_000;
   let runs = 0;

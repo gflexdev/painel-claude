@@ -1041,7 +1041,7 @@ test('fonteDeComandos: a viva responde do próprio processo; a Desligada dá a m
   assert.equal(await motor.fonteDeComandos('nao-existe'), null);
 });
 
-test('fonteDeComandos: a viva que não responde em 5 s lança', async () => {
+test('fonteDeComandos: a viva que não responde em 5 s lança', async () => {
   const { motor, abertas } = montar({ limiteComandos: 20 });
   const id = await abrir(motor);
   abertas[0].comandos = () => new Promise(() => {});

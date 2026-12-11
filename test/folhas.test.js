@@ -12,7 +12,8 @@ test('a folha do pedido e a da pergunta abrem quase inteiras; o detalhe e a fam�
   assert.deepEqual(alturasDaFolha({ tipo: 'carga', tela: 844 }), { meia: 506, cheia: 724, inicial: 'cheia' });
   // A lista fica à vista em cima: o detalhe e a família começam em 60% da tela.
   assert.deepEqual(alturasDaFolha({ tipo: 'detalhe', tela: 844 }), { meia: 506, cheia: 788, inicial: 'meia' });
-  assert.deepEqual(alturasDaFolha({ tipo: 'familia', tela: 844 }), { meia: 506, cheia: 788, inicial: 'meia' });
+  assert.deepEqual(alturasDaFolha({ tipo: 'familia', tela: 844 }), { meia: 506, cheia: 788, inicial: 'meia' });  // Tela baixa (320×640): pela metade o corpo da folha não aparece, então ela abre inteira.
+  assert.equal(alturasDaFolha({ tipo: 'detalhe', tela: 640 }).inicial, 'cheia');
 });
 
 test('folha de tipo desconhecido abre como o detalhe', () => {

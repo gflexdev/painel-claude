@@ -5,10 +5,10 @@ import { elapsed, maiuscula, placeOf, sessionFromHash } from '../public/format.j
 test('elapsed: agora, segundos, minutos, horas e dias', () => {
   const now = 10_000_000;
   assert.equal(elapsed(now - 3_000, now), 'agora');
-  assert.equal(elapsed(now - 42_000, now), '42 s', 'segundos com espaço, como "2 min"');
-  assert.equal(elapsed(now - 14 * 60_000, now), '14 min');
-  assert.equal(elapsed(now - 125 * 60_000, now), '2 h 05');
-  assert.equal(elapsed(now - 3 * 24 * 3600_000, now), '3 d');
+  assert.equal(elapsed(now - 42_000, now), '42 s', 'segundos com espaço, como "2 min"');
+  assert.equal(elapsed(now - 14 * 60_000, now), '14 min');
+  assert.equal(elapsed(now - 125 * 60_000, now), '2 h 05');
+  assert.equal(elapsed(now - 3 * 24 * 3600_000, now), '3 d');
 });
 
 test('maiuscula: só a primeira letra sobe; texto vazio fica vazio', () => {

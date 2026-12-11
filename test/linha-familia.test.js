@@ -257,11 +257,11 @@ test('árvore: o pedido fica em quem pede (Sessão ou Subagente), com a ação n
 test('tempo do cartão: segundos e minutos com espaço, horas com os minutos, dias; vazio sem começo', () => {
   const agora = 10_000_000_000;
   assert.equal(tempoDaEtapa(agora - 3_000, agora), 'agora');
-  assert.equal(tempoDaEtapa(agora - 40_000, agora), '40 s');
-  assert.equal(tempoDaEtapa(agora - 12 * 60_000, agora), '12 min');
-  assert.equal(tempoDaEtapa(agora - 65 * 60_000, agora), '1 h 05');
-  assert.equal(tempoDaEtapa(agora - 120 * 60_000, agora), '2 h');
-  assert.equal(tempoDaEtapa(agora - 72 * 3_600_000, agora), '3 d');
+  assert.equal(tempoDaEtapa(agora - 40_000, agora), '40 s');
+  assert.equal(tempoDaEtapa(agora - 12 * 60_000, agora), '12 min');
+  assert.equal(tempoDaEtapa(agora - 65 * 60_000, agora), '1 h 05');
+  assert.equal(tempoDaEtapa(agora - 120 * 60_000, agora), '2 h');
+  assert.equal(tempoDaEtapa(agora - 72 * 3_600_000, agora), '3 d');
   assert.equal(tempoDaEtapa(null, agora), '');
 });
 
@@ -272,13 +272,13 @@ test('tempo do Subagente: desde o início enquanto roda, a duração quando term
     s('f', { parentId: 'pai', subagents: [agente('Explore', { status: 'done', startedAt: agora - 600_000, endedAt: agora - 480_000 })] }),
   ]));
   const tempo = (id) => tempoDoCartao(etapas.find((e) => e.id === id), agora);
-  assert.equal(tempo('pai/test-runner'), '40 s');
-  assert.equal(tempo('f/Explore'), '2 min');
+  assert.equal(tempo('pai/test-runner'), '40 s');
+  assert.equal(tempo('f/Explore'), '2 min');
   // Duração curta não é "agora": ele já parou.
   const rapido = etapasDaFamilia(membros([
     s('pai'), s('f', { parentId: 'pai', subagents: [agente('Plan', { status: 'done', startedAt: agora - 9000, endedAt: agora - 4000 })] }),
   ])).etapas.find((e) => e.tipo === 'subagente');
-  assert.equal(tempoDoCartao(rapido, agora), '5 s');
+  assert.equal(tempoDoCartao(rapido, agora), '5 s');
   // Snapshot antigo, sem início: sem tempo.
   const semInicio = etapasDaFamilia(membros([s('pai'), s('f', { parentId: 'pai', subagents: [agente('Plan')] })]))
     .etapas.find((e) => e.tipo === 'subagente');

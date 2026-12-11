@@ -16,6 +16,18 @@ export const ACTIVITY_WORD = Object.freeze({
  * O que a Sessão faz, numa palavra: "em segundo plano" quando o turno acabou e só comandos em segundo plano (um
  * servidor de dev) a mantêm rodando (quadro Textos); senão, a da atividade. undefined quando não há.
  */
+/** Marca um nó recém-criado para a animação de entrada; a marca sai quando ela acaba (mover o nó não a repete). */
+export function marcaNova(no) {
+  no.setAttribute('data-nova', '');
+  const acabou = (event) => {
+    if (event.target !== no) return; // a animação de um filho (o Clawd) sobe até aqui e não conta
+    no.removeAttribute('data-nova');
+    no.removeEventListener('animationend', acabou);
+  };
+  no.addEventListener('animationend', acabou);
+  return no;
+}
+
 export const palavraDaAtividade = (sessao) => (sessao?.segundoPlano ? 'em segundo plano' : ACTIVITY_WORD[sessao?.activity]);
 
 /** "esperando você" → "Esperando você": só a primeira letra sobe. */
@@ -24,12 +36,12 @@ export const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(
 export function elapsed(since, now) {
   const seconds = Math.max(0, Math.round((now - since) / 1000));
   if (seconds < 10) return 'agora';
-  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 60) return `${seconds} s`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours} h ${String(minutes % 60).padStart(2, '0')}`;
-  return `${Math.floor(hours / 24)} d`;
+  if (hours < 48) return `${hours} h ${String(minutes % 60).padStart(2, '0')}`;
+  return `${Math.floor(hours / 24)} d`;
 }
 
 /**

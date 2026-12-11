@@ -49,7 +49,7 @@
   .menu .uso {
     gap: var(--cb-esp-2);
     margin: 0;
-    padding: var(--cb-esp-3) 14px;
+    padding: var(--cb-esp-3) var(--cb-esp-3-5);
     border: var(--cb-fosco-borda);
     border-radius: var(--cb-celular-raio);
     background: var(--cb-fosco-fundo);
@@ -64,7 +64,7 @@
   /* ---------- cabeçalho: marca, nome da visão, botões; contadores embaixo ---------- */
   .topbar {
     position: static;
-    gap: var(--cb-esp-4) 10px;
+    gap: var(--cb-esp-4) var(--cb-esp-2-5);
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -74,7 +74,7 @@
     -webkit-backdrop-filter: none;
   }
   /* A marca sobe um pouco da linha do nome, como no quadro (margem de 14 px embaixo). */
-  .topbar .topo-marca { display: block; width: 30px; height: 27px; margin-bottom: 14px; }
+  .topbar .topo-marca { display: block; width: 30px; height: 27px; margin-bottom: var(--cb-esp-3-5); }
   .topo-titulo { flex: 1 0 auto; margin: 0; font-size: var(--cb-letra-titulo); font-weight: 600; }
   .topo-espaco { display: none; }
   /* Nova demanda mora na barra. */
@@ -113,7 +113,7 @@
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    padding: 10px var(--cb-esp-2);
+    padding: var(--cb-esp-2-5) var(--cb-esp-2);
     border-radius: var(--cb-celular-raio);
     font-size: var(--cb-letra-p);
     line-height: 1.2;
@@ -138,9 +138,9 @@
     max-width: 30rem;
     margin-inline: auto;
     height: 68px;
-    border: 1px solid rgba(233, 230, 255, 0.2);
+    border: 1px solid rgb(var(--cb-vidro-rgb) / 0.2);
     border-radius: var(--cb-raio-xg);
-    background: linear-gradient(170deg, rgba(233, 230, 255, 0.16), rgba(233, 230, 255, 0.05)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
+    background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / 0.16), rgb(var(--cb-vidro-rgb) / 0.05)), color-mix(in srgb, var(--cb-ceu) 55%, transparent);
     box-shadow: var(--cb-vidro-brilho), 0 20px 40px rgba(0, 0, 0, 0.5);
     backdrop-filter: var(--cb-vidro-desfoque);
     -webkit-backdrop-filter: var(--cb-vidro-desfoque);
@@ -152,7 +152,7 @@
     justify-content: space-around;
     height: 100%;
     margin: 0;
-    padding: 0 6px;
+    padding: 0 2px;
     list-style: none;
   }
   /* Seis itens dividem a barra por igual; o nome curto (navegacao.js#ITENS_DA_BARRA) cabe em 10 px a 375 px. */
@@ -168,7 +168,7 @@
     width: 100%;
     min-width: 44px;
     min-height: 60px;
-    padding: 0 var(--cb-esp-1);
+    padding: 0;
     border: 0;
     border-radius: var(--cb-raio-m);
     background: transparent;
@@ -187,11 +187,12 @@
     border-radius: var(--cb-raio-m);
     transition: background-color var(--cb-rapido) ease, transform var(--cb-rapido) var(--cb-ease-saida);
   }
-  .barra-nome { overflow-wrap: anywhere; font-size: var(--cb-letra-mini); }
+  /* A 320 px o nome encolhe um pouco em vez de partir no meio da palavra ("Família/s"). */
+  .barra-nome { font-size: clamp(0.5625rem, 2.9vw, var(--cb-letra-mini)); white-space: nowrap; }
   .barra-item[aria-current='page'] { color: var(--cb-tinta-forte); font-weight: 600; }
   .barra-item[aria-current='page'] .barra-pilula { background: color-mix(in srgb, var(--cb-tinta) 90%, transparent); color: var(--cb-ceu); }
   @media (hover: hover) { .barra-item:hover { color: var(--cb-tinta-forte); } }
-  .barra-item:active .barra-pilula { transform: scale(0.92); }
+  .barra-item:active .barra-pilula { transform: scale(var(--cb-aperto)); }
   .barra-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 }

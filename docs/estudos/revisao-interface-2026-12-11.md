@@ -151,3 +151,27 @@ A tabela tem 21 achados porque os gatilhos de HIGH ficam fora do limite de 15 do
 ## Veredito
 
 **Block:** há 14 achados HIGH (12 gatilhos e mais 2). Os 7 domínios foram inspecionados; nenhum ficou como Not reviewed.
+
+## Correções (11/12/2026)
+
+**HIGH (#1 a #14):** todos corrigidos no commit `0fea78a` (PR #103).
+
+**MEDIUM (#15 a #27) e Abaixo do corte:** corrigidos no commit seguinte, com quatro exceções.
+
+- **Escala:** novos passos no `tokens.css`: espaço, raio, letra em rem, `--cb-lento`, `--cb-aperto` e canais `-rgb`. Os valores raros foram para o passo mais perto. Sobraram cerca de 58 cores soltas, quase todas sombras pretas ou brancas. O `test/tokens.test.js` confere os canais, as cores das Situações e se todo `var(--cb-*)` usado existe.
+- **Componentes:** um ✕ só (40 px, 44 no celular, SVG), estados de botão compartilhados, um `@keyframes cb-halo` e um `icone.js` (traço 2 a partir de 18 px; o ⌘K usa os ícones do menu).
+- **Mesa:** a cabeça da Mesa faz de topo e a barra das sessões some (decisão no plano). A busca é um `group`, os achados rolam sozinhos, o foco volta a quem abriu a gaveta ou a ficha, e o confirmar diz "Manter" ou "Cancelar".
+- **Menu:** a seção Trabalho (Projetos e Mesa); no trilho, uma linha entre os grupos. O trilho segue manual (decisão no plano).
+- **Textos:** Desligada e Sem sinal separados (anel parado e apagado), "aberta com claude --bg", "Apagar projeto"/"Manter o projeto", "Subir N Changes", vírgula no lugar de "·" nas telas da sessão, espaço sem quebra entre número e unidade.
+- **Layout:** Nova demanda com ✕ e botões presos no pé; barra do celular sem partir "Famílias" a 320 px; zoom do Mapa num grupo só; folha inteira em tela baixa (< 700 px); cabeçalho de grupo de volta a 24 px; anel de foco no campo de Apelidos; Famílias vazio com o loop parado.
+- **Acessibilidade:** em Este aparelho, chaves para os atalhos de uma tecla (G, N, /) e para as Animações. Desligadas, valem o mesmo que o "reduzir movimento".
+- **Movimento:** só o cartão novo anima a entrada; detalhe, Carga e folha da família saem deslizando; a barra de uso e a alça animam por `transform`; o `DESLIZE_MS` foi para 300, como o `--cb-normal`.
+- **Tipo:** JetBrains Mono a 400 (a 600 não é carregada); o "+ Padrão" na fonte do painel; `tabular-nums` no corpo.
+
+**Não feito:**
+- **Progresso da Train ("4 de 12"):** o `step-session list` do Dev-flow não traz progresso. Depende de dado novo lá.
+- **Mapa no celular:** não há quadro para ele no canvas.
+- **"Arquivar no painel":** fica, porque é o rótulo do quadro Web-Comando.
+- **"·" na Mesa e em Projetos:** fica, porque os quadros dessas telas usam.
+
+**Verificado** pelo proxy só de leitura, com o servidor real: Mesa sem a barra de cima, menu com Trabalho, trilho, Nova demanda, Ajustes, barra a 320 px, detalhe a 320×640 aberto inteiro, Mapa a 740 e as Animações desligadas (`data-quieto`, nenhuma animação na página). Não verificado: a saída deslizando no aparelho de verdade e o leitor de tela.

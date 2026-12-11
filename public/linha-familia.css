@@ -9,7 +9,7 @@
   --lf-sessao: var(--cb-marca);
   --lf-subagente: var(--cb-erro);
   --lf-voce: var(--cb-tinta);
-  --lf-fio: rgba(201, 198, 245, 0.4);
+  --lf-fio: rgb(var(--cb-poeira-rgb) / 0.4);
   --lf-borda: color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent);
 }
 
@@ -49,7 +49,7 @@
 .lf-secao[hidden] { display: none; }
 .lf-titulo {
   margin: 0;
-  font: 600 clamp(24px, 2.4vw, 32px) / 1.2 var(--cb-fonte-titulo);
+  font: 600 clamp(var(--cb-letra-titulo), 2.4vw, 32px) / 1.2 var(--cb-fonte-titulo);
   color: var(--cb-tinta-forte);
   overflow-wrap: anywhere;
 }
@@ -74,7 +74,7 @@
 .lf-modos {
   display: flex;
   gap: var(--cb-esp-1);
-  padding: 5px;
+  padding: var(--cb-esp-1);
   border-radius: var(--cb-raio-m);
   background: color-mix(in srgb, var(--cb-vidro-tinta) 6%, transparent);
   border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 12%, transparent);
@@ -82,9 +82,9 @@
 .lf-modos[hidden] { display: none; }
 .lf-modo {
   height: 38px;
-  padding: 0 14px;
+  padding: 0 var(--cb-esp-3-5);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--cb-raio-pm);
   background: transparent;
   color: var(--cb-tinta-suave);
   font: 500 var(--cb-letra-m) var(--cb-fonte-texto);
@@ -98,7 +98,7 @@
 /* Só no celular (quadro Cel-Familia): na tela larga quem espera você é o cartão "Você". */
 .lf-alerta {
   margin: 0;
-  padding: 10px 14px;
+  padding: var(--cb-esp-2-5) var(--cb-esp-3-5);
   border-radius: var(--cb-raio-m);
   background: color-mix(in srgb, var(--cb-esperando) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--cb-esperando) 40%, transparent);
@@ -107,8 +107,8 @@
 }
 .lf-alerta[hidden] { display: none; }
 
-.lf-vazio { margin: 12vh auto 0; text-align: center; color: var(--cb-tinta-dim); font-size: var(--cb-letra-g); line-height: 1.5; }
-.lf-vazio small { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-m); }
+/* O vazio de Famílias usa o cartão do palco vazio (vazio.css). */
+.lf-vazio[hidden] { display: none; }
 
 /* ---------- peças comuns ---------- */
 .lf-abrir {
@@ -149,12 +149,12 @@
 /* ---------- Linha (Web-Familia) ---------- */
 /* Da cabeça ao corpo, ~45 px como no canvas (o gap da visão mais isto). */
 .lf-corpo { margin-top: var(--cb-esp-3); }
-.lf-rolagem { overflow-x: auto; padding: 4px 4px var(--cb-esp-3); margin-top: var(--cb-esp-4); }
+.lf-rolagem { overflow-x: auto; padding: var(--cb-esp-1) var(--cb-esp-1) var(--cb-esp-3); margin-top: var(--cb-esp-4); }
 /* O palco no meio da largura; maior que ela, rola de lado a partir da esquerda. */
 .lf-linha { position: relative; flex: none; margin-inline: auto; }
 .lf-coluna { position: absolute; top: 0; font-size: var(--cb-letra); color: var(--cb-tinta-rotulo); }
 .lf-fios { position: absolute; inset: 0; overflow: visible; }
-.lf-ponta { fill: rgba(201, 198, 245, 0.6); }
+.lf-ponta { fill: rgb(var(--cb-poeira-rgb) / 0.6); }
 .lf-fio { fill: none; stroke: var(--lf-fio); stroke-width: 1.6; stroke-dasharray: 3 6; }
 .lf-fio[data-fio='vivo'] { stroke: color-mix(in srgb, var(--cb-rodando) 85%, transparent); stroke-dasharray: 4 10; animation: lf-anda 1.4s linear infinite; }
 .lf-fio[data-fio='pedido'] { stroke: color-mix(in srgb, var(--cb-esperando) 80%, transparent); }
@@ -162,7 +162,7 @@
 .lf-cartao {
   position: absolute;
   box-sizing: border-box;
-  padding: 14px 16px;
+  padding: var(--cb-esp-3-5) var(--cb-esp-4);
   border-radius: var(--cb-raio-g);
   display: flex;
   flex-direction: column;
@@ -174,7 +174,7 @@
 .lf-cartao .lf-agora { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .lf-pe { display: flex; justify-content: space-between; gap: var(--cb-esp-2); }
 .lf-cartao[data-em-curso] { animation: lf-brilho 2.4s ease-in-out infinite; }
-.lf-cartao:is([data-situacao='esperando'], [data-tipo='decisao']) { animation: lf-halo 1.6s ease-out infinite; }
+.lf-cartao:is([data-situacao='esperando'], [data-tipo='decisao']) { animation: cb-halo 1.6s ease-out infinite; }
 
 .lf-legenda {
   display: flex;
@@ -191,7 +191,7 @@
 
 /* ---------- Árvore (Cel-Familia) ---------- */
 .lf-arvore { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--cb-esp-3); max-width: 760px; }
-.lf-no { position: relative; margin-left: calc(var(--recuo, 0) * 22px); }
+.lf-no { position: relative; margin-left: calc(var(--recuo, 0) * var(--cb-esp-5-5)); }
 /* O fio que desce de cada etapa até a próxima: amarelo andando embaixo de quem trabalha, cinza nos outros. */
 .lf-no-fio {
   position: absolute;
@@ -205,7 +205,7 @@
   content: '';
   position: absolute;
   inset: -14px 0 0;
-  background-image: linear-gradient(180deg, rgba(201, 198, 245, 0.5) 50%, transparent 50%);
+  background-image: linear-gradient(180deg, rgb(var(--cb-poeira-rgb) / 0.5) 50%, transparent 50%);
   background-size: 2px 14px;
 }
 .lf-no-fio[data-vivo]::before {
@@ -232,7 +232,7 @@
   flex: none;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--cb-raio-pm);
   display: grid;
   place-items: center;
   border: 1px solid var(--cb-linha-forte);
@@ -264,10 +264,6 @@
 
 @keyframes lf-anda { to { stroke-dashoffset: -28; } }
 @keyframes lf-pinga { to { transform: translateY(14px); } }
-@keyframes lf-halo {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cb-esperando) 55%, transparent); }
-  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--cb-esperando) 0%, transparent); }
-}
 @keyframes lf-brilho {
   0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cb-rodando) 50%, transparent), 0 0 24px color-mix(in srgb, var(--cb-rodando) 18%, transparent); }
   50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cb-rodando) 80%, transparent), 0 0 36px color-mix(in srgb, var(--cb-rodando) 32%, transparent); }
@@ -278,11 +274,11 @@
   .linha-familia::before { display: none; }
   .lf-cabeca { gap: var(--cb-esp-3); }
   .lf-textos { gap: 2px; }
-  .lf-titulo { font-size: 19px; font-weight: 500; line-height: 1.25; }
+  .lf-titulo { font-size: var(--cb-letra-titulo-p); font-weight: 500; line-height: 1.25; }
   .lf-texto { font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
   .lf-alerta { margin: 2px 0 var(--cb-esp-1); }
   .lf-corpo { margin-top: 0; }
-  .lf-lista .lf-abrir { grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--cb-esp-3); }
+  .lf-lista .lf-abrir { grid-template-columns: minmax(0, 1fr) auto; gap: var(--cb-esp-1) var(--cb-esp-3); }
   .lf-lista .lf-de, .lf-lista .lf-agora { grid-column: 1; }
   .lf-lista .lf-palavra { grid-row: 1; grid-column: 2; }
   .lf-lista .lf-tempo { grid-row: 2; grid-column: 2; }

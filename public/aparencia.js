@@ -104,6 +104,8 @@ export function aparenciaDe(sessao) {
     urgencia: ORDEM_DE_URGENCIA.indexOf(situacao),
     // Arquivar tira a Sessão do movimento sem mudar a Situação dela.
     emMovimento: EM_MOVIMENTO.has(situacao) && !sessao.archived,
+    // Sem sinal há tempo: a Situação é a última que se soube, mas o anel não gira como se ela estivesse viva.
+    semSinal: sessao.stale === true,
   };
 }
 
@@ -119,6 +121,8 @@ export function palavraCurta(sessao) {
     if (pedido.agentType) return `${verbo}, ◇ ${pedido.agentType}`;
     return pedido.count > 1 ? `${verbo} (${pedido.count})` : verbo;
   }
+  if (sessao.desligada) return 'desligada';
+  if (sessao.stale) return 'sem sinal';
   const situacao = situacaoDe(sessao);
   if (situacao === 'terminou') return 'terminou, ver';
   if (situacao === 'rodando' && sessao.activity) return palavraDaAtividade(sessao) ?? SITUACOES.rodando.nome;

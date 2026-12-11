@@ -9,16 +9,16 @@ const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
 
 /**
- * Há quanto tempo, curto e com espaço, como no canvas: "agora", "45 s", "3 min", "2 h", "3 d".
+ * Há quanto tempo, curto e com espaço, como no canvas: "agora", "45 s", "3 min", "2 h", "3 d".
  * Abaixo de 10 s é "agora" (o segundo a segundo distrai); até 48 h conta em horas.
  */
 export function tempoCurto(desde, agora) {
   const ms = Math.max(0, agora - desde);
   if (!Number.isFinite(ms) || ms < 10 * SEGUNDO) return 'agora';
-  if (ms < MINUTO) return `${Math.floor(ms / SEGUNDO)} s`;
-  if (ms < HORA) return `${Math.floor(ms / MINUTO)} min`;
-  if (ms < 2 * DIA) return `${Math.floor(ms / HORA)} h`;
-  return `${Math.floor(ms / DIA)} d`;
+  if (ms < MINUTO) return `${Math.floor(ms / SEGUNDO)} s`;
+  if (ms < HORA) return `${Math.floor(ms / MINUTO)} min`;
+  if (ms < 2 * DIA) return `${Math.floor(ms / HORA)} h`;
+  return `${Math.floor(ms / DIA)} d`;
 }
 
 /** 182400 → "182 mil tokens"; 800 → "800 tokens"; 1250000 → "1,3 milhão de tokens"; sem número, "". */

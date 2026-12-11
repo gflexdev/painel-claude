@@ -201,7 +201,7 @@ test('permissão em fatias: start devolve um id na hora; a fatia espera e devolv
   const started = Date.now();
   const waiting = await remote.get(`/remote/permission/${id}?wait=55`);
   assert.equal(waiting.status, 204);
-  assert.ok(Date.now() - started >= 150, 'a fatia espera até o máximo do servidor (aqui 200 ms), não os 55 s pedidos');
+  assert.ok(Date.now() - started >= 150, 'a fatia espera até o máximo do servidor (aqui 200 ms), não os 55 s pedidos');
 
   const slice = remote.get(`/remote/permission/${id}?wait=55`);
   setTimeout(() => remote.permissions.decide(remote.permissions.forSession('vps-s1')[0].id, 'deny'), 30);

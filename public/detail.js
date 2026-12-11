@@ -2,6 +2,7 @@
 // mensagem para a sessão. Em tela larga (≥ 900 px) abre como painel lateral, com a grade visível ao lado;
 // no celular, como folha de baixo.
 import { fecharAoTocarFora, fecharPainelAoClicarFora } from './fechar-fora.js';
+import { movimentoReduzido } from './movimento.js';
 import { erroAoResponder, jaRespondido, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
@@ -91,7 +92,7 @@ export function createDetail({
    */
   function paintLoop(sessao) {
     lastLoopSession = sessao;
-    const midia = midiaDoTopo(sessao, { movimentoReduzido: reducedMotion.matches });
+    const midia = midiaDoTopo(sessao, { movimentoReduzido: movimentoReduzido() });
     const slot = $('detail-loop');
     if (slot.dataset.src === midia.src) return;
     slot.dataset.src = midia.src;
@@ -312,7 +313,7 @@ export function createDetail({
   }
 
   /**
-   * "Quer rodar um comando, esperando há 32 s": o tempo anda a cada segundo enquanto o pedido está na tela. Na
+   * "Quer rodar um comando, esperando há 32 s": o tempo anda a cada segundo enquanto o pedido está na tela. Na
    * folha do celular só a frase (Cel-Pedido): a espera já está no cabeçalho.
    */
   function paintRequestHead() {
@@ -496,6 +497,7 @@ export function createDetail({
   colocarBotoes();
   // Ligou ou desligou o movimento reduzido com o detalhe aberto: troca vídeo por arte (ou o contrário).
   reducedMotion.addEventListener('change', () => { if (lastLoopSession) paintLoop(lastLoopSession); });
+  window.addEventListener('painel-movimento', () => { if (lastLoopSession) paintLoop(lastLoopSession); });
   $('detail-prompt-more').addEventListener('click', togglePrompt);
   $('req-allow').addEventListener('click', () => decide('allow'));
   $('req-deny').addEventListener('click', () => decide('deny'));
