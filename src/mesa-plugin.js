@@ -20,6 +20,8 @@ const CHAMADAS = Object.freeze({
   fila: () => 'node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs" --summary',
   passos: () => `${DEVFLOW} step-session list --json`,
   rascunhos: () => `${RASCUNHO} list --json`,
+  // O texto de cada rascunho, um JSON por linha: os motivos que a Mesa mostra para você decidir sem abrir a sessão.
+  relatorios: () => `{ jq -c '{pr, relatorio}' "$(git rev-parse --path-format=absolute --git-common-dir)"/flow/rascunhos/*.json 2>/dev/null || true; }`,
   ficha: ({ pr }) => `FLOW_SEM_FETCH=1 bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
   // O registro local das Sessões de passo (o fim do passo, spec 3.10) e os descartes que rodam sem sessão (PR 9).
   registros: () => `${SESSAO} list --json`,
@@ -30,7 +32,7 @@ const CHAMADAS = Object.freeze({
   login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
 });
 export const TEMPOS = Object.freeze({
-  fila: 300_000, passos: 30_000, rascunhos: 30_000, ficha: 60_000, login: 30_000,
+  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, login: 30_000,
   registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000,
 });
 /** A chave do registro local de uma Sessão de passo (session.sh): `review-<PR>` ou `esteira-hml|prod`. */
@@ -215,6 +217,48 @@ export function rascunhosDaSaida(texto) {
   return lista(dados).filter((r) => Number.isInteger(r?.pr)).map((r) => ({
     pr: r.pr, veredito: r.veredito ?? null, achados: Number.isInteger(r.achados) ? r.achados : 0, em: r.at ?? null,
   }));
+}
+
+const MAX_RELATORIO = 30_000;
+/** As seções do relatório cujos `###` são motivos; as outras (Verificado e OK, Não verificado, Notas humanas…) não. */
+const SECOES_DE_MOTIVO = /^(bloqueador|achado|ressalva)/i;
+const limpar = (t) => t.replace(/`/g, '').replace(/\*\*/g, '').trim();
+
+/**
+ * O relatório de um rascunho (o texto que vai ao GitHub) → { resumo, motivos: [{ texto, bloqueia }], decidir: [texto] }:
+ * a linha do Veredito, os `###` de Bloqueadores, Achados e Ressalvas e o que vem marcado "Para o Revisor decidir".
+ */
+export function motivosDoRelatorio(relatorio) {
+  const motivos = [];
+  const decidir = [];
+  let resumo = null;
+  let secao = '';
+  for (const linha of String(relatorio ?? '').split('\n')) {
+    const veredito = /^- \*\*Veredito:\*\*\s*(.+)$/.exec(linha);
+    if (veredito && resumo === null) resumo = limpar(veredito[1]);
+    else if (/^## /.test(linha)) secao = linha.slice(3).trim();
+    else if (/^### /.test(linha) && SECOES_DE_MOTIVO.test(secao)) {
+      motivos.push({ texto: limpar(linha.slice(4).replace(/^\d+\.\s*/, '')), bloqueia: /^bloqueador/i.test(secao) });
+    } else {
+      const pede = /^\*\*Para (?:o Revisor|você) decidir[^:]*:\s*(.+?)\*\*\s*$/i.exec(linha);
+      if (pede) decidir.push(limpar(pede[1]));
+    }
+  }
+  return { resumo, motivos, decidir };
+}
+
+/** A saída das `relatorios` (um JSON por linha) → Map(pr → { resumo, motivos, decidir, relatorio }); linha torta fica de fora. */
+export function relatoriosDaSaida(texto) {
+  const porPr = new Map();
+  for (const linha of String(texto ?? '').split('\n')) {
+    try {
+      const r = JSON.parse(linha);
+      if (Number.isInteger(r?.pr) && typeof r.relatorio === 'string') {
+        porPr.set(r.pr, { ...motivosDoRelatorio(r.relatorio), relatorio: r.relatorio.slice(0, MAX_RELATORIO) });
+      }
+    } catch { /* linha vazia ou torta */ }
+  }
+  return porPr;
 }
 
 /** A saída do script de login → { host, estado, login, validoAte }; estado ok, vencido, fora, sem-node ou falha. */

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBanco } from '../src/banco.js';
-import { acoesDoPedido, bloqueio, createMesaAcoes, fimPeloRegistro, pedidoDaAcao } from '../src/mesa-acoes.js';
+import { acoesDoPedido, aprovado, bloqueio, createMesaAcoes, fimPeloRegistro, pedidoDaAcao, textoDaDecisao } from '../src/mesa-acoes.js';
 
 const MAQUINAS = [{ id: 'mac', nome: 'Mac' }, { id: 'vps-dev', nome: 'vps-dev' }];
 const RAIA = { id: 'BETA', nome: 'BETA', projeto: 'BETA', repositorio: '', clones: { mac: '/m/jaguar-beta', 'vps-dev': '/home/dev/projects/jaguar-beta' } };
@@ -27,6 +27,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const avisos = [];
   const pedidas = [];
   const rodadas = [];
+  const enviadas = [];
   const estado = { leitura: LEITURA, passos, rascunhos, registros: [] };
   const store = { sessoes: {}, get: (id) => store.sessoes[id] };
   let n = 0;
@@ -63,6 +64,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const motor = {
     concluir: (id) => { concluidas.push(id); banco.concluirDemanda(id, relogio.agora); return true; },
     conversa: async () => [{ tipo: 'voce', texto: 'oi' }, { tipo: 'claude', texto: 'Review aprovado com 1 achado.' }],
+    enviar: async (id, texto) => { enviadas.push([id, texto]); return 'delivered'; },
   };
   const prompts = async () => ({
     checkPrompt: (c) => `/jp:flow check-wait --pr ${c.prod}`,
@@ -72,7 +74,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, escolher, motor, store,
     avisar: (a) => avisos.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
   });
-  return { banco, acoes, abertas, concluidas, avisos, pedidas, rodadas, store, medicao, estado, relogio, registros };
+  return { banco, acoes, abertas, concluidas, avisos, pedidas, rodadas, enviadas, store, medicao, estado, relogio, registros };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -283,4 +285,29 @@ test('modelo: PAINEL_MESA_MODELO vale para Revisão e Publicação; conferir ped
   const e = await erroDe(falha.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] }));
   assert.deepEqual([e.status, e.message], [502, 'não achei o comando claude']);
   assert.equal(falha.banco.acoesAtivas().length, 0);
+});
+
+test('textoDaDecisao: publicar, trocar e descartar escrevem o que a sessão de review espera (Desvio 16)', () => {
+  assert.equal(aprovado('approved'), true);
+  assert.equal(aprovado('aprovado'), true);
+  assert.equal(aprovado('review'), false);
+  assert.equal(textoDaDecisao('publicar', { pr: 1015, veredito: 'approved' }), 'OK pela Mesa: publique o review do #1015 como está no rascunho (aprovado) e feche o passo.');
+  assert.match(textoDaDecisao('publicar', { pr: 1015, veredito: 'review' }), /\(pedindo mudanças\)/);
+  assert.match(textoDaDecisao('trocar', { pr: 1015, veredito: 'approved' }), /para pedindo mudanças \(os achados voltam ao autor\)/);
+  assert.match(textoDaDecisao('trocar', { pr: 1015, veredito: 'review' }), /para aprovado \(os achados ficam como sugestão/);
+  assert.match(textoDaDecisao('descartar', { pr: 1015 }), /rascunho\.sh discard 1015.*session\.sh close review-1015/);
+});
+
+test('decidirReview: o texto vai à sessão do review da Mesa; sem review, sem rascunho ou sem sessão, 409', async () => {
+  const app = montar();
+  assert.equal((await erroDe(app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'publicar' }))).status, 409, 'nenhum review da Mesa');
+  await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  assert.equal((await erroDe(app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'publicar' }))).message, 'o rascunho ainda não está pronto; meça de novo');
+  app.estado.rascunhos = [{ pr: 1015, veredito: 'approved', achados: 0, maquina: 'mac' }];
+  assert.equal((await erroDe(app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'xingar' }))).status, 400);
+  const r = await app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'publicar' });
+  assert.deepEqual(r, { sessionId: 's1', entrega: 'delivered' });
+  assert.deepEqual(app.enviadas, [['s1', textoDaDecisao('publicar', { pr: 1015, veredito: 'approved' })]]);
+  app.banco.encerrarSessao('s1', 2_000);
+  assert.match((await erroDe(app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'descartar' }))).message, /Publicar review/);
 });

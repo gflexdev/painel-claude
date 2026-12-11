@@ -21,7 +21,7 @@ function falso(respostas = {}) {
   const chamadas = [];
   const run = async (maquina, script) => {
     const qual = [['installed_plugins.json', 'plugins'], ['.claude-plugin/plugin.json', 'nomes'], ['flow-queue', 'fila'],
-      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['session.sh', 'registros'], ['whoami', 'login']].find(([trecho]) => script.includes(trecho))[1];
+      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['flow/rascunhos', 'relatorios'], ['session.sh', 'registros'], ['whoami', 'login']].find(([trecho]) => script.includes(trecho))[1];
     chamadas.push([maquina.id, qual]);
     const resposta = respostas[qual]?.(maquina);
     if (resposta instanceof Error) throw resposta;
@@ -35,6 +35,7 @@ function falso(respostas = {}) {
         { id: 'p2', step: 'train', environment: 'staging', repo: 'onebeatco/jaguar-beta', login: 'outro', machine: 'notebook-do-outro', since: '2026-12-10T12:00:00Z' },
       ] }),
       rascunhos: JSON.stringify([{ pr: 1015, veredito: 'aprovado', achados: 1, at: '2026-12-10T10:00:00Z' }]),
+      relatorios: `${JSON.stringify({ pr: 1015, relatorio: '- **Veredito:** aprovado (1 LOW)\n## Ressalvas\n### 1. `a.ts` — LOW' })}\n`,
       registros: JSON.stringify(maquina.id === 'mac' ? [{ chave: 'review-1015', tipo: 'review', alvo: 1015, at: '2026-12-10T12:48:00Z' }] : []),
       login: `host ${maquina.id}-host\nyou    : @eu\nsession: valid until 2026-12-11T00:00:00Z\nsaida 0\n`,
     }[qual];
@@ -79,6 +80,8 @@ test('uma medição: a Fila no Mac, Sessões de passo e rascunhos em cada máqui
     'uma leitura só, no Mac; o hostname vira a máquina do painel pelo login, e o de fora fica com o host');
   assert.deepEqual(runner.de('passos').map(([m]) => m), ['mac', 'mac'], 'as Sessões de passo só no Mac (uma por raia)');
   assert.deepEqual(beta.rascunhos.map((r) => [r.pr, r.maquina]), [[1015, 'mac'], [1015, 'vps-dev']]);
+  assert.deepEqual([beta.rascunhos[0].resumo, beta.rascunhos[0].motivos], ['aprovado (1 LOW)', [{ texto: 'a.ts — LOW', bloqueia: false }]],
+    'os motivos do relatório vêm junto, só onde há rascunho');
   assert.deepEqual(beta.registros.map((r) => [r.chave, r.maquina]), [['review-1015', 'mac']], 'o registro local de cada máquina');
   assert.deepEqual([beta.erro, beta.medindo, beta.naFila, beta.semClone], [null, null, false, []]);
   assert.deepEqual(runner.de('fila').map(([m]) => m), ['mac', 'mac'], 'a Fila só no Mac');

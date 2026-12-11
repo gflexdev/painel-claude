@@ -173,6 +173,7 @@ function acoesFalsas({ erro = null } = {}) {
     pedidos,
     pedir: async (corpo) => { pedidos.push(['pedir', corpo]); if (erro) throw erro; return { abertas: ['a1'], esperando: 0, recusadas: [], falhas: [] }; },
     script: async (corpo) => { pedidos.push(['script', corpo]); return { saida: 'ok' }; },
+    decidirReview: async (corpo) => { pedidos.push(['decidir', corpo]); return { sessionId: 's1', entrega: 'delivered' }; },
     cancelar: (id) => { pedidos.push(['cancelar', id]); if (id === 'rodando') throw Object.assign(new Error('só a ação esperando vaga pode ser cancelada'), { status: 409 }); },
     daRaia: (r) => [{ id: 'a1', acao: 'review', maquina: 'mac', estado: 'rodando', raia: r.id }],
   };
@@ -199,6 +200,10 @@ test('POST /api/mesa/acao, /script e /cancelar: token, launch e corpo torto ante
     assert.equal((await app.pedir('/api/mesa/script', { corpo })).status, 400, JSON.stringify(corpo));
   }
   assert.equal((await app.pedir('/api/mesa/cancelar', { corpo: { id: 'a b' } })).status, 400);
+  for (const corpo of [{ raia: 'nada', pr: 1, decisao: 'publicar' }, { raia: 'BETA', pr: '1', decisao: 'publicar' }, { raia: 'BETA', pr: 1, decisao: 'apagar' }]) {
+    assert.equal((await app.pedir('/api/mesa/decisao', { corpo })).status, 400, JSON.stringify(corpo));
+  }
+  assert.equal((await sem.pedir('/api/mesa/decisao', { corpo: { raia: 'BETA', pr: 1016, decisao: 'publicar' } })).status, 403, 'decidir pede o launch');
   assert.deepEqual(falsas.pedidos, [], 'nada torto chegou às ações');
   assert.deepEqual(app.scripts, [], 'nem ao runner');
   const bom = await app.pedir('/api/mesa/acao', { corpo: { raia: 'beta', acao: 'review', prs: [1016], extra: 'fora' } });
@@ -206,6 +211,8 @@ test('POST /api/mesa/acao, /script e /cancelar: token, launch e corpo torto ante
   assert.deepEqual(falsas.pedidos[0], ['pedir', { raia: 'BETA', acao: 'review', caixa: undefined, prs: [1016], maquina: undefined }]);
   assert.equal((await app.pedir('/api/mesa/script', { corpo: { raia: 'BETA', script: 'descartar_registro', alvo: 'falso-train-beta' } })).status, 200);
   assert.equal((await app.pedir('/api/mesa/cancelar', { corpo: { id: 'rodando' } })).status, 409);
+  assert.deepEqual((await app.pedir('/api/mesa/decisao', { corpo: { raia: 'beta', pr: 1016, decisao: 'trocar' } })).body.data, { sessionId: 's1', entrega: 'delivered' });
+  assert.deepEqual(falsas.pedidos.at(-1), ['decidir', { raia: 'BETA', pr: 1016, decisao: 'trocar' }]);
   const recusa = await montar(t, { mesaAcoes: acoesFalsas({ erro: Object.assign(new Error('Train de Staging viva na vps-dev'), { status: 409 }) }) });
   assert.deepEqual((await recusa.pedir('/api/mesa/acao', { corpo: { raia: 'BETA', acao: 'train', caixa: 'staging' } })).body,
     { success: false, error: 'Train de Staging viva na vps-dev' });

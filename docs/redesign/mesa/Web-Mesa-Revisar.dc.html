@@ -45,17 +45,21 @@ a{color:#9FC2FF}a:hover{color:#CFE0FF}
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
       <span style="font-size:13px;color:#9C9BBC;margin-right:auto">self-review feito, esperando você · mais antigas primeiro</span>
       <button type="button" class="bt cheio">▶ revisar 12</button>
-      <button type="button" class="bt leve">abre onde a máquina sugerir</button>
+      <span style="font-size:12px;color:#9C9BBC">uma Demanda por Change; a máquina se escolhe antes de abrir</span>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:8px;overflow:auto;padding-right:4px">
       <sc-for list="{{linhas}}" as="l" hint-placeholder-count="7">
+        <sc-if value="{{l.cabeca}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:10px;padding:6px 2px 0"><b style="font-size:14px;font-weight:600;color:#D6D4EE">{{l.cabeca}}</b><span style="font-size:12px;color:#9C9BBC">{{l.cabecaNota}}</span></div>
+        </sc-if>
         <div class="ln" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;background:{{l.bg}};border:1px solid {{l.borda}}">
-          <div style="display:flex;align-items:baseline;gap:10px">
-            <a href="#" style="font-weight:700;font-size:14px;color:#9FC2FF;text-decoration:none;flex:none">#{{l.pr}}</a>
+          <a href="Web-Mesa-Ficha.dc.html" aria-label="Abrir a ficha do #{{l.pr}}" style="display:flex;align-items:baseline;gap:10px;margin:-6px -8px;padding:6px 8px;border-radius:10px;color:inherit;text-decoration:none">
+            <span style="font-weight:700;font-size:14px;color:#9FC2FF;flex:none">#{{l.pr}}</span>
             <span style="flex:1;min-width:0;font-size:14px;color:#EDEBFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.titulo}}</span>
             <span style="flex:none;font-size:12px;color:{{l.idadeCor}}">{{l.idade}}</span>
-          </div>
+            <span style="flex:none;font-size:12px;color:#9FC2FF;opacity:.7">ficha ›</span>
+          </a>
           <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:#9C9BBC">
             <span>review em #{{l.rev}} · {{l.autor}} · {{l.rodada}}</span>
           </div>
@@ -86,17 +90,18 @@ a{color:#9FC2FF}a:hover{color:#CFE0FF}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   renderVals() {
-    const base = { temSessao: false, ringClass: '', ring: '', body: '', bg: 'rgba(233,230,255,.04)', borda: 'rgba(233,230,255,.1)', statusCor: '#9C9BBC', idadeCor: '#9C9BBC', rodada: '1ª rodada' };
-    const review = [{ t: '▶ review', cls: 'cheio' }, { t: 'no Mac', cls: 'leve so-hover' }];
+    const base = { cabeca: '', cabecaNota: '', temSessao: false, ringClass: '', ring: '', body: '', bg: 'rgba(233,230,255,.04)', borda: 'rgba(233,230,255,.1)', statusCor: '#9C9BBC', idadeCor: '#9C9BBC', rodada: '1ª rodada' };
+    // Um ▶ só: a confirmação diz o que roda e, com mais de uma máquina do projeto, pergunta onde (Desvio 15 do plano do PR 9).
+    const review = [{ t: '▶ review', cls: 'cheio' }];
     const l = (o) => ({ ...base, botoes: review, status: '', ...o });
     const linhas = [
-      l({ pr: 1016, rev: 1015, titulo: '[SCREEN] fix(select): Root do Radix controlado pelo valor', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
+      l({ cabeca: 'Em review · 3', cabecaNota: 'abrindo, rodando ou com rascunho', pr: 1089, rev: 1088, titulo: '[SCREEN] fix(feature-management): abas editáveis sem coluna espremida', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D', status: 'em review por outro Maintainer desde 10:40', botoes: [] }),
+      l({ pr: 1163, rev: 1164, titulo: '[SCREEN] fix(catalog-management): tooltip do First In Date sem hora', autor: '@igormeloonebeat', idade: '40h', temSessao: true, ringClass: 'arc halo', ring: '#FF6B7A', body: '#FF6B7A', bg: 'linear-gradient(160deg,rgba(255,107,122,.16),rgba(255,107,122,.04))', borda: 'rgba(255,107,122,.5)', status: 'rascunho pronto: aprovado · 1 achado · Mac', statusCor: '#FF8A96', botoes: [{ t: 'Abrir a sessão', cls: '' }, { t: 'Publicar review', cls: 'aceso' }, { t: 'Descartar', cls: 'leve' }] }),
+      l({ pr: 1175, rev: 1176, titulo: 'feat(smart-replenishment): mínimo em valor por loja e dia no envio', autor: '@batistaonebeat', rodada: 'rodada 2', idade: '<1h', temSessao: true, ringClass: 'arc spin', ring: 'conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)', body: '#FFC24D', bg: 'rgba(255,194,77,.05)', borda: 'rgba(255,194,77,.28)', status: 'Review #1176 · BETA · pela Mesa · VPS · trabalhando', statusCor: '#FFC24D', botoes: [{ t: 'Abrir a sessão', cls: '' }] }),
+      l({ cabeca: 'Para revisar · 11', cabecaNota: 'ninguém revisando ainda', pr: 1016, rev: 1015, titulo: '[SCREEN] fix(select): Root do Radix controlado pelo valor', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
       l({ pr: 1050, rev: 1049, titulo: '[SCREEN] fix(supply-flow): esconde PDF no export que o worker recusa', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
       l({ pr: 1061, rev: 1148, titulo: '[SCREEN] fix(date-picker): data do seletor segue o locale do cliente', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
-      l({ pr: 1089, rev: 1088, titulo: '[SCREEN] fix(feature-management): abas editáveis sem coluna espremida', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D', status: 'em review por outro Maintainer desde 10:40', botoes: [] }),
       l({ pr: 1091, rev: 1090, titulo: '[SCREEN] fix(allocation-general): textos em inglês nas telas em pt e es', autor: '@igormeloonebeat', idade: '2d', idadeCor: '#FFC24D' }),
-      l({ pr: 1163, rev: 1164, titulo: '[SCREEN] fix(catalog-management): tooltip do First In Date sem hora', autor: '@igormeloonebeat', idade: '40h', temSessao: true, ringClass: 'arc halo', ring: '#FF6B7A', body: '#FF6B7A', bg: 'linear-gradient(160deg,rgba(255,107,122,.16),rgba(255,107,122,.04))', borda: 'rgba(255,107,122,.5)', status: 'rascunho pronto: aprovado · 1 achado · Mac', statusCor: '#FF8A96', botoes: [{ t: 'Abrir a sessão', cls: '' }, { t: 'Publicar review', cls: 'aceso' }, { t: 'Descartar', cls: 'leve' }] }),
-      l({ pr: 1175, rev: 1176, titulo: 'feat(smart-replenishment): mínimo em valor por loja e dia no envio', autor: '@batistaonebeat', rodada: 'rodada 2', idade: '<1h', temSessao: true, ringClass: 'arc spin', ring: 'conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)', body: '#FFC24D', bg: 'rgba(255,194,77,.05)', borda: 'rgba(255,194,77,.28)', status: 'em review · VPS · há 12 min', statusCor: '#FFC24D', botoes: [{ t: 'Abrir a sessão', cls: '' }] }),
     ];
     return {
       linhas,

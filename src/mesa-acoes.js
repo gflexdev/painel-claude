@@ -11,6 +11,7 @@ import { chave as chaveDoNome } from './projetos.js';
 
 export const ACOES = Object.freeze(['review', 'publicar_review', 'release', 'train', 'pipeline', 'conferir', 'conferir_todas', 'login']);
 export const SCRIPTS = Object.freeze(['descartar_rascunho', 'descartar_registro']);
+export const DECISOES = Object.freeze(['publicar', 'trocar', 'descartar']);
 const GRUPO = Object.freeze({ revisar: 'revisar', staging: 'publicarHml', validacao: 'validacao', production: 'publicarProd' });
 const AMBIENTE = Object.freeze({ staging: 'hml', production: 'prod' });
 const NOME_DO_AMBIENTE = Object.freeze({ staging: 'Staging', production: 'Production' });
@@ -125,6 +126,24 @@ export function bloqueio(acao, { passos, ativas, maquinas }) {
   return null;
 }
 
+/** O veredito do rascunho em palavras: o jp grava `approved` (antes `aprovado`) ou `review`, que é pedir mudanças. */
+export const aprovado = (veredito) => /^(approved|aprovado)$/i.test(String(veredito ?? ''));
+const NOME_DO_VEREDITO = (sim) => (sim ? 'aprovado' : 'pedindo mudanças');
+
+/**
+ * O que a Mesa escreve na sessão de review quando você decide pela linha (a sessão espera o seu OK, pr-review
+ * reference-session.md, passo 3). Ela mesma publica, põe as dependências no corpo e fecha o registro.
+ */
+export function textoDaDecisao(decisao, { pr, veredito }) {
+  const sim = aprovado(veredito);
+  if (decisao === 'publicar') return `OK pela Mesa: publique o review do #${pr} como está no rascunho (${NOME_DO_VEREDITO(sim)}) e feche o passo.`;
+  if (decisao === 'trocar') {
+    const efeito = sim ? 'os achados voltam ao autor' : 'os achados ficam como sugestão e não seguram o merge';
+    return `Pela Mesa: troque o veredito do #${pr} para ${NOME_DO_VEREDITO(!sim)} (${efeito}), salve o rascunho de novo e publique. Se o publish.sh recusar, pare e diga por quê.`;
+  }
+  return `Pela Mesa: desisto deste review. Descarte o rascunho (rascunho.sh discard ${pr}) e feche o registro (session.sh close review-${pr}), sem publicar nada.`;
+}
+
 /** O fim do passo pelo registro (Desvio 1): 'fim' (vista e sumiu), 'vivo' (está lá) ou 'antes' (ainda não apareceu). */
 export function fimPeloRegistro(acao, chaves) {
   if (chaves.includes(acao.chave)) return 'vivo';
@@ -133,7 +152,7 @@ export function fimPeloRegistro(acao, chaves) {
 
 /**
  * @param {object} deps banco, medicao (src/mesa-medicao.js), raias(), maquinas() ([{ id, nome }]), abrirDemanda
- *   (src/actions.js), escolher(raia, { recusas }) → id da máquina ou null, motor ({ concluir, conversa }), store
+ *   (src/actions.js), escolher(raia, { recusas }) → id da máquina ou null, motor ({ concluir, conversa, enviar }), store
  *   ({ get }), avisar(aviso), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
  *   agora(), log(linha), onError(contexto, erro)
  */
@@ -359,6 +378,24 @@ export function createMesaAcoes(deps) {
           await decidir(a, store.get(sessao?.id) ?? null, { avisa: false });
         }
       }
+    },
+    /**
+     * A decisão de um review pronto (publicar, trocar o veredito, descartar): o texto vai à sessão de review da Mesa,
+     * que espera o seu OK. Review feito fora da Mesa não tem sessão aqui: 409, e fica o Publicar review.
+     */
+    async decidirReview({ raia: id, pr, decisao }) {
+      if (!DECISOES.includes(decisao)) throw falha(400, 'decisão desconhecida');
+      const raia = raiaPeloId(raias(), id);
+      if (!raia) throw falha(400, 'a raia não está na Mesa');
+      const a = banco.acoesAtivas().find((x) => x.acao === 'review' && x.estado === 'rodando' && x.change === pr && raiaDa(x)?.id === raia.id);
+      if (!a) throw falha(409, 'nenhum review da Mesa está rodando nesta Change');
+      const r = medicao.estado(raia.id).rascunhos.find((x) => x.pr === a.pr);
+      if (!r) throw falha(409, 'o rascunho ainda não está pronto; meça de novo');
+      const sessao = sessaoDa(a);
+      if (!sessao || sessao.encerradaEm) throw falha(409, 'a sessão do review não existe mais; use o Publicar review');
+      const entrega = await motor.enviar(sessao.id, textoDaDecisao(decisao, { pr: a.pr, veredito: r.veredito }));
+      log(`mesa: decisão ${decisao} do review #${a.pr} enviada (sessão ${sessao.id.slice(0, 8)})`);
+      return { sessionId: sessao.id, entrega };
     },
     /** Só a que espera vira cancelada. */
     cancelar(id) {

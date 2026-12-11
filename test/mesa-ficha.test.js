@@ -203,3 +203,31 @@ test('a Ficha age: os botões da linha da Change na gaveta e as Demandas da Mesa
   assert.deepEqual(fichaDaChange(DADOS, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: raia }).mesa.acoes, [], 'sem podeAgir, só lê');
   assert.deepEqual(foraDaMesa().mesa, { acoes: [], demandas: [] });
 });
+
+test('ficha: no passo de review, a trilha diz se alguém revisa de fato (a Mesa sabe) ou se ninguém começou', () => {
+  const marca = (id) => {
+    const ordem = ['implement', 'pair', 'self_review', 'review'];
+    if (id === 'review') return 'current';
+    return ordem.includes(id) ? 'done' : 'pending';
+  };
+  const trilha = { ...DADOS.state.trilha, passos: DADOS.state.trilha.passos.map((p) => ({ ...p, marca: marca(p.id) })), atual: { ...DADOS.state.trilha.atual, passo: 'review', depois: [] } };
+  const dados = { ...DADOS, state: { ...DADOS.state, state: '4a', label: 'aguardando o review do revisor', desde: { at: '2026-12-09T10:00:00Z', fato: 'selfreview by @batistaonebeat' }, prazo: null, trilha } };
+  const linha = { ...LINHA, espera: { em_espera: false, raizes: [] } };
+  const mesa = (o = {}) => ({ ...RAIA, leitura: { ...RAIA.leitura, grupos: { revisar: [linha], publicarHml: [], validacao: [], publicarProd: [] } }, passos: [], rascunhos: [], ...o });
+  const ficha = (m) => fichaDaChange(dados, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: m, maquinas: [{ id: 'mac', nome: 'Mac' }] });
+  const review = (f) => f.trilha.passos.find((p) => p.id === 'review');
+
+  const ninguem = ficha(mesa());
+  assert.deepEqual([review(ninguem).nota, review(ninguem).parado], ['esperando um revisor · sua Vez', true]);
+  assert.match(ninguem.situacao.texto, /Ninguém está revisando ainda\./);
+
+  const pelaMesa = ficha(mesa({ acoes: [{ id: 'a', acao: 'review', caixa: 'revisar', change: 1170, estado: 'rodando', maquina: 'mac', situacao: 'working' }] }));
+  assert.deepEqual([review(pelaMesa).nota, review(pelaMesa).parado], ['em review pela Mesa · Mac', false]);
+  assert.match(pelaMesa.situacao.texto, /Em review pela Mesa no Mac · trabalhando\./);
+
+  const comRascunho = ficha(mesa({ rascunhos: [{ pr: 1171, veredito: 'aprovado', achados: 0, maquina: 'mac' }] }));
+  assert.equal(review(comRascunho).nota, 'review feito, rascunho pronto');
+
+  const foraDaMesa = fichaDaChange(dados, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: null });
+  assert.deepEqual([review(foraDaMesa).nota, review(foraDaMesa).parado], ['sua Vez', false], 'sem a Mesa não dá para saber quem revisa');
+});

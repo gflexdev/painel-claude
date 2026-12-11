@@ -39,7 +39,8 @@ function montar(t) {
     medicao.pedir(id);
     await medicao.ocioso();
   };
-  const raiasDaApi = () => raias.map((r) => ({ ...r, ...medicao.estado(r.id) }));
+  // Como o GET /api/mesa: as máquinas do clone só pelos ids.
+  const raiasDaApi = () => raias.map((r) => ({ ...r, clones: Object.keys(r.clones), ...medicao.estado(r.id) }));
   return { medicao, medir, raiasDaApi, erros, raias };
 }
 
