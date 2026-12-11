@@ -397,7 +397,8 @@ ficam no servidor.
     `src/escolha-rotas.js` junta: a Mesa recebe as mesmas no `server.js`, sem extrair a rota.
   - A Escolha ganha uma entrada opcional `recusa` por máquina: o login do Dev-flow vencido vira o filtro
     `recusa`, com esse motivo.
-  - O botão secundário manda a outra máquina. Se ela estiver no limite, vai assim mesmo, porque você pediu.
+  - O ▶ review pede confirmação, e a escolha da máquina fica nela: "A Escolha decide" ou uma das máquinas com pasta
+    cadastrada no projeto. A máquina escolhida vai mesmo no limite, porque você pediu (Desvio 15 do plano do PR 9).
   - **Rascunho:** `publicar_review` e "Descartar rascunho" vão sempre à máquina onde o rascunho está, pela lista de
     rascunhos de cada máquina. A Escolha não entra.
 - **Bloqueios:**
@@ -406,6 +407,9 @@ ficam no servidor.
   - **Uma Train por repositório, de qualquer ambiente** (regra do plugin): uma Train viva recusa `release` e `train`
     nas caixas Staging e Production e esconde os ▶ delas, com "Train de Staging viva na <máquina>".
 - **"publicar assim mesmo"** (Em Espera, no hover): é o mesmo `release`, como no mod. Pede confirmação na tela.
+- **Na tela, depois do clique** (Desvio 15): a linha diz "abrindo a sessão… no <máquina>" até o POST voltar. A gaveta de
+  Revisar põe as em review em cima ("Em review") e as livres embaixo ("Para revisar"), e a linha de cada Change abre a
+  Ficha.
 
 ### 3.9 Espera por vaga — PR 9
 

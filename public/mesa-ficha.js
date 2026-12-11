@@ -3,7 +3,7 @@
 // na Mesa, a raia de GET /api/mesa; devolve os textos e as medidas que mesa-ficha-view.js desenha. Os textos do plugin
 // em inglês (avisos, `destrava`, nomes dos passos) não aparecem: saem das tabelas daqui, pelo código.
 import { maiuscula } from './format.js';
-import { CAIXAS, gaveta, numeroDaChange, rotaDaMesa } from './mesa.js';
+import { CAIXAS, gaveta, numeroDaChange, reviewDaChange, rotaDaMesa } from './mesa.js';
 
 const DIA = 86_400_000;
 
@@ -65,7 +65,7 @@ const NOMES = Object.freeze({
 const CURTOS = Object.freeze({ pair: 'Par', self_review: 'Self-review', review: 'Review', release_staging: 'Publicar', validation_staging: 'Validação', release_production: 'Publicar', close_cycle: 'Fechar' });
 /** A Change em poucas palavras, pelo passo em que está (a corrente da Espera e o Bundle). */
 const SITUACAO_CURTA = Object.freeze({
-  implement: 'em implementação', pair: 'sem o Par', self_review: 'self-review pendente', review: 'em review',
+  implement: 'em implementação', pair: 'sem o Par', self_review: 'self-review pendente', review: 'no passo de review',
   release_staging: 'aprovada', validation_staging: 'em Staging', release_production: 'validada', close_cycle: 'em Production',
 });
 /** O que destrava o passo atual: o `destrava` do plugin vem em inglês. */
@@ -315,6 +315,11 @@ export function fichaDaChange(dados, { raia, pr, agora, mesa = null, maquinas = 
   const prazo = state.prazo ?? null;
   const sua = atual?.quem?.sua ?? false;
   const vezDoAtual = sua ? 'sua' : state.next_actor === 'author' ? 'autor' : 'maintainer';
+  // O passo de review do plugin vai do self-review à Aprovação: quem diz se alguém revisa agora é a Mesa (a sessão da
+  // Mesa, a de fora, o rascunho). Fora da Mesa não há como saber, e a nota fica a da Vez.
+  const noReview = atual?.passo === 'review' && achada?.caixa.id === 'revisar';
+  const review = noReview ? reviewDaChange(mesa, achada.linha, maquinas) : null;
+  const ninguem = noReview && !review && vezDoAtual !== 'autor';
 
   // ---------- situação ----------
   let vez = null;
@@ -324,6 +329,8 @@ export function fichaDaChange(dados, { raia, pr, agora, mesa = null, maquinas = 
   const frases = [];
   if (fato && prazo) frases.push(`${maiuscula(fato)} há ${diasUteisDe(prazo.passados)}.`);
   else if (fato && desdeMs != null) frases.push(`${maiuscula(fato)} em ${diaMes(desdeMs)}.`);
+  if (review) frases.push(`${maiuscula(review.texto)}.`);
+  else if (ninguem) frases.push('Ninguém está revisando ainda.');
   if (espera) {
     const login = espera.login ? ` com @${espera.login}` : '';
     let que = `que ainda não chegou a ${ambienteDaEspera}`;
@@ -372,9 +379,14 @@ export function fichaDaChange(dados, { raia, pr, agora, mesa = null, maquinas = 
       const data = fim != null ? diaMes(fim) : '';
       nota = p.id === 'review' && rodadas ? [`${contar(rodadas, 'rodada', 'rodadas')}`, data].filter(Boolean).join(' · ') : data;
     } else if (p.marca === 'current') {
-      nota = espera ? 'parada · ‖ Espera' : { sua: 'sua Vez', autor: 'Vez do autor', maintainer: 'Vez de um Maintainer' }[vezDoAtual];
+      const daVez = { sua: 'sua Vez', autor: 'Vez do autor', maintainer: 'Vez de um Maintainer' }[vezDoAtual];
+      if (espera) nota = 'parada · ‖ Espera';
+      else if (review) nota = review.curto;
+      else if (ninguem) nota = `esperando um revisor · ${daVez}`;
+      else nota = daVez;
     } else if (p.vez === 'author') nota = 'Vez do autor';
-    return { id: p.id, nome: NOMES[p.id] ?? p.titulo, marca: p.marca, nota, pausa: p.marca === 'current' && Boolean(espera) };
+    // Parado: o passo é o atual, mas ninguém está nele (o review que ainda não começou).
+    return { id: p.id, nome: NOMES[p.id] ?? p.titulo, marca: p.marca, nota, pausa: p.marca === 'current' && Boolean(espera), parado: p.marca === 'current' && ninguem };
   });
   const pendentes = (state.dependencias ?? []).filter((d) => d.situacao !== 'met');
   const quadro = !atual ? [] : [

@@ -45,7 +45,7 @@ function comPontos(itens) {
 
 /**
  * @param {{ api: object, agora: () => number, leitura: (raia: string) => object | null,
- *   agir?: (raia: string, botao: object) => Promise<void>, daMesa?: () => { maquinas: object[], podeAgir: boolean } }} opcoes
+ *   agir?: (raia: string, botao: object, no?: HTMLButtonElement) => Promise<string>, daMesa?: () => { maquinas: object[], podeAgir: boolean } }} opcoes
  *   leitura: a raia de GET /api/mesa (a linha da Change, a caixa e a Espera), ou null; agir e daMesa: os botões da
  *   Mesa (os mesmos da gaveta, pela vista da Mesa).
  */
@@ -156,6 +156,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     lista.append(...f.trilha.passos.map((p) => {
       const item = el('li', 'ficha-passo');
       item.dataset.marca = p.marca;
+      if (p.parado) item.dataset.parado = '';
       const marca = el('span', 'ficha-passo-marca');
       if (p.marca === 'done') marca.textContent = '✓';
       if (p.pausa) marca.append(pausa());
@@ -316,8 +317,8 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
         const bt = el('button', `mesa-botao mesa-bt ${b.classe === 'so-hover' ? 'leve' : b.classe ?? ''}`.trim(), b.t);
         bt.type = 'button';
         bt.addEventListener('click', async () => {
-          bt.disabled = true;
-          erroDaMesa = await agir(alvo.raia, b);
+          // O agir confirma (o ▶ review), desliga o botão e diz "abrindo…" até o pedido voltar.
+          erroDaMesa = await agir(alvo.raia, b, bt);
           carregar();
         });
         return bt;

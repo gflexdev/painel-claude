@@ -1,6 +1,6 @@
 // src/mesa-rotas.js
 // Rotas da Mesa (spec do PR 8, 3.6):
-//   GET  /api/mesa                     as raias com a última leitura, o login por máquina e o plugin do Mac
+//   GET  /api/mesa                     as raias com a última leitura, as máquinas com clone, o login e o plugin do Mac
 //   POST /api/mesa/medir               { raia? , velhas? }: põe na fila; sem raia, todas; velhas, as de mais de 2 min
 //   GET  /api/mesa/ficha/<raia>/<pr>   flow.sh --json --pr N no clone do Mac, guardado por 60 s
 //   GET  /api/mesa/pr/<pr>             a busca fora da Mesa: flow.sh em cada raia, uma por vez
@@ -81,6 +81,8 @@ export function createMesaRoutes(deps) {
           const estado = medicao.estado(r.id);
           return {
             id: r.id, nome: r.nome, projeto: r.projeto, repositorio: r.repositorio, cor: corDe(r.projeto), vigiado: r.vigiado, auto: r.auto, ordem: r.ordem,
+            // As máquinas com pasta cadastrada no projeto (só os ids, sem caminho): o ▶ review escolhe entre elas.
+            clones: Object.keys(r.clones),
             ...estado, semClone: estado.semClone.map(semCaminho), acoes: mesaAcoes?.daRaia(r) ?? [],
           };
         }),

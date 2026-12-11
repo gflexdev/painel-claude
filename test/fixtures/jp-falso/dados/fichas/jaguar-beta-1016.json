@@ -1,0 +1,226 @@
+{
+  "obs": {
+    "branch": "fix/select-radix-root",
+    "mainline": "main",
+    "staging": "staging",
+    "single_environment": false,
+    "production": "main",
+    "tip": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501",
+    "process_dir": "pages_review/",
+    "now": "2026-12-10T13:02:00Z",
+    "ahead_of_mainline": 6,
+    "behind_mainline": 0,
+    "time_limits": null,
+    "automatic_migration": true,
+    "merge_back": false,
+    "gh_available": true,
+    "mainline_ref_ok": true,
+    "collection_warnings": [],
+    "expected_merge_branch": "feat/npi-range-expansion-f1",
+    "has_migration": false,
+    "staging_delivery_pending": true,
+    "touched_services": [
+      "web"
+    ],
+    "migration_cmd": null,
+    "extra_bases": [],
+    "viewer": "eu",
+    "maintainers": [
+      "eu"
+    ],
+    "prs": [
+      {
+        "number": 1016,
+        "base": "main",
+        "state": "OPEN",
+        "headRefOid": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501",
+        "mergedAt": null,
+        "mergedBy": null,
+        "title": "[SCREEN] fix(select): Root do Radix controlado pelo valor",
+        "head": "fix/select-radix-root",
+        "mergeCommit": null,
+        "createdAt": "2026-12-07T10:00:00Z",
+        "isDraft": false,
+        "author": "igormeloonebeat"
+      },
+      {
+        "number": 1015,
+        "base": "staging",
+        "state": "OPEN",
+        "headRefOid": "9b07d31e5a40c2f6d18b7a3c90e4f1d2b6a8c501",
+        "mergedAt": null,
+        "mergedBy": null,
+        "title": "[SCREEN] fix(select): Root do Radix controlado pelo valor",
+        "head": "fix/select-radix-root",
+        "mergeCommit": null,
+        "createdAt": "2026-12-07T10:00:00Z",
+        "isDraft": false,
+        "author": "igormeloonebeat"
+      }
+    ],
+    "events": [
+      {
+        "type": "selfreview",
+        "at": "2026-12-08T10:00:00Z",
+        "actor": "igormeloonebeat",
+        "note": "measured against origin/main × 1a2b3c4"
+      }
+    ],
+    "process_files": [],
+    "bundle": null,
+    "parked": null,
+    "dependencies": [],
+    "pipeline": {
+      "staging": [
+        "staging-web"
+      ],
+      "production": [
+        "production-web"
+      ],
+      "provider": "woodpecker"
+    },
+    "qa": null
+  },
+  "state": {
+    "state": "4a",
+    "label": "aguardando o review do revisor",
+    "next_command": "pr-review 1015",
+    "next_actor": "maintainer",
+    "blockers": [],
+    "warnings": [],
+    "blocked": false,
+    "desde": {
+      "at": "2026-12-08T10:00:00Z",
+      "fato": "selfreview by @igormeloonebeat"
+    },
+    "prazo": {
+      "dias": 1,
+      "passados": 1
+    },
+    "criticidade": null,
+    "dormente": false,
+    "estacionada": null,
+    "em_preparo": false,
+    "salvaguarda_furada": false,
+    "entrou_em_homologacao": false,
+    "trilha": {
+      "modo": "two_environments",
+      "vazia": false,
+      "rodada_hml": 1,
+      "reaberta": null,
+      "passos": [
+        {
+          "id": "implement",
+          "titulo": "Implement",
+          "marca": "done",
+          "vez": "author",
+          "nota": null,
+          "subitens": []
+        },
+        {
+          "id": "pair",
+          "titulo": "Open the Pair",
+          "marca": "done",
+          "vez": "author",
+          "nota": null,
+          "subitens": []
+        },
+        {
+          "id": "self_review",
+          "titulo": "Self-review",
+          "marca": "done",
+          "vez": "author",
+          "nota": null,
+          "subitens": []
+        },
+        {
+          "id": "review",
+          "titulo": "Review until Approval",
+          "marca": "current",
+          "vez": "maintainer",
+          "nota": null,
+          "subitens": []
+        },
+        {
+          "id": "release_staging",
+          "titulo": "Release to Staging",
+          "marca": "pending",
+          "vez": "maintainer",
+          "nota": null,
+          "subitens": []
+        },
+        {
+          "id": "validation_staging",
+          "titulo": "Validation in Staging",
+          "marca": "pending",
+          "vez": "author",
+          "nota": null,
+          "subitens": []
+        },
+        {
+          "id": "release_production",
+          "titulo": "Release to Production",
+          "marca": "pending",
+          "vez": "maintainer",
+          "nota": null,
+          "subitens": []
+        },
+        {
+          "id": "close_cycle",
+          "titulo": "Close the cycle",
+          "marca": "pending",
+          "vez": "maintainer",
+          "nota": null,
+          "subitens": []
+        }
+      ],
+      "atual": {
+        "passo": "review",
+        "agora": "pr-review 1015",
+        "vez": "maintainer",
+        "quem": {
+          "sua": true,
+          "texto": "the Turn is yours"
+        },
+        "destrava": "an Approval by a Maintainer",
+        "antes": [],
+        "depois": [
+          {
+            "texto": "Release to Staging",
+            "vez": "maintainer"
+          },
+          {
+            "texto": "Validation in Staging",
+            "vez": "author"
+          }
+        ]
+      },
+      "alerta": null,
+      "conjunto": {
+        "membros": 2,
+        "previstos": 0,
+        "validados": 0,
+        "sem_validado": [],
+        "elegiveis": []
+      }
+    },
+    "dependencias": [],
+    "servicos": [
+      "web"
+    ],
+    "rodada_hml": {
+      "pr": 1171,
+      "branch": "feat/npi-range-expansion-f1",
+      "replica_de": null,
+      "cobre_tip": true
+    },
+    "conjunto": null
+  },
+  "comando": "/jp:pr-review 1015",
+  "url": "https://github.com/onebeatco/jaguar-beta",
+  "github": {
+    "read_until": "2026-12-10T13:02:00Z",
+    "origin": "consulta",
+    "partial": false
+  }
+}

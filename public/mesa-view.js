@@ -6,7 +6,7 @@ import { SITUACOES, situacaoDe } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, achadosDoDevflow, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura,
+  CAIXAS, achadosDoDevflow, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura,
   mapaOuEstado, ordemNova, pilulaDaVez, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -25,6 +25,7 @@ const TRACOS = Object.freeze({
   medir: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   mais: 'M12 5v14M5 12h14',
   fechar: 'M6 6l12 12M18 6 6 18',
+  seguir: 'M9 6l6 6-6 6',
 });
 /** A Sessão de passo de fora da Mesa: o Clawd parado, de borda tracejada (Web-Mesa-Estados-2). */
 const DE_FORA = Object.freeze({ situacao: 'fora', cor: '#B9B7D6', corTexto: '#C8C6E4', pose: 'parado', anel: 'nenhum' });
@@ -139,17 +140,54 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   const pode = () => Boolean(dados?.podeMedir);
   /** Os ▶ pedem o launch, o claude e o jp do Mac servindo. */
   const podeAgir = () => Boolean(dados?.podeAgir && dados?.plugin?.serve);
-  const opcoes = () => ({ podeAgir: podeAgir() });
+  /** Os ▶ que acabaram de ir, à espera da resposta do POST: chaveDeAbrindo → a máquina escolhida (null: a Escolha). */
+  const abrindo = new Map();
+  const opcoes = () => ({ podeAgir: podeAgir(), abrindo });
   /** A recusa da última ação (o 409 do bloqueio diz a máquina), na gaveta aberta ou no alerta do topo. */
   let erroDaAcao = '';
   const confirmaNo = el('dialog', 'carga-confirm');
   confirmaNo.id = 'mesa-confirm';
   document.body.append(confirmaNo);
 
-  /** O "revisar N" com mais de 4 pede confirmação: abre uma Demanda por Change. */
-  const confirmacaoDe = (b) => b.confirma ?? (b.acao === 'review' && b.prs?.length > 4
-    ? `Abrir ${b.prs.length} Demandas de review, uma por Change? Elas abrem uma por vez, onde a máquina sugerir; o resto espera vaga.`
-    : null);
+  /**
+   * A escolha da máquina do review (Desvio 15): só as do projeto. Com uma, nada a escolher; com mais, a Escolha
+   * (marcada) e cada máquina, em rádios. Devolve o nó e quem lê a escolhida (null: a Escolha decide).
+   */
+  function escolhaDaMaquina(ids) {
+    if (ids.length < 2) return { no: null, escolhida: () => null };
+    const campo = el('fieldset', 'mesa-escolha');
+    campo.append(el('legend', '', 'Onde abrir'));
+    const opcao = (valor, nome, linha) => {
+      const rotulo = el('label', 'mesa-escolha-opcao');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'mesa-maquina';
+      radio.value = valor;
+      radio.checked = !valor;
+      rotulo.append(radio, el('span', 'mesa-escolha-nome', nome), el('span', 'mesa-escolha-linha', linha));
+      return rotulo;
+    };
+    campo.append(opcao('', 'A Escolha decide', 'a que tiver vaga'), ...ids.map((id) => opcao(id, maquinas().find((m) => m.id === id)?.nome ?? id, 'abre já, mesmo no limite')));
+    return { no: campo, escolhida: () => campo.querySelector('input:checked')?.value || null };
+  }
+
+  /** O texto da confirmação de um botão, ou null para agir direto. O ▶ review sempre confirma. */
+  function confirmacaoDe(b) {
+    if (b.confirma) return { titulo: b.t.replace(/^▶ /, ''), texto: b.confirma };
+    if (b.acao !== 'review') return null;
+    const ids = b.maquinas ?? [];
+    const onde = ids.length === 1 ? ` ${ids[0] === 'mac' ? 'no' : 'na'} ${maquinas().find((m) => m.id === ids[0])?.nome ?? ids[0]}` : '';
+    if (b.prs.length === 1) {
+      return {
+        titulo: `Revisar o #${b.prs[0]}?`, botao: 'Revisar',
+        texto: `Abre uma sessão do Claude com o /jp:pr-review${onde}. O review fica num rascunho e só vai ao GitHub quando você publicar.`,
+      };
+    }
+    return {
+      titulo: `Revisar ${b.prs.length} Changes?`, botao: `Revisar ${b.prs.length}`,
+      texto: `Abre uma Demanda de review por Change${onde}, uma por vez; as que não couberem esperam vaga. Cada review fica num rascunho até você publicar.`,
+    };
+  }
 
   /**
    * Um botão da Mesa: Abrir a sessão, o ▶ (POST /api/mesa/acao), um descarte (/script) ou o Cancelar da espera.
@@ -158,27 +196,48 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   async function agir(raia, b, no) {
     if (b.href) {
       location.hash = b.href;
-      return;
+      return '';
     }
-    const [caminho, corpoDoPedido] = b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
-      : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
-        : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina: b.maquina }];
+    const confirmacao = confirmacaoDe(b);
+    const escolha = b.acao === 'review' ? escolhaDaMaquina(b.maquinas ?? []) : { no: null, escolhida: () => null };
     const pedir = async () => {
-      const r = await api.post(caminho, corpoDoPedido);
-      const recusadas = r?.recusadas?.length ? ` ${r.recusadas.length} ficaram de fora: ${r.recusadas.map((x) => `#${x.pr} ${x.motivo}`).join('; ')}.` : '';
-      erroDaAcao = recusadas.trim();
+      const maquina = escolha.escolhida() ?? b.maquina;
+      const [caminho, corpoDoPedido] = b.script ? ['/api/mesa/script', { raia: raia.id, script: b.script, alvo: b.alvo }]
+        : b.cancelar ? ['/api/mesa/cancelar', { id: b.cancelar }]
+          : ['/api/mesa/acao', { raia: raia.id, acao: b.acao, caixa: b.caixa, prs: b.prs, maquina }];
+      // O POST leva uns segundos (lê as Sessões de passo e abre a sessão): até ele voltar, a linha diz "abrindo…".
+      const chaves = b.acao && !b.script ? (b.prs ?? []).map((n) => chaveDeAbrindo(raia.id, n)) : [];
+      chaves.forEach((k) => abrindo.set(k, maquina ?? null));
+      if (no) {
+        no.disabled = true;
+        if (chaves.length) no.textContent = 'abrindo…';
+      }
+      if (chaves.length) pintar();
+      try {
+        const r = await api.post(caminho, corpoDoPedido);
+        const recusadas = r?.recusadas?.length ? ` ${r.recusadas.length} ficaram de fora: ${r.recusadas.map((x) => `#${x.pr} ${x.motivo}`).join('; ')}.` : '';
+        erroDaAcao = recusadas.trim();
+      } finally {
+        chaves.forEach((k) => abrindo.delete(k));
+      }
     };
-    const texto = confirmacaoDe(b);
     try {
-      if (texto) {
+      if (confirmacao) {
+        // A confirmação fecha logo no "Revisar": o "abrindo…" aparece na linha, não no diálogo.
+        let pedido = null;
         await new Promise((feito) => {
-          confirmar(confirmaNo, { titulo: b.t.replace(/^▶ /, ''), texto, manter: 'Voltar', botao: b.script ? 'Descartar' : 'Seguir', perigo: Boolean(b.script), agir: async () => { await pedir(); feito(); } });
+          confirmar(confirmaNo, {
+            ...confirmacao, manter: 'Voltar', botao: confirmacao.botao ?? (b.script ? 'Descartar' : 'Seguir'), perigo: Boolean(b.script), corpo: escolha.no,
+            agir: async () => {
+              pedido = pedir();
+              pedido.catch(() => {}); // o erro é lido no await de baixo
+              if (b.script) await pedido;
+            },
+          });
           confirmaNo.addEventListener('close', feito, { once: true });
         });
-      } else {
-        if (no) no.disabled = true;
-        await pedir();
-      }
+        if (pedido) await pedido;
+      } else await pedir();
     } catch (error) {
       erroDaAcao = `Não deu: ${error.message}`;
     }
@@ -624,20 +683,31 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
 
   // ---------- gaveta ----------
 
+  /** A linha de cima de uma Change: o número, o título e a idade, inteira um link para a Ficha, com "ficha ›" à direita. */
+  function topoDaLinha(raia, pr, titulo, idade, alerta = false) {
+    const topo = link('', 'mesa-linha-topo', rotaDaMesa(raia.id, null, pr));
+    topo.setAttribute('aria-label', `Abrir a ficha do #${pr}: ${titulo}`);
+    const quando = el('span', 'mesa-linha-idade', idade ?? '');
+    if (alerta) quando.dataset.alerta = '';
+    const ficha = el('span', 'mesa-linha-ficha', 'ficha');
+    ficha.append(icone(TRACOS.seguir, 14, 2.4));
+    topo.append(el('span', 'mesa-linha-pr', `#${pr}`), el('span', 'mesa-linha-titulo', titulo), quando, ficha);
+    return topo;
+  }
+
   function linhaDaGaveta(raia, l) {
     const no = el('div', 'mesa-linha');
     if (l.statusTipo) no.dataset.status = l.statusTipo;
-    const topo = el('div', 'mesa-linha-topo');
-    const idade = el('span', 'mesa-linha-idade', l.idade ?? '');
-    if (l.alerta) idade.dataset.alerta = '';
-    topo.append(link(`#${l.pr}`, 'mesa-linha-pr', rotaDaMesa(raia.id, null, l.pr)), el('span', 'mesa-linha-titulo', l.titulo), idade);
+    const topo = topoDaLinha(raia, l.pr, l.titulo, l.idade, l.alerta);
     const sub = el('div', 'mesa-linha-sub');
     sub.append(el('span', '', l.sub));
     if (l.bundle) sub.append(el('span', 'mesa-bundle', l.bundle));
     no.append(topo, sub);
     if (l.status) {
       const status = el('div', 'mesa-linha-status');
-      if (l.statusTipo !== 'vaga') status.append(l.statusTipo === 'mesa' ? clawdDaMesa({ modo: 'revisao' }) : clawd(l.statusTipo));
+      if (l.statusTipo === 'abrindo') status.append(el('span', 'mesa-girando'));
+      else if (l.statusTipo === 'mesa') status.append(clawdDaMesa({ modo: 'revisao', situacao: l.situacao }));
+      else if (l.statusTipo !== 'vaga') status.append(clawd(l.statusTipo));
       status.append(el('span', '', l.status));
       no.append(status);
     }
@@ -713,7 +783,19 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       return no;
     }));
     const lista = el('div', 'mesa-gaveta-lista');
-    lista.append(...g.linhas.map((l) => linhaDaGaveta(raia, l)));
+    // Em Revisar, dois blocos: as em review em cima e as disponíveis embaixo, cada um com o seu título e quantas.
+    const emReview = g.linhas.filter((l) => l.emReview);
+    const blocos = caixa.id === 'revisar' && emReview.length
+      ? [['Em review', 'abrindo, rodando ou com rascunho', emReview], ['Para revisar', 'ninguém revisando ainda', g.linhas.filter((l) => !l.emReview)]]
+      : [[null, null, g.linhas]];
+    for (const [titulo, nota, linhas] of blocos) {
+      if (titulo && linhas.length) {
+        const cabecaDoBloco = el('div', 'mesa-bloco-titulo mesa-grupo-titulo');
+        cabecaDoBloco.append(el('b', '', `${titulo} · ${linhas.length}`), el('span', 'mesa-nota', nota));
+        lista.append(cabecaDoBloco);
+      }
+      lista.append(...linhas.map((l) => linhaDaGaveta(raia, l)));
+    }
     if (!g.linhas.length) lista.append(el('p', 'mesa-nota', caixa.vazia));
     if (g.sobras.length) {
       const sobras = el('div', 'mesa-sobras');
@@ -734,10 +816,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       lista.append(titulo, ...g.espera.map((e) => {
         const linha = el('div', 'mesa-linha');
         linha.dataset.status = 'espera';
-        const topo = el('div', 'mesa-linha-topo');
-        topo.append(link(`#${e.pr}`, 'mesa-linha-pr', rotaDaMesa(raia.id, null, e.pr)), el('span', 'mesa-linha-titulo', e.titulo),
-          el('span', 'mesa-linha-idade', e.idade ?? ''));
-        linha.append(topo, el('span', 'mesa-linha-porque', e.porque));
+        linha.append(topoDaLinha(raia, e.pr, e.titulo, e.idade), el('span', 'mesa-linha-porque', e.porque));
         if (e.status) linha.append(el('div', 'mesa-linha-status', e.status));
         if (e.botoes.length) linha.append(botoesNo(raia, e.botoes));
         return linha;
@@ -747,7 +826,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     if (doPe) {
       const pe = el('div', 'mesa-gaveta-pe');
       pe.append(botaoDaMesa(raia, { ...doPe, t: `▶ ${doPe.t}`, classe: 'cheio' }),
-        el('span', 'mesa-nota', 'abre uma Demanda por Change, na máquina que a Escolha sugerir'));
+        el('span', 'mesa-nota', 'uma Demanda por Change; a máquina se escolhe antes de abrir'));
       partes.push(pe);
     }
     gavetaNo.replaceChildren(...partes);
@@ -788,7 +867,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     /** A raia de GET /api/mesa com este id, ou null: a ficha lê dela a linha da Change e a Espera. */
     raia: (id) => raias().find((r) => r.id === id) ?? null,
     /** Os botões da Ficha: o mesmo agir da gaveta, e as máquinas e o podeAgir da última leitura. */
-    agir: (id, b) => agir(raias().find((r) => r.id === id) ?? { id }, b),
+    agir: (id, b, no) => agir(raias().find((r) => r.id === id) ?? { id }, b, no),
     daMesa: () => ({ maquinas: maquinas(), podeAgir: podeAgir() }),
     /** Cada render: a primeira vez (e a cada volta à visão) lê a Mesa e pede as medições velhas; depois, só quando o carimbo muda. */
     desenhar() {
