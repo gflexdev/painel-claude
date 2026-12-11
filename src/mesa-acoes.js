@@ -164,6 +164,8 @@ export function createMesaAcoes(deps) {
   let fila = Promise.resolve();
   const decidindo = new Set();
   const lidaEm = new Map();
+  /** As Trains da Mesa cujo `run` está vivo na máquina: a sessão ociosa está esperando ele, não você. */
+  const emFundo = new Set();
   /** Uma vez de cada: a espera, o pedido e o tique não abrem sessões juntos. */
   const emFila = (fn) => {
     const vez = fila.then(fn);
@@ -274,6 +276,22 @@ export function createMesaAcoes(deps) {
     return Array.isArray(linhas) && !linhas.some((l) => numeroDaChange(l) === a.change);
   }
   /** A sessão parada guarda a última fala dela no resumo: é a pergunta que a linha mostra até você responder. */
+  /** Confere se o `run` da Train está vivo na máquina da ação; falha na conferência conta como parada (avisa você). */
+  async function verFundo(a, trabalhando) {
+    if (trabalhando) {
+      emFundo.delete(a.id);
+      return;
+    }
+    const raia = raiaDa(a);
+    try {
+      const saida = raia ? await medicao.rodar(raia.id, a.maquina, 'train_rodando', { ambiente: a.caixa === 'production' ? 'production' : 'staging' }) : '';
+      if (/^sim$/m.test(String(saida))) emFundo.add(a.id);
+      else emFundo.delete(a.id);
+    } catch {
+      emFundo.delete(a.id);
+    }
+  }
+
   async function guardarPergunta(a, sessionId) {
     const texto = await ultimoTexto(sessionId);
     if (texto && banco.acao(a.id)?.estado === 'rodando') banco.mudarAcao(a.id, { resumo: texto });
@@ -392,6 +410,7 @@ export function createMesaAcoes(deps) {
         }
         const trabalhando = store.get(sessao?.id)?.status === 'working';
         if (sessao && !trabalhando && !a.resumo) await guardarPergunta(a, sessao.id);
+        if (a.acao === 'train' && sessao) await verFundo(a, trabalhando);
         if (!a.chave) continue;
         const lida = lidaEm.get(a.id);
         if (lida === undefined || agora() - lida >= (trabalhando ? MINUTO : 5 * MINUTO)) {
@@ -439,7 +458,7 @@ export function createMesaAcoes(deps) {
     /** As sessões da Mesa paradas esperando você (o selo do menu); o review com rascunho já conta pela medição. */
     paradas() {
       return banco.acoesAtivas().filter((a) => {
-        if (a.estado !== 'rodando') return false;
+        if (a.estado !== 'rodando' || emFundo.has(a.id)) return false;
         const status = store.get(sessaoDa(a)?.id)?.status;
         if (!status || status === 'working' || status === 'ended') return false;
         const raia = raiaDa(a);
@@ -483,6 +502,7 @@ export function createMesaAcoes(deps) {
           titulo: a.demandaId ? banco.demanda(a.demandaId)?.titulo ?? null : null,
           demandaId: a.demandaId, sessionId: sessao?.id ?? null, situacao: sessao ? store.get(sessao.id)?.status ?? null : null,
           posicao: a.estado === 'esperando' ? espera.indexOf(a.id) + 1 : null,
+          emFundo: a.estado === 'rodando' && emFundo.has(a.id),
         };
       });
     },

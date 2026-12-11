@@ -244,3 +244,9 @@ test('a Train: o ambiente validado, o plano em formato novo recusado e o Pipelin
   assert.equal(pipelineDaFicha(ficha, 7).execucoes[0].url, null);
   assert.deepEqual(pipelineDaFicha(ficha, 8), { execucoes: [], avisos: [] });
 });
+
+test('train_rodando: o pgrep do run da Train, que não acha a si mesmo, com o ambiente validado', () => {
+  const script = scriptDaMesa('train_rodando', { clone: '/m/beta', plugin: '/p/jp', ambiente: 'staging' });
+  assert.match(script, /pgrep -f 'flow-train-collect\[\.\]mjs run \.\*--environment staging' >\/dev\/null && echo sim \|\| echo nao/);
+  assert.throws(() => scriptDaMesa('train_rodando', { clone: '/m/beta', plugin: '/p/jp', ambiente: "x'; rm" }), /ambiente inválido/);
+});

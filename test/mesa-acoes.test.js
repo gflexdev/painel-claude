@@ -42,7 +42,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
       if (medicao.semSsh) throw new Error('ssh fora');
       return (registros[maquina] ?? []).map((chave) => ({ chave }));
     },
-    rodar: async (raia, maquina, chamada, extra) => { rodadas.push([maquina, chamada, extra]); return 'ok\n'; },
+    rodar: async (raia, maquina, chamada, extra) => { rodadas.push([maquina, chamada, extra]); return medicao.saidaDe?.[chamada] ?? 'ok\n'; },
     pedir: (raia, tipo) => pedidas.push([raia, tipo]),
   };
   const abrirDemanda = async (o) => {
@@ -343,4 +343,20 @@ test('decidirReview: o texto vai à sessão do review da Mesa; sem review, sem r
   assert.deepEqual(app.enviadas, [['s1', textoDaDecisao('publicar', { pr: 1015, veredito: 'approved' })]]);
   app.banco.encerrarSessao('s1', 2_000);
   assert.match((await erroDe(app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'descartar' }))).message, /Publicar review/);
+});
+
+test('a Train que roda em segundo plano (o run do jp vivo) não é parada: some da sua vez e a gaveta sabe', async () => {
+  const app = montar({ registros: { 'vps-dev': ['esteira-hml'] } });
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'train', caixa: 'staging', maquina: 'vps-dev' });
+  app.store.sessoes.s1.status = 'idle';
+  app.medicao.saidaDe = { train_rodando: 'sim\n' };
+  await app.acoes.tique();
+  assert.deepEqual(app.rodadas.filter(([, c]) => c === 'train_rodando'), [['vps-dev', 'train_rodando', { ambiente: 'staging' }]]);
+  assert.equal(app.acoes.paradas(), 0);
+  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).emFundo, true);
+  // O run terminou e a sessão continua ociosa: agora sim ela espera você.
+  app.medicao.saidaDe = { train_rodando: 'nao\n' };
+  await app.acoes.tique();
+  assert.equal(app.acoes.paradas(), 1);
+  assert.equal(app.acoes.daRaia(RAIA).find((a) => a.id === r.abertas[0]).emFundo, false);
 });
