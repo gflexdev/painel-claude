@@ -6,18 +6,27 @@
 //   GET  /api/mesa/pr/<pr>             a busca fora da Mesa: flow.sh em cada raia, uma por vez
 //   GET  /api/mesa/repositorios        as raias candidatas com pasta no Mac, a topologia e as chaves
 //   POST /api/mesa/chaves              { projeto, repositorio, na_mesa?, vigiado?, auto?, ordem? }
+//   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina? }: o ▶ (PR 9, src/mesa-acoes.js)
+//   POST /api/mesa/script              { raia, script, alvo }: os descartes, sem sessão
+//   POST /api/mesa/cancelar            { id }: a ação que espera vaga
 // Todas pedem o token. As que rodam script ou mudam algo pedem também o Ajuste Abrir sessões (launch); o GET /api/mesa
 // não pede, e por isso sem o launch não devolve caminho de máquina. <raia> é o id de uma raia da Mesa e <pr> só dígitos:
 // o resto é recusado com 400 antes de chegar a qualquer script.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBody, sendJson } from './http.js';
+import { ACOES, SCRIPTS } from './mesa-acoes.js';
 import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js';
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+))?$/;
 const PR = /^\d{1,7}$/;
+const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar']);
+const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
+const ID = /^[\w-]{1,80}$/;
+const MAX_PRS = 100;
+const numeroDePr = (n) => Number.isInteger(n) && n > 0 && n <= 9_999_999;
 const OFF = 'desligado nos Ajustes';
 const STATUS_DO_ERRO = { 'sem-clone': 409, 'sem-plugin': 409, recusa: 404 };
 /** A busca no Dev-flow para de começar raias novas depois disto; as que ficaram voltam como falha `tempo`. */
@@ -28,10 +37,14 @@ export const temTopologiaNoMac = (clone) => existsSync(join(clone, '.claude', 'f
 
 /**
  * @param {object} deps banco, cadastro() (a cópia em memória), raias() (raiasDaMesa), medicao (src/mesa-medicao.js),
- *   maquinas() (as da escolha), corDe(projeto), temTopologia(clone), aoMudarChaves(), isOn(chave), hasToken(req, url)
+ *   maquinas() (as da escolha), corDe(projeto), temTopologia(clone), aoMudarChaves(), isOn(chave), hasToken(req, url),
+ *   mesaAcoes (src/mesa-acoes.js; null sem banco), motorDisponivel()
  */
 export function createMesaRoutes(deps) {
-  const { banco, cadastro, raias, medicao, maquinas, corDe, temTopologia = temTopologiaNoMac, aoMudarChaves, isOn, hasToken } = deps;
+  const {
+    banco, cadastro, raias, medicao, maquinas, corDe, temTopologia = temTopologiaNoMac, aoMudarChaves, isOn, hasToken,
+    mesaAcoes = null, motorDisponivel = () => false,
+  } = deps;
   const erro = (res, status, texto, extra = {}) => sendJson(res, status, { success: false, error: texto, ...extra });
 
   async function lerCorpo(req, res) {
@@ -61,13 +74,14 @@ export function createMesaRoutes(deps) {
         plugin: plugin ?? null,
         pluginProcurado: plugin !== undefined,
         podeMedir: launch,
+        podeAgir: launch && Boolean(mesaAcoes) && motorDisponivel(),
         maquinas: maquinas().map(({ id, nome }) => ({ id, nome })),
         logins: Object.fromEntries(Object.entries(medicao.logins()).map(([id, l]) => [id, { estado: l.estado, login: l.login }])),
         raias: raias().map((r) => {
           const estado = medicao.estado(r.id);
           return {
             id: r.id, nome: r.nome, projeto: r.projeto, repositorio: r.repositorio, cor: corDe(r.projeto), vigiado: r.vigiado, auto: r.auto, ordem: r.ordem,
-            ...estado, semClone: estado.semClone.map(semCaminho),
+            ...estado, semClone: estado.semClone.map(semCaminho), acoes: mesaAcoes?.daRaia(r) ?? [],
           };
         }),
       },
@@ -115,6 +129,63 @@ export function createMesaRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { achados, falhas } });
   }
 
+  /** O erro das ações: o `status` que elas dão, ou 502. */
+  const erroDaAcao = (res, error) => erro(res, error.status ?? 502, error.message);
+
+  /** O corpo do ▶, conferido aqui: nada torto chega à medição nem ao motor. */
+  function corpoDaAcao(corpo) {
+    if (typeof corpo.raia !== 'string' || !raiaPeloId(raias(), corpo.raia)) return 'a raia não está na Mesa';
+    if (!ACOES.includes(corpo.acao)) return 'ação desconhecida';
+    if (corpo.caixa !== undefined && !CAIXAS.has(corpo.caixa)) return 'caixa inválida';
+    if (corpo.prs !== undefined && (!Array.isArray(corpo.prs) || corpo.prs.length > MAX_PRS || !corpo.prs.every(numeroDePr))) return 'números de PR inválidos';
+    if (corpo.maquina !== undefined && !maquinas().some((m) => m.id === corpo.maquina)) return 'máquina desconhecida';
+    if (corpo.acao === 'login' && corpo.maquina === undefined) return 'o login pede a máquina';
+    return null;
+  }
+
+  async function acao(req, res) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const torto = corpoDaAcao(corpo);
+    if (torto) return erro(res, 400, torto);
+    try {
+      const { raia, acao: qual, caixa, prs, maquina } = corpo;
+      return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina }) });
+    } catch (error) {
+      return erroDaAcao(res, error);
+    }
+  }
+
+  async function script(req, res) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const raia = typeof corpo.raia === 'string' ? raiaPeloId(raias(), corpo.raia) : null;
+    if (!raia) return erro(res, 400, 'a raia não está na Mesa');
+    if (!SCRIPTS.includes(corpo.script)) return erro(res, 400, 'script desconhecido');
+    const alvoBom = corpo.script === 'descartar_rascunho' ? numeroDePr(corpo.alvo) : typeof corpo.alvo === 'string' && ID.test(corpo.alvo);
+    if (!alvoBom) return erro(res, 400, 'alvo inválido');
+    try {
+      return sendJson(res, 200, { success: true, data: await mesaAcoes.script({ raia: raia.id, script: corpo.script, alvo: corpo.alvo }) });
+    } catch (error) {
+      return erroDaAcao(res, error);
+    }
+  }
+
+  async function cancelar(req, res) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    if (typeof corpo.id !== 'string' || !ID.test(corpo.id)) return erro(res, 400, 'id inválido');
+    try {
+      mesaAcoes.cancelar(corpo.id);
+      return sendJson(res, 200, { success: true, data: { cancelada: corpo.id } });
+    } catch (error) {
+      return erroDaAcao(res, error);
+    }
+  }
+
   function repositorios(res) {
     const chaves = banco?.chavesDaMesa() ?? [];
     const doPar = (r) => chaves.find((c) => chave(c.projeto) === chave(r.projeto) && chave(c.repositorio) === chave(r.repositorio));
@@ -151,7 +222,7 @@ export function createMesaRoutes(deps) {
       const rota = ROTA.exec(url.pathname);
       if (!rota) return false;
       const [, nome, raiaCrua, prDaFicha, prDaBusca] = rota;
-      const post = ['medir', 'chaves'].includes(nome);
+      const post = POST.has(nome);
       if (req.method !== (post ? 'POST' : 'GET')) return false;
       const leitura = !nome && !raiaCrua && !prDaBusca;
       if (!hasToken(req, url) || (!leitura && !isOn('launch'))) {
@@ -160,6 +231,9 @@ export function createMesaRoutes(deps) {
       } else if (leitura) mesa(res);
       else if (nome === 'medir') await medir(req, res);
       else if (nome === 'chaves') await chaves(req, res);
+      else if (nome === 'acao') await acao(req, res);
+      else if (nome === 'script') await script(req, res);
+      else if (nome === 'cancelar') await cancelar(req, res);
       else if (nome === 'repositorios') repositorios(res);
       else if (prDaBusca) {
         if (!PR.test(prDaBusca)) erro(res, 400, 'número do PR inválido');
