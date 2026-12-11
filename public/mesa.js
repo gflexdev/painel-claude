@@ -643,6 +643,8 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   const esteira = viva && plano ? esteiraDaTrain(plano, caixa.id) : null;
   // Com a Esteira, as Changes da Train aparecem só nas estações dela.
   const naEsteira = new Set(esteira?.passos.map((p) => p.pr) ?? []);
+  // A publicação de uma Change pela Mesa (release) também anda a Esteira: a linha dela some, e o cartão vira a cabeça.
+  const publicando = esteira ? acoesDa(raia, caixa.id).find((a) => ativa(a) && a.change != null && a.chave?.startsWith('esteira-')) : null;
   return {
     titulo: `${caixa.nome} · ${raia.nome}`,
     n: ativas.length,
@@ -679,6 +681,7 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
     })),
     // A Esteira entra no lugar das livres quando a Train da caixa está viva; parada, o porquê vai na nota do ▶ Train.
     esteira,
+    daEsteira: publicando ? { titulo: publicando.titulo ?? `${publicando.acao} · ${caixa.nome}`, ...daAcao(publicando, maquinas, agir) } : null,
     porqueDaTrain: !viva && plano && AMBIENTE[caixa.id] ? porqueDaTrain(plano, AMBIENTE[caixa.id]) : null,
     fins,
     limparFins: agir && fins.length > 1 ? { t: 'Dispensar todos', dispensar: fins.map((f) => f.id), classe: 'leve' } : null,

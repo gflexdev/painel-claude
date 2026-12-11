@@ -548,3 +548,13 @@ test('a Train da Mesa em segundo plano: andando, sem sua vez, e a gaveta diz que
   const m = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).mesa[0];
   assert.deepEqual([m.onde, m.statusTipo, m.pergunta ?? null], ['pela Mesa · Mac · a Train roda em segundo plano', 'mesa', null]);
 });
+
+test('a publicação de uma Change pela Mesa anda a Esteira: o cartão dela vira a cabeça, não "de fora da Mesa"', () => {
+  const r = raia({ passos: [], rascunhos: [], acoes: [acao({ id: 'p', acao: 'release', caixa: 'staging', chave: 'esteira-hml', pr: 677, change: 678, titulo: 'Publicar #677 em HML · BETA' })] });
+  const plano = { emCurso: [{ prod: 678, hml: 677, titulo: 'PR 678', autor: 'batista', state: '5c', desde: null, migracao: false, encosta: false, espera: false }], ordem: [], espera: [], motivo: null };
+  const g = gaveta(r, 'staging', MAQUINAS, AGORA, { ...AGIR, plano });
+  assert.deepEqual(g.esteira.passos.map((p) => p.pr), [678]);
+  assert.equal(g.daEsteira.titulo, 'Publicar #677 em HML · BETA');
+  assert.equal(g.daEsteira.statusTipo, 'mesa');
+  assert.equal(gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).daEsteira, null, 'sem plano, sem Esteira: o cartão fica na linha');
+});
