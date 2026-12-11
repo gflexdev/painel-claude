@@ -646,14 +646,15 @@ function handleStream(req, res) {
 async function detalheDoMotor(id) {
   const sessao = banco?.sessao(id);
   if (!sessao) return {};
-  const demanda = banco.demanda(sessao.demandaId);
+  // A sessão de uma Ação não tem Demanda: o detalhe vem sem demanda, estado e entrega.
+  const demanda = sessao.demandaId ? banco.demanda(sessao.demandaId) : null;
   return {
     conversa: await motor.conversa(id),
     demanda,
-    estado: estadoDe(demanda.id),
-    entrega: banco.ultimaEntrega(demanda.id),
-    entregas: banco.contarEntregas(demanda.id),
-    sessoesDaDemanda: banco.sessoesDaDemanda(demanda.id).length,
+    estado: demanda && estadoDe(demanda.id),
+    entrega: demanda && banco.ultimaEntrega(demanda.id),
+    entregas: demanda ? banco.contarEntregas(demanda.id) : 0,
+    sessoesDaDemanda: demanda ? banco.sessoesDaDemanda(demanda.id).length : 1,
     proposta: sessao.propostaModo ? { modo: sessao.propostaModo, motivo: sessao.propostaMotivo } : null,
     medicao: banco.medicao(id),
     motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina },

@@ -78,7 +78,7 @@ export function createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }) {
     }
     const demanda = novaDemanda({ titulo, pasta, projeto });
     banco.criarDemanda(demanda);
-    const sessionId = await motor.abrir({ demanda, modelo, pedido, maquina, modo });
+    const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo });
     aoAbrir?.(sessionId);
     if (vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
     log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${modo}, ${modelo}, ${maquina})`);

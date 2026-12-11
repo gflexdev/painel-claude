@@ -156,9 +156,11 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
   });
   return { motor, abertas, store, banco: db, permissions, run, spawn, ferramentas };
 }
-const abrir = (motor, pedido = 'Investigue a consulta') => motor.abrir({ demanda: DEMANDA, modelo: 'haiku', pedido });
-const abrirLeitura = (motor, modo = 'investigacao', pedido = 'Ache a duplicidade') => motor.abrir({ demanda: DEMANDA, modelo: 'opus', pedido, modo });
-const abrirNaVps = (motor, pedido = 'Investigue a consulta') => motor.abrir({ demanda: DEMANDA_VPS, modelo: 'haiku', pedido, maquina: 'vps-dev' });
+const daDemanda = (demanda) => ({ tipo: 'demanda', ...demanda });
+const DA_ACAO = Object.freeze({ tipo: 'acao', id: 'a1', titulo: 'Review #1015', pasta: '/u/dev/loja', projeto: 'loja' });
+const abrir = (motor, pedido = 'Investigue a consulta') => motor.abrir({ dono: daDemanda(DEMANDA), modelo: 'haiku', pedido });
+const abrirLeitura = (motor, modo = 'investigacao', pedido = 'Ache a duplicidade') => motor.abrir({ dono: daDemanda(DEMANDA), modelo: 'opus', pedido, modo });
+const abrirNaVps = (motor, pedido = 'Investigue a consulta') => motor.abrir({ dono: daDemanda(DEMANDA_VPS), modelo: 'haiku', pedido, maquina: 'vps-dev' });
 
 test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente limpo e o primeiro pedido na fila', async () => {
   const antes = process.env.ANTHROPIC_API_KEY;
@@ -182,7 +184,7 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.deepEqual(recebidas, ['Investigue a consulta']);
     assert.deepEqual(banco.sessao(id), {
       id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
-      propostaModo: null, propostaMotivo: null,
+      propostaModo: null, propostaMotivo: null, acaoId: null,
     });
     assert.equal('hooks' in options, false, 'Livre abre como antes, sem a trava');
     assert.equal('mcpServers' in options, false, 'e sem as ferramentas do painel');
@@ -1063,4 +1065,26 @@ test('fonteDeComandos: com a sessão abrindo, espera o mesmo processo; se ela n�
   abrir(lento.motor).catch(() => {});
   await assentar();
   await assert.rejects(lento.motor.fonteDeComandos('sessao-1'), /ainda está abrindo/);
+});
+
+test('abrir com dono Ação: a sessão grava a Ação, nenhuma Demanda, e leva o título da Ação', async () => {
+  const { motor, abertas, banco } = montar();
+  const id = await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', modo: 'revisao' });
+  await assentar();
+  assert.equal(abertas[0].options.cwd, '/u/dev/loja');
+  assert.deepEqual(abertas[0].recebidas.length, 1);
+  assert.equal(banco.sessao(id).acaoId, 'a1');
+  assert.equal(banco.sessao(id).demandaId, null);
+  assert.equal(banco.demanda('a1'), null);
+  assert.equal(motor.titulo(id), 'Review #1015');
+});
+
+test('passar para Livre numa sessão da Ação: a Livre nova é da mesma Ação, sem Demanda', async () => {
+  const { motor, banco } = montar();
+  const id = await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Ache', modo: 'investigacao' });
+  const nova = await motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: true });
+  assert.equal(banco.sessao(nova).acaoId, 'a1');
+  assert.equal(banco.sessao(nova).demandaId, null);
+  assert.ok(banco.sessao(id).encerradaEm);
+  assert.equal(motor.titulo(nova), 'Review #1015');
 });

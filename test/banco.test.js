@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createBanco } from '../src/banco.js';
+import { MIGRACOES, createBanco } from '../src/banco.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1000 };
 const SESSAO = { id: 's1', demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2000 };
@@ -23,7 +23,7 @@ function novo(arquivo = ':memory:') {
 test('guarda e lê a demanda e a sessão', () => {
   const banco = novo();
   assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
-  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null });
+  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null });
   assert.equal(banco.sessao('nao-existe'), null);
 });
 
@@ -179,7 +179,7 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
 
     const verifica = (banco) => {
       assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
-      assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null });
+      assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null });
       const { ultimo } = banco.medicao('s1');
       assert.equal(ultimo.modo, 'livre');
       assert.equal(ultimo.duracaoMs, 900);
@@ -194,9 +194,9 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
       return v;
     };
     createBanco({ arquivo });
-    assert.equal(versao(), 8);
+    assert.equal(versao(), 9);
     verifica(createBanco({ arquivo }));
-    assert.equal(versao(), 8);
+    assert.equal(versao(), 9);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -360,4 +360,49 @@ test('chaves da Mesa: renomear o projeto (até só a grafia) leva as chaves; apa
   assert.deepEqual(banco.chavesDaMesa().map((c) => c.repositorio), ['', 'front']);
   banco.apagarProjeto('JAGUAR BETA');
   assert.deepEqual(banco.chavesDaMesa().map((c) => c.projeto), ['Intranet']);
+});
+
+test('a migração 9 reconstrói a sessão com dono: as sessões de um banco na versão 8 ficam com todos os campos', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v8-'));
+  const arquivo = join(dir, 'painel.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    antigo.exec('PRAGMA foreign_keys = ON;');
+    MIGRACOES.slice(0, 8).forEach((sql) => antigo.exec(sql));
+    antigo.exec('PRAGMA user_version = 8;');
+    antigo.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)')
+      .run(DEMANDA.id, DEMANDA.titulo, DEMANDA.pasta, DEMANDA.projeto, DEMANDA.criadaEm);
+    const sessoes = [
+      { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null },
+      { ...SESSAO, id: 's2', modo: 'investigacao', abertaEm: 2100, encerradaEm: null, propostaModo: 'analise', propostaMotivo: 'achei a causa' },
+      { ...SESSAO, id: 's3', maquina: 'vps-dev', modelo: 'haiku', abertaEm: 2200, encerradaEm: 2500, propostaModo: null, propostaMotivo: null },
+    ];
+    const insere = antigo.prepare(`INSERT INTO sessao (id, demanda_id, modo, maquina, modelo, cwd, aberta_em, encerrada_em,
+      proposta_modo, proposta_motivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    sessoes.forEach((s) => insere.run(s.id, s.demandaId, s.modo, s.maquina, s.modelo, s.cwd, s.abertaEm, s.encerradaEm, s.propostaModo, s.propostaMotivo));
+    antigo.prepare(`INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES ('d1', 's2', 'investigacao', 'achados', 'x', 2300)`).run();
+    antigo.close();
+
+    const banco = createBanco({ arquivo });
+    assert.deepEqual(banco.sessoesDaDemanda('d1'), sessoes.map((s) => ({ ...s, acaoId: null })));
+    assert.equal(banco.ultimaEntrega('d1').sessaoId, 's2');
+    banco.fechar();
+    const db = new DatabaseSync(arquivo);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 9);
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a sessão tem um dono só: Demanda ou Ação; a da Ação não entra nas sessões de nenhuma Demanda', () => {
+  const banco = novo();
+  const { id, demandaId, ...resto } = SESSAO;
+  assert.throws(() => banco.criarSessao({ ...resto, id: 's2' }), /CHECK/);
+  assert.throws(() => banco.criarSessao({ ...resto, id: 's3', demandaId, acaoId: 'a1' }), /CHECK/);
+  banco.criarSessao({ ...resto, id: 's4', acaoId: 'a1' });
+  assert.equal(banco.sessao('s4').acaoId, 'a1');
+  assert.equal(banco.sessao('s4').demandaId, null);
+  assert.deepEqual(banco.sessoesDaDemanda('d1').map((s) => s.id), [id]);
 });

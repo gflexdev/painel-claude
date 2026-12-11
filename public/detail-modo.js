@@ -113,10 +113,10 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
 
   $('motor-trocar').addEventListener('click', (e) => trocar(outroModo(atual?.motorInfo?.modo), e.currentTarget));
   $('motor-livre').addEventListener('click', abrirLivre);
-  const concluir = (e) => atual && agir(rotaDaDemanda(atual.demanda.id, 'concluir'), {}, 'Demanda concluída.', e.currentTarget);
+  const concluir = (e) => atual?.demanda && agir(rotaDaDemanda(atual.demanda.id, 'concluir'), {}, 'Demanda concluída.', e.currentTarget);
   $('motor-concluir').addEventListener('click', concluir);
   $('motor-demanda-concluir').addEventListener('click', concluir);
-  $('motor-continuar').addEventListener('click', (e) => atual && agir(rotaDaDemanda(atual.demanda.id, 'continuar'), {}, '', e.currentTarget));
+  $('motor-continuar').addEventListener('click', (e) => atual?.demanda && agir(rotaDaDemanda(atual.demanda.id, 'continuar'), {}, '', e.currentTarget));
   $('motor-proposta-nao').addEventListener('click', (e) => agir(rotaDaSessao(sessionId(), 'proposta'), { aceitar: false }, 'Proposta descartada.', e.currentTarget));
   $('motor-proposta-sim').addEventListener('click', (e) => {
     const modo = atual?.proposta?.modo;
@@ -166,7 +166,7 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
 
       const concluida = data.estado?.estado === 'concluida';
       $('motor-demanda-linha').textContent = linhaDaDemanda({ estado: data.estado, sessoes: data.sessoesDaDemanda ?? 1, entregas: data.entregas ?? 0 });
-      $('motor-demanda-concluir').hidden = concluida;
+      $('motor-demanda-concluir').hidden = concluida || !data.demanda;
 
       const faixa = mostraFaixa(data);
       $('motor-faixa').hidden = !faixa;

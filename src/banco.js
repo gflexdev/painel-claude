@@ -14,7 +14,7 @@ const COLUNAS_DE_MEDICAO = CAMPOS
   .join(', ');
 
 /** Cada item é uma versão do banco (PRAGMA user_version); só se acrescenta no fim. */
-const MIGRACOES = Object.freeze([
+export const MIGRACOES = Object.freeze([
   `CREATE TABLE demanda (
      id TEXT PRIMARY KEY, titulo TEXT NOT NULL, pasta TEXT NOT NULL, projeto TEXT NOT NULL,
      criada_em INTEGER NOT NULL, concluida_em INTEGER);
@@ -88,6 +88,20 @@ const MIGRACOES = Object.freeze([
    CREATE INDEX mesa_acao_estado ON mesa_acao (estado, pedida_em);`,
   // 8: a ação terminada que você dispensou sai da gaveta antes das 24 h.
   'ALTER TABLE mesa_acao ADD COLUMN dispensada_em INTEGER;',
+  // 9: a sessão tem um dono, Demanda ou Ação (spec da Mesa com Ações, 3.5). O SQLite não tira NOT NULL de outro jeito:
+  // cria, copia, apaga e renomeia (migrar roda com as chaves estrangeiras desligadas). A tabela acao nasce no #117:
+  // até lá acao_id não tem REFERENCES.
+  `CREATE TABLE sessao_nova (
+     id TEXT PRIMARY KEY, demanda_id TEXT REFERENCES demanda(id), acao_id TEXT, modo TEXT NOT NULL,
+     maquina TEXT NOT NULL, modelo TEXT NOT NULL, cwd TEXT NOT NULL, aberta_em INTEGER NOT NULL, encerrada_em INTEGER,
+     proposta_modo TEXT, proposta_motivo TEXT,
+     CHECK ((demanda_id IS NULL) <> (acao_id IS NULL)));
+   INSERT INTO sessao_nova (id, demanda_id, modo, maquina, modelo, cwd, aberta_em, encerrada_em, proposta_modo, proposta_motivo)
+     SELECT id, demanda_id, modo, maquina, modelo, cwd, aberta_em, encerrada_em, proposta_modo, proposta_motivo FROM sessao;
+   DROP TABLE sessao;
+   ALTER TABLE sessao_nova RENAME TO sessao;
+   CREATE INDEX sessao_por_demanda ON sessao(demanda_id, aberta_em);
+   CREATE INDEX sessao_por_acao ON sessao(acao_id, aberta_em);`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -99,7 +113,7 @@ const COLUNAS_GRAVADAS = CAMPOS.flatMap((campo) => [COLUNA[campo], `${COLUNA[cam
 const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo], turno[campo]]);
 
 const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
-  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo FROM sessao`;
+  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
   respondida_em AS respondidaEm FROM entrega`;
 const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
@@ -132,10 +146,12 @@ function transacao(db, fazer) {
   }
 }
 
+/** Roda com as chaves estrangeiras desligadas (a 9 reconstrói uma tabela referida); confere-as antes de cada COMMIT. */
 function migrar(db) {
   const { user_version: versao } = db.prepare('PRAGMA user_version').get();
   MIGRACOES.slice(versao).forEach((sql, indice) => transacao(db, () => {
     db.exec(sql);
+    if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error(`a migração ${versao + indice + 1} quebrou uma chave estrangeira`);
     db.exec(`PRAGMA user_version = ${versao + indice + 1}`);
   }));
 }
@@ -144,8 +160,9 @@ function migrar(db) {
 export function createBanco({ arquivo }) {
   const db = new DatabaseSync(arquivo);
   if (arquivo !== ':memory:') chmodSync(arquivo, 0o600);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF;');
   migrar(db);
+  db.exec('PRAGMA foreign_keys = ON;');
 
   const insereTurno = db.prepare(`INSERT INTO turno (sessao_id, fim, duracao_ms, resultado, modo, ${COLUNAS_GRAVADAS.join(', ')})
     VALUES (?, ?, ?, ?, ?, ${COLUNAS_GRAVADAS.map(() => '?').join(', ')})`);
@@ -192,9 +209,10 @@ export function createBanco({ arquivo }) {
   return {
     criarDemanda,
     demanda: (id) => plano(db.prepare(`${DEMANDA} WHERE id = ?`).get(id)),
-    criarSessao({ id, demandaId, modo, maquina, modelo, cwd, abertaEm }) {
-      db.prepare('INSERT INTO sessao (id, demanda_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(id, demandaId, modo, maquina, modelo, cwd, abertaEm);
+    /** O dono é a Demanda (demandaId) ou a Ação (acaoId), um só: o CHECK da tabela recusa nenhum e os dois. */
+    criarSessao({ id, demandaId = null, acaoId = null, modo, maquina, modelo, cwd, abertaEm }) {
+      db.prepare('INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm);
     },
     sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
     sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),

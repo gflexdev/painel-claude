@@ -66,3 +66,10 @@ test('com o SDK de verdade o servidor monta (o zod do esquema é o que o SDK esp
   assert.equal(servidor.type, 'sdk');
   assert.equal(servidor.name, 'painel');
 });
+
+test('entregar numa sessão sem Demanda (a de uma Ação) recusa e não grava', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarSessao({ id: 's1', acaoId: 'a1', modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
+  const acoes = acoesDoPainel({ id: 's1', banco, agora: () => 50, aoMudar: () => assert.fail('não avisa') });
+  assert.throws(() => acoes.entregar({ tipo: 'achados', texto: 'x' }), /sem Demanda/);
+});

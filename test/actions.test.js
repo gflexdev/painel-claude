@@ -50,9 +50,9 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
   const motor = {
     disponivel: () => !semClaude,
     conhece: (id) => doMotor.has(id),
-    abrir: async ({ demanda, modelo, pedido, maquina, modo }) => {
+    abrir: async ({ dono, modelo, pedido, maquina, modo }) => {
       if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
-      calls.push(['abrir', { pasta: demanda.pasta, titulo: demanda.titulo, modelo, pedido, maquina, modo }]);
+      calls.push(['abrir', { pasta: dono.pasta, titulo: dono.titulo, modelo, pedido, maquina, modo }]);
       doMotor.add('nova-1');
       return 'nova-1';
     },
@@ -570,8 +570,9 @@ test('abrirDemanda: a pasta, a máquina e o claude conferidos; o caminho bom gra
   assert.equal(aberta.sessionId, 'sessao-1');
   assert.equal(demandas[0].projeto, 'BETA');
   assert.equal(demandas[0].id, aberta.demandaId);
-  assert.deepEqual({ ...chamadas[0], demanda: undefined }, {
-    demanda: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao',
+  assert.deepEqual(chamadas[0].dono, { tipo: 'demanda', ...demandas[0] });
+  assert.deepEqual({ ...chamadas[0], dono: undefined }, {
+    dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao',
   });
   assert.deepEqual(vigiadas, ['sessao-1']);
 });
