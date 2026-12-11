@@ -496,9 +496,9 @@ export function createMesaAcoes(deps) {
     const [c] = a.changes;
     let nova;
     try {
+      if (!woodpecker) throw new Error('sem o token do Woodpecker nos Ajustes');
       const url = pipelineDaFicha(await medicao.ficha(raia.id, c.change), c.pr).execucoes.find((e) => e.url)?.url;
       if (!url) throw new Error(`o #${c.pr} não tem execução do Pipeline na Ficha`);
-      if (!woodpecker) throw new Error('sem o token do Woodpecker nos Ajustes');
       nova = await woodpecker.reexecutar(url);
     } catch (error) {
       if (error.tipo === 'fora') aplicarNaAcao(a.id, { tipo: 'devflowFora' });
@@ -715,10 +715,11 @@ export function createMesaAcoes(deps) {
       // A fila antes: a executando que não religar agora vira aguardando e não deve tentar de novo na mesma subida.
       await aguardandoAgora();
       for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'executando')) {
-        const script = CATALOGO[a.tipo].executa !== 'sessao';
-        const sessao = script ? null : sessaoDaAcao(a.id);
+        const { executa } = CATALOGO[a.tipo];
+        const sessao = executa === 'sessao' ? sessaoDaAcao(a.id) : null;
+        const meio = { sessao: 'sem a sessão viva', script: 'no meio do script', api: 'no meio do pedido ao Woodpecker' }[executa];
         if (sessao && !sessao.encerradaEm) await religar(a);
-        else aplicarNaAcao(a.id, { tipo: 'sessaoFim', porQue: `o servidor reiniciou ${script ? 'no meio do script' : 'sem a sessão viva'}: a conferência decide` });
+        else aplicarNaAcao(a.id, { tipo: 'sessaoFim', porQue: `o servidor reiniciou ${meio}: a conferência decide` });
       }
     }),
     /** Do onSessionChange: o fim do turno de uma sessão da Mesa e a vaga que uma encerrada deixa. */

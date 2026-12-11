@@ -13,6 +13,8 @@ validada, **Divergência**, cancelada), gravada antes de rodar, com histórico q
 **Change** aparece no **Efeito esperado** da Ação, marcado como "confirmando". O Dev-flow continua sendo o único juiz
 do estado da **Change**: a Ação só valida quando ele confirma o efeito. O que ele não confirma no prazo vira
 **Divergência**, que só o dono resolve. Na Mesa, a Ação substitui a **Demanda** e é dona das **Sessões** que abre.
+A exceção é a falha certa do próprio ato (#126): a execução que o Reexecutar pediu e que o Woodpecker mostra vermelha
+vira Divergência sem esperar o prazo. O verde dela, sozinho, não valida: ainda espera o `deploy_*` do Dev-flow.
 
 Como conferir a cada 30 s pelos scripts do plugin é lento demais, o painel **lê** o Dev-flow pelo cliente oficial
 que o plugin `jp` traz (`devflow-cliente`), com o login do plugin no Mac. Os **atos** continuam saindo pelo `jp`

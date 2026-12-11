@@ -55,7 +55,8 @@ export function prsDosEventos(acao, passos) {
  * - login: o `whoami` responde na máquina da Ação.
  * - validar e reprovar: confirmando, o evento `validated` / `rejected` no PR de PROD depois do pedido.
  * - reexecutar_pipeline (#126): confirmando, a execução nova (`pipeline`, lida no Woodpecker) com todo workflow verde e
- *   o `deploy_*` do ambiente no PR dela depois do pedido. Um workflow que falhou contradiz; sem leitura, o prazo decide.
+ *   o `deploy_*` do ambiente no PR dela depois do pedido. Um workflow que falhou na execução que a Ação pediu contradiz (a
+ *   falha é certa; o verde ainda espera o Dev-flow, ADR 0008); sem leitura, o prazo decide.
  * `eventos` levam o `pr` de onde vieram; `sessaoParada` é a sessão fora do turno (espera você ou acabou).
  */
 export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEncerrada = false, sessaoParada = false, fila = null, confirmandoDesde = null, login = null, pipeline = null }) {
@@ -101,7 +102,8 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
     const ws = pipeline?.workflows ?? [];
     const caidos = ws.filter((w) => w.situacao === 'falhou').map((w) => w.nome);
     if (caidos.length) return { tipo: 'leitura', confirmadas: [], contradiz: `a execução #${execucao.numero} do Pipeline falhou: ${caidos.join(', ')}` };
-    const verde = ws.length > 0 && ws.every((w) => w.situacao === 'ok');
+    // O workflow pulado (o `when:` do Woodpecker) chega como nao_rodou e não segura a execução.
+    const verde = ws.some((w) => w.situacao === 'ok') && !ws.some((w) => w.situacao === 'rodando');
     return verde && subiram(acao, eventos).length ? confirma : null;
   }
   if (EVENTO_DA_VALIDACAO[acao.tipo]) return eventos.some((e) => e.tipo === EVENTO_DA_VALIDACAO[acao.tipo] && depois(acao, e)) ? confirma : null;

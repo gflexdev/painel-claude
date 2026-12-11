@@ -170,8 +170,10 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
   passa a executando, lê a execução do PR na Ficha e faz o `POST`; a execução nova (`{ numero, url }`) entra em
   `changes[0].execucao` na mesma transição que a leva a confirmando. Sem token o pedido dá 409 sem gravar; o Woodpecker
   que recusa, ou a Ficha sem execução, é Divergência. A conferência lê a execução nova a cada leitura: um workflow que
-  falhou é Divergência; todos verdes e o `deploy_*` no PR do ambiente depois do pedido validam; o resto espera os 30 min.
-  Com ele, a `mesa_acao` não recebe mais linhas.
+  falhou é Divergência (a exceção do ADR 0008: a falha do próprio ato é certa); um verde ao menos, nenhum rodando (o
+  pulado por `when:` não segura) e o `deploy_*` no PR do ambiente depois do pedido validam; o resto espera os 30 min. Com
+  o Pipeline rodando, o Reexecutar não aparece. Com ele, a `mesa_acao` não recebe mais linhas; o código que ainda a lê
+  (a espera por vaga, o fim pelo registro, o `daRaia`) fica para uma limpeza à parte.
 
 ### 3.8 Rotas (`src/mesa-rotas.js`)
 

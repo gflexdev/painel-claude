@@ -329,6 +329,8 @@ test('fatoDaLeitura do reexecutar (#126): a execução nova verde e o deploy_* d
   const confirma = { tipo: 'leitura', confirmadas: [1172], contradiz: null };
   const leitura = (p, eventos = [deploy(1171)]) => ({ passos: [], rascunhos: [], eventos, pipeline: p });
   assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'ok'))), confirma);
+  assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'nao_rodou'))), confirma, 'o workflow pulado (when:) não segura');
+  assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('nao_rodou'))), null, 'nenhum verde ainda');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'rodando'))), null, 'rodando: espera');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok'), [])), null, 'verde sem o deploy: espera');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok'), [deploy(1171, 'deploy_production')])), null, 'o deploy de outro ambiente');

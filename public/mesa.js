@@ -98,7 +98,7 @@ function workflowsDe(p) {
 /** O botão Reexecutar (#126): a Ação reexecutar_pipeline da Change, no PR do ambiente da caixa, com a confirmação. */
 const reexecutarDe = (change, pr, caixa, t = 'Reexecutar') => ({
   t, acao: 'reexecutar_pipeline', caixa, prs: [change], classe: 'aceso', titulo: `Reexecutar o Pipeline do #${pr}?`, botao: 'Reexecutar',
-  confirma: `O Woodpecker abre uma execução nova do Pipeline do #${pr}. A Ação confere a execução nova verde e o deploy_${caixa} em até 30 min.`,
+  confirma: `O Woodpecker abre uma execução nova do Pipeline do #${pr}. A Ação valida quando ela ficar verde e o Dev-flow registrar a subida para ${caixa === 'production' ? 'Production' : 'Staging'}.`,
 });
 const segundosEmTexto = (s) => (s == null ? '' : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`);
 /**
@@ -116,7 +116,8 @@ export function pipelineDaVista(dados, pr = null) {
       ? ws.flatMap((w) => w.passos.map((s) => ({ nome: ws.length > 1 ? `${w.nome} · ${s.nome}` : s.nome, estado: s.situacao, tempo: segundosEmTexto(s.duracao) })))
       : workflowsDe({ pipeline: p }).map((w) => ({ nome: w.nome, estado: w.estado, tempo: '' }));
     const log = p.detalhe?.log;
-    const pode = Boolean(p.detalhe && !p.detalhe.erro && p.caixa && dados.change);
+    // Rodando, não há o que reexecutar.
+    const pode = Boolean(p.detalhe && !p.detalhe.erro && p.caixa && dados.change && !ws?.some((w) => w.situacao === 'rodando'));
     return {
       pr: p.pr, link: p.execucoes.find((e) => e.url)?.url ?? null, erro: p.detalhe?.erro ?? null, passos,
       botao: pode ? reexecutarDe(dados.change, p.pr, p.caixa) : null,
@@ -715,7 +716,8 @@ function comPipeline(linha, l, plano, caixaId) {
   const ambiente = AMBIENTE[caixaId];
   return {
     ...linha, status: textoDoCurso(p, ambiente), statusTipo: falhou(p) ? 'wait' : 'pipeline', workflows: workflowsDe(p),
-    botoes: [abrirNoCi(p), ...linha.botoes].filter(Boolean),
+    // Rodando, não há o que reexecutar.
+    botoes: [abrirNoCi(p), ...linha.botoes.filter((b) => falhou(p) || b.acao !== 'reexecutar_pipeline')].filter(Boolean),
   };
 }
 

@@ -271,7 +271,8 @@ O que o painel ou o log-job viu e não cai em nenhum projeto cadastrado.
 ## Relações
 
 - O Dev-flow é o juiz do **Efeito esperado** de toda **Ação**; o Woodpecker só mostra e reexecuta o Pipeline. Pipeline
-  verde no Woodpecker sem o Dev-flow confirmar ainda é "confirmando"
+  verde no Woodpecker sem o Dev-flow confirmar ainda é "confirmando"; vermelho na execução que o Reexecutar pediu é
+  **Divergência** (ADR 0008)
 - Reexecutar um Pipeline é uma **Ação** como as outras, com registro e **Efeito esperado**
 - Toda mudança de estado de uma **Ação** fica no histórico dela, que nunca se apaga
 - Uma **Ação** cuja **Máquina** sumiu nunca reabre sozinha em outra; com o Dev-flow fora, o prazo de confirmação
