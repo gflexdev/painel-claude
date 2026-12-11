@@ -28,9 +28,9 @@ const LOG = Array.from({ length: 60 }, (_, i) => ({ line: i, data: b64(`linha ${
 function fetchFalso(respostas = {}) {
   const pedidos = [];
   const fetch = async (url, opcoes = {}) => {
-    pedidos.push({ url: String(url), headers: opcoes.headers ?? {} });
+    pedidos.push({ url: String(url), method: opcoes.method ?? 'GET', headers: opcoes.headers ?? {} });
     const caminho = new URL(url).pathname;
-    const r = respostas[caminho] ?? (caminho === '/api/repos/5/pipelines/17' ? PIPELINE : caminho === '/api/repos/5/logs/17/103' ? LOG : { http: 404 });
+    const r = respostas[`${opcoes.method ?? 'GET'} ${caminho}`] ?? respostas[caminho] ?? (caminho === '/api/repos/5/pipelines/17' ? PIPELINE : caminho === '/api/repos/5/logs/17/103' ? LOG : { http: 404 });
     if (r === 'pendura') {
       return new Promise((_, reject) => opcoes.signal.addEventListener('abort', () => reject(Object.assign(new Error('abortado'), { name: 'AbortError' }))));
     }
@@ -115,6 +115,22 @@ test('o log que falha não derruba os passos', async () => {
   const p = await wp.pipeline(URL_DA_EXECUCAO);
   assert.equal(p.workflows[0].passos.length, 4);
   assert.equal(p.log, null);
+});
+
+test('reexecutar: POST no Pipeline da execução, só ao host dos Ajustes; devolve o número e o endereço da execução nova', async () => {
+  const { wp, pedidos } = cliente({ respostas: { 'POST /api/repos/5/pipelines/17': { number: 18, status: 'pending' } } });
+  assert.deepEqual(await wp.reexecutar(URL_DA_EXECUCAO), { numero: 18, url: `${HOST}/repos/5/pipeline/18` });
+  assert.deepEqual(pedidos.map((p) => [p.method, p.url, p.headers.Authorization]), [['POST', `${HOST}/api/repos/5/pipelines/17`, `Bearer ${TOKEN}`]]);
+});
+
+test('reexecutar recusa sem token, de outra origem, com o 401 e sem o número novo', async () => {
+  const erroDe = (p) => p.then(() => null, (e) => e.message);
+  assert.equal(await erroDe(cliente({ config: null }).wp.reexecutar(URL_DA_EXECUCAO)), 'sem o token do Woodpecker nos Ajustes');
+  const fora = cliente();
+  assert.equal(await erroDe(fora.wp.reexecutar('https://evil.example.com/repos/5/pipeline/17/1')), 'a execução não é do Woodpecker dos Ajustes');
+  assert.equal(fora.pedidos.length, 0);
+  assert.equal(await erroDe(cliente({ respostas: { 'POST /api/repos/5/pipelines/17': { http: 401 } } }).wp.reexecutar(URL_DA_EXECUCAO)), 'o token do Woodpecker venceu; troque nos Ajustes');
+  assert.equal(await erroDe(cliente({ respostas: { 'POST /api/repos/5/pipelines/17': { status: 'pending' } } }).wp.reexecutar(URL_DA_EXECUCAO)), 'o Woodpecker não devolveu o número da execução nova');
 });
 
 // --- As rotas dos Ajustes ---

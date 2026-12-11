@@ -48,14 +48,14 @@ function ultimasLinhas(entradas) {
 export function createWoodpecker({ config, fetch = globalThis.fetch, prazoMs = PRAZO_MS }) {
   const configurado = () => Boolean(config()?.token && config()?.host);
 
-  async function ler(host, token, caminho) {
+  async function ler(host, token, caminho, method = 'GET') {
     const corte = new AbortController();
     const relogio = setTimeout(() => corte.abort(), prazoMs);
     try {
       let resposta;
       try {
         // Sem seguir redirecionamento: o cabeçalho com o token não sai do host dos Ajustes.
-        resposta = await fetch(`${host}${caminho}`, { headers: { Authorization: `Bearer ${token}` }, signal: corte.signal, redirect: 'error' });
+        resposta = await fetch(`${host}${caminho}`, { method, headers: { Authorization: `Bearer ${token}` }, signal: corte.signal, redirect: 'error' });
       } catch {
         throw falha(FORA);
       }
@@ -99,6 +99,20 @@ export function createWoodpecker({ config, fetch = globalThis.fetch, prazoMs = P
       } catch (error) {
         return { erro: error.erro ?? FORA };
       }
+    },
+    /**
+     * Reexecuta o Pipeline da execução (POST na API): { numero, url } da execução nova. Lança com a mensagem para a
+     * Divergência: sem token, de outra origem, o 401, o tempo-limite e a resposta sem número.
+     */
+    async reexecutar(url) {
+      if (!configurado()) throw falha('sem o token do Woodpecker nos Ajustes');
+      const c = config();
+      const alvo = alvoDaExecucao(url, c.host);
+      if (!alvo) throw falha('a execução não é do Woodpecker dos Ajustes');
+      const nova = await ler(c.host, c.token, `/api/repos/${alvo.repoId}/pipelines/${alvo.numero}`, 'POST');
+      const numero = Number(nova?.number);
+      if (!Number.isInteger(numero) || numero <= 0) throw falha('o Woodpecker não devolveu o número da execução nova');
+      return { numero, url: `${c.host}/repos/${alvo.repoId}/pipeline/${numero}` };
     },
   };
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Woodpecker falso para conferir a Mesa à mão (spec da Mesa com Ações, 3.7): https com um certificado próprio, que só
 // o processo de teste aceita. Responde o Pipeline 17 do repositório 5 (o da Ficha #1185 do jp falso) e o log do passo
-// que falhou; o token aceito é o do argumento, e qualquer outro dá 401 (para ver o "token venceu").
+// que falhou; o token aceito é o do argumento, e qualquer outro dá 401 (para ver o "token venceu"). O POST do Reexecutar
+// (#126) abre a execução 18, que roda por 20 s e fica verde.
 //   node test/fixtures/woodpecker-falso.mjs <token> [--porta 7791]
 // Mostra a origem e o arquivo do certificado: suba o painel de teste com
 //   NODE_EXTRA_CA_CERTS=<certificado> JP_FALSO_CI=<origem> node scripts/mesa-teste.mjs
@@ -40,12 +41,22 @@ const PIPELINE = {
 const linhas = [...Array.from({ length: 50 }, (_, i) => `#${i + 1} layer ${i + 1}/50 pushed`), 'push-image: denied: requested access to the resource is denied', 'error: exit status 1'];
 const LOG = linhas.map((l, i) => ({ id: i, step_id: 103, line: i, time: i, type: 1, data: Buffer.from(`${l}\n`).toString('base64') }));
 
+let reexecutadaEm = null;
 const servidor = createServer({ key: readFileSync(chave), cert: readFileSync(cert) }, (req, res) => {
   const json = (status, corpo) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(corpo)); };
   console.log(`${req.method} ${req.url} ${req.headers.authorization === `Bearer ${token}` ? 'token certo' : 'token errado'}`);
   if (req.headers.authorization !== `Bearer ${token}`) return json(401, { message: 'Unauthorized' });
   if (req.url === '/api/repos/5/pipelines/17') return json(200, PIPELINE);
   if (req.url === '/api/repos/5/logs/17/103') return json(200, LOG);
+  if (req.method === 'POST' && req.url === '/api/repos/5/pipelines/17') {
+    reexecutadaEm = Date.now();
+    return json(200, { number: 18, status: 'pending' });
+  }
+  if (req.url === '/api/repos/5/pipelines/18' && reexecutadaEm) {
+    const estado = Date.now() - reexecutadaEm < 20_000 ? 'running' : 'success';
+    const passos = PIPELINE.workflows[0].children.map((p) => ({ ...p, state: estado, started: s(0), finished: estado === 'success' ? s(30) : 0 }));
+    return json(200, { number: 18, status: estado, workflows: [{ ...PIPELINE.workflows[0], state: estado, children: passos }] });
+  }
   return json(404, { message: 'not found' });
 });
 servidor.listen(PORTA, '127.0.0.1', () => {

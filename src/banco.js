@@ -174,7 +174,7 @@ const acaoNovaDaLinha = (l) => (l ? { ...l, changes: JSON.parse(l.changes), cont
 /** Os campos que uma transição muda e a coluna de cada um. */
 const COLUNA_DA_ACAO_NOVA = Object.freeze({
   estado: 'estado', motivo: 'motivo', nota: 'nota', maquina: 'maquina', modelo: 'modelo', comando: 'comando', prazoAte: 'prazo_ate',
-  prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em',
+  prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em', changes: 'changes',
 });
 const ATIVAS = "('registrada', 'aguardando', 'executando', 'confirmando', 'divergencia')";
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
@@ -435,7 +435,7 @@ export function createBanco({ arquivo }) {
       const pares = Object.entries(campos).filter(([k]) => Object.hasOwn(COLUNA_DA_ACAO_NOVA, k));
       transacao(db, () => {
         if (pares.length) {
-          db.prepare(`UPDATE acao SET ${pares.map(([k]) => `${COLUNA_DA_ACAO_NOVA[k]} = ?`).join(', ')} WHERE id = ?`).run(...pares.map(([, v]) => v), id);
+          db.prepare(`UPDATE acao SET ${pares.map(([k]) => `${COLUNA_DA_ACAO_NOVA[k]} = ?`).join(', ')} WHERE id = ?`).run(...pares.map(([k, v]) => (k === 'changes' ? JSON.stringify(v) : v)), id);
         }
         db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES (?, ?, ?, ?, ?)').run(id, evento.em, evento.de ?? null, evento.para, evento.porQue);
       });

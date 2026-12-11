@@ -56,6 +56,14 @@ export const CATALOGO = Object.freeze({
     executa: 'script', efeito: () => 'reprovada',
     esperado: (a) => `o evento rejected do #${a.changes[0].pr} no Dev-flow depois do pedido`,
   }),
+  // Sem sessão nem script: o POST na API do Woodpecker (src/woodpecker.js); a execução nova entra em changes.
+  reexecutar_pipeline: Object.freeze({
+    executa: 'api', efeito: () => 'Pipeline rodando de novo',
+    esperado: (a) => {
+      const [c] = a.changes;
+      return `a execução ${c.execucao ? `#${c.execucao.numero}` : 'nova'} do Pipeline verde e o deploy_${a.caixa === 'production' ? 'production' : 'staging'} do #${c.change} no Dev-flow depois do pedido`;
+    },
+  }),
   login: Object.freeze({
     executa: 'sessao', modo: 'livre', efeito: () => 'entrando',
     esperado: (a) => `o whoami do Dev-flow respondendo na máquina ${a.maquina ?? '?'}`,

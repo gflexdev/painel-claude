@@ -18,6 +18,10 @@ const LEITURA = {
   },
 };
 
+const EXECUCAO = 'https://ci.example.com/repos/5/pipeline/17/1';
+/** A Ficha falsa: os PRs de HML e de PROD da Change com a execução do Pipeline (o 1171 e o 1172 da Change 1172). */
+const fichaCom = (prs, url = EXECUCAO) => ({ obs: { prs: prs.map((number) => ({ number, pipeline: { execucoes: [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url }] } })) } });
+
 function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, modelo = null, falhaAbrir = null } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'BETA', cliente: null, pastas: { mac: '/m/jaguar-beta' }, repositorios: [], apelidos: [] }, 1);
@@ -54,6 +58,17 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
     pedir: (raia, tipo) => pedidas.push([raia, tipo]),
     mudou: () => { medicao.versao = (medicao.versao ?? 0) + 1; },
     esquecer: (raia, a) => esquecidas.push([raia, a.chave, a.maquina]),
+    ficha: async (raia, change) => fichaCom([change - 1, change]),
+  };
+  // O Woodpecker falso: o reexecutar guarda o estado da Ação no instante do POST (ela já tem de estar gravada).
+  const reexecutadas = [];
+  const woodpecker = {
+    configurado: () => woodpecker.token !== false,
+    reexecutar: async (url) => {
+      reexecutadas.push([url, banco.acoesEmCurso().map((a) => [a.tipo, a.estado])]);
+      if (woodpecker.falha) throw new Error(woodpecker.falha);
+      return { numero: 18, url: 'https://ci.example.com/repos/5/pipeline/18' };
+    },
   };
   const abrirDemanda = async (o) => {
     if (falhaAbrir) throw new Error(falhaAbrir);
@@ -99,9 +114,9 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const acoes = createMesaAcoes({
     banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
     avisar: (a) => avisos.push(a), avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
-    pedidos: (sessionId) => pedidosDe[sessionId] ?? [],
+    pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker,
   });
-  return { divergencias, conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio, registros };
+  return { woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio, registros };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -197,17 +212,38 @@ test('a sessão parada da Ação conta no menu e a pergunta dela (o OK da Train)
   assert.deepEqual(app.acoes.andamentoDaRaia(RAIA)[0].pergunta, { id: 'p1', questions }, 'só a de pergunta, não a permissão de ferramenta');
 });
 
-test('ação sem chave: o Stop mede a Fila e a Demanda fica; concluída por você, termina com o resumo', async () => {
+test('reexecutar o Pipeline (#126): grava a Ação antes do POST no Woodpecker e guarda o número novo em changes', async () => {
   const app = montar();
-  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'pipeline', caixa: 'staging', prs: [1172] });
-  assert.deepEqual(app.abertas.map((o) => [o.maquina, o.pedido]), [['mac', '/jp:flow pipeline --pr 1172']]);
-  assert.equal(app.acoes.fimPorFora('s1'), false);
-  app.acoes.aoMudarSessao(...stop(app.store.sessoes.s1));
-  assert.deepEqual(app.pedidas, [['BETA', 'tudo']]);
-  assert.equal(app.banco.acao(r.abertas[0]).estado, 'rodando');
-  app.banco.concluirDemanda('d1', 5);
-  await app.acoes.tique();
-  assert.deepEqual([app.banco.acao(r.abertas[0]).estado, app.banco.acao(r.abertas[0]).resumo], ['terminada', 'Review aprovado com 1 achado.']);
+  const r = await app.acoes.pedir({ raia: 'BETA', acao: 'reexecutar_pipeline', caixa: 'staging', prs: [1172] });
+  assert.deepEqual(r.acoes.map((a) => [a.tipo, a.estado, a.change, a.pr, a.maquina, a.efeito]), [['reexecutar_pipeline', 'confirmando', 1172, 1171, 'mac', 'Pipeline rodando de novo']]);
+  assert.deepEqual(app.reexecutadas, [[EXECUCAO, [['reexecutar_pipeline', 'executando']]]], 'o POST vai com a Ação já gravada');
+  assert.deepEqual(r.acoes[0].changes, [{ change: 1172, pr: 1171, execucao: { numero: 18, url: 'https://ci.example.com/repos/5/pipeline/18' } }]);
+  assert.deepEqual(app.abertas, [], 'sem sessão');
+  const vista = app.acoes.verAcao(r.acoes[0].id);
+  assert.deepEqual(vista.historico.map((e) => e.para), ['registrada', 'executando', 'confirmando']);
+  assert.match(vista.esperado, /#18 do Pipeline verde e o deploy_staging do #1172/);
+});
+
+test('reexecutar o Pipeline (#126): sem token, 409 sem gravar; o Woodpecker que recusa e a Ficha sem execução viram Divergência', async () => {
+  const sem = montar();
+  sem.woodpecker.token = false;
+  const e = await erroDe(sem.acoes.pedir({ raia: 'BETA', acao: 'reexecutar_pipeline', caixa: 'staging', prs: [1172] }));
+  assert.deepEqual([e.status, e.message], [409, 'sem o token do Woodpecker nos Ajustes']);
+  assert.equal(sem.banco.acoesEmCurso().length, 0);
+
+  const recusa = montar();
+  recusa.woodpecker.falha = 'o token do Woodpecker venceu; troque nos Ajustes';
+  const e2 = await erroDe(recusa.acoes.pedir({ raia: 'BETA', acao: 'reexecutar_pipeline', caixa: 'production', prs: [1150] }));
+  assert.deepEqual([e2.status, e2.message], [502, 'o token do Woodpecker venceu; troque nos Ajustes']);
+  const [div] = recusa.banco.acoesEmCurso();
+  assert.deepEqual([div.estado, div.changes[0].pr], ['divergencia', 1150], 'em Production, o PR de PROD');
+  assert.equal(recusa.divergencias.length, 1);
+
+  const semExecucao = montar();
+  semExecucao.medicao.ficha = async () => ({ obs: { prs: [] } });
+  const e3 = await erroDe(semExecucao.acoes.pedir({ raia: 'BETA', acao: 'reexecutar_pipeline', caixa: 'staging', prs: [1172] }));
+  assert.deepEqual([e3.status, e3.message], [502, 'o #1171 não tem execução do Pipeline na Ficha']);
+  assert.equal(semExecucao.reexecutadas.length, 0);
 });
 
 test('revisar todas (crit. 16): 13 PRs viram 13 Ações; 4 por máquina executam, 5 aguardam; a encerrada puxa a mais antiga', async () => {

@@ -101,10 +101,11 @@ function montar(acoes) {
     a.estado = fato.tipo === 'sessaoFim' ? 'confirmando' : 'validada';
     return {};
   };
+  const woodpecker = { pipeline: async () => null };
   const conferencia = createConferencia({
-    banco, medicao, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`),
+    banco, medicao, woodpecker, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`),
   });
-  return { conferencia, relogio, lidas, estado, fatos, medicao, ajustes };
+  return { conferencia, relogio, lidas, estado, fatos, medicao, ajustes, woodpecker };
 }
 
 test('o review valida no tique em que o passo some com o rascunho pronto (crit. 3), sem esperar a Fila', async () => {
@@ -316,4 +317,40 @@ test('a Train lê os eventos de cada Change e não lê rascunhos; o login lê o 
   assert.deepEqual(app.lidas.rascunhos, []);
   assert.deepEqual(logins, [['BETA', 'vps-dev']]);
   assert.deepEqual(app.fatos, [['t1', 'leitura'], ['l1', 'sessaoFim'], ['l1', 'leitura']]);
+});
+
+const NOVA = { numero: 18, url: 'https://ci.example.com/repos/5/pipeline/18' };
+const reexecutar = (estado, o = {}) => ({
+  ...train(estado), id: 'p1', tipo: 'reexecutar_pipeline', caixa: 'staging', changes: [{ change: 1172, pr: 1171, execucao: NOVA }], ...o,
+});
+const pipeline = (...situacoes) => ({ workflows: situacoes.map((situacao, i) => ({ nome: `w${i}`, situacao, passos: [] })), log: null });
+
+test('fatoDaLeitura do reexecutar (#126): a execução nova verde e o deploy_* do PR do ambiente depois do pedido', () => {
+  const confirma = { tipo: 'leitura', confirmadas: [1172], contradiz: null };
+  const leitura = (p, eventos = [deploy(1171)]) => ({ passos: [], rascunhos: [], eventos, pipeline: p });
+  assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'ok'))), confirma);
+  assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'rodando'))), null, 'rodando: espera');
+  assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok'), [])), null, 'verde sem o deploy: espera');
+  assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok'), [deploy(1171, 'deploy_production')])), null, 'o deploy de outro ambiente');
+  assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura({ erro: 'o Woodpecker não respondeu' })), null, 'sem leitura: o prazo decide');
+  assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline())), null, 'sem workflow ainda');
+  assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'falhou'))),
+    { tipo: 'leitura', confirmadas: [], contradiz: 'a execução #18 do Pipeline falhou: w1' });
+  assert.deepEqual(fatoDaLeitura(reexecutar('confirmando', { changes: [{ change: 1172, pr: 1171 }] }), leitura(null)),
+    { tipo: 'leitura', confirmadas: [], contradiz: 'a execução nova do Pipeline não foi guardada' }, 'o servidor caiu entre o POST e a gravação');
+  assert.equal(fatoDaLeitura(reexecutar('executando'), leitura(pipeline('ok'))), null, 'o POST diz quando sai');
+  assert.deepEqual(prsDosEventos(reexecutar('confirmando'), []), [1171]);
+});
+
+test('a conferência do reexecutar lê a execução nova no Woodpecker; sem execução guardada, não lê', async () => {
+  const acoes = [reexecutar('confirmando', { pedidaEm: 50_000, prazoAte: 10 ** 9 })];
+  const app = montar(acoes);
+  app.estado.passos = [];
+  app.estado.eventos = [{ tipo: 'deploy_staging', em: 90_000 }];
+  const lidos = [];
+  app.woodpecker.pipeline = async (url) => { lidos.push(url); return pipeline('ok'); };
+  await app.conferencia.tique();
+  assert.deepEqual(lidos, [NOVA.url]);
+  assert.deepEqual(app.lidas.eventos, [['mac', 1171]]);
+  assert.deepEqual(app.fatos, [['p1', 'leitura']]);
 });

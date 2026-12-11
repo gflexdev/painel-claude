@@ -1,13 +1,16 @@
 // public/mesa-pipeline-view.js
 // O bloco "Pipeline · Woodpecker" (quadros Web-Mesa-Acao e Cel-Mesa-Acao), o mesmo na Ação aberta e na Ficha: os
 // passos (ou, sem token, o status de cada workflow), o link para o Woodpecker, o erro dele e o fim do log do passo que
-// falhou. Os itens vêm de pipelineDaVista (mesa.js).
+// falhou, e o Reexecutar (#126) com o token. Os itens vêm de pipelineDaVista (mesa.js).
 import { el } from './format.js';
 
 const MARCA = { ok: ['✓', 'verde'], falhou: ['✕', 'falhou'], rodando: ['●', 'rodando'], nao_rodou: ['·', 'não rodou'] };
 
-/** Os nós de um Pipeline, para o bloco de quem chama. `comPr` põe o número quando há mais de um. */
-export function pipelineNos(item, { comPr = false } = {}) {
+/**
+ * Os nós de um Pipeline, para o bloco de quem chama. `comPr` põe o número quando há mais de um; `botao(b)` desenha o
+ * Reexecutar do item (o botão da Mesa de quem chama), ou null quando você não pode agir.
+ */
+export function pipelineNos(item, { comPr = false, botao = null } = {}) {
   const cabeca = el('div', 'mesa-pipeline-cabeca');
   cabeca.append(el('p', 'mesa-acao-rotulo', comPr ? `Pipeline · #${item.pr}` : 'Pipeline · Woodpecker'));
   if (item.link) {
@@ -16,6 +19,8 @@ export function pipelineNos(item, { comPr = false } = {}) {
     Object.assign(a, { href: item.link, target: '_blank', rel: 'noopener noreferrer' });
     cabeca.append(a);
   }
+  const reexecutar = item.botao && botao ? botao(item.botao) : null;
+  if (reexecutar) cabeca.append(reexecutar);
   const lista = el('ul', 'mesa-workflows mesa-pipeline-passos');
   lista.append(...item.passos.map((p) => {
     const li = el('li');

@@ -557,11 +557,12 @@ if (banco) {
     },
     modelo: modeloDaMesa,
     pedidos: (sessionId) => permissions.forSession(sessionId),
+    woodpecker,
     log,
     onError: logError,
   });
   conferencia = createConferencia({
-    banco, medicao, raias: raiasDaMesaAgora, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
+    banco, medicao, raias: raiasDaMesaAgora, woodpecker, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
     // O turno acabou e só o segundo plano roda (`awaiting`): a sessão está parada, como na Mesa.
     situacao: (id) => {
       const s = store.get(id);

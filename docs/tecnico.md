@@ -325,7 +325,7 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
 ### As ações da Mesa (PR 9)
 
 - **O ▶** abre uma Demanda por Change no modo **Revisão** (`/jp:pr-review N --session`, ou `--publish` para publicar o
-  rascunho) ou **Publicação** (`/jp:flow train staging|production [--only N] --session`, `/jp:flow pipeline --pr N`,
+  rascunho) ou **Publicação** (`/jp:flow train staging|production [--only N] --session`,
   o conferir da Espera de `checkPrompt`/`batchCheckPrompt` do `flow-actions.mjs` do jp do Mac). Esses dois modos só
   abrem pela Mesa. A máquina é a que a Escolha sugere entre as que têm o clone da raia; o login vencido de uma VPS
   abre uma sessão Livre lá ("Entrar na VPS").
@@ -356,7 +356,7 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   `publicar_review` valida com um deles depois do pedido; o review publicado direto na sessão, sem rascunho, também.
   `descartar_rascunho` valida quando o PR sai da lista de rascunhos da máquina; `descartar_registro`, quando o passo
   sai do Dev-flow.
-- **Release, Train, conferir e login como Ações** (Mesa com Ações, #120): só o pipeline segue pela `mesa_acao`. A
+- **Release, Train, conferir e login como Ações** (Mesa com Ações, #120). A
   release e a Train levam uma Change por linha (a Train, todas as livres da caixa), cada uma com o PR do ambiente (o
   de HML em Staging, o de PROD em Production), e o selo "subindo para Staging/Production" desde o clique. Validam
   **por Change**, pelo `deploy_staging`/`deploy_production` no `events` do PR dela depois do pedido; a sessão termina
@@ -374,6 +374,12 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   shell; sem nota, o Validar leva "validado pela Mesa". A saída 1 (o Dev-flow recusou: Pipeline em curso, falta de QA)
   vira Divergência com a última linha do stderr; a 3, aguardando. Validam pelo `validated`/`rejected` no `events` do PR
   de PROD depois do pedido (prazo de 2 min). O "tentar de novo" leva a nota de antes.
+- **Reexecutar o Pipeline** (#126, spec 3.7): a Ação `reexecutar_pipeline`, sem sessão nem script, no PR do ambiente
+  (HML em Staging, PROD em Production). Gravada antes, ela lê a execução do PR na Ficha e faz o
+  `POST /api/repos/<id>/pipelines/<n>` no Woodpecker; a execução nova vai a `changes[0].execucao` na transição para
+  confirmando. Valida com todos os workflows da execução nova verdes e o `deploy_*` no `events` do PR depois do pedido;
+  um workflow que falhou é Divergência; prazo de 30 min. Sem o token, 409 e nada gravado, e a tela não mostra o botão
+  (`woodpecker` no `GET /api/mesa`, `caixa` de cada PR na rota do Pipeline). Desde então a `mesa_acao` não ganha linhas.
 - **Nota obrigatória**: o "publicar assim mesmo" (a release de uma Change em Espera) e a mesma Ação sobre a mesma
   Change e na mesma caixa no mesmo dia do Mac (fora a cancelada e o "tentar de novo") pedem `nota`; sem ela, 400 com `tipo: 'nota'`, nada
   gravado, e a tela reabre a confirmação com o campo. A nota fica na Ação e no primeiro evento do histórico. O Reprovar

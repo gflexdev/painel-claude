@@ -95,11 +95,17 @@ function workflowsDe(p) {
     estado: ESTADO_DO_WORKFLOW[e.conclusao] ?? (e.status === 'completed' ? 'ok' : 'rodando'),
   }));
 }
+/** O botão Reexecutar (#126): a Ação reexecutar_pipeline da Change, no PR do ambiente da caixa, com a confirmação. */
+const reexecutarDe = (change, pr, caixa, t = 'Reexecutar') => ({
+  t, acao: 'reexecutar_pipeline', caixa, prs: [change], classe: 'aceso', titulo: `Reexecutar o Pipeline do #${pr}?`, botao: 'Reexecutar',
+  confirma: `O Woodpecker abre uma execução nova do Pipeline do #${pr}. A Ação confere a execução nova verde e o deploy_${caixa} em até 30 min.`,
+});
 const segundosEmTexto = (s) => (s == null ? '' : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`);
 /**
  * O Pipeline da Ação aberta e da Ficha (GET /api/mesa/pipeline/<raia>/<pr>), de um PR (ou de todos, se ele não tiver).
  * Sem token, o status e o link de cada workflow; com token, os passos (com o workflow no nome quando há mais de um) e
  * o fim do log do passo que falhou. O erro do Woodpecker (token vencido, fora do ar) fica, com o status no lugar.
+ * Com token e o PR no ambiente da caixa da Change (`caixa` da rota), o botão Reexecutar.
  */
 export function pipelineDaVista(dados, pr = null) {
   const todos = dados?.prs ?? [];
@@ -110,8 +116,10 @@ export function pipelineDaVista(dados, pr = null) {
       ? ws.flatMap((w) => w.passos.map((s) => ({ nome: ws.length > 1 ? `${w.nome} · ${s.nome}` : s.nome, estado: s.situacao, tempo: segundosEmTexto(s.duracao) })))
       : workflowsDe({ pipeline: p }).map((w) => ({ nome: w.nome, estado: w.estado, tempo: '' }));
     const log = p.detalhe?.log;
+    const pode = Boolean(p.detalhe && !p.detalhe.erro && p.caixa && dados.change);
     return {
       pr: p.pr, link: p.execucoes.find((e) => e.url)?.url ?? null, erro: p.detalhe?.erro ?? null, passos,
+      botao: pode ? reexecutarDe(dados.change, p.pr, p.caixa) : null,
       log: log?.linhas?.length ? { passo: log.passo, texto: log.linhas.join('\n') } : null,
     };
   });
@@ -615,7 +623,7 @@ const botoesDaValidacao = (n) => [
 ];
 
 /** Os botões de uma Change da gaveta, como no canvas (Task 11 do plano do PR 9). */
-function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
+function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo, woodpecker }) {
   const n = numero(l);
   if (abrindoDe(raia, l, abrindo)) return { status: abrindoEm(maquinas, abrindo.get(chaveDeAbrindo(raia.id, n)), caixa.id === 'revisar'), statusTipo: 'abrindo', botoes: [] };
   const nova = novaDe(raia, l);
@@ -644,14 +652,17 @@ function botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo }) {
   }
   if (caixa.id === 'validacao') return { status: '', statusTipo: null, botoes: abre ? botoesDaValidacao(n) : [] };
   if (!abre) return { status: '', statusTipo: null, botoes: [] };
-  if (String(l.acao ?? '').startsWith('follow_')) return { status: '', statusTipo: null, botoes: [{ t: '▶ pipeline', acao: 'pipeline', caixa: caixa.id, prs: [n], classe: 'aceso' }] };
+  // O Pipeline a acompanhar: sem o token do Woodpecker, o Reexecutar não aparece.
+  if (String(l.acao ?? '').startsWith('follow_')) {
+    return { status: '', statusTipo: null, botoes: woodpecker ? [reexecutarDe(n, caixa.id === 'staging' ? l.hml : l.prod, caixa.id, '▶ reexecutar')] : [] };
+  }
   return { status: '', statusTipo: null, botoes: trainViva(raia) ? [] : [{ t: '▶ release', acao: 'release', caixa: caixa.id, prs: [n], classe: 'aceso', ...confirmaRelease(n, caixa.id) }] };
 }
 
 /**
  * O fim do passo (Desvio 7): as ações terminadas nas últimas 24 h, com título, onde, o começo do resumo e, se ele foi
  * cortado, o resumo inteiro. Sem "Abrir a sessão": a Demanda concluída tira a sessão do painel.
- * shortcut: sem o Dispensar, o fim do pipeline fica 24 h na gaveta; some quando o #126 levar o pipeline para as Ações.
+ * Desde o #126 nenhuma linha nova entra na mesa_acao: aqui só aparecem as antigas, por 24 h.
  */
 function finsDa(raia, caixaId, maquinas) {
   return acoesDa(raia, caixaId).filter((a) => a.estado === 'terminada').map((a) => {
@@ -713,7 +724,7 @@ function comPipeline(linha, l, plano, caixaId) {
  * fora, o rascunho, a ação da Mesa e os botões de cada uma. Na caixa de publicação, o `plano` da Train (opcional) põe
  * as livres na ordem dela, diz o Pipeline de quem está em curso e, com a Train viva, monta a Esteira.
  */
-export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrindo = null, plano = null } = {}) {
+export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrindo = null, plano = null, woodpecker = false } = {}) {
   const caixa = CAIXAS.find((c) => c.id === caixaId);
   if (!caixa || !raia.leitura) return null;
   const abre = podeAbrir(raia, podeAgir);
@@ -731,7 +742,7 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
   };
   if (plano && AMBIENTE[caixa.id]) ordem.sort((a, b) => naOrdem(a) - naOrdem(b));
   const linhas = ordem.map((l) => {
-    const { status, statusTipo, situacao: sit = null, botoes, passo, rascunho = null, pergunta = null, selo = null } = botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo });
+    const { status, statusTipo, situacao: sit = null, botoes, passo, rascunho = null, pergunta = null, selo = null } = botoesDaLinha(raia, caixa, l, maquinas, { abre, agir, abrindo, woodpecker });
     const fora = passo ? { status: `em review por @${passo.login} · ${nomeDa(maquinas, passo.maquina)} · ${quandoFoi(passo.desde, agora)}`, statusTipo: 'fora' } : {};
     const encosta = plano?.ordem.find((p) => p.prod === l.prod)?.encosta;
     const linha = comPipeline({

@@ -106,6 +106,7 @@ test('GET /api/mesa: pede o token, não o launch, e sem o launch não devolve ca
   assert.deepEqual(beta.semClone, [{ maquina: 'vps-dev', caminho: null }]);
   assert.deepEqual(body.data.maquinas, [{ id: 'mac', nome: 'Mac' }, { id: 'vps-dev', nome: 'vps-dev' }]);
   assert.deepEqual(body.data.plugin, { versao: '0.49.2', serve: true });
+  assert.equal(body.data.woodpecker, false, 'sem o token do Woodpecker: a gaveta não mostra o Reexecutar');
   assert.equal(body.data.podeMedir, false);
   assert.doesNotMatch(JSON.stringify(body), /\/m\/|\/home\/|\/u\//, 'nenhum caminho');
   const comLaunch = await montar(t);
@@ -135,6 +136,14 @@ test('pipeline: as execuções de cada PR da Ficha e, com token, os passos do Wo
   assert.equal(body.data.configurado, true);
   assert.deepEqual(body.data.prs.map((p) => [p.pr, p.execucoes.length, p.detalhe.workflows[0].nome]), [[1070, 1, 'staging-frontend']]);
   assert.deepEqual(lidas, ['https://ci/p/17']);
+  assert.equal(body.data.change, 1071);
+  assert.equal(body.data.prs[0].caixa, null, 'a Change fora da Fila lida: sem caixa, sem Reexecutar');
+  // A Change em Staging com o PR de HML 1070: o Pipeline dele é o da caixa (o Reexecutar, #126).
+  const fila = JSON.stringify({ ...JSON.parse(FILA), mesa: { ...JSON.parse(FILA).mesa, publicarHml: [{ prod: 1071, hml: 1070, titulo: 'PR 1071' }] } });
+  const emStaging = await montar(t, { respostas: { 'flow.sh': () => FICHA_EM_CURSO, 'flow-queue': () => fila }, woodpecker });
+  emStaging.medicao.pedir('BETA');
+  await emStaging.medicao.ocioso();
+  assert.equal((await emStaging.pedir('/api/mesa/pipeline/BETA/1071')).body.data.prs[0].caixa, 'staging');
   // Sem token: as execuções (status e link) e nada do Woodpecker.
   const sem = await montar(t, { respostas: { 'flow.sh': () => FICHA_EM_CURSO }, woodpecker: { configurado: () => false, pipeline: async () => null } });
   const semToken = (await sem.pedir('/api/mesa/pipeline/BETA/1071')).body.data;

@@ -150,7 +150,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   const podeAgir = () => Boolean(dados?.podeAgir && dados?.plugin?.serve);
   /** Os ▶ que acabaram de ir, à espera da resposta do POST: chaveDeAbrindo → a máquina escolhida (null: a Escolha). */
   const abrindo = new Map();
-  const opcoes = () => ({ podeAgir: podeAgir(), abrindo });
+  const opcoes = () => ({ podeAgir: podeAgir(), abrindo, woodpecker: Boolean(dados?.woodpecker) });
   /** A recusa da última ação (o 409 do bloqueio diz a máquina), na gaveta aberta ou no alerta do topo. */
   let erroDaAcao = '';
   /** A lista dos Feitos hoje fica como você deixou (aberta ou fechada) quando a gaveta se redesenha. */
@@ -240,7 +240,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const confirmacao = confirmacaoDe(b);
     // O descarte e a Validação rodam um script, sem sessão: sem o "abrindo…", e a confirmação espera a resposta.
     const descarte = Boolean(b.acao?.startsWith('descartar_'));
-    const script = descarte || b.acao === 'validar' || b.acao === 'reprovar';
+    const script = descarte || ['validar', 'reprovar', 'reexecutar_pipeline'].includes(b.acao);
     const escolha = b.acao === 'review' ? escolhaDaMaquina(b.maquinas ?? []) : { no: null, escolhida: () => null };
     const nota = b.nota ? campoDaNota(typeof b.nota === 'object' ? b.nota : undefined) : null;
     // O que vai entre o porquê e os botões: a escolha da máquina (review) e a nota, quando há.
@@ -1392,11 +1392,13 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (v.lido && !celular.matches) mostra.append(el('span', 'mesa-acao-lido', v.lido));
       lado.append(blocoNo('Esperado', el('span', 'mesa-acao-valor', v.esperado ?? '—')), mostra);
       lista.append(lado);
-      // O Pipeline do Woodpecker: com token, os passos e o log; sem token, o status e o link. Reexecutar vem no #126.
+      // O Pipeline do Woodpecker: com token, os passos, o log e o Reexecutar; sem token, o status e o link.
+      const raiaDaAcao = raias().find((r) => r.id === alvo.raia);
+      const reexecutar = podeAgir() && raiaDaAcao ? (b) => botaoDaMesa(raiaDaAcao, b) : null;
       for (const item of acao.pipeline ?? []) {
         const pipeline = el('div', 'mesa-acao-bloco');
         pipeline.dataset.bloco = 'pipeline';
-        pipeline.append(...pipelineNos(item, { comPr: acao.pipeline.length > 1 }));
+        pipeline.append(...pipelineNos(item, { comPr: acao.pipeline.length > 1, botao: reexecutar }));
         lista.append(pipeline);
       }
       if (celular.matches) {

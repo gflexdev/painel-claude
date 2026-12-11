@@ -164,6 +164,14 @@ O "medido há 8 min" do topo vira "sincronizar tudo". Uma Change só muda de Cai
   sair do host. O log vem da API em base64 (`data` como `[]byte`, da 2.x em diante). As 40 linhas do log vão a toda
   Tela com o token do painel, como o resto da Mesa: um segredo impresso no log do CI aparece nelas. O Pipeline é lido
   uma vez por abertura da Ação (o rodando não se atualiza com ela aberta) e não tem cache no Woodpecker.
+- **Como entrou (#126):** o Reexecutar fica no cabeçalho do bloco Pipeline da Ação aberta e da Ficha, só com o token e
+  só no PR do ambiente da caixa onde a Change está (a rota do Pipeline dá a `caixa` de cada PR), e no lugar do antigo
+  ▶ pipeline das linhas `follow_*` da gaveta (o `GET /api/mesa` diz `woodpecker: true|false`). A Ação grava registrada,
+  passa a executando, lê a execução do PR na Ficha e faz o `POST`; a execução nova (`{ numero, url }`) entra em
+  `changes[0].execucao` na mesma transição que a leva a confirmando. Sem token o pedido dá 409 sem gravar; o Woodpecker
+  que recusa, ou a Ficha sem execução, é Divergência. A conferência lê a execução nova a cada leitura: um workflow que
+  falhou é Divergência; todos verdes e o `deploy_*` no PR do ambiente depois do pedido validam; o resto espera os 30 min.
+  Com ele, a `mesa_acao` não recebe mais linhas.
 
 ### 3.8 Rotas (`src/mesa-rotas.js`)
 

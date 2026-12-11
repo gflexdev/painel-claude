@@ -24,7 +24,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBody, sendJson } from './http.js';
-import { ACOES, DECISOES } from './mesa-acoes.js';
+import { ACOES, DECISOES, numeroDaChange } from './mesa-acoes.js';
 import { pipelineDaFicha } from './mesa-plugin.js';
 import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js';
 import { chave, nomeDaRota } from './projetos.js';
@@ -87,6 +87,8 @@ export function createMesaRoutes(deps) {
         pluginProcurado: plugin !== undefined,
         podeMedir: launch,
         podeAgir: launch && Boolean(mesaAcoes) && motorDisponivel(),
+        // Com o token do Woodpecker, a gaveta mostra o Reexecutar (#126); o token mesmo nunca sai daqui.
+        woodpecker: Boolean(woodpecker?.configurado()),
         maquinas: maquinas().map(({ id, nome }) => ({ id, nome })),
         logins: Object.fromEntries(Object.entries(medicao.logins()).map(([id, l]) => [id, { estado: l.estado, login: l.login }])),
         raias: raias().map((r) => {
@@ -125,19 +127,26 @@ export function createMesaRoutes(deps) {
     }
   }
 
-  /** O Pipeline de cada PR da Ficha que tem execução: o status e o link, e os passos do Woodpecker quando há token. */
+  /**
+   * O Pipeline de cada PR da Ficha que tem execução: o status e o link, e os passos do Woodpecker quando há token. A
+   * `caixa` de cada PR é a de publicação onde a Change está, quando ele é o PR do ambiente dela: o Reexecutar (#126).
+   */
   async function pipeline(res, raia, pr) {
     try {
-      const dados = await medicao.ficha(raia.id, Number(pr));
+      const change = Number(pr);
+      const dados = await medicao.ficha(raia.id, change);
       const configurado = Boolean(woodpecker?.configurado());
+      const grupos = medicao.estado(raia.id).leitura?.grupos ?? {};
+      const naCaixa = (g, campo) => (grupos[g] ?? []).find((l) => numeroDaChange(l) === change)?.[campo];
+      const caixaDo = (n) => (naCaixa('publicarHml', 'hml') === n ? 'staging' : naCaixa('publicarProd', 'prod') === n ? 'production' : null);
       const prs = await Promise.all((dados.obs?.prs ?? []).map(async (p) => {
         const { execucoes } = pipelineDaFicha(dados, p.number);
         if (!execucoes.length) return null;
         // As execuções de um PR são workflows do mesmo Pipeline: uma leitura traz todos.
         const url = execucoes.find((e) => e.url)?.url;
-        return { pr: p.number, base: p.base ?? null, execucoes, detalhe: configurado && url ? await woodpecker.pipeline(url) : null };
+        return { pr: p.number, base: p.base ?? null, caixa: caixaDo(p.number), execucoes, detalhe: configurado && url ? await woodpecker.pipeline(url) : null };
       }));
-      return sendJson(res, 200, { success: true, data: { configurado, prs: prs.filter(Boolean) } });
+      return sendJson(res, 200, { success: true, data: { configurado, change, prs: prs.filter(Boolean) } });
     } catch (error) {
       return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
     }

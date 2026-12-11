@@ -426,12 +426,15 @@ test('gaveta com podeAgir: os botões de cada linha, a cabeça, a Espera e os fi
   assert.deepEqual(comPergunta.pergunta, { curto: 'Confirma a ordem dos 9 PRs?', inteiro: null }, 'a última fala da sessão na linha');
 });
 
-test('gaveta de Staging com podeAgir: release, pipeline nas follow_*, conferir e publicar assim mesmo na Espera', () => {
+test('gaveta de Staging com podeAgir: release, reexecutar nas follow_* (só com o token), conferir e publicar assim mesmo na Espera', () => {
   const r = raia({ passos: [] });
   r.leitura.grupos.publicarHml.push(linha(1190, { acao: 'follow_staging' }), linha(1192, { espera: espera('onebeatco/jaguar-plus', 1) }));
-  const g = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR);
-  assert.deepEqual(g.linhas.map((l) => l.botoes.map((b) => b.t)), [['▶ release'], ['▶ pipeline']]);
-  assert.deepEqual(g.linhas[1].botoes[0], { t: '▶ pipeline', acao: 'pipeline', caixa: 'staging', prs: [1190], classe: 'aceso' });
+  assert.deepEqual(gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).linhas.map((l) => l.botoes.map((b) => b.t)), [['▶ release'], []], 'sem o token do Woodpecker, nada');
+  const g = gaveta(r, 'staging', MAQUINAS, AGORA, { ...AGIR, woodpecker: true });
+  assert.deepEqual(g.linhas.map((l) => l.botoes.map((b) => b.t)), [['▶ release'], ['▶ reexecutar']]);
+  const { confirma, ...bt } = g.linhas[1].botoes[0];
+  assert.deepEqual(bt, { t: '▶ reexecutar', acao: 'reexecutar_pipeline', caixa: 'staging', prs: [1190], classe: 'aceso', titulo: 'Reexecutar o Pipeline do #1189?', botao: 'Reexecutar' });
+  assert.match(confirma, /Woodpecker.*execução nova.*deploy_staging.*30 min/);
   assert.deepEqual(g.espera[0].botoes.map((b) => [b.t, b.acao, b.classe]), [['▶ conferir a linha', 'conferir', 'aceso'], ['publicar assim mesmo', 'release', 'so-hover']]);
   assert.match(g.espera[0].botoes[1].confirma, /mesmo em Espera\? Ele espera jaguar-plus#3649\./);
   assert.deepEqual(g.conferirTodas, { t: '▶ conferir todas 2', acao: 'conferir_todas', caixa: 'staging', classe: 'aceso' });
@@ -538,12 +541,12 @@ test('Por vez na Staging com o plano: a ordem da Train, o Pipeline que falhou é
     emCurso: [noPlano(1190, { state: '5c', pipeline: FALHOU })],
     ordem: [noPlano(1192), noPlano(1185, { encosta: true })], espera: [noPlano(1170, { espera: true })], motivo: null,
   };
-  const g = gaveta(r, 'staging', MAQUINAS, AGORA, { ...AGIR, plano });
+  const g = gaveta(r, 'staging', MAQUINAS, AGORA, { ...AGIR, plano, woodpecker: true });
   assert.deepEqual(g.grupos.map((x) => [x.id, x.linhas.map((l) => l.pr)]), [['vez', [1190]], ['anda', []], ['livre', [1192, 1185]], ['nao', [1193]]]);
   const presa = g.grupos[0].linhas[0];
   assert.equal(presa.status, 'merge feito · o Pipeline de Staging falhou: staging-frontend');
   assert.deepEqual(presa.workflows, [{ nome: 'staging-frontend', url: 'https://ci/p/17', estado: 'falhou' }]);
-  assert.deepEqual(presa.botoes.map((b) => b.t), ['Abrir no Woodpecker', '▶ pipeline']);
+  assert.deepEqual(presa.botoes.map((b) => b.t), ['Abrir no Woodpecker', '▶ reexecutar']);
   assert.match(g.grupos[2].linhas[1].sub, /por último na Train: mexe nos arquivos de outra$/);
   assert.equal(g.grupos[2].nota, 'na ordem da Train');
   assert.equal(g.grupos[3].linhas[0].status, 'PR em rascunho no GitHub: o autor ainda não liberou');
@@ -734,7 +737,7 @@ test('Validação (#124, Web-Mesa-Acao-Estados): Reprovar e Validar na linha; Re
 test('pipelineDaVista: sem token, status e link de cada workflow; com token, os passos e o log', () => {
   const execucoes = [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url: 'https://ci.x/repos/5/pipeline/17/1' }];
   const sem = pipelineDaVista({ configurado: false, prs: [{ pr: 1070, execucoes, detalhe: null }] });
-  assert.deepEqual(sem, [{ pr: 1070, link: 'https://ci.x/repos/5/pipeline/17/1', erro: null, log: null, passos: [{ nome: 'staging-web', estado: 'falhou', tempo: '' }] }]);
+  assert.deepEqual(sem, [{ pr: 1070, link: 'https://ci.x/repos/5/pipeline/17/1', erro: null, log: null, botao: null, passos: [{ nome: 'staging-web', estado: 'falhou', tempo: '' }] }]);
   const detalhe = {
     workflows: [{ nome: 'staging-web', situacao: 'falhou', passos: [
       { id: 1, nome: 'clone', situacao: 'ok', duracao: 8 }, { id: 2, nome: 'build', situacao: 'ok', duracao: 180 },
@@ -756,6 +759,12 @@ test('pipelineDaVista: sem token, status e link de cada workflow; com token, os 
   const vencido = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { erro: 'o token do Woodpecker venceu; troque nos Ajustes' } }] });
   assert.equal(vencido[0].erro, 'o token do Woodpecker venceu; troque nos Ajustes');
   assert.equal(vencido[0].passos[0].nome, 'staging-web');
+  // O Reexecutar (#126): com token, sem erro do Woodpecker e com a caixa da Change (o PR do ambiente dela).
+  const daCaixa = { configurado: true, change: 1072, prs: [{ pr: 1071, caixa: 'production', execucoes, detalhe }] };
+  assert.deepEqual([pipelineDaVista(daCaixa)[0].botao.acao, pipelineDaVista(daCaixa)[0].botao.caixa, pipelineDaVista(daCaixa)[0].botao.prs], ['reexecutar_pipeline', 'production', [1072]]);
+  assert.equal(pipelineDaVista({ ...daCaixa, prs: [{ ...daCaixa.prs[0], caixa: null }] })[0].botao, null, 'PR que não é do ambiente da caixa');
+  assert.equal(pipelineDaVista({ ...daCaixa, prs: [{ ...daCaixa.prs[0], detalhe: null }] })[0].botao, null, 'sem token');
+  assert.equal(pipelineDaVista({ ...daCaixa, prs: [{ ...daCaixa.prs[0], detalhe: { erro: 'o token do Woodpecker venceu; troque nos Ajustes' } }] })[0].botao, null, 'token vencido');
   // O PR que não está na lista: mostra todos.
   assert.equal(pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: null }] }, 99).length, 1);
   assert.deepEqual(pipelineDaVista(null), []);

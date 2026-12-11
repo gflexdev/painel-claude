@@ -33,6 +33,7 @@ const subiram = (acao, eventos) => {
  * cada Change (o PR do ambiente).
  */
 export function prsDosEventos(acao, passos) {
+  if (acao.tipo === 'reexecutar_pipeline') return [acao.changes[0].pr];
   if (PUBLICACAO.has(acao.tipo)) return acao.changes.map((c) => c.pr);
   if (EVENTO_DA_VALIDACAO[acao.tipo]) return [acao.changes[0].pr];
   if (acao.tipo === 'publicar_review' || (acao.tipo === 'review' && !passoVivo(passos, acao.changes[0].pr))) return [acao.changes[0].pr];
@@ -53,9 +54,11 @@ export function prsDosEventos(acao, passos) {
  * - conferir e conferir_todas: a sessão parou; confirmando, a Fila lida depois disso (a Espera saiu ou segue confirmada).
  * - login: o `whoami` responde na máquina da Ação.
  * - validar e reprovar: confirmando, o evento `validated` / `rejected` no PR de PROD depois do pedido.
+ * - reexecutar_pipeline (#126): confirmando, a execução nova (`pipeline`, lida no Woodpecker) com todo workflow verde e
+ *   o `deploy_*` do ambiente no PR dela depois do pedido. Um workflow que falhou contradiz; sem leitura, o prazo decide.
  * `eventos` levam o `pr` de onde vieram; `sessaoParada` é a sessão fora do turno (espera você ou acabou).
  */
-export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEncerrada = false, sessaoParada = false, fila = null, confirmandoDesde = null, login = null }) {
+export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEncerrada = false, sessaoParada = false, fila = null, confirmandoDesde = null, login = null, pipeline = null }) {
   const [{ change, pr } = {}] = acao.changes;
   const confirma = { tipo: 'leitura', confirmadas: [change], contradiz: null };
   const { estado } = acao;
@@ -92,6 +95,15 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
     return estado === 'confirmando' && publicado ? confirma : null;
   }
   if (estado !== 'confirmando') return null;
+  if (acao.tipo === 'reexecutar_pipeline') {
+    const { execucao } = acao.changes[0];
+    if (!execucao) return { tipo: 'leitura', confirmadas: [], contradiz: 'a execução nova do Pipeline não foi guardada' };
+    const ws = pipeline?.workflows ?? [];
+    const caidos = ws.filter((w) => w.situacao === 'falhou').map((w) => w.nome);
+    if (caidos.length) return { tipo: 'leitura', confirmadas: [], contradiz: `a execução #${execucao.numero} do Pipeline falhou: ${caidos.join(', ')}` };
+    const verde = ws.length > 0 && ws.every((w) => w.situacao === 'ok');
+    return verde && subiram(acao, eventos).length ? confirma : null;
+  }
   if (EVENTO_DA_VALIDACAO[acao.tipo]) return eventos.some((e) => e.tipo === EVENTO_DA_VALIDACAO[acao.tipo] && depois(acao, e)) ? confirma : null;
   if (acao.tipo === 'descartar_rascunho') return rascunhos.some((r) => r.pr === pr) ? null : confirma;
   if (acao.tipo === 'descartar_registro') return passos.some((p) => p.id === acao.contexto?.id) ? null : confirma;
@@ -100,10 +112,10 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
 
 /**
  * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar,
- *   loginAgora, estado }), raias(), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
+ *   loginAgora, estado }), raias(), woodpecker ({ pipeline(url) }, src/woodpecker.js), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
  *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro)
  */
-export function createConferencia({ banco, medicao, raias, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {} }) {
+export function createConferencia({ banco, medicao, raias, woodpecker = null, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {} }) {
   /** Quando o conferir entrou em confirmando, pelo histórico (a Fila tem de ser de depois); null nos outros. */
   const desdeQueConfirma = (a) => (a.estado === 'confirmando' && a.tipo.startsWith('conferir') ? banco.historicoDaAcao(a.id).findLast((e) => e.para === 'confirmando')?.em ?? null : null);
   const lidaEm = new Map();
@@ -163,10 +175,13 @@ export function createConferencia({ banco, medicao, raias, aplicarNaAcao, situac
           if (error.tipo !== 'fora') onError(`a conferência das Ações de ${raia.id} não leu o login da ${a.maquina}`, error);
         }
       }
+      // A execução nova do reexecutar, lida a cada vez: o rodando muda entre leituras.
+      const execucao = a.tipo === 'reexecutar_pipeline' ? a.changes[0].execucao : null;
+      const pipeline = execucao && woodpecker ? await woodpecker.pipeline(execucao.url) : null;
       // Uma leitura pode levar a Ação dois passos adiante: executando → confirmando → validada.
       const sessoes = banco.sessoesDaAcao(a.id);
       const leitura = {
-        passos, rascunhos, eventos, login, fila: a.tipo.startsWith('conferir') ? medicao.estado(raia.id).leitura : null,
+        passos, rascunhos, eventos, login, pipeline, fila: a.tipo.startsWith('conferir') ? medicao.estado(raia.id).leitura : null,
         sessaoEncerrada: sessoes.length > 0 && sessoes.every((s) => s.encerradaEm),
         sessaoParada: sessoes.some((s) => !s.encerradaEm && PARADA.has(situacao(s.id))),
       };

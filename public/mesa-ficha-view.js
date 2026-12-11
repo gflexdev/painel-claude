@@ -309,21 +309,23 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     return no;
   }
 
+  /** Um botão da Mesa na ficha: o agir confirma (o ▶ review), desliga o botão e diz "abrindo…" até o pedido voltar. */
+  function botaoNo(b) {
+    const bt = el('button', `mesa-botao mesa-bt ${b.classe === 'so-hover' ? 'leve' : b.classe ?? ''}`.trim(), b.t);
+    bt.type = 'button';
+    bt.addEventListener('click', async () => {
+      erroDaMesa = await agir(alvo.raia, b, bt);
+      carregar();
+    });
+    return bt;
+  }
+
   /** "Demandas da Mesa sobre esta Change" e os botões da linha dela (Desvio 7). */
   function mesaNo(f) {
     const no = cartao('Mesa', 'Demandas da Mesa sobre esta Change', 'ficha-mesa');
     if (f.mesa.acoes.length && agir) {
       const linha = el('div', 'mesa-botoes');
-      linha.append(...f.mesa.acoes.map((b) => {
-        const bt = el('button', `mesa-botao mesa-bt ${b.classe === 'so-hover' ? 'leve' : b.classe ?? ''}`.trim(), b.t);
-        bt.type = 'button';
-        bt.addEventListener('click', async () => {
-          // O agir confirma (o ▶ review), desliga o botão e diz "abrindo…" até o pedido voltar.
-          erroDaMesa = await agir(alvo.raia, b, bt);
-          carregar();
-        });
-        return bt;
-      }));
+      linha.append(...f.mesa.acoes.map(botaoNo));
       no.append(linha);
     }
     if (erroDaMesa) no.append(el('p', 'mesa-gaveta-erro', erroDaMesa));
@@ -366,7 +368,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
       const no = cartao('Pipeline', 'Pipeline · Woodpecker', 'ficha-pipeline');
       for (const item of itens) {
         const parte = el('div', 'ficha-pipeline-item');
-        parte.append(...pipelineNos(item, { comPr: true }));
+        parte.append(...pipelineNos(item, { comPr: true, botao: agir && daMesa().podeAgir ? botaoNo : null }));
         no.append(parte);
       }
       folha.querySelector('.ficha-colunas > .ficha-coluna:last-child')?.append(no);

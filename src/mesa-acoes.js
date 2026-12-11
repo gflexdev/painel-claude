@@ -4,16 +4,18 @@
 // das Sessões de passo (a chave apareceu e sumiu) ou é cancelada na espera. A parte pura fica exportada para os testes.
 // Os tipos do CATALOGO de src/acoes.js (review, publicação do review, descartes, release, Train, conferir e login) são
 // Ações (spec da Mesa com Ações, 3.6): gravadas como registradas antes de abrir, com sessão sem Demanda ou com o script
-// pela medição, e confirmadas pela conferência (src/acoes-conferencia.js). Só o pipeline segue pela mesa_acao (#126).
+// pela medição, e confirmadas pela conferência (src/acoes-conferencia.js). O reexecutar do Pipeline
+// (#126) chama a API do Woodpecker.
 import { randomUUID } from 'node:crypto';
 import { CATALOGO, ESPERA_FORA, SUMIDA_MS, aplicar, efeitoDe, esperadoDe, semResposta } from './acoes.js';
 import { MODOS } from './modos.js';
 import { AVISO, avisoOf } from './vigia.js';
 import { raiaPeloId } from './mesa-raias.js';
+import { pipelineDaFicha } from './mesa-plugin.js';
 import { chave as chaveDoNome } from './projetos.js';
 
 export const ACOES = Object.freeze([
-  'review', 'publicar_review', 'release', 'train', 'pipeline', 'conferir', 'conferir_todas', 'login', 'descartar_rascunho', 'descartar_registro',
+  'review', 'publicar_review', 'release', 'train', 'reexecutar_pipeline', 'conferir', 'conferir_todas', 'login', 'descartar_rascunho', 'descartar_registro',
   'validar', 'reprovar',
 ]);
 export const DECISOES = Object.freeze(['publicar', 'trocar', 'descartar']);
@@ -21,10 +23,10 @@ const GRUPO = Object.freeze({ revisar: 'revisar', staging: 'publicarHml', valida
 const AMBIENTE = Object.freeze({ staging: 'hml', production: 'prod' });
 const NOME_DO_AMBIENTE = Object.freeze({ staging: 'Staging', production: 'Production' });
 const MODO = Object.freeze({
-  review: 'revisao', publicar_review: 'revisao', release: 'publicacao', train: 'publicacao', pipeline: 'publicacao',
+  review: 'revisao', publicar_review: 'revisao', release: 'publicacao', train: 'publicacao',
   conferir: 'publicacao', conferir_todas: 'publicacao', login: 'livre',
 });
-const UM_PR = new Set(['publicar_review', 'release', 'pipeline', 'conferir', 'validar', 'reprovar']);
+const UM_PR = new Set(['publicar_review', 'release', 'reexecutar_pipeline', 'conferir', 'validar', 'reprovar']);
 const VALIDACAO = new Set(['validar', 'reprovar']);
 /** A nota que o validar leva quando você não escreve uma: o `--note` diz o que foi validado. */
 const NOTA_DO_VALIDAR = 'validado pela Mesa';
@@ -57,7 +59,7 @@ export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) 
     publicar_review: `/jp:pr-review ${pr} --publish`,
     release: `/jp:flow train ${amb} --only ${pr} --session`,
     train: `/jp:flow train ${amb} --session`,
-    pipeline: `/jp:flow pipeline --pr ${pr}`,
+    reexecutar_pipeline: `reexecutar o Pipeline do #${pr} no Woodpecker`,
     conferir: prompt,
     conferir_todas: prompt,
     login: '/jp:devflow login',
@@ -69,7 +71,7 @@ export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) 
     publicar_review: `Publicar review #${pr} · ${raia}`,
     release: `Publicar #${pr} em ${NOME_DO_AMBIENTE[caixa]} · ${raia}`,
     train: `Train ${NOME_DO_AMBIENTE[amb]} · ${raia} (${n})`,
-    pipeline: `Pipeline #${pr} · ${raia}`,
+    reexecutar_pipeline: `Reexecutar o Pipeline #${pr} · ${raia}`,
     conferir: `Conferir a Espera #${pr} · ${raia}`,
     conferir_todas: `Conferir a Espera (${n}) · ${raia}`,
     login: `Login do Dev-flow · ${maquinaNome}`,
@@ -124,11 +126,12 @@ export function acoesDoPedido(raia, corpo, leitura) {
     if (acao === 'conferir' && !emEspera(l)) throw falha(409, 'a Change não está em Espera');
     let pr = change;
     if (acao === 'review' || acao === 'publicar_review') pr = l.review ?? l.hml ?? l.prod;
-    else if (acao === 'release') pr = caixa === 'staging' ? l.hml : l.prod;
+    else if (acao === 'release' || acao === 'reexecutar_pipeline') pr = caixa === 'staging' ? l.hml : l.prod;
     // A Validação grava no PR de PROD (o `flow validate` e o `flow reject` do jp), sem sessão, pelo Mac.
     else if (VALIDACAO.has(acao)) pr = l.prod;
     if (pr == null) throw falha(409, `a Change #${change} não tem o PR de ${AMBIENTE[caixa] === 'prod' || VALIDACAO.has(acao) ? 'PROD' : 'HML'}`);
-    if (VALIDACAO.has(acao)) return { acao, caixa, pr, change, maquina: 'mac' };
+    // A Validação e o reexecutar rodam no Mac, sem sessão.
+    if (VALIDACAO.has(acao) || acao === 'reexecutar_pipeline') return { acao, caixa, pr, change, maquina: 'mac' };
     // A release de uma Change em Espera é o "publicar assim mesmo": pede nota.
     return acao === 'release' && emEspera(l) ? { acao, caixa, pr, change, assimMesmo: true } : { acao, caixa, pr, change };
   });
@@ -196,7 +199,7 @@ export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null
 export function createMesaAcoes(deps) {
   const {
     banco, medicao, raias, maquinas, abrirDemanda, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisar, avisarDivergencia = () => {}, prompts, modelo = null, pedidos = () => [],
-    agora = Date.now, log = () => {}, onError = () => {},
+    woodpecker = null, agora = Date.now, log = () => {}, onError = () => {},
   } = deps;
   let fila = Promise.resolve();
   const decidindo = new Set();
@@ -484,9 +487,32 @@ export function createMesaAcoes(deps) {
     log(`mesa: ${chamada} em ${raia.id} (${a.maquina})`);
   }
 
+  /**
+   * O reexecutar do Pipeline (spec 3.7): a execução do PR do ambiente sai da Ficha, o POST vai ao Woodpecker e a
+   * execução nova entra em changes, junto com a ida a confirmando. A conferência lê a execução nova.
+   */
+  async function reexecutarPipeline(a, raia) {
+    aplicarNaAcao(a.id, { tipo: 'comecou', maquina: a.maquina, porQue: 'o pedido foi ao Woodpecker' });
+    const [c] = a.changes;
+    let nova;
+    try {
+      const url = pipelineDaFicha(await medicao.ficha(raia.id, c.change), c.pr).execucoes.find((e) => e.url)?.url;
+      if (!url) throw new Error(`o #${c.pr} não tem execução do Pipeline na Ficha`);
+      if (!woodpecker) throw new Error('sem o token do Woodpecker nos Ajustes');
+      nova = await woodpecker.reexecutar(url);
+    } catch (error) {
+      if (error.tipo === 'fora') aplicarNaAcao(a.id, { tipo: 'devflowFora' });
+      else aplicarNaAcao(a.id, { tipo: 'falhou', texto: error.message, porQue: `o Woodpecker não reexecutou: ${error.message}` });
+      return;
+    }
+    aplicarNaAcao(a.id, { tipo: 'saiu', codigo: 0, porQue: `o Woodpecker abriu a execução #${nova.numero}` }, { changes: [{ ...c, execucao: nova }] });
+    log(`mesa: Pipeline do #${c.pr} reexecutado em ${raia.id} (#${nova.numero})`);
+  }
+
   /** Abre a sessão da Ação registrada ou aguardando (o descarte roda o script); sem máquina livre, ela fica aguardando. */
   async function executar(a, raia) {
     if (CATALOGO[a.tipo].executa === 'script') return executarScript(a, raia);
+    if (CATALOGO[a.tipo].executa === 'api') return reexecutarPipeline(a, raia);
     const m = a.maquina ?? escolher(raia, { recusas: recusas() });
     if (!m) {
       aplicarNaAcao(a.id, { tipo: 'espera', motivo: 'aguardando máquina livre' });
@@ -541,6 +567,8 @@ export function createMesaAcoes(deps) {
     const nota = typeof corpo.nota === 'string' && corpo.nota.trim() ? corpo.nota.trim() : null;
     // O motivo do reprovar é o `--note` do evento rejected: o que o autor lê (spec 3.9).
     if (corpo.acao === 'reprovar' && !nota) throw Object.assign(falha(400, 'reprovar pede o motivo'), { tipo: 'nota' });
+    // Sem o token, a tela não mostra o Reexecutar; o pedido que chega assim mesmo não grava nada.
+    if (corpo.acao === 'reexecutar_pipeline' && !woodpecker?.configurado()) throw falha(409, 'sem o token do Woodpecker nos Ajustes');
     // A nota se confere antes de gravar qualquer Ação do pedido: sem ela, 400 e nada muda.
     // A que já está em curso volta com o 409 dela, não pede nota.
     const semNota = nota ? null : novas.map((nova) => {
@@ -673,38 +701,8 @@ export function createMesaAcoes(deps) {
         return emFila(() => pedirAcoes(raia, descartesDoPedido(raia, corpo, passos), passos, corpo));
       }
       const novas = acoesDoPedido(raia, corpo, medicao.estado(raia.id).leitura);
-      if (CATALOGO[corpo.acao]) {
-        const passos = corpo.acao === 'login' ? [] : await passosOuFora();
-        return emFila(() => pedirAcoes(raia, novas, passos, corpo));
-      }
-      const passos = await passosAgora(raia);
-      return emFila(async () => {
-        const recusadas = [];
-        const criadas = [];
-        for (const nova of novas) {
-          const linha = { ...nova, id: randomUUID(), chave: chaveDaAcao(nova) };
-          const motivo = corpo.acao === 'login' ? null : bloqueio(linha, { passos, ativas: banco.acoesAtivas(), maquinas: maquinas() });
-          if (motivo) {
-            if (novas.length === 1) throw falha(409, motivo);
-            recusadas.push({ pr: nova.change, motivo });
-            continue;
-          }
-          const maquina = corpo.maquina ?? null;
-          if (maquina && !raia.clones[maquina]) throw falha(409, 'a raia não tem o clone nesta máquina');
-          banco.criarAcao({ ...linha, projeto: raia.projeto, repositorio: raia.repositorio, maquina, estado: 'esperando', pedidaEm: agora() });
-          criadas.push(linha.id);
-        }
-        await esperaAgora(new Map([[raia.id, passos]]));
-        const fim = criadas.map((id) => banco.acao(id));
-        const falhas = fim.filter((a) => a.estado === 'cancelada').map((a) => ({ pr: a.change, erro: a.resumo }));
-        if (novas.length === 1 && falhas.length) throw falha(502, falhas[0].erro);
-        return {
-          abertas: fim.filter((a) => a.estado === 'rodando').map((a) => a.id),
-          esperando: fim.filter((a) => a.estado === 'esperando').length,
-          recusadas,
-          falhas,
-        };
-      });
+      const passos = corpo.acao === 'login' ? [] : await passosOuFora();
+      return emFila(() => pedirAcoes(raia, novas, passos, corpo));
     },
     /** No fim de cada sessão do motor e a cada minuto. */
     tentarEspera,
@@ -717,7 +715,7 @@ export function createMesaAcoes(deps) {
       // A fila antes: a executando que não religar agora vira aguardando e não deve tentar de novo na mesma subida.
       await aguardandoAgora();
       for (const a of banco.acoesEmCurso().filter((x) => x.estado === 'executando')) {
-        const script = CATALOGO[a.tipo].executa === 'script';
+        const script = CATALOGO[a.tipo].executa !== 'sessao';
         const sessao = script ? null : sessaoDaAcao(a.id);
         if (sessao && !sessao.encerradaEm) await religar(a);
         else aplicarNaAcao(a.id, { tipo: 'sessaoFim', porQue: `o servidor reiniciou ${script ? 'no meio do script' : 'sem a sessão viva'}: a conferência decide` });
@@ -828,13 +826,7 @@ export function createMesaAcoes(deps) {
      */
     cancelar(id) {
       const a = banco.lerAcao(id);
-      if (!a) {
-        // shortcut: a linha antiga da mesa_acao esperando vaga (o pipeline) cancela aqui até virar Ação no #126.
-        const velha = banco.acao(id);
-        if (velha?.estado !== 'esperando') throw falha(404, 'a Ação não existe');
-        banco.mudarAcao(id, { estado: 'cancelada', terminadaEm: agora(), resumo: 'cancelada por você' });
-        return { id, estado: 'cancelada' };
-      }
+      if (!a) throw falha(404, 'a Ação não existe');
       if (a.estado !== 'aguardando') throw falha(409, 'só a Ação aguardando pode ser cancelada');
       aplicarNaAcao(id, { tipo: 'cancelou' });
       return vista(banco.lerAcao(id));
