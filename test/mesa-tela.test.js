@@ -225,6 +225,9 @@ test('pilulaDaVez: quantos rascunhos esperam o seu OK e a gaveta da primeira rai
   const sem = raia({ id: 'FRONT', rascunhos: [] });
   assert.deepEqual(pilulaDaVez([sem, raia()]), { n: 1, texto: 'sua vez', href: '#/mesa/BETA/revisar' });
   assert.equal(pilulaDaVez([sem]), null);
+  // Sem rascunho pronto, só a Train parada: a pílula leva à caixa dela (antes, quebrava a Mesa inteira).
+  const train = raia({ id: 'FRONT', rascunhos: [], acoes: [acao({ acao: 'train', caixa: 'staging', chave: 'esteira-hml', change: null, pr: null, situacao: 'idle' })] });
+  assert.deepEqual(pilulaDaVez([train]), { n: 1, texto: 'sua vez', href: '#/mesa/FRONT/staging' });
 });
 
 test('ordemNova: arrastar uma raia para o lugar de outra grava a ordem das que mudaram', () => {
