@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, achadosDoDevflow, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
+  CAIXAS, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, idadeDaLeitura, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -493,6 +493,22 @@ test('a Train parada esperando o seu OK: a caixa é a sua vez, conta no menu e a
   assert.equal(suaVez([r]), 1);
   const [m] = gaveta(r, 'staging', MAQUINAS, AGORA, AGIR).mesa;
   assert.deepEqual([m.titulo, m.onde, m.statusTipo, m.pergunta.curto, m.botoes[0].t], ['Train Staging · BETA (2)', 'pela Mesa · Mac · pergunta a você', 'wait', 'Ordem: #1172 e #1180. Sigo?', 'Responder na sessão']);
+});
+
+test('a Train esperando a pergunta do Claude: as opções viram botões que respondem, e a sessão fica como outra resposta', () => {
+  const pergunta = {
+    id: 'q1',
+    questions: [{ question: 'Posso mergear o #170 em master?', header: 'Merge', kind: 'choice', multiSelect: false, options: [{ label: 'Sim, mergear o #170', description: 'merge em produção' }, { label: 'Não, parar aqui', description: '' }] }],
+  };
+  const train = acao({ id: 't', acao: 'train', caixa: 'staging', change: null, pr: null, chave: 'esteira-hml', situacao: 'waiting', titulo: 'Train Staging · BETA (1)', resumo: 'Conferi o #170.', pergunta });
+  const [m] = gaveta(raia({ passos: [], rascunhos: [], acoes: [train] }), 'staging', MAQUINAS, AGORA, AGIR).mesa;
+  assert.equal(m.pergunta.curto, 'Posso mergear o #170 em master?', 'a pergunta, não a última fala');
+  assert.deepEqual(m.botoes.map((b) => [b.t, b.classe]), [['Sim, mergear o #170', 'cheio'], ['Não, parar aqui', 'leve'], ['Outra resposta', 'leve']]);
+  assert.deepEqual(m.botoes[0].responder, { id: 'q1', pergunta: 'Posso mergear o #170 em master?', opcao: 'Sim, mergear o #170' });
+  assert.match(m.botoes[0].confirma, /merge em produção/);
+  const varias = { id: 'q2', questions: [{ ...pergunta.questions[0], multiSelect: true }] };
+  assert.deepEqual(botoesDaPergunta(varias), [], 'várias escolhas: responde na sessão');
+  assert.deepEqual(botoesDaPergunta(null), []);
 });
 
 const noPlano = (prod, extra = {}) => ({ prod, hml: prod - 1, titulo: `PR ${prod}`, autor: 'igor', state: '5', desde: null, migracao: false, encosta: false, espera: false, ...extra });

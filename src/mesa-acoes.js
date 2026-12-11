@@ -154,11 +154,12 @@ export function fimPeloRegistro(acao, chaves) {
  * @param {object} deps banco, medicao (src/mesa-medicao.js), raias(), maquinas() ([{ id, nome }]), abrirDemanda
  *   (src/actions.js), escolher(raia, { recusas }) → id da máquina ou null, motor ({ concluir, conversa, enviar }), store
  *   ({ get }), avisar(aviso), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
+ *   pedidos(sessionId) → os pedidos pendentes da sessão (permissions.forSession), para a pergunta com opções,
  *   agora(), log(linha), onError(contexto, erro)
  */
 export function createMesaAcoes(deps) {
   const {
-    banco, medicao, raias, maquinas, abrirDemanda, escolher, motor, store, avisar, prompts, modelo = null,
+    banco, medicao, raias, maquinas, abrirDemanda, escolher, motor, store, avisar, prompts, modelo = null, pedidos = () => [],
     agora = Date.now, log = () => {}, onError = () => {},
   } = deps;
   let fila = Promise.resolve();
@@ -166,6 +167,10 @@ export function createMesaAcoes(deps) {
   const lidaEm = new Map();
   /** As Trains da Mesa cujo `run` está vivo na máquina: a sessão ociosa está esperando ele, não você. */
   const emFundo = new Set();
+  const perguntaDe = (sessionId) => {
+    const p = pedidos(sessionId).find((x) => x.kind === 'question');
+    return p ? { id: p.id, questions: p.questions } : null;
+  };
   /** Uma vez de cada: a espera, o pedido e o tique não abrem sessões juntos. */
   const emFila = (fn) => {
     const vez = fila.then(fn);
@@ -517,6 +522,8 @@ export function createMesaAcoes(deps) {
           demandaId: a.demandaId, sessionId: sessao?.id ?? null, situacao: situacaoDe(sessao?.id),
           posicao: a.estado === 'esperando' ? espera.indexOf(a.id) + 1 : null,
           emFundo: a.estado === 'rodando' && emFundo.has(a.id),
+          // A pergunta do Claude (AskUserQuestion) que a sessão espera: as opções viram botões na gaveta.
+          pergunta: a.estado === 'rodando' && sessao ? perguntaDe(sessao.id) : null,
         };
       });
     },

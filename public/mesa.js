@@ -474,9 +474,29 @@ function daAcao(a, maquinas, agir) {
   const status = `${a.titulo ?? a.acao} · ${onde}`;
   if (parada(a)) {
     const abrir = abrirSessao(a);
-    return { status, onde, statusTipo: 'wait', situacao: a.situacao, pergunta: cortado(a.resumo), botoes: abrir ? [{ ...abrir, t: 'Responder na sessão', classe: 'cheio' }] : [] };
+    const opcoes = agir ? botoesDaPergunta(a.pergunta) : [];
+    const texto = opcoes.length ? a.pergunta.questions[0].question : a.resumo;
+    const responder = abrir && { ...abrir, t: opcoes.length ? 'Outra resposta' : 'Responder na sessão', classe: opcoes.length ? 'leve' : 'cheio' };
+    return {
+      status: opcoes.length ? `${a.titulo ?? a.acao} · pela Mesa · ${nomeDa(maquinas, a.maquina)} · pergunta a você` : status,
+      onde, statusTipo: 'wait', situacao: a.situacao, pergunta: cortado(texto), botoes: [...opcoes, responder].filter(Boolean),
+    };
   }
   return { status, onde, statusTipo: 'mesa', situacao: a.situacao ?? null, botoes: [abrirSessao(a)].filter(Boolean) };
+}
+
+/**
+ * A pergunta do Claude que a sessão parada espera (a Train pede o OK do Maintainer): uma pergunta de escolha única vira
+ * um botão por opção, a primeira cheia; cada um confirma e responde como o cartão de pergunta do painel. Outras formas
+ * (várias perguntas, várias escolhas, texto) ficam para a sessão: nenhum botão.
+ */
+export function botoesDaPergunta(pergunta) {
+  const [q, ...resto] = pergunta?.questions ?? [];
+  if (!q || resto.length || q.kind !== 'choice' || q.multiSelect || !q.options.length) return [];
+  return q.options.map((o, i) => ({
+    t: o.label, classe: i === 0 ? 'cheio' : 'leve', responder: { id: pergunta.id, pergunta: q.question, opcao: o.label },
+    titulo: `${o.label}?`, botao: 'Responder', confirma: o.description ? `${o.description} — responde à sessão: “${q.question}”` : `Responde à sessão: “${q.question}”`,
+  }));
 }
 
 /**

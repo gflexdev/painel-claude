@@ -27,6 +27,7 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const avisos = [];
   const pedidas = [];
   const esquecidas = [];
+  const pedidosDe = {};
   const rodadas = [];
   const enviadas = [];
   const estado = { leitura: LEITURA, passos, rascunhos, registros: [] };
@@ -75,8 +76,9 @@ function montar({ passos = [], registros = {}, rascunhos = [], logins = {}, mode
   const acoes = createMesaAcoes({
     banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirDemanda, escolher, motor, store,
     avisar: (a) => avisos.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
+    pedidos: (sessionId) => pedidosDe[sessionId] ?? [],
   });
-  return { banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, rodadas, enviadas, store, medicao, estado, relogio, registros };
+  return { banco, acoes, abertas, concluidas, avisos, pedidas, esquecidas, pedidosDe, rodadas, enviadas, store, medicao, estado, relogio, registros };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -204,6 +206,15 @@ test('a sessão parada guarda a última fala (a pergunta) e o menu conta as para
   await app.acoes.tique();
   assert.deepEqual([app.banco.acao(r.abertas[0]).estado, app.banco.acao(r.abertas[0]).resumo], ['rodando', 'Review aprovado com 1 achado.']);
   assert.equal(app.acoes.paradas(), 1);
+});
+
+test('a pergunta do Claude que a sessão espera vai na ação (só a de pergunta, não a permissão de ferramenta)', async () => {
+  const app = montar();
+  await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  assert.equal(app.acoes.daRaia(RAIA)[0].pergunta, null);
+  const questions = [{ question: 'Sigo?', options: [{ label: 'Sim' }] }];
+  app.pedidosDe.s1 = [{ id: 'p0', kind: 'permission' }, { id: 'p1', kind: 'question', questions }];
+  assert.deepEqual(app.acoes.daRaia(RAIA)[0].pergunta, { id: 'p1', questions });
 });
 
 test('dispensar: só a terminada ou cancelada sai da gaveta', async () => {
