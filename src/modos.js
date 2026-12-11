@@ -9,12 +9,17 @@ export const MODOS = Object.freeze({
   livre: Object.freeze({ nome: 'Livre', leitura: false, modelo: null, entrega: null }),
   investigacao: Object.freeze({ nome: 'Investigação', leitura: true, modelo: 'opus', entrega: 'achados e uma proposta de correção ou de receita' }),
   analise: Object.freeze({ nome: 'Análise', leitura: true, modelo: 'opus', entrega: 'plano, spec ou decisões' }),
+  // Os da Mesa (spec do PR 8, 3.7): sem trava nem instrução, o pedido vai como está. Só nascem pela Mesa.
+  revisao: Object.freeze({ nome: 'Revisão', leitura: false, modelo: 'opus', entrega: null, mesa: true }),
+  publicacao: Object.freeze({ nome: 'Publicação', leitura: false, modelo: 'sonnet', entrega: null, mesa: true }),
 });
 /** Os tipos de entrega de cada modo de leitura, na ordem em que a instrução os cita. */
 const TIPOS = Object.freeze({ investigacao: ['achados', 'proposta'], analise: ['plano', 'spec', 'decisoes'] });
 
 export const ehLeitura = (modo) => MODOS[modo]?.leitura === true;
 export const nomeDoModo = (modo) => MODOS[modo]?.nome ?? modo;
+/** O modo só nasce pela Mesa: fica fora da Nova demanda e da troca de modo. */
+export const daMesa = (modo) => MODOS[modo]?.mesa === true;
 
 const ABRE = (nome) => `[Instrução do modo ${nome}]`;
 const FECHA = '[Fim da instrução]';

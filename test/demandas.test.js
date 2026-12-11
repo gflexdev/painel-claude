@@ -35,6 +35,11 @@ test('a demanda nova leva o projeto cadastrado que vem de quem chama, não o nom
   assert.deepEqual(MODELOS, ['opus', 'sonnet', 'haiku']);
 });
 
+test('Revisão e Publicação só nascem pela Mesa: a Nova demanda os recusa', () => {
+  assert.throws(() => pedidoDeDemanda({ ...BOM, modo: 'revisao' }, PASTAS), /o modo deve ser livre, investigacao ou analise/);
+  assert.throws(() => pedidoDeDemanda({ ...BOM, modo: 'publicacao' }, PASTAS), /o modo deve ser/);
+});
+
 test('o modo vem do pedido, Livre sem ele; fora da lista é recusado', () => {
   assert.equal(pedidoDeDemanda({ ...BOM, modo: 'investigacao' }, PASTAS).modo, 'investigacao');
   assert.equal(pedidoDeDemanda({ ...BOM, modo: undefined }, PASTAS).modo, 'livre');

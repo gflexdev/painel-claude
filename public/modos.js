@@ -13,9 +13,11 @@ export const MODELO_DO_MODO = Object.freeze({ investigacao: 'opus', analise: 'op
 export const AJUDA_DA_LEITURA = 'Nos modos de leitura o painel recusa editar arquivo e pede o seu OK para qualquer comando fora da lista de leitura.';
 export const PEDIDO_DE_PARTIDA = 'Siga a entrega abaixo.';
 
+/** Os nomes de todos os modos: os da Mesa (Revisão, Publicação) aparecem no detalhe e no cartão, mas não na Nova demanda. */
+const NOMES = Object.freeze({ ...Object.fromEntries(MODOS_DA_TELA.map((m) => [m.valor, m.nome])), revisao: 'Revisão', publicacao: 'Publicação' });
 const doModo = (modo) => MODOS_DA_TELA.find((m) => m.valor === modo);
 export const ehLeitura = (modo) => doModo(modo)?.leitura === true;
-export const nomeDoModo = (modo) => doModo(modo)?.nome ?? modo ?? '';
+export const nomeDoModo = (modo) => NOMES[modo] ?? modo ?? '';
 
 /** A pílula do modo: "Investigação · só leitura" no detalhe largo; só o nome no celular. */
 export const pilulaDoModo = (modo, { curta = false } = {}) => (ehLeitura(modo) && !curta ? `${nomeDoModo(modo)} · só leitura` : nomeDoModo(modo));

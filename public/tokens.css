@@ -66,6 +66,9 @@
   --cb-investigacao-texto: #8FE6EE;
   --cb-analise: #B79CFF;
   --cb-analise-texto: #CDB9FF;
+  /* Os modos da Mesa (quadro Web-Mesa): a borda do Clawd e a pílula de Revisão e de Publicação. */
+  --cb-mesa-revisao: #C3E88D;
+  --cb-mesa-publicacao: #FFB38A;
 
   /* Céu: fundo de toda Tela, com brilho índigo no alto. */
   --cb-ceu-alto: #1B1F4A;
