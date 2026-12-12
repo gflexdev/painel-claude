@@ -297,11 +297,10 @@ O canvas manda. A fileira "Mesa com estado das Ações" é o contrato; as cópia
   reprovação não se replica). A Mesa grava `rejected` direto, exige o motivo na tela e na rota e não dá o aviso do
   Bundle. O `validated` vai pelo `flow-validated.sh <PROD> --note`, que também chama o `event.sh`. A nota vai pelo
   stdin do script (`NOTA=$(cat)`) e nunca entra no texto do shell.
-- As rotas da API do Woodpecker da versão que a Onebeat roda (`/api/repos/<id>/pipelines/<n>` vale da 1.x à 3.x):
-  conferir com o token antes do código do 3.7. **Ainda não conferido** (#125): o código foi feito só com o Woodpecker
-  falso (`test/fixtures/woodpecker-falso.mjs`), sem token real. Conferir com o token do dono: `GET /api/version`, o
-  `GET /api/repos/<id>/pipelines/<n>` (os `workflows[].children[]` com `state`, `started` e `finished`), o
-  `GET /api/repos/<id>/logs/<n>/<passo>` (a lista com `data` em base64; na 1.x o caminho era outro e o `data` vinha
-  em texto) e se o `url` das execuções que a Ficha traz é `https://<host>/repos/<id>/pipeline/<n>[/<workflow>]`.
+- As rotas da API do Woodpecker: **conferidas** em 12/12/2026 com o token do dono, em `ci.1beat.com.br` (Woodpecker
+  3.21.0). O `GET /api/repos/<id>/pipelines/<n>` traz `workflows[].children[]` com `id`, `state`, `started` e
+  `finished` (passo `skipped` vem sem `started`), e o `GET /api/repos/<id>/logs/<n>/<id do passo>` traz a lista com
+  `data` em base64. **Não conferido:** se o `POST` (Reexecutar) devolve o `number` da execução nova; ele roda um
+  Pipeline de verdade, então só na primeira reexecução que o dono pedir.
 - O caso de Bundle no Validar: a skill pergunta a rede de segurança do `pr-open` antes do `validated`. A Mesa grava
   direto, e o Dev-flow avisa da réplica que faltar.
