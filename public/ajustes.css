@@ -383,6 +383,9 @@
 #settings .escolha-salvar:active:not(:disabled) { transform: scale(var(--cb-aperto)); }
 #settings .escolha-salvar:disabled { opacity: 0.5; cursor: default; }
 #settings :is(.escolha-remover, .escolha-mais, .escolha-salvar):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+/* O bloco Woodpecker usa as peças da Escolha: o rótulo em cima do campo. */
+#settings .woodpecker-form label { display: grid; gap: var(--cb-esp-1-5); }
+#settings .woodpecker-form .escolha-rodape { flex-wrap: wrap; }
 /* Celular: 16 px no campo (sem zoom do iOS), como o .launch-input; campos e ✕ com 44 px de toque. */
 @media (max-width: 520px) {
   #settings .escolha-campo { height: 44px; padding: 0 var(--cb-esp-2-5); font-size: var(--cb-letra-g); }

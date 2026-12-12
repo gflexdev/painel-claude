@@ -1,0 +1,246 @@
+// src/acoes-conferencia.js
+// A conferência das Ações no Dev-flow (spec da Mesa com Ações, 3.3): transforma as leituras em fatos da máquina de
+// estado (src/acoes.js). Lê as Sessões de passo, os rascunhos de cada máquina e o `events <pr>` no Mac. Com uma Ação
+// executando, a Raia dela é lida a cada 1 min; confirmando, a cada 30 s. As leituras de uma Raia vão juntas, uma Raia
+// por vez, uma só para todas as Ações dela. Sem Ação ativa, nada roda aqui.
+import { eventosDaSaida, rascunhosDaSaida } from './mesa-plugin.js';
+import { chave } from './projetos.js';
+import { relogio } from './acoes.js';
+
+const MIN = 60_000;
+const COM_RASCUNHO = new Set(['review', 'publicar_review', 'descartar_rascunho']);
+/** A sessão fora do turno: espera você, pede permissão ou deu erro. */
+const PARADA = new Set(['idle', 'waiting', 'error']);
+export const RITMO = Object.freeze({ executando: MIN, confirmando: 30_000 });
+
+/** O review publicado (aprovado ou pedindo mudança) aparece no Dev-flow como estes eventos, no PR de review. */
+export const EVENTOS_DE_REVIEW = Object.freeze(['review', 'approved']);
+/** A folga entre o relógio do Dev-flow e o do painel: um evento até 1 min antes do pedido ainda é dele. */
+const FOLGA_MS = 60_000;
+const depois = (acao, e) => e.em >= acao.pedidaEm - FOLGA_MS;
+const reviewDepois = (acao, eventos) => eventos.some((e) => EVENTOS_DE_REVIEW.includes(e.tipo) && depois(acao, e));
+const passoVivo = (passos, pr) => passos.some((p) => p.passo === 'review' && p.pr === pr);
+const PUBLICACAO = new Set(['release', 'train']);
+/** O evento do ciclo que confirma a Validação (#124), no PR de PROD. */
+const EVENTO_DA_VALIDACAO = Object.freeze({ validar: 'validated', reprovar: 'rejected' });
+/** As Changes da release ou da Train com o `deploy_<ambiente>` no PR dela depois do pedido. */
+const subiram = (acao, eventos) => {
+  const tipo = acao.caixa === 'production' ? 'deploy_production' : 'deploy_staging';
+  return acao.changes.filter((c) => eventos.some((e) => e.pr === c.pr && e.tipo === tipo && depois(acao, e))).map((c) => c.change);
+};
+/**
+ * Os PRs cujos eventos a Ação precisa nesta leitura: o review só depois de o passo sumir; a release e a Train, o de
+ * cada Change (o PR do ambiente).
+ */
+export function prsDosEventos(acao, passos) {
+  if (acao.tipo === 'reexecutar_pipeline') return [acao.changes[0].pr];
+  if (PUBLICACAO.has(acao.tipo)) return acao.changes.map((c) => c.pr);
+  if (EVENTO_DA_VALIDACAO[acao.tipo]) return [acao.changes[0].pr];
+  if (acao.tipo === 'publicar_review' || (acao.tipo === 'review' && !passoVivo(passos, acao.changes[0].pr))) return [acao.changes[0].pr];
+  return [];
+}
+
+/**
+ * O que a leitura diz de uma Ação, ou null. `eventos` são os do PR da Ação (`events <pr>`).
+ * - review (3.2): a Sessão de passo `review` do PR sumiu, com o rascunho na lista da máquina ou um evento de review
+ *   depois do pedido (o review publicado direto na sessão). O pedido recusa o review que já tem rascunho, então o
+ *   rascunho é desta Ação. Executando, isso fecha a sessão; confirmando, confirma a Change. A sessão encerrada sem
+ *   passo, rascunho nem evento é Divergência (`semRascunho`).
+ * - publicar_review: o evento de review depois do pedido; pelo ▶, a sessão encerrada sem ele vai a confirmando, onde o
+ *   prazo decide.
+ * - descartar_rascunho: confirmando, o rascunho saiu da lista da máquina. descartar_registro: o passo saiu do Dev-flow.
+ * - release e Train: por Change, o `deploy_*` do ambiente depois do pedido. A sessão termina quando o passo da Train
+ *   sumiu e uma Change subiu (ou a sessão foi encerrada); confirmando, cada leitura diz quais já subiram.
+ * - conferir e conferir_todas: a sessão parou; confirmando, a Fila lida depois disso (a Espera saiu ou segue confirmada).
+ * - login: o `whoami` responde na máquina da Ação.
+ * - validar e reprovar: confirmando, o evento `validated` / `rejected` no PR de PROD depois do pedido.
+ * - reexecutar_pipeline (#126): confirmando, a execução nova (`pipeline`, lida no Woodpecker) com todo workflow verde e
+ *   o `deploy_*` do ambiente no PR dela depois do pedido. Um workflow que falhou na execução que a Ação pediu contradiz (a
+ *   falha é certa; o verde ainda espera o Dev-flow, ADR 0008); sem leitura, o prazo decide.
+ * `eventos` levam o `pr` de onde vieram; `sessaoParada` é a sessão fora do turno (espera você ou acabou).
+ */
+export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEncerrada = false, sessaoParada = false, fila = null, confirmandoDesde = null, login = null, pipeline = null }) {
+  const [{ change, pr } = {}] = acao.changes;
+  const confirma = { tipo: 'leitura', confirmadas: [change], contradiz: null };
+  const { estado } = acao;
+  if (PUBLICACAO.has(acao.tipo)) {
+    const ambiente = acao.caixa === 'production' ? 'production' : 'staging';
+    if (passos.some((p) => p.passo === 'train' && p.ambiente === ambiente)) return null;
+    const confirmadas = subiram(acao, eventos);
+    // Parada não é fim: a Train pede o seu OK antes do primeiro merge, às vezes antes de o passo aparecer.
+    if (estado === 'executando') return confirmadas.length || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
+    return estado === 'confirmando' ? { tipo: 'leitura', confirmadas, contradiz: null } : null;
+  }
+  if (acao.tipo === 'conferir' || acao.tipo === 'conferir_todas') {
+    if (estado === 'executando') return sessaoParada || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
+    const lida = estado === 'confirmando' && fila && confirmandoDesde != null && fila.em >= confirmandoDesde;
+    return lida ? { tipo: 'leitura', confirmadas: acao.changes.map((c) => c.change), contradiz: null } : null;
+  }
+  if (acao.tipo === 'login') {
+    const ok = login?.estado === 'ok';
+    // O login parado espera você entrar (o código no navegador): só o whoami ou a sessão encerrada o tiram daqui.
+    if (estado === 'executando') return ok || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
+    return estado === 'confirmando' && ok ? confirma : null;
+  }
+  if (acao.tipo === 'review') {
+    if (passoVivo(passos, pr)) return null;
+    if (estado === 'executando') {
+      if (rascunhos.some((r) => r.pr === pr) || reviewDepois(acao, eventos)) return { tipo: 'sessaoFim' };
+      return sessaoEncerrada ? { tipo: 'semRascunho' } : null;
+    }
+    return estado === 'confirmando' ? confirma : null;
+  }
+  if (acao.tipo === 'publicar_review') {
+    const publicado = reviewDepois(acao, eventos);
+    if (estado === 'executando') return publicado || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
+    return estado === 'confirmando' && publicado ? confirma : null;
+  }
+  if (estado !== 'confirmando') return null;
+  if (acao.tipo === 'reexecutar_pipeline') {
+    const { execucao } = acao.changes[0];
+    if (!execucao) return { tipo: 'leitura', confirmadas: [], contradiz: 'a execução nova do Pipeline não foi guardada' };
+    const ws = pipeline?.workflows ?? [];
+    const caidos = ws.filter((w) => w.situacao === 'falhou').map((w) => w.nome);
+    if (caidos.length) return { tipo: 'leitura', confirmadas: [], contradiz: `a execução #${execucao.numero} do Pipeline falhou: ${caidos.join(', ')}` };
+    // O workflow pulado (o `when:` do Woodpecker) chega como nao_rodou e não segura a execução.
+    const verde = ws.some((w) => w.situacao === 'ok') && !ws.some((w) => w.situacao === 'rodando');
+    return verde && subiram(acao, eventos).length ? confirma : null;
+  }
+  if (EVENTO_DA_VALIDACAO[acao.tipo]) return eventos.some((e) => e.tipo === EVENTO_DA_VALIDACAO[acao.tipo] && depois(acao, e)) ? confirma : null;
+  if (acao.tipo === 'descartar_rascunho') return rascunhos.some((r) => r.pr === pr) ? null : confirma;
+  if (acao.tipo === 'descartar_registro') return passos.some((p) => p.id === acao.contexto?.id) ? null : confirma;
+  return null;
+}
+
+/**
+ * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar,
+ *   loginAgora, estado }), raias(), woodpecker ({ pipeline(url) }, src/woodpecker.js), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
+ *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro)
+ */
+export function createConferencia({ banco, medicao, raias, woodpecker = null, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {} }) {
+  /** Quando o conferir entrou em confirmando, pelo histórico (a Fila tem de ser de depois); null nos outros. */
+  const desdeQueConfirma = (a) => (a.estado === 'confirmando' && a.tipo.startsWith('conferir') ? banco.historicoDaAcao(a.id).findLast((e) => e.para === 'confirmando')?.em ?? null : null);
+  const lidaEm = new Map();
+  const pedidas = new Set();
+  let rodando = null;
+  const raiaDa = (a) => raias().find((r) => chave(r.projeto) === chave(a.projeto) && chave(r.repositorio) === chave(a.repositorio)) ?? null;
+
+  async function conferirRaia(raia, acoes) {
+    let passos;
+    try {
+      passos = await medicao.passosAgora(raia.id);
+    } catch (error) {
+      // O Dev-flow fora para o relógio do prazo (spec 3.1): o tempo fora não conta. Outra falha só adia a leitura. A
+      // medição marca a Raia como desatualizada, e o pedido deixa as Ações novas dela aguardando (spec 3.4).
+      if (error.tipo === 'fora') ajustarRelogios(acoes, true);
+      else onError(`a conferência das Ações de ${raia.id} não leu as Sessões de passo`, error);
+      return;
+    }
+    const rascunhosDe = new Map();
+    const eventosDe = new Map();
+    let eventosFora = false;
+    /** Os eventos do PR, lidos no Mac uma vez por leitura da raia; null se a leitura falhou (a Ação espera a próxima). */
+    const eventosDoPr = async (pr) => {
+      if (!eventosDe.has(pr)) {
+        try {
+          eventosDe.set(pr, eventosDaSaida(await medicao.rodar(raia.id, 'mac', 'eventos', { pr })));
+        } catch (error) {
+          eventosDe.set(pr, null);
+          if (error.tipo === 'fora') eventosFora = true;
+          else onError(`a conferência das Ações de ${raia.id} não leu os eventos do #${pr}`, error);
+        }
+      }
+      return eventosDe.get(pr);
+    };
+    for (const a of acoes.filter((x) => x.maquina)) {
+      const precisaRascunhos = COM_RASCUNHO.has(a.tipo);
+      if (precisaRascunhos && !rascunhosDe.has(a.maquina)) {
+        try {
+          rascunhosDe.set(a.maquina, rascunhosDaSaida(await medicao.rodar(raia.id, a.maquina, 'rascunhos')));
+        } catch (error) {
+          rascunhosDe.set(a.maquina, null);
+          onError(`a conferência das Ações de ${raia.id} não leu os rascunhos da ${a.maquina}`, error);
+        }
+      }
+      // Só o review, a publicação dele e o descarte do rascunho leem rascunhos: a falha deles não segura os outros.
+      const rascunhos = precisaRascunhos ? rascunhosDe.get(a.maquina) : [];
+      if (!rascunhos) continue;
+      const prs = prsDosEventos(a, passos);
+      const eventos = [];
+      for (const pr of prs) eventos.push(...(await eventosDoPr(pr) ?? []).map((e) => ({ ...e, pr })));
+      if (prs.some((pr) => !eventosDe.get(pr))) continue;
+      let login = null;
+      if (a.tipo === 'login') {
+        try {
+          login = await medicao.loginAgora(raia.id, a.maquina);
+        } catch (error) {
+          if (error.tipo !== 'fora') onError(`a conferência das Ações de ${raia.id} não leu o login da ${a.maquina}`, error);
+        }
+      }
+      // A execução nova do reexecutar, lida a cada vez: o rodando muda entre leituras.
+      const execucao = a.tipo === 'reexecutar_pipeline' ? a.changes[0].execucao : null;
+      const pipeline = execucao && woodpecker ? await woodpecker.pipeline(execucao.url) : null;
+      // Uma leitura pode levar a Ação dois passos adiante: executando → confirmando → validada.
+      const sessoes = banco.sessoesDaAcao(a.id);
+      const leitura = {
+        passos, rascunhos, eventos, login, pipeline, fila: a.tipo.startsWith('conferir') ? medicao.estado(raia.id).leitura : null,
+        sessaoEncerrada: sessoes.length > 0 && sessoes.every((s) => s.encerradaEm),
+        sessaoParada: sessoes.some((s) => !s.encerradaEm && PARADA.has(situacao(s.id))),
+      };
+      for (let atual = a, fato = fatoDaLeitura(atual, { ...leitura, confirmandoDesde: desdeQueConfirma(atual) }); fato;
+        fato = fatoDaLeitura(atual, { ...leitura, confirmandoDesde: desdeQueConfirma(atual) })) {
+        if (!aplicarNaAcao(atual.id, fato)) break;
+        atual = banco.lerAcao(atual.id);
+      }
+    }
+    // O events fora também é o Dev-flow fora: o relógio para e nada vence nesta leitura. O relógio só se ajusta aqui,
+    // no fim, para não andar uns segundos a cada leitura em que os passos respondem e o events não.
+    ajustarRelogios(acoes, eventosFora);
+    if (eventosFora) return;
+    // Com o Dev-flow respondendo, a que segue confirmando depois da leitura e passou do prazo vira Divergência.
+    for (const a of acoes) {
+      if (banco.lerAcao(a.id)?.estado === 'confirmando') aplicarNaAcao(a.id, { tipo: 'prazo' });
+    }
+  }
+
+  function ajustarRelogios(acoes, fora) {
+    for (const a of acoes) {
+      const campos = relogio(banco.lerAcao(a.id) ?? a, fora, agora());
+      if (campos) banco.ajustarPrazo(a.id, campos);
+    }
+  }
+
+  /** As raias com Ação executando ou confirmando cujo ritmo venceu (ou pedidas agora), uma por vez. */
+  async function rodada() {
+    // Pelo id: raias() devolve objetos novos a cada chamada, e a segunda Ação da raia ficaria numa leitura à parte.
+    const porRaia = new Map();
+    for (const a of banco.acoesEmCurso().filter((x) => RITMO[x.estado])) {
+      const raia = raiaDa(a);
+      if (raia) porRaia.set(raia.id, { raia, acoes: [...(porRaia.get(raia.id)?.acoes ?? []), a] });
+    }
+    for (const { raia, acoes } of porRaia.values()) {
+      const ritmo = Math.min(...acoes.map((a) => RITMO[a.estado]));
+      const pedida = acoes.some((a) => pedidas.has(a.id));
+      if (!pedida && agora() - (lidaEm.get(raia.id) ?? -Infinity) < ritmo) continue;
+      acoes.forEach((a) => pedidas.delete(a.id));
+      lidaEm.set(raia.id, agora());
+      await conferirRaia(raia, acoes);
+    }
+  }
+
+  /** Um tique por vez: quem chega no meio espera o mesmo. */
+  function tique() {
+    rodando ??= rodada().finally(() => { rodando = null; });
+    return rodando;
+  }
+
+  return {
+    tique,
+    /** A sessão da Ação parou: a Raia dela é lida já, fora do ritmo. */
+    async pedir(acaoId) {
+      pedidas.add(acaoId);
+      await rodando;
+      return tique();
+    },
+  };
+}

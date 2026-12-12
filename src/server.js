@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadConfig, saveEscolha, saveFeatures, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
+import { loadConfig, saveEscolha, saveFeatures, saveWoodpecker, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
 import { createUsage } from './usage.js';
 import { createAppLinks } from './app-links.js';
 import { createAppUsage } from './app-usage.js';
@@ -11,7 +11,7 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createAbrirDemanda, createActionRoutes, pastaVistaDe } from './actions.js';
+import { createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede } from './redes.js';
@@ -46,7 +46,9 @@ import { createProjetosRoutes } from './projetos-rotas.js';
 import { createMedicao } from './mesa-medicao.js';
 import { raiasDaMesa } from './mesa-raias.js';
 import { createMesaRoutes } from './mesa-rotas.js';
+import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './woodpecker.js';
 import { createMesaAcoes } from './mesa-acoes.js';
+import { createConferencia } from './acoes-conferencia.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 
@@ -372,6 +374,21 @@ const escolhaRoutes = createEscolhaRoutes({
   log,
 });
 
+/** O Woodpecker da Mesa: a cópia em memória muda junto com o config.json (POST /api/ajustes/woodpecker). */
+const hostGravado = hostDoWoodpecker(config.woodpecker?.host);
+let ajusteDoWoodpecker = hostGravado && typeof config.woodpecker?.token === 'string' ? { host: hostGravado, token: config.woodpecker.token } : null;
+const woodpecker = createWoodpecker({ config: () => ajusteDoWoodpecker });
+const woodpeckerRoutes = createWoodpeckerRoutes({
+  ler: () => ajusteDoWoodpecker,
+  gravar(valor) {
+    saveWoodpecker(valor);
+    ajusteDoWoodpecker = valor;
+  },
+  isLoopback,
+  hasToken: hasDisplayToken,
+  log,
+});
+
 const actions = createActionRoutes({
   store,
   chat,
@@ -509,19 +526,24 @@ const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
   estadoDaRede: redes.estado,
   recusas,
 }).sugerida;
+/** A conferência das Ações no Dev-flow (src/acoes-conferencia.js): montada junto com as ações da Mesa. */
+let conferencia = null;
 if (banco) {
+  const pastaExiste = (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho);
   mesaAcoes = createMesaAcoes({
     banco,
     medicao,
     raias: raiasDaMesaAgora,
     maquinas: () => maquinasEscolha,
-    abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho), vigia, log }),
+    abrirSessaoDaAcao: createAbrirSessaoDaAcao({ motor, pastaExiste, vigia, log }),
+    conferir: (id) => conferencia?.pedir(id).catch((e) => logError('a conferência das Ações da Mesa', e)),
     escolher: escolherParaMesa,
     motor,
     store,
-    avisar: (aviso) => {
-      log(avisoLine(aviso));
-      push.notify(pushAviso(aviso));
+    // A Ação que vira Divergência avisa sempre (spec 3.10), sem depender da vigia da sessão.
+    avisarDivergencia: (aviso) => {
+      log(`aviso da Mesa: Divergência em ${aviso.name}`);
+      push.notify(aviso);
     },
     prompts: async () => {
       const jp = await medicao.caminhoDoJp();
@@ -530,8 +552,17 @@ if (banco) {
     },
     modelo: modeloDaMesa,
     pedidos: (sessionId) => permissions.forSession(sessionId),
+    woodpecker,
     log,
     onError: logError,
+  });
+  conferencia = createConferencia({
+    banco, medicao, raias: raiasDaMesaAgora, woodpecker, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
+    // O turno acabou e só o segundo plano roda (`awaiting`): a sessão está parada, como na Mesa.
+    situacao: (id) => {
+      const s = store.get(id);
+      return s ? (s.status === 'working' && s.awaiting ? 'idle' : s.status) : null;
+    },
   });
 }
 const mesaRoutes = createMesaRoutes({
@@ -546,6 +577,7 @@ const mesaRoutes = createMesaRoutes({
   hasToken,
   mesaAcoes,
   motorDisponivel: () => motor.disponivel(),
+  woodpecker,
 });
 
 async function readLocalEvent(req, res) {
@@ -646,14 +678,15 @@ function handleStream(req, res) {
 async function detalheDoMotor(id) {
   const sessao = banco?.sessao(id);
   if (!sessao) return {};
-  const demanda = banco.demanda(sessao.demandaId);
+  // A sessão de uma Ação não tem Demanda: o detalhe vem sem demanda, estado e entrega.
+  const demanda = sessao.demandaId ? banco.demanda(sessao.demandaId) : null;
   return {
     conversa: await motor.conversa(id),
     demanda,
-    estado: estadoDe(demanda.id),
-    entrega: banco.ultimaEntrega(demanda.id),
-    entregas: banco.contarEntregas(demanda.id),
-    sessoesDaDemanda: banco.sessoesDaDemanda(demanda.id).length,
+    estado: demanda && estadoDe(demanda.id),
+    entrega: demanda && banco.ultimaEntrega(demanda.id),
+    entregas: demanda ? banco.contarEntregas(demanda.id) : 0,
+    sessoesDaDemanda: demanda ? banco.sessoesDaDemanda(demanda.id).length : 1,
     proposta: sessao.propostaModo ? { modo: sessao.propostaModo, motivo: sessao.propostaMotivo } : null,
     medicao: banco.medicao(id),
     motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina },
@@ -719,6 +752,7 @@ async function route(req, res) {
   if (await pushRoutes.handle(req, res, url)) return undefined;
   if (await pairingRoutes.handle(req, res, url)) return undefined;
   if (await escolhaRoutes.handle(req, res, url)) return undefined;
+  if (await woodpeckerRoutes.handle(req, res, url)) return undefined;
   if (await actions.handle(req, res, url)) return undefined;
   if (await projetosRoutes.handle(req, res, url)) return undefined;
   if (await cadastroRoutes.handle(req, res, url)) return undefined;
@@ -769,10 +803,14 @@ if (process.env.PAINEL_CARGA !== '0') {
 if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
 // As ações da Mesa: a espera por vaga e o registro das que rodam, a cada minuto (mesmo sem a Medição automática).
 if (mesaAcoes) setInterval(() => mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e)), 60_000).unref();
+// A conferência decide pelo ritmo de cada Raia (1 min executando, 30 s confirmando); o tique só olha quem venceu.
+if (conferencia) setInterval(() => conferencia.tique().catch((e) => logError('a conferência das Ações da Mesa', e)), 10_000).unref();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.
 motor.semear();
+// As Ações da Mesa que a queda pegou no meio, depois do motor (spec 3.6): religa, confirma ou volta para a fila.
+mesaAcoes?.recuperar().catch((e) => logError('a recuperação das Ações da Mesa', e));
 if (!usageProbe.available) process.stderr.write('[painel] não achei o `claude`: o uso do plano vem só da status line e do app do Claude\n');
 
 const shutdown = () => {

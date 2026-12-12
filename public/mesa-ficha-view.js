@@ -5,6 +5,8 @@
 import { el } from './format.js';
 import { erroDaFicha, fichaDaChange, voltaDaFicha } from './mesa-ficha.js';
 import { FECHAR, icone } from './icone.js';
+import { pipelineDaVista } from './mesa.js';
+import { pipelineNos } from './mesa-pipeline-view.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -307,31 +309,39 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     return no;
   }
 
-  /** "Demandas da Mesa sobre esta Change" e os botões da linha dela (Desvio 7). */
+  /** Um botão da Mesa na ficha: o agir confirma (o ▶ review), desliga o botão e diz "abrindo…" até o pedido voltar. */
+  function botaoNo(b) {
+    const bt = el('button', `mesa-botao mesa-bt ${b.classe === 'so-hover' ? 'leve' : b.classe ?? ''}`.trim(), b.t);
+    bt.type = 'button';
+    bt.addEventListener('click', async () => {
+      erroDaMesa = await agir(alvo.raia, b, bt);
+      carregar();
+    });
+    return bt;
+  }
+
+  /** "Ações da Mesa sobre esta Change" e os botões da linha dela (spec 3.9). */
   function mesaNo(f) {
-    const no = cartao('Mesa', 'Demandas da Mesa sobre esta Change', 'ficha-mesa');
+    const no = cartao('Mesa', 'Ações da Mesa sobre esta Change', 'ficha-mesa');
     if (f.mesa.acoes.length && agir) {
       const linha = el('div', 'mesa-botoes');
-      linha.append(...f.mesa.acoes.map((b) => {
-        const bt = el('button', `mesa-botao mesa-bt ${b.classe === 'so-hover' ? 'leve' : b.classe ?? ''}`.trim(), b.t);
-        bt.type = 'button';
-        bt.addEventListener('click', async () => {
-          // O agir confirma (o ▶ review), desliga o botão e diz "abrindo…" até o pedido voltar.
-          erroDaMesa = await agir(alvo.raia, b, bt);
-          carregar();
-        });
-        return bt;
-      }));
+      linha.append(...f.mesa.acoes.map(botaoNo));
       no.append(linha);
     }
     if (erroDaMesa) no.append(el('p', 'mesa-gaveta-erro', erroDaMesa));
-    no.append(...f.mesa.demandas.map((d) => {
+    no.append(...f.mesa.emCurso.map((d) => {
       const item = el('div', 'ficha-mesa-demanda');
       item.append(d.href ? Object.assign(el('a', '', d.titulo), { href: d.href }) : el('strong', '', d.titulo), el('span', 'ficha-rot', d.estado));
       if (d.resumo) item.append(el('p', '', d.resumo));
       return item;
     }));
-    if (!f.mesa.demandas.length) no.append(el('span', 'ficha-rot', 'nenhuma ainda'));
+    // O Movimento de fora: tirado da leitura, com a borda tracejada do Andamento.
+    no.append(...f.mesa.fora.map((m) => {
+      const item = el('div', 'ficha-mesa-demanda ficha-mesa-fora');
+      item.append(el('strong', '', m.titulo), el('span', 'ficha-rot', m.quem), el('p', '', m.frase));
+      return item;
+    }));
+    if (!f.mesa.emCurso.length && !f.mesa.fora.length) no.append(el('span', 'ficha-rot', 'nenhuma em curso'));
     return no;
   }
 
@@ -344,10 +354,25 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
     if (f.espera) direita.append(espera(f.espera));
     if (f.bundle) direita.append(bundle(f.bundle));
     if (f.avisos.length) direita.append(avisos(f.avisos));
-    if (f.mesa.acoes.length || f.mesa.demandas.length) direita.append(mesaNo(f));
+    if (f.mesa.acoes.length || f.mesa.emCurso.length || f.mesa.fora.length) direita.append(mesaNo(f));
     const colunas = el('div', 'ficha-colunas');
     colunas.append(esquerda, direita);
     mostrar([topo(f.github), cabeca(f), situacao(f), trilha(f), colunas, el('span', 'ficha-rodape', f.rodape)]);
+  }
+
+  /** O Pipeline de cada PR da Change (GET /api/mesa/pipeline), depois da ficha: entra no fim da coluna da direita. */
+  async function lerPipeline(meu, raia, pr) {
+    try {
+      const itens = pipelineDaVista(await api.get(`/api/mesa/pipeline/${encodeURIComponent(raia)}/${pr}`));
+      if (meu !== pedido || !itens.length) return;
+      const no = cartao('Pipeline', 'Pipeline · Woodpecker', 'ficha-pipeline');
+      for (const item of itens) {
+        const parte = el('div', 'ficha-pipeline-item');
+        parte.append(...pipelineNos(item, { comPr: true, botao: agir && daMesa().podeAgir ? botaoNo : null }));
+        no.append(parte);
+      }
+      folha.querySelector('.ficha-colunas > .ficha-coluna:last-child')?.append(no);
+    } catch { /* sem o cartão: a ficha fica */ }
   }
 
   async function carregar() {
@@ -361,6 +386,7 @@ export function createFichaView({ api, agora, leitura, agir = null, daMesa = () 
       const mesa = leitura(raia);
       volta = voltaDaFicha(raia, pr, mesa);
       pintarFicha(fichaDaChange(dados, { raia, pr, agora: agora(), mesa, ...daMesa() }));
+      lerPipeline(meu, raia, pr);
     } catch (error) {
       if (meu === pedido) pintarAviso(erroDaFicha(error, pr), true);
     }

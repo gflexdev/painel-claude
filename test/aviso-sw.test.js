@@ -77,6 +77,17 @@ test('o Aviso da Mesa: o nome da raia, as contagens por caixa, o Clawd de espera
   assert.equal(avisoNotification({ status: 'mesa', caixa: 'staging' }).url, '/#/mesa', 'sem raia, a Mesa inteira');
 });
 
+test('o Aviso da Ação em Divergência: o título da Ação, o Clawd de erro e o link que abre a Ação', () => {
+  const aviso = avisoNotification({ status: 'acao', name: 'Review #1017 · BETA', raia: 'HER · BETA', acaoId: '4f1c-9a' });
+  assert.equal(aviso.title, 'Divergência: Review #1017 · BETA');
+  assert.equal(aviso.body, 'o Dev-flow não confirmou; tente de novo ou dê por resolvida');
+  assert.equal(aviso.tag, 'acao-4f1c-9a');
+  assert.equal(aviso.url, '/#/mesa/HER%20%C2%B7%20BETA/acao/4f1c-9a');
+  assert.equal(aviso.icon, avisoNotification({ status: 'error' }).icon, 'o Clawd de erro');
+  const torto = avisoNotification({ status: 'acao', raia: 'BETA', acaoId: '../x' });
+  assert.deepEqual([torto.title, torto.url], ['Divergência', '/#/mesa/BETA']);
+});
+
 test('a visão Mesa está ligada: a raiz e o estilo no index.html, a tela no app.js e o toque no Aviso abre #/mesa/…', () => {
   const html = ler('index.html');
   assert.match(html, /<section id="mesa" class="mesa" aria-label="Mesa" hidden><\/section>/);

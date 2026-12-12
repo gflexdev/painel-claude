@@ -185,7 +185,7 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
 | `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: por cliente (sem cliente por último), sua vez primeiro. 409 "o motor está desligado" sem o banco |
-| `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, pastas }` (as pastas cadastradas, as da escolha primeiro); 400 nome inválido; 404 sem o projeto |
+| `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, acoes, pastas }` (as pastas cadastradas, as da escolha primeiro; `acoes`: as 20 Ações da Mesa mais novas de todas as raias, `{ id, raia, titulo, estado, quem, pedidaEm, encerradaEm }`); 400 nome inválido; 404 sem o projeto |
 | `GET /api/projetos/sem-projeto` | a gaveta: `?todos=1` traz também os sem atividade em 90 dias. `{ linhas: [{ nome, cliente, pastas: [{ maquina, caminho }], ultimaAtividade }], total, aviso }`; `aviso` é o motivo do log-job (`desligado`, `fora do ar`…) quando ele não respondeu, e aí vêm só as pastas. Só o token |
 | `GET /api/projetos/:nome/registros` | os 20 registros mais novos de todos os nomes do projeto (o dele, o das pastas, os repositórios e os apelidos, até 10) no log-job: `{ registros: [{ description, status, machine, branch, loggedAt }], aviso? }` (`aviso`: um dos nomes falhou) ou `{ erro }` (todos falharam: `desligado`, `chave recusada`, `fora do ar`, `resposta inválida`), sempre 200 |
 | `POST /api/projetos` | cria: `{ nome, cliente?, pastas: { <máquina>: <caminho> }, repositorios?, apelidos?, escondido? }`. Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo (nome em uso ou `sem-projeto`, pasta ou nome que já é de outro projeto, nenhuma pasta, máquina fora dos Ajustes, caminho inválido); 409 se outro pedido mudou os projetos no meio |
@@ -316,7 +316,8 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   A primeira leitura não avisa. O toque abre `#/mesa/<raia>/<caixa>`.
 - **Rotas** (`src/mesa-rotas.js`): `GET /api/mesa` (só o token; sem o Ajuste Abrir sessões não devolve caminho de
   máquina), `POST /api/mesa/medir`, `GET /api/mesa/ficha/<raia>/<pr>` (cache de 60 s), `GET /api/mesa/pr/<pr>`,
-  `GET /api/mesa/repositorios` e `POST /api/mesa/chaves`, estas com o Ajuste. `<raia>` tem de ser o id de uma raia da
+  `GET /api/mesa/repositorios`, `POST /api/mesa/chaves` e `GET /api/mesa/pipeline/<raia>/<pr>` (o Pipeline de cada PR
+  da Ficha, com os passos do Woodpecker quando há token), estas com o Ajuste. `<raia>` tem de ser o id de uma raia da
   Mesa e `<pr>` só dígitos; o resto dá 400 antes de qualquer script.
 - **Tela** (`public/mesa.js`, puro, e `public/mesa-view.js`): as caixas, os selos, os estados da raia, a busca, as
   gavetas e a Ficha saem da última leitura; a sessão de passo aberta fora da Mesa aparece com o Clawd tracejado.
@@ -324,28 +325,99 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
 ### As ações da Mesa (PR 9)
 
 - **O ▶** abre uma Demanda por Change no modo **Revisão** (`/jp:pr-review N --session`, ou `--publish` para publicar o
-  rascunho) ou **Publicação** (`/jp:flow train staging|production [--only N] --session`, `/jp:flow pipeline --pr N`,
+  rascunho) ou **Publicação** (`/jp:flow train staging|production [--only N] --session`,
   o conferir da Espera de `checkPrompt`/`batchCheckPrompt` do `flow-actions.mjs` do jp do Mac). Esses dois modos só
   abrem pela Mesa. A máquina é a que a Escolha sugere entre as que têm o clone da raia; o login vencido de uma VPS
   abre uma sessão Livre lá ("Entrar na VPS").
-- **Tabela** `mesa_acao (id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em,
+- **Tabela** (arquivo desde o #127) `mesa_acao (id, projeto, repositorio, acao, caixa, pr, change, chave, maquina, estado, vista, pedida_em,
   demanda_id, terminada_em, resumo)` (migração 7). `estado`: esperando, rodando, terminada ou cancelada; `vista` diz
   que a chave do registro local já foi vista. Tempos em ms.
-- **Espera por vaga** (`src/mesa-acoes.js`): o pedido que não acha máquina livre fica `esperando`, na ordem em que foi
-  pedido; a fila anda quando uma sessão termina e no tique de 60 s. Uma ação com máquina dada (o login) não espera
-  atrás da fila. Falhar ao abrir cancela a ação e guarda o erro no `resumo`.
-- **Fim do passo**: no `Stop` da sessão de uma ação com chave (`review-<pr>`, `esteira-hml|prod`), o painel lê o
-  registro local do jp da máquina (`session.sh list --json`). Chave presente: marca `vista` e dá o Aviso de esperando.
-  Chave vista e depois sumida: a ação termina (o resumo é o último texto do Claude), a Demanda é concluída e a raia
-  é medida de novo. O tique relê o registro a cada minuto com a sessão trabalhando e a cada 5 sem ela. O Aviso de
-  "terminou" dessas sessões é da Mesa, não do Vigia.
-- **Scripts sem sessão**: descartar um rascunho (`rascunho.sh discard <PR>`, na máquina dele) e descartar o registro
-  de uma Sessão de passo: na máquina dela, se é do painel e o login bate (`session.sh discard <chave>`); senão, no Mac,
-  `devflow.sh step-session discard <id>`.
-- **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?}` devolve `{abertas, esperando, recusadas,
-  falhas}` (uma ação só: 409 se bloqueada, 502 se não abriu); `POST /api/mesa/script {raia, script, alvo}` e
-  `POST /api/mesa/cancelar {id}` (só a que espera). As três pedem o Ajuste Abrir sessões. O `GET /api/mesa` leva
-  `podeAgir` e as `acoes` de cada raia (ativas e das últimas 24 h).
+- **Sessão com dono** (migração 9, Mesa com Ações): a `sessao` é reconstruída com `demanda_id` aceitando nulo e
+  `acao_id` novo, com `CHECK` que exige exatamente um dos dois; `motor.abrir({ dono })` grava um ou outro. A sessão
+  da Ação não tem Demanda, estado nem entrega (o `entregar` recusa). As migrações rodam com as chaves estrangeiras
+  desligadas e conferem `foreign_key_check` antes de cada COMMIT.
+- **Espera por vaga e fim do passo** (a Demanda por Change da `mesa_acao`): saíram do código no #127. A migração 10
+  já cancelava as linhas `esperando` e encerrava o rastreio das `rodando`; a tabela fica como arquivo e nada mais a lê.
+  A vaga, o fim pelo registro do jp e o Aviso de "terminou" são da Ação (`acao`/`acao_evento`).
+- **Publicar e descartar como Ações** (Mesa com Ações, #119): a decisão pela linha (`POST /api/mesa/decisao`) escreve
+  na sessão do review e vira a Ação `publicar_review` (publicar, trocar) ou `descartar_rascunho` (descartar); o
+  review, com o rascunho pronto, termina validado (ou cancelado no descarte). O ▶ Publicar review abre a sessão
+  `--publish` na máquina do rascunho. Os descartes são Ações de script: o rascunho (`rascunho.sh discard <PR>`, na
+  máquina dele) e o registro de uma Sessão de passo (na máquina dela, se é do painel e o login bate,
+  `session.sh discard <chave>`; senão, no Mac, `devflow.sh step-session discard <id>`). A saída 0 leva a
+  confirmando; a 1 (recusa do Dev-flow) a Divergência.
+- **Conferência pelos eventos**: a conferência lê `devflow.sh events <pr> --json` no clone do Mac, uma vez por PR e
+  leitura da raia. O review publicado aparece como evento `review` (pedindo mudança) ou `approved`, no PR de review.
+  `publicar_review` valida com um deles depois do pedido; o review publicado direto na sessão, sem rascunho, também.
+  `descartar_rascunho` valida quando o PR sai da lista de rascunhos da máquina; `descartar_registro`, quando o passo
+  sai do Dev-flow.
+- **Release, Train, conferir e login como Ações** (Mesa com Ações, #120). A
+  release e a Train levam uma Change por linha (a Train, todas as livres da caixa), cada uma com o PR do ambiente (o
+  de HML em Staging, o de PROD em Production), e o selo "subindo para Staging/Production" desde o clique. Validam
+  **por Change**, pelo `deploy_staging`/`deploy_production` no `events` do PR dela depois do pedido; a sessão termina
+  quando o passo `train` do ambiente some e uma Change subiu (ou a sessão foi encerrada): parada, ela pode estar pedindo o
+  seu OK antes do merge. Parte delas no prazo (30 min) vira
+  Divergência com as que faltam e as confirmadas. Uma release ou Train ativa (fora a Divergência) segura outra no
+  repositório; parada com o `run` vivo na máquina, ela anda em segundo plano, e a pergunta da sessão (o OK antes do
+  merge) vai no Andamento (`pergunta`), com uma resposta por botão na linha. O conferir e o conferir todas validam
+  pela Fila lida depois de a sessão parar (o Stop pede a Fila já); o login, pelo `whoami` da máquina, mesmo com a sessão
+  parada esperando você entrar
+  (`medicao.loginAgora`, que também atualiza o login da Escolha).
+- **Validar e Reprovar como Ações** (#124): scripts no clone do Mac, sem sessão, sobre o PR de PROD da linha da
+  Validação. Validar roda `flow-validated.sh <PROD> --note`; Reprovar, `event.sh <PROD> rejected --note` (o caminho do
+  `flow reject` do jp). A nota vai pelo stdin (`input` do runner, lida como `NOTA=$(cat)`) e nunca entra no texto do
+  shell; sem nota, o Validar leva "validado pela Mesa". A saída 1 (o Dev-flow recusou: Pipeline em curso, falta de QA)
+  vira Divergência com a última linha do stderr; a 3, aguardando. Validam pelo `validated`/`rejected` no `events` do PR
+  de PROD depois do pedido (prazo de 2 min). O "tentar de novo" leva a nota de antes.
+- **Reexecutar o Pipeline** (#126, spec 3.7): a Ação `reexecutar_pipeline`, sem sessão nem script, no PR do ambiente
+  (HML em Staging, PROD em Production). Gravada antes, ela lê a execução do PR na Ficha e faz o
+  `POST /api/repos/<id>/pipelines/<n>` no Woodpecker; a execução nova vai a `changes[0].execucao` na transição para
+  confirmando. Valida com todos os workflows da execução nova verdes e o `deploy_*` no `events` do PR depois do pedido;
+  um workflow que falhou é Divergência; prazo de 30 min. Sem o token, 409 e nada gravado, e a tela não mostra o botão
+  (`woodpecker` no `GET /api/mesa`, `caixa` de cada PR na rota do Pipeline). Desde então a `mesa_acao` não ganha linhas.
+- **Nota obrigatória**: o "publicar assim mesmo" (a release de uma Change em Espera) e a mesma Ação sobre a mesma
+  Change e na mesma caixa no mesmo dia do Mac (fora a cancelada e o "tentar de novo") pedem `nota`; sem ela, 400 com `tipo: 'nota'`, nada
+  gravado, e a tela reabre a confirmação com o campo. A nota fica na Ação e no primeiro evento do histórico. O Reprovar
+  pede o motivo sempre: 400 na rota (`reprovar pede o motivo`) e nas Ações.
+- **Rotas**: `POST /api/mesa/acao {raia, acao, caixa, prs?, maquina?, alvo?, nota?}` devolve `{abertas, esperando,
+  recusadas, falhas}` (e `acoes`, nas Ações; uma só: 409 se bloqueada, 502 se não abriu). `descartar_rascunho` leva
+  `prs` (a Change de Revisar, ou o PR do rascunho que sobrou) e `descartar_registro` o `alvo` (o id do passo).
+  `POST /api/mesa/acao/<id>/cancelar` cancela a que aguarda. As rotas `script`, `cancelar` e `dispensar` antigas
+  saíram. Todas pedem o Ajuste Abrir sessões. O `GET /api/mesa` leva `podeAgir` e as `acoes` de cada raia (ativas e
+  das últimas 24 h).
+- **Prazo e Divergência** (Mesa com Ações, #118): ao entrar em confirmando, a Ação ganha `prazo_ate` pelo `PRAZO_MS`
+  do tipo (`src/acoes.js`, uma tabela só: review 10 min). A conferência (`src/acoes-conferencia.js`) aplica o fato
+  `prazo` a cada leitura boa; vencido, a Ação vira Divergência com o motivo (e as Changes que faltam). O Dev-flow fora
+  (saída 3) grava `prazo_parado_em` e, na volta, empurra o `prazo_ate` pelo tempo parado (`banco.ajustarPrazo`, sem
+  evento: não é transição). A Divergência dá sempre um Aviso `{ status: 'acao', name, raia, acaoId }`, que abre
+  `#/mesa/<raia>/acao/<id>`; a validada não avisa.
+- **Sincronia da Raia** (#121, spec 3.4): o estado de cada raia no `GET /api/mesa` leva `sincronia { lidaEm, lendo,
+  motivo }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca). Com a última
+  chamada ao Dev-flow da raia saindo com 3 (Fila, passos, `events`, `whoami`, seja da medição, da conferência ou do
+  pedido), o `motivo` é "o Dev-flow não respondeu"; senão, o texto do erro da Fila. A tela conta a idade: até 25 min
+  "sincronizado há X", depois ou com `motivo` "desatualizada · motivo". O ▶ com o Dev-flow fora grava a Ação e a
+  deixa aguardando ("o Dev-flow não respondeu: a Ação abre quando ele voltar", o fato `devflowFora` de
+  `src/acoes.js`); o script que sai com 3 volta a esse aguardando, e a que esperava máquina livre também passa a esperar
+  o Dev-flow. A cada minuto as aguardando leem os passos da raia; com o Dev-flow de volta, a que esperava por ele abre
+  ou vira Divergência pelo impedimento (um review ou uma Train aberta por fora, ou o rascunho do review, que
+  apareceram enquanto ele estava fora). O descarte do registro segue com 409. Com a leitura guardada, a Fila fora não
+  troca mais o mapa pela linha "Dev-flow fora do ar": a Sincronia diz desatualizada. No jp falso,
+  `JP_FALSO_FORA=<arquivo>` liga o Dev-flow fora só enquanto o arquivo existir.
+- **Quedas e recuperação** (#122): ao subir, depois do `motor.semear()`, o `recuperar()` de `src/mesa-acoes.js`
+  religa (`motor.religar`, o resume sem mandar nada) a Ação executando com a sessão aberta no banco; a sem sessão (ou
+  o script que a queda cortou) passa a confirmando, e a conferência decide; a aguardando volta para a fila; a
+  confirmando segue com o prazo. Com o servidor no ar, o tique religa a sessão Desligada de uma Ação executando. Se a
+  máquina não responde, a Ação fica aguardando ("a máquina X não responde"), tenta religar a cada minuto e, 15 min
+  assim (`SUMIDA_MS`), vira Divergência (fato `maquinaSumiu`). A sessão encerrada nesse meio-tempo, ou recusada pela
+  garantia do plano, vira Divergência com esse motivo. Nunca abre sessão em outra máquina.
+- **Rotas da Ação**: `GET /api/mesa/acao/<id>` (o esperado, o que o Dev-flow mostra, quem, como, o contexto, o
+  histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com
+  `refeita_de`, que volta na resposta mesmo se não abrir) e `POST /api/mesa/acao/<id>/resolver {nota}` (só da
+  Divergência; a nota vazia dá 400, até 1000 letras). Ambas pedem o Ajuste Abrir sessões.
+- **Histórico da Raia** (#127): `GET /api/mesa/acoes?raia=` devolve `{ andamento }`; com `ate` (a hora em ms, ou o
+  `proximo` da página anterior, `<ms>:<id>`), também `{ historico, proximo }`: as Ações encerradas antes do cursor,
+  20 por vez, cada uma com `encerradaEm` (o último evento). Raia fora da Mesa ou `ate` torto: 400. Pede o Ajuste
+  Abrir sessões.
 - **`PAINEL_MESA_MODELO`** (opus, sonnet ou haiku) troca o modelo das sessões da Mesa; a prova com sessões reais usa
   haiku. `node scripts/mesa-teste.mjs --home-real` sobe o painel de teste com o HOME de verdade, para as sessões
   abrirem; o clone falso leva um `CLAUDE.md` que manda a sessão só responder.
@@ -598,6 +670,16 @@ cada 10 s com o app aberto.
   quando o painel confirma. A marca de vigiada (o ◉, desenhado, porque as fontes do relógio não têm o caractere)
   aparece no fim do nome nas linhas da lista, embaixo à direita dos Clawds da órbita e na última linha do detalhe.
   Uma lista pedida antes da confirmação ainda chega sem a mudança; o relógio mantém a confirmada até a próxima.
+
+## Woodpecker da Mesa
+
+O token do Woodpecker (spec da Mesa com Ações, 3.7) fica em `config.json` como `woodpecker: { host, token }` (modo
+600). Só o Mac grava, pelo bloco Woodpecker dos Ajustes (`POST /api/ajustes/woodpecker`; de fora, 403), e nada o
+devolve: o GET dá `{ host, configurado }`, e o log só diz o host. O host é só `https://`, sem caminho. O cliente
+(`src/woodpecker.js`) só manda o `Authorization` ao host gravado: a execução de outra origem é recusada e o pedido não
+segue redirecionamento. Tempo-limite de 10 s; o 401 vira "o token do Woodpecker venceu; troque nos Ajustes". Para
+conferir à mão sem token real: `node test/fixtures/woodpecker-falso.mjs <token>` e o painel de teste com
+`NODE_EXTRA_CA_CERTS=<certificado> JP_FALSO_CI=<origem>`.
 
 ## Avisos (Web Push)
 

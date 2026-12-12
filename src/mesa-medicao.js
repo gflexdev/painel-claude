@@ -24,6 +24,8 @@ const AVISAM = ['revisar', 'publicarHml', 'publicarProd'];
  * e o plano se relê por trás; mais velho que isso, espera o novo.
  */
 const TEMPO_DA_TRAIN = 60_000;
+/** O motivo da Raia desatualizada com o Dev-flow fora (o cliente saiu com 3). */
+const MOTIVO_FORA = 'o Dev-flow não respondeu';
 const VELHO_DEMAIS = 10 * MIN;
 
 const chaveDa = (l) => l.prod ?? l.hml;
@@ -76,10 +78,20 @@ export function createMedicao(deps) {
   let corrente = Promise.resolve();
   let timer = null;
 
-  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, semClone: [], passos: [], rascunhos: {}, registros: {}, filaEm: null, passosEm: null });
+  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, fora: false, semClone: [], passos: [], rascunhos: {}, registros: {}, filaEm: null, passosEm: null });
   const estadoDe = (id) => {
     if (!estados.has(id)) estados.set(id, vazio());
     return estados.get(id);
+  };
+
+  /**
+   * O Dev-flow da raia respondeu ou não (saída 3, a Sincronia da Raia, spec 3.4): a última chamada a ele decide, seja
+   * da medição, da conferência das Ações ou do pedido. Mudar sobe a versão, para a página reler.
+   */
+  const marcarFora = (e, fora) => {
+    if (e.fora === fora) return;
+    e.fora = fora;
+    onChange();
   };
 
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -152,11 +164,13 @@ export function createMedicao(deps) {
       const anterior = e.leitura;
       e.leitura = { ...nova, versao: plugin.versao, setas: setas(anterior, nova) };
       e.erro = null;
+      e.fora = false;
       guardar(raia.id, e.leitura);
       const aviso = raia.vigiado && anterior ? avisoDaMesa(raia, anterior, nova) : null;
       if (aviso) onAviso(aviso);
     } catch (error) {
       e.erro = { ...erroDoPlugin(error), versao: plugin.versao, maquina: 'mac', em: agora() };
+      e.fora = e.erro.tipo === 'fora';
     }
   }
 
@@ -181,7 +195,14 @@ export function createMedicao(deps) {
    * plugin (com `tipo`); quem mede guarda a última boa.
    */
   async function passosDoDevflow(raia, e, mac, plugin) {
-    const saida = await run(mac, scriptDaMesa('passos', { clone: raia.clones.mac, plugin: plugin.installPath }), { timeout: TEMPOS.passos });
+    let saida;
+    try {
+      saida = await run(mac, scriptDaMesa('passos', { clone: raia.clones.mac, plugin: plugin.installPath }), { timeout: TEMPOS.passos });
+    } catch (error) {
+      if (erroDoPlugin(error).tipo === 'fora') marcarFora(e, true);
+      throw error;
+    }
+    marcarFora(e, false);
     e.passos = passosDaSaida(saida, e.leitura?.github ?? null).map((p) => ({ ...p, maquina: maquinaDoHost(p.host) }));
     return e.passos;
   }
@@ -218,11 +239,17 @@ export function createMedicao(deps) {
 
   /** Roda uma chamada da Mesa no clone da raia naquela máquina; a falha volta com o `tipo` do erroDoPlugin. */
   async function rodar(id, maquinaId, chamada, extra = {}) {
-    const { m, onde } = await ondeRodar(id, maquinaId);
+    const { raia, m, onde } = await ondeRodar(id, maquinaId);
     try {
-      return await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada] });
+      // A nota (validar, reprovar) vai pelo stdin do script, nunca no texto do shell.
+      const saida = await run(m, scriptDaMesa(chamada, { ...onde, ...extra }), { timeout: TEMPOS[chamada], input: extra.nota });
+      // O events e o whoami falam com o Dev-flow: a resposta deles também diz que ele voltou.
+      if (chamada === 'eventos' || chamada === 'login') marcarFora(estadoDe(raia.id), false);
+      return saida;
     } catch (error) {
-      throw Object.assign(new Error(erroDoPlugin(error).texto), { tipo: erroDoPlugin(error).tipo });
+      const { tipo, texto } = erroDoPlugin(error);
+      if (tipo === 'fora') marcarFora(estadoDe(raia.id), true);
+      throw Object.assign(new Error(texto), { tipo });
     }
   }
 
@@ -389,6 +416,8 @@ export function createMedicao(deps) {
 
   return {
     pedir,
+    /** Algo fora da medição mudou a Mesa (uma Ação): sobe a versão, e a página relê. */
+    mudou: onChange,
     tique,
     ficha,
     train,
@@ -414,13 +443,13 @@ export function createMedicao(deps) {
         throw Object.assign(new Error(texto), { tipo });
       }
     },
-    /** O registro local da máquina, lido agora (o fim do passo, spec 3.10). Lança se a leitura falha. */
-    async registrosAgora(id, maquinaId) {
-      const lidos = registrosDaSaida(await rodar(id, maquinaId, 'registros')).map((r) => ({ ...r, maquina: maquinaId }));
-      estadoDe(raiaPeloId(raias(), id).id).registros[maquinaId] = lidos;
-      return lidos;
-    },
     rodar,
+    /** O `whoami` da máquina lido agora (a Ação de login): { estado, login, validoAte, host }, guardado para a Escolha. */
+    async loginAgora(id, maquinaId) {
+      const lido = loginDaSaida(await rodar(id, maquinaId, 'login'));
+      logins.set(maquinaId, { ...lido, host: lido.host ?? logins.get(maquinaId)?.host ?? null, em: agora() });
+      return lido;
+    },
     iniciar() {
       timer ??= setInterval(tique, MIN);
       timer.unref?.();
@@ -431,20 +460,15 @@ export function createMedicao(deps) {
     },
     /** O estado de uma raia como o GET /api/mesa o entrega (as listas das máquinas juntas). */
     estado(id) {
-      const { leitura, erro, medindo, naFila, semClone, passos, rascunhos, registros } = estadoDe(id);
+      const { leitura, erro, medindo, naFila, fora, semClone, passos, rascunhos, registros } = estadoDe(id);
+      // A Sincronia da Raia (spec 3.4): "sincronizando…" só na leitura da Fila (o tique dos passos não pisca), e o
+      // motivo da última falha; a idade da leitura, a página conta.
+      const lendo = Boolean(medindo) || fila.some((f) => f.id === id && f.tipo === 'tudo');
+      const motivo = fora || erro?.tipo === 'fora' ? MOTIVO_FORA : erro?.texto ?? null;
       return {
         leitura, erro, medindo, naFila, semClone, passos, rascunhos: Object.values(rascunhos).flat(), registros: Object.values(registros).flat(),
+        sincronia: { lidaEm: leitura?.em ?? null, lendo, motivo },
       };
-    },
-    /**
-     * A ação da Mesa fechou o passo (o registro dela sumiu): tira já o passo e o rascunho dela do que foi medido, para a
-     * raia não mostrar "sua vez" nem "fora da Mesa" até a medição que o fim pediu chegar.
-     */
-    esquecer(id, { chave, maquina, pr }) {
-      const e = estadoDe(id);
-      const chaveDe = (p) => (p.passo === 'review' ? `review-${p.pr}` : `esteira-${p.ambiente === 'production' ? 'prod' : 'hml'}`);
-      e.passos = e.passos.filter((p) => !(p.maquina === maquina && chaveDe(p) === chave));
-      if (chave === `review-${pr}` && e.rascunhos[maquina]) e.rascunhos[maquina] = e.rascunhos[maquina].filter((r) => r.pr !== pr);
     },
     logins: () => Object.fromEntries(logins),
     /** O carimbo do snapshot: a versão e os rascunhos prontos de todas as raias (o selo do menu). */

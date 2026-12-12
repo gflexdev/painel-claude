@@ -138,7 +138,7 @@ const ICONE_DO_APP = '/icon-192.png';
  * A Situação que cada Aviso anuncia, pelo `status` que já vem no payload (ADR 0001, que não muda).
  * Comando em segundo plano: o turno acabou, mas a Sessão continua rodando.
  */
-const SITUACAO_DO_AVISO = Object.freeze({ done: 'terminou', error: 'erro', waiting: 'esperando', background: 'rodando', mesa: 'esperando' });
+const SITUACAO_DO_AVISO = Object.freeze({ done: 'terminou', error: 'erro', waiting: 'esperando', background: 'rodando', mesa: 'esperando', acao: 'erro' });
 
 /**
  * O que o service worker mostra num Aviso: o Clawd da Situação no ícone, o CB na barra e a arte ao expandir.

@@ -22,6 +22,9 @@
 .projeto-chip.anda { border-color: var(--cb-rodando); color: var(--cb-rodando-texto); }
 .projeto-chip.entregue { border-color: var(--cb-terminou); color: var(--cb-terminou-texto); }
 .projeto-chip.fora { border-style: dashed; font-weight: 500; }
+/* As Ações da Mesa: a Divergência e a validada nas cores do selo da Mesa (docs/interface.md). */
+.projeto-chip.erro { border-color: var(--cb-erro); color: var(--cb-erro-texto); }
+.projeto-chip.validada { border-color: var(--cb-parada); }
 
 /* ---------- lista ---------- */
 .projetos-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-4); }

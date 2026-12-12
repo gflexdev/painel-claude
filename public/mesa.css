@@ -139,6 +139,8 @@
 }
 .mesa-raia-selo[data-tipo='vigiado'] { color: var(--cb-link); background: rgb(var(--cb-terminou-rgb) / .1); border-color: rgb(var(--cb-terminou-rgb) / .28); }
 .mesa-raia-selo[data-tipo='vigiado']::before { content: '◉'; font-size: var(--cb-letra-mini); }
+.mesa-raia-selo[data-estado='lendo'] { color: var(--cb-link); background: rgb(var(--cb-terminou-rgb) / .1); border-color: rgb(var(--cb-terminou-rgb) / .3); }
+.mesa-raia-selo[data-estado='velha'] { color: var(--cb-rodando-claro); background: rgb(var(--cb-rodando-rgb) / .08); border-color: rgb(var(--cb-rodando-rgb) / .35); white-space: normal; height: auto; min-height: 24px; padding-block: var(--cb-esp-1); line-height: 1.3; }
 .mesa-raia-nota { font-size: var(--cb-letra-p); line-height: 1.35; color: var(--cb-terminou-claro); }
 
 .mesa-seta { position: relative; display: grid; place-items: center; }
@@ -338,8 +340,6 @@
 
 /* ---------- as ações (PR 9): o ▶, os botões da gaveta, o fim do passo ---------- */
 /* A sessão da Mesa: o Clawd cheio, com a borda do modo (Revisão verde, Publicação laranja). */
-.mesa .astro.mesa-clawd[data-tipo='mesa'] { border: 2px solid var(--cb-mesa-revisao); }
-.mesa .astro.mesa-clawd[data-tipo='mesa'][data-modo='publicacao'] { border-color: var(--cb-mesa-publicacao); }
 .mesa-selo[data-tipo='vaga'] { background: rgb(var(--cb-vidro-rgb) / .08); color: var(--cb-tinta-suave); }
 .mesa-bt.cheio { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); border-color: transparent; }
 @media (hover: hover) { .mesa-bt.cheio:hover { background: var(--cb-tinta-forte); } }
@@ -348,13 +348,13 @@
 .mesa-caixa-pe:has(.mesa-caixa-bt) { flex-wrap: wrap; row-gap: var(--cb-esp-2); }
 .mesa-caixa-pe .mesa-caixa-bt { flex: 1 1 100%; justify-content: center; min-width: 0; }
 .mesa-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
+.mesa-botoes-fim { justify-content: flex-end; }
 .mesa-sobra .mesa-botoes, .mesa-train .mesa-botoes, .mesa-espera-titulo .mesa-bt { margin-left: auto; }
 /* "no <outra máquina>" e "publicar assim mesmo" só aparecem com o ponteiro na linha (ou o foco nele). */
 @media (hover: hover) {
   .mesa-linha .mesa-bt.so-hover { opacity: 0; transition: opacity var(--cb-rapido); }
   .mesa-linha:is(:hover, :focus-within) .mesa-bt.so-hover { opacity: 1; }
 }
-.mesa-linha[data-status='mesa'] { border-color: rgb(var(--cb-mesa-revisao-rgb) / .4); }
 .mesa-linha[data-status='abrindo'] { border-color: rgb(var(--cb-mesa-revisao-rgb) / .4); border-style: dashed; }
 .mesa-linha[data-status='abrindo'] .mesa-linha-status { color: var(--cb-tinta); }
 /* O "abrindo…": um aro girando no lugar do Clawd, até a sessão existir. */
@@ -378,34 +378,16 @@
 .mesa-escolha-nome { font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-forte); }
 .mesa-escolha-linha { font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
 @media (prefers-reduced-motion: reduce) { .mesa-girando { animation: none; border-top-color: rgb(var(--cb-mesa-revisao-rgb) / .25); } }
-.mesa-linha[data-status='vaga'] .mesa-linha-status { color: var(--cb-tinta-suave); }
-.mesa-vaga { flex: none; width: 34px; text-align: center; font-size: var(--cb-letra-titulo-p); color: var(--cb-tinta-suave); }
 .mesa-gaveta-acao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2) var(--cb-esp-3); }
 .mesa-gaveta-erro { margin: 0; padding: var(--cb-esp-2-5) var(--cb-esp-3-5); border-radius: var(--cb-raio-item); background: rgb(var(--cb-esperando-rgb) / .1); color: var(--cb-esperando-texto); font-size: var(--cb-letra); }
-.mesa-fim {
-  display: flex; flex-direction: column; gap: var(--cb-esp-1-5); padding: var(--cb-esp-3-5) var(--cb-esp-4); border-radius: var(--cb-raio-g);
-  background: linear-gradient(160deg, rgb(var(--cb-terminou-rgb) / .14), rgb(var(--cb-terminou-rgb) / .03)); border: 1px solid rgb(var(--cb-terminou-rgb) / .45);
-}
-.mesa-fim[data-situacao='erro'] { background: rgb(var(--cb-erro-rgb) / .08); border-color: rgb(var(--cb-erro-rgb) / .45); }
-.mesa-fim-topo { display: flex; align-items: center; gap: var(--cb-esp-2-5); min-width: 0; }
-.mesa-fim-topo svg { flex: none; width: 30px; height: 30px; }
-.mesa-fim-topo strong { min-width: 0; font-size: var(--cb-letra-nome); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
 .mesa-fim-resumo { margin: 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-suave); overflow-wrap: anywhere; white-space: pre-line; }
 .mesa-fim-todo summary { cursor: pointer; font-size: var(--cb-letra); color: var(--cb-tinta); }
 .mesa-fim-todo[open] summary { margin-bottom: var(--cb-esp-1-5); }
-.mesa-fim:has(.mesa-fim-todo[open]) > .mesa-fim-resumo { display: none; }
 .mesa-pergunta:has(.mesa-fim-todo[open]) > .mesa-fim-resumo { display: none; }
 .mesa-pergunta { display: flex; flex-direction: column; gap: 4px; }
 .mesa-pergunta .mesa-fim-resumo { white-space: pre-line; color: var(--cb-tinta-forte); }
 .mesa-train[data-status='wait'] { border-color: rgb(var(--cb-esperando-rgb) / .5); background: rgb(var(--cb-esperando-rgb) / .06); }
 .mesa-train[data-status='wait'] .mesa-train-texto > span { color: var(--cb-esperando-texto); }
-.mesa-fim-agora { font-size: var(--cb-letra); color: var(--cb-tinta); }
-.mesa-feitos > summary { cursor: pointer; list-style: none; }
-.mesa-feitos > summary::-webkit-details-marker { display: none; }
-.mesa-feitos > summary::before { content: '▸'; color: var(--cb-tinta-suave); }
-.mesa-feitos[open] > summary::before { content: '▾'; }
-.mesa-feitos { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
-.mesa-feitos > .mesa-botoes, .mesa-fim .mesa-botoes { align-self: flex-end; }
 .mesa-gaveta-pe { display: none; }
 
 /* ---------- pílula do menu ---------- */
@@ -433,12 +415,15 @@ body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
   background: linear-gradient(165deg, rgb(var(--cb-vidro-rgb) / .07), rgb(var(--cb-vidro-rgb) / .015)); border: 1px solid rgb(var(--cb-vidro-rgb) / .12);
 }
 .mesa-cartao[data-vez] { border-color: rgb(var(--cb-esperando-rgb) / .3); }
+.mesa-cartao[data-desatualizada] { border-color: rgb(var(--cb-rodando-rgb) / .35); }
 .mesa-cartao-topo { display: flex; align-items: center; gap: var(--cb-esp-2); min-width: 0; }
 .mesa-cartao-topo .mesa-raia-cor { width: 10px; height: 10px; border-radius: 3px; }
 .mesa-cartao-topo h2 { flex: 1; min-width: 0; font-size: var(--cb-letra-g); font-weight: 600; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
 .mesa-cartao-nota { flex: none; max-width: 50%; font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); text-align: right; }
 .mesa-cartao-nota[data-tipo='vez'] { color: var(--cb-esperando-texto); }
 .mesa-cartao-nota[data-tipo='run'] { color: var(--cb-rodando); }
+.mesa-cartao-nota[data-tipo='sync-lendo'] { color: var(--cb-link); }
+.mesa-cartao-nota[data-tipo='sync-velha'] { color: var(--cb-rodando-claro); }
 .mesa-cartao[data-tipo] .mesa-cartao-nota { color: var(--estado-caso); font-weight: 600; }
 .mesa-cartao-caixas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cb-esp-1-5); }
 .mesa-cartao-caixa {
@@ -555,3 +540,192 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-estacao[data-estado='agora'] { --estacao: var(--cb-rodando); background: rgb(var(--cb-vidro-rgb) / .05); }
 .mesa-estacao[data-estado='falhou'] { --estacao: var(--cb-esperando); background: rgb(var(--cb-esperando-rgb) / .08); }
 .mesa-estacao .mesa-linha-sub { font-size: var(--cb-letra-p); color: var(--cb-tinta-suave); }
+
+/* ---------- as Ações (Web-Mesa-Acoes, Cel-Mesa-Acoes): o selo e o Andamento ---------- */
+/* A cor da Ação segue o sentido da Situação (executando = rodando, confirmando = terminou, Divergência = erro com ⚠);
+   o selo sempre traz o texto. Aguardando e registrada são neutras. */
+.mesa-acao-selo {
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); height: 24px; padding: 0 var(--cb-esp-2); border-radius: var(--cb-raio-pilula);
+  font-size: var(--cb-letra-p); font-weight: 600; white-space: nowrap; border: 1px solid rgb(var(--cb-vidro-rgb) / .28); color: var(--cb-tinta-suave);
+}
+.mesa-acao-selo[data-estado='executando'] { background: rgb(var(--cb-rodando-rgb) / .14); border-color: rgb(var(--cb-rodando-rgb) / .4); color: var(--cb-rodando-texto); }
+.mesa-acao-selo[data-estado='confirmando'] { background: rgb(var(--cb-terminou-rgb) / .12); border-color: rgb(var(--cb-terminou-rgb) / .35); color: var(--cb-terminou-texto); }
+.mesa-acao-selo[data-estado='divergencia'] { background: rgb(var(--cb-erro-rgb) / .16); border-color: rgb(var(--cb-erro-rgb) / .5); color: var(--cb-erro-texto); }
+.mesa-acao-selo[data-estado='validada'] { border-color: rgb(var(--cb-parada-rgb) / .45); color: var(--cb-parada-texto); }
+.mesa-acao-selo[data-estado='fora'] { background: transparent; border-color: rgb(var(--cb-vidro-rgb) / .14); color: var(--cb-tinta-apagada); }
+.mesa-pontos { display: inline-flex; gap: 3px; }
+.mesa-pontos i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: mesa-pontos 1.2s ease-in-out infinite; }
+.mesa-pontos i:nth-child(2) { animation-delay: .2s; }
+.mesa-pontos i:nth-child(3) { animation-delay: .4s; }
+@keyframes mesa-pontos { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+/* No pé da caixa, no lugar do ▶: por cima do link do número, que cobre a caixa. */
+.mesa-caixa-pe .mesa-caixa-acao {
+  position: relative; z-index: 1; flex: 1 1 100%; min-width: 0; justify-content: center; height: auto; min-height: 34px; border-radius: var(--cb-raio-pm);
+  text-decoration: none; white-space: normal; text-align: center;
+}
+.mesa-caixa-pe:has(.mesa-caixa-acao) { flex-wrap: wrap; row-gap: var(--cb-esp-2); }
+.mesa-linha-status .mesa-acao-selo { flex: none; }
+
+.mesa-andamento {
+  display: flex; flex-direction: column; gap: var(--cb-esp-1-5); padding: var(--cb-esp-3-5) var(--cb-esp-3) var(--cb-esp-2-5); margin-bottom: var(--cb-esp-3-5);
+  border-radius: var(--cb-raio-topo); background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / .07), rgb(var(--cb-vidro-rgb) / .02));
+  border: 1px solid rgb(var(--cb-vidro-rgb) / .12);
+}
+.mesa-andamento-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2-5); padding: 0 var(--cb-esp-3) var(--cb-esp-1); }
+.mesa-andamento-topo h2 { margin: 0; font: 500 var(--cb-letra-g) var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+.mesa-andamento-topo span { font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+.mesa-andamento-linha {
+  display: grid; grid-template-columns: 150px minmax(0, 1.3fr) minmax(0, 1.6fr) minmax(0, 1fr) 72px; align-items: center; gap: var(--cb-esp-3-5);
+  min-height: 44px; padding: var(--cb-esp-1-5) var(--cb-esp-3); border: 1px solid transparent; border-radius: var(--cb-raio-m);
+  text-decoration: none; color: inherit;
+}
+.mesa-andamento-linha[data-estado='divergencia'] { background: rgb(var(--cb-erro-rgb) / .06); }
+/* O Movimento de fora (spec 3.9): borda tracejada e selo neutro, sem a cor de um estado. */
+.mesa-andamento-linha[data-estado='fora'] { border-style: dashed; border-color: rgb(var(--cb-vidro-rgb) / .14); }
+@media (hover: hover) { .mesa-andamento-linha:hover { background: rgb(var(--cb-vidro-rgb) / .06); } }
+.mesa-andamento-linha:focus-visible { outline: 2px solid var(--cb-terminou-texto); outline-offset: 2px; }
+.mesa-andamento-linha .mesa-acao-selo { justify-self: start; }
+.mesa-andamento-titulo { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mesa-andamento-titulo b, .mesa-andamento-titulo span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mesa-andamento-titulo b { font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-forte); }
+.mesa-andamento-titulo span { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
+.mesa-andamento-frase { min-width: 0; font-size: var(--cb-letra); line-height: 1.35; color: var(--cb-tinta-suave); }
+.mesa-andamento-linha[data-estado='divergencia'] .mesa-andamento-frase { color: var(--cb-erro-texto); }
+.mesa-andamento-quem { min-width: 0; font-size: var(--cb-letra-p); line-height: 1.35; color: var(--cb-tinta-apagada); }
+.mesa-andamento-tempo { justify-self: end; font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); white-space: nowrap; }
+.mesa-andamento-mais {
+  align-self: center; min-height: 44px; padding: 0 var(--cb-esp-3); border: 0; background: none; font: inherit; font-size: var(--cb-letra-m);
+  color: var(--cb-terminou-texto); cursor: pointer;
+}
+
+/* Cel-Mesa-Acoes: o selo, o título e o tempo numa linha; a frase embaixo. */
+@media (max-width: 720px) {
+  .mesa-andamento { gap: var(--cb-esp-1); padding: var(--cb-esp-3) var(--cb-esp-1-5) var(--cb-esp-2); margin-bottom: 0; border-radius: var(--cb-raio-cartao); }
+  .mesa-andamento-topo { flex-wrap: nowrap; align-items: baseline; gap: var(--cb-esp-2); padding: 0 var(--cb-esp-2) var(--cb-esp-1); }
+  .mesa-andamento-topo h2 { flex: 1; font-size: var(--cb-letra-nome); }
+  .mesa-andamento-topo span { font-size: var(--cb-letra-p); }
+  .mesa-andamento-linha { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--cb-esp-1-5) var(--cb-esp-2); padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-ajuste); }
+  .mesa-andamento-titulo span, .mesa-andamento-quem { display: none; }
+  /* Sem a Change embaixo, o título é o único lugar com o nome inteiro: quebra em vez de cortar. */
+  .mesa-andamento-titulo b { white-space: normal; overflow-wrap: anywhere; }
+  .mesa-andamento-tempo { grid-column: 3; grid-row: 1; }
+  .mesa-andamento-frase { grid-column: 1 / -1; }
+}
+
+/* O estado da Ação dito ao leitor de tela, quando o texto do selo é o mesmo Efeito. */
+.mesa-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- a Pílula ⚠ N e a Ação aberta (Web-Mesa-Acao, Cel-Mesa-Acao) ---------- */
+/* A Divergência é erro, não "espera você": a cor do erro e sem o halo do coral. */
+.mesa-divergencias { gap: var(--cb-esp-1-5); background: rgb(var(--cb-erro-rgb) / .16); border-color: rgb(var(--cb-erro-rgb) / .5); color: var(--cb-erro-texto); animation: none; }
+.mesa-linha-status a.mesa-acao-selo { text-decoration: none; }
+
+@media (min-width: 721px) { .mesa-gaveta[data-acao] { width: min(640px, calc(100% - 40px)); } }
+.mesa-acao-cabeca { align-items: flex-start; }
+.mesa-acao-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+.mesa-acao-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2-5); }
+.mesa-acao-titulo .mesa-acao-selo { height: 26px; font-size: var(--cb-letra); }
+.mesa-acao-frase { font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-suave); }
+.mesa-acao-lista { gap: var(--cb-esp-3); flex: 1; }
+.mesa-acao-lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cb-esp-2-5); }
+.mesa-acao-bloco {
+  display: flex; flex-direction: column; gap: var(--cb-esp-2); padding: var(--cb-esp-3-5); border-radius: var(--cb-raio-ajuste);
+  background: rgb(var(--cb-vidro-rgb) / .04); border: 1px solid rgb(var(--cb-vidro-rgb) / .1);
+}
+.mesa-acao-bloco[hidden] { display: none; }
+.mesa-acao-bloco[data-estado='divergencia'] { border-color: rgb(var(--cb-erro-rgb) / .4); }
+.mesa-acao-rotulo { margin: 0; font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--cb-tinta-apagada); }
+.mesa-acao-valor { font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.mesa-acao-bloco[data-estado='divergencia'] .mesa-acao-valor { color: var(--cb-erro-texto); }
+.mesa-acao-lido { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
+.mesa-acao-ficha { margin: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--cb-esp-1-5) var(--cb-esp-3); font-size: var(--cb-letra); line-height: 1.4; }
+.mesa-acao-ficha dt { color: var(--cb-tinta-apagada); }
+.mesa-acao-ficha dd { margin: 0; color: var(--cb-tinta); overflow-wrap: anywhere; }
+.mesa-acao-ficha code { font: var(--cb-letra-p) var(--cb-fonte-codigo); }
+.mesa-acao-ficha a, .mesa-acao-pe a { color: var(--cb-link); text-decoration: none; }
+.mesa-acao-historico { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
+.mesa-acao-historico li { display: flex; align-items: baseline; gap: var(--cb-esp-2-5); font-size: var(--cb-letra); }
+.mesa-acao-hora { width: 44px; flex: none; color: var(--cb-tinta-apagada); }
+.mesa-acao-historico b { flex: none; font-weight: 600; color: var(--cb-tinta-suave); }
+.mesa-acao-historico span:last-child { min-width: 0; color: var(--cb-tinta-dim); }
+.mesa-acao-historico li[data-estado='executando'] b { color: var(--cb-rodando-texto); }
+.mesa-acao-historico li[data-estado='confirmando'] b { color: var(--cb-terminou-texto); }
+.mesa-acao-historico li[data-estado='validada'] b { color: var(--cb-parada-texto); }
+.mesa-acao-historico li[data-estado='divergencia'] b { color: var(--cb-erro-texto); }
+.mesa-acao-pe { flex: none; display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding-top: var(--cb-esp-3); border-top: 1px solid rgb(var(--cb-vidro-rgb) / .12); }
+.mesa-acao-pe label { font-size: var(--cb-letra); font-weight: 600; color: var(--cb-tinta-suave); }
+.mesa-acao-pe label span { font-weight: 400; color: var(--cb-tinta-apagada); }
+.mesa-acao-nota {
+  box-sizing: border-box; width: 100%; resize: vertical; padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-item);
+  background: rgb(var(--cb-ceu-fundo-rgb) / .5); border: 1px solid rgb(var(--cb-vidro-rgb) / .18); color: var(--cb-tinta-forte); font: 400 var(--cb-letra-g) var(--cb-fonte-texto);
+}
+.mesa-confirma-nota { display: grid; gap: var(--cb-esp-2); margin: 0 0 var(--cb-esp-4); }
+.mesa-confirma-nota label { font-size: var(--cb-letra); font-weight: 600; color: var(--cb-tinta-suave); }
+.mesa-confirma-nota label span { font-weight: 400; color: var(--cb-tinta-apagada); }
+.mesa-confirma-nota .mesa-acao-nota:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.mesa-acao-nota::placeholder { color: var(--cb-tinta-apagada); }
+.mesa :is(.mesa-acao-nota, .mesa-acao-mais summary):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.mesa-acao-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-2); }
+.mesa-acao-bt { height: 36px; padding: 0 var(--cb-esp-3-5); border-radius: var(--cb-raio-item); }
+.mesa-acao-bt.cheio { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); border-color: var(--cb-tinta); }
+@media (hover: hover) { .mesa-acao-bt.cheio:hover:not(:disabled) { background: var(--cb-tinta-forte); } }
+.mesa-acao-bloco.mesa-acao-mais { padding: 0 var(--cb-esp-3); gap: 0; }
+.mesa-acao-mais summary { list-style: none; cursor: pointer; display: flex; align-items: center; min-height: 44px; font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-suave); }
+.mesa-acao-mais summary::-webkit-details-marker { display: none; }
+.mesa-acao-bloco.mesa-acao-mais[open] { padding-bottom: var(--cb-esp-3); gap: var(--cb-esp-2-5); }
+
+/* Cel-Mesa-Acao: um bloco por linha, a ficha e o histórico recolhidos, os botões lado a lado com 44 px. */
+@media (max-width: 720px) {
+  .mesa-acao-titulo { flex-wrap: nowrap; }
+  .mesa-acao-titulo h2 { flex: 1; font-size: var(--cb-letra-sub); }
+  .mesa-acao-lado { grid-template-columns: minmax(0, 1fr); }
+  .mesa-acao-bloco { gap: var(--cb-esp-1-5); padding: var(--cb-esp-3); }
+  .mesa-acao-rotulo { font-size: var(--cb-letra-mini); }
+  .mesa-acao-cabeca .mesa-fechar { width: 44px; height: 44px; }
+  .mesa-acao-nota { resize: none; }
+  .mesa-acao-botoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mesa-acao-bt { height: auto; min-height: 44px; justify-content: center; white-space: normal; text-align: center; font-size: var(--cb-letra-nome); border-radius: var(--cb-raio-m); }
+}
+.mesa-acao-estado { display: flex; align-items: flex-start; gap: var(--cb-esp-2); }
+.mesa-acao-estado .mesa-acao-selo { flex: none; }
+
+/* O Pipeline do Woodpecker na Ação aberta e na Ficha (Web-Mesa-Acao, Cel-Mesa-Acao): os passos com o tempo à direita,
+   o link para o Woodpecker na cabeça e o fim do log do passo que falhou, rolando por dentro. */
+.mesa-pipeline-cabeca { display: flex; align-items: center; gap: var(--cb-esp-2-5); }
+.mesa-pipeline-cabeca .mesa-acao-rotulo { flex: 1; }
+.mesa-pipeline-link { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--cb-letra); color: var(--cb-link); text-decoration: none; }
+@media (hover: hover) { .mesa-pipeline-link:hover { text-decoration: underline; } }
+.mesa-pipeline-passos { gap: var(--cb-esp-1-5); font-size: var(--cb-letra); }
+.mesa-pipeline-passos li { align-items: center; }
+.mesa-pipeline-passos .mesa-wf-marca { flex: none; width: 1em; text-align: center; }
+.mesa-pipeline-passos b { flex: 1; min-width: 0; font: 400 var(--cb-letra) / 1.4 var(--cb-fonte-codigo); color: var(--cb-tinta); overflow-wrap: anywhere; }
+.mesa-pipeline-passos [data-estado='nao_rodou'] .mesa-wf-marca { color: var(--cb-tinta-apagada); }
+.mesa-pipeline-tempo { flex: none; width: 56px; text-align: right; color: var(--cb-tinta-apagada); }
+.mesa-pipeline-tempo:empty { display: none; }
+.mesa-pipeline-log {
+  margin: 0; max-height: 16em; overflow: auto; padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 60%, transparent); color: var(--cb-tinta-suave);
+  font: 400 var(--cb-letra-p) / 1.5 var(--cb-fonte-codigo); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.mesa-pipeline-log:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.ficha-pipeline-item { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+@media (max-width: 720px) { .mesa-pipeline-link { min-height: 44px; } }
+
+/* ---------- o histórico das Ações (#127): o link no Andamento e a gaveta ---------- */
+.mesa-andamento-historico { margin-left: auto; font-size: var(--cb-letra); color: var(--cb-terminou-texto); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+@media (hover: hover) { .mesa-andamento-historico:hover { text-decoration: underline; } }
+.mesa-andamento-historico:focus-visible { outline: 2px solid var(--cb-terminou-texto); outline-offset: 2px; }
+.mesa-historico-raias { display: flex; flex-wrap: wrap; gap: var(--cb-esp-1-5); }
+.mesa-historico-raia {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--cb-esp-3); border: 1px solid rgb(var(--cb-vidro-rgb) / .14);
+  border-radius: var(--cb-raio-pilula); font-size: var(--cb-letra); color: var(--cb-tinta-suave); text-decoration: none;
+}
+.mesa-historico-raia[aria-current='page'] { border-color: var(--cb-terminou-texto); color: var(--cb-tinta-forte); }
+.mesa-historico-raia:focus-visible { outline: 2px solid var(--cb-terminou-texto); outline-offset: 2px; }
+/* Na gaveta (640 px) a linha tem 4 colunas: o selo, o título, quem e quando. */
+.mesa-historico-linha { grid-template-columns: 110px minmax(0, 1fr) minmax(0, auto) 64px; }
+@media (max-width: 720px) {
+  .mesa-andamento-historico { font-size: var(--cb-letra-p); }
+  .mesa-historico-linha { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .mesa-historico-linha .mesa-andamento-titulo span { display: block; }
+}

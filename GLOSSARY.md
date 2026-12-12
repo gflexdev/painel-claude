@@ -55,8 +55,8 @@ _Evitar_: demanda, tarefa, PR (sozinho)
 
 **Mesa**:
 A página "Dev-flow Mesa" do painel: a Fila de Maintainer de cada repositório do fluxo do Dev-flow que o dono
-acrescentou, em três grupos (revisar, publicar em Staging, publicar em Production), e as **Demandas** que ela
-abriu. É a Desk do plugin `jp`, de vários repositórios numa tela só.
+acrescentou, em três grupos (revisar, publicar em Staging, publicar em Production), e as **Ações** que o dono
+pediu nela. É a Desk do plugin `jp`, de vários repositórios numa tela só.
 _Evitar_: Desk, FlowDesk, fábrica, painel de revisão
 
 **Ficha da Change**:
@@ -69,6 +69,41 @@ Uma linha da **Mesa**: um repositório do fluxo do Dev-flow, que no cadastro é 
 projeto sem repositórios é uma raia só, com o nome dele; o com repositórios tem uma por repositório ligado, com o nome
 "projeto · repositório". Entra na Mesa pela chave Na Mesa da página do projeto.
 _Evitar_: trilha, faixa, linha do repositório
+
+**Ação**:
+Um pedido do dono na **Mesa** (revisar, publicar, validar, reprovar, conferir, descartar, reexecutar o Pipeline), registrado pelo painel antes de rodar, com
+quem pediu, quando, por quê e sobre o quê. Tem estado próprio, que o painel controla, até o Dev-flow confirmar o
+efeito ou ela falhar; nunca some. O estado da **Change** continua sendo o que o Dev-flow diz.
+_Evitar_: comando, job, tarefa
+
+**Efeito esperado**:
+O estado em que uma **Ação** deixa a **Change** (em revisão, subindo para Staging). A **Mesa** mostra a **Change**
+nele desde o clique, marcado como "confirmando", até o Dev-flow confirmar. Enquanto a **Ação** está ativa, ela não
+pode ser pedida de novo sobre a mesma **Change**.
+_Evitar_: estado otimista, previsão
+
+**Divergência**:
+Uma **Ação** cujo **Efeito esperado** o Dev-flow não confirmou no prazo ou contradisse. Fica visível, com marca de
+alerta, até o dono resolver à mão; nunca se resolve sozinha. Sai de dois jeitos: tentar de novo (uma **Ação** nova,
+ligada a ela) ou dar por resolvida, com uma nota de por quê.
+_Evitar_: alerta (é do Dev-flow), erro, falha silenciosa
+
+**Andamento**:
+A parte fixa da **Mesa** onde o dono acompanha as **Ações** ativas e as **Divergências** de todas as **Raias**. Agir
+é sempre a partir da **Change** (linha da gaveta ou **Ficha da Change**) ou, em lote, da **Caixa**; acompanhar é no
+Andamento.
+_Evitar_: faixa, fila, log
+
+**Sincronia da Raia**:
+Há quanto tempo a **Raia** leu o Dev-flow: "sincronizado há 40 s", "sincronizando…" durante a leitura, ou
+**desatualizada**, com o motivo, quando a leitura é velha demais ou o Dev-flow não responde. Nenhuma **Change** muda
+de **Caixa** sem uma leitura que a **Sincronia** mostre.
+_Evitar_: status, atualizado em
+
+**Movimento de fora**:
+Um passo numa **Change** que o painel não pediu (Sessão de passo aberta pelo app, Train de outra pessoa, o mod do
+`jp`). Aparece na **Ficha da Change** e no **Andamento** e tira o ▶ da **Change**, mas não é uma **Ação**.
+_Evitar_: ação externa, ação de terceiro
 
 **Caixa**:
 Um dos quatro passos que a **Mesa** desenha em cada **Raia**: Revisar, Staging, Validação e Production, com o
@@ -197,7 +232,7 @@ _Evitar_: status, situação, saúde
 Carga de uma **Máquina** que o painel não conseguiu ler; nunca conta como normal.
 
 **Espera por vaga**:
-O pedido de uma ação da **Mesa** que não achou **Máquina** livre: fica na fila, na ordem em que foi pedido, e abre
+A **Ação** da **Mesa** que não achou **Máquina** livre: fica na fila, na ordem em que foi pedida, e abre
 na primeira que liberar. Dá para cancelar enquanto espera.
 _Evitar_: fila de jobs, backlog
 
@@ -235,9 +270,18 @@ O que o painel ou o log-job viu e não cai em nenhum projeto cadastrado.
 
 ## Relações
 
-- Cada ação de Maintainer sobre uma **Change** (revisar, publicar em Staging, publicar em Production) abre uma
-  **Demanda** própria, de um passo, concluída quando o passo termina; uma **Change** pode ter várias **Demandas**,
-  e uma **Demanda** de publicação em lote toca várias **Changes**
+- O Dev-flow é o juiz do **Efeito esperado** de toda **Ação**; o Woodpecker só mostra e reexecuta o Pipeline. Pipeline
+  verde no Woodpecker sem o Dev-flow confirmar ainda é "confirmando"; vermelho na execução que o Reexecutar pediu é
+  **Divergência** (ADR 0008)
+- Reexecutar um Pipeline é uma **Ação** como as outras, com registro e **Efeito esperado**
+- Toda mudança de estado de uma **Ação** fica no histórico dela, que nunca se apaga
+- Uma **Ação** cuja **Máquina** sumiu nunca reabre sozinha em outra; com o Dev-flow fora, o prazo de confirmação
+  para de contar e nenhuma **Divergência** nasce disso
+
+- Cada pedido de Maintainer sobre uma **Change** (revisar, publicar em Staging, publicar em Production) é uma
+  **Ação**, não uma **Demanda**; a **Ação** tem zero **Sessões** (script puro), uma, ou várias (tentar de novo).
+  Uma **Change** pode ter várias **Ações**, e uma **Ação** de publicação em lote toca várias **Changes**
+- Na **Mesa** só aparece o estado da **Ação**; a **Situação** da **Sessão** dela é detalhe
 
 - Um **Aviso** sai sempre de algo vigiado: uma **Sessão vigiada** ou um **Repositório vigiado**; o que não é
   vigiado nunca gera **Aviso**

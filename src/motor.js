@@ -450,17 +450,18 @@ export function createMotor(deps) {
   }
 
   /**
-   * Abre a sessão da demanda no modo pedido, na máquina pedida, e manda o primeiro pedido (com a instrução do modo
-   * na frente, se for de leitura). Devolve o id; lança com o motivo.
+   * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta, projeto }`) no modo pedido, na máquina pedida, e
+   * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). Devolve o id; lança com o motivo.
    */
-  async function abrir({ demanda, modelo, pedido, maquina = MAC_ID, modo = 'livre' }) {
+  async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre' }) {
     const id = gerarId();
-    banco.criarSessao({ id, demandaId: demanda.id, modo, maquina, modelo, cwd: demanda.pasta, abertaEm: agora() });
-    titulos.set(id, demanda.titulo);
+    const donoDaSessao = dono.tipo === 'acao' ? { acaoId: dono.id } : { demandaId: dono.id };
+    banco.criarSessao({ id, ...donoDaSessao, modo, maquina, modelo, cwd: dono.pasta, abertaEm: agora() });
+    titulos.set(id, dono.titulo);
     conversas.set(id, { itens: [], seq: 0 });
     emitir(id, { hook_event_name: 'SessionStart' });
     // Em `abrindo`: uma mensagem de outra tela enquanto a conta é conferida espera este processo, não abre outro.
-    const pronto = iniciar(id, { cwd: demanda.pasta, modelo, retomar: false });
+    const pronto = iniciar(id, { cwd: dono.pasta, modelo, retomar: false });
     abrindo.set(id, pronto);
     try {
       mandar(id, await pronto, primeiroPedido(modo, pedido));
@@ -482,6 +483,13 @@ export function createMotor(deps) {
     const sessao = banco.sessao(id);
     if (!sessao || sessao.encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
     return mandar(id, vivas.get(id) ?? await retomar(id), texto);
+  }
+
+  /** Religa a sessão Desligada sem mandar nada (a recuperação da Mesa, spec 3.6); a viva fica. Lança se não retomou. */
+  async function religar(id) {
+    const sessao = banco.sessao(id);
+    if (!sessao || sessao.encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
+    if (!vivas.has(id)) await retomar(id);
   }
 
   /** Fecha o processo, nega o pedido pendente e encerra no banco (a proposta sai junto). true se ela estava aberta. */
@@ -544,11 +552,13 @@ export function createMotor(deps) {
       if (passandoParaLivre.has(id)) throw Object.assign(new Error('já está passando para Livre'), { code: 'em-andamento' });
       passandoParaLivre.add(id);
       try {
-        const demanda = banco.demanda(sessao.demandaId);
-        const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
-        const nova = await abrir({ demanda, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
+        // A Livre é do mesmo dono. A sessão da Ação não tem Demanda nem entrega; a pasta e o título vêm dela.
+        const demanda = sessao.demandaId ? banco.demanda(sessao.demandaId) : null;
+        const dono = demanda ? { tipo: 'demanda', ...demanda } : { tipo: 'acao', id: sessao.acaoId, titulo: titulos.get(id), pasta: sessao.cwd };
+        const entrega = comEntrega && demanda ? banco.ultimaEntrega(demanda.id) : null;
+        const nova = await abrir({ dono, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
         // Concluída enquanto a Livre abria: a nova não fica órfã numa demanda concluída.
-        if (banco.demanda(demanda.id)?.concluidaEm) {
+        if (demanda && banco.demanda(demanda.id)?.concluidaEm) {
           encerrar(nova);
           throw Object.assign(new Error('demanda concluída'), { code: 'encerrada' });
         }
@@ -597,6 +607,7 @@ export function createMotor(deps) {
       return { interrompida: true, naFila };
     },
     encerrar,
+    religar,
     async conversa(id) {
       await carregarHistorico(id);
       return conversas.get(id).itens;
@@ -620,7 +631,7 @@ export function createMotor(deps) {
       if (!itens) throw new Error('a sessão não respondeu a tempo');
       return { itens };
     },
-    /** Título da Demanda da sessão (aberta ou semeada por este processo); undefined se não for do motor. */
+    /** Título do dono da sessão (aberta ou semeada por este processo); undefined se não for do motor. */
     titulo: (id) => titulos.get(id),
     /**
      * Ao subir o servidor: as sessões abertas no banco voltam ao painel como Desligadas, e as que o banco já encerrou
@@ -629,8 +640,8 @@ export function createMotor(deps) {
     semear() {
       store.all().filter((sessao) => sessao.motor && banco.sessao(sessao.id)?.encerradaEm).forEach((sessao) => store.end(sessao.id));
       banco.sessoesAbertas().forEach((sessao) => {
-        const demanda = banco.demanda(sessao.demandaId);
-        if (demanda) titulos.set(sessao.id, demanda.titulo);
+        const dono = sessao.acaoId ? banco.lerAcao(sessao.acaoId) : banco.demanda(sessao.demandaId);
+        if (dono) titulos.set(sessao.id, dono.titulo);
         if (!store.get(sessao.id)) emitir(sessao.id, { hook_event_name: 'SessionStart' });
         store.marcarMotor(sessao.id, { desligada: true });
       });

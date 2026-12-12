@@ -5,13 +5,18 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createBanco } from '../src/banco.js';
+import { MIGRACOES, createBanco } from '../src/banco.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1000 };
 const SESSAO = { id: 's1', demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2000 };
 const medida = (custo, entrada, saida) => ({ custo, entrada, cacheLido: 0, cacheGravado: 0, saida });
 const retrato = (custo, entrada, saida, porModelo = {}) => ({ ...medida(custo, entrada, saida), porModelo });
 const turno = (banco, r) => banco.gravarTurno({ sessaoId: 's1', fim: 1, duracaoMs: 900, resultado: 'success', retrato: r });
+
+const ACAO = {
+  id: 'a1', projeto: 'BETA', repositorio: '', tipo: 'review', caixa: 'revisar', changes: [{ change: 1185, pr: 1184 }], titulo: 'Review #1184 · BETA',
+  estado: 'registrada', quem: 'mac', comando: '/jp:pr-review 1184 --session', contexto: { prod: 1185 }, pedidaEm: 5000,
+};
 
 function novo(arquivo = ':memory:') {
   const banco = createBanco({ arquivo });
@@ -23,7 +28,7 @@ function novo(arquivo = ':memory:') {
 test('guarda e lê a demanda e a sessão', () => {
   const banco = novo();
   assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
-  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null });
+  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null });
   assert.equal(banco.sessao('nao-existe'), null);
 });
 
@@ -179,7 +184,7 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
 
     const verifica = (banco) => {
       assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
-      assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null });
+      assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null });
       const { ultimo } = banco.medicao('s1');
       assert.equal(ultimo.modo, 'livre');
       assert.equal(ultimo.duracaoMs, 900);
@@ -194,9 +199,9 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
       return v;
     };
     createBanco({ arquivo });
-    assert.equal(versao(), 8);
+    assert.equal(versao(), MIGRACOES.length);
     verifica(createBanco({ arquivo }));
-    assert.equal(versao(), 8);
+    assert.equal(versao(), MIGRACOES.length);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -360,4 +365,114 @@ test('chaves da Mesa: renomear o projeto (até só a grafia) leva as chaves; apa
   assert.deepEqual(banco.chavesDaMesa().map((c) => c.repositorio), ['', 'front']);
   banco.apagarProjeto('JAGUAR BETA');
   assert.deepEqual(banco.chavesDaMesa().map((c) => c.projeto), ['Intranet']);
+});
+
+test('a migração 9 reconstrói a sessão com dono: as sessões de um banco na versão 8 ficam com todos os campos', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v8-'));
+  const arquivo = join(dir, 'painel.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    antigo.exec('PRAGMA foreign_keys = ON;');
+    MIGRACOES.slice(0, 8).forEach((sql) => antigo.exec(sql));
+    antigo.exec('PRAGMA user_version = 8;');
+    antigo.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)')
+      .run(DEMANDA.id, DEMANDA.titulo, DEMANDA.pasta, DEMANDA.projeto, DEMANDA.criadaEm);
+    const sessoes = [
+      { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null },
+      { ...SESSAO, id: 's2', modo: 'investigacao', abertaEm: 2100, encerradaEm: null, propostaModo: 'analise', propostaMotivo: 'achei a causa' },
+      { ...SESSAO, id: 's3', maquina: 'vps-dev', modelo: 'haiku', abertaEm: 2200, encerradaEm: 2500, propostaModo: null, propostaMotivo: null },
+    ];
+    const insere = antigo.prepare(`INSERT INTO sessao (id, demanda_id, modo, maquina, modelo, cwd, aberta_em, encerrada_em,
+      proposta_modo, proposta_motivo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    sessoes.forEach((s) => insere.run(s.id, s.demandaId, s.modo, s.maquina, s.modelo, s.cwd, s.abertaEm, s.encerradaEm, s.propostaModo, s.propostaMotivo));
+    antigo.prepare(`INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES ('d1', 's2', 'investigacao', 'achados', 'x', 2300)`).run();
+    antigo.close();
+
+    const banco = createBanco({ arquivo });
+    assert.deepEqual(banco.sessoesDaDemanda('d1'), sessoes.map((s) => ({ ...s, acaoId: null })));
+    assert.equal(banco.ultimaEntrega('d1').sessaoId, 's2');
+    banco.fechar();
+    const db = new DatabaseSync(arquivo);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRACOES.length);
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a sessão tem um dono só: Demanda ou Ação; a da Ação não entra nas sessões de nenhuma Demanda', () => {
+  const banco = novo();
+  const { id, demandaId, ...resto } = SESSAO;
+  assert.throws(() => banco.criarSessao({ ...resto, id: 's5', acaoId: 'a1' }), /FOREIGN KEY/);
+  banco.registrarAcao(ACAO, 'pedida por você no Mac');
+  assert.throws(() => banco.criarSessao({ ...resto, id: 's2' }), /CHECK/);
+  assert.throws(() => banco.criarSessao({ ...resto, id: 's3', demandaId, acaoId: 'a1' }), /CHECK/);
+  banco.criarSessao({ ...resto, id: 's4', acaoId: 'a1' });
+  assert.equal(banco.sessao('s4').acaoId, 'a1');
+  assert.equal(banco.sessao('s4').demandaId, null);
+  assert.deepEqual(banco.sessoesDaDemanda('d1').map((s) => s.id), [id]);
+});
+
+test('a Ação nasce com o primeiro evento, e cada transição grava de, para, quando e por quê', () => {
+  const banco = novo();
+  banco.registrarAcao(ACAO, 'pedida por você no Mac');
+  banco.transitarAcao('a1', { estado: 'executando', maquina: 'vps-dev' }, { em: 6000, de: 'registrada', para: 'executando', porQue: 'a sessão abriu' });
+  const a = banco.lerAcao('a1');
+  assert.equal(a.estado, 'executando');
+  assert.equal(a.maquina, 'vps-dev');
+  assert.deepEqual(a.changes, [{ change: 1185, pr: 1184 }]);
+  assert.deepEqual(a.contexto, { prod: 1185 });
+  assert.deepEqual(banco.historicoDaAcao('a1'), [
+    { em: 5000, de: null, para: 'registrada', porQue: 'pedida por você no Mac' },
+    { em: 6000, de: 'registrada', para: 'executando', porQue: 'a sessão abriu' },
+  ]);
+  assert.deepEqual(banco.acoesEmCurso().map((x) => x.id), ['a1']);
+  banco.transitarAcao('a1', { estado: 'validada' }, { em: 7000, de: 'confirmando', para: 'validada', porQue: 'ok' });
+  assert.deepEqual(banco.acoesEmCurso(), []);
+  assert.throws(() => banco.transitarAcao('a1', { estado: 'resolvida' }), /pede o evento/);
+  assert.equal(banco.lerAcao('a1').estado, 'validada');
+  assert.throws(() => banco.registrarAcao({ ...ACAO, id: 'a2', estado: 'rodando' }, 'x'), /CHECK/);
+  assert.equal(banco.lerAcao('a2'), null);
+});
+
+test('o relógio do prazo muda sem evento e só nos campos do prazo; a Ação refeita aponta a nova', () => {
+  const banco = novo();
+  banco.registrarAcao(ACAO, 'pedida por você no Mac');
+  banco.ajustarPrazo('a1', { prazoAte: 9000, prazoParadoEm: 8000, estado: 'validada' });
+  const a = banco.lerAcao('a1');
+  assert.equal(a.prazoAte, 9000);
+  assert.equal(a.prazoParadoEm, 8000);
+  assert.equal(a.estado, 'registrada', 'o estado só muda por transição');
+  assert.equal(banco.historicoDaAcao('a1').length, 1);
+  assert.equal(banco.refeitaPor('a1'), null);
+  banco.registrarAcao({ ...ACAO, id: 'a2', refeitaDe: 'a1' }, 'tentar de novo');
+  assert.equal(banco.refeitaPor('a1'), 'a2');
+});
+
+test('a migração 10 arquiva a mesa_acao: a esperando e a rodando viram canceladas com o resumo; a terminada fica', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v9-'));
+  const arquivo = join(dir, 'painel.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    MIGRACOES.slice(0, 9).forEach((sql) => antigo.exec(sql));
+    antigo.exec(`PRAGMA user_version = 9;
+      INSERT INTO projeto (nome, criado_em) VALUES ('BETA', 1);
+      INSERT INTO mesa_acao (id, projeto, acao, estado, pedida_em) VALUES ('e', 'BETA', 'review', 'esperando', 1), ('r', 'BETA', 'train', 'rodando', 2);
+      INSERT INTO mesa_acao (id, projeto, acao, estado, pedida_em, terminada_em, resumo) VALUES ('t', 'BETA', 'review', 'terminada', 3, 4, 'feito');`);
+    antigo.close();
+    createBanco({ arquivo }).fechar();
+    const db = new DatabaseSync(arquivo);
+    const linhas = db.prepare('SELECT id, estado, resumo, terminada_em AS fim FROM mesa_acao ORDER BY id').all();
+    assert.deepEqual(linhas.map((l) => [l.id, l.estado, l.resumo]), [
+      ['e', 'cancelada', 'a Mesa passou a usar Ações'],
+      ['r', 'cancelada', 'a Mesa passou a usar Ações; a sessão segue aberta'],
+      ['t', 'terminada', 'feito'],
+    ]);
+    assert.ok(linhas[0].fim > 1_700_000_000_000);
+    assert.equal(linhas[2].fim, 4);
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

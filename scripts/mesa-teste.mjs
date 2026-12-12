@@ -3,7 +3,8 @@
 // Cria uma pasta temporária com home/, dados/ e os clones falsos (clones/<repositório>, com a topologia do Dev-flow),
 // sobe `node src/server.js` nela (nunca na 7777, a do painel instalado), liga o Ajuste Abrir sessões, cadastra os
 // quatro projetos da spec (3.5) com as chaves Na Mesa e Repositório vigiado, pede a medição e mostra o endereço.
-// Ctrl-C para o servidor e apaga a pasta. JP_FALSO_FORA=1 ou JP_FALSO_FORMATO=1 no ambiente passam ao jp falso.
+// Ctrl-C para o servidor e apaga a pasta. JP_FALSO_FORA=1 (ou =<arquivo>: fora enquanto ele existir) e
+// JP_FALSO_FORMATO=1 no ambiente passam ao jp falso.
 // As sessões que a Mesa abre usam o claude do Mac com haiku (PAINEL_MESA_MODELO) e o HOME de teste, sem o jp: o comando
 // /jp:* não existe lá, e o fim do passo se simula escrevendo e apagando o registro falso, que o script mostra onde fica.
 // Sem login no HOME de teste, a sessão não abre ("outro login"): --home-real usa o HOME de verdade (o login do plano e o

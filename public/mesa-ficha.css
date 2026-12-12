@@ -238,8 +238,9 @@ a.ficha-elo-pr { color: var(--cb-link); }
   .ficha-quadro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* As Demandas da Mesa sobre a Change (PR 9, Desvio 7) e os botões da linha dela. */
+/* As Ações da Mesa sobre a Change (spec 3.9) e os botões da linha dela. */
 .ficha-mesa { gap: var(--cb-esp-2-5); }
 .ficha-mesa-demanda { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-1) var(--cb-esp-2-5); min-width: 0; }
 .ficha-mesa-demanda a { color: var(--cb-link); font-weight: 600; overflow-wrap: anywhere; }
 .ficha-mesa-demanda p { flex-basis: 100%; margin: 0; font-size: var(--cb-letra); color: var(--cb-tinta-suave); overflow-wrap: anywhere; }
+.ficha-mesa-fora { padding: var(--cb-esp-2) var(--cb-esp-3); border: 1px dashed rgb(var(--cb-vidro-rgb) / .14); border-radius: var(--cb-raio-m); }

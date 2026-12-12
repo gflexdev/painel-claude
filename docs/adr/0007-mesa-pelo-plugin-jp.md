@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded in part by ADR-0008 (leitura, estado das Ações, Woodpecker)
 ---
 
 # A Mesa usa o plugin `jp` como cliente do Dev-flow e não guarda regra de flow

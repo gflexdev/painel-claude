@@ -31,6 +31,7 @@ export function acoesDoPainel({ id, banco, agora, aoMudar }) {
       if (!TIPOS_DE_ENTREGA.includes(tipo)) throw new Error(`tipo deve ser ${TIPOS_DE_ENTREGA.join(', ')}`);
       if (!textoValido(texto, MAX_ENTREGA)) throw new Error(`texto de 1 a ${MAX_ENTREGA} caracteres`);
       const sessao = sessaoViva();
+      if (!sessao.demandaId) throw new Error('a sessão é de uma Ação, sem Demanda: não há onde guardar a entrega');
       banco.gravarEntrega({ demandaId: sessao.demandaId, sessaoId: id, modo: sessao.modo, tipo, texto, criadaEm: agora() });
       aoMudar({ entrega: tipo });
       return ENTREGUE;

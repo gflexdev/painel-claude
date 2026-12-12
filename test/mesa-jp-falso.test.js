@@ -3,12 +3,13 @@
 // as quatro raias com as contagens do canvas (spec do PR 8, 4.2 critérios 6 a 10).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRunner } from '../src/carga-rotas.js';
 import { createMedicao } from '../src/mesa-medicao.js';
+import { registrosDaSaida } from '../src/mesa-plugin.js';
 import { buscar, caixasDaRaia, estadoDaRaia, pulso } from '../public/mesa.js';
 
 const JP = fileURLToPath(new URL('./fixtures/jp-falso', import.meta.url));
@@ -121,6 +122,39 @@ test('o jp falso com JP_FALSO_FORA=1: a raia fica no estado "Dev-flow fora do ar
   assert.equal(estadoDaRaia(beta, medicao.logins(), MAQUINAS, Date.now()).caso, 'DEV-FLOW FORA DO AR');
 });
 
+test('a Sincronia da raia (spec 3.4): lida na Fila, sincronizando na medição, e o Dev-flow fora (JP_FALSO_FORA=<arquivo>) e de volta', async (t) => {
+  const { medicao, medir, raias } = montar(t);
+  assert.deepEqual(medicao.estado('BETA').sincronia, { lidaEm: null, lendo: false, motivo: null }, 'nunca lida');
+  medicao.pedir('BETA');
+  assert.equal(medicao.estado('BETA').sincronia.lendo, true, 'na fila para ler tudo');
+  await medicao.ocioso();
+  const lida = medicao.estado('BETA').sincronia;
+  assert.deepEqual({ ...lida, lidaEm: typeof lida.lidaEm }, { lidaEm: 'number', lendo: false, motivo: null });
+  medicao.pedir('BETA', 'passos');
+  assert.equal(medicao.estado('BETA').sincronia.lendo, false, 'o tique dos passos não pisca "sincronizando…"');
+  await medicao.ocioso();
+  // O arquivo liga e desliga o Dev-flow fora com o painel de pé (o painel de teste, na tela).
+  const fora = join(raias[0].clones.mac, 'devflow-fora');
+  process.env.JP_FALSO_FORA = fora;
+  t.after(() => { delete process.env.JP_FALSO_FORA; });
+  await medicao.passosAgora('BETA');
+  writeFileSync(fora, '');
+  await assert.rejects(medicao.passosAgora('BETA'), (e) => e.tipo === 'fora');
+  assert.deepEqual(medicao.estado('BETA').sincronia, { lidaEm: lida.lidaEm, lendo: false, motivo: 'o Dev-flow não respondeu' }, 'a conferência das Ações também marca');
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, null, 'só a raia lida');
+  await assert.rejects(medicao.rodar('FRONTEND', 'mac', 'eventos', { pr: 1 }), (e) => e.tipo === 'fora');
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, 'o Dev-flow não respondeu', 'o events fora também');
+  await medir('FRONTEND');
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, 'o Dev-flow não respondeu', 'a Fila fora');
+  rmSync(fora);
+  await medicao.rodar('FRONTEND', 'mac', 'eventos', { pr: 1 });
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, 'o Dev-flow não respondeu', 'o events de volta limpa o fora; a Fila que falhou segue');
+  await medicao.passosAgora('BETA');
+  assert.deepEqual(medicao.estado('BETA').sincronia, lida, 'de volta');
+  await medir('FRONTEND');
+  assert.equal(medicao.estado('FRONTEND').sincronia.motivo, null);
+});
+
 test('o jp falso com JP_FALSO_FORMATO=1: "formato novo do plugin", e a leitura anterior fica', async (t) => {
   const { medicao, medir, raiasDaApi } = montar(t);
   await medir('BETA');
@@ -136,19 +170,34 @@ test('o jp falso (PR 9): o registro local no clone, os descartes e o pedido de c
   const { medicao, medir, raias } = montar(t);
   await medir();
   const clone = raias[0].clones.mac;
-  assert.deepEqual(await medicao.registrosAgora('BETA', 'mac'), []);
+  const registros = async () => registrosDaSaida(await medicao.rodar('BETA', 'mac', 'registros'));
+  assert.deepEqual(await registros(), []);
   mkdirSync(join(clone, '.jp-falso', 'registros'), { recursive: true });
   writeFileSync(join(clone, '.jp-falso', 'registros', 'esteira-hml.json'),
     JSON.stringify({ chave: 'esteira-hml', tipo: 'train', alvo: 'hml', at: '2026-12-10T12:00:00Z', devflow_id: null, rascunho_pronto: false }));
-  assert.deepEqual((await medicao.registrosAgora('BETA', 'mac')).map((r) => r.chave), ['esteira-hml']);
+  assert.deepEqual((await registros()).map((r) => r.chave), ['esteira-hml']);
   assert.match(await medicao.rodar('BETA', 'mac', 'descartar_registro', { chave: 'esteira-hml' }), /discarded: esteira-hml/);
-  assert.deepEqual(await medicao.registrosAgora('BETA', 'mac'), []);
+  assert.deepEqual(await registros(), []);
   await medicao.rodar('BETA', 'mac', 'descartar_rascunho', { pr: 525 });
   await medicao.rodar('BETA', 'mac', 'descartar_passo', { id: 'falso-train-beta' });
   await medir('BETA');
   const beta = medicao.estado('BETA');
   assert.deepEqual(beta.rascunhos.map((r) => r.pr), [1164, 797]);
   assert.deepEqual(beta.passos.map((p) => p.id), ['falso-review-1163', 'falso-review-1175']);
+  // events <pr>: os eventos que o teste escreve em .jp-falso/eventos.json, só os do PR pedido.
+  assert.deepEqual(JSON.parse(await medicao.rodar('BETA', 'mac', 'eventos', { pr: 1163 })).events, []);
+  writeFileSync(join(clone, '.jp-falso', 'eventos.json'), JSON.stringify([{ pr: 1163, type: 'approved', at: '2026-12-11T16:34:16Z', actor: 'eu' }, { pr: 9, type: 'review', at: '2026-12-11T16:00:00Z' }]));
+  assert.deepEqual(JSON.parse(await medicao.rodar('BETA', 'mac', 'eventos', { pr: 1163 })).events.map((e) => e.type), ['approved']);
+  // O whoami (a Ação de login): o arquivo de JP_FALSO_SEM_LOGIN é o login vencido da máquina; sem ele, o login vale.
+  const semLogin = join(clone, '.jp-falso', 'sem-login');
+  process.env.JP_FALSO_SEM_LOGIN = semLogin;
+  t.after(() => { delete process.env.JP_FALSO_SEM_LOGIN; });
+  assert.equal((await medicao.loginAgora('BETA', 'mac')).estado, 'ok');
+  writeFileSync(semLogin, '');
+  assert.equal((await medicao.loginAgora('BETA', 'mac')).estado, 'vencido');
+  assert.equal(medicao.logins().mac.estado, 'vencido', 'guardado para a Escolha');
+  rmSync(semLogin);
+  assert.equal((await medicao.loginAgora('BETA', 'mac')).estado, 'ok');
   const { checkPrompt, batchCheckPrompt } = await import(join(JP, 'skills', 'flow', 'scripts', 'flow-actions.mjs'));
   assert.equal(checkPrompt({ prod: 1170, hml: 1171 }), '/jp:flow check-wait --pr 1170');
   assert.match(batchCheckPrompt([{ prod: 1 }, { prod: 2 }]), /--pr 1, --pr 2/);
@@ -163,4 +212,30 @@ test('o jp falso: o plano da Train de Staging, com o Pipeline que falhou na Chan
   assert.equal(plano.ordem.at(-1).encosta, true);
   assert.deepEqual(plano.espera.map((p) => p.prod).sort(), [1019, 1168, 1170, 542, 955].sort());
   assert.deepEqual(plano.subiram, []);
+});
+
+test('o jp falso (#124): validar e reprovar gravam o evento com a nota pelo stdin; a recusa sai com 1 e o Dev-flow fora com 3', async (t) => {
+  const { medicao, medir, raias } = montar(t);
+  await medir();
+  const clone = raias[0].clones.mac;
+  const motivo = `o rateio zera a loja 12; "aspas" 'simples' $(touch ${clone}/invadiu) \`touch ${clone}/invadiu\``;
+  assert.match(await medicao.rodar('BETA', 'mac', 'reprovar', { pr: 1120, nota: motivo }), /written: yes/);
+  await medicao.rodar('BETA', 'mac', 'validar', { pr: 1121, nota: 'conferido em Staging' });
+  const gravados = JSON.parse(readFileSync(join(clone, '.jp-falso', 'eventos.json'), 'utf8'));
+  assert.deepEqual(gravados.map((e) => [e.pr, e.type, e.note]), [[1120, 'rejected', motivo], [1121, 'validated', 'conferido em Staging']]);
+  assert.equal(existsSync(join(clone, 'invadiu')), false, 'a nota não passou pelo shell');
+  assert.match(await medicao.rodar('BETA', 'mac', 'eventos', { pr: 1120 }), /"type":"rejected"/, 'o events <pr> mostra o evento');
+
+  const recusaSem = await medicao.rodar('BETA', 'mac', 'reprovar', { pr: 1120, nota: '' }).catch((e) => e);
+  assert.deepEqual([recusaSem.tipo, recusaSem.message], ['recusa', 'the reason is required: it goes in the event\'s `note`']);
+
+  process.env.JP_FALSO_RECUSA = '1';
+  const recusa = await medicao.rodar('BETA', 'mac', 'validar', { pr: 1120, nota: 'x' }).catch((e) => e);
+  delete process.env.JP_FALSO_RECUSA;
+  assert.deepEqual([recusa.tipo, recusa.message], ['recusa', 'the Change is at 5c: the Staging Pipeline is running; validate after it finishes']);
+
+  botao(t, 'JP_FALSO_FORA');
+  const fora = await medicao.rodar('BETA', 'mac', 'reprovar', { pr: 1120, nota: 'x' }).catch((e) => e);
+  assert.equal(fora.tipo, 'fora');
+  assert.equal(JSON.parse(readFileSync(join(clone, '.jp-falso', 'eventos.json'), 'utf8')).length, 2, 'recusa e fora não gravam nada');
 });

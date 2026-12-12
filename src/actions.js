@@ -53,36 +53,58 @@ async function readJson(req, res) {
 }
 
 /**
+ * A conferência antes de abrir uma sessão: a pasta existe na máquina (o cadastro aceita a pasta antes do clone) e o
+ * claude está no Mac, nessa ordem. Lança Error com `status` (400 pasta que não existe, 502 máquina ou claude fora).
+ */
+async function conferirAbertura({ motor, pastaExiste, log }, maquina, pasta, conferirPasta = true) {
+  const onde = maquina === MAC_ID ? 'no Mac' : `na ${maquina}`;
+  let existe = true;
+  try {
+    if (conferirPasta) existe = await pastaExiste(maquina, pasta);
+  } catch (error) {
+    log(`pasta da sessão não conferida na ${maquina}: ${error.message}`);
+    throw falha(502, `não consegui falar com a máquina para conferir a pasta ${onde}`);
+  }
+  if (!existe) throw falha(400, `a pasta ${pasta} não existe ${onde}; clone antes ou escolha outra máquina`);
+  if (!motor.disponivel()) {
+    throw falha(502, 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione');
+  }
+}
+const falha = (status, texto) => Object.assign(new Error(texto), { status });
+
+/**
  * Abre a Demanda e a sessão dela, com a pasta, o projeto e a máquina já resolvidos: a Nova demanda e a Mesa validam
- * cada uma o seu lado (spec do PR 8, 3.8). Confere a pasta (o cadastro aceita a pasta antes do clone; a filha não
- * precisa, abre na pasta da mãe, viva) e o claude, nessa ordem. Lança Error com `status` (400 pasta que não existe,
- * 502 máquina ou claude fora) ou o erro do motor. Devolve { demandaId, sessionId }.
+ * cada uma o seu lado (spec do PR 8, 3.8). Confere a pasta (a filha não precisa, abre na pasta da mãe, viva) e o
+ * claude. Lança Error com `status` ou o erro do motor. Devolve { demandaId, sessionId }.
  * @param {object} deps banco, motor, pastaExiste(maquina, caminho), vigia ({ watch }), log(linha)
  */
 export function createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }) {
-  const falha = (status, texto) => Object.assign(new Error(texto), { status });
   return async function abrirDemanda({ titulo, pasta, projeto, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, aoAbrir }) {
-    if (conferirPasta) {
-      const onde = maquina === MAC_ID ? 'no Mac' : `na ${maquina}`;
-      let existe;
-      try {
-        existe = await pastaExiste(maquina, pasta);
-      } catch (error) {
-        log(`pasta da demanda não conferida na ${maquina}: ${error.message}`);
-        throw falha(502, `não consegui falar com a máquina para conferir a pasta ${onde}`);
-      }
-      if (!existe) throw falha(400, `a pasta ${pasta} não existe ${onde}; clone antes ou escolha outra máquina`);
-    }
-    if (!motor.disponivel()) {
-      throw falha(502, 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione');
-    }
+    await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta, conferirPasta);
     const demanda = novaDemanda({ titulo, pasta, projeto });
     banco.criarDemanda(demanda);
-    const sessionId = await motor.abrir({ demanda, modelo, pedido, maquina, modo });
+    const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo });
     aoAbrir?.(sessionId);
     if (vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
     log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${modo}, ${modelo}, ${maquina})`);
     return { demandaId: demanda.id, sessionId };
+  };
+}
+
+/**
+ * A sessão de uma Ação da Mesa (spec da Mesa com Ações, 3.6): a mesma conferência de pasta e de motor, sem Demanda.
+ * A Ação já está gravada; a sessão aponta para ela e nasce vigiada (o "esperando você" avisa; o "terminou" é da Ação).
+ * Devolve o sessionId.
+ * @param {object} deps motor, pastaExiste(maquina, caminho), vigia ({ watch }), log(linha)
+ */
+export function createAbrirSessaoDaAcao({ motor, pastaExiste, vigia, log }) {
+  return async function abrirSessaoDaAcao({ acao, pasta, maquina, modelo, modo, pedido }) {
+    await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta);
+    const dono = { tipo: 'acao', id: acao.id, titulo: acao.titulo, pasta, projeto: acao.projeto };
+    const sessionId = await motor.abrir({ dono, modelo, pedido, maquina, modo });
+    vigia.watch(sessionId);
+    log(`ação aberta pela Mesa: ${acao.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${modo}, ${modelo}, ${maquina})`);
+    return sessionId;
   };
 }
 

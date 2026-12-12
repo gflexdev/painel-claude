@@ -19,6 +19,8 @@ const DEVFLOW = 'bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh"';
 const CHAMADAS = Object.freeze({
   fila: () => 'node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs" --summary',
   passos: () => `${DEVFLOW} step-session list --json`,
+  // Os eventos que contam de um PR (o review publicado: `review` ou `approved`), pelo HTTP do Dev-flow, sem git.
+  eventos: ({ pr }) => `${DEVFLOW} events ${pr} --json`,
   rascunhos: () => `${RASCUNHO} list --json`,
   // O texto de cada rascunho, um JSON por linha: os motivos que a Mesa mostra para você decidir sem abrir a sessão.
   relatorios: () => `{ jq -c '{pr, relatorio}' "$(git rev-parse --path-format=absolute --git-common-dir)"/flow/rascunhos/*.json 2>/dev/null || true; }`,
@@ -33,18 +35,22 @@ const CHAMADAS = Object.freeze({
   descartar_rascunho: ({ pr }) => `${RASCUNHO} discard ${pr}`,
   descartar_registro: ({ chave }) => `${SESSAO} discard ${chave}`,
   descartar_passo: ({ id }) => `${DEVFLOW} step-session discard ${id}`,
+  // A Validação (#124): a nota chega pelo stdin (o runner a passa como `input`) e entra só como "$NOTA", nunca no texto.
+  // Reprovar é o `flow reject` do jp: `event.sh <PROD> rejected --note` (skills/flow/SKILL.md, passo 4).
+  validar: ({ pr }) => `{ NOTA=$(cat); bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-validated.sh" ${pr} --note "$NOTA"; }`,
+  reprovar: ({ pr }) => `{ NOTA=$(cat); bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/event.sh" ${pr} rejected --note "$NOTA"; }`,
   // O whoami responde mesmo com o login vencido: a saída diz o código, e o hostname traduz o `machine` do Dev-flow.
   login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
 });
 export const TEMPOS = Object.freeze({
-  fila: 300_000, passos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 120_000, train_rodando: 30_000, login: 30_000,
-  registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000,
+  fila: 300_000, passos: 30_000, eventos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 120_000, train_rodando: 30_000, login: 30_000,
+  registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000, validar: 30_000, reprovar: 30_000,
 });
 /** A chave do registro local de uma Sessão de passo (session.sh): `review-<PR>` ou `esteira-hml|prod`. */
 export const CHAVE_DO_REGISTRO = /^(review-[1-9]\d{0,6}|esteira-(hml|prod))$/;
 const ID_DO_PASSO = /^[\w-]{1,80}$/;
 const PR = /^\d{1,7}$/;
-const PEDEM_PR = new Set(['ficha', 'descartar_rascunho']);
+const PEDEM_PR = new Set(['ficha', 'descartar_rascunho', 'eventos', 'validar', 'reprovar']);
 const AMBIENTES = new Set(['staging', 'production']);
 
 /** Os campos de uma linha da Fila que a Mesa lê (spec 2). O resto da linha fica de fora da leitura guardada. */
@@ -207,6 +213,17 @@ export function passosDaSaida(texto, github) {
     sinal: s.heartbeat_at ?? null,
     rascunhoPronto: s.draft_ready === true,
   }));
+}
+
+/**
+ * `devflow events <pr> --json` → [{ tipo, em (ms), autor }]. O evento sem tipo ou sem data fica de fora; a resposta sem
+ * `events` é formato novo.
+ */
+export function eventosDaSaida(texto) {
+  const dados = json(texto);
+  if (!objeto(dados) || !Array.isArray(dados.events)) throw formato('os eventos vieram sem `events`');
+  return dados.events.filter((e) => objeto(e) && typeof e.type === 'string' && Number.isFinite(Date.parse(e.at)))
+    .map((e) => ({ tipo: e.type, em: Date.parse(e.at), autor: e.actor ?? null }));
 }
 
 /** `session.sh list --json` → os registros locais da máquina: { chave, tipo, alvo, em, devflowId, rascunhoPronto }. */

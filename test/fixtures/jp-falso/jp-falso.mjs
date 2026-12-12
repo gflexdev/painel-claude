@@ -4,9 +4,15 @@
 // CLAUDE_PROJECT_DIR; os dados de cada um ficam em dados/<repositório>.json, compactos, e as linhas da Fila saem
 // completas daqui. Os horários são relativos a agora, menos os da Ficha, que são os do canvas.
 //   JP_FALSO_FORA=1     o Dev-flow não responde: o que fala com ele sai com código 3
+//   JP_FALSO_FORA=<arquivo>  o mesmo, só enquanto o arquivo existir (liga e desliga com o painel de pé)
 //   JP_FALSO_FORMATO=1  a Fila sai sem `mesa` (o "formato novo do plugin")
+//   JP_FALSO_SEM_LOGIN=<arquivo>  enquanto o arquivo existir, o `whoami` recusa: o login da máquina venceu
+//   JP_FALSO_RECUSA=1 (ou <arquivo>)  o `validated` e o `rejected` são recusados (saída 1), como com o Pipeline em curso
+//   JP_FALSO_CI=<origem>  as execuções da Ficha apontam para esta origem no lugar de https://ci.example.com (o
+//                         Woodpecker falso de test/fixtures/woodpecker-falso.mjs)
 // O que muda com o uso (PR 9) fica no clone, em <clone>/.jp-falso/: o registro local das Sessões de passo
-// (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga) e o que foi descartado.
+// (registros/<chave>.json, como o session.sh de verdade, que o teste escreve e apaga), o que foi descartado, os eventos
+// de cada PR (eventos.json, o `events <pr>`).
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -94,12 +100,12 @@ function fila(repo, dados, agora) {
   return resumo;
 }
 
-/** step-session list --json: as Sessões de passo vivas de todos os repositórios. */
-function passos(agora) {
+/** step-session list --json: as Sessões de passo vivas de todos os repositórios, mais as do clone (.jp-falso/passos.json). */
+function passos(agora, doClone = []) {
   return {
     now: iso(agora),
     minutes_without_heartbeat: 120,
-    sessions: ler('passos.json').map(({ ha, ...s }) => ({ ...s, since: iso(agora - ha * MIN), heartbeat_at: iso(agora - MIN) })),
+    sessions: [...ler('passos.json'), ...doClone].map(({ ha, ...s }) => ({ ...s, since: iso(agora - ha * MIN), heartbeat_at: iso(agora - MIN) })),
   };
 }
 
@@ -115,7 +121,8 @@ export function rodar(qual, args) {
   const repo = basename(process.env.CLAUDE_PROJECT_DIR ?? '');
   const arquivo = `${repo}.json`;
   const doRepo = () => (repo && existsSync(join(DADOS, arquivo)) ? ler(arquivo) : null);
-  const fora = process.env.JP_FALSO_FORA === '1' && !['rascunho', 'registro'].includes(qual);
+  const botaoFora = process.env.JP_FALSO_FORA;
+  const fora = (botaoFora === '1' || (Boolean(botaoFora) && existsSync(botaoFora))) && !['rascunho', 'registro'].includes(qual);
   const local = join(process.env.CLAUDE_PROJECT_DIR ?? '.', '.jp-falso');
   const lista = (nome) => (existsSync(join(local, nome)) ? JSON.parse(readFileSync(join(local, nome), 'utf8')) : []);
   const guardar = (nome, valor) => {
@@ -123,7 +130,7 @@ export function rodar(qual, args) {
     writeFileSync(join(local, nome), JSON.stringify(valor));
   };
   const registros = join(local, 'registros');
-  if (fora) return sair(3, '🛑 o Dev-flow não respondeu (jp falso, JP_FALSO_FORA=1)');
+  if (fora) return sair(3, '🛑 o Dev-flow não respondeu (jp falso, JP_FALSO_FORA)');
   const comando = args.join(' ');
   if (qual === 'fila' && comando === '--summary') {
     const dados = doRepo();
@@ -131,7 +138,26 @@ export function rodar(qual, args) {
   }
   if (qual === 'devflow' && comando === 'step-session list --json') {
     const fora = new Set(lista('passos-descartados.json'));
-    return json({ ...passos(agora), sessions: passos(agora).sessions.filter((s) => !fora.has(s.id)) });
+    const vivos = passos(agora, lista('passos.json'));
+    return json({ ...vivos, sessions: vivos.sessions.filter((s) => !fora.has(s.id)) });
+  }
+  // events <pr> --json: os eventos do PR em <clone>/.jp-falso/eventos.json ([{ pr, type, at, actor }]), que o teste escreve.
+  const doPr = /^events (\d+) --json$/.exec(comando)?.[1];
+  if (qual === 'devflow' && doPr) {
+    const eventos = lista('eventos.json').filter((e) => e.pr === Number(doPr)).map(({ pr: _, ...e }, i) => ({ id: i + 1, origin: 'marked', marker: { type: e.type }, body: null, ...e }));
+    return json({ pr: { number: Number(doPr) }, events: eventos });
+  }
+  // event.sh <pr> validated|rejected --note "<texto>" (o flow-validated.sh chama o mesmo): grava em eventos.json.
+  if (qual === 'evento') {
+    const [pr, tipo, opcao, nota = ''] = args;
+    if (!/^\d+$/.test(pr ?? '') || !['validated', 'rejected'].includes(tipo) || (opcao !== undefined && opcao !== '--note')) return sair(2, `jp falso: event.sh torto: ${comando}`);
+    const botaoRecusa = process.env.JP_FALSO_RECUSA;
+    if (botaoRecusa === '1' || (Boolean(botaoRecusa) && existsSync(botaoRecusa))) {
+      return sair(1, '🛑 the Change is at 5c: the Staging Pipeline is running; validate after it finishes');
+    }
+    if (tipo === 'rejected' && !nota.trim()) return sair(1, "🛑 the reason is required: it goes in the event's `note`");
+    guardar('eventos.json', [...lista('eventos.json'), { pr: Number(pr), type: tipo, at: iso(agora), actor: VOCE, note: nota }]);
+    return process.stdout.write(`event  : ${tipo} on #${pr}\nnote   : ${nota}\nwritten: yes\n`);
   }
   const passo = /^step-session discard ([\w-]+)$/.exec(comando)?.[1];
   if (qual === 'devflow' && passo) {
@@ -155,12 +181,15 @@ export function rodar(qual, args) {
     return process.stdout.write(`Pending review of PR #${rascunho} discarded\n`);
   }
   if (qual === 'devflow' && comando === 'whoami') {
+    // O login é da máquina (o whoami roda no HOME): enquanto o arquivo de JP_FALSO_SEM_LOGIN existir, ele está vencido.
+    if (process.env.JP_FALSO_SEM_LOGIN && existsSync(process.env.JP_FALSO_SEM_LOGIN)) return sair(1, '🛑 the Dev-flow session expired: run `devflow login`');
     const repos = ['hering-jaguar-beta', 'hering-jaguar-plus-frontend', 'jaguar-beta', 'jaguar-plus-frontend'].map((r) => `${DONO}/${r}`);
     return process.stdout.write(`you    : @${VOCE}\nmaintainer: ${repos.join(', ')}\nsession: valid until ${iso(agora + 3 * 24 * 60 * MIN)}\n`);
   }
   if (qual === 'rascunho' && comando === 'list --json') {
     const fora = new Set(lista('rascunhos-descartados.json'));
-    return json((doRepo()?.rascunhos ?? []).filter((r) => !fora.has(r.pr)));
+    // .jp-falso/rascunhos.json no clone: o rascunho que a sessão de review "salvou", para simular o fim do review à mão.
+    return json([...(doRepo()?.rascunhos ?? []), ...lista('rascunhos.json')].filter((r) => !fora.has(r.pr)));
   }
   const ambiente = /^plan --environment (staging|production) --json$/.exec(comando)?.[1];
   if (qual === 'train' && ambiente) {
@@ -182,7 +211,7 @@ export function rodar(qual, args) {
   const pr = /^--json --pr (\d+)$/.exec(comando)?.[1];
   if (qual === 'flow' && pr) {
     const ficha = join(DADOS, 'fichas', `${repo}-${pr}.json`);
-    if (existsSync(ficha)) return process.stdout.write(readFileSync(ficha, 'utf8'));
+    if (existsSync(ficha)) return process.stdout.write(readFileSync(ficha, 'utf8').replaceAll('https://ci.example.com', process.env.JP_FALSO_CI || 'https://ci.example.com'));
     return sair(1, `🛑 the Dev-flow has no Change with PR #${pr} in ${DONO}/${repo}`);
   }
   return sair(2, `jp falso: chamada desconhecida: ${qual} ${comando}`);

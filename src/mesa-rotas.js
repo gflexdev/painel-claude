@@ -3,33 +3,43 @@
 //   GET  /api/mesa                     as raias com a última leitura, as máquinas com clone, o login e o plugin do Mac
 //   POST /api/mesa/medir               { raia? , velhas? }: põe na fila; sem raia, todas; velhas, as de mais de 2 min
 //   GET  /api/mesa/ficha/<raia>/<pr>   flow.sh --json --pr N no clone do Mac, guardado por 60 s
+//   GET  /api/mesa/pipeline/<raia>/<pr>  as execuções do Pipeline de cada PR da Ficha e, com o token do Woodpecker, os
+//                                      passos e o log do passo que falhou (src/woodpecker.js); a Ação aberta e a Ficha leem
 //   GET  /api/mesa/pr/<pr>             a busca fora da Mesa: flow.sh em cada raia, uma por vez
 //   GET  /api/mesa/train/<raia>/<caixa>[?desde=ms]  o plano da Train de staging ou production, com o Pipeline em curso
 //   GET  /api/mesa/repositorios        as raias candidatas com pasta no Mac, a topologia e as chaves
 //   POST /api/mesa/chaves              { projeto, repositorio, na_mesa?, vigiado?, auto?, ordem? }
-//   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina? }: o ▶ (PR 9, src/mesa-acoes.js)
-//   POST /api/mesa/script              { raia, script, alvo }: os descartes, sem sessão
-//   POST /api/mesa/cancelar            { id }: a ação que espera vaga
-//   POST /api/mesa/dispensar           { ids }: tira da gaveta as ações terminadas que você leu
-//   POST /api/mesa/decisao             { raia, pr, decisao }: o review pronto, decidido pela linha (vai à sessão)
+//   POST /api/mesa/acao                { raia, acao, caixa?, prs?, maquina?, alvo?, aparelho? }: o ▶ (PR 9, src/mesa-acoes.js)
+//                                      e os descartes (descartar_rascunho com prs, descartar_registro com o alvo: o id do
+//                                      passo); as Ações devolvem `acoes`, com o selo, e o pedido igual dá 409 com `acao`
+//   GET  /api/mesa/acoes?raia=&ate=    o Andamento da raia e, com `ate` (ms), o histórico: as Ações encerradas antes
+//                                      dele, 20 por vez, e `proximo` (o `ate` da página seguinte, `<ms>:<id>`, ou null) (#127)
+//   GET  /api/mesa/acao/<id>           a Ação aberta: o esperado, o que o Dev-flow mostra, o contexto e o histórico
+//   POST /api/mesa/acao/<id>/cancelar  a Ação que aguarda
+//   POST /api/mesa/acao/<id>/refazer   { aparelho? }: tentar de novo a Divergência (a Ação nova, ligada)
+//   POST /api/mesa/acao/<id>/resolver  { nota }: dar a Divergência por resolvida; sem nota, 400
+//   POST /api/mesa/decisao             { raia, pr, decisao, aparelho? }: o review pronto, decidido pela linha (vai à sessão
+//                                      do review e vira a Ação publicar_review ou descartar_rascunho)
 // Todas pedem o token. As que rodam script ou mudam algo pedem também o Ajuste Abrir sessões (launch); o GET /api/mesa
 // não pede, e por isso sem o launch não devolve caminho de máquina. <raia> é o id de uma raia da Mesa e <pr> só dígitos:
 // o resto é recusado com 400 antes de chegar a qualquer script.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBody, sendJson } from './http.js';
-import { ACOES, DECISOES, SCRIPTS } from './mesa-acoes.js';
+import { ACOES, DECISOES, numeroDaChange } from './mesa-acoes.js';
+import { pipelineDaFicha } from './mesa-plugin.js';
 import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js';
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|script|cancelar|dispensar|decisao)|\/ficha\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+))?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|acoes|decisao)|\/(ficha|pipeline)\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(cancelar|refazer|resolver))?)?$/;
 const PR = /^\d{1,7}$/;
-const POST = new Set(['medir', 'chaves', 'acao', 'script', 'cancelar', 'dispensar', 'decisao']);
+const POST = new Set(['medir', 'chaves', 'acao', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
 const ID = /^[\w-]{1,80}$/;
 const AMBIENTE_DA_CAIXA = { staging: 'staging', production: 'production' };
 const MAX_PRS = 100;
+const MAX_NOTA = 1000;
 const numeroDePr = (n) => Number.isInteger(n) && n > 0 && n <= 9_999_999;
 const OFF = 'desligado nos Ajustes';
 const STATUS_DO_ERRO = { 'sem-clone': 409, 'sem-plugin': 409, recusa: 404 };
@@ -47,7 +57,7 @@ export const temTopologiaNoMac = (clone) => existsSync(join(clone, '.claude', 'f
 export function createMesaRoutes(deps) {
   const {
     banco, cadastro, raias, medicao, maquinas, corDe, temTopologia = temTopologiaNoMac, aoMudarChaves, isOn, hasToken,
-    mesaAcoes = null, motorDisponivel = () => false,
+    mesaAcoes = null, motorDisponivel = () => false, woodpecker = null,
   } = deps;
   const erro = (res, status, texto, extra = {}) => sendJson(res, status, { success: false, error: texto, ...extra });
 
@@ -79,6 +89,8 @@ export function createMesaRoutes(deps) {
         pluginProcurado: plugin !== undefined,
         podeMedir: launch,
         podeAgir: launch && Boolean(mesaAcoes) && motorDisponivel(),
+        // Com o token do Woodpecker, a gaveta mostra o Reexecutar (#126); o token mesmo nunca sai daqui.
+        woodpecker: Boolean(woodpecker?.configurado()),
         maquinas: maquinas().map(({ id, nome }) => ({ id, nome })),
         logins: Object.fromEntries(Object.entries(medicao.logins()).map(([id, l]) => [id, { estado: l.estado, login: l.login }])),
         raias: raias().map((r) => {
@@ -87,7 +99,9 @@ export function createMesaRoutes(deps) {
             id: r.id, nome: r.nome, projeto: r.projeto, repositorio: r.repositorio, cor: corDe(r.projeto), vigiado: r.vigiado, auto: r.auto, ordem: r.ordem,
             // As máquinas com pasta cadastrada no projeto (só os ids, sem caminho): o ▶ review escolhe entre elas.
             clones: Object.keys(r.clones),
-            ...estado, semClone: estado.semClone.map(semCaminho), acoes: mesaAcoes?.daRaia(r) ?? [],
+            ...estado, semClone: estado.semClone.map(semCaminho),
+            // As Ações ativas (spec da Mesa com Ações, 3.9): o Andamento e o selo no lugar do ▶.
+            andamento: mesaAcoes?.andamentoDaRaia(r) ?? [],
           };
         }),
       },
@@ -110,6 +124,31 @@ export function createMesaRoutes(deps) {
   async function ficha(res, raia, pr) {
     try {
       return sendJson(res, 200, { success: true, data: await medicao.ficha(raia.id, Number(pr)) });
+    } catch (error) {
+      return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
+    }
+  }
+
+  /**
+   * O Pipeline de cada PR da Ficha que tem execução: o status e o link, e os passos do Woodpecker quando há token. A
+   * `caixa` de cada PR é a de publicação onde a Change está, quando ele é o PR do ambiente dela: o Reexecutar (#126).
+   */
+  async function pipeline(res, raia, pr) {
+    try {
+      const change = Number(pr);
+      const dados = await medicao.ficha(raia.id, change);
+      const configurado = Boolean(woodpecker?.configurado());
+      const grupos = medicao.estado(raia.id).leitura?.grupos ?? {};
+      const naCaixa = (g, campo) => (grupos[g] ?? []).find((l) => numeroDaChange(l) === change)?.[campo];
+      const caixaDo = (n) => (naCaixa('publicarHml', 'hml') === n ? 'staging' : naCaixa('publicarProd', 'prod') === n ? 'production' : null);
+      const prs = await Promise.all((dados.obs?.prs ?? []).map(async (p) => {
+        const { execucoes } = pipelineDaFicha(dados, p.number);
+        if (!execucoes.length) return null;
+        // As execuções de um PR são workflows do mesmo Pipeline: uma leitura traz todos.
+        const url = execucoes.find((e) => e.url)?.url;
+        return { pr: p.number, base: p.base ?? null, caixa: caixaDo(p.number), execucoes, detalhe: configurado && url ? await woodpecker.pipeline(url) : null };
+      }));
+      return sendJson(res, 200, { success: true, data: { configurado, change, prs: prs.filter(Boolean) } });
     } catch (error) {
       return erro(res, STATUS_DO_ERRO[error.tipo] ?? 502, error.message, { tipo: error.tipo ?? 'falha' });
     }
@@ -148,8 +187,13 @@ export function createMesaRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { achados, falhas } });
   }
 
-  /** O erro das ações: o `status` que elas dão, ou 502. */
-  const erroDaAcao = (res, error) => erro(res, error.status ?? 502, error.message);
+  /**
+   * O erro das ações: o `status` que elas dão, ou 502; o pedido igual a uma Ação em curso leva a Ação que segura, e o
+   * que pede nota leva `tipo: 'nota'` (a tela abre o campo).
+   */
+  const erroDaAcao = (res, error) => erro(res, error.status ?? 502, error.message, {
+    ...(error.acao ? { acao: error.acao } : {}), ...(error.tipo === 'nota' ? { tipo: 'nota' } : {}),
+  });
 
   /** O corpo do ▶, conferido aqui: nada torto chega à medição nem ao motor. */
   function corpoDaAcao(corpo) {
@@ -159,6 +203,10 @@ export function createMesaRoutes(deps) {
     if (corpo.prs !== undefined && (!Array.isArray(corpo.prs) || corpo.prs.length > MAX_PRS || !corpo.prs.every(numeroDePr))) return 'números de PR inválidos';
     if (corpo.maquina !== undefined && !maquinas().some((m) => m.id === corpo.maquina)) return 'máquina desconhecida';
     if (corpo.acao === 'login' && corpo.maquina === undefined) return 'o login pede a máquina';
+    if (corpo.aparelho !== undefined && !['mac', 'celular'].includes(corpo.aparelho)) return 'aparelho inválido';
+    if (corpo.acao === 'descartar_registro' && (typeof corpo.alvo !== 'string' || !ID.test(corpo.alvo))) return 'o descarte do registro pede o id do passo';
+    if (corpo.nota !== undefined && (typeof corpo.nota !== 'string' || corpo.nota.length > MAX_NOTA)) return 'a nota é um texto de até 1000 letras';
+    if (corpo.acao === 'reprovar' && !corpo.nota?.trim()) return 'reprovar pede o motivo';
     return null;
   }
 
@@ -169,49 +217,12 @@ export function createMesaRoutes(deps) {
     const torto = corpoDaAcao(corpo);
     if (torto) return erro(res, 400, torto);
     try {
-      const { raia, acao: qual, caixa, prs, maquina } = corpo;
-      return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina }) });
+      const { raia, acao: qual, caixa, prs, maquina, aparelho, nota } = corpo;
+      const alvo = qual === 'descartar_registro' ? corpo.alvo : undefined;
+      return sendJson(res, 200, { success: true, data: await mesaAcoes.pedir({ raia: raiaPeloId(raias(), raia).id, acao: qual, caixa, prs, maquina, alvo, aparelho, nota }) });
     } catch (error) {
       return erroDaAcao(res, error);
     }
-  }
-
-  async function script(req, res) {
-    const corpo = await lerCorpo(req, res);
-    if (!corpo) return undefined;
-    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
-    const raia = typeof corpo.raia === 'string' ? raiaPeloId(raias(), corpo.raia) : null;
-    if (!raia) return erro(res, 400, 'a raia não está na Mesa');
-    if (!SCRIPTS.includes(corpo.script)) return erro(res, 400, 'script desconhecido');
-    const alvoBom = corpo.script === 'descartar_rascunho' ? numeroDePr(corpo.alvo) : typeof corpo.alvo === 'string' && ID.test(corpo.alvo);
-    if (!alvoBom) return erro(res, 400, 'alvo inválido');
-    try {
-      return sendJson(res, 200, { success: true, data: await mesaAcoes.script({ raia: raia.id, script: corpo.script, alvo: corpo.alvo }) });
-    } catch (error) {
-      return erroDaAcao(res, error);
-    }
-  }
-
-  async function cancelar(req, res) {
-    const corpo = await lerCorpo(req, res);
-    if (!corpo) return undefined;
-    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
-    if (typeof corpo.id !== 'string' || !ID.test(corpo.id)) return erro(res, 400, 'id inválido');
-    try {
-      mesaAcoes.cancelar(corpo.id);
-      return sendJson(res, 200, { success: true, data: { cancelada: corpo.id } });
-    } catch (error) {
-      return erroDaAcao(res, error);
-    }
-  }
-
-  async function dispensar(req, res) {
-    const corpo = await lerCorpo(req, res);
-    if (!corpo) return undefined;
-    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
-    const { ids } = corpo;
-    if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((id) => typeof id === 'string' && ID.test(id))) return erro(res, 400, 'ids inválidos');
-    return sendJson(res, 200, { success: true, data: { dispensadas: mesaAcoes.dispensar(ids) } });
   }
 
   async function decisao(req, res) {
@@ -222,8 +233,50 @@ export function createMesaRoutes(deps) {
     if (!raia) return erro(res, 400, 'a raia não está na Mesa');
     if (!numeroDePr(corpo.pr)) return erro(res, 400, 'número do PR inválido');
     if (!DECISOES.includes(corpo.decisao)) return erro(res, 400, 'decisão desconhecida');
+    if (corpo.aparelho !== undefined && !['mac', 'celular'].includes(corpo.aparelho)) return erro(res, 400, 'aparelho inválido');
     try {
-      return sendJson(res, 200, { success: true, data: await mesaAcoes.decidirReview({ raia: raia.id, pr: corpo.pr, decisao: corpo.decisao }) });
+      const data = await mesaAcoes.decidirReview({ raia: raia.id, pr: corpo.pr, decisao: corpo.decisao, aparelho: corpo.aparelho });
+      return sendJson(res, 200, { success: true, data });
+    } catch (error) {
+      return erroDaAcao(res, error);
+    }
+  }
+
+  /** A Ação com o histórico; o id torto é recusado antes de tocar o banco. */
+  function verAcao(res, id) {
+    if (!ID.test(id)) return erro(res, 400, 'id inválido');
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const acao = mesaAcoes.verAcao(id);
+    return acao ? sendJson(res, 200, { success: true, data: acao }) : erro(res, 404, 'a Ação não existe');
+  }
+
+  /** O Andamento da raia e, com `ate`, o histórico das Ações encerradas (spec 3.8). */
+  function acoesDaRaia(res, url) {
+    const raia = raiaDaRota(url.searchParams.get('raia') ?? '');
+    if (!raia) return erro(res, 400, 'a raia não está na Mesa');
+    const ate = url.searchParams.get('ate');
+    // O cursor é a hora em ms ou, do `proximo`, a hora e o id da última lida (`<ms>:<id>`).
+    if (ate !== null && !/^\d{1,15}(:[\w-]{1,80})?$/.test(ate)) return erro(res, 400, 'ate é uma hora em ms');
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    const andamento = mesaAcoes.andamentoDaRaia(raia);
+    if (ate === null) return sendJson(res, 200, { success: true, data: { andamento } });
+    const { acoes: historico, proximo } = mesaAcoes.historicoDaRaia(raia, { ate });
+    return sendJson(res, 200, { success: true, data: { andamento, historico, proximo } });
+  }
+
+  /** Cancelar a que aguarda e as duas saídas da Divergência: tentar de novo e dar por resolvida (com nota). */
+  async function saidaDaAcao(req, res, id, saida) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    if (!ID.test(id)) return erro(res, 400, 'id inválido');
+    if (!mesaAcoes) return erro(res, 409, 'as ações da Mesa pedem o banco do painel');
+    if (saida === 'resolver' && (typeof corpo.nota !== 'string' || corpo.nota.length > MAX_NOTA)) return erro(res, 400, 'a nota é um texto de até 1000 letras');
+    if (saida === 'refazer' && corpo.aparelho !== undefined && !['mac', 'celular'].includes(corpo.aparelho)) return erro(res, 400, 'aparelho inválido');
+    try {
+      let data;
+      if (saida === 'cancelar') data = mesaAcoes.cancelar(id);
+      else data = saida === 'resolver' ? mesaAcoes.resolver(id, corpo.nota) : await mesaAcoes.refazer(id, corpo.aparelho);
+      return sendJson(res, 200, { success: true, data });
     } catch (error) {
       return erroDaAcao(res, error);
     }
@@ -264,10 +317,10 @@ export function createMesaRoutes(deps) {
     async handle(req, res, url) {
       const rota = ROTA.exec(url.pathname);
       if (!rota) return false;
-      const [, nome, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain] = rota;
-      const post = POST.has(nome);
+      const [, nome, leituraDoPr, raiaCrua, prDaFicha, prDaBusca, raiaDaTrain, caixaDaTrain, idDaAcao, saida] = rota;
+      const post = POST.has(nome) || Boolean(saida);
       if (req.method !== (post ? 'POST' : 'GET')) return false;
-      const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain;
+      const leitura = !nome && !raiaCrua && !prDaBusca && !raiaDaTrain && !idDaAcao;
       if (!hasToken(req, url) || (!leitura && !isOn('launch'))) {
         req.resume();
         erro(res, hasToken(req, url) ? 403 : 401, hasToken(req, url) ? OFF : 'token inválido');
@@ -275,11 +328,11 @@ export function createMesaRoutes(deps) {
       else if (nome === 'medir') await medir(req, res);
       else if (nome === 'chaves') await chaves(req, res);
       else if (nome === 'acao') await acao(req, res);
-      else if (nome === 'script') await script(req, res);
-      else if (nome === 'cancelar') await cancelar(req, res);
-      else if (nome === 'dispensar') await dispensar(req, res);
       else if (nome === 'decisao') await decisao(req, res);
       else if (nome === 'repositorios') repositorios(res);
+      else if (nome === 'acoes') acoesDaRaia(res, url);
+      else if (saida) await saidaDaAcao(req, res, idDaAcao, saida);
+      else if (idDaAcao) verAcao(res, idDaAcao);
       else if (raiaDaTrain) await train(res, raiaDaTrain, caixaDaTrain, url.searchParams.get('desde'));
       else if (prDaBusca) {
         if (!PR.test(prDaBusca)) erro(res, 400, 'número do PR inválido');
@@ -288,6 +341,7 @@ export function createMesaRoutes(deps) {
         const raia = raiaDaRota(raiaCrua);
         if (!raia) erro(res, 400, 'a raia não está na Mesa');
         else if (!PR.test(prDaFicha)) erro(res, 400, 'número do PR inválido');
+        else if (leituraDoPr === 'pipeline') await pipeline(res, raia, prDaFicha);
         else await ficha(res, raia, prDaFicha);
       }
       return true;

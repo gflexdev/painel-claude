@@ -3,7 +3,7 @@
 // na Mesa, a raia de GET /api/mesa; devolve os textos e as medidas que mesa-ficha-view.js desenha. Os textos do plugin
 // em inglês (avisos, `destrava`, nomes dos passos) não aparecem: saem das tabelas daqui, pelo código.
 import { maiuscula } from './format.js';
-import { CAIXAS, gaveta, numeroDaChange, reviewDaChange, rotaDaMesa } from './mesa.js';
+import { CAIXAS, daLinha, gaveta, linhaDeFora, movimentosDeFora, numeroDaChange, reviewDaChange, rotaDaAcao, rotaDaMesa, seloDaAcao } from './mesa.js';
 
 const DIA = 86_400_000;
 
@@ -273,18 +273,20 @@ function estadoDoPrCitado(obs, repo, numero) {
  * @param {{state: object, obs: object, comando?: string, url?: string, github?: object}} dados  a saída de flow.sh --json
  * @param {{raia: string, pr: number, agora: number, mesa: object | null}} contexto  mesa: a raia de GET /api/mesa, se houver
  */
-/** As ações da Mesa sobre a Change, na Ficha: os botões da linha dela na gaveta e as Demandas que a Mesa abriu. */
+/** A Mesa sobre a Change, na Ficha: os botões da linha dela na gaveta e as Ações em curso sobre ela, cada uma abrindo. */
 function mesaDaChange(mesa, achada, { agora, maquinas, podeAgir }) {
-  if (!mesa || !achada) return { acoes: [], demandas: [] };
+  if (!mesa || !achada) return { acoes: [], emCurso: [], fora: [] };
   const n = numeroDaChange(achada.linha);
   const g = gaveta(mesa, achada.caixa.id, maquinas, agora, { podeAgir });
   const linha = g && [...g.linhas, ...g.espera].find((l) => l.pr === achada.linha.prod);
-  const ESTADO = { esperando: 'esperando vaga', rodando: 'rodando', terminada: 'terminou', cancelada: 'cancelada' };
   return {
     acoes: (linha?.botoes ?? []).map((b) => (b.acao === 'conferir' ? { ...b, t: '▶ conferir a Espera' } : b)),
-    demandas: (mesa.acoes ?? []).filter((a) => a.change === n).map((a) => ({
-      titulo: a.titulo ?? a.acao, estado: ESTADO[a.estado] ?? a.estado, resumo: a.resumo ?? null, href: a.sessionId ? `#sessao=${a.sessionId}` : null,
+    emCurso: (mesa.andamento ?? []).filter((a) => a.changes.some((c) => c.change === n)).map((a) => ({
+      titulo: a.titulo, estado: seloDaAcao(a).t, resumo: a.motivo ?? null, href: rotaDaAcao(mesa.id, a.id),
     })),
+    // O review de fora desta Change, ou a Train de fora viva no repositório (uma por repositório: tira o ▶ das duas esteiras).
+    fora: movimentosDeFora(mesa).filter((p) => (p.passo === 'review' ? daLinha(achada.linha, p.pr) : ['staging', 'production'].includes(achada.caixa.id)))
+      .map((p) => linhaDeFora(mesa, p, maquinas, agora)).map(({ titulo, frase, quem }) => ({ titulo, frase, quem })),
   };
 }
 
