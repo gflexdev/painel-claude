@@ -560,8 +560,8 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 @keyframes mesa-pontos { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 /* No pé da caixa, no lugar do ▶: por cima do link do número, que cobre a caixa. */
 .mesa-caixa-pe .mesa-caixa-acao {
-  position: relative; z-index: 1; flex: 1 1 100%; min-width: 0; justify-content: center; height: 34px; border-radius: var(--cb-raio-pm);
-  text-decoration: none; overflow: hidden; text-overflow: ellipsis;
+  position: relative; z-index: 1; flex: 1 1 100%; min-width: 0; justify-content: center; height: auto; min-height: 34px; border-radius: var(--cb-raio-pm);
+  text-decoration: none; white-space: normal; text-align: center;
 }
 .mesa-caixa-pe:has(.mesa-caixa-acao) { flex-wrap: wrap; row-gap: var(--cb-esp-2); }
 .mesa-linha-status .mesa-acao-selo { flex: none; }
@@ -606,6 +606,8 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
   .mesa-andamento-topo span { font-size: var(--cb-letra-p); }
   .mesa-andamento-linha { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--cb-esp-1-5) var(--cb-esp-2); padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-ajuste); }
   .mesa-andamento-titulo span, .mesa-andamento-quem { display: none; }
+  /* Sem a Change embaixo, o título é o único lugar com o nome inteiro: quebra em vez de cortar. */
+  .mesa-andamento-titulo b { white-space: normal; overflow-wrap: anywhere; }
   .mesa-andamento-tempo { grid-column: 3; grid-row: 1; }
   .mesa-andamento-frase { grid-column: 1 / -1; }
 }
@@ -681,8 +683,8 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
   .mesa-acao-rotulo { font-size: var(--cb-letra-mini); }
   .mesa-acao-cabeca .mesa-fechar { width: 44px; height: 44px; }
   .mesa-acao-nota { resize: none; }
-  .mesa-acao-botoes { display: grid; grid-template-columns: 1fr 1fr; }
-  .mesa-acao-bt { height: auto; min-height: 44px; justify-content: center; font-size: var(--cb-letra-nome); border-radius: var(--cb-raio-m); }
+  .mesa-acao-botoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mesa-acao-bt { height: auto; min-height: 44px; justify-content: center; white-space: normal; text-align: center; font-size: var(--cb-letra-nome); border-radius: var(--cb-raio-m); }
 }
 .mesa-acao-estado { display: flex; align-items: flex-start; gap: var(--cb-esp-2); }
 .mesa-acao-estado .mesa-acao-selo { flex: none; }

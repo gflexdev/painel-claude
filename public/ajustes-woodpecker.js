@@ -3,6 +3,7 @@
 // e o log do Pipeline. O token só vai: o servidor nunca o devolve (GET /api/ajustes/woodpecker dá { host, configurado }),
 // e o campo é de senha e volta vazio. Só muda no painel aberto no Mac; fora dele, o bloco só diz o estado.
 import { el } from './format.js';
+import { confirmar } from './confirmacao.js';
 
 /** O que o bloco diz do estado guardado. */
 export function textoDoWoodpecker({ host, configurado }) {
@@ -14,6 +15,9 @@ export function createAjustesWoodpecker({ api }) {
   const raiz = document.getElementById('woodpecker-ajustes');
   const feedback = el('p', 'act-note');
   feedback.setAttribute('role', 'status');
+  // Fora das partes que pintar() troca: o anúncio do "Salvo." não se perde no redesenho.
+  raiz.after(feedback);
+  let confirmaNo = null;
   let dados = null;
   /** Com token guardado, o formulário só aparece no "Trocar". */
   let trocando = false;
@@ -58,17 +62,40 @@ export function createAjustesWoodpecker({ api }) {
     if (dados.canChange && (!dados.configurado || trocando)) partes.push(formulario());
     else if (dados.canChange) {
       const acoes = el('div', 'escolha-rodape');
-      // Tirar pede um segundo toque: o token não volta, é preciso gerar outro no Woodpecker.
-      const tirar = botao('Tirar', 'escolha-mais', (b) => {
-        if (b.dataset.confirma) return gravar({ tirar: true }, b);
-        b.dataset.confirma = '1';
-        b.textContent = 'Tirar o token? Toque de novo';
-        return undefined;
-      });
-      acoes.append(tirar, botao('Trocar', 'escolha-salvar', () => { trocando = true; pintar(); raiz.querySelector('input')?.focus(); }));
+      // O token não volta: tirar passa pela confirmação da casa, que diz isso.
+      acoes.append(botao('Tirar o token', 'escolha-mais', confirmarTirar), botao('Trocar', 'escolha-salvar', () => { trocando = true; pintar(); raiz.querySelector('input')?.focus(); }));
       partes.push(acoes);
     } else partes.push(el('span', 'escolha-texto', 'Só muda no painel aberto no Mac.'));
-    raiz.replaceChildren(...partes, feedback);
+    raiz.replaceChildren(...partes);
+  }
+
+  /** Depois de salvar ou tirar, o botão focado sumiu no redesenho: o foco vai ao primeiro do bloco. */
+  function aplicar(lidos, aviso) {
+    dados = lidos;
+    trocando = false;
+    pintar();
+    feedback.textContent = aviso;
+    raiz.querySelector('button')?.focus();
+  }
+
+  function confirmarTirar() {
+    if (!confirmaNo) {
+      confirmaNo = el('dialog', 'carga-confirm');
+      confirmaNo.id = 'woodpecker-confirm';
+      document.body.append(confirmaNo);
+      // Tirado, o botão que abriu sumiu: ao fechar, o foco volta ao bloco.
+      confirmaNo.addEventListener('close', () => { if (!raiz.contains(document.activeElement)) raiz.querySelector('button')?.focus(); });
+    }
+    confirmar(confirmaNo, {
+      titulo: 'Tirar o token do Woodpecker?',
+      texto: 'A Mesa volta a mostrar só o status e o link de cada Pipeline. O token não volta: para pôr de novo, gere outro no Woodpecker.',
+      manter: 'Manter', botao: 'Tirar o token',
+      agir: async () => {
+        const minha = ++seq;
+        const lidos = await api.post('/api/ajustes/woodpecker', { tirar: true });
+        if (minha === seq) aplicar(lidos, 'Token tirado.');
+      },
+    });
   }
 
   async function gravar(corpo, b) {
@@ -78,14 +105,11 @@ export function createAjustesWoodpecker({ api }) {
     try {
       const lidos = await api.post('/api/ajustes/woodpecker', corpo);
       if (minha !== seq) return;
-      dados = lidos;
-      trocando = false;
-      pintar();
-      feedback.textContent = corpo.tirar ? 'Token tirado.' : 'Salvo.';
+      aplicar(lidos, 'Salvo.');
     } catch (error) {
       if (minha !== seq) return;
       b.disabled = false;
-      feedback.textContent = `Não salvou: ${error.message}`;
+      feedback.textContent = `Não salvou: ${error.message}. Confira o endereço e o token e salve de novo.`;
     }
   }
 
@@ -101,8 +125,8 @@ export function createAjustesWoodpecker({ api }) {
         pintar();
       } catch (error) {
         if (minha !== seq) return;
-        raiz.replaceChildren(feedback);
-        feedback.textContent = `Não consegui ler o Woodpecker (${error.message}).`;
+        raiz.replaceChildren();
+        feedback.textContent = `Não deu para ler o Woodpecker: ${error.message}. Feche e abra os Ajustes para tentar de novo.`;
       }
     },
   };

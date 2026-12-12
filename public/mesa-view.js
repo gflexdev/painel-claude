@@ -78,13 +78,15 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   // Quem abriu a gaveta ou a ficha: ao fechar, o foco volta para ele (ou para a mesma caixa, se a Mesa se redesenhou).
   let abriuGaveta = null;
   let abriuFicha = null;
-  const quemAbre = () => ({ no: document.activeElement, caixa: alvo.caixa && `${alvo.raia}/${alvo.caixa}` });
+  const quemAbre = () => ({ no: document.activeElement, href: document.activeElement?.getAttribute?.('href'), caixa: alvo.caixa && `${alvo.raia}/${alvo.caixa}` });
   function devolverFoco(q) {
     // Só devolve se o foco se perdeu (caiu no body, ou ficou no ✕ da gaveta que acabou de esconder); se a pessoa já foi
     // para outro lugar, fica lá.
     if (!q || (document.activeElement !== document.body && !gavetaNo.contains(document.activeElement))) return;
     const daCaixa = q.caixa && [...corpo.querySelectorAll('[data-caixa]')].find((no) => no.dataset.caixa === q.caixa);
-    const destino = q.no?.isConnected && q.no !== document.body ? q.no : daCaixa?.matches('a') ? daCaixa : daCaixa?.querySelector('a, button');
+    // Redesenhada a Mesa, o mesmo link (Andamento, ⚠ N, selo) volta pelo endereço.
+    const mesmoLink = q.href && corpo.querySelector(`a[href="${CSS.escape(q.href)}"]`);
+    const destino = q.no?.isConnected && q.no !== document.body ? q.no : mesmoLink || (daCaixa?.matches('a') ? daCaixa : daCaixa?.querySelector('a, button'));
     destino?.focus();
   }
 
@@ -131,7 +133,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   veu.hidden = true;
   const gavetaNo = el('aside', 'mesa-gaveta');
   gavetaNo.hidden = true;
-  raiz.replaceChildren(cabeca, alerta, corpo, veu, gavetaNo);
+  // O estado da Ação aberta dito ao leitor de tela quando muda sozinho (a gaveta se redesenha inteira).
+  const anuncio = el('p', 'mesa-so-leitor');
+  anuncio.setAttribute('role', 'status');
+  raiz.replaceChildren(cabeca, alerta, corpo, veu, gavetaNo, anuncio);
 
   const raias = () => dados?.raias ?? [];
   const maquinas = () => dados?.maquinas ?? [];
@@ -212,7 +217,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     }
     return {
       titulo: `Revisar ${b.prs.length} Changes?`, botao: `Revisar ${b.prs.length}`,
-      texto: `Abre uma Demanda de review por Change${onde}, uma por vez; as que não couberem esperam vaga. Cada review fica num rascunho até você publicar.`,
+      texto: `Abre uma Ação de review por Change${onde}, uma por vez; as que não couberem ficam aguardando. Cada review fica num rascunho até você publicar.`,
     };
   }
 
@@ -1239,6 +1244,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     const daqui = () => acao?.id === id;
     acao.enviando = true;
     acao.erroSaida = '';
+    anuncio.textContent = 'enviando…';
     pintarGaveta();
     try {
       if (saida === 'resolver') {
@@ -1323,6 +1329,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     fechar.append(icone(FECHAR, 16));
     const v = acao?.dados ? acaoAberta(acao.dados, maquinas(), agora()) : null;
     gavetaNo.setAttribute('aria-label', v ? `Ação ${v.titulo}` : 'Ação');
+    if (v && acao.estadoDito !== acao.dados.estado) {
+      if (acao.estadoDito) anuncio.textContent = `${v.titulo}: ${v.selo.rotulo ?? v.selo.t}`;
+      acao.estadoDito = acao.dados.estado;
+    }
     const cabecaNo = el('div', 'mesa-gaveta-cabeca mesa-acao-cabeca');
     const texto = el('div', 'mesa-acao-texto');
     const linha = el('div', 'mesa-acao-titulo');
