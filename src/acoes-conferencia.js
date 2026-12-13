@@ -23,10 +23,17 @@ const passoVivo = (passos, pr) => passos.some((p) => p.passo === 'review' && p.p
 const PUBLICACAO = new Set(['release', 'train']);
 /** O evento do ciclo que confirma a Validação (#124), no PR de PROD. */
 const EVENTO_DA_VALIDACAO = Object.freeze({ validar: 'validated', reprovar: 'rejected' });
-/** As Changes da release ou da Train com o `deploy_<ambiente>` no PR dela depois do pedido. */
-const subiram = (acao, eventos) => {
+/**
+ * As Changes da release ou da Train que subiram: o `deploy_<ambiente>` no PR dela depois do pedido, ou a Fila lida
+ * depois do pedido sem ela na caixa do ambiente. O jp só grava o deploy_* com migração manual; sem ela, o merge já
+ * leva a Change adiante na Fila (flow-state.mjs do jp).
+ */
+const subiram = (acao, eventos, fila = null) => {
   const tipo = acao.caixa === 'production' ? 'deploy_production' : 'deploy_staging';
-  return acao.changes.filter((c) => eventos.some((e) => e.pr === c.pr && e.tipo === tipo && depois(acao, e))).map((c) => c.change);
+  const caixa = fila && fila.em > acao.pedidaEm ? fila.grupos?.[acao.caixa === 'production' ? 'publicarProd' : 'publicarHml'] : null;
+  const naCaixa = (c) => caixa.some((l) => (l.prod ?? l.hml ?? l.review) === c.change);
+  return acao.changes.filter((c) => eventos.some((e) => e.pr === c.pr && e.tipo === tipo && depois(acao, e)) || (Array.isArray(caixa) && !naCaixa(c)))
+    .map((c) => c.change);
 };
 /**
  * Os PRs cujos eventos a Ação precisa nesta leitura: o review só depois de o passo sumir; a release e a Train, o de
@@ -66,7 +73,7 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
   if (PUBLICACAO.has(acao.tipo)) {
     const ambiente = acao.caixa === 'production' ? 'production' : 'staging';
     if (passos.some((p) => p.passo === 'train' && p.ambiente === ambiente)) return null;
-    const confirmadas = subiram(acao, eventos);
+    const confirmadas = subiram(acao, eventos, fila);
     // Parada não é fim: a Train pede o seu OK antes do primeiro merge, às vezes antes de o passo aparecer.
     if (estado === 'executando') return confirmadas.length || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
     return estado === 'confirmando' ? { tipo: 'leitura', confirmadas, contradiz: null } : null;
@@ -104,7 +111,7 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
     if (caidos.length) return { tipo: 'leitura', confirmadas: [], contradiz: `a execução #${execucao.numero} do Pipeline falhou: ${caidos.join(', ')}` };
     // O workflow pulado (o `when:` do Woodpecker) chega como nao_rodou e não segura a execução.
     const verde = ws.some((w) => w.situacao === 'ok') && !ws.some((w) => w.situacao === 'rodando');
-    return verde && subiram(acao, eventos).length ? confirma : null;
+    return verde && subiram(acao, eventos, fila).length ? confirma : null;
   }
   if (EVENTO_DA_VALIDACAO[acao.tipo]) return eventos.some((e) => e.tipo === EVENTO_DA_VALIDACAO[acao.tipo] && depois(acao, e)) ? confirma : null;
   if (acao.tipo === 'descartar_rascunho') return rascunhos.some((r) => r.pr === pr) ? null : confirma;
@@ -183,7 +190,7 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
       // Uma leitura pode levar a Ação dois passos adiante: executando → confirmando → validada.
       const sessoes = banco.sessoesDaAcao(a.id);
       const leitura = {
-        passos, rascunhos, eventos, login, pipeline, fila: a.tipo.startsWith('conferir') ? medicao.estado(raia.id).leitura : null,
+        passos, rascunhos, eventos, login, pipeline, fila: a.tipo.startsWith('conferir') || PUBLICACAO.has(a.tipo) || a.tipo === 'reexecutar_pipeline' ? medicao.estado(raia.id).leitura : null,
         sessaoEncerrada: sessoes.length > 0 && sessoes.every((s) => s.encerradaEm),
         sessaoParada: sessoes.some((s) => !s.encerradaEm && PARADA.has(situacao(s.id))),
       };

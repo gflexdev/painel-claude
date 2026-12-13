@@ -75,8 +75,8 @@ As leituras são todas sem git, exceto a Fila.
 | review | sessão Revisão (`/jp:pr-review N --session`) | em revisão | a Sessão de passo `review` do PR apareceu e sumiu, com rascunho na lista (`rascunho.sh list`) ou evento de review | 10 min após a sessão |
 | publicar_review | o que a Mesa faz hoje (`textoDaDecisao` na sessão do review, ou `--publish`) | aprovada / mudança pedida | evento de review do PR depois do pedido (`events <pr>`) | 10 min |
 | descartar_rascunho | script | sem rascunho | o PR sumiu do `rascunho.sh list` | 2 min |
-| release, train | sessão Publicação (`/jp:flow train …`) | subindo para Staging/Production | evento `deploy_staging` / `deploy_production` de cada Change depois do pedido | 30 min após a sessão |
-| reexecutar_pipeline | API do Woodpecker (3.7) | Pipeline rodando de novo | execução nova verde e evento `deploy_*` | 30 min |
+| release, train | sessão Publicação (`/jp:flow train …`) | subindo para Staging/Production | evento `deploy_staging` / `deploy_production` de cada Change depois do pedido, ou a Fila lida depois do pedido sem a Change na caixa do ambiente (o jp só grava o `deploy_*` com migração manual) | 30 min após a sessão |
+| reexecutar_pipeline | API do Woodpecker (3.7) | Pipeline rodando de novo | execução nova verde e evento `deploy_*` (ou a Change fora da caixa na Fila) | 30 min |
 | conferir, conferir_todas | sessão Publicação (prompt do `flow-actions.mjs`) | conferindo a linha | a Fila seguinte não tem mais a Espera, ou a confirma | 10 min |
 | validar | script `flow-validated.sh <prod> --note` | validada | evento `validated` depois do pedido | 2 min |
 | reprovar | script `event.sh <prod> rejected --note` (o `flow reject` do jp, conferido no #124) | reprovada | evento `rejected` depois do pedido | 2 min |
