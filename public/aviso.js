@@ -86,7 +86,7 @@ function textoDoAlarme(aviso) {
     title: aviso.fechou === true ? `${regra}: resolvido` : regra,
     body: String(aviso.alvo ?? '').slice(0, 80),
     tag: id ? `alarme-${id}` : 'alarme',
-    url: '/#/mesa',
+    url: '/#/auditoria',
   };
 }
 
