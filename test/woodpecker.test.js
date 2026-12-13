@@ -10,7 +10,7 @@ const TOKEN = 'wp-segredo-123';
 const URL_DA_EXECUCAO = `${HOST}/repos/5/pipeline/17/1`;
 
 const PIPELINE = {
-  number: 17, status: 'failure',
+  number: 17, status: 'failure', branch: 'staging', commit: 'aaa', event: 'push',
   workflows: [{
     id: 10, name: 'staging-web', state: 'failure',
     children: [
@@ -30,7 +30,7 @@ function fetchFalso(respostas = {}) {
   const fetch = async (url, opcoes = {}) => {
     pedidos.push({ url: String(url), method: opcoes.method ?? 'GET', headers: opcoes.headers ?? {} });
     const caminho = new URL(url).pathname;
-    const r = respostas[`${opcoes.method ?? 'GET'} ${caminho}`] ?? respostas[caminho] ?? (caminho === '/api/repos/5/pipelines/17' ? PIPELINE : caminho === '/api/repos/5/logs/17/103' ? LOG : { http: 404 });
+    const r = respostas[`${opcoes.method ?? 'GET'} ${caminho}`] ?? respostas[caminho] ?? (caminho === '/api/repos/5/pipelines/17' ? PIPELINE : caminho === '/api/repos/5/pipelines' ? [PIPELINE] : caminho === '/api/repos/5/logs/17/103' ? LOG : { http: 404 });
     if (r === 'pendura') {
       return new Promise((_, reject) => opcoes.signal.addEventListener('abort', () => reject(Object.assign(new Error('abortado'), { name: 'AbortError' }))));
     }
@@ -120,7 +120,11 @@ test('o log que falha não derruba os passos', async () => {
 test('reexecutar: POST no Pipeline da execução, só ao host dos Ajustes; devolve o número e o endereço da execução nova', async () => {
   const { wp, pedidos } = cliente({ respostas: { 'POST /api/repos/5/pipelines/17': { number: 18, status: 'pending' } } });
   assert.deepEqual(await wp.reexecutar(URL_DA_EXECUCAO), { numero: 18, url: `${HOST}/repos/5/pipeline/18` });
-  assert.deepEqual(pedidos.map((p) => [p.method, p.url, p.headers.Authorization]), [['POST', `${HOST}/api/repos/5/pipelines/17`, `Bearer ${TOKEN}`]]);
+  assert.deepEqual(pedidos.map((p) => [p.method, p.url, p.headers.Authorization]), [
+    ['GET', `${HOST}/api/repos/5/pipelines/17`, `Bearer ${TOKEN}`],
+    ['GET', `${HOST}/api/repos/5/pipelines?branch=staging&perPage=50`, `Bearer ${TOKEN}`],
+    ['POST', `${HOST}/api/repos/5/pipelines/17`, `Bearer ${TOKEN}`],
+  ]);
 });
 
 test('reexecutar recusa sem token, de outra origem, com o 401 e sem o número novo', async () => {
@@ -131,6 +135,25 @@ test('reexecutar recusa sem token, de outra origem, com o 401 e sem o número no
   assert.equal(fora.pedidos.length, 0);
   assert.equal(await erroDe(cliente({ respostas: { 'POST /api/repos/5/pipelines/17': { http: 401 } } }).wp.reexecutar(URL_DA_EXECUCAO)), 'o token do Woodpecker venceu; troque nos Ajustes');
   assert.equal(await erroDe(cliente({ respostas: { 'POST /api/repos/5/pipelines/17': { status: 'pending' } } }).wp.reexecutar(URL_DA_EXECUCAO)), 'o Woodpecker não devolveu o número da execução nova');
+});
+
+test('com execução mais nova na branch, não reexecuta: publicaria código antigo', async () => {
+  const nova = { number: 19, branch: 'staging', commit: 'bbb', event: 'push' };
+  const { wp, pedidos } = cliente({ respostas: { '/api/repos/5/pipelines': [nova, PIPELINE] } });
+  const motivo = await wp.antigo(URL_DA_EXECUCAO);
+  assert.match(motivo, /^a branch staging já tem a execução #19, mais nova: reexecutar a #17 publicaria código antigo\./);
+  await assert.rejects(wp.reexecutar(URL_DA_EXECUCAO), { message: motivo });
+  assert.deepEqual(pedidos.filter((p) => p.method === 'POST'), []);
+  assert.equal((await wp.pipeline(URL_DA_EXECUCAO)).antigo, true);
+  // A de PR (mesma branch de destino), a de outra branch e a do mesmo commit não voltam o ambiente.
+  const inofensivas = [{ ...nova, event: 'pull_request' }, { ...nova, branch: 'master' }, { ...nova, commit: 'aaa' }];
+  assert.equal(await cliente({ respostas: { '/api/repos/5/pipelines': inofensivas } }).wp.antigo(URL_DA_EXECUCAO), null);
+});
+
+test('pipeline: o cancelado (killed) não é falha e não puxa log', async () => {
+  const morto = { ...PIPELINE, workflows: [{ name: 'staging-web', state: 'killed', children: [{ id: 101, name: 'build', state: 'killed' }] }] };
+  const p = await cliente({ respostas: { '/api/repos/5/pipelines/17': morto } }).wp.pipeline(URL_DA_EXECUCAO);
+  assert.deepEqual([p.workflows[0].situacao, p.workflows[0].passos[0].situacao, p.log], ['cancelado', 'cancelado', null]);
 });
 
 // --- As rotas dos Ajustes ---

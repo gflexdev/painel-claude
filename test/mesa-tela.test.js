@@ -546,6 +546,19 @@ test('Por vez na Staging com o plano: a ordem da Train, o Pipeline que falhou é
   assert.equal(g.esteira, null, 'sem Train viva, sem Esteira');
 });
 
+test('o Pipeline cancelado não é falha; só é a sua vez se, relido, nada publicou depois', () => {
+  const CORTADO = { execucoes: [{ workflow: 'staging-frontend', status: 'completed', conclusao: 'cancelled', url: 'https://ci/p/17' }], avisos: [] };
+  const ver = (relido) => esteiraDaTrain({ emCurso: [noPlano(1071, { pipeline: CORTADO, relido })], ordem: [noPlano(1072)], espera: [], motivo: null }, 'staging');
+  const conferindo = ver(false);
+  assert.deepEqual([conferindo.passos[0].estado, conferindo.passos[0].botoes, conferindo.passos[0].workflows[0].estado], ['agora', [], 'cancelado']);
+  assert.equal(conferindo.passos[0].texto, 'merge feito · o Pipeline de Staging foi cancelado; conferindo se outro publicou');
+  assert.equal(conferindo.porque, null);
+  const orfao = ver(true);
+  assert.deepEqual([orfao.passos[0].estado, orfao.passos[0].botoes[0].href], ['falhou', 'https://ci/p/17']);
+  assert.equal(orfao.passos[0].texto, 'merge feito · o Pipeline de Staging foi cancelado, e nada publicou depois');
+  assert.match(orfao.porque, /^Nada da ordem sobe enquanto o #1071 não for publicado.*rode o Pipeline na branch de Staging\.$/);
+});
+
 test('a Esteira com a Train viva: as que subiram, a em curso com cada workflow, a fila e as de fora; e quando ela começou', () => {
   const comTrain = raia({ passos: [{ id: 't', passo: 'train', ambiente: 'staging', login: 'eu', maquina: 'vps-dev', desde: '2026-12-10T12:00:00Z' }] });
   assert.equal(inicioDaTrain(comTrain, 'staging'), Date.parse('2026-12-10T12:00:00Z'));
@@ -743,6 +756,10 @@ test('pipelineDaVista: sem token, status e link de cada workflow; com token, os 
     { nome: 'push-image', estado: 'falhou', tempo: '12 s' }, { nome: 'deploy', estado: 'nao_rodou', tempo: '' },
   ]);
   assert.deepEqual(com[0].log, { passo: 'push-image', texto: 'denied\nexit 1' });
+  // Com execução mais nova na branch, sem o Reexecutar e com o porquê.
+  const velha = pipelineDaVista({ change: 1070, prs: [{ pr: 1070, caixa: 'staging', execucoes, detalhe: { ...detalhe, antigo: true } }] });
+  assert.equal(velha[0].botao, null);
+  assert.match(velha[0].aviso, /reexecutar esta publicaria código antigo/);
   // Dois workflows: o nome do passo leva o do workflow.
   const dois = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { workflows: [detalhe.workflows[0], { nome: 'prod', situacao: 'ok', passos: [{ nome: 'clone', situacao: 'ok', duracao: 1 }] }], log: null } }] });
   assert.equal(dois[0].passos.at(-1).nome, 'prod · clone');

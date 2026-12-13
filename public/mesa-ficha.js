@@ -154,6 +154,7 @@ const AVISOS = Object.freeze({
   validated_without_qa: { t: 'Validada sem QA', d: () => 'A Validação foi gravada sem um QA do ambiente depois do merge da rodada.' },
   stalled_pair: { t: 'Parada além do prazo', d: (w) => `Parada há ${contar(w.dias_uteis, 'dia útil', 'dias úteis')}; o prazo do passo é de ${contar(w.prazo, 'dia útil', 'dias úteis')}.` },
   pipeline_failed: { t: 'Pipeline falhou', d: () => 'O Pipeline do ambiente falhou: a Publicação espera a correção.' },
+  pipeline_canceled: { t: 'Pipeline cancelado', d: () => 'O Pipeline do ambiente foi cancelado: a Publicação espera outra execução publicar.' },
   pipeline_not_read: { t: 'Pipeline sem leitura', d: () => 'O Dev-flow não conseguiu ler o Pipeline do ambiente.' },
   validation_before_pipeline: { t: 'Validação antes do Pipeline', d: () => 'A Validação veio antes do fim do Pipeline de Staging e não conta.' },
   gh_unavailable: { t: 'gh indisponível', d: () => 'O gh falta ou está sem login: o Dev-flow não leu os PRs nem os eventos.' },
@@ -312,7 +313,13 @@ export function fichaDaChange(dados, { raia, pr, agora, mesa = null, maquinas = 
   const ambienteDaEspera = espera ? nomeDoAmbiente(espera.ambiente) : null;
   const quemSegura = espera && (espera.numero ? `${curtoDoRepo(espera.repo)}#${espera.numero}` : `@${espera.login}`);
   const estadoDoQuem = espera?.numero ? estadoDoPrCitado(obs, espera.repo, espera.numero) : null;
-  const fato = fatoEmPortugues(state.desde?.fato);
+  // O jp chama de pipeline_failed também o cancelado: pelas execuções do PR, a Ficha separa os dois.
+  const cancelado = (w) => {
+    const soltas = ((obs.prs ?? []).find((p) => p.number === w.pr)?.pipeline?.execucoes ?? []).filter((e) => !e.coberta);
+    return w.code === 'pipeline_failed' && soltas.some((e) => e.conclusao === 'cancelled') && !soltas.some((e) => ['failure', 'error', 'timed_out'].includes(e.conclusao));
+  };
+  const fatoLido = fatoEmPortugues(state.desde?.fato);
+  const fato = (state.warnings ?? []).some(cancelado) ? fatoLido?.replace(/^Pipeline falhou/, 'Pipeline cancelado') : fatoLido;
   const desdeMs = instante(state.desde?.at);
   const prazo = state.prazo ?? null;
   const sua = atual?.quem?.sua ?? false;
@@ -359,7 +366,7 @@ export function fichaDaChange(dados, { raia, pr, agora, mesa = null, maquinas = 
   // ---------- avisos e selos ----------
   const avisos = [
     ...(state.blockers ?? []).map((b) => textoDoAviso(b, 'bloqueio')),
-    ...(state.warnings ?? []).map((w) => textoDoAviso(w, 'aviso')),
+    ...(state.warnings ?? []).map((w) => textoDoAviso(cancelado(w) ? { ...w, code: 'pipeline_canceled' } : w, 'aviso')),
   ];
   const selos = [
     state.estacionada && { tipo: 'estacionada', t: 'estacionada' },

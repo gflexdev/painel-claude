@@ -21,7 +21,7 @@ function falso(respostas = {}) {
   const chamadas = [];
   const run = async (maquina, script) => {
     const qual = [['installed_plugins.json', 'plugins'], ['.claude-plugin/plugin.json', 'nomes'], ['flow-queue', 'fila'],
-      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['flow/rascunhos', 'relatorios'], ['session.sh', 'registros'], ['whoami', 'login']].find(([trecho]) => script.includes(trecho))[1];
+      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['flow/rascunhos', 'relatorios'], ['session.sh', 'registros'], ['whoami', 'login'], ['devflow.sh" reread ', 'reler']].find(([trecho]) => script.includes(trecho))[1];
     chamadas.push([maquina.id, qual]);
     const resposta = respostas[qual]?.(maquina);
     if (resposta instanceof Error) throw resposta;
@@ -90,6 +90,27 @@ test('uma medição: a Fila no Mac, Sessões de passo e rascunhos em cada máqui
   assert.equal(runner.de('plugins').filter(([m]) => m === 'mac').length, 1, 'o plugin é procurado uma vez');
   assert.ok(mudou() >= 2);
   assert.deepEqual(mesa.resumo(), { versao: mudou(), suaVez: 2 }, 'o carimbo do snapshot (um rascunho pronto em cada raia)');
+});
+
+test('a Change parada no Pipeline é relida no Dev-flow antes da Fila, no máximo a cada 20 min', async (t) => {
+  const parada = { ...linha(1016), state: '5c', acao: 'follow_staging', desde: '2026-12-10T12:00:00Z' };
+  const recente = { ...linha(1020), state: '5c', acao: 'follow_staging', desde: '2026-12-10T12:55:00Z' };
+  const { mesa, relogio, runner } = montar(t, { respostas: { fila: () => fila({ publicarHml: [parada, recente] }), reler: () => 'ok' } });
+  const medir = async () => {
+    mesa.pedir('BETA');
+    await mesa.ocioso();
+  };
+  await medir();
+  assert.equal(runner.de('reler').length, 0, 'sem leitura anterior, nada a reler');
+  await medir();
+  assert.equal(runner.de('reler').length, 1, 'só a parada há mais de 15 min');
+  assert.ok(runner.chamadas.findIndex(([, q]) => q === 'reler') < runner.chamadas.findLastIndex(([, q]) => q === 'fila'), 'antes da Fila');
+  relogio.agora += 10 * 60_000;
+  await medir();
+  assert.equal(runner.de('reler').length, 2, 'a outra passou dos 15 min; a primeira espera os 20');
+  relogio.agora += 20 * 60_000;
+  await medir();
+  assert.equal(runner.de('reler').length, 4);
 });
 
 test('o mesmo repositório pedido de novo durante a medição não roda duas vezes', async (t) => {

@@ -356,6 +356,8 @@ test('fatoDaLeitura do reexecutar (#126): a execução nova verde e o deploy_* d
   assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), semMigracao), confirma, 'sem migração: verde e fora da caixa, pela Fila');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura({ erro: 'o Woodpecker não respondeu' })), null, 'sem leitura: o prazo decide');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline())), null, 'sem workflow ainda');
+  assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('cancelado'))), confirma, 'cancelado por push mais novo, que já subiu');
+  assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('cancelado'), [])), null, 'cancelado sem a subida: espera');
   assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'falhou'))),
     { tipo: 'leitura', confirmadas: [], contradiz: 'a execução #18 do Pipeline falhou: w1' });
   assert.deepEqual(fatoDaLeitura(reexecutar('confirmando', { changes: [{ change: 1172, pr: 1171 }] }), leitura(null)),

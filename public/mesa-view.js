@@ -974,7 +974,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     return no;
   }
 
-  const MARCA_DO_WORKFLOW = { ok: ['✓', 'verde'], falhou: ['✕', 'falhou'], rodando: ['●', 'rodando'] };
+  const MARCA_DO_WORKFLOW = { ok: ['✓', 'verde'], falhou: ['✕', 'falhou'], rodando: ['●', 'rodando'], cancelado: ['↷', 'cancelado'] };
   /** Cada workflow do Pipeline: a marca, o nome e o estado em palavras. */
   function workflowsNo(workflows) {
     const no = el('ul', 'mesa-workflows');

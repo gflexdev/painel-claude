@@ -246,3 +246,15 @@ test('ficha: no passo de review, a trilha diz se alguém revisa de fato (a Mesa 
   const foraDaMesa = fichaDaChange(dados, { raia: 'BETA', pr: 1170, agora: AGORA, mesa: null });
   assert.deepEqual([review(foraDaMesa).nota, review(foraDaMesa).parado], ['sua Vez', false], 'sem a Mesa não dá para saber quem revisa');
 });
+
+test('o Pipeline cancelado não aparece como falha na Ficha, e a falha de verdade continua', () => {
+  const com = (conclusao) => fichaDaChange({
+    ...DADOS,
+    state: { ...DADOS.state, desde: { at: DADOS.obs.now, fato: 'Pipeline failed in Staging' }, warnings: [{ code: 'pipeline_failed', pr: 1 }] },
+    obs: { ...DADOS.obs, prs: [...DADOS.obs.prs, { number: 1, pipeline: { execucoes: [{ workflow: 'w', status: 'completed', conclusao }] } }] },
+  }, { raia: 'BETA', pr: 1170, agora: AGORA });
+  const cortada = JSON.stringify(com('cancelled'));
+  assert.match(cortada, /Pipeline cancelado/);
+  assert.doesNotMatch(cortada, /Pipeline falhou/);
+  assert.match(JSON.stringify(com('failure')), /Pipeline falhou/);
+});

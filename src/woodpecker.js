@@ -13,7 +13,8 @@ const EXECUCAO = /^\/repos\/(\d{1,9})\/pipeline\/(\d{1,9})(?:\/\d{1,4})?\/?$/;
 const VENCEU = 'o token do Woodpecker venceu; troque nos Ajustes';
 const FORA = 'o Woodpecker não respondeu';
 // O mesmo vocabulário dos workflows na tela (public/mesa.js): ok, falhou, rodando e nao_rodou.
-const SITUACAO = { success: 'ok', failure: 'falhou', error: 'falhou', killed: 'falhou', running: 'rodando', pending: 'rodando', created: 'rodando', started: 'rodando', blocked: 'rodando' };
+// `killed` é o cancelado (por um push mais novo ou à mão): não é falha.
+const SITUACAO = { success: 'ok', failure: 'falhou', error: 'falhou', killed: 'cancelado', canceled: 'cancelado', running: 'rodando', pending: 'rodando', created: 'rodando', started: 'rodando', blocked: 'rodando' };
 
 /** "https://ci.x" (só https, sem caminho, consulta nem usuário) → a origem; o resto → null. */
 export function hostDoWoodpecker(valor) {
@@ -71,8 +72,29 @@ export function createWoodpecker({ config, fetch = globalThis.fetch, prazoMs = P
     }
   }
 
+  /**
+   * Por que não reexecutar esta execução: há push ou execução manual mais nova na branch dela, de outro commit, e o
+   * reexecutar publicaria o código antigo. Sem isso, null.
+   */
+  async function codigoAntigo(c, alvo, bruto) {
+    if (!bruto?.branch || !bruto.commit) throw falha('o Woodpecker não disse a branch desta execução');
+    const lista = await ler(c.host, c.token, `/api/repos/${alvo.repoId}/pipelines?branch=${encodeURIComponent(bruto.branch)}&perPage=50`);
+    if (!Array.isArray(lista)) throw falha('o Woodpecker não listou as execuções da branch');
+    const nova = lista.find((p) => p.number > alvo.numero && p.branch === bruto.branch && ['push', 'manual'].includes(p.event) && p.commit !== bruto.commit);
+    return nova
+      ? `a branch ${bruto.branch} já tem a execução #${nova.number}, mais nova: reexecutar a #${alvo.numero} publicaria código antigo. No Woodpecker, rode o Pipeline na branch ${bruto.branch}`
+      : null;
+  }
+
   return {
     configurado,
+    /** O motivo para não reexecutar a execução do `url` (codigoAntigo), ou null. Lança se o Woodpecker não responder. */
+    async antigo(url) {
+      const c = config();
+      const alvo = configurado() ? alvoDaExecucao(url, c.host) : null;
+      if (!alvo) return null;
+      return codigoAntigo(c, alvo, await ler(c.host, c.token, `/api/repos/${alvo.repoId}/pipelines/${alvo.numero}`));
+    },
     /**
      * Os workflows e passos do Pipeline da execução, e as últimas 40 linhas do primeiro passo que falhou. Sem token,
      * null; com erro, { erro } (o 401, o tempo-limite, a origem que não é a dos Ajustes).
@@ -95,7 +117,9 @@ export function createWoodpecker({ config, fetch = globalThis.fetch, prazoMs = P
           log = await ler(c.host, c.token, `/api/repos/${alvo.repoId}/logs/${alvo.numero}/${caiu.id}`)
             .then((entradas) => ({ passo: caiu.nome, linhas: ultimasLinhas(entradas) }), () => null);
         }
-        return { workflows, log };
+        // Sem resposta da lista, o botão fica: o reexecutar confere de novo antes do POST.
+        const antigo = await codigoAntigo(c, alvo, bruto).then(Boolean, () => false);
+        return { workflows, log, ...(antigo && { antigo }) };
       } catch (error) {
         return { erro: error.erro ?? FORA };
       }
@@ -109,6 +133,8 @@ export function createWoodpecker({ config, fetch = globalThis.fetch, prazoMs = P
       const c = config();
       const alvo = alvoDaExecucao(url, c.host);
       if (!alvo) throw falha('a execução não é do Woodpecker dos Ajustes');
+      const motivo = await codigoAntigo(c, alvo, await ler(c.host, c.token, `/api/repos/${alvo.repoId}/pipelines/${alvo.numero}`));
+      if (motivo) throw falha(motivo);
       const nova = await ler(c.host, c.token, `/api/repos/${alvo.repoId}/pipelines/${alvo.numero}`, 'POST');
       const numero = Number(nova?.number);
       if (!Number.isInteger(numero) || numero <= 0) throw falha('o Woodpecker não devolveu o número da execução nova');

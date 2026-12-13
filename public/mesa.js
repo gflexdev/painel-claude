@@ -80,7 +80,7 @@ export function inicioDaTrain(raia, caixaId) {
   return publicacaoDa(raia, caixaId)?.pedidaEm ?? null;
 }
 
-const ESTADO_DO_WORKFLOW = { success: 'ok', failure: 'falhou', cancelled: 'falhou', timed_out: 'falhou' };
+const ESTADO_DO_WORKFLOW = { success: 'ok', failure: 'falhou', error: 'falhou', cancelled: 'cancelado', timed_out: 'falhou' };
 /** As execuções do Pipeline de uma Change em curso: verde, falhou ou rodando, com o endereço no Woodpecker. */
 function workflowsDe(p) {
   return (p.pipeline?.execucoes ?? []).map((e) => ({
@@ -111,29 +111,40 @@ export function pipelineDaVista(dados, pr = null) {
     const log = p.detalhe?.log;
     // Rodando, não há o que reexecutar.
     const pode = Boolean(p.detalhe && !p.detalhe.erro && p.caixa && dados.change && !ws?.some((w) => w.situacao === 'rodando'));
+    // Há execução mais nova na branch: reexecutar esta voltaria o ambiente.
+    const antigo = pode && p.detalhe.antigo;
     return {
       pr: p.pr, link: p.execucoes.find((e) => e.url)?.url ?? null, erro: p.detalhe?.erro ?? null, passos,
-      botao: pode ? reexecutarDe(dados.change, p.pr, p.caixa) : null,
+      botao: pode && !antigo ? reexecutarDe(dados.change, p.pr, p.caixa) : null,
+      ...(antigo && { aviso: 'Há uma execução mais nova nesta branch: reexecutar esta publicaria código antigo.' }),
       log: log?.linhas?.length ? { passo: log.passo, texto: log.linhas.join('\n') } : null,
     };
   });
 }
 const falhou = (p) => workflowsDe(p).some((w) => w.estado === 'falhou');
 const nomesQueFalharam = (p) => workflowsDe(p).filter((w) => w.estado === 'falhou').map((w) => w.nome).join(', ');
+const cancelado = (p) => workflowsDe(p).some((w) => w.estado === 'cancelado');
+/** Cancelado e ainda assim depois de relido no Dev-flow: aí é sua vez. */
+const naoPublicou = (p) => cancelado(p) && p.relido === true;
+const pedeVoce = (p) => falhou(p) || naoPublicou(p);
 function textoDoCurso(p, ambiente) {
   if (falhou(p)) return `merge feito · o Pipeline de ${ambiente} falhou: ${nomesQueFalharam(p)}`;
+  if (naoPublicou(p)) return `merge feito · o Pipeline de ${ambiente} foi cancelado, e nada publicou depois`;
+  if (cancelado(p)) return `merge feito · o Pipeline de ${ambiente} foi cancelado; conferindo se outro publicou`;
   if (p.migracao) return 'merge feito · falta a migração manual';
   if (!workflowsDe(p).length) return 'merge feito · o Pipeline ainda não foi lido';
   return `merge feito · Pipeline de ${ambiente} rodando`;
 }
 const abrirNoCi = (p) => {
-  const w = workflowsDe(p).find((x) => x.estado === 'falhou' && x.url);
+  const w = pedeVoce(p) ? workflowsDe(p).find((x) => ['falhou', 'cancelado'].includes(x.estado) && x.url) : null;
   return w ? { t: 'Abrir no Woodpecker', href: w.url, classe: 'leve', fora: true } : null;
 };
 /** Por que nada da ordem sobe: a Change em curso cujo Pipeline falhou segura a Train inteira (regra do jp). */
 function porqueDaTrain(plano, ambiente) {
   const presa = plano.emCurso.find(falhou);
   if (presa) return `Nada da ordem sobe enquanto o #${presa.prod} não terminar o Pipeline: o ${nomesQueFalharam(presa)} de ${ambiente} falhou. Rode de novo no Woodpecker ou corrija na branch.`;
+  const cortada = plano.emCurso.find(naoPublicou);
+  if (cortada) return `Nada da ordem sobe enquanto o #${cortada.prod} não for publicado: o Pipeline de ${ambiente} foi cancelado e nada publicou depois. No Woodpecker, rode o Pipeline na branch de ${ambiente}.`;
   return plano.motivo;
 }
 
@@ -146,7 +157,7 @@ export function esteiraDaTrain(plano, caixaId, github = null) {
   const passo = (p, estado, texto, extra = {}) => ({ pr: p.prod, titulo: p.titulo, autor: p.autor, estado, texto, ...extra });
   const passos = [
     ...(plano.subiram ?? []).map((p) => passo(p, 'feito', 'subiu · saiu da Train')),
-    ...plano.emCurso.map((p) => passo(p, falhou(p) ? 'falhou' : 'agora', textoDoCurso(p, ambiente), {
+    ...plano.emCurso.map((p) => passo(p, pedeVoce(p) ? 'falhou' : 'agora', textoDoCurso(p, ambiente), {
       workflows: workflowsDe(p), botoes: [abrirNoCi(p)].filter(Boolean),
     })),
     ...plano.ordem.map((p) => passo(p, 'fila', p.encosta ? 'na fila · por último: mexe nos arquivos de outra' : 'na fila')),
@@ -631,7 +642,7 @@ function comPipeline(linha, l, plano, caixaId) {
   if (!p || linha.statusTipo) return linha;
   const ambiente = AMBIENTE[caixaId];
   return {
-    ...linha, status: textoDoCurso(p, ambiente), statusTipo: falhou(p) ? 'wait' : 'pipeline', workflows: workflowsDe(p),
+    ...linha, status: textoDoCurso(p, ambiente), statusTipo: pedeVoce(p) ? 'wait' : 'pipeline', workflows: workflowsDe(p),
     // Rodando, não há o que reexecutar.
     botoes: [abrirNoCi(p), ...linha.botoes.filter((b) => falhou(p) || b.acao !== 'reexecutar_pipeline')].filter(Boolean),
   };

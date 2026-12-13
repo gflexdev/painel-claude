@@ -112,8 +112,9 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
     const ws = pipeline?.workflows ?? [];
     const caidos = ws.filter((w) => w.situacao === 'falhou').map((w) => w.nome);
     if (caidos.length) return { tipo: 'leitura', confirmadas: [], contradiz: `a execução #${execucao.numero} do Pipeline falhou: ${caidos.join(', ')}` };
-    // O workflow pulado (o `when:` do Woodpecker) chega como nao_rodou e não segura a execução.
-    const verde = ws.some((w) => w.situacao === 'ok') && !ws.some((w) => w.situacao === 'rodando');
+    // O workflow pulado (o `when:` do Woodpecker) chega como nao_rodou e não segura a execução. O cancelado por um push
+    // mais novo também não: quem confirma é a subida no Dev-flow.
+    const verde = ws.some((w) => w.situacao === 'ok' || w.situacao === 'cancelado') && !ws.some((w) => w.situacao === 'rodando');
     return verde && subiram(acao, eventos, fila).length ? confirma : null;
   }
   if (EVENTO_DA_VALIDACAO[acao.tipo]) return eventos.some((e) => e.tipo === EVENTO_DA_VALIDACAO[acao.tipo] && depois(acao, e)) ? confirma : null;
