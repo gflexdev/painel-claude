@@ -239,6 +239,9 @@ O canvas manda. A fileira "Mesa com estado das Ações" é o contrato; as cópia
 - O Aviso de "terminou" da sessão da Mesa sai, porque quem fala é a Ação. O de "esperando você" (pergunta, permissão)
   fica.
 - Uma Ação validada não gera Aviso: ela só sai do Andamento.
+- A linha da Change segue a Ação validada até a leitura da raia alcançar (o `recentes` do `GET /api/mesa`: as
+  validadas depois da leitura mais velha, Fila ou rascunhos). Sem isso, o rascunho já publicado voltava como "sua vez"
+  com o Publicar review de novo, por minutos, até a medição seguinte.
 
 ### 3.11 Documentação
 

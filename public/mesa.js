@@ -43,7 +43,11 @@ export function maquinasDaRaia(raia, maquinas) {
   return maquinas.filter((m) => (raia.clones ? raia.clones.includes(m.id) : true) && !semClone.has(m.id));
 }
 /** A Ação ativa (tabela acao, o Andamento) da Change, ou null: no lugar do ▶ vem o selo dela. */
-const novaDe = (raia, l) => (raia.andamento ?? []).find((a) => a.changes.some((c) => c.change === numero(l))) ?? null;
+/**
+ * A Ação da linha: a ativa, ou a validada que a leitura ainda não alcançou (raia.recentes). Sem esta, a linha voltaria
+ * a mostrar o rascunho já publicado e o ▶ de novo, até a próxima medição.
+ */
+const novaDe = (raia, l) => [...(raia.andamento ?? []), ...(raia.recentes ?? [])].find((a) => a.changes.some((c) => c.change === numero(l))) ?? null;
 /** O passo do Dev-flow é de uma ação da Mesa (mesma chave e mesma máquina)? Ele não aparece de novo como "fora". */
 // A aguardando e a Divergência não têm sessão viva: o passo vivo na máquina delas é de fora (é ele que segura a aguardando).
 const daMesa = (raia, p) => (raia.andamento ?? []).some((a) => !['aguardando', 'divergencia'].includes(a.estado) && a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr
@@ -263,7 +267,11 @@ export function mesaDoEndereco(hash) {
 
 /** Rascunhos de review prontos que têm linha em Revisar: é a sua vez de dar o OK. */
 function prontos(raia) {
-  return linhasDe(raia, CAIXAS[0]).filter((l) => rascunhoDe(raia, l));
+  // A linha com outra Ação (a publicação pedida, o descarte) já teve o seu OK: o rascunho é só da leitura velha.
+  return linhasDe(raia, CAIXAS[0]).filter((l) => {
+    const nova = novaDe(raia, l);
+    return rascunhoDe(raia, l) && (!nova || prontoParaDecidir(raia, l, nova));
+  });
 }
 
 /** Rascunhos sem linha em Revisar: sobraram de PRs que já andaram. */

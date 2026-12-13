@@ -805,6 +805,24 @@ test('historicoDaRaia (#127): as Ações encerradas da raia, a mais recente prim
   assert.deepEqual(app.acoes.historicoDaRaia({ ...RAIA, projeto: 'OUTRO' }, { ate: 20_000 }).acoes, []);
 });
 
+test('recentesDaRaia: só as validadas depois da leitura mais velha da raia (as resolvidas e as de antes ficam de fora)', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  const { acoes: [b] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1018] });
+  const { acoes: [c] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1020] });
+  app.relogio.agora = 5_000;
+  app.acoes.aplicar(a.id, { tipo: 'sessaoFim' });
+  app.acoes.aplicar(a.id, { tipo: 'leitura', confirmadas: [1016], contradiz: null });
+  app.relogio.agora = 9_000;
+  app.acoes.aplicar(b.id, { tipo: 'sessaoFim' });
+  app.acoes.aplicar(b.id, { tipo: 'leitura', confirmadas: [1018], contradiz: null });
+  app.acoes.aplicar(c.id, { tipo: 'semRascunho' });
+  app.acoes.resolver(c.id, 'publiquei à mão');
+  assert.deepEqual(app.acoes.recentesDaRaia(RAIA, 6_000).map((x) => [x.id, x.estado, x.encerradaEm]), [[b.id, 'validada', 9_000]]);
+  assert.deepEqual(app.acoes.recentesDaRaia(RAIA, 0).map((x) => x.id), [b.id, a.id]);
+  assert.deepEqual(app.acoes.recentesDaRaia(RAIA, 9_000), [], 'a leitura já alcançou');
+});
+
 test('historicoDaRaia (#127): duas Ações encerradas no mesmo ms na virada da página aparecem as duas', async () => {
   const app = montar();
   const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
