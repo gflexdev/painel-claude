@@ -12,6 +12,8 @@ const COM_RASCUNHO = new Set(['review', 'publicar_review', 'descartar_rascunho']
 /** A sessão fora do turno: espera você, pede permissão ou deu erro. */
 const PARADA = new Set(['idle', 'waiting', 'error']);
 export const RITMO = Object.freeze({ executando: MIN, confirmando: 30_000 });
+/** A Fila mais velha que isto é pedida de novo enquanto uma publicação espera por ela. */
+const FILA_VELHA_MS = 2 * MIN;
 
 /** O review publicado (aprovado ou pedindo mudança) aparece no Dev-flow como estes eventos, no PR de review. */
 export const EVENTOS_DE_REVIEW = Object.freeze(['review', 'approved']);
@@ -120,7 +122,7 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
 }
 
 /**
- * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar,
+ * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar, pedir,
  *   loginAgora, estado }), raias(), woodpecker ({ pipeline(url) }, src/woodpecker.js), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
  *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro)
  */
@@ -200,6 +202,11 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
         atual = banco.lerAcao(atual.id);
       }
     }
+    // A publicação confirma pela Fila (o jp sem migração não grava deploy_*), e a Fila só se relê a cada 20 min, mais que o
+    // prazo de 30: confirmando, ela é pedida de novo quando passa de 2 min (o pedido não repete a que já está medindo).
+    const filaDaRaia = medicao.estado(raia.id);
+    const esperaFila = acoes.some((a) => (PUBLICACAO.has(a.tipo) || a.tipo === 'reexecutar_pipeline') && banco.lerAcao(a.id)?.estado === 'confirmando');
+    if (esperaFila && !filaDaRaia.medindo && !filaDaRaia.naFila && agora() - (filaDaRaia.leitura?.em ?? 0) > FILA_VELHA_MS) medicao.pedir(raia.id, 'tudo');
     // O events fora também é o Dev-flow fora: o relógio para e nada vence nesta leitura. O relógio só se ajusta aqui,
     // no fim, para não andar uns segundos a cada leitura em que os passos respondem e o events não.
     ajustarRelogios(acoes, eventosFora);

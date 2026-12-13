@@ -68,7 +68,7 @@ test('fatoDaLeitura dos descartes: o rascunho fora da lista da máquina; o passo
 
 function montar(acoes) {
   const relogio = { agora: 100_000 };
-  const lidas = { passos: 0, rascunhos: [], eventos: [] };
+  const lidas = { passos: 0, rascunhos: [], eventos: [], pedidas: [] };
   const estado = { passos: [passo], rascunhos: [], eventos: [] };
   const ajustes = [];
   const banco = { ajustarPrazo: (id, campos) => { ajustes.push([id, campos]); Object.assign(acoes.find((a) => a.id === id), campos); }, acoesEmCurso: () => acoes.filter((a) => ['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia'].includes(a.estado)), lerAcao: (id) => acoes.find((a) => a.id === id), sessoesDaAcao: () => [] };
@@ -86,7 +86,8 @@ function montar(acoes) {
       lidas.rascunhos.push([raia, maquina, chamada]);
       return JSON.stringify(estado.rascunhos);
     },
-    estado: () => ({ leitura: estado.fila ?? null }),
+    estado: () => ({ leitura: estado.fila ?? null, medindo: estado.medindo ?? null, naFila: false }),
+    pedir: (raia, tipo) => lidas.pedidas.push([raia, tipo]),
   };
   const fatos = [];
   // O aplicar falso move o estado como a máquina faria, para o laço seguir.
@@ -373,4 +374,23 @@ test('a conferência do reexecutar lê a execução nova no Woodpecker; sem exec
   assert.deepEqual(lidos, [NOVA.url]);
   assert.deepEqual(app.lidas.eventos, [['mac', 1171]]);
   assert.deepEqual(app.fatos, [['p1', 'leitura']]);
+});
+
+const AGORA_LONGE = 10_000_000;
+test('a publicação confirmando pede a Fila de novo quando ela passa de 2 min; fresca, medindo ou sem publicação, não', async () => {
+  const caso = async ({ fila, medindo = null, acao = train('confirmando', { prazoAte: 10 ** 9 }) }) => {
+    const app = montar([acao]);
+    // O passo da Train vivo segura a Ação em confirmando nesta leitura: o que se mede aqui é o pedido da Fila.
+    app.estado.passos = [{ passo: 'train', ambiente: 'staging' }];
+    app.estado.fila = fila;
+    app.estado.medindo = medindo;
+    app.relogio.agora = AGORA_LONGE;
+    await app.conferencia.tique();
+    return app.lidas.pedidas;
+  };
+  assert.deepEqual(await caso({ fila: { em: AGORA_LONGE - 3 * 60_000 } }), [['BETA', 'tudo']]);
+  assert.deepEqual(await caso({ fila: null }), [['BETA', 'tudo']], 'sem leitura nenhuma');
+  assert.deepEqual(await caso({ fila: { em: AGORA_LONGE - 60_000 } }), [], 'fresca');
+  assert.deepEqual(await caso({ fila: { em: 0 }, medindo: { desde: 1 } }), [], 'já medindo');
+  assert.deepEqual(await caso({ fila: { em: 0 }, acao: train('executando') }), [], 'executando: a sessão ainda roda');
 });
