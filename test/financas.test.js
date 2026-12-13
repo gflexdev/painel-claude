@@ -152,6 +152,9 @@ test('serviço fora do ar: o motivo sem segredo, a última Projeção boa fica e
   falhar = Object.assign(new Error('x'), { status: 401 });
   assert.match((await financas.ler()).erro, /recusou as credenciais/);
   relogio.agora += VALIDADE_DE_FINANCAS_MS;
+  falhar = Object.assign(new Error('x'), { status: 302 });
+  assert.match((await financas.ler()).erro, /recusou as credenciais/, 'o Access recusa mandando para o login');
+  relogio.agora += VALIDADE_DE_FINANCAS_MS;
   falhar = Object.assign(new Error('x'), { name: 'TimeoutError' });
   assert.match((await financas.ler()).erro, /demorou demais/);
   relogio.agora += VALIDADE_DE_FINANCAS_MS;
@@ -165,7 +168,7 @@ test('Avisos por push: cada Aviso ativo sai uma vez, só com o texto; o reiníci
   const pasta = mkdtempSync(join(tmpdir(), 'financas-'));
   const file = join(pasta, 'financas-avisos.json');
   const enviados = [];
-  const push = { notify: (a) => enviados.push(a) };
+  const push = { send: async (a) => { enviados.push(a); return { sent: 1 }; } };
   let projecao = PROJECAO;
   const financas = { ler: async () => ({ configurado: true, projecao, erro: null }) };
   const novo = () => createAvisosDeFinancas({ financas, push, file });
@@ -199,11 +202,25 @@ test('Avisos por push: cada Aviso ativo sai uma vez, só com o texto; o reiníci
   assert.equal(enviados[3].avisoId, 'falta_de_saldo:sicredi:e1');
 });
 
+test('Avisos por push: entrega que falhou (ou sem aparelho) tenta de novo no próximo tique', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'financas-')), 'financas-avisos.json');
+  let sent = 0;
+  const tentativas = [];
+  const push = { send: async (a) => { tentativas.push(a.avisoId); return { sent }; } };
+  const avisos = createAvisosDeFinancas({ financas: { ler: async () => ({ configurado: true, projecao: PROJECAO, erro: null }) }, push, file });
+  await avisos.tique();
+  assert.equal(existsSync(file), false, 'nada entregue, nada guardado');
+  sent = 1;
+  await avisos.tique();
+  await avisos.tique();
+  assert.deepEqual(tentativas, ['falta_de_saldo:sicredi:e1', 'parcela:sitio-5', 'falta_de_saldo:sicredi:e1', 'parcela:sitio-5']);
+});
+
 test('Avisos por push: serviço fora do ar ou sem config não manda nem apaga nada', async () => {
   const pasta = mkdtempSync(join(tmpdir(), 'financas-'));
   const file = join(pasta, 'financas-avisos.json');
   const enviados = [];
-  const push = { notify: (a) => enviados.push(a) };
+  const push = { send: async (a) => { enviados.push(a); return { sent: 1 }; } };
   let lida = { configurado: true, projecao: PROJECAO, erro: null };
   const avisos = createAvisosDeFinancas({ financas: { ler: async () => lida }, push, file });
   await avisos.tique();
@@ -270,12 +287,14 @@ test('os Avisos da tela: título do serviço, frase de apoio, valor, quando cheg
   const [falta, parcela, transferencia] = PROJECAO.avisos.map((a) => linhaDoAviso(a, PROJECAO));
   assert.equal(falta.titulo, 'Sicredi: falta saldo para o empréstimo');
   assert.deepEqual([falta.falta, falta.valor, falta.quando], [true, `R$${NBSP}4.712,00`, 'no celular desde 10/12']);
-  assert.match(falta.detalhe, /^A conta fica em −R\$.4\.712,00 a partir de 20\/12\. Transfira até 19\/12\.$/);
+  assert.match(falta.detalhe, /^A conta fica negativa em 20\/12 e chega a −R\$.4\.712,00\. Transfira até 19\/12\.$/);
+  const hojeMesmo = linhaDoAviso({ ...PROJECAO.avisos[0], date: PROJECAO.today }, PROJECAO);
+  assert.match(hojeMesmo.detalhe, /Transfira hoje\.$/, 'aperto que começa hoje não pede transferência para ontem');
   assert.equal(parcela.falta, false);
   assert.equal(parcela.valor, `R$${NBSP}100.000,00`);
   assert.equal(parcela.detalhe, `R$${NBSP}50.000,00 do Nubank PJ. Os outros R$${NBSP}50.000,00 ainda não têm conta: combine com o agente de onde saem.`);
   assert.deepEqual([transferencia.falta, transferencia.quando], [false, 'no celular em 07/01']);
-  assert.match(transferencia.detalhe, /^Conta fixa da GFLEX, de 10\/01\. Sai do Nubank PJ\. O Aviso some quando a transferência aparecer no extrato/);
+  assert.match(transferencia.detalhe, /^Conta fixa da GFLEX, de 10\/01\. Sai do Nubank PJ\. O Aviso some quando você disser ao agente que já fez a transferência\.$/);
   const antigo = linhaDoAviso(aviso('falta_de_saldo:nubank-pj:p1', { accountRef: 'nubank-pj', date: '2026-12-31', detail: { amount: 43600 } }), PROJECAO);
   assert.match(antigo.detalhe, /O saldo tem 12.dias: informe o de hoje ao agente para conferir\.$/);
   assert.equal(semAviso(PROJECAO).titulo, 'Nenhum Aviso até 12/01');

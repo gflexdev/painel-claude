@@ -124,7 +124,9 @@ export function linhaDoAviso(aviso, p) {
   if (aviso.kind === 'falta_de_saldo') {
     const linha = p.accounts.find((l) => l.account.ref === aviso.accountRef);
     const saldo = linha ? saldoDaConta(linha.account, p.today) : null;
-    const partes = [`A conta fica em ${dinheiro(-(aviso.detail?.amount ?? 0))} a partir de ${dia(aviso.date)}. Transfira até ${dia(diaAntes(aviso.date))}.`];
+    // O valor é o pior saldo do aperto, não o do dia em que ele começa. Aperto que começa hoje: transfira hoje.
+    const prazo = aviso.date <= p.today ? 'Transfira hoje.' : `Transfira até ${dia(diaAntes(aviso.date))}.`;
+    const partes = [`A conta fica negativa em ${dia(aviso.date)} e chega a ${dinheiro(-(aviso.detail?.amount ?? 0))}. ${prazo}`];
     if (saldo?.antigo) partes.push(`O saldo tem ${plural(saldo.dias, 'dia', 'dias')}: informe o de hoje ao agente para conferir.`);
     return { ...base, detalhe: partes.join(' ') };
   }
@@ -132,7 +134,7 @@ export function linhaDoAviso(aviso, p) {
     const evento = todosOsEventos(p).find((e) => e.id === aviso.detail?.eventId);
     const de = aviso.detail?.sourceRef ? nomeDaConta(p, aviso.detail.sourceRef) : '';
     const para = [evento ? `${evento.title}, de ${dia(aviso.date)}.` : `Até ${dia(aviso.date)}.`, de ? `Sai do ${de}.` : ''].filter(Boolean).join(' ');
-    return { ...base, detalhe: `${para} O Aviso some quando a transferência aparecer no extrato ou quando você disser ao agente que já fez.` };
+    return { ...base, detalhe: `${para} O Aviso some quando você disser ao agente que já fez a transferência.` };
   }
   return { ...base, detalhe: frasesDaParcela(p, String(aviso.id).replace(/^parcela:/, '')).join(' ') };
 }

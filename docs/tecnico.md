@@ -421,9 +421,11 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   mostra a seção Compromissos quando a Projeção traz `commitments`. **Avisos:** um tique de 15 min (e um 15 s depois de
   subir) manda por Web Push cada Aviso da Projeção que passou a `active`, uma vez:
   `{ status: 'financas', text, avisoId }`, só o texto do serviço (sem valor) e a etiqueta `financas-<id>`, abrindo
-  `#/financas`. Os ids enviados ficam em `financas-avisos.json` (0600, no `PAINEL_DIR`), para o reinício não repetir; o
-  que a Projeção já não traz sai da lista, e leitura com erro não mexe nela. Na primeira vez com a config ligada, os
-  Avisos já ativos saem de uma vez.
+  `#/financas`. Os ids entregues (algum aparelho recebeu) ficam em `financas-avisos.json` (0600, no `PAINEL_DIR`), para
+  o reinício não repetir; entrega que falhou, ou sem aparelho inscrito, tenta de novo no tique seguinte. O que a
+  Projeção já não traz sai da lista, e leitura com erro não mexe nela. Na primeira vez com a config ligada, os Avisos já
+  ativos saem de uma vez: de propósito, porque são justamente os apertos que estão valendo. Um redirecionamento do
+  Access (service token recusado) aparece como credencial recusada.
 - **Auditoria, o agente** (#140, `src/auditoria-agente.js`): roda como o Checkup (`query` sem sessão, `tools: []`,
   `dontAsk`, sem disco), no tique de 1 min, quando passou o intervalo dos Ajustes desde a anterior (a primeira, desde
   que o painel ligou). Lê pelo MCP `auditoria` o log, os Checkups, os alarmes e o histórico das Ações desde a última

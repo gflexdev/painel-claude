@@ -18,16 +18,16 @@ const ehProjecao = (p) => p && typeof p === 'object' && Array.isArray(p.accounts
 
 /** O motivo da falha em uma linha, sem endereço nem credencial. */
 function motivoDaFalha(error) {
-  if (error?.status === 401 || error?.status === 403) return 'o serviço recusou as credenciais (confira financas no config.json)';
+  if (error?.status === 401 || error?.status === 403 || (error?.status >= 300 && error?.status < 400)) return 'o serviço recusou as credenciais (confira financas no config.json)';
   if (error?.status) return `o serviço respondeu ${error.status}`;
   if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'o serviço demorou demais para responder';
   return error?.message === 'resposta inválida' ? 'o serviço devolveu algo que não é a Projeção' : 'sem resposta do serviço';
 }
 
-/** Transporte de verdade: GET com fetch, sem seguir redirecionamento (o Access redireciona para o login quando recusa). */
+/** Transporte de verdade: GET com fetch, sem seguir redirecionamento (o Access redireciona para o login quando recusa: vira 3xx). */
 export async function lerDoServico({ url, token, accessId, accessSecret }) {
   const response = await fetch(`${url}/api/proximos-30-dias`, {
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(TEMPO_DO_SERVICO_MS),
     headers: { Authorization: `Bearer ${token}`, 'CF-Access-Client-Id': accessId, 'CF-Access-Client-Secret': accessSecret, Accept: 'application/json' },
   });
@@ -93,7 +93,7 @@ function lerEnviados(file) {
  * Os Avisos de finanças: cada um que passa a `active` sai uma vez por Web Push, só com o texto (sem valor: aparece na
  * tela bloqueada). Os ids enviados ficam em `file`, para o reinício não repetir; os que a Projeção já não traz saem
  * da lista (um Aviso que voltar a existir avisa de novo). Leitura com erro não mexe em nada.
- * @param {{ financas: { ler: Function }, push: { notify: Function }, file: string, onError?: Function }} deps
+ * @param {{ financas: { ler: Function }, push: { send: Function }, file: string, onError?: Function }} deps
  */
 export function createAvisosDeFinancas({ financas, push, file, onError = () => {} }) {
   const enviados = lerEnviados(file);
@@ -114,9 +114,12 @@ export function createAvisosDeFinancas({ financas, push, file, onError = () => {
       let mudou = false;
       for (const id of [...enviados]) if (!presentes.has(id)) mudou = enviados.delete(id) || mudou;
       for (const aviso of novos) {
-        enviados.add(aviso.id);
-        mudou = true;
-        push.notify({ status: 'financas', text: aviso.text, avisoId: aviso.id });
+        const { sent } = await push.send({ status: 'financas', text: aviso.text, avisoId: aviso.id });
+        // Sem aparelho que recebeu, tenta de novo no próximo tique (inclusive quando ainda não há aparelho inscrito).
+        if (sent > 0) {
+          enviados.add(aviso.id);
+          mudou = true;
+        }
       }
       if (mudou) gravar();
     },
