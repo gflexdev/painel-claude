@@ -86,6 +86,7 @@ function montar(acoes) {
       lidas.rascunhos.push([raia, maquina, chamada]);
       return JSON.stringify(estado.rascunhos);
     },
+    estado: () => ({ leitura: estado.fila ?? null }),
   };
   const fatos = [];
   // O aplicar falso move o estado como a máquina faria, para o laço seguir.
@@ -268,6 +269,21 @@ test('fatoDaLeitura da Train: confirma por Change, pelo deploy_* de cada uma dep
   assert.deepEqual(fatoDaLeitura(prod, { passos: [], rascunhos: [], eventos: [deploy(1168, 'deploy_production')] }).confirmadas, [1168]);
 });
 
+test('fatoDaLeitura da publicação sem migração: a Fila lida depois do pedido sem a Change na caixa do ambiente confirma', () => {
+  // O jp só grava deploy_* com migração manual; sem ela, o merge leva a Change adiante na Fila (flow-state.mjs).
+  const linha = (prod, hml) => ({ prod, hml, review: hml });
+  const fila = (em, publicarHml = [], publicarProd = []) => ({ em, grupos: { revisar: [], publicarHml, validacao: [], publicarProd } });
+  const dois = train('executando', { changes: [{ change: 1185, pr: 1285 }, { change: 1172, pr: 1272 }] });
+  assert.equal(fatoDaLeitura(dois, { passos: [], rascunhos: [], fila: fila(500) }), null, 'a Fila de antes do pedido');
+  assert.equal(fatoDaLeitura(dois, { passos: [], rascunhos: [], fila: fila(2_000, [linha(1185, 1285), linha(1172, 1272)]) }), null, 'as duas seguem na caixa');
+  assert.deepEqual(fatoDaLeitura(dois, { passos: [], rascunhos: [], fila: fila(2_000, [linha(1185, 1285)]) }), { tipo: 'sessaoFim' });
+  assert.deepEqual(fatoDaLeitura({ ...dois, estado: 'confirmando' }, { passos: [], rascunhos: [], fila: fila(2_000, [linha(1185, 1285)]) }),
+    { tipo: 'leitura', confirmadas: [1172], contradiz: null });
+  const prod = train('confirmando', { caixa: 'production', changes: [{ change: 678, pr: 678 }] });
+  assert.equal(fatoDaLeitura(prod, { passos: [], rascunhos: [], fila: fila(2_000, [], [linha(678, 677)]) }).confirmadas.length, 0);
+  assert.deepEqual(fatoDaLeitura(prod, { passos: [], rascunhos: [], fila: fila(2_000, [linha(678, 677)]) }).confirmadas, [678], 'saiu da caixa de Production');
+});
+
 test('Train com 3 de 4 deploy_staging no prazo: Divergência que nomeia a Change que falta e as confirmadas', () => {
   let a = { ...train('executando'), motivo: null, prazoAte: null, prazoParadoEm: null };
   const leitura = { passos: [], rascunhos: [], eventos: [deploy(1272), deploy(1270), deploy(1268)] };
@@ -334,6 +350,8 @@ test('fatoDaLeitura do reexecutar (#126): a execução nova verde e o deploy_* d
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'rodando'))), null, 'rodando: espera');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok'), [])), null, 'verde sem o deploy: espera');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok'), [deploy(1171, 'deploy_production')])), null, 'o deploy de outro ambiente');
+  const semMigracao = { ...leitura(pipeline('ok'), []), fila: { em: 2_000, grupos: { publicarHml: [], publicarProd: [] } } };
+  assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), semMigracao), confirma, 'sem migração: verde e fora da caixa, pela Fila');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura({ erro: 'o Woodpecker não respondeu' })), null, 'sem leitura: o prazo decide');
   assert.equal(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline())), null, 'sem workflow ainda');
   assert.deepEqual(fatoDaLeitura(reexecutar('confirmando'), leitura(pipeline('ok', 'falhou'))),
