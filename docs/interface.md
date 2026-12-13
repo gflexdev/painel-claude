@@ -77,7 +77,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   atenção, mas não é "espera você". Sem quadro no canvas, a tela usa as peças da página do Projeto (vidro, item, chip).
   Na Mesa o topo sai e o medidor da Carga some com ele; o item do menu é o caminho que fica.
 - **Finanças** (Web-Financas, Cel-Financas e Financas-Estados): visão própria (`#/financas`) sob o título **Pessoal** (antes do Sistema, que fica por último, junto das Máquinas), a
-  seção do que é do dono e não do trabalho. Só mostra (sem formulário nem botão que mude dado). Cores: a **falta de
+  seção do que é do dono e não do trabalho. Mostra, com três ações só: o **Enviar extrato** de cada Conta manual
+  (Financas-Extrato, Cel-Financas-Extrato, #151) e o **Corrigir** e o **Classificar** de uma Transação nos Gastos do
+  mês (Web-Financas-Gastos, Financas-Gastos-Estados, #153). O resto entra conversando com o agente. Cores: a **falta de
   saldo** usa o erro (`--cb-erro`, `-texto`: atenção, não o coral de "espera você"), no cartão do Aviso e no saldo que
   fica negativo (que também leva o sinal −); a **transferência** e a **parcela** são neutras (lembrete, não alarme);
   **entrada e saída** levam só o sinal (+ e −), sem cor; o saldo com mais de 10 dias fica apagado e a nota embaixo diz
@@ -85,6 +87,15 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   os movimentos, com a seta › (como a Carga) no lugar do marcador nativo, e as tabelas medem as colunas pelos números;
   os Avisos guardam o título e a frase inteiros da tela larga (o quadro Cel-Financas encurtava; aqui o texto diz o que
   fazer e até quando, e isso não cabe numa linha); os tamanhos do quadro caem nos tokens de letra mais próximos (24 px do saldo → `--cb-letra-titulo`).
+- **Envio do extrato** (#151): o botão fica na conta (no celular, dentro da conta aberta, abaixo dos movimentos) e é
+  neutro, como os outros de agir. O resultado fica na conta até o próximo envio, num `role="status"`: importado é
+  neutro com ✓ (novas, repetidas, período e se o saldo mudou); a recusa (outra conta, arquivo inválido) e o serviço
+  fora do ar usam o erro com ⚠ e começam por "Nada foi importado:".
+- **Gastos do mês** (#153): seção depois dos Compromissos, com o mês próprio (‹ ›), só no painel largo. A Diferença
+  para a média dos 3 meses leva só o sinal; +25% ou mais fica em negrito, sem cor. Em aberto e tudo classificado são
+  neutros (nada de Aviso). O Extraordinário fica à parte, de borda tracejada, fora do total e da média. Corrigir e
+  Classificar abrem a mesma janela (`<dialog class="picker">`), que diz de onde veio a classificação atual; botões
+  neutros, "Cancelar" e "Salvar correção" (ou "Salvar e criar Regra").
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
