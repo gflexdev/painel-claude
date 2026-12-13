@@ -330,6 +330,8 @@ test('a tela: a última Auditoria e a próxima; os Ajustes em uma frase', () => 
   assert.equal(textoDoAgente({ ultima: { ...ultima, criadas: [], comentadas: [] }, proxima: INICIO, rodando: false }, INICIO).texto, 'Nada se repetiu: nenhuma issue.');
   assert.equal(textoDoAgente({ ultima: { ...ultima, erro: 'não respondeu em 300 s', comentadas: [] }, proxima: INICIO, rodando: false }, INICIO).texto,
     `Não terminou: não respondeu em 300 s. Abriu 1${NBSP}issue.`);
+  assert.equal(textoDoAgente({ ultima: { ...ultima, erro: 'não respondeu em 300 s', criadas: [], comentadas: [] }, proxima: INICIO, rodando: false }, INICIO).texto,
+    'Não terminou: não respondeu em 300 s. Não escreveu nada.');
   assert.deepEqual(['claude-haiku-5-5', 'claude-sonnet-5-5'].map(nomeDoModelo), ['Haiku', 'Sonnet']);
   assert.equal(textoDosAjustesDaAuditoria({ intervaloHoras: 3, modelo: 'claude-haiku-5-5' }), `A cada 3${NBSP}h, no Haiku.`);
 });

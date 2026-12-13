@@ -135,10 +135,18 @@ export function createAuditoriaView({ raiz, api, agora, versao }) {
   function pintar() {
     if (!dados) {
       if (!falha) return raiz.replaceChildren(vazio('Lendo a Auditoria…'));
-      const alerta = el('p', 'projeto-alerta', `Não consegui ler a Auditoria: ${falha.message}. Confira a conexão com o Mac.`);
+      // A falha de rede já diz o que conferir (api.js); o caminho de volta é o "Tentar de novo" logo abaixo.
+      const alerta = el('p', 'projeto-alerta', `Não consegui ler a Auditoria: ${falha.message}.`);
       const tentar = el('button', 'projeto-botao', 'Tentar de novo');
       tentar.type = 'button';
-      tentar.addEventListener('click', () => { tentar.disabled = true; carregar(); });
+      tentar.addEventListener('click', async () => {
+        tentar.disabled = true;
+        await carregar();
+        // A tela foi trocada e o botão com ela: o foco vai ao novo "Tentar de novo" ou ao título da primeira parte.
+        const alvo = falha ? raiz.querySelector('.projeto-botao') : raiz.querySelector('h2');
+        if (alvo?.tagName === 'H2') alvo.tabIndex = -1;
+        alvo?.focus();
+      });
       return raiz.replaceChildren(alerta, tentar);
     }
     const cabeca = el('header', 'projetos-cabeca');

@@ -188,6 +188,8 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 }
 /* No trilho o ponto vai para o canto do ícone. */
 body[data-trilho] .menu-item-ponto { position: absolute; top: var(--cb-esp-2); right: var(--cb-esp-2); margin: 0; }
+/* No item escolhido o fundo é a pílula clara: um anel do céu separa o ponto dela (1.4.11, 3:1). */
+.menu-item[aria-current='page'] .menu-item-ponto { box-shadow: 0 0 0 2px var(--cb-ceu); }
 /* Máquinas: o item abre a Carga; as barras pequenas da pior Máquina ficam à direita, como a contagem da Mesa. */
 .menu-maquinas { margin-right: var(--cb-esp-3-5); }
 .menu-maquinas:not(:has(.menu-item:not([hidden]))) { display: none; }
