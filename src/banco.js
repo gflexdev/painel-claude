@@ -152,6 +152,13 @@ export const MIGRACOES = Object.freeze([
      achados TEXT NOT NULL DEFAULT '[]', ms INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, saida INTEGER NOT NULL DEFAULT 0,
      cache_lido INTEGER NOT NULL DEFAULT 0, cache_gravado INTEGER NOT NULL DEFAULT 0, custo_api_usd REAL NOT NULL DEFAULT 0, erro TEXT);
    CREATE INDEX checkup_em ON checkup (em);`,
+  // 13: as rodadas da Auditoria (spec-auditoria, 5): os números das issues criadas e comentadas (JSON), o resumo do
+  // agente, os tokens e o custo, e o erro quando a rodada não chegou ao fim.
+  `CREATE TABLE auditoria (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, em INTEGER NOT NULL, criadas TEXT NOT NULL DEFAULT '[]', comentadas TEXT NOT NULL DEFAULT '[]',
+     resumo TEXT, ms INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, saida INTEGER NOT NULL DEFAULT 0,
+     cache_lido INTEGER NOT NULL DEFAULT 0, cache_gravado INTEGER NOT NULL DEFAULT 0, custo_api_usd REAL NOT NULL DEFAULT 0, erro TEXT);
+   CREATE INDEX auditoria_em ON auditoria (em);`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -189,6 +196,9 @@ const alarmeDaLinha = (l) => (l ? { ...l, avisado: l.avisado === 1 } : null);
 const CHECKUP = `SELECT id, em, gatilho, situacao, achados, ms, entrada, saida, cache_lido AS cacheLido, cache_gravado AS cacheGravado,
   custo_api_usd AS custo, erro FROM checkup`;
 const checkupDaLinha = (l) => (l ? { ...l, achados: JSON.parse(l.achados) } : null);
+const AUDITORIA = `SELECT id, em, criadas, comentadas, resumo, ms, entrada, saida, cache_lido AS cacheLido, cache_gravado AS cacheGravado,
+  custo_api_usd AS custo, erro FROM auditoria`;
+const auditoriaDaLinha = (l) => (l ? { ...l, criadas: JSON.parse(l.criadas), comentadas: JSON.parse(l.comentadas) } : null);
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
 const bit = (valor) => (valor ? 1 : 0);
 
@@ -486,6 +496,21 @@ export function createBanco({ arquivo }) {
     ultimoCheckup: ({ semErro = false } = {}) => checkupDaLinha(db.prepare(`${CHECKUP}${semErro ? ' WHERE erro IS NULL' : ''} ORDER BY em DESC, id DESC LIMIT 1`).get()),
     /** As rodadas desde `desde`, da mais nova para a mais antiga. */
     checkupsDesde: (desde, limite) => db.prepare(`${CHECKUP} WHERE em >= ? ORDER BY em DESC, id DESC LIMIT ?`).all(desde, limite).map(checkupDaLinha),
+    /** Os alarmes que abriram ou fecharam desde `desde` (e os ainda abertos), do mais novo ao mais antigo. */
+    alarmesDesde: (desde, limite) => db.prepare(`${ALARME} WHERE aberto_em >= ? OR fechado_em >= ? OR fechado_em IS NULL
+      ORDER BY aberto_em DESC, id DESC LIMIT ?`).all(desde, desde, limite).map(alarmeDaLinha),
+    /** As mudanças de estado das Ações desde `desde`, com o título e o tipo da Ação, da mais antiga à mais nova (as últimas `limite`). */
+    eventosDeAcoesDesde: (desde, limite) => db.prepare(`SELECT * FROM (SELECT e.id, e.acao_id AS acaoId, a.titulo, a.tipo, e.em, e.de, e.para,
+      e.por_que AS porQue FROM acao_evento e JOIN acao a ON a.id = e.acao_id WHERE e.em >= ? ORDER BY e.id DESC LIMIT ?) ORDER BY id`)
+      .all(desde, limite).map(({ id: _id, ...e }) => e),
+    /** Grava uma rodada da Auditoria e devolve-a. */
+    gravarAuditoria({ em, criadas = [], comentadas = [], resumo = null, ms = 0, entrada = 0, saida = 0, cacheLido = 0, cacheGravado = 0, custo = 0, erro = null }) {
+      const { lastInsertRowid } = db.prepare(`INSERT INTO auditoria (em, criadas, comentadas, resumo, ms, entrada, saida, cache_lido, cache_gravado, custo_api_usd, erro)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(em, JSON.stringify(criadas), JSON.stringify(comentadas), resumo, ms, entrada, saida, cacheLido, cacheGravado, custo, erro);
+      return auditoriaDaLinha(db.prepare(`${AUDITORIA} WHERE id = ?`).get(lastInsertRowid));
+    },
+    /** A última rodada da Auditoria, ou null. */
+    ultimaAuditoria: () => auditoriaDaLinha(db.prepare(`${AUDITORIA} ORDER BY em DESC, id DESC LIMIT 1`).get()),
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
     ligacaoDe: (sessaoId) => plano(db.prepare(`${LIGACAO} WHERE sessao_id = ?`).get(sessaoId)),

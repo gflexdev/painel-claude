@@ -58,6 +58,37 @@ export function textoDoCheckup(checkup, agora) {
   return { vazio: false, quando: quandoFoi(checkup.em, agora), gatilho: GATILHOS[checkup.gatilho] ?? checkup.gatilho ?? '', resumo: checkup.resumo ?? '' };
 }
 
+/** O nome curto do modelo: claude-haiku-5-5 → Haiku. */
+export function nomeDoModelo(id) {
+  const familia = /^claude-([a-z]+)/.exec(id ?? '')?.[1];
+  return familia ? familia[0].toUpperCase() + familia.slice(1) : String(id ?? '');
+}
+
+/** O que a última rodada da Auditoria escreveu, em palavras. */
+function escritasDaRodada({ criadas = [], comentadas = [] }) {
+  const partes = [
+    criadas.length ? `abriu ${plural(criadas.length, 'issue', 'issues')}` : '',
+    comentadas.length ? `comentou em ${plural(comentadas.length, 'issue', 'issues')}` : '',
+  ].filter(Boolean);
+  return partes.length ? `${partes.join(' e ').replace(/^./, (c) => c.toUpperCase())}.` : 'Nada se repetiu: nenhuma issue.';
+}
+
+/**
+ * A Auditoria ({ ultima, proxima, rodando }, de src/auditoria-agente.js), ou null sem o motor no Mac.
+ * @returns {null | { quando: string, texto: string, proxima: string }}
+ */
+export function textoDoAgente(agente, agora) {
+  if (!agente) return null;
+  const { ultima, proxima, rodando } = agente;
+  let texto = 'Nenhuma Auditoria ainda.';
+  if (ultima?.erro) texto = `Não terminou: ${ultima.erro}. ${escritasDaRodada(ultima)}`;
+  else if (ultima) texto = escritasDaRodada(ultima);
+  let quando = 'Roda no próximo minuto.';
+  if (rodando) quando = 'Rodando agora.';
+  else if (proxima - agora >= MIN) quando = `Próxima em ${duracao(proxima - agora)}.`;
+  return { quando: ultima ? quandoFoi(ultima.em, agora) : '', texto, proxima: quando };
+}
+
 /** Um achado do Checkup nos diagnósticos recentes: o alvo em destaque, quando, quantas vezes, o diagnóstico e a sugestão. */
 export const linhaDoDiagnostico = (d, agora) => ({
   nome: d.alvo,
