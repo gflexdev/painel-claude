@@ -51,6 +51,7 @@ import { createMesaAcoes } from './mesa-acoes.js';
 import { createConferencia } from './acoes-conferencia.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
+import { createRegistro } from './registro.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -83,7 +84,19 @@ const PERMISSION_WAIT_MS = 570_000;
 const config = loadConfig();
 /** Ajustes (grupo 2): começam como estão no config.json e mudam só por POST /api/settings vindo do Mac. */
 let features = config.features;
-const logError = (context, error) => process.stderr.write(`[painel] ${context}: ${error?.message ?? error}\n`);
+/** O log para máquina (src/registro.js). Se ele não gravar, o aviso cai no servidor.log, com horário. */
+const registro = createRegistro({
+  dir: join(DATA_DIR, 'log'),
+  falhou: (erro) => process.stderr.write(`[painel] ${new Date().toISOString()} o log não gravou: ${erro.message}\n`),
+});
+const { registrar } = registro;
+/**
+ * Erro com contexto vai ao log. O erro do runner da Carga traz a máquina e o tempo (src/carga-rotas.js): é a leitura
+ * que falhou. `campos` soma o contexto (raia, acao, sessao) ou troca o evento.
+ */
+const logError = (context, error, campos = {}) => registrar({
+  nivel: 'erro', evento: error?.maquina ? 'leitura.falhou' : 'painel.erro', msg: context, maquina: error?.maquina, ms: error?.ms, erro: error, ...campos,
+});
 
 /** Sessão aberta por outra (no app do Claude, ou pelo "+ sessão filha" do painel): leva a mãe e a profundidade. */
 const withParent = (session) => {
@@ -255,7 +268,7 @@ const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange:
  * também lê o transcript e encerra o claude que sobrou das sessões do motor nas VPSs.
  */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
-const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError });
+const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError, registrar });
 /**
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
@@ -555,6 +568,7 @@ if (banco) {
     woodpecker,
     log,
     onError: logError,
+    registrar,
   });
   conferencia = createConferencia({
     banco, medicao, raias: raiasDaMesaAgora, woodpecker, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
@@ -821,6 +835,7 @@ const shutdown = () => {
   }
   store.flush();
   banco?.fechar();
+  registro.fechar();
   process.exit(0);
 };
 process.on('SIGTERM', shutdown);

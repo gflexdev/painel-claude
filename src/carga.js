@@ -36,9 +36,10 @@ const curto = (error) => String(error?.message ?? error).split('\n').filter(Bool
 
 /**
  * @param {{ maquinas: Array<{id,nome,tipo,ssh?}>, run: (maquina, script, opts) => Promise<string>,
- *   now?: () => number, ownUid?: number, selfPid?: number, onError?: Function }} deps
+ *   now?: () => number, ownUid?: number, selfPid?: number, onError?: Function, registrar?: Function }} deps `registrar` grava
+ *   no log (src/registro.js) a Máquina que parou de responder e a que voltou
  */
-export function createCarga({ maquinas, run, now = Date.now, ownUid = process.getuid?.() ?? -1, selfPid = process.pid, onError = () => {} }) {
+export function createCarga({ maquinas, run, now = Date.now, ownUid = process.getuid?.() ?? -1, selfPid = process.pid, onError = () => {}, registrar = () => {} }) {
   const estado = new Map(maquinas.map((m) => [m.id, {
     leitura: null, lidoEm: null, erro: null, historico: [], lendo: false, detalhe: null, detalhando: null, limpeza: null, limpando: null,
     conectada: false, sistema: null, lendoSistema: null,
@@ -68,6 +69,7 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
       const at = now();
       st.leitura = leitura;
       st.lidoEm = at;
+      if (st.erro !== null) registrar({ evento: 'maquina.voltou', maquina: maquina.id, msg: `${maquina.nome} voltou a responder`, porque: st.erro });
       st.erro = null;
       st.historico = [...st.historico.filter((p) => at - p.at < HISTORICO_MS),
         { at, cpu: leitura.medidas.cpu.ratio, mem: leitura.medidas.mem.freePct }];
@@ -76,6 +78,7 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
         lerSistema(maquina);
       }
     } catch (error) {
+      if (st.erro === null) registrar({ nivel: 'aviso', evento: 'maquina.muda', maquina: maquina.id, msg: `${maquina.nome} parou de responder`, erro: error });
       if (st.erro !== curto(error)) onError(`carga ${maquina.nome}`, error);
       st.erro = curto(error);
       st.conectada = false;

@@ -117,7 +117,7 @@ function criarFerramentasFalsas() {
 function criarSpawnFalso() {
   const chamadas = [];
   const spawnar = (bin, argv, opcoes) => {
-    const filho = new EventEmitter();
+    const filho = Object.assign(new EventEmitter(), { stderr: new EventEmitter() });
     chamadas.push({ bin, argv, opcoes, filho });
     return filho;
   };
@@ -761,6 +761,22 @@ test('ssh que sai com 127: a sessão fica Desligada com o motivo dito na tela', 
   await assentar();
   assert.equal(store.eventos.find((e) => e.hook_event_name === 'StopFailure').error, 'o claude parou: o claude não foi encontrado na vps-dev (PATH do ssh sem login)');
   assert.deepEqual(store.marcas.at(-1), [id, true]);
+});
+
+test('sessão da VPS que cai: uma linha sessao.caiu com a sessão, a máquina, o motivo e o stderr do ssh', async () => {
+  const linhas = [];
+  const { motor, abertas, spawn } = montar({ onErro: (contexto, erro, campos) => linhas.push({ contexto, ...campos }) });
+  const id = await abrirNaVps(motor);
+  const { options } = abertas[0];
+  options.spawnClaudeCodeProcess({ command: 'claude', args: [], env: options.env, signal: undefined });
+  spawn.chamadas[0].filho.stderr.emit('data', 'Timeout, server vps-dev not responding.\n');
+  spawn.chamadas[0].filho.emit('exit', 255, null);
+  abertas[0].quebrar(new Error('Claude Code process exited with code 255'));
+  await assentar();
+  assert.deepEqual(linhas, [{
+    contexto: `sessão do motor ${id.slice(0, 8)}`, evento: 'sessao.caiu', sessao: id, maquina: 'vps-dev',
+    porque: 'a conexão ssh com a vps-dev caiu ou não abriu', erro: 'Timeout, server vps-dev not responding.',
+  }]);
 });
 
 for (const [como, fecharSessao] of [['Encerrar', (motor, id) => motor.encerrar(id)], ['desligar o painel', (motor) => motor.fecharTudo()]]) {

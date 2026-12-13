@@ -187,7 +187,8 @@ test('Carga: lê cada Máquina, guarda o histórico e vira "sem leitura" ao falh
     return maquina.tipo === 'mac' ? MAC_OUT : LINUX_OUT;
   };
   const erros = [];
-  const carga = createCarga({ maquinas: listaDeMaquinas([{ nome: 'vps-dev', ssh: 'vps-dev' }]), run, now: () => now, onError: (c) => erros.push(c) });
+  const linhas = [];
+  const carga = createCarga({ maquinas: listaDeMaquinas([{ nome: 'vps-dev', ssh: 'vps-dev' }]), run, now: () => now, onError: (c) => erros.push(c), registrar: (l) => linhas.push(l) });
   assert.equal(carga.view().maquinas[1].nivel, 'sem-leitura', 'antes da primeira leitura');
   await carga.lerAgora('mac');
   await carga.lerAgora('vps-dev');
@@ -206,6 +207,13 @@ test('Carga: lê cada Máquina, guarda o histórico e vira "sem leitura" ao falh
   assert.equal(view.maquinas[1].nivel, 'sem-leitura');
   assert.match(view.maquinas[1].erro, /timed out/);
   assert.deepEqual(erros, ['carga vps-dev'], 'o mesmo erro vai ao log uma vez');
+
+  falhar = false;
+  await carga.lerAgora('vps-dev');
+  assert.deepEqual(linhas.map((l) => [l.evento, l.maquina, l.nivel ?? 'info']), [['maquina.muda', 'vps-dev', 'aviso'], ['maquina.voltou', 'vps-dev', 'info']],
+    'a Máquina que parou e a que voltou, uma linha cada');
+  assert.match(linhas[0].erro.message, /timed out/);
+  assert.match(linhas[1].porque, /timed out/, 'a volta diz do que ela voltou');
 });
 
 test('Carga: detalhe com o que pesa; a limpeza é medida à parte, sem fazer o detalhe esperar', async () => {

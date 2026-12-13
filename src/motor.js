@@ -90,7 +90,7 @@ export function comLimite(promessa, ms) {
 
 /**
  * @param {object} deps query e getSessionMessages (do SDK; falsos nos testes), claudePath, permissions, store,
- *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro), limiteConta e limiteContaVps (ms),
+ *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro, campos do log), limiteConta e limiteContaVps (ms),
  *   maquinas (as da Carga, src/carga.js), run (o runner da Carga), spawnar (o spawn do ssh), pastaLocal (o cwd do
  *   query das sessões de VPS: uma pasta do Mac), ferramentas ({ createSdkMcpServer, tool } do SDK, para o servidor
  *   do painel nas sessões de leitura) e limiteComandos (ms)
@@ -268,7 +268,9 @@ export function createMotor(deps) {
     if (vivas.get(id) === viva) vivas.delete(id);
     permissions.cancelSession(id);
     if (erro) {
-      onErro(`sessão do motor ${id.slice(0, 8)}`, erro);
+      onErro(`sessão do motor ${id.slice(0, 8)}`, erro, {
+        evento: 'sessao.caiu', sessao: id, maquina: machineDe(id) ?? MAC_ID, porque: viva.remoto?.motivo, erro: viva.remoto?.stderr || erro,
+      });
       // Saída conhecida do ssh (127, 255) no lugar do "exited with code" do SDK.
       emitir(id, { hook_event_name: 'StopFailure', error: `o claude parou: ${viva.remoto?.motivo ?? erro.message}` });
     }
@@ -321,7 +323,7 @@ export function createMotor(deps) {
   async function iniciar(id, { cwd, modelo, retomar }) {
     const maquina = maquinaDe(id);
     // A saída conhecida do ssh vira o motivo na tela (src/remoto.js, motivoDaSaida).
-    const remoto = { motivo: null };
+    const remoto = { motivo: null, stderr: '' };
     const fila = criarFila();
     const q = query({
       prompt: fila,
@@ -331,7 +333,7 @@ export function createMotor(deps) {
         cwd: maquina ? pastaLocal : cwd,
         ...(maquina && {
           // base: o herdado do processo do painel (tokens, ids) fica fora da linha do ssh; o que o motor e o SDK somam vai.
-          spawnClaudeCodeProcess: criarSpawnRemoto({ maquina, pasta: cwd, base: process.env, spawnar, aoSair: (motivo) => { remoto.motivo = motivo; } }),
+          spawnClaudeCodeProcess: criarSpawnRemoto({ maquina, pasta: cwd, base: process.env, spawnar, aoSair: (motivo, stderr) => Object.assign(remoto, { motivo, stderr }) }),
         }),
         model: modelo,
         // Sem settingSources: valem as configurações do usuário, do projeto e locais, como no terminal.

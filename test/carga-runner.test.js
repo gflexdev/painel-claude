@@ -17,6 +17,8 @@ test('runner: a falha leva o código de saída e o stderr inteiro, e a mensagem 
   assert.equal(erro.message, 'dois tres', 'a Carga segue mostrando as 2 últimas linhas');
   assert.equal(erro.codigo, 3);
   assert.equal(erro.stderr, 'um\ndois\ntres\n');
+  assert.equal(erro.maquina, 'mac', 'o log sabe de qual máquina foi a leitura');
+  assert.ok(Number.isInteger(erro.ms) && erro.ms >= 0, 'e quanto demorou');
   const lento = await run(MAC, 'sleep 2', { timeout: 100 }).catch((e) => e);
   assert.equal(lento.message, 'demorou demais para responder');
   assert.equal(lento.codigo, null, 'quem foi morto pelo tempo não tem código');

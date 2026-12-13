@@ -181,12 +181,12 @@ export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null
  *   ({ get }), avisarDivergencia(aviso) (o Aviso da Ação que vira Divergência: { status: 'acao', name, raia,
  *   acaoId }), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
  *   pedidos(sessionId) → os pedidos pendentes da sessão (permissions.forSession), para a pergunta com opções,
- *   agora(), log(linha), onError(contexto, erro)
+ *   agora(), log(linha), onError(contexto, erro), registrar(linha) (o log de src/registro.js: cada transição de Ação)
  */
 export function createMesaAcoes(deps) {
   const {
     banco, medicao, raias, maquinas, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisarDivergencia = () => {}, prompts, modelo = null, pedidos = () => [],
-    woodpecker = null, agora = Date.now, log = () => {}, onError = () => {},
+    woodpecker = null, agora = Date.now, log = () => {}, onError = () => {}, registrar = () => {},
   } = deps;
   let fila = Promise.resolve();
   /** As Trains da Mesa cujo `run` está vivo na máquina: a sessão ociosa está esperando ele, não você. */
@@ -316,6 +316,7 @@ export function createMesaAcoes(deps) {
       id, projeto: raia.projeto, repositorio: raia.repositorio, tipo: acao, caixa, changes,
       titulo, estado: 'registrada', quem, maquina, comando, contexto, pedidaEm: agora(), refeitaDe, nota,
     }, `pedida por você ${quem === 'celular' ? 'no celular' : 'no Mac'}${nota ? `: ${nota}` : ''}`);
+    registrar({ evento: 'acao.transicao', raia: raia.id, acao: id, maquina, msg: `${acao}: → registrada`, porque: `pedida por ${quem}` });
     medicao.mudou();
     return id;
   }
@@ -327,6 +328,10 @@ export function createMesaAcoes(deps) {
     if (!r) return null;
     banco.transitarAcao(id, { ...r.campos, ...extra }, r.evento);
     log(`mesa: ação ${a.tipo} ${id.slice(0, 8)} ${r.evento.de} → ${r.evento.para} (${r.evento.porQue})`);
+    registrar({
+      nivel: r.evento.para === 'divergencia' ? 'aviso' : 'info', evento: 'acao.transicao', raia: raiaDa(a)?.id, acao: id,
+      sessao: sessaoDaAcao(id)?.id, maquina: r.campos.maquina ?? a.maquina, msg: `${a.tipo}: ${r.evento.de} → ${r.evento.para}`, porque: r.evento.porQue,
+    });
     medicao.mudou();
     // A Divergência avisa sempre e o Aviso abre a Ação (spec 3.10); a validada não avisa: só sai do Andamento.
     if (r.campos.estado === 'divergencia') avisarDivergencia({ status: 'acao', name: a.titulo, raia: raiaDa(a)?.id ?? null, acaoId: id });
