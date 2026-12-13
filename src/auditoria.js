@@ -1,6 +1,6 @@
 // src/auditoria.js
 // A tela de Auditoria (spec-auditoria, 3; #138) lê tudo por um pedido só: os alarmes (src/alarmes.js), o último Checkup
-// (#139; null até ele existir) e as issues abertas com o rótulo `auditoria`, lidas pelo `gh` do Mac com cache curto.
+// (#139, src/checkup.js), os achados dele nas últimas 24 h e as issues abertas com o rótulo `auditoria`, lidas pelo `gh` do Mac com cache curto.
 import { execFile } from 'node:child_process';
 import { sendJson } from './http.js';
 import { REGRAS_DE_ALARME } from './alarmes.js';
@@ -70,10 +70,11 @@ export function createIssuesDaAuditoria({ executar = rodarGh, agora = Date.now, 
 }
 
 /**
- * GET /api/auditoria → { success, data: { abertos, recentes, checkup, issues: { lista, erro, lidoEm, github } } }, com o token.
- * Cada alarme ganha `nome` (o da regra). `checkup` é null até o #139: ele passa `checkup: () => ({ em, gatilho, resumo })`.
+ * GET /api/auditoria → { success, data: { abertos, recentes, checkup, diagnosticos, issues: { lista, erro, lidoEm, github } } },
+ * com o token. Cada alarme ganha `nome` (o da regra). `checkup()` dá o último ({ em, gatilho, situacao, resumo }) ou
+ * null; `diagnosticos()`, os achados das últimas 24 h ({ em, alvo, diagnostico, sugestao, situacao, vezes }).
  */
-export function createAuditoriaRoutes({ alarmes, issues, checkup = () => null, hasToken }) {
+export function createAuditoriaRoutes({ alarmes, issues, checkup = () => null, diagnosticos = () => [], hasToken }) {
   const comNome = (a) => ({ ...a, nome: REGRAS_DE_ALARME[a.regra] ?? a.regra });
   return {
     async handle(req, res, url) {
@@ -84,7 +85,7 @@ export function createAuditoriaRoutes({ alarmes, issues, checkup = () => null, h
       else {
         const { abertos, recentes } = alarmes?.lista() ?? { abertos: [], recentes: [] };
         const issuesLidas = { ...await issues.ler(), github: ISSUES_NO_GITHUB };
-        sendJson(res, 200, { success: true, data: { abertos: abertos.map(comNome), recentes: recentes.map(comNome), checkup: checkup(), issues: issuesLidas } });
+        sendJson(res, 200, { success: true, data: { abertos: abertos.map(comNome), recentes: recentes.map(comNome), checkup: checkup(), diagnosticos: diagnosticos(), issues: issuesLidas } });
       }
       return true;
     },
