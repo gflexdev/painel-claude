@@ -71,6 +71,9 @@
     background: rgb(var(--cb-ceu-fundo-rgb) / 0.55);
     animation: veu-entra var(--cb-normal) ease;
   }
+  /* Fechando (data-gaveta="saindo", app.js#fecharGaveta): a gaveta volta pela esquerda, mais rápido do que entrou. */
+  body[data-gaveta='saindo'] .casca > .menu { animation: gaveta-sai var(--cb-rapido) ease-out forwards; }
+  body[data-gaveta='saindo'] .menu-veu { animation: veu-sai var(--cb-rapido) ease-out forwards; pointer-events: none; }
   /* O cartão do quadro: as duas janelas lado a lado, letra de 12 px, barra de 5 px sem brilho. */
   .menu .uso {
     gap: var(--cb-esp-2);
@@ -154,6 +157,8 @@
 
 @keyframes gaveta-entra { from { transform: translateX(-100%); } }
 @keyframes veu-entra { from { opacity: 0; } }
+@keyframes gaveta-sai { to { transform: translateX(-100%); } }
+@keyframes veu-sai { to { opacity: 0; } }
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
-  body[data-gaveta] .casca > .menu, .menu-veu:not([hidden]) { animation: none; }
+  body[data-gaveta] .casca > .menu, .menu-veu:not([hidden]), body[data-gaveta='saindo'] .menu-veu { animation: none; }
 }

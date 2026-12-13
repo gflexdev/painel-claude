@@ -65,12 +65,12 @@ export function nomeDoModelo(id) {
 }
 
 /** O que a última rodada da Auditoria escreveu, em palavras. */
-function escritasDaRodada({ criadas = [], comentadas = [] }) {
+function escritasDaRodada({ criadas = [], comentadas = [] }, semEscrita = 'Nada se repetiu: nenhuma issue.') {
   const partes = [
     criadas.length ? `abriu ${plural(criadas.length, 'issue', 'issues')}` : '',
     comentadas.length ? `comentou em ${plural(comentadas.length, 'issue', 'issues')}` : '',
   ].filter(Boolean);
-  return partes.length ? `${partes.join(' e ').replace(/^./, (c) => c.toUpperCase())}.` : 'Nada se repetiu: nenhuma issue.';
+  return partes.length ? `${partes.join(' e ').replace(/^./, (c) => c.toUpperCase())}.` : semEscrita;
 }
 
 /**
@@ -81,7 +81,8 @@ export function textoDoAgente(agente, agora) {
   if (!agente) return null;
   const { ultima, proxima, rodando } = agente;
   let texto = 'Nenhuma Auditoria ainda.';
-  if (ultima?.erro) texto = `Não terminou: ${ultima.erro}. ${escritasDaRodada(ultima)}`;
+  // A rodada que caiu não chegou a saber se algo se repetiu: diz só o que escreveu.
+  if (ultima?.erro) texto = `Não terminou: ${ultima.erro}. ${escritasDaRodada(ultima, 'Não escreveu nada.')}`;
   else if (ultima) texto = escritasDaRodada(ultima);
   let quando = 'Roda no próximo minuto.';
   if (rodando) quando = 'Rodando agora.';

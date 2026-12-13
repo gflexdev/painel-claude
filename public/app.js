@@ -183,7 +183,8 @@ const botaoDaGaveta = $('topo-menu');
 const veuDaGaveta = $('menu-veu');
 const foraDaGaveta = () => [document.querySelector('.palco')];
 function abrirGaveta() {
-  document.body.toggleAttribute('data-gaveta', true);
+  // Vazio, não toggleAttribute: abrir enquanto ela ainda sai ("saindo") também a traz de volta.
+  document.body.setAttribute('data-gaveta', '');
   veuDaGaveta.hidden = false;
   foraDaGaveta().forEach((no) => { no.inert = true; });
   botaoDaGaveta.setAttribute('aria-expanded', 'true');
@@ -192,12 +193,20 @@ function abrirGaveta() {
   (menuNo.querySelector('.menu-item[aria-current="page"]') ?? menuNo.querySelector('.menu-item[data-visao="agora"]'))?.focus();
 }
 function fecharGaveta() {
-  if (!document.body.hasAttribute('data-gaveta')) return;
-  document.body.removeAttribute('data-gaveta');
-  veuDaGaveta.hidden = true;
+  if (!document.body.hasAttribute('data-gaveta') || document.body.dataset.gaveta === 'saindo') return;
+  // Ela sai animada (celular.css): o resto da tela volta já, e a gaveta some quando a saída acaba. Sem animação
+  // (movimento reduzido, tela larga), getAnimations vem vazio e ela some na hora.
+  document.body.dataset.gaveta = 'saindo';
   foraDaGaveta().forEach((no) => { no.inert = false; });
   botaoDaGaveta.setAttribute('aria-expanded', 'false');
   botaoDaGaveta.focus();
+  const saidas = [$('menu'), veuDaGaveta].flatMap((no) => no.getAnimations()).map((a) => a.finished);
+  Promise.allSettled(saidas).then(() => {
+    // Reaberta no meio da saída: fica.
+    if (document.body.dataset.gaveta !== 'saindo') return;
+    document.body.removeAttribute('data-gaveta');
+    veuDaGaveta.hidden = true;
+  });
 }
 botaoDaGaveta.addEventListener('click', abrirGaveta);
 veuDaGaveta.addEventListener('click', fecharGaveta);
