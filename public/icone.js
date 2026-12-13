@@ -31,4 +31,14 @@ export const ICONES_DAS_VISOES = Object.freeze({
     ['rect', { x: 17, y: 6, width: 5, height: 12, rx: 1.5 }]],
   // Auditoria: o escudo com o visto.
   auditoria: [['path', { d: 'M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z' }], ['path', { d: 'm9 12 2 2 4-4' }]],
+  // Finanças: a carteira.
+  financas: [['path', { d: 'M4 7a2 2 0 0 1 2-2h11v4' }], ['path', { d: 'M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2z' }],
+    ['circle', { cx: 16, cy: 14, r: 1 }]],
+});
+
+/** Os Avisos de Finanças pelo tipo (quadro Web-Financas): o triângulo da falta de saldo, o calendário da parcela e as setas da transferência. */
+export const ICONES_DOS_AVISOS_DE_FINANCAS = Object.freeze({
+  falta_de_saldo: [['path', { d: 'M12 9v4M12 17h.01' }], ['path', { d: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z' }]],
+  parcela: [['rect', { x: 3, y: 5, width: 18, height: 16, rx: 2 }], ['path', { d: 'M16 3v4M8 3v4M3 10h18' }]],
+  transferencia: [['path', { d: 'M4 8h14l-4-4M20 16H6l4 4' }]],
 });

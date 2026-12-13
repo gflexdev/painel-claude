@@ -76,6 +76,13 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   o texto "N alarmes abertos" para o leitor de tela e a dica. É o erro, não o coral: como a Divergência, o alarme pede
   atenção, mas não é "espera você". Sem quadro no canvas, a tela usa as peças da página do Projeto (vidro, item, chip).
   Na Mesa o topo sai e o medidor da Carga some com ele; o item do menu é o caminho que fica.
+- **Finanças** (Web-Financas, Cel-Financas e Financas-Estados): visão própria (`#/financas`) sob o título **Pessoal**, a
+  seção do que é do dono e não do trabalho. Só mostra (sem formulário nem botão que mude dado). Cores: a **falta de
+  saldo** usa o erro (`--cb-erro`, `-texto`: atenção, não o coral de "espera você"), no cartão do Aviso e no saldo que
+  fica negativo (que também leva o sinal −); a **transferência** e a **parcela** são neutras (lembrete, não alarme);
+  **entrada e saída** levam só o sinal (+ e −), sem cor; o saldo com mais de 10 dias fica apagado e a nota embaixo diz
+  por quê. O Aviso no aparelho nunca leva valor (tela bloqueada). No celular as contas viram linhas compactas que abrem
+  os movimentos; os tamanhos do quadro caem nos tokens de letra mais próximos (24 px do saldo → `--cb-letra-titulo`).
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não

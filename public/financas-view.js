@@ -1,0 +1,289 @@
+// A visão Finanças (#/financas, quadros Web-Financas, Cel-Financas e Financas-Estados): os Avisos, as contas da Casa e da
+// GFLEX nos próximos 30 dias e os Compromissos. Camada de DOM sobre financas.js. Só mostra: nada aqui muda dado.
+// Lê GET /api/financas ao abrir e a cada minuto com a tela aberta. No celular as contas viram linhas compactas que abrem.
+import { el } from './format.js';
+import { icone, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
+import { MIDIA_DO_CELULAR } from './navegacao.js';
+import {
+  LADO_VAZIO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, linhaDoAviso, linhaDoCompromisso, lidoQuando, periodo, semAviso,
+  semConta, tituloDosAvisos,
+} from './financas.js';
+
+const RELER_MS = 60_000;
+const NOME_DO_AVISO = Object.freeze({ falta_de_saldo: 'Falta de saldo', parcela: 'Parcela de Compromisso', transferencia: 'Transferência' });
+
+let contagem = 0;
+const novoId = (prefixo) => `${prefixo}-${++contagem}`;
+
+/** Uma seção com título (h2) ligado por aria-labelledby. */
+function secao(titulo, ...extra) {
+  const no = el('section', 'fin-secao');
+  const h2 = el('h2', 'fin-titulo-secao', titulo);
+  h2.id = novoId('fin-secao');
+  no.setAttribute('aria-labelledby', h2.id);
+  no.append(h2, ...extra);
+  return { no, h2 };
+}
+
+/** Uma caixa de estado do quadro Financas-Estados: título e texto. `erro` borda no erro (não é o coral). */
+function caixa(titulo, texto, { erro = false, status = false } = {}) {
+  const no = el('div', `fin-caixa${erro ? ' erro' : ''}`);
+  if (status) no.setAttribute('role', 'status');
+  no.append(el('p', 'fin-caixa-titulo', titulo), el('p', 'fin-caixa-texto', texto));
+  return no;
+}
+
+function celulaDeNumero(texto, classe = '') {
+  return el('td', `fin-num ${classe}`.trim(), texto);
+}
+
+/** Uma tabela real, com th scope: `colunas` = [{ nome, direita? }]; `linhas` = células prontas. A largura das colunas é do CSS. */
+function tabela(legenda, classe, colunas, linhas) {
+  const t = el('table', `fin-tabela ${classe}`);
+  const cabeca = el('tr');
+  for (const c of colunas) {
+    const th = el('th', c.direita ? 'fin-direita' : '', c.nome);
+    th.scope = 'col';
+    cabeca.append(th);
+  }
+  const topo = el('thead');
+  topo.append(cabeca);
+  const corpo = el('tbody');
+  corpo.append(...linhas);
+  t.append(el('caption', 'fin-so-leitor', legenda), topo, corpo);
+  return t;
+}
+
+/** A tabela de movimentos de uma conta: dia, o quê, valor (só o sinal) e saldo (no erro quando fica negativo, com o sinal). */
+function tabelaDaConta(conta) {
+  const linhas = conta.linhas.map((m) => {
+    const tr = el('tr');
+    const titulo = el('th', 'fin-quem', m.titulo);
+    titulo.scope = 'row';
+    if (m.nota) titulo.append(' ', el('span', 'fin-nota-curta', m.nota));
+    const saldo = celulaDeNumero(m.saldo, `fin-direita${m.negativo ? ' falta' : ''}`);
+    tr.append(celulaDeNumero(m.dia, 'fin-dia'), titulo, celulaDeNumero(m.valor, 'fin-direita'), saldo);
+    return tr;
+  });
+  return tabela(`Movimentos de ${conta.nome}`, 'movimentos', [
+    { nome: 'Dia' }, { nome: 'O quê' }, { nome: 'Valor', direita: true }, { nome: 'Saldo', direita: true },
+  ], linhas);
+}
+
+/** O número grande do saldo; apagado quando o saldo é antigo. */
+function saldoGrande(conta) {
+  if (conta.saldo.semSaldo) return el('span', 'fin-sem-saldo', TEXTOS.semSaldo);
+  return el('span', `fin-saldo${conta.saldo.antigo ? ' antigo' : ''}`, conta.saldo.valor);
+}
+
+/** A cabeça de uma conta: o nome, o selo de passagem ou de quando é o saldo, e o saldo. */
+function cabecaDaConta(conta, tag) {
+  const cabeca = el('div', 'fin-conta-cabeca');
+  const nome = el(tag, 'fin-conta-nome', conta.nome);
+  cabeca.append(nome);
+  if (conta.passagem) cabeca.append(el('span', 'fin-selo', TEXTOS.passagem));
+  else if (conta.saldo.quando) cabeca.append(el('span', 'fin-quando', conta.saldo.quando));
+  else if (!conta.linhas.length && !conta.saldo.semSaldo) cabeca.append(el('span', 'fin-quando', TEXTOS.nadaNosDias));
+  cabeca.append(el('span', 'fin-folga'), saldoGrande(conta));
+  return cabeca;
+}
+
+/** Tela larga: o cartão da conta, com a tabela de movimentos. */
+function cartaoDaConta(conta) {
+  const no = el('article', `fin-conta${conta.falta ? ' falta' : ''}`);
+  no.append(cabecaDaConta(conta, 'h3'));
+  if (conta.linhas.length) no.append(tabelaDaConta(conta));
+  if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
+  return no;
+}
+
+/** Celular: a linha compacta (nome, saldo e uma frase) que abre os movimentos. */
+function linhaDaConta(conta, abertas) {
+  const no = el('details', `fin-conta-linha${conta.falta ? ' falta' : ''}`);
+  no.open = abertas.has(conta.ref);
+  no.addEventListener('toggle', () => (no.open ? abertas.add(conta.ref) : abertas.delete(conta.ref)));
+  const resumo = el('summary', 'fin-linha-resumo');
+  const nome = el('strong', 'fin-conta-nome', conta.nome);
+  const sub = el('span', `fin-linha-sub${conta.falta ? ' falta' : ''}`, conta.resumoCelular);
+  resumo.append(nome, saldoGrande(conta), sub);
+  no.append(resumo);
+  if (conta.linhas.length) no.append(tabelaDaConta(conta));
+  if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
+  return no;
+}
+
+/** Um Aviso: o ícone do tipo, o título, a frase de apoio, o valor e quando chega ao celular. Falta de saldo pinta no erro. */
+function itemDoAviso(aviso) {
+  const li = el('li', `fin-aviso${aviso.falta ? ' falta' : ''}`);
+  const marca = el('span', 'fin-aviso-icone');
+  marca.setAttribute('role', 'img');
+  marca.setAttribute('aria-label', NOME_DO_AVISO[aviso.tipo] ?? 'Aviso');
+  marca.append(icone(ICONES[aviso.tipo] ?? ICONES.parcela, 22));
+  const texto = el('div', 'fin-aviso-texto');
+  texto.append(el('strong', 'fin-aviso-titulo', aviso.titulo));
+  if (aviso.detalhe) texto.append(el('span', 'fin-aviso-detalhe', aviso.detalhe));
+  const lado = el('span', 'fin-aviso-lado');
+  lado.append(el('span', 'fin-aviso-valor', aviso.valor), el('span', 'fin-aviso-quando', aviso.quando));
+  li.append(marca, texto, lado);
+  return li;
+}
+
+function barraDeParcelas(c) {
+  const barra = el('div', 'fin-barra');
+  barra.setAttribute('role', 'img');
+  barra.setAttribute('aria-label', `${c.pagas} de ${c.total} parcelas pagas`);
+  barra.append(...c.segmentos.map((s) => el('span', `fin-segmento ${s}`)));
+  return barra;
+}
+
+function cartaoDoCompromisso(c) {
+  const no = el('article', 'fin-conta');
+  const cabeca = el('div', 'fin-conta-cabeca');
+  cabeca.append(el('h3', 'fin-conta-nome', c.nome));
+  if (c.quem) cabeca.append(el('span', 'fin-quando', c.quem));
+  no.append(cabeca);
+  const progresso = el('div', 'fin-progresso');
+  progresso.append(el('span', 'fin-progresso-texto', c.resumo), el('span', 'fin-num', c.faltam));
+  no.append(progresso);
+  if (c.total > 1) no.append(barraDeParcelas(c));
+  if (!c.parcelas.length) {
+    no.append(el('p', 'fin-aviso-conta', TEXTOS.todasPagas));
+    return no;
+  }
+  const linhas = c.parcelas.map((p) => {
+    const tr = el('tr', p.proxima ? 'proxima' : '');
+    const numero = el('th', 'fin-quem', p.numero);
+    numero.scope = 'row';
+    const plano = el('td', p.semPlano ? 'fin-sem-plano' : '', p.plano);
+    tr.append(numero, celulaDeNumero(p.vence), celulaDeNumero(p.valor, 'fin-direita'), plano);
+    return tr;
+  });
+  no.append(tabela(`Próximas parcelas de ${c.nome}`, 'parcelas', [
+    { nome: 'Parcela' }, { nome: 'Vence' }, { nome: 'Valor', direita: true }, { nome: 'Plano' },
+  ], linhas));
+  if (c.restantes) no.append(el('p', 'fin-aviso-conta', c.restantes));
+  return no;
+}
+
+/**
+ * @param {{ raiz: HTMLElement, api: object, agora: () => number }} opcoes
+ */
+export function createFinancasView({ raiz, api, agora }) {
+  const celular = window.matchMedia(MIDIA_DO_CELULAR);
+  const abertas = new Set();
+  let aberta = false;
+  let dados = null;
+  let falha = null;
+  let lendo = false;
+  let timer = null;
+
+  async function carregar() {
+    if (lendo) return;
+    lendo = true;
+    try {
+      dados = await api.get('/api/financas');
+      falha = null;
+    } catch (error) {
+      falha = error;
+    }
+    lendo = false;
+    if (aberta) pintar();
+  }
+
+  function lado(id, titulo, origem, contas) {
+    const { no, h2 } = secao(titulo);
+    h2.append(' ', el('span', 'fin-origem', origem));
+    if (!contas.length) {
+      no.append(caixa(LADO_VAZIO[id].titulo, LADO_VAZIO[id].texto));
+      return no;
+    }
+    no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas) : cartaoDaConta(c))));
+    return no;
+  }
+
+  function avisos(p) {
+    const linhas = p.avisos.map((a) => linhaDoAviso(a, p));
+    const { no } = secao(tituloDosAvisos(linhas.length));
+    if (!linhas.length) {
+      const vazio = semAviso(p);
+      no.append(caixa(vazio.titulo, vazio.texto));
+      return no;
+    }
+    const lista = el('ul', 'fin-avisos');
+    lista.append(...linhas.map(itemDoAviso));
+    no.append(lista);
+    return no;
+  }
+
+  function semContaSecao(p) {
+    const itens = semConta(p);
+    if (!itens.length) return null;
+    const { no } = secao(TEXTOS.semConta);
+    for (const i of itens) {
+      const linha = el('div', 'fin-sem-conta');
+      const cabeca = el('div', 'fin-conta-cabeca');
+      cabeca.append(el('p', 'fin-conta-nome', i.titulo), el('span', 'fin-quando', i.dia), el('span', 'fin-folga'), el('span', 'fin-num', i.valor));
+      linha.append(cabeca, el('p', 'fin-caixa-texto', TEXTOS.semContaTexto));
+      no.append(linha);
+    }
+    return no;
+  }
+
+  function compromissos(p) {
+    if (!Array.isArray(p.commitments)) return null;
+    const { no } = secao(TEXTOS.compromissos);
+    if (!p.commitments.length) {
+      no.append(caixa('Nenhum Compromisso ainda', 'Os Compromissos com parcelas entram conversando com o agente de Finanças.'));
+      return no;
+    }
+    const grade = el('div', 'fin-compromissos');
+    grade.append(...p.commitments.map((c) => cartaoDoCompromisso(linhaDoCompromisso(c, p))));
+    no.append(grade);
+    return no;
+  }
+
+  function pintar() {
+    if (!dados) {
+      if (!falha) {
+        const lendoNo = el('div', 'fin-caixa');
+        lendoNo.setAttribute('aria-busy', 'true');
+        lendoNo.append(el('p', 'fin-caixa-texto', TEXTOS.lendo), el('span', 'fin-esqueleto'), el('span', 'fin-esqueleto'), el('span', 'fin-esqueleto'));
+        return raiz.replaceChildren(lendoNo);
+      }
+      const erro = caixa('Não consegui ler Finanças', `${falha.message}. Confira a conexão com o Mac; o painel tenta de novo a cada minuto.`, { erro: true, status: true });
+      return raiz.replaceChildren(erro);
+    }
+    if (!dados.configurado) return raiz.replaceChildren(caixa(NAO_CONFIGURADO.titulo, NAO_CONFIGURADO.texto));
+    const fora = dados.erro ? foraDoAr(dados) : null;
+    const alerta = [];
+    if (falha) alerta.push(caixa('Não consegui ler de novo', `${falha.message}. O que se vê é da última leitura.`, { erro: true, status: true }));
+    if (fora) alerta.push(caixa(fora.titulo, fora.texto, { erro: true, status: true }));
+    const p = dados.projecao;
+    if (!p) return raiz.replaceChildren(...alerta);
+    const cabeca = el('header', 'fin-cabeca');
+    cabeca.append(el('span', 'fin-periodo', celular.matches ? `até ${dia(p.until)}` : periodo(p)), el('span', 'fin-folga'), el('span', 'fin-lido', lidoQuando(dados.lidoEm, agora())));
+    const lados = el('div', 'fin-lados');
+    lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
+    return raiz.replaceChildren(...[
+      cabeca, ...alerta, avisos(p), lados, semContaSecao(p), compromissos(p), el('p', 'fin-rodape', TEXTOS.rodape),
+    ].filter(Boolean));
+  }
+
+  celular.addEventListener('change', () => aberta && dados && pintar());
+
+  return {
+    /** A cada render: na entrada lê; depois só o relógio de um minuto relê. */
+    desenhar() {
+      if (aberta) return;
+      aberta = true;
+      pintar();
+      carregar();
+      timer = setInterval(carregar, RELER_MS);
+    },
+    sair() {
+      if (!aberta) return;
+      aberta = false;
+      clearInterval(timer);
+    },
+  };
+}

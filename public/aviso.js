@@ -2,7 +2,8 @@
 // O payload chega já aberto pelo navegador (ADR 0001): { status, name?, project?, machine?, sessionId?, pedido? }; o da
 // Mesa (status 'mesa') traz raia, caixa e contagens por caixa, sem título nem número de PR; o da Ação em Divergência
 // (status 'acao') traz o título da Ação, a raia e o id dela; o do alarme (status 'alarme'), a regra, o nome do alvo e se fechou;
-// o do Checkup (status 'checkup'), o alvo e o diagnóstico curto.
+// o do Checkup (status 'checkup'), o alvo e o diagnóstico curto; o de Finanças (status 'financas'), só o texto que o
+// serviço escreveu (sem valor) e o id do Aviso.
 // Nunca leva comando nem trecho de resposta, porque aparece na tela bloqueada e no relógio.
 import { aparenciaDoAviso } from './aparencia.js';
 
@@ -102,6 +103,20 @@ function textoDoCheckup(aviso) {
   };
 }
 
+/**
+ * O Aviso de Finanças: o texto do serviço (sem valor, porque aparece na tela bloqueada), sem quebras e com tamanho
+ * limite, e a etiqueta do Aviso (o mesmo Aviso não empilha). Abre #/financas.
+ */
+function textoDeFinancas(aviso) {
+  const id = String(aviso.avisoId ?? '').replace(/[^\w:.-]/g, '_').slice(0, 80);
+  return {
+    title: 'Finanças',
+    body: String(aviso.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
+    tag: id ? `financas-${id}` : 'financas',
+    url: '/#/financas',
+  };
+}
+
 /** Título, corpo, etiqueta e link do Aviso. O corpo diz onde: o projeto e a máquina, com vírgula. */
 function textoDoAviso(aviso) {
   if (aviso.status === 'test') {
@@ -111,6 +126,7 @@ function textoDoAviso(aviso) {
   if (aviso.status === 'acao') return textoDaAcao(aviso);
   if (aviso.status === 'alarme') return textoDoAlarme(aviso);
   if (aviso.status === 'checkup') return textoDoCheckup(aviso);
+  if (aviso.status === 'financas') return textoDeFinancas(aviso);
   const id = SESSION_ID.test(aviso.sessionId ?? '') ? aviso.sessionId : null;
   const where = [aviso.project, aviso.machine].filter((part) => typeof part === 'string' && part).join(', ');
   return {
