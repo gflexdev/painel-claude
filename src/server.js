@@ -50,6 +50,8 @@ import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './wo
 import { createMesaAcoes } from './mesa-acoes.js';
 import { createConferencia } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
+import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
+import { createCheckup } from './checkup.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
@@ -215,6 +217,8 @@ const pesadosRoutes = createPesadosRoutes({ pesados: PESADOS });
  * antes de o banco existir (durante o await do ligarMotor): até lá não guarda; depois semeia com store.all().
  */
 let guardarPasta = () => {};
+/** Quantos alarmes estão abertos: o ponto do item Auditoria no menu. Ligado quando o banco liga (mais abaixo). */
+let alarmesAbertos = () => 0;
 /** O carimbo da Mesa no snapshot; a medição é montada mais abaixo (depende do banco e do cadastro). */
 let resumoDaMesa = () => null;
 const store = createStore({
@@ -224,7 +228,7 @@ const store = createStore({
   onError: logError,
   decorate,
   version: ASSET_VERSION,
-  extras: () => ({ usage: usage.view(), features, mesa: resumoDaMesa() }),
+  extras: () => ({ usage: usage.view(), features, mesa: resumoDaMesa(), auditoria: { alarmes: alarmesAbertos() } }),
   onSessionChange: (before, after, event) => {
     guardarPasta(before, after);
     vigia.observe(before, after, event);
@@ -258,7 +262,7 @@ const discovery = createDiscovery({
   // Sessão do motor que o `claude agents` também lista fica com o motor: ele já manda o estado dela. O processo que
   // lista os comandos de uma pasta (src/comandos.js) não é sessão: não vira cartão.
   onList: (found) => store.adopt(
-    found.filter((f) => !motor.conhece(f.sessionId) && !comandos?.listando(f.sessionId)),
+    found.filter((f) => !motor.conhece(f.sessionId) && !comandos?.listando(f.sessionId) && !checkup?.conhece(f.sessionId)),
     { transcriptFor: (cwd, id) => transcriptOf(cwd, id) },
   ),
   onError: logError,
@@ -274,7 +278,7 @@ const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: car
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
  */
-const { banco, motor, query } = await ligarMotor({
+const { banco, motor, query, ferramentas } = await ligarMotor({
   arquivo: join(DATA_DIR, 'painel.db'),
   claudePath: claudeBin,
   permissions,
@@ -288,6 +292,7 @@ const { banco, motor, query } = await ligarMotor({
 });
 if (banco) {
   estadoDe = criarEstadoDe({ banco, statusAtual });
+  alarmesAbertos = () => banco.alarmesAbertos().length;
   demandaLigada = (id) => {
     const ligacao = banco.ligacaoDe(id);
     const demanda = ligacao && banco.demanda(ligacao.demandaId);
@@ -544,6 +549,8 @@ const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
 let conferencia = null;
 /** As regras de alarme (src/alarmes.js): também com o banco, rodadas no tique das ações da Mesa. */
 let alarmes = null;
+/** O Checkup (src/checkup.js): com o banco e o SDK, roda quando um alarme abre e a cada 15 min com Ação ativa. */
+let checkup = null;
 /** A situação da sessão para a Mesa: o turno acabou e só o segundo plano roda (`awaiting`) é sessão parada. */
 const situacaoDaSessao = (id) => {
   const s = store.get(id);
@@ -598,8 +605,28 @@ if (banco) {
     registrar,
     onError: logError,
   });
+  if (query && claudeBin) {
+    checkup = createCheckup({
+      banco,
+      query,
+      ferramentas,
+      claudePath: claudeBin,
+      cwd: DATA_DIR,
+      fontes: { lerLog: registro.lerLog, raias: raiasDaMesaAgora, estadoDaRaia: (id) => medicao.estado(id) },
+      avisar: (aviso) => {
+        log(`aviso do Checkup: ${aviso.name}`);
+        push.notify(aviso);
+      },
+      registrar,
+      onErro: logError,
+    });
+    alarmes.aoAbrirAlarme((alarme) => checkup.pedir('alarme', alarme));
+  }
 }
 const alarmesRoutes = createAlarmesRoutes({ alarmes, hasToken });
+const auditoriaRoutes = createAuditoriaRoutes({
+  alarmes, issues: createIssuesDaAuditoria(), checkup: () => checkup?.ultimo() ?? null, diagnosticos: () => checkup?.diagnosticos() ?? [], hasToken,
+});
 const mesaRoutes = createMesaRoutes({
   banco,
   cadastro: () => cadastroEmMemoria,
@@ -793,6 +820,7 @@ async function route(req, res) {
   if (await cadastroRoutes.handle(req, res, url)) return undefined;
   if (await mesaRoutes.handle(req, res, url)) return undefined;
   if (alarmesRoutes.handle(req, res, url)) return undefined;
+  if (await auditoriaRoutes.handle(req, res, url)) return undefined;
   if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -838,14 +866,22 @@ if (process.env.PAINEL_CARGA !== '0') {
 // PAINEL_MESA=0 desliga a Medição automática da Mesa (o ↻ e a abertura seguem medindo).
 if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
 // As ações da Mesa: a espera por vaga e o registro das que rodam, a cada minuto (mesmo sem a Medição automática).
-// As regras de alarme vão no mesmo tique (spec-auditoria, 2), sem timer próprio.
+// As regras de alarme vão no mesmo tique (spec-auditoria, 2), sem timer próprio, e o Checkup confere ali se já deu 15 min.
 if (mesaAcoes) {
   setInterval(() => {
     mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e));
     try {
+      // Abriu ou fechou alarme: o snapshot leva a conta nova (o ponto do item Auditoria).
+      const antes = alarmesAbertos();
       alarmes?.tique();
+      if (alarmesAbertos() !== antes) store.notify();
     } catch (e) {
       logError('as regras de alarme', e);
+    }
+    try {
+      checkup?.tique();
+    } catch (e) {
+      logError('o Checkup', e);
     }
   }, 60_000).unref();
 }

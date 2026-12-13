@@ -30,6 +30,8 @@ import { projetoDoEndereco } from './projetos.js';
 import { createMesaView } from './mesa-view.js';
 import { createFichaView } from './mesa-ficha-view.js';
 import { mesaDoEndereco } from './mesa.js';
+import { createAuditoriaView } from './auditoria-view.js';
+import { ENDERECO_DA_AUDITORIA, ehAuditoria } from './auditoria.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
@@ -219,6 +221,9 @@ function escolherVisao(visao, projeto = null) {
   // A Mesa também é endereço (#/mesa/<raia>/<caixa>): entrar abre o que ele diz; sair o tira.
   if (visao === 'mesa') mesa.abrir(mesaDoEndereco(location.hash));
   else if (mesaDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  // A Auditoria é endereço (#/auditoria, o link do Aviso de alarme): entrar o põe; sair o tira.
+  if (visao === 'auditoria' && !ehAuditoria(location.hash)) history.replaceState(null, '', location.pathname + location.search + ENDERECO_DA_AUDITORIA);
+  else if (visao !== 'auditoria' && ehAuditoria(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   render();
 }
 const menu = createMenu({
@@ -354,6 +359,9 @@ const ficha = createFichaView({
 });
 const mesa = createMesaView({ raiz: $('mesa'), api, agora: serverNow, versao: () => snapshot.mesa?.versao ?? null, ficha });
 
+/** A Auditoria (#138): relê GET /api/auditoria quando a conta de alarmes abertos do snapshot muda. */
+const auditoria = createAuditoriaView({ raiz: $('auditoria'), api, agora: serverNow, versao: () => snapshot.auditoria?.alarmes ?? 0 });
+
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },
   agora: { raiz: ui.agora, desenhar: renderAgora },
@@ -361,6 +369,7 @@ const TELAS = {
   familias: { raiz: $('familias'), desenhar: () => linhaFamilia.render(shown) },
   projetos: { raiz: $('projetos'), desenhar: () => projetos.desenhar() },
   mesa: { raiz: $('mesa'), desenhar: () => mesa.desenhar(), sair: () => mesa.sair() },
+  auditoria: { raiz: $('auditoria'), desenhar: () => auditoria.desenhar(), sair: () => auditoria.sair() },
 };
 
 function render() {
@@ -383,6 +392,7 @@ function render() {
   ui.listaCompacta.hidden = asking || lado !== 'lista';
   topbar.update(snapshot);
   menu.contar('mesa', snapshot.mesa?.suaVez ?? 0);
+  menu.alarmar('auditoria', snapshot.auditoria?.alarmes ?? 0);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId());
   else if (!lado) tela.desenhar();
@@ -515,6 +525,11 @@ function abrirMesaDoEndereco() {
   else if (menu.atual() === 'mesa') mesa.abrir(alvo);
 }
 
+/** #/auditoria (o Aviso de alarme, um link guardado) abre a Auditoria. */
+function abrirAuditoriaDoEndereco() {
+  if (ehAuditoria(location.hash) && menu.atual() !== 'auditoria') escolherVisao('auditoria');
+}
+
 /** Reconexão do SSE: começa em 1 s e dobra até 30 s; volta ao começo quando chega um snapshot. */
 const RETRY_START_MS = 1000;
 const RETRY_MAX_MS = 30_000;
@@ -595,7 +610,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão ou a caixa da Mesa.
   navigator.serviceWorker.addEventListener('message', (event) => {
-    if (event.data?.type === 'open-hash' && (sessionFromHash(event.data.hash) || mesaDoEndereco(event.data.hash))) location.hash = event.data.hash;
+    if (event.data?.type === 'open-hash' && (sessionFromHash(event.data.hash) || mesaDoEndereco(event.data.hash) || ehAuditoria(event.data.hash))) location.hash = event.data.hash;
   });
 }
 
@@ -615,8 +630,10 @@ observaTopo.observe(document.documentElement);
 window.addEventListener('hashchange', openFromHash);
 window.addEventListener('hashchange', abrirProjetoDoEndereco);
 window.addEventListener('hashchange', abrirMesaDoEndereco);
+window.addEventListener('hashchange', abrirAuditoriaDoEndereco);
 abrirProjetoDoEndereco();
 abrirMesaDoEndereco();
+abrirAuditoriaDoEndereco();
 setInterval(tick, TICK_MS);
 tick();
 if (token) {

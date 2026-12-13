@@ -97,5 +97,25 @@ export function createMenu({ lista, liquido, inicial, aoEscolher }) {
     conta.title = `${n} sua vez`;
   }
 
-  return { atual: () => atual, marcar, contar };
+  /** O ponto de alarme ao lado de uma visão (a Auditoria: há alarme aberto); o texto vai ao leitor de tela e à dica. */
+  function alarmar(id, n) {
+    const botao = botoes.get(id);
+    if (!botao) return;
+    let ponto = botao.querySelector('.menu-item-ponto');
+    if (!(n > 0)) {
+      ponto?.remove();
+      botao.title = botao.querySelector('.menu-item-nome').textContent;
+      return;
+    }
+    if (!ponto) {
+      ponto = document.createElement('span');
+      ponto.className = 'menu-item-ponto';
+      botao.append(ponto);
+    }
+    const texto = n === 1 ? '1 alarme aberto' : `${n} alarmes abertos`;
+    ponto.textContent = texto;
+    botao.title = `${botao.querySelector('.menu-item-nome').textContent}: ${texto}`;
+  }
+
+  return { atual: () => atual, marcar, contar, alarmar };
 }

@@ -1,0 +1,25 @@
+/*
+ * Visão Auditoria (#138, spec-auditoria 3): sem quadro no canvas, ela usa as peças da página do Projeto (projetos.css:
+ * vidro, cabeça da seção, item, chip). Aqui só o que é dela: o subtítulo dentro da Situação, o detalhe inteiro do
+ * alarme e o link do GitHub.
+ */
+.auditoria .projeto-principal { flex-basis: 560px; }
+.auditoria-subtitulo { margin: var(--cb-esp-2) 0 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra); font-weight: 600; }
+.auditoria-checkup .auditoria-subtitulo { margin: 0; }
+.auditoria-checkup-texto { margin: 0; color: var(--cb-tinta); font-size: var(--cb-letra); }
+/* O detalhe vem inteiro (o porquê do alarme): quebra onde precisar, inclusive em nome longo de raia ou caminho. */
+.auditoria-detalhe { margin: var(--cb-esp-1-5) 0 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.45; overflow-wrap: anywhere; }
+.auditoria-detalhe:empty { display: none; }
+.auditoria-item.aberto { border-color: color-mix(in srgb, var(--cb-erro) 35%, transparent); }
+/* No celular o item vira uma coluna: o selo fica do tamanho do texto, não da linha. */
+.auditoria-item .projeto-chip { align-self: start; justify-self: start; }
+.auditoria-vazio { line-height: 1.45; }
+/* O link do GitHub é texto pequeno na cabeça: a área de toque cresce para 44 px sem mudar o desenho. */
+.auditoria-github {
+  display: inline-block; padding-block: 13px; margin-block: -13px; color: var(--cb-link); font-size: var(--cb-letra-p);
+  text-decoration: none; white-space: nowrap;
+}
+@media (hover: hover) { .auditoria-github:hover { text-decoration: underline; } }
+.auditoria-github:focus-visible, .auditoria-item a.projeto-item-titulo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+/* A tela não é de Sessões: o palco "Nenhuma sessão aberta" não aparece embaixo dela (como na Mesa). */
+body[data-visao='auditoria'] .vazio[data-estado='vazio'] { display: none; }

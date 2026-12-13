@@ -403,6 +403,12 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   fechar vão ao log (`alarme.abriu`, `alarme.fechou`). O Aviso `{ status: 'alarme', name, alvo, alarmeId, fechou }` só
   sai com Ação ativa ou Divergência, e o de fechar só se o de abrir saiu. `GET /api/auditoria/alarmes` devolve os
   abertos e os fechados das últimas 24 h; `alarmes.aoAbrirAlarme(fn)` é o gancho do Checkup.
+- **Tela de Auditoria** (#138, `src/auditoria.js`, `public/auditoria.js`): `GET /api/auditoria` junta os alarmes (com o
+  `nome` da regra), o último Checkup (`checkup: null` até o #139, que passa `checkup: () => ({ em, gatilho, resumo })` ao
+  `createAuditoriaRoutes`) e as issues abertas com o rótulo `auditoria`, lidas pelo `gh` do Mac com cache de 3 min
+  (`issues: { lista, erro, lidoEm, github }`; sem `gh`, sem login ou sem rede, `erro` diz o motivo e a lista é a última
+  boa). O snapshot leva `auditoria.alarmes` (quantos abertos), que acende o ponto do item no menu; o tique dos alarmes
+  manda um snapshot quando a conta muda. O Aviso de alarme abre `#/auditoria`.
 - **Sincronia da Raia** (#121, spec 3.4): o estado de cada raia no `GET /api/mesa` leva `sincronia { lidaEm, lendo,
   motivo }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca). Com a última
   chamada ao Dev-flow da raia saindo com 3 (Fila, passos, `events`, `whoami`, seja da medição, da conferência ou do

@@ -181,6 +181,13 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 }
 .menu-item-conta { margin-left: auto; }
 .fila[data-acesa] .fila-n, .menu-item-conta { background: var(--cb-esperando); color: var(--cb-tinta-sobre-esperando); }
+/* Auditoria (#138): o ponto de alarme aberto à direita, como a contagem da Mesa; o texto fica para o leitor de tela. */
+.menu-item-ponto {
+  flex: none; width: 8px; height: 8px; margin-left: auto; overflow: hidden; border-radius: 50%;
+  background: var(--cb-alarme); text-indent: 100%; white-space: nowrap;
+}
+/* No trilho o ponto vai para o canto do ícone. */
+body[data-trilho] .menu-item-ponto { position: absolute; top: var(--cb-esp-2); right: var(--cb-esp-2); margin: 0; }
 /* Máquinas: o item abre a Carga; as barras pequenas da pior Máquina ficam à direita, como a contagem da Mesa. */
 .menu-maquinas { margin-right: var(--cb-esp-3-5); }
 .menu-maquinas:not(:has(.menu-item:not([hidden]))) { display: none; }

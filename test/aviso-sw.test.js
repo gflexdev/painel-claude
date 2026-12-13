@@ -95,5 +95,5 @@ test('a visão Mesa está ligada: a raiz e o estilo no index.html, a tela no app
   const app = ler('app.js');
   assert.match(app, /mesa: \{ raiz: \$\('mesa'\)/, 'a Mesa na tabela TELAS');
   assert.match(app, /window\.addEventListener\('hashchange', abrirMesaDoEndereco\)/);
-  assert.match(app, /event\.data\?\.type === 'open-hash' && \(sessionFromHash\(event\.data\.hash\) \|\| mesaDoEndereco\(event\.data\.hash\)\)/);
+  assert.match(app, /event\.data\?\.type === 'open-hash' && \(sessionFromHash\(event\.data\.hash\) \|\| mesaDoEndereco\(event\.data\.hash\) \|\|/);
 });

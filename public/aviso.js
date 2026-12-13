@@ -1,7 +1,8 @@
 // O que o service worker mostra de um Aviso (Web Push). Puro, sem DOM: o sw.js importa daqui e os testes também.
 // O payload chega já aberto pelo navegador (ADR 0001): { status, name?, project?, machine?, sessionId?, pedido? }; o da
 // Mesa (status 'mesa') traz raia, caixa e contagens por caixa, sem título nem número de PR; o da Ação em Divergência
-// (status 'acao') traz o título da Ação, a raia e o id dela; o do alarme (status 'alarme'), a regra, o nome do alvo e se fechou.
+// (status 'acao') traz o título da Ação, a raia e o id dela; o do alarme (status 'alarme'), a regra, o nome do alvo e se fechou;
+// o do Checkup (status 'checkup'), o alvo e o diagnóstico curto.
 // Nunca leva comando nem trecho de resposta, porque aparece na tela bloqueada e no relógio.
 import { aparenciaDoAviso } from './aparencia.js';
 
@@ -86,7 +87,18 @@ function textoDoAlarme(aviso) {
     title: aviso.fechou === true ? `${regra}: resolvido` : regra,
     body: String(aviso.alvo ?? '').slice(0, 80),
     tag: id ? `alarme-${id}` : 'alarme',
-    url: '/#/mesa',
+    url: '/#/auditoria',
+  };
+}
+
+/** O Aviso do Checkup (spec-auditoria, 4): um por achado novo, com o alvo e o diagnóstico; abre a Auditoria. */
+function textoDoCheckup(aviso) {
+  const alvo = String(aviso.name ?? '').slice(0, 80);
+  return {
+    title: alvo ? `Checkup: ${alvo}` : 'Checkup',
+    body: String(aviso.diagnostico ?? '').slice(0, 160),
+    tag: `checkup-${Number.isInteger(aviso.checkupId) ? aviso.checkupId : 0}-${alvo}`,
+    url: '/#/auditoria',
   };
 }
 
@@ -98,6 +110,7 @@ function textoDoAviso(aviso) {
   if (aviso.status === 'mesa') return textoDaMesa(aviso);
   if (aviso.status === 'acao') return textoDaAcao(aviso);
   if (aviso.status === 'alarme') return textoDoAlarme(aviso);
+  if (aviso.status === 'checkup') return textoDoCheckup(aviso);
   const id = SESSION_ID.test(aviso.sessionId ?? '') ? aviso.sessionId : null;
   const where = [aviso.project, aviso.machine].filter((part) => typeof part === 'string' && part).join(', ');
   return {
