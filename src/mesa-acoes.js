@@ -373,6 +373,9 @@ export function createMesaAcoes(deps) {
     log(`mesa: ${chamada} em ${raia.id} (${a.maquina})`);
   }
 
+  /** O endereço da execução do Pipeline do PR do ambiente, pela Ficha da Change. */
+  const execucaoDe = async (raia, change, pr) => pipelineDaFicha(await medicao.ficha(raia.id, change), pr).execucoes.find((e) => e.url)?.url;
+
   /**
    * O reexecutar do Pipeline (spec 3.7): a execução do PR do ambiente sai da Ficha, o POST vai ao Woodpecker e a
    * execução nova entra em changes, junto com a ida a confirmando. A conferência lê a execução nova.
@@ -383,7 +386,7 @@ export function createMesaAcoes(deps) {
     let nova;
     try {
       if (!woodpecker) throw new Error('sem o token do Woodpecker nos Ajustes');
-      const url = pipelineDaFicha(await medicao.ficha(raia.id, c.change), c.pr).execucoes.find((e) => e.url)?.url;
+      const url = await execucaoDe(raia, c.change, c.pr);
       if (!url) throw new Error(`o #${c.pr} não tem execução do Pipeline na Ficha`);
       nova = await woodpecker.reexecutar(url);
     } catch (error) {
@@ -455,6 +458,14 @@ export function createMesaAcoes(deps) {
     if (corpo.acao === 'reprovar' && !nota) throw Object.assign(falha(400, 'reprovar pede o motivo'), { tipo: 'nota' });
     // Sem o token, a tela não mostra o Reexecutar; o pedido que chega assim mesmo não grava nada.
     if (corpo.acao === 'reexecutar_pipeline' && !woodpecker?.configurado()) throw falha(409, 'sem o token do Woodpecker nos Ajustes');
+    // Reexecutar código antigo se recusa antes de gravar, para não deixar Divergência a resolver. Sem a Ficha ou o
+    // Woodpecker agora, o próprio reexecutar confere de novo antes do POST.
+    if (corpo.acao === 'reexecutar_pipeline') {
+      for (const { change, pr } of novas) {
+        const motivo = await execucaoDe(raia, change, pr).then((url) => url && woodpecker.antigo(url)).catch(() => null);
+        if (motivo) throw falha(409, motivo);
+      }
+    }
     // A nota se confere antes de gravar qualquer Ação do pedido: sem ela, 400 e nada muda.
     // A que já está em curso volta com o 409 dela, não pede nota.
     const semNota = nota ? null : novas.map((nova) => {

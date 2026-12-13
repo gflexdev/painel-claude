@@ -27,7 +27,7 @@ execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyo
 
 const s = (n) => 1_765_000_000 + n;
 const PIPELINE = {
-  number: 17, status: 'failure',
+  number: 17, status: 'failure', branch: 'staging', commit: 'd1324014', event: 'push',
   workflows: [{
     id: 10, name: 'staging-web', state: 'failure',
     children: [
@@ -47,6 +47,7 @@ const servidor = createServer({ key: readFileSync(chave), cert: readFileSync(cer
   console.log(`${req.method} ${req.url} ${req.headers.authorization === `Bearer ${token}` ? 'token certo' : 'token errado'}`);
   if (req.headers.authorization !== `Bearer ${token}`) return json(401, { message: 'Unauthorized' });
   if (req.method === 'GET' && req.url === '/api/repos/5/pipelines/17') return json(200, PIPELINE);
+  if (req.method === 'GET' && req.url.startsWith('/api/repos/5/pipelines?')) return json(200, [PIPELINE]);
   if (req.url === '/api/repos/5/logs/17/103') return json(200, LOG);
   if (req.method === 'POST' && req.url === '/api/repos/5/pipelines/17') {
     reexecutadaEm = Date.now();

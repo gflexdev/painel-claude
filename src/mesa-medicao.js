@@ -27,6 +27,10 @@ const TEMPO_DA_TRAIN = 60_000;
 /** O motivo da Raia desatualizada com o Dev-flow fora (o cliente saiu com 3). */
 const MOTIVO_FORA = 'o Dev-flow não respondeu';
 const VELHO_DEMAIS = 10 * MIN;
+/** Os estados do jp em que a Change espera o Pipeline (staging, production). */
+const NO_PIPELINE = new Set(['5c', '7c']);
+/** O Pipeline leva uns 10 min; parada há mais que isto, a leitura do Dev-flow pode estar velha. */
+const PARADA_NO_PIPELINE = 15 * MIN;
 
 const chaveDa = (l) => l.prod ?? l.hml;
 const chavesDo = (leitura, grupo) => new Set((leitura?.grupos?.[grupo] ?? []).map(chaveDa));
@@ -73,6 +77,7 @@ export function createMedicao(deps) {
   const trens = new Map();
   const lendo = new Map();
   const bases = new Map();
+  const relidas = new Map();
   const fila = [];
   let rodando = null;
   let corrente = Promise.resolve();
@@ -171,6 +176,30 @@ export function createMedicao(deps) {
     } catch (error) {
       e.erro = { ...erroDoPlugin(error), versao: plugin.versao, maquina: 'mac', em: agora() };
       e.fora = e.erro.tipo === 'fora';
+    }
+  }
+
+  /**
+   * Manda o Dev-flow reler as Changes que a Fila anterior deixou paradas no Pipeline, antes de ler a Fila: o Dev-flow
+   * não relê sozinho quando outro push publica o que foi cancelado. Cada uma no máximo a cada 20 min (cota do GitHub).
+   */
+  async function relerParadas(raia, e) {
+    const paradas = [...(e.leitura?.grupos.publicarHml ?? []), ...(e.leitura?.grupos.publicarProd ?? [])]
+      .filter((l) => NO_PIPELINE.has(l.state) && l.prod && agora() - Date.parse(l.desde) >= PARADA_NO_PIPELINE);
+    for (const l of paradas) {
+      const chaveDaChange = `${raia.id}:${l.prod}`;
+      if (agora() - (relidas.get(chaveDaChange) ?? -Infinity) < INTERVALOS.fila) continue;
+      try {
+        await noMac(raia, 'reler', { pr: l.prod });
+      } catch (error) {
+        onError(`o Dev-flow não releu o #${l.prod} de ${raia.id}`, error, { raia: raia.id });
+        if (error.tipo !== 'recusa') return;
+        continue;
+      }
+      relidas.set(chaveDaChange, agora());
+      // O que estava guardado é de antes da releitura.
+      fichas.delete(chaveDaChange);
+      for (const ambiente of ['staging', 'production']) trens.delete(`${raia.id}:${ambiente}`);
     }
   }
 
@@ -303,6 +332,9 @@ export function createMedicao(deps) {
         const pr = ambiente === 'staging' ? p.hml : p.prod;
         try {
           p.pipeline = pipelineDaFicha(await ficha(raia.id, p.prod), pr);
+          // Ainda cancelada numa releitura bem depois do fim: nada publicou. Antes disso, o Pipeline do push que cancelou
+          // ainda pode estar rodando.
+          p.relido = (relidas.get(`${raia.id}:${p.prod}`) ?? 0) >= Math.max(0, ...p.pipeline.execucoes.map((x) => Date.parse(x.fim) || 0)) + PARADA_NO_PIPELINE;
         } catch {
           p.pipeline = null;
         }
@@ -348,7 +380,10 @@ export function createMedicao(deps) {
     }
     const comClone = lista.filter((m) => raia.clones[m.id] && !e.semClone.some((s) => s.maquina === m.id));
     const mac = comClone.find((m) => m.tipo === 'mac');
-    if (tipo === 'tudo' && mac) await lerFila(raia, e, mac);
+    if (tipo === 'tudo' && mac) {
+      await relerParadas(raia, e);
+      await lerFila(raia, e, mac);
+    }
     for (const m of lista) {
       if (!comClone.includes(m)) {
         delete e.rascunhos[m.id];

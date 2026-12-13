@@ -57,6 +57,7 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const reexecutadas = [];
   const woodpecker = {
     configurado: () => woodpecker.token !== false,
+    antigo: async () => woodpecker.motivo ?? null,
     reexecutar: async (url) => {
       reexecutadas.push([url, banco.acoesEmCurso().map((a) => [a.tipo, a.estado])]);
       if (woodpecker.falha) throw new Error(woodpecker.falha);
@@ -226,6 +227,14 @@ test('reexecutar o Pipeline (#126): sem token, 409 sem gravar; o Woodpecker que 
   const e3 = await erroDe(semExecucao.acoes.pedir({ raia: 'BETA', acao: 'reexecutar_pipeline', caixa: 'staging', prs: [1172] }));
   assert.deepEqual([e3.status, e3.message], [502, 'o #1171 não tem execução do Pipeline na Ficha']);
   assert.equal(semExecucao.reexecutadas.length, 0);
+});
+
+test('reexecutar código antigo é recusado antes de gravar: nenhuma Ação, nenhuma Divergência', async () => {
+  const app = montar();
+  app.woodpecker.motivo = 'a branch staging já tem a execução #19, mais nova';
+  const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'reexecutar_pipeline', caixa: 'staging', prs: [1172] }));
+  assert.deepEqual([e.status, e.message], [409, app.woodpecker.motivo]);
+  assert.deepEqual([app.banco.acoesEmCurso().length, app.reexecutadas.length, app.divergencias.length], [0, 0, 0]);
 });
 
 test('revisar todas (crit. 16): 13 PRs viram 13 Ações; 4 por máquina executam, 5 aguardam; a encerrada puxa a mais antiga', async () => {

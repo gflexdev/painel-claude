@@ -180,6 +180,7 @@ export function rodar(qual, args) {
     guardar('rascunhos-descartados.json', [...lista('rascunhos-descartados.json'), Number(rascunho)]);
     return process.stdout.write(`Pending review of PR #${rascunho} discarded\n`);
   }
+  if (qual === 'devflow' && /^reread \d+$/.test(comando)) return process.stdout.write(`reread : PR #${args[1]}\n`);
   if (qual === 'devflow' && comando === 'whoami') {
     // O login é da máquina (o whoami roda no HOME): enquanto o arquivo de JP_FALSO_SEM_LOGIN existir, ele está vencido.
     if (process.env.JP_FALSO_SEM_LOGIN && existsSync(process.env.JP_FALSO_SEM_LOGIN)) return sair(1, '🛑 the Dev-flow session expired: run `devflow login`');

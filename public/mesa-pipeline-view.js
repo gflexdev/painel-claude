@@ -4,7 +4,7 @@
 // falhou, e o Reexecutar (#126) com o token. Os itens vêm de pipelineDaVista (mesa.js).
 import { el } from './format.js';
 
-const MARCA = { ok: ['✓', 'verde'], falhou: ['✕', 'falhou'], rodando: ['●', 'rodando'], nao_rodou: ['·', 'não rodou'] };
+const MARCA = { ok: ['✓', 'verde'], falhou: ['✕', 'falhou'], rodando: ['●', 'rodando'], nao_rodou: ['·', 'não rodou'], cancelado: ['↷', 'cancelado'] };
 
 /**
  * Os nós de um Pipeline, para o bloco de quem chama. `comPr` põe o número quando há mais de um; `botao(b)` desenha o
@@ -32,6 +32,7 @@ export function pipelineNos(item, { comPr = false, botao = null } = {}) {
     return li;
   }));
   const nos = [cabeca, lista];
+  if (item.aviso) nos.push(el('p', 'mesa-nota', item.aviso));
   if (item.erro) nos.push(el('p', 'mesa-gaveta-erro', item.erro));
   if (item.log) {
     const log = el('pre', 'mesa-pipeline-log', item.log.texto);

@@ -41,3 +41,8 @@ pediu e confere.
   formato, e o painel avisa quando faltar um campo que ele lê.
 - O painel guarda um token do Woodpecker da Onebeat. Ele é um segredo novo, só no Mac e nunca no navegador.
 - A Sessão do motor passa a pertencer a uma Demanda ou a uma Ação.
+- A Mesa pede `devflow reread` das Changes paradas no Pipeline (5c e 7c) há mais de 15 min, no máximo a cada 20 min
+  cada uma, antes de ler a Fila: o Dev-flow só vê a execução verde que veio depois de uma cancelada quando relê o PR.
+  Cada releitura gasta cota do GitHub.
+- O Reexecutar é recusado quando a branch tem uma execução mais nova de outro commit: a antiga publicaria código
+  antigo.

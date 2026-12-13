@@ -21,6 +21,8 @@ const CHAMADAS = Object.freeze({
   passos: () => `${DEVFLOW} step-session list --json`,
   // Os eventos que contam de um PR (o review publicado: `review` ou `approved`), pelo HTTP do Dev-flow, sem git.
   eventos: ({ pr }) => `${DEVFLOW} events ${pr} --json`,
+  // Manda o Dev-flow reler o PR no GitHub: o cancelado que outro push já publicou só sai de 5c/7c relido.
+  reler: ({ pr }) => `${DEVFLOW} reread ${pr}`,
   rascunhos: () => `${RASCUNHO} list --json`,
   // O texto de cada rascunho, um JSON por linha: os motivos que a Mesa mostra para você decidir sem abrir a sessão.
   relatorios: () => `{ jq -c '{pr, relatorio}' "$(git rev-parse --path-format=absolute --git-common-dir)"/flow/rascunhos/*.json 2>/dev/null || true; }`,
@@ -43,14 +45,14 @@ const CHAMADAS = Object.freeze({
   login: () => 'echo "host $(hostname)"; bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh" whoami 2>&1; echo "saida $?"',
 });
 export const TEMPOS = Object.freeze({
-  fila: 300_000, passos: 30_000, eventos: 30_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 120_000, train_rodando: 30_000, login: 30_000,
+  fila: 300_000, passos: 30_000, eventos: 30_000, reler: 60_000, rascunhos: 30_000, relatorios: 30_000, ficha: 60_000, train: 120_000, train_rodando: 30_000, login: 30_000,
   registros: 30_000, descartar_rascunho: 30_000, descartar_registro: 30_000, descartar_passo: 30_000, validar: 30_000, reprovar: 30_000,
 });
 /** A chave do registro local de uma Sessão de passo (session.sh): `review-<PR>` ou `esteira-hml|prod`. */
 export const CHAVE_DO_REGISTRO = /^(review-[1-9]\d{0,6}|esteira-(hml|prod))$/;
 const ID_DO_PASSO = /^[\w-]{1,80}$/;
 const PR = /^\d{1,7}$/;
-const PEDEM_PR = new Set(['ficha', 'descartar_rascunho', 'eventos', 'validar', 'reprovar']);
+const PEDEM_PR = new Set(['ficha', 'descartar_rascunho', 'eventos', 'reler', 'validar', 'reprovar']);
 const AMBIENTES = new Set(['staging', 'production']);
 
 /** Os campos de uma linha da Fila que a Mesa lê (spec 2). O resto da linha fica de fora da leitura guardada. */
