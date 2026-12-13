@@ -47,7 +47,11 @@ export function maquinasDaRaia(raia, maquinas) {
  * A Ação da linha: a ativa, ou a validada que a leitura ainda não alcançou (raia.recentes). Sem esta, a linha voltaria
  * a mostrar o rascunho já publicado e o ▶ de novo, até a próxima medição.
  */
-const novaDe = (raia, l) => [...(raia.andamento ?? []), ...(raia.recentes ?? [])].find((a) => a.changes.some((c) => c.change === numero(l))) ?? null;
+const daChange = (a, l) => a.changes.some((c) => c.change === numero(l));
+// A recente só vale enquanto a leitura ainda mostra a Change na caixa onde a Ação agiu: na caixa seguinte ela não é dali.
+const naCaixaDa = (raia, a, l) => (raia.leitura?.grupos?.[CAIXAS.find((c) => c.id === a.caixa)?.grupo] ?? []).some((x) => numero(x) === numero(l));
+const novaDe = (raia, l) => (raia.andamento ?? []).find((a) => daChange(a, l))
+  ?? (raia.recentes ?? []).find((a) => daChange(a, l) && naCaixaDa(raia, a, l)) ?? null;
 /** O passo do Dev-flow é de uma ação da Mesa (mesma chave e mesma máquina)? Ele não aparece de novo como "fora". */
 // A aguardando e a Divergência não têm sessão viva: o passo vivo na máquina delas é de fora (é ele que segura a aguardando).
 const daMesa = (raia, p) => (raia.andamento ?? []).some((a) => !['aguardando', 'divergencia'].includes(a.estado) && a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr
