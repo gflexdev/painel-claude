@@ -8,8 +8,11 @@ Toda mudança em `public/` (Tela, componente, texto, cor, animação) segue `doc
   `better-ui`, teclado, foco e ARIA com `better-accessibility`.
 - **Valor que não existe em `public/tokens.css`:** crie o token lá, não escreva o valor no componente. O
   `test/estilo.test.js` recusa cor, letra, fonte, canto e tempo soltos.
-- **Antes do PR**, rode `npm test` e peça ao dono o `/interface-review` da mudança (só ele inicia essa skill). Corrija
-  os achados HIGH antes do merge.
+- **Antes do PR**, rode `npm test`, abra a tela mudada em 320 px num painel de teste (nada passa da borda nem encosta)
+  e peça ao dono o `/interface-review` da mudança (só ele inicia essa skill). Corrija os achados HIGH antes do merge.
+- **Painel de teste:** o servidor fixa a versão dos arquivos de `public/` quando sobe; reinicie-o depois de editar.
+- **Atualizar o painel instalado no Mac:** `bash instalar.sh` num checkout igual à `main` (o `npm run install-mac` não
+  copia o código, só refaz hooks e serviço).
 - **Revisão da plataforma toda:** `better-interface`, com o relatório em `docs/estudos/`.
 - **Decisão nova de interface** (muda uma regra de `docs/interface.md` ou diverge do canvas): registre-a no mesmo PR.
 
