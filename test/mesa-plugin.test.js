@@ -123,13 +123,13 @@ test('as listas das Sessões de passo e dos rascunhos', () => {
     now: '2026-12-10T18:28:28Z',
     sessions: [
       { id: 'a', repo: 'onebeatco/jaguar-beta', step: 'review', pr: 1175, environment: null, login: 'batista', machine: 'vps-dev', since: '2026-12-10T18:00:00Z', heartbeat_at: 'x', draft_ready: false },
-      { id: 'b', repo: 'onebeatco/jaguar-beta', step: 'train', pr: null, environment: 'staging', login: 'eu', machine: 'MacBook-Pro.local', since: '2026-12-10T17:00:00Z', draft_ready: false },
+      { id: 'b', repo: 'onebeatco/jaguar-beta', step: 'train', pr: null, environment: 'staging', login: 'eu', machine: 'MacBook-Pro.local', since: '2026-12-10T17:00:00Z', draft_ready: false, without_heartbeat: { minutes: 298 } },
       { id: 'c', repo: 'onebeatco/outro', step: 'review', pr: 1, machine: 'x' },
     ],
   });
   assert.deepEqual(passosDaSaida(passos, 'onebeatco/jaguar-beta'), [
-    { id: 'a', passo: 'review', pr: 1175, ambiente: null, login: 'batista', host: 'vps-dev', desde: '2026-12-10T18:00:00Z', sinal: 'x', rascunhoPronto: false },
-    { id: 'b', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', host: 'MacBook-Pro.local', desde: '2026-12-10T17:00:00Z', sinal: null, rascunhoPronto: false },
+    { id: 'a', passo: 'review', pr: 1175, ambiente: null, login: 'batista', host: 'vps-dev', desde: '2026-12-10T18:00:00Z', sinal: 'x', semSinal: false, rascunhoPronto: false },
+    { id: 'b', passo: 'train', pr: null, ambiente: 'staging', login: 'eu', host: 'MacBook-Pro.local', desde: '2026-12-10T17:00:00Z', sinal: null, semSinal: true, rascunhoPronto: false },
   ]);
   assert.deepEqual(passosDaSaida(passos, null), [], 'sem o repositório (antes da primeira Fila), nenhuma');
   assert.throws(() => passosDaSaida('nada', 'x'), (e) => e.tipo === 'formato');

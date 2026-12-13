@@ -74,7 +74,8 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
   const { estado } = acao;
   if (PUBLICACAO.has(acao.tipo)) {
     const ambiente = acao.caixa === 'production' ? 'production' : 'staging';
-    if (passos.some((p) => p.passo === 'train' && p.ambiente === ambiente)) return null;
+    // A Train sem sinal (a sessão morreu sem fechar o passo) não segura mais a Ação.
+    if (passos.some((p) => p.passo === 'train' && p.ambiente === ambiente && !p.semSinal)) return null;
     const confirmadas = subiram(acao, eventos, fila);
     // Parada não é fim: a Train pede o seu OK antes do primeiro merge, às vezes antes de o passo aparecer.
     if (estado === 'executando') return confirmadas.length || sessaoEncerrada ? { tipo: 'sessaoFim' } : null;
