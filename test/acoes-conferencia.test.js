@@ -483,3 +483,22 @@ test('executando com o Dev-flow fora: o relógio do prazo para e o tempo fora n�
   await app.conferencia.tique();
   assert.equal(acoes[0].estado, 'divergencia');
 });
+
+test('a Train esperando o seu OK por 1 h não vira Divergência: esperar você não é parar', async () => {
+  const acoes = [trainDe7()];
+  let situacao = 'waiting';
+  const app = montar(acoes, { sessoes: [{ id: 's1', encerradaEm: null }], situacao: () => situacao });
+  // Antes do primeiro merge a Train ainda não tem passo (ou tem, sem heartbeat): só a sessão esperando dá sinal.
+  app.estado.passos = [passoDaTrain()];
+  for (let m = 0; m <= 60; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual([app.fatos, acoes[0].estado], [[], 'executando'], '1 h esperando você');
+  // Você respondeu e o turno acabou sem fechar o passo: daí o relógio corre.
+  situacao = 'idle';
+  app.relogio.agora = 100_000 + 80 * MIN;
+  await app.conferencia.tique();
+  assert.equal(acoes[0].estado, 'divergencia');
+  assert.match(acoes[0].motivo, /: sessão parada, passo da Train/);
+});

@@ -393,7 +393,7 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   `#/mesa/<raia>/acao/<id>`; a validada não avisa.
 - **Prazo em executando** (#137, spec-auditoria 2): entrar em executando liga `prazo_ate` pelo `SEM_SINAL_MS` do tipo
   (20 min review, release e Train; 10 min as demais). A cada leitura, a conferência empurra o prazo quando a sessão da
-  Ação está trabalhando ou o passo dela no Dev-flow (`passoDaAcao`) trouxe heartbeat diferente do último visto; a
+  Ação está trabalhando ou esperando você (`waiting`: só parada, encerrada ou com erro deixam o relógio correr) ou o passo dela no Dev-flow (`passoDaAcao`) trouxe heartbeat diferente do último visto; a
   Ação de antes disso, sem prazo, ganha um. Vencido, o fato `prazo` leva `parou` e a Ação vira Divergência com "parou
   de dar sinal há N min: …". O relógio parado do Dev-flow fora vale aqui também.
 - **Alarmes** (#137, `src/alarmes.js`): leitura velha (Fila > 45 min ou passos > 15 min, só Raias com a Medição

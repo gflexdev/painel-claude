@@ -30,7 +30,8 @@ serviu para achar a causa.
 
 ## 2. Prazo em Executando e as regras de alarme
 
-**Prazo por falta de sinal.** Em executando, o prazo conta do último sinal de vida: a sessão trabalhando, o passo do
+**Prazo por falta de sinal.** Em executando, o prazo conta do último sinal de vida: a sessão trabalhando ou esperando você (a Train pedindo o OK,
+uma pergunta: esperar você não é parar), o passo do
 Dev-flow com heartbeat novo, ou um fato da conferência. Vencido, a Ação vira Divergência com o porquê ("parou de dar
 sinal há 20 min: sessão parada, passo #245 sem heartbeat desde 00:24").
 - 20 min: review, release, train.

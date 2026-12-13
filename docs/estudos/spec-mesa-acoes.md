@@ -56,7 +56,7 @@ O núcleo é um módulo sem I/O: recebe a Ação e um fato, e devolve o estado n
 | executando | a sessão terminou o passo, ou o script saiu com 0 | confirmando |
 | executando | o script saiu com 1 (recusa do Dev-flow) | divergência (a recusa como motivo) |
 | executando | a máquina não responde | aguardando ("a máquina X não responde") |
-| executando | parou de dar sinal: 20 min (review, release, Train) ou 10 min (as demais) sem a sessão trabalhando, sem heartbeat novo do passo dela no Dev-flow e sem fato novo da conferência | divergência ("parou de dar sinal há 20 min: sessão parada, passo da Train sem heartbeat desde 00:24") |
+| executando | parou de dar sinal: 20 min (review, release, Train) ou 10 min (as demais) sem a sessão trabalhando ou esperando você, sem heartbeat novo do passo dela no Dev-flow e sem fato novo da conferência | divergência ("parou de dar sinal há 20 min: sessão parada, passo da Train sem heartbeat desde 00:24") |
 | confirmando | a leitura mostra o Efeito esperado | validada |
 | confirmando | o prazo passou, ou a leitura contradiz | divergência |
 | divergência | tentar de novo | resolvida, com uma Ação nova ligada (`refeita_por`) |

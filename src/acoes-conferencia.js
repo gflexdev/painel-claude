@@ -61,7 +61,9 @@ export const passoSemSinal = (p) => {
   const desde = p.sinal ? horaDe(p.sinal) : null;
   return `passo ${p.passo === 'train' ? 'da Train' : 'do review'} sem heartbeat${desde ? ` desde ${desde}` : ''}`;
 };
-const SESSAO_PAROU = Object.freeze({ idle: 'sessão parada', waiting: 'sessão esperando você', error: 'sessão com erro' });
+/** A sessão que conta como sinal de vida: trabalhando, ou esperando você (o painel já avisa por ela). */
+const VIVA = new Set(['working', 'waiting']);
+const SESSAO_PAROU = Object.freeze({ idle: 'sessão parada', error: 'sessão com erro' });
 
 /**
  * Os PRs cujos eventos a Ação precisa nesta leitura: o review só depois de o passo sumir; a release e a Train, o de
@@ -162,7 +164,8 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
   const heartbeats = new Map();
 
   /**
-   * A Ação em executando deu sinal de vida nesta leitura? A sessão trabalhando ou o heartbeat novo do passo dela.
+   * A Ação em executando deu sinal de vida nesta leitura? A sessão trabalhando ou esperando você (a Train pedindo o OK,
+   * uma pergunta: esperar você não é parar), ou o heartbeat novo do passo dela. Parada, encerrada ou com erro, não.
    * `parou` diz o que está parado, para o porquê da Divergência.
    */
   function sinalDa(a, sessoes, passos) {
@@ -171,9 +174,9 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
     const novo = p?.sinal != null && !p.semSinal && heartbeats.get(a.id) !== p.sinal;
     if (p?.sinal != null) heartbeats.set(a.id, p.sinal);
     const partes = [];
-    if (sessoes.length) partes.push(abertas.length ? SESSAO_PAROU[abertas.find((x) => x !== 'working')] ?? 'sessão parada' : 'sessão encerrada');
+    if (sessoes.length) partes.push(abertas.length ? SESSAO_PAROU[abertas.find((x) => !VIVA.has(x))] ?? 'sessão parada' : 'sessão encerrada');
     if (p) partes.push(passoSemSinal(p));
-    return { vivo: abertas.includes('working') || novo, parou: partes.join(', ') || null };
+    return { vivo: abertas.some((x) => VIVA.has(x)) || novo, parou: partes.join(', ') || null };
   }
   let rodando = null;
   const raiaDa = (a) => raias().find((r) => chave(r.projeto) === chave(a.projeto) && chave(r.repositorio) === chave(a.repositorio)) ?? null;

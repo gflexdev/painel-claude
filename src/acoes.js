@@ -81,7 +81,8 @@ export const PRAZO_MS = Object.freeze({
 });
 /**
  * Quanto a Ação em executando fica sem sinal de vida antes de virar Divergência (spec-auditoria, 2): a sessão
- * trabalhando, o heartbeat novo do passo dela no Dev-flow ou um fato da conferência empurram o prazo. Chutes também.
+ * trabalhando ou esperando você, o heartbeat novo do passo dela no Dev-flow ou um fato da conferência empurram o prazo.
+ * Chutes também.
  */
 export const SEM_SINAL_MS = Object.freeze({
   review: 20 * MIN, release: 20 * MIN, train: 20 * MIN, publicar_review: 10 * MIN, descartar_rascunho: 10 * MIN, descartar_registro: 10 * MIN,
