@@ -9,7 +9,7 @@ export const NIVEIS_DO_LOG = Object.freeze(['info', 'aviso', 'erro']);
 export const DIAS_GUARDADOS = 14;
 /** O erro que segue repetindo vira uma linha com `vezes` a cada 10 min, não uma por tique. */
 export const JANELA_DA_REPETICAO_MS = 10 * 60_000;
-const CAMPOS = ['raia', 'acao', 'sessao', 'maquina', 'porque', 'ms', 'erro', 'vezes'];
+const CAMPOS = ['raia', 'acao', 'sessao', 'maquina', 'porque', 'ms', 'erro', 'vezes', 'gatilho', 'situacao', 'achados', 'tokens'];
 const ARQUIVO = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 const MAX_ERRO = 1000;
 const DIA_MS = 86_400_000;
@@ -70,7 +70,8 @@ export function createRegistro({ dir, agora = Date.now, falhou = () => {} }) {
   }
 
   /**
-   * Grava um acontecimento: { nivel, evento, msg, raia?, acao?, sessao?, maquina?, porque?, ms?, erro? }. `erro` pode
+   * Grava um acontecimento: { nivel, evento, msg, raia?, acao?, sessao?, maquina?, porque?, ms?, erro? } (e, na
+   * `checkup.rodou`, gatilho, situacao, achados e tokens). `erro` pode
    * ser o Error (vira o texto do stderr ou a mensagem). Aviso e erro iguais ao último da mesma fonte só contam.
    */
   function registrar({ nivel = 'info', evento, msg, ...resto }) {

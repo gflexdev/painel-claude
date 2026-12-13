@@ -145,6 +145,13 @@ export const MIGRACOES = Object.freeze([
      aberto_em INTEGER NOT NULL, fechado_em INTEGER, detalhe TEXT NOT NULL, avisado INTEGER NOT NULL DEFAULT 0);
    CREATE UNIQUE INDEX alarme_aberto ON alarme (regra, alvo) WHERE fechado_em IS NULL;
    CREATE INDEX alarme_fechado ON alarme (fechado_em);`,
+  // 12: as rodadas do Checkup (spec-auditoria, 4): o gatilho, a situação, os achados (JSON), os tokens e o custo, e o
+  // erro quando a rodada não chegou ao fim (aí situação e achados ficam vazios).
+  `CREATE TABLE checkup (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, em INTEGER NOT NULL, gatilho TEXT NOT NULL, situacao TEXT CHECK (situacao IN ('ok', 'alerta')),
+     achados TEXT NOT NULL DEFAULT '[]', ms INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, saida INTEGER NOT NULL DEFAULT 0,
+     cache_lido INTEGER NOT NULL DEFAULT 0, cache_gravado INTEGER NOT NULL DEFAULT 0, custo_api_usd REAL NOT NULL DEFAULT 0, erro TEXT);
+   CREATE INDEX checkup_em ON checkup (em);`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -179,6 +186,9 @@ const COLUNA_DA_ACAO_NOVA = Object.freeze({
 const ATIVAS = "('registrada', 'aguardando', 'executando', 'confirmando', 'divergencia')";
 const ALARME = `SELECT id, regra, alvo, rotulo, detalhe, aberto_em AS abertoEm, fechado_em AS fechadoEm, avisado FROM alarme`;
 const alarmeDaLinha = (l) => (l ? { ...l, avisado: l.avisado === 1 } : null);
+const CHECKUP = `SELECT id, em, gatilho, situacao, achados, ms, entrada, saida, cache_lido AS cacheLido, cache_gravado AS cacheGravado,
+  custo_api_usd AS custo, erro FROM checkup`;
+const checkupDaLinha = (l) => (l ? { ...l, achados: JSON.parse(l.achados) } : null);
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
 const bit = (valor) => (valor ? 1 : 0);
 
@@ -466,6 +476,16 @@ export function createBanco({ arquivo }) {
     alarmesAbertos: () => db.prepare(`${ALARME} WHERE fechado_em IS NULL ORDER BY aberto_em, id`).all().map(alarmeDaLinha),
     /** Os fechados desde `desde`, do mais novo ao mais antigo. */
     alarmesFechados: (desde, limite) => db.prepare(`${ALARME} WHERE fechado_em >= ? ORDER BY fechado_em DESC, id DESC LIMIT ?`).all(desde, limite).map(alarmeDaLinha),
+    /** Grava uma rodada do Checkup e devolve-a. */
+    gravarCheckup({ em, gatilho, situacao = null, achados = [], ms = 0, entrada = 0, saida = 0, cacheLido = 0, cacheGravado = 0, custo = 0, erro = null }) {
+      const { lastInsertRowid } = db.prepare(`INSERT INTO checkup (em, gatilho, situacao, achados, ms, entrada, saida, cache_lido, cache_gravado, custo_api_usd, erro)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(em, gatilho, situacao, JSON.stringify(achados), ms, entrada, saida, cacheLido, cacheGravado, custo, erro);
+      return checkupDaLinha(db.prepare(`${CHECKUP} WHERE id = ?`).get(lastInsertRowid));
+    },
+    /** A última rodada (com `semErro`, a última que chegou ao fim), ou null. */
+    ultimoCheckup: ({ semErro = false } = {}) => checkupDaLinha(db.prepare(`${CHECKUP}${semErro ? ' WHERE erro IS NULL' : ''} ORDER BY em DESC, id DESC LIMIT 1`).get()),
+    /** As rodadas desde `desde`, da mais nova para a mais antiga. */
+    checkupsDesde: (desde, limite) => db.prepare(`${CHECKUP} WHERE em >= ? ORDER BY em DESC, id DESC LIMIT ?`).all(desde, limite).map(checkupDaLinha),
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
     ligacaoDe: (sessaoId) => plano(db.prepare(`${LIGACAO} WHERE sessao_id = ?`).get(sessaoId)),

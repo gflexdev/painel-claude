@@ -74,6 +74,16 @@ Avaliar e fechar fica no GitHub. Segue `docs/interface.md`.
   problema; o mesmo achado no Checkup seguinte não repete). Cada rodada vira um registro (`checkup`: em, gatilho,
   situacao, achados, tokens).
 
+Feito no #139: `src/checkup.js`. O `query` do SDK direto, sem sessão (`persistSession: false`, sem hooks, sem as
+configurações do disco, fora da descoberta), com `tools: []`, `allowedTools` só com as quatro leituras do MCP em processo
+`checkup` (`log`, `acoes`, `sincronia`, `alarmes`) e `permissionMode: 'dontAsk'` negando o resto. Modelo em
+`MODELO_DO_CHECKUP`. A resposta vem pelo `outputFormat` (JSON Schema) e é conferida; torta vira rodada com `erro`, sem
+Aviso. A tabela `checkup` guarda também ms, tokens e custo. O Aviso é `{ status: 'checkup', name: alvo, diagnostico,
+checkupId }` e abre `#/auditoria`; vale a trava dos alarmes (só com Ação ativa ou Divergência), e o mesmo achado (o
+mesmo alvo e metade das palavras do diagnóstico) da rodada anterior em alerta não avisa de novo. A rota
+`GET /api/auditoria` leva `checkup` (o último) e `diagnosticos` (os achados das últimas 24 h, repetidos juntos com
+`vezes`). Uma rodada real com dados de teste: ~8,6 mil tokens (a maior parte cache), ~US$ 0,0016, ~12 s.
+
 ## 5. Auditoria
 
 - Modelo configurável (Haiku; sobe para Sonnet se ficar raso). Intervalo nos Ajustes, começa em 3 h.

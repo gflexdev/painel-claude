@@ -3,7 +3,7 @@
 // GET /api/auditoria ao abrir, quando a conta de alarmes abertos do snapshot muda e a cada minuto com a tela aberta.
 import { el } from './format.js';
 import {
-  VAZIOS, avisoDasIssues, linhaDaIssue, linhaDoAlarme, linhaDoFechado, resumoDaAuditoria, textoDoCheckup,
+  VAZIOS, avisoDasIssues, diagnosticosRecentes, linhaDaIssue, linhaDoAlarme, resumoDaAuditoria, textoDoCheckup,
 } from './auditoria.js';
 
 const RELER_MS = 60_000;
@@ -21,7 +21,10 @@ function parte(id, titulo, resumo) {
   return no;
 }
 
-/** A linha de um alarme (aberto ou fechado): a regra em destaque, o alvo e quando, e o detalhe inteiro. */
+/**
+ * A linha de um alarme (aberto ou fechado) ou de um achado do Checkup: o nome em destaque, o alvo e quando, o detalhe
+ * inteiro e, no achado, a sugestão.
+ */
 function itemDoAlarme(linha, aberto) {
   const item = el('div', `projeto-item auditoria-item${aberto ? ' aberto' : ''}`);
   const texto = el('div', 'projeto-item-texto');
@@ -31,6 +34,7 @@ function itemDoAlarme(linha, aberto) {
   onde.append(el('b', '', linha.alvo), ` · ${linha.quando}`, linha.durou ? ` · ${linha.durou}` : '');
   meta.append(onde);
   texto.append(el('div', 'projeto-item-titulo', linha.nome), meta, el('p', 'auditoria-detalhe', linha.detalhe));
+  if (linha.sugestao) texto.append(el('p', 'projeto-nota', linha.sugestao));
   item.append(texto);
   if (aberto) item.append(el('span', 'projeto-chip erro', '⚠ aberto'));
   return item;
@@ -95,8 +99,9 @@ export function createAuditoriaView({ raiz, api, agora, versao }) {
 
   function diagnosticos() {
     const secao = parte('diagnosticos', 'Diagnósticos recentes', el('span', 'projeto-resumo', 'últimas 24 h'));
-    if (!dados.recentes.length) secao.append(vazio(VAZIOS.diagnosticos));
-    else secao.append(...dados.recentes.map((a) => itemDoAlarme(linhaDoFechado(a, agora()), false)));
+    const linhas = diagnosticosRecentes(dados, agora());
+    if (!linhas.length) secao.append(vazio(VAZIOS.diagnosticos));
+    else secao.append(...linhas.map((linha) => itemDoAlarme(linha, false)));
     return secao;
   }
 

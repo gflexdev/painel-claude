@@ -44,15 +44,36 @@ export const linhaDoFechado = (a, agora) => ({
   detalhe: a.detalhe ?? '',
 });
 
+/** O gatilho do Checkup em palavras. */
+const GATILHOS = Object.freeze({ alarme: 'alarme aberto', intervalo: `conferência de 15${NBSP}min` });
+
 /**
- * O último Checkup (#139 preenche: { em, gatilho, resumo }). Sem ele, o estado vazio diz quando ele vai rodar.
+ * O último Checkup ({ em, gatilho, situacao, resumo }, de src/checkup.js). Sem ele, o estado vazio diz quando ele vai rodar.
  * @returns {{ vazio: true, texto: string, dica: string } | { vazio: false, quando: string, gatilho: string, resumo: string }}
  */
 export function textoDoCheckup(checkup, agora) {
   if (!checkup) {
     return { vazio: true, texto: 'Nenhum Checkup ainda.', dica: `Ele roda quando um alarme abre e, com Ação ativa, a cada 15${NBSP}min.` };
   }
-  return { vazio: false, quando: quandoFoi(checkup.em, agora), gatilho: checkup.gatilho ?? '', resumo: checkup.resumo ?? '' };
+  return { vazio: false, quando: quandoFoi(checkup.em, agora), gatilho: GATILHOS[checkup.gatilho] ?? checkup.gatilho ?? '', resumo: checkup.resumo ?? '' };
+}
+
+/** Um achado do Checkup nos diagnósticos recentes: o alvo em destaque, quando, quantas vezes, o diagnóstico e a sugestão. */
+export const linhaDoDiagnostico = (d, agora) => ({
+  nome: d.alvo,
+  alvo: d.situacao === 'alerta' ? 'alerta do Checkup' : 'Checkup',
+  quando: quandoFoi(d.em, agora),
+  durou: d.vezes > 1 ? `visto em ${plural(d.vezes, 'rodada', 'rodadas')}` : '',
+  detalhe: d.diagnostico ?? '',
+  sugestao: d.sugestao ?? '',
+});
+
+/** Os diagnósticos recentes: os alarmes fechados e os achados do Checkup, do mais novo ao mais antigo. */
+export function diagnosticosRecentes({ recentes = [], diagnosticos = [] }, agora) {
+  return [
+    ...recentes.map((a) => ({ em: a.fechadoEm, linha: linhaDoFechado(a, agora) })),
+    ...diagnosticos.map((d) => ({ em: d.em, linha: linhaDoDiagnostico(d, agora) })),
+  ].sort((a, b) => b.em - a.em).map((x) => x.linha);
 }
 
 /** Uma issue da Auditoria: título, número, quando abriu, ocorrências e o link. */
@@ -73,6 +94,6 @@ export function avisoDasIssues(issues) {
 /** Os estados vazios de cada parte: por que está vazio e o que vem ali. */
 export const VAZIOS = Object.freeze({
   alarmes: 'Nenhum alarme aberto. As regras conferem a Mesa e as Máquinas a cada minuto.',
-  diagnosticos: `Nada nas últimas 24${NBSP}h. Os alarmes que fecharem aparecem aqui, e depois os diagnósticos do Checkup.`,
+  diagnosticos: `Nada nas últimas 24${NBSP}h. Os alarmes que fecharem e os achados do Checkup aparecem aqui.`,
   issues: 'Nenhuma issue da Auditoria. As abertas com o rótulo auditoria aparecem aqui; avaliar e fechar fica no GitHub.',
 });
