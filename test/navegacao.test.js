@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { VISOES, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla } from '../public/navegacao.js';
 
-test('o menu lista Quadros, Agora, Mapa, Famílias, Projetos, Mesa e Auditoria, nessa ordem', () => {
-  assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias', 'Projetos', 'Mesa', 'Auditoria']);
+test('o menu lista Quadros, Agora, Mapa, Famílias, Projetos, Mesa, Finanças e Auditoria, nessa ordem', () => {
+  assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias', 'Projetos', 'Mesa', 'Finanças', 'Auditoria']);
   assert.equal(VISOES.find((v) => v.id === 'auditoria').secao, 'Sistema');
+  assert.equal(VISOES.find((v) => v.id === 'financas').secao, 'Pessoal');
 });
 
 test('cada visão abre a tela dela; valor estranho cai em Quadros', () => {
@@ -30,7 +31,8 @@ test('teclado no menu: setas andam e dão a volta, Home e End vão às pontas, o
   assert.equal(visaoPelaTecla('quadros', 'ArrowDown'), 'agora');
   assert.equal(visaoPelaTecla('familias', 'ArrowDown'), 'projetos');
   assert.equal(visaoPelaTecla('projetos', 'ArrowDown'), 'mesa');
-  assert.equal(visaoPelaTecla('mesa', 'ArrowDown'), 'auditoria');
+  assert.equal(visaoPelaTecla('mesa', 'ArrowDown'), 'financas');
+  assert.equal(visaoPelaTecla('financas', 'ArrowDown'), 'auditoria');
   assert.equal(visaoPelaTecla('auditoria', 'ArrowDown'), 'quadros');
   assert.equal(visaoPelaTecla('quadros', 'ArrowUp'), 'auditoria');
   assert.equal(visaoPelaTecla('mapa', 'ArrowUp'), 'agora');

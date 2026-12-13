@@ -97,3 +97,10 @@ test('a visão Mesa está ligada: a raiz e o estilo no index.html, a tela no app
   assert.match(app, /window\.addEventListener\('hashchange', abrirMesaDoEndereco\)/);
   assert.match(app, /event\.data\?\.type === 'open-hash' && \(sessionFromHash\(event\.data\.hash\) \|\| mesaDoEndereco\(event\.data\.hash\) \|\|/);
 });
+
+test('o Aviso de Finanças: título fixo, só o texto do serviço, etiqueta por Aviso e o link que abre #/financas', () => {
+  const aviso = avisoNotification({ status: 'financas', text: 'Sicredi: falta saldo para o empréstimo. Abra Finanças.', avisoId: 'falta_de_saldo:sicredi:e1' });
+  assert.deepEqual([aviso.title, aviso.body, aviso.tag, aviso.url], ['Finanças', 'Sicredi: falta saldo para o empréstimo. Abra Finanças.', 'financas-falta_de_saldo:sicredi:e1', '/#/financas']);
+  assert.equal(aviso.icon, avisoNotification({ status: 'test' }).icon, 'sem Situação: o ícone do app');
+  assert.equal(aviso.image, undefined);
+});

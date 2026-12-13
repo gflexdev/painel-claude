@@ -32,6 +32,8 @@ import { createFichaView } from './mesa-ficha-view.js';
 import { mesaDoEndereco } from './mesa.js';
 import { createAuditoriaView } from './auditoria-view.js';
 import { ENDERECO_DA_AUDITORIA, ehAuditoria } from './auditoria.js';
+import { createFinancasView } from './financas-view.js';
+import { ENDERECO_DE_FINANCAS, ehFinancas } from './financas.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
@@ -233,6 +235,9 @@ function escolherVisao(visao, projeto = null) {
   // A Auditoria é endereço (#/auditoria, o link do Aviso de alarme): entrar o põe; sair o tira.
   if (visao === 'auditoria' && !ehAuditoria(location.hash)) history.replaceState(null, '', location.pathname + location.search + ENDERECO_DA_AUDITORIA);
   else if (visao !== 'auditoria' && ehAuditoria(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  // Finanças também é endereço (#/financas, o link do Aviso de finanças).
+  if (visao === 'financas' && !ehFinancas(location.hash)) history.replaceState(null, '', location.pathname + location.search + ENDERECO_DE_FINANCAS);
+  else if (visao !== 'financas' && ehFinancas(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   render();
 }
 const menu = createMenu({
@@ -369,6 +374,9 @@ const mesa = createMesaView({ raiz: $('mesa'), api, agora: serverNow, versao: ()
 /** A Auditoria (#138): relê GET /api/auditoria quando a conta de alarmes abertos do snapshot muda. */
 const auditoria = createAuditoriaView({ raiz: $('auditoria'), api, agora: serverNow, versao: () => snapshot.auditoria?.alarmes ?? 0 });
 
+/** Finanças: relê GET /api/financas ao abrir e a cada minuto com a tela aberta. */
+const financas = createFinancasView({ raiz: $('financas'), api, agora: serverNow });
+
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },
   agora: { raiz: ui.agora, desenhar: renderAgora },
@@ -377,6 +385,7 @@ const TELAS = {
   projetos: { raiz: $('projetos'), desenhar: () => projetos.desenhar() },
   mesa: { raiz: $('mesa'), desenhar: () => mesa.desenhar(), sair: () => mesa.sair() },
   auditoria: { raiz: $('auditoria'), desenhar: () => auditoria.desenhar(), sair: () => auditoria.sair() },
+  financas: { raiz: $('financas'), desenhar: () => financas.desenhar(), sair: () => financas.sair() },
 };
 
 function render() {
@@ -537,6 +546,11 @@ function abrirAuditoriaDoEndereco() {
   if (ehAuditoria(location.hash) && menu.atual() !== 'auditoria') escolherVisao('auditoria');
 }
 
+/** #/financas (o Aviso de finanças, um link guardado) abre Finanças. */
+function abrirFinancasDoEndereco() {
+  if (ehFinancas(location.hash) && menu.atual() !== 'financas') escolherVisao('financas');
+}
+
 /** Reconexão do SSE: começa em 1 s e dobra até 30 s; volta ao começo quando chega um snapshot. */
 const RETRY_START_MS = 1000;
 const RETRY_MAX_MS = 30_000;
@@ -617,7 +631,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão ou a caixa da Mesa.
   navigator.serviceWorker.addEventListener('message', (event) => {
-    if (event.data?.type === 'open-hash' && (sessionFromHash(event.data.hash) || mesaDoEndereco(event.data.hash) || ehAuditoria(event.data.hash))) location.hash = event.data.hash;
+    if (event.data?.type === 'open-hash' && (sessionFromHash(event.data.hash) || mesaDoEndereco(event.data.hash) || ehAuditoria(event.data.hash) || ehFinancas(event.data.hash))) location.hash = event.data.hash;
   });
 }
 
@@ -638,9 +652,11 @@ window.addEventListener('hashchange', openFromHash);
 window.addEventListener('hashchange', abrirProjetoDoEndereco);
 window.addEventListener('hashchange', abrirMesaDoEndereco);
 window.addEventListener('hashchange', abrirAuditoriaDoEndereco);
+window.addEventListener('hashchange', abrirFinancasDoEndereco);
 abrirProjetoDoEndereco();
 abrirMesaDoEndereco();
 abrirAuditoriaDoEndereco();
+abrirFinancasDoEndereco();
 setInterval(tick, TICK_MS);
 tick();
 if (token) {

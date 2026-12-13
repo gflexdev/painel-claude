@@ -8,7 +8,7 @@
  *   app.js e o `tela` daqui aponta para ela.
  * - icone: o desenho do menu.js;
  * - secao: o título do menu sob o qual ela fica (Web-Mesa): as maneiras de ver as sessões, o Trabalho e o Sistema
- *   (a Auditoria, #138: o painel olhando a si mesmo).
+ *   (a Auditoria, #138: o painel olhando a si mesmo) e o Pessoal (Finanças: o dinheiro do dono, fora do trabalho).
  */
 export const VISOES = Object.freeze([
   Object.freeze({ id: 'quadros', nome: 'Quadros', icone: 'quadros', tela: 'quadros' }),
@@ -17,6 +17,7 @@ export const VISOES = Object.freeze([
   Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
   Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos', secao: 'Trabalho' }),
   Object.freeze({ id: 'mesa', nome: 'Mesa', icone: 'mesa', tela: 'mesa', secao: 'Trabalho' }),
+  Object.freeze({ id: 'financas', nome: 'Finanças', icone: 'financas', tela: 'financas', secao: 'Pessoal' }),
   Object.freeze({ id: 'auditoria', nome: 'Auditoria', icone: 'auditoria', tela: 'auditoria', secao: 'Sistema' }),
 ]);
 

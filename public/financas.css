@@ -1,0 +1,160 @@
+/*
+ * Visão Finanças (quadros Web-Financas, Cel-Financas e Financas-Estados): os Avisos, as contas da Casa e da GFLEX e os
+ * Compromissos. Usa o .projetos (largura e contêiner) e os tokens; aqui só o que é dela. Decisões de cor (docs/interface.md):
+ * falta de saldo é o erro (atenção, não o coral de "espera você"); transferência e parcela são neutras; valores de
+ * entrada e saída levam só o sinal, sem cor. Nada rola de lado: tabelas de colunas fixas, texto que quebra, números sem quebra.
+ */
+.financas { gap: var(--cb-esp-8); }
+.fin-folga { flex: 1; }
+.fin-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fin-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-direita { text-align: end; }
+
+.fin-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-2) var(--cb-esp-4); color: var(--cb-tinta-apagada); }
+.fin-periodo { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-m); }
+.fin-lido { font-size: var(--cb-letra); }
+
+.fin-secao { display: flex; flex-direction: column; gap: var(--cb-esp-3); min-width: 0; }
+.fin-titulo-secao { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-2-5); margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-nome); font-weight: 600; }
+.fin-origem { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); font-weight: 400; }
+
+/* ---------- Avisos ---------- */
+.fin-avisos { display: flex; flex-direction: column; gap: var(--cb-esp-3); margin: 0; padding: 0; list-style: none; }
+.fin-aviso {
+  display: grid; grid-template-columns: var(--cb-esp-7) minmax(0, 1fr) auto; align-items: start; gap: var(--cb-esp-3-5);
+  padding: var(--cb-esp-4) var(--cb-esp-4-5); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-g);
+  background: var(--cb-fosco-fundo); color: var(--cb-tinta-suave);
+}
+.fin-aviso-icone { display: inline-flex; color: var(--cb-tinta-suave); }
+.fin-aviso-texto { display: flex; flex-direction: column; gap: var(--cb-esp-1); min-width: 0; }
+.fin-aviso-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; overflow-wrap: anywhere; }
+.fin-aviso-detalhe { color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45; overflow-wrap: anywhere; }
+.fin-aviso-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.fin-aviso-valor { color: var(--cb-tinta-forte); font: 400 var(--cb-letra-sub) var(--cb-fonte-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-aviso-quando { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); white-space: nowrap; }
+/* Falta de saldo: o erro, com o triângulo e o texto "Falta de saldo" no nome do ícone; a cor só reforça. */
+.fin-aviso.falta {
+  border-color: color-mix(in srgb, var(--cb-erro) 45%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cb-erro) 13%, transparent), color-mix(in srgb, var(--cb-erro) 3%, transparent));
+}
+.fin-aviso.falta .fin-aviso-icone, .fin-aviso.falta .fin-aviso-valor { color: var(--cb-erro-texto); }
+
+/* ---------- Contas e Compromissos ---------- */
+.fin-lados { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start; gap: var(--cb-esp-6); }
+.fin-compromissos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--cb-esp-4); }
+.fin-conta, .fin-sem-conta {
+  display: flex; flex-direction: column; gap: var(--cb-esp-3-5); min-width: 0; padding: var(--cb-esp-5);
+  border: var(--cb-vidro-borda); border-radius: var(--cb-raio-cartao); background: var(--cb-vidro-fundo);
+}
+.fin-conta-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-1) var(--cb-esp-3); min-width: 0; }
+.fin-conta-nome { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-sub); font-weight: 600; overflow-wrap: anywhere; }
+.fin-quando { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
+.fin-selo { padding: 3px var(--cb-esp-2-5); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-pilula); color: var(--cb-tinta-suave); font-size: var(--cb-letra-p); }
+.fin-saldo { color: var(--cb-tinta-forte); font: 400 var(--cb-letra-titulo) var(--cb-fonte-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Saldo com mais de 10 dias: apagado, e a nota embaixo diz por quê (não é só a cor). */
+.fin-saldo.antigo { color: var(--cb-tinta-apagada); }
+.fin-sem-saldo { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-m); }
+.fin-aviso-conta { margin: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); line-height: 1.45; }
+.fin-conta.falta { border-color: color-mix(in srgb, var(--cb-erro) 35%, transparent); }
+
+.fin-tabela { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--cb-letra-m); }
+.fin-tabela th, .fin-tabela td { padding: var(--cb-esp-2) 0; border-bottom: 1px solid var(--cb-linha); text-align: start; vertical-align: baseline; overflow-wrap: break-word; }
+.fin-tabela thead th { padding-top: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); font-weight: 500; }
+.fin-tabela tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.fin-tabela .fin-direita { text-align: end; }
+.fin-tabela td.fin-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-dia { color: var(--cb-tinta-suave); }
+.fin-quem { color: var(--cb-tinta-forte); font-weight: 400; }
+.fin-nota-curta { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); }
+/* O saldo que fica negativo: no erro e com o sinal de menos, nunca só a cor. */
+.fin-tabela td.falta { color: var(--cb-erro-texto); }
+.fin-tabela.movimentos :is(th, td):nth-child(1) { width: 16%; }
+.fin-tabela.movimentos :is(th, td):nth-child(2) { width: 38%; }
+.fin-tabela.movimentos :is(th, td):nth-child(n+3) { width: 23%; }
+.fin-tabela.movimentos :is(th, td):nth-child(2) { padding-inline-end: var(--cb-esp-2); }
+.fin-tabela.parcelas :is(th, td):nth-child(1) { width: 17%; }
+.fin-tabela.parcelas :is(th, td):nth-child(2) { width: 27%; }
+.fin-tabela.parcelas :is(th, td):nth-child(3) { width: 24%; }
+.fin-tabela.parcelas :is(th, td):nth-child(4) { width: 32%; padding-inline-start: var(--cb-esp-4); }
+.fin-tabela.parcelas tr.proxima .fin-quem { font-weight: 600; }
+.fin-tabela.parcelas tr:not(.proxima) :is(th, td) { color: var(--cb-tinta-suave); }
+.fin-tabela.parcelas tr:not(.proxima) th { font-weight: 400; }
+.fin-tabela.parcelas td.fin-sem-plano { color: var(--cb-tinta-apagada); }
+
+.fin-progresso { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--cb-esp-1) var(--cb-esp-3); font-size: var(--cb-letra-m); }
+.fin-progresso-texto { color: var(--cb-tinta-suave); }
+.fin-barra { display: flex; gap: var(--cb-esp-1); }
+.fin-segmento { flex: 1 1 0; min-width: 2px; height: var(--cb-esp-2); border-radius: var(--cb-raio-mini); background: var(--cb-linha-forte); }
+.fin-segmento.paga { background: var(--cb-tinta-suave); }
+.fin-segmento.proxima { background: transparent; box-shadow: inset 0 0 0 1px var(--cb-tinta-suave); }
+
+/* ---------- Estados (Financas-Estados) ---------- */
+.fin-caixa {
+  display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding: var(--cb-esp-4-5); border: var(--cb-vidro-borda);
+  border-radius: var(--cb-raio-cartao); background: var(--cb-vidro-fundo);
+}
+.fin-caixa.erro { border-color: color-mix(in srgb, var(--cb-erro) 45%, transparent); }
+.fin-caixa-titulo { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-g); font-weight: 600; }
+.fin-caixa-texto { margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45; overflow-wrap: anywhere; }
+.fin-caixa[aria-busy] .fin-caixa-texto { color: var(--cb-tinta-apagada); }
+.fin-esqueleto { display: block; height: var(--cb-esp-3); border-radius: var(--cb-raio-tecla); background: color-mix(in srgb, var(--cb-vidro-tinta) 10%, transparent); }
+.fin-esqueleto:nth-of-type(1) { width: 60%; }
+.fin-esqueleto:nth-of-type(2) { width: 85%; }
+.fin-esqueleto:nth-of-type(3) { width: 45%; }
+.fin-rodape { margin: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); line-height: 1.5; }
+
+/* A tela não é de Sessões: o palco "Nenhuma sessão aberta" não aparece embaixo dela (como na Auditoria). */
+body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
+
+/* ---------- Celular (Cel-Financas): linhas compactas ---------- */
+@media (max-width: 720px) {
+  .financas { gap: var(--cb-esp-5); }
+  .fin-lados { grid-template-columns: minmax(0, 1fr); gap: var(--cb-esp-5); }
+  .fin-secao { gap: var(--cb-esp-2); }
+  .fin-titulo-secao { font-size: var(--cb-letra-m); }
+  .fin-origem { display: none; }
+
+  /* O Aviso vira uma linha: título e valor em cima, a frase e quando chega embaixo; sem o ícone (o título diz o tipo). */
+  .fin-avisos { gap: var(--cb-esp-2); }
+  .fin-aviso { grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--cb-esp-2-5); min-height: 44px; padding: var(--cb-esp-3) var(--cb-esp-3-5); border-radius: var(--cb-raio-m); }
+  .fin-aviso-icone { display: none; }
+  .fin-aviso-texto, .fin-aviso-lado { display: contents; }
+  .fin-aviso-titulo { grid-column: 1; }
+  .fin-aviso-valor { grid-column: 2; grid-row: 1; font: 600 var(--cb-letra-m) var(--cb-fonte-texto); font-variant-numeric: tabular-nums; }
+  .fin-aviso-detalhe { grid-column: 1 / -1; font-size: var(--cb-letra); }
+  .fin-aviso-quando { grid-column: 1 / -1; }
+
+  .fin-conta-linha { border: var(--cb-vidro-borda); border-radius: var(--cb-raio-m); background: var(--cb-vidro-fundo); }
+  .fin-conta-linha.falta { border-color: color-mix(in srgb, var(--cb-erro) 35%, transparent); }
+  .fin-linha-resumo {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px var(--cb-esp-2-5); min-height: 44px;
+    padding: var(--cb-esp-3) var(--cb-esp-3-5); cursor: pointer; list-style: none;
+  }
+  .fin-linha-resumo::-webkit-details-marker { display: none; }
+  /* A seta diz que a linha abre (o marcador nativo sai): para baixo quando aberta. */
+  .fin-linha-seta { grid-column: 3; grid-row: 1 / 3; align-self: center; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-g); }
+  .fin-conta-linha[open] .fin-linha-seta { rotate: 90deg; }
+  .fin-linha-resumo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-m); }
+  .fin-linha-resumo .fin-conta-nome { font-size: var(--cb-letra-nome); }
+  .fin-linha-resumo .fin-saldo { font-size: var(--cb-letra-g); }
+  .fin-linha-sub { grid-column: 1 / 3; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
+  .fin-linha-sub.falta { color: var(--cb-erro-texto); }
+  .fin-conta-linha > :not(summary) { margin: 0 var(--cb-esp-3-5) var(--cb-esp-3); }
+  .fin-conta-linha > .fin-tabela { width: calc(100% - 2 * var(--cb-esp-3-5)); font-size: var(--cb-letra); }
+
+  .fin-conta, .fin-sem-conta { padding: var(--cb-esp-3-5); border-radius: var(--cb-raio-m); }
+  .fin-conta-nome { font-size: var(--cb-letra-nome); }
+  .fin-tabela { font-size: var(--cb-letra); }
+  /* Os números cabem em 260 px (320 de tela): letra menor e colunas de valor mais largas que a do nome. */
+  .fin-tabela td.fin-num { font-size: var(--cb-letra-p); }
+  /* As colunas medem pelos números (nunca encostam, nem com seis dígitos); o nome quebra no que sobra. */
+  .fin-tabela.movimentos { table-layout: auto; }
+  .fin-tabela.movimentos :is(th, td) { width: auto; }
+  .fin-tabela.movimentos :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+  /* Quatro colunas em 260 px: a tabela inteira na letra mínima; o plano só quebra dentro do valor se não houver outro jeito. */
+  .fin-tabela.parcelas :is(th, td) { font-size: var(--cb-letra-mini); }
+  .fin-tabela.parcelas :is(th, td):nth-child(4) { overflow-wrap: anywhere; }
+  .fin-tabela.parcelas { table-layout: auto; }
+  .fin-tabela.parcelas :is(th, td) { width: auto; }
+  .fin-tabela.parcelas :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+}

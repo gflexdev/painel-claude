@@ -409,6 +409,23 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   (`issues: { lista, erro, lidoEm, github }`; sem `gh`, sem login ou sem rede, `erro` diz o motivo e a lista é a última
   boa). O snapshot leva `auditoria.alarmes` (quantos abertos), que acende o ponto do item no menu; o tique dos alarmes
   manda um snapshot quando a conta muda. O Aviso de alarme abre `#/auditoria`.
+- **Finanças** (`src/financas.js`, `public/financas.js`, `#/financas`): o painel, no Mac, lê o serviço `financas`
+  (`GET <url>/api/proximos-30-dias`, com `Authorization: Bearer <token>` e o service token do Access da Cloudflare em
+  `CF-Access-Client-Id` e `CF-Access-Client-Secret`, sem seguir redirecionamento, 15 s de limite) e entrega a Projeção às
+  Telas. Config em `config.json` → `financas: { url, token, accessId, accessSecret }` (as quatro, texto; o endereço só
+  `http(s)`); sem elas `GET /api/financas` responde `configurado: false` e a tela ensina a ligar. Os segredos nunca vão ao
+  log, à resposta nem ao Aviso, e o erro da leitura vira um motivo de uma linha. `GET /api/financas` →
+  `{ configurado, projecao, erro, lidoEm, tentouEm }`: cache de 60 s (a falha também vale o minuto), pedidos juntos
+  esperam a mesma leitura, e com erro a `projecao` é a última boa. Só o token das Telas (`hasToken`); o do display da
+  bancada e o do relógio não valem (a rota não está na lista do display). A tela relê ao abrir e a cada minuto aberta, e
+  mostra a seção Compromissos quando a Projeção traz `commitments`. **Avisos:** um tique de 15 min (e um 15 s depois de
+  subir) manda por Web Push cada Aviso da Projeção que passou a `active`, uma vez:
+  `{ status: 'financas', text, avisoId }`, só o texto do serviço (sem valor) e a etiqueta `financas-<id>`, abrindo
+  `#/financas`. Os ids entregues (algum aparelho recebeu) ficam em `financas-avisos.json` (0600, no `PAINEL_DIR`), para
+  o reinício não repetir; entrega que falhou, ou sem aparelho inscrito, tenta de novo no tique seguinte. O que a
+  Projeção já não traz sai da lista, e leitura com erro não mexe nela. Na primeira vez com a config ligada, os Avisos já
+  ativos saem de uma vez: de propósito, porque são justamente os apertos que estão valendo. Um redirecionamento do
+  Access (service token recusado) aparece como credencial recusada.
 - **Auditoria, o agente** (#140, `src/auditoria-agente.js`): roda como o Checkup (`query` sem sessão, `tools: []`,
   `dontAsk`, sem disco), no tique de 1 min, quando passou o intervalo dos Ajustes desde a anterior (a primeira, desde
   que o painel ligou). Lê pelo MCP `auditoria` o log, os Checkups, os alarmes e o histórico das Ações desde a última

@@ -51,6 +51,7 @@ import { createMesaAcoes } from './mesa-acoes.js';
 import { createConferencia } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
 import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
+import { createAvisosDeFinancas, createFinancas, createFinancasRoutes, TIQUE_DE_FINANCAS_MS } from './financas.js';
 import { createCheckup } from './checkup.js';
 import { createAuditoriaAgente } from './auditoria-agente.js';
 import { createComandos } from './comandos.js';
@@ -632,6 +633,10 @@ if (banco) {
   }
 }
 const alarmesRoutes = createAlarmesRoutes({ alarmes, hasToken });
+// Finanças: só o token das Telas (o do display da bancada e o do relógio não chegam aqui: não estão na lista do display).
+const financas = createFinancas({ config: () => config.financas });
+const financasRoutes = createFinancasRoutes({ financas, hasToken });
+const avisosDeFinancas = createAvisosDeFinancas({ financas, push, file: join(DATA_DIR, 'financas-avisos.json'), onError: logError });
 const auditoriaRoutes = createAuditoriaRoutes({
   alarmes, issues: createIssuesDaAuditoria(), checkup: () => checkup?.ultimo() ?? null, diagnosticos: () => checkup?.diagnosticos() ?? [],
   agente: () => auditoriaAgente?.estado() ?? null,
@@ -840,6 +845,7 @@ async function route(req, res) {
   if (await mesaRoutes.handle(req, res, url)) return undefined;
   if (alarmesRoutes.handle(req, res, url)) return undefined;
   if (await auditoriaRoutes.handle(req, res, url)) return undefined;
+  if (await financasRoutes.handle(req, res, url)) return undefined;
   if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -873,6 +879,10 @@ const handleWith = (handler) => (req, res) => {
 const server = createServer(handleWith(route));
 
 setInterval(() => store.tick(), PRUNE_EVERY_MS).unref();
+// Os Avisos de finanças: a cada 15 min (e logo ao subir) manda uma vez cada Aviso novo; sem config, não faz nada.
+const tiqueDeFinancas = () => avisosDeFinancas.tique().catch((e) => logError('os Avisos de finanças', e));
+setInterval(tiqueDeFinancas, TIQUE_DE_FINANCAS_MS).unref();
+setTimeout(tiqueDeFinancas, 15_000).unref();
 const refreshApp = () => Promise.all([appLinks.refresh(), appUsage.refresh()]);
 refreshApp();
 setInterval(refreshApp, APP_REFRESH_MS).unref();

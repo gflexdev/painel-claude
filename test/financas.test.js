@@ -1,0 +1,356 @@
+// test/financas.test.js
+// A visão Finanças (#/financas): a rota (token, config, cache), os Avisos por push (uma vez, mesmo reiniciando), a
+// configuração e o modelo puro da tela (public/financas.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createAvisosDeFinancas, createFinancas, createFinancasRoutes, VALIDADE_DE_FINANCAS_MS } from '../src/financas.js';
+import { normalizeFinancas } from '../src/config.js';
+import { createScreenTokenCheck } from '../src/tokens.js';
+import { createDisplayCheck, isDisplayRoute } from '../src/bancada.js';
+import { avisoNotification } from '../public/aviso.js';
+import { VISOES } from '../public/navegacao.js';
+import {
+  dia, diaCompleto, dinheiro, ehFinancas, foraDoAr, horaDe, linhaDaConta, linhaDoAviso, linhaDoCompromisso, NAO_CONFIGURADO, planoDaParcela,
+  saldoDaConta, saldoNaTabela, semAviso, valorComSinal,
+} from '../public/financas.js';
+
+const NBSP = '\u00a0';
+const AJUSTE = { url: 'https://financas.exemplo.test', token: 'segredo-do-servico-123', accessId: 'id-do-access', accessSecret: 'segredo-do-access-456' };
+
+const aviso = (id, extra = {}) => ({
+  id, kind: 'falta_de_saldo', date: '2026-12-20', from: '2026-12-10', active: true, text: 'Sicredi: falta saldo para o empréstimo. Abra Finanças.',
+  accountRef: 'sicredi', detail: { amount: 4712, eventId: 'e1' }, ...extra,
+});
+
+/** A Projeção dos quadros (13/12 a 12/01). */
+const PROJECAO = {
+  today: '2026-12-13',
+  until: '2027-01-12',
+  accounts: [
+    {
+      account: { ref: 'sicredi', name: 'Sicredi', side: 'casa', balance: 963, balanceAt: '2026-12-13', passThrough: false },
+      events: [
+        { id: 'e1', kind: 'conta_fixa', date: '2026-12-20', accountRef: 'sicredi', amount: -5230, title: 'O empréstimo', balanceAfter: -4267 },
+        { id: 'e2', kind: 'fatura', date: '2026-12-26', accountRef: 'sicredi', amount: -445, title: 'O crédito do Sicredi', estimated: true, balanceAfter: -4712 },
+      ],
+      lowest: -4712,
+    },
+    { account: { ref: 'picpay', name: 'PicPay', side: 'casa', balance: 1021, balanceAt: '2026-12-13', passThrough: false }, events: [], lowest: 1021 },
+    {
+      account: { ref: 'nubank-pj', name: 'Nubank PJ', side: 'gflex', balance: 18400, balanceAt: '2026-12-01', passThrough: false },
+      events: [
+        { id: 'p1', kind: 'parcela', date: '2026-12-31', accountRef: 'nubank-pj', amount: -50000, title: 'Sítio: 5ª parcela, metade', groupId: 'sitio-5', balanceAfter: -31600 },
+      ],
+      lowest: -31600,
+    },
+    {
+      account: { ref: 'sicredi-pj', name: 'Sicredi PJ', side: 'gflex', balance: null, balanceAt: null, passThrough: true },
+      events: [{ id: 't1', kind: 'conta_fixa', date: '2027-01-10', accountRef: 'sicredi-pj', amount: -800, title: 'Conta fixa da GFLEX', sourceRef: 'nubank-pj', balanceAfter: null }],
+      lowest: null,
+    },
+  ],
+  unassigned: [{ id: 'p2', kind: 'parcela', date: '2026-12-31', accountRef: null, amount: -50000, title: 'Sítio: 5ª parcela, metade', groupId: 'sitio-5' }],
+  avisos: [
+    aviso('falta_de_saldo:sicredi:e1'),
+    aviso('parcela:sitio-5', { kind: 'parcela', date: '2026-12-31', text: 'Sítio: 5ª parcela vence em 31/12. Abra Finanças.', accountRef: null, detail: { amount: 100000 } }),
+    aviso('transferencia:t1', {
+      kind: 'transferencia', date: '2027-01-10', from: '2027-01-07', active: false, accountRef: 'sicredi-pj',
+      text: 'Transfira do Nubank PJ para o Sicredi PJ: Conta fixa da GFLEX. Abra Finanças.', detail: { amount: 800, sourceRef: 'nubank-pj', eventId: 't1' },
+    }),
+  ],
+};
+
+function chamar(rotas, { method = 'GET', token = 'ok', caminho = '/api/financas' } = {}) {
+  const res = { status: 0, body: '', writeHead(s) { this.status = s; }, end(b) { this.body = b; } };
+  return rotas.handle({ method, headers: { authorization: token ? `Bearer ${token}` : '' }, resume() {} }, res, new URL(`http://x${caminho}`))
+    .then((tratou) => ({ tratou, status: res.status, corpo: res.body ? JSON.parse(res.body) : null }));
+}
+
+test('a config: as quatro chaves ou nada; o endereço só http(s), sem barra no fim', () => {
+  assert.deepEqual({ ...normalizeFinancas({ ...AJUSTE, url: 'https://financas.exemplo.test/' }) }, AJUSTE);
+  assert.equal(normalizeFinancas(undefined), null);
+  assert.equal(normalizeFinancas({ ...AJUSTE, accessSecret: '' }), null);
+  assert.equal(normalizeFinancas({ ...AJUSTE, token: 5 }), null);
+  assert.equal(normalizeFinancas({ ...AJUSTE, url: 'file:///etc/passwd' }), null);
+  assert.equal(normalizeFinancas({ ...AJUSTE, url: 'não é endereço' }), null);
+});
+
+test('sem config: a rota diz que Finanças não está configurada, sem ir à rede', async () => {
+  let chamadas = 0;
+  const financas = createFinancas({ config: () => null, ler: async () => { chamadas += 1; return PROJECAO; } });
+  const rotas = createFinancasRoutes({ financas, hasToken: () => true });
+  const r = await chamar(rotas);
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.corpo.data.configurado, r.corpo.data.projecao], [false, null]);
+  assert.equal(chamadas, 0);
+});
+
+test('a rota: só o token das Telas; o do display da bancada, o do relógio e nenhum são recusados; só GET', async () => {
+  const financas = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO });
+  const telas = createScreenTokenCheck('token-das-telas-1234');
+  const display = createDisplayCheck({ hasScreenToken: telas, bancadaToken: () => 'token-da-bancada-5678' });
+  // O servidor monta a rota com o `hasToken` das Telas, nunca com o do display.
+  const rotas = createFinancasRoutes({ financas, hasToken: telas });
+  assert.equal((await chamar(rotas, { token: 'token-das-telas-1234' })).status, 200);
+  assert.equal((await chamar(rotas, { token: 'token-da-bancada-5678' })).status, 401);
+  assert.equal((await chamar(rotas, { token: 'token-do-relogio-9012' })).status, 401);
+  assert.equal((await chamar(rotas, { token: '' })).status, 401);
+  assert.equal((await chamar(rotas, { method: 'POST', token: 'token-das-telas-1234' })).status, 405);
+  assert.equal((await chamar(rotas, { caminho: '/api/financas/outra', token: 'token-das-telas-1234' })).tratou, false);
+  // E o display, mesmo, não tem Finanças na lista dele.
+  assert.equal(isDisplayRoute('GET', '/api/financas'), false);
+  assert.equal(display({ method: 'GET', headers: { authorization: 'Bearer token-da-bancada-5678' } }, new URL('http://x/api/financas')), false);
+  const servidor = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
+  assert.match(servidor, /createFinancasRoutes\(\{ financas, hasToken \}\)/);
+});
+
+test('o serviço é chamado com o token e o service token do Access; a resposta não leva segredo', async () => {
+  const pedidos = [];
+  const financas = createFinancas({ config: () => AJUSTE, ler: async (ajuste) => { pedidos.push(ajuste); return PROJECAO; } });
+  const resposta = JSON.stringify(await financas.ler());
+  assert.deepEqual(pedidos, [AJUSTE]);
+  for (const segredo of [AJUSTE.token, AJUSTE.accessId, AJUSTE.accessSecret, AJUSTE.url]) assert.ok(!resposta.includes(segredo), 'sem segredo na resposta');
+});
+
+test('o cache de 60 s: pedidos juntos esperam a mesma leitura, e a falha também vale o minuto', async () => {
+  const relogio = { agora: 1000 };
+  let vezes = 0;
+  const financas = createFinancas({ config: () => AJUSTE, ler: async () => { vezes += 1; return PROJECAO; }, agora: () => relogio.agora });
+  await Promise.all([financas.ler(), financas.ler(), financas.ler()]);
+  assert.equal(vezes, 1);
+  relogio.agora += VALIDADE_DE_FINANCAS_MS - 1;
+  await financas.ler();
+  assert.equal(vezes, 1);
+  relogio.agora += 1;
+  await financas.ler();
+  assert.equal(vezes, 2);
+});
+
+test('serviço fora do ar: o motivo sem segredo, a última Projeção boa fica e a tentativa seguinte é depois do minuto', async () => {
+  const relogio = { agora: 0 };
+  let falhar = null;
+  let vezes = 0;
+  const financas = createFinancas({
+    config: () => AJUSTE,
+    ler: async () => { vezes += 1; if (falhar) throw falhar; return PROJECAO; },
+    agora: () => relogio.agora,
+  });
+  const boa = await financas.ler();
+  assert.equal(boa.erro, null);
+  relogio.agora += VALIDADE_DE_FINANCAS_MS;
+  falhar = Object.assign(new Error('https://financas.exemplo.test segredo-do-servico-123'), { status: 502 });
+  const r = await financas.ler();
+  assert.equal(r.erro, 'o serviço respondeu 502');
+  assert.equal(r.projecao.today, PROJECAO.today);
+  assert.deepEqual([r.lidoEm, r.tentouEm], [0, VALIDADE_DE_FINANCAS_MS]);
+  await financas.ler();
+  assert.equal(vezes, 2, 'a falha não é relida a cada pedido');
+  relogio.agora += VALIDADE_DE_FINANCAS_MS;
+  falhar = Object.assign(new Error('x'), { status: 401 });
+  assert.match((await financas.ler()).erro, /recusou as credenciais/);
+  relogio.agora += VALIDADE_DE_FINANCAS_MS;
+  falhar = Object.assign(new Error('x'), { status: 302 });
+  assert.match((await financas.ler()).erro, /recusou as credenciais/, 'o Access recusa mandando para o login');
+  relogio.agora += VALIDADE_DE_FINANCAS_MS;
+  falhar = Object.assign(new Error('x'), { name: 'TimeoutError' });
+  assert.match((await financas.ler()).erro, /demorou demais/);
+  relogio.agora += VALIDADE_DE_FINANCAS_MS;
+  falhar = null;
+  const semForma = createFinancas({ config: () => AJUSTE, ler: async () => ({ ola: 1 }), agora: () => 0 });
+  const invalida = await semForma.ler();
+  assert.deepEqual([invalida.projecao, invalida.erro], [null, 'o serviço devolveu algo que não é a Projeção']);
+});
+
+test('Avisos por push: cada Aviso ativo sai uma vez, só com o texto; o reinício não repete; o que some da Projeção sai da lista', async () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'financas-'));
+  const file = join(pasta, 'financas-avisos.json');
+  const enviados = [];
+  const push = { send: async (a) => { enviados.push(a); return { sent: 1 }; } };
+  let projecao = PROJECAO;
+  const financas = { ler: async () => ({ configurado: true, projecao, erro: null }) };
+  const novo = () => createAvisosDeFinancas({ financas, push, file });
+
+  await novo().tique();
+  assert.deepEqual(enviados.map((a) => a.avisoId), ['falta_de_saldo:sicredi:e1', 'parcela:sitio-5'], 'o de transferência ainda não está ativo');
+  assert.deepEqual(Object.keys(enviados[0]).sort(), ['avisoId', 'status', 'text']);
+  assert.equal(enviados[0].status, 'financas');
+  assert.ok(!/\d\.\d{3}|R\$/.test(enviados.map((a) => a.text).join(' ')), 'o texto do serviço não leva valor');
+
+  // Outro tique e um reinício (instância nova, mesmo arquivo): nada se repete.
+  await novo().tique();
+  const mesmo = novo();
+  await mesmo.tique();
+  assert.equal(enviados.length, 2);
+
+  // O Aviso de transferência passa a ativo: sai, uma vez.
+  projecao = { ...PROJECAO, avisos: PROJECAO.avisos.map((a) => (a.id === 'transferencia:t1' ? { ...a, active: true } : a)) };
+  await mesmo.tique();
+  await mesmo.tique();
+  assert.equal(enviados.length, 3);
+  assert.equal(enviados[2].avisoId, 'transferencia:t1');
+
+  // Um Aviso que some da Projeção sai da lista; se voltar, avisa de novo.
+  projecao = { ...PROJECAO, avisos: [PROJECAO.avisos[1]] };
+  await mesmo.tique();
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).enviados, ['parcela:sitio-5']);
+  projecao = PROJECAO;
+  await mesmo.tique();
+  assert.equal(enviados.length, 4);
+  assert.equal(enviados[3].avisoId, 'falta_de_saldo:sicredi:e1');
+});
+
+test('Avisos por push: entrega que falhou (ou sem aparelho) tenta de novo no próximo tique', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'financas-')), 'financas-avisos.json');
+  let sent = 0;
+  const tentativas = [];
+  const push = { send: async (a) => { tentativas.push(a.avisoId); return { sent }; } };
+  const avisos = createAvisosDeFinancas({ financas: { ler: async () => ({ configurado: true, projecao: PROJECAO, erro: null }) }, push, file });
+  await avisos.tique();
+  assert.equal(existsSync(file), false, 'nada entregue, nada guardado');
+  sent = 1;
+  await avisos.tique();
+  await avisos.tique();
+  assert.deepEqual(tentativas, ['falta_de_saldo:sicredi:e1', 'parcela:sitio-5', 'falta_de_saldo:sicredi:e1', 'parcela:sitio-5']);
+});
+
+test('Avisos por push: serviço fora do ar ou sem config não manda nem apaga nada', async () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'financas-'));
+  const file = join(pasta, 'financas-avisos.json');
+  const enviados = [];
+  const push = { send: async (a) => { enviados.push(a); return { sent: 1 }; } };
+  let lida = { configurado: true, projecao: PROJECAO, erro: null };
+  const avisos = createAvisosDeFinancas({ financas: { ler: async () => lida }, push, file });
+  await avisos.tique();
+  const antes = readFileSync(file, 'utf8');
+  lida = { configurado: true, projecao: PROJECAO, erro: 'sem resposta do serviço' };
+  await avisos.tique();
+  lida = { configurado: true, projecao: { ...PROJECAO, avisos: [] }, erro: 'sem resposta do serviço' };
+  await avisos.tique();
+  assert.equal(readFileSync(file, 'utf8'), antes, 'a leitura com erro não apaga os ids enviados');
+  assert.equal(enviados.length, 2);
+  const vazio = join(pasta, 'outro.json');
+  await createAvisosDeFinancas({ financas: { ler: async () => ({ configurado: false, projecao: null, erro: null }) }, push, file: vazio }).tique();
+  assert.equal(existsSync(vazio), false);
+  assert.equal(enviados.length, 2);
+});
+
+test('o Aviso no aparelho: título Finanças, só o texto (limitado, sem quebra), etiqueta por Aviso e link #/financas', () => {
+  const a = avisoNotification({ status: 'financas', text: 'Sicredi: falta saldo para o empréstimo.\n Abra Finanças.', avisoId: 'falta_de_saldo:sicredi:e1' });
+  assert.deepEqual([a.title, a.body, a.tag, a.url], ['Finanças', 'Sicredi: falta saldo para o empréstimo. Abra Finanças.', 'financas-falta_de_saldo:sicredi:e1', '/#/financas']);
+  const comprido = avisoNotification({ status: 'financas', text: 'x'.repeat(500), avisoId: '../<script>' });
+  assert.equal(comprido.body.length, 140);
+  assert.equal(comprido.tag, 'financas-.._<script>'.replace('<script>', '_script_'));
+  assert.deepEqual([avisoNotification({ status: 'financas' }).body, avisoNotification({ status: 'financas' }).tag], ['', 'financas']);
+});
+
+test('Finanças está ligada: o endereço, o menu (seção Pessoal), a raiz e o estilo no index.html, a tela e o toque no Aviso no app.js', () => {
+  assert.equal(ehFinancas('#/financas'), true);
+  assert.equal(ehFinancas('#/financas/'), true);
+  assert.equal(ehFinancas('#/financas-x'), false);
+  assert.equal(ehFinancas(undefined), false);
+  assert.deepEqual(VISOES.filter((v) => v.secao === 'Pessoal').map((v) => v.id), ['financas']);
+  const ler = (nome) => readFileSync(new URL(`../public/${nome}`, import.meta.url), 'utf8');
+  assert.match(ler('index.html'), /<section id="financas" class="projetos financas" aria-label="Finanças" hidden><\/section>/);
+  assert.match(ler('index.html'), /<link rel="stylesheet" href="financas\.css">/);
+  const app = ler('app.js');
+  assert.match(app, /financas: \{ raiz: \$\('financas'\)/);
+  assert.match(app, /window\.addEventListener\('hashchange', abrirFinancasDoEndereco\)/);
+  assert.match(app, /ehFinancas\(event\.data\.hash\)/);
+});
+
+test('o dinheiro em pt-BR: R$ com espaço sem quebra, vírgula nos centavos, sinal de menos de verdade; na tabela só o sinal', () => {
+  assert.equal(dinheiro(4712), `R$${NBSP}4.712,00`);
+  assert.equal(dinheiro(-4712), `−R$${NBSP}4.712,00`);
+  assert.equal(dinheiro(100000), `R$${NBSP}100.000,00`);
+  assert.equal(dinheiro(0), `R$${NBSP}0,00`);
+  assert.equal(dinheiro(-0.001), `R$${NBSP}0,00`);
+  assert.deepEqual([valorComSinal(12000), valorComSinal(-5230), valorComSinal(0)], ['+12.000,00', '−5.230,00', '0,00']);
+  assert.deepEqual([saldoNaTabela(-4267), saldoNaTabela(12868), saldoNaTabela(null)], ['−4.267,00', '12.868,00', '—']);
+});
+
+test('as datas: dd/mm, dd/mm/aaaa, a hora local e o "há N dias"', () => {
+  assert.deepEqual([dia('2026-12-20'), dia('2026-12-20T10:00:00Z'), dia(null), diaCompleto('2027-12-31')], ['20/12', '20/12', '', '31/12/2027']);
+  assert.equal(horaDe(new Date(2026, 11, 13, 14, 2).getTime()), '14:02');
+  const hoje = '2026-12-13';
+  assert.deepEqual(saldoDaConta({ balance: 963, balanceAt: '2026-12-13' }, hoje), { semSaldo: false, valor: `R$${NBSP}963,00`, quando: 'hoje', antigo: false, dias: 0 });
+  const antigo = saldoDaConta({ balance: 18400, balanceAt: '2026-12-01' }, hoje);
+  assert.deepEqual([antigo.quando, antigo.antigo, antigo.dias], [`em 01/12, há 12${NBSP}dias`, true, 12]);
+  assert.equal(saldoDaConta({ balance: 1, balanceAt: '2026-12-03' }, hoje).antigo, false, 'dez dias ainda vale');
+  assert.equal(saldoDaConta({ balance: 1, balanceAt: '2026-12-02' }, hoje).antigo, true, 'onze dias já não');
+  assert.equal(saldoDaConta({ balance: null, balanceAt: null }, hoje).semSaldo, true);
+});
+
+test('os Avisos da tela: título do serviço, frase de apoio, valor, quando chega ao celular e o que é falta', () => {
+  const [falta, parcela, transferencia] = PROJECAO.avisos.map((a) => linhaDoAviso(a, PROJECAO));
+  assert.equal(falta.titulo, 'Sicredi: falta saldo para o empréstimo');
+  assert.deepEqual([falta.falta, falta.valor, falta.quando], [true, `R$${NBSP}4.712,00`, 'no celular desde 10/12']);
+  assert.match(falta.detalhe, /^A conta fica negativa em 20\/12 e chega a −R\$.4\.712,00\. Transfira até 19\/12\.$/);
+  const hojeMesmo = linhaDoAviso({ ...PROJECAO.avisos[0], date: PROJECAO.today }, PROJECAO);
+  assert.match(hojeMesmo.detalhe, /Transfira hoje\.$/, 'aperto que começa hoje não pede transferência para ontem');
+  assert.equal(parcela.falta, false);
+  assert.equal(parcela.valor, `R$${NBSP}100.000,00`);
+  assert.equal(parcela.detalhe, `R$${NBSP}50.000,00 do Nubank PJ. Os outros R$${NBSP}50.000,00 ainda não têm conta: combine com o agente de onde saem.`);
+  assert.deepEqual([transferencia.falta, transferencia.quando], [false, 'no celular em 07/01']);
+  assert.match(transferencia.detalhe, /^Conta fixa da GFLEX, de 10\/01\. Sai do Nubank PJ\. O Aviso some quando você disser ao agente que já fez a transferência\.$/);
+  const antigo = linhaDoAviso(aviso('falta_de_saldo:nubank-pj:p1', { accountRef: 'nubank-pj', date: '2026-12-31', detail: { amount: 43600 } }), PROJECAO);
+  assert.match(antigo.detalhe, /O saldo tem 12.dias: informe o de hoje ao agente para conferir\.$/);
+  assert.equal(semAviso(PROJECAO).titulo, 'Nenhum Aviso até 12/01');
+  assert.equal(semAviso(PROJECAO).texto, 'O saldo de cada conta cobre o que sai nos próximos 30 dias.', 'a conta de passagem sem saldo não conta');
+  const semSaldo = { ...PROJECAO, accounts: [...PROJECAO.accounts, { account: { ref: 'c6', name: 'C6', side: 'casa', balance: null, passThrough: false }, events: [] }] };
+  assert.equal(semAviso(semSaldo).texto, 'As contas com saldo cobrem o que sai nos próximos 30 dias. Sem o saldo do C6, a tela não sabe se falta dinheiro.');
+});
+
+test('as contas da tela: saldo, movimentos só com sinal, saldo negativo marcado, passagem, sem movimento e a nota de cada caso', () => {
+  const [sicredi, picpay, nubank, passagem] = PROJECAO.accounts.map((l) => linhaDaConta(l, PROJECAO));
+  assert.deepEqual([sicredi.saldo.valor, sicredi.falta], [`R$${NBSP}963,00`, true]);
+  assert.deepEqual(sicredi.linhas[0], { titulo: 'O empréstimo', nota: '', dia: '20/12', valor: '−5.230,00', saldo: '−4.267,00', negativo: true });
+  assert.equal(sicredi.linhas[1].nota, 'estimada');
+  assert.equal(sicredi.resumo, `chega a −R$${NBSP}4.712,00 em 26/12`);
+  assert.equal(sicredi.aviso, '');
+  assert.deepEqual([picpay.linhas.length, picpay.resumo], [0, 'nada nos 30 dias']);
+  assert.match(nubank.aviso, /^O saldo tem mais de 10 dias\. Importe o extrato/);
+  assert.equal(nubank.saldo.antigo, true);
+  assert.deepEqual([passagem.passagem, passagem.saldo.semSaldo, passagem.falta], [true, true, false]);
+  assert.equal(passagem.resumoCelular, `conta de passagem, 1${NBSP}movimento, saldo não informado`);
+  assert.equal(nubank.resumoCelular, `chega a −R$${NBSP}31.600,00 em 31/12, saldo em 01/12, há 12${NBSP}dias`);
+  assert.equal(passagem.linhas[0].nota, 'vem do Nubank PJ');
+  assert.equal(passagem.linhas[0].saldo, '—');
+  assert.match(passagem.aviso, /^Sem o saldo, a tela não sabe se falta dinheiro/);
+});
+
+test('os Compromissos: pagas, quanto falta, as próximas parcelas e o plano de cada uma', () => {
+  const sitio = {
+    id: 'c1', name: 'Sítio', creditor: 'Paulo André', note: 'parcelas anuais em 31/12',
+    installments: [
+      { id: 'i4', number: 4, due: '2025-12-31', amount: 100000, paidAt: '2025-12-30', paidAmount: 100000, plan: [], note: '' },
+      { id: 'i5', number: 5, due: '2026-12-31', amount: 100000, paidAt: null, paidAmount: null, plan: [{ accountRef: 'nubank-pj', amount: 50000 }], note: '' },
+      { id: 'i6', number: 6, due: '2027-12-31', amount: 100000, paidAt: null, paidAmount: null, plan: [], note: '' },
+    ],
+  };
+  const c = linhaDoCompromisso(sitio, PROJECAO);
+  assert.deepEqual([c.nome, c.quem, c.resumo, c.faltam], ['Sítio', 'Paulo André, parcelas anuais em 31/12', '1 de 3 paga', `faltam R$${NBSP}200.000,00`]);
+  assert.deepEqual(c.segmentos, ['paga', 'proxima', 'aberta']);
+  assert.deepEqual(c.parcelas.map((p) => [p.numero, p.vence, p.valor, p.plano, p.proxima]), [
+    ['5ª', '31/12/2026', '100.000,00', `Nubank PJ: R$${NBSP}50.000,00; sem conta: R$${NBSP}50.000,00`, true],
+    ['6ª', '31/12/2027', '100.000,00', 'sem plano', false],
+  ]);
+  assert.equal(planoDaParcela({ amount: 5230, plan: [{ accountRef: 'sicredi', amount: 5230 }] }, PROJECAO), 'Sicredi');
+  const longo = { ...sitio, installments: Array.from({ length: 9 }, (_, k) => ({ number: k + 1, due: '2027-01-01', amount: 10, paidAt: null, plan: [] })) };
+  const l = linhaDoCompromisso(longo, PROJECAO);
+  assert.deepEqual([l.parcelas.length, l.restantes], [6, `e mais 3${NBSP}parcelas`]);
+});
+
+test('os estados: não configurado diz como ligar sem segredo; fora do ar diz a hora e o motivo e se há dados de antes', () => {
+  assert.match(NAO_CONFIGURADO.texto, /url, token, accessId e accessSecret/);
+  const hora = new Date(2026, 11, 13, 14, 2).getTime();
+  const f = foraDoAr({ tentouEm: hora, erro: 'o serviço respondeu 502', projecao: null });
+  assert.equal(f.titulo, 'Não consegui ler o serviço de Finanças');
+  assert.equal(f.texto, 'A última tentativa falhou às 14:02 (o serviço respondeu 502). O painel tenta de novo a cada minuto e mostra os dados quando ele responder.');
+  assert.equal(f.comDados, false);
+  const comDados = foraDoAr({ tentouEm: hora, erro: 'x', projecao: PROJECAO });
+  assert.equal(comDados.comDados, true);
+  assert.equal(comDados.texto, 'A última tentativa falhou às 14:02 (x). O que se vê é da última leitura; o painel tenta de novo a cada minuto.');
+});

@@ -279,6 +279,17 @@ Um nome do log-job que pertence a um projeto sem ser repositório dele. Exemplo:
 **Sem projeto**:
 O que o painel ou o log-job viu e não cai em nenhum projeto cadastrado.
 
+### Finanças
+
+**Finanças**:
+A visão do painel com o dinheiro do dono (a Casa e a GFLEX), lido do serviço `financas` (repositório
+`gflex/financas`, com o glossário próprio). Só no painel web: nunca no display da bancada nem no relógio.
+_Evitar_: banco, carteira
+
+**Aviso de finanças**:
+O **Aviso** que antecipa um aperto de dinheiro (débito sem saldo, conta fixa, parcela de compromisso). Não leva
+valores no texto, porque aparece na tela bloqueada e no relógio; o valor fica em **Finanças**.
+
 ## Relações
 
 - O Dev-flow é o juiz do **Efeito esperado** de toda **Ação**; o Woodpecker só mostra e reexecuta o Pipeline. Pipeline

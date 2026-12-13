@@ -119,6 +119,23 @@ export function normalizeAuditoria(raw) {
   });
 }
 
+/**
+ * `financas` do config.json (a visão Finanças): o endereço do serviço e as credenciais, todas em texto. Sem uma das
+ * quatro (ou com endereço que não seja http/https), vale null e a tela diz como configurar. Nunca vai ao log.
+ */
+export function normalizeFinancas(raw) {
+  const f = objeto(raw);
+  const [url, token, accessId, accessSecret] = ['url', 'token', 'accessId', 'accessSecret'].map((k) => (typeof f[k] === 'string' ? f[k].trim() : ''));
+  if (!url || !token || !accessId || !accessSecret) return null;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    return Object.freeze({ url: u.href.replace(/\/+$/, ''), token, accessId, accessSecret });
+  } catch {
+    return null;
+  }
+}
+
 // Só o próprio Mac: de fora, só pelo túnel com o Access (ADR 0004). A rede local é opção: `"host": "0.0.0.0"`.
 const DEFAULTS = Object.freeze({ port: 7777, host: '127.0.0.1', debug: false });
 
@@ -143,6 +160,7 @@ export function loadConfig() {
     maquinas: normalizeMaquinas(config.maquinas),
     escolha: normalizeEscolha(config),
     auditoria: normalizeAuditoria(config.auditoria),
+    financas: normalizeFinancas(config.financas),
   };
 }
 
