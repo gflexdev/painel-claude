@@ -254,6 +254,14 @@ test('o review publicado pela Mesa: até a leitura alcançar, a linha segue a A�
   assert.equal(pilulaDaVez([raia()]).n, 1);
 });
 
+test('a Ação recente não segue a Change para a caixa seguinte: aprovada e já em Staging, a linha é livre para subir', () => {
+  const publicado = nova({ id: 'p2', tipo: 'publicar_review', estado: 'validada', changes: [{ change: 1185, pr: 1184 }], change: 1185, pr: 1184, efeito: 'review publicado', situacao: null });
+  const r = raia({ recentes: [publicado] });
+  const l = gaveta(r, 'staging', MAQUINAS, AGORA, { podeAgir: true }).linhas.find((x) => x.pr === 1185);
+  assert.equal(l.selo, null, 'sem o selo "aprovada · Publicar review"');
+  assert.notEqual(l.grupo, 'anda');
+});
+
 test('ordemNova: arrastar uma raia para o lugar de outra grava a ordem das que mudaram', () => {
   const r = (id, ordem, projeto = id, repositorio = '') => ({ id, projeto, repositorio, ordem });
   const raias = [r('BETA', 1), r('FRONT', 2), r('hering-beta', 3, 'Hering', 'hering-beta')];
