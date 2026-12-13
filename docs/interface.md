@@ -130,6 +130,9 @@ Antes de criar, procure a peça que já existe e use do mesmo jeito.
 - Foco visível em tudo; janela fecha no Esc e devolve o foco a quem abriu.
 - Alvo de toque com 44 px no celular; campo de texto com 16 px ou mais (o Chrome do celular não dá zoom).
 - Nada só por cor: a Situação também vem em texto ou forma.
+- **Visão que relê sozinha** (por relógio ou evento) só redesenha quando o que mostra mudou; quando redesenha, devolve o
+  foco ao mesmo item (por um `data-` estável). Igual, só atualiza o "lido há". Redesenhar tudo a cada leitura joga o
+  foco no `body` e repete os anúncios de `role="status"` (Finanças, #149).
 
 ## Como trabalhar uma demanda de interface
 
@@ -138,7 +141,7 @@ As skills ficam em `.claude/skills/`. O `CLAUDE.md` diz quando usar cada uma; o 
 1. **Antes:** leia este arquivo e o quadro do canvas. Com quadro, construa com `build-design`.
 2. **Durante:** a skill do assunto (`better-writing`, `better-motion`, `better-layout`, `better-typography`,
    `better-colors`, `better-ui`, `better-accessibility`).
-3. **Antes do PR:** `npm test` (inclui `test/estilo.test.js`) e o `/interface-review` na mudança, corrigindo os achados
-   HIGH. Revisão da plataforma toda: `better-interface`, salva em `docs/estudos/`.
+3. **Antes do PR:** `npm test` (inclui `test/estilo.test.js`), a tela mudada aberta em 320 px (nada passa da borda,
+   números com folga entre as colunas) e o `/interface-review` na mudança, corrigindo os achados HIGH. Revisão da plataforma toda: `better-interface`, salva em `docs/estudos/`.
 4. **Decisão nova de interface** (que muda uma regra daqui ou diverge do canvas): registre aqui ou no plano do redesign
    no mesmo PR.
