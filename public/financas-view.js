@@ -100,6 +100,7 @@ function cartaoDaConta(conta) {
 /** Celular: a linha compacta (nome, saldo e uma frase) que abre os movimentos. */
 function linhaDaConta(conta, abertas) {
   const no = el('details', `fin-conta-linha${conta.falta ? ' falta' : ''}`);
+  no.dataset.ref = conta.ref;
   no.open = abertas.has(conta.ref);
   no.addEventListener('toggle', () => (no.open ? abertas.add(conta.ref) : abertas.delete(conta.ref)));
   const resumo = el('summary', 'fin-linha-resumo');
@@ -176,6 +177,8 @@ export function createFinancasView({ raiz, api, agora }) {
   let falha = null;
   let lendo = false;
   let timer = null;
+  /** O que a última pintura mostrou: igual, a releitura só troca o "lido há" (o foco e o leitor de tela ficam onde estão). */
+  let pintado = null;
 
   async function carregar() {
     if (lendo) return;
@@ -187,7 +190,18 @@ export function createFinancasView({ raiz, api, agora }) {
       falha = error;
     }
     lendo = false;
-    if (aberta) pintar();
+    if (!aberta) return;
+    const agoraMostra = JSON.stringify([dados?.configurado, dados?.projecao, dados?.erro, falha?.message]);
+    if (agoraMostra === pintado) {
+      const lido = raiz.querySelector('.fin-lido');
+      if (lido) lido.textContent = lidoQuando(dados.lidoEm, agora());
+      return;
+    }
+    pintado = agoraMostra;
+    // Mudou: pinta de novo e devolve o foco à linha da conta onde ele estava (no celular, o <summary>).
+    const foco = raiz.contains(document.activeElement) ? document.activeElement.closest('[data-ref]')?.dataset.ref : null;
+    pintar();
+    if (foco) raiz.querySelector(`[data-ref="${CSS.escape(foco)}"] > summary`)?.focus({ preventScroll: true });
   }
 
   function lado(id, titulo, origem, contas) {
@@ -276,6 +290,7 @@ export function createFinancasView({ raiz, api, agora }) {
     desenhar() {
       if (aberta) return;
       aberta = true;
+      pintado = null;
       pintar();
       carregar();
       timer = setInterval(carregar, RELER_MS);
