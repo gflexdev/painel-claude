@@ -56,12 +56,14 @@ O núcleo é um módulo sem I/O: recebe a Ação e um fato, e devolve o estado n
 | executando | a sessão terminou o passo, ou o script saiu com 0 | confirmando |
 | executando | o script saiu com 1 (recusa do Dev-flow) | divergência (a recusa como motivo) |
 | executando | a máquina não responde | aguardando ("a máquina X não responde") |
+| executando | parou de dar sinal: 20 min (review, release, Train) ou 10 min (as demais) sem a sessão trabalhando ou esperando você, sem heartbeat novo do passo dela no Dev-flow e sem fato novo da conferência | divergência ("parou de dar sinal há 20 min: sessão parada, passo da Train sem heartbeat desde 00:24") |
 | confirmando | a leitura mostra o Efeito esperado | validada |
 | confirmando | o prazo passou, ou a leitura contradiz | divergência |
 | divergência | tentar de novo | resolvida, com uma Ação nova ligada (`refeita_por`) |
 | divergência | dar por resolvida, com nota | resolvida |
 
-- O Dev-flow fora **para o relógio** do prazo: o tempo fora não conta.
+- O Dev-flow fora **para o relógio** do prazo: o tempo fora não conta. Vale para os dois prazos, o de confirmando e o
+  de executando (spec-auditoria, 2; #137).
 - Repetir um fato não muda nada, e nada sai de `validada`, `cancelada` ou `resolvida`.
 - O histórico grava cada transição antes de qualquer efeito: de, para, quando e por quê.
 
@@ -81,6 +83,9 @@ As leituras são todas sem git, exceto a Fila.
 | validar | script `flow-validated.sh <prod> --note` | validada | evento `validated` depois do pedido | 2 min |
 | reprovar | script `event.sh <prod> rejected --note` (o `flow reject` do jp, conferido no #124) | reprovada | evento `rejected` depois do pedido | 2 min |
 | login | sessão Livre (`/jp:devflow login`) | entrando | `whoami` responde na máquina | 5 min |
+
+A coluna Prazo é o de confirmando (`PRAZO_MS`). Em executando, o prazo é por falta de sinal (`SEM_SINAL_MS`): 20 min
+para review, release e Train, 10 min para as demais, contados do último sinal de vida.
 
 A Train valida **por Change**. Se só parte delas confirmar, a Ação vira Divergência com as que faltam nomeadas
 ("#1185 sem confirmação; #1172, #1170 e #1168 confirmadas").

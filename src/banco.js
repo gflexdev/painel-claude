@@ -137,6 +137,14 @@ export const MIGRACOES = Object.freeze([
      resumo = 'a Mesa passou a usar Ações' WHERE estado = 'esperando';
    UPDATE mesa_acao SET estado = 'cancelada', terminada_em = CAST(unixepoch('subsec') * 1000 AS INTEGER),
      resumo = 'a Mesa passou a usar Ações; a sessão segue aberta' WHERE estado = 'rodando';`,
+  // 11: os alarmes (spec-auditoria, 2): um por problema, aberto até a regra deixar de valer. `rotulo` é o nome do alvo
+  // que pode ir ao Aviso (a raia, a máquina, o título da Ação); `avisado` diz se a abertura mandou Aviso (o fechamento
+  // só manda se ela mandou). Um só aberto por regra e alvo.
+  `CREATE TABLE alarme (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, regra TEXT NOT NULL, alvo TEXT NOT NULL, rotulo TEXT NOT NULL,
+     aberto_em INTEGER NOT NULL, fechado_em INTEGER, detalhe TEXT NOT NULL, avisado INTEGER NOT NULL DEFAULT 0);
+   CREATE UNIQUE INDEX alarme_aberto ON alarme (regra, alvo) WHERE fechado_em IS NULL;
+   CREATE INDEX alarme_fechado ON alarme (fechado_em);`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -169,6 +177,8 @@ const COLUNA_DA_ACAO_NOVA = Object.freeze({
   prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em', changes: 'changes',
 });
 const ATIVAS = "('registrada', 'aguardando', 'executando', 'confirmando', 'divergencia')";
+const ALARME = `SELECT id, regra, alvo, rotulo, detalhe, aberto_em AS abertoEm, fechado_em AS fechadoEm, avisado FROM alarme`;
+const alarmeDaLinha = (l) => (l ? { ...l, avisado: l.avisado === 1 } : null);
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
 const bit = (valor) => (valor ? 1 : 0);
 
@@ -445,6 +455,17 @@ export function createBanco({ arquivo }) {
     acoesEmCurso: () => db.prepare(`${ACAO_NOVA} WHERE estado IN ${ATIVAS} ORDER BY pedida_em, rowid`).all().map(acaoNovaDaLinha),
     /** O histórico da Ação, na ordem em que aconteceu. Só recebe INSERT: nenhuma função apaga linha daqui. */
     historicoDaAcao: (id) => db.prepare('SELECT em, de, para, por_que AS porQue FROM acao_evento WHERE acao_id = ? ORDER BY id').all(id).map(plano),
+    /** Abre um alarme (spec-auditoria, 2) e devolve-o; o índice recusa o segundo aberto na mesma regra e alvo. */
+    abrirAlarme({ regra, alvo, rotulo, detalhe, abertoEm, avisado }) {
+      const { lastInsertRowid } = db.prepare('INSERT INTO alarme (regra, alvo, rotulo, detalhe, aberto_em, avisado) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(regra, alvo, rotulo, detalhe, abertoEm, bit(avisado));
+      return alarmeDaLinha(db.prepare(`${ALARME} WHERE id = ?`).get(lastInsertRowid));
+    },
+    fecharAlarme: (id, em) => db.prepare('UPDATE alarme SET fechado_em = ? WHERE id = ? AND fechado_em IS NULL').run(em, id).changes > 0,
+    /** Os alarmes abertos, do mais antigo ao mais novo. */
+    alarmesAbertos: () => db.prepare(`${ALARME} WHERE fechado_em IS NULL ORDER BY aberto_em, id`).all().map(alarmeDaLinha),
+    /** Os fechados desde `desde`, do mais novo ao mais antigo. */
+    alarmesFechados: (desde, limite) => db.prepare(`${ALARME} WHERE fechado_em >= ? ORDER BY fechado_em DESC, id DESC LIMIT ?`).all(desde, limite).map(alarmeDaLinha),
     /** true se a sessão estava ligada. */
     desligar: (sessaoId) => db.prepare('DELETE FROM ligacao WHERE sessao_id = ?').run(sessaoId).changes > 0,
     ligacaoDe: (sessaoId) => plano(db.prepare(`${LIGACAO} WHERE sessao_id = ?`).get(sessaoId)),

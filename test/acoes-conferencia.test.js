@@ -2,7 +2,7 @@
 // A conferência das Ações no Dev-flow (spec da Mesa com Ações, 3.3): o fato de cada leitura e o laço por raia.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createConferencia, fatoDaLeitura, prsDosEventos } from '../src/acoes-conferencia.js';
+import { createConferencia, fatoDaLeitura, horaDe, passoDaAcao, prsDosEventos } from '../src/acoes-conferencia.js';
 import { aplicar } from '../src/acoes.js';
 
 const review = (estado, o = {}) => ({ id: 'a1', tipo: 'review', estado, projeto: 'BETA', repositorio: '', maquina: 'mac', changes: [{ change: 1016, pr: 1015 }], ...o });
@@ -66,12 +66,12 @@ test('fatoDaLeitura dos descartes: o rascunho fora da lista da máquina; o passo
   assert.equal(fatoDaLeitura(review('executando', { tipo: 'descartar_rascunho' }), { passos: [], rascunhos: [] }), null, 'o script ainda roda');
 });
 
-function montar(acoes) {
+function montar(acoes, { sessoes = [], situacao = () => null } = {}) {
   const relogio = { agora: 100_000 };
   const lidas = { passos: 0, rascunhos: [], eventos: [], pedidas: [] };
   const estado = { passos: [passo], rascunhos: [], eventos: [] };
   const ajustes = [];
-  const banco = { ajustarPrazo: (id, campos) => { ajustes.push([id, campos]); Object.assign(acoes.find((a) => a.id === id), campos); }, acoesEmCurso: () => acoes.filter((a) => ['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia'].includes(a.estado)), lerAcao: (id) => acoes.find((a) => a.id === id), sessoesDaAcao: () => [] };
+  const banco = { ajustarPrazo: (id, campos) => { ajustes.push([id, campos]); Object.assign(acoes.find((a) => a.id === id), campos); }, acoesEmCurso: () => acoes.filter((a) => ['registrada', 'aguardando', 'executando', 'confirmando', 'divergencia'].includes(a.estado)), lerAcao: (id) => acoes.find((a) => a.id === id), sessoesDaAcao: () => sessoes };
   const medicao = {
     passosAgora: async () => {
       lidas.passos += 1;
@@ -105,7 +105,7 @@ function montar(acoes) {
   };
   const woodpecker = { pipeline: async () => null };
   const conferencia = createConferencia({
-    banco, medicao, woodpecker, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`),
+    banco, medicao, woodpecker, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, situacao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`),
   });
   return { conferencia, relogio, lidas, estado, fatos, medicao, ajustes, woodpecker };
 }
@@ -394,4 +394,111 @@ test('a publicação confirmando pede a Fila de novo quando ela passa de 2 min; 
   assert.deepEqual(await caso({ fila: { em: AGORA_LONGE - 60_000 } }), [], 'fresca');
   assert.deepEqual(await caso({ fila: { em: 0 }, medindo: { desde: 1 } }), [], 'já medindo');
   assert.deepEqual(await caso({ fila: { em: 0 }, acao: train('executando') }), [], 'executando: a sessão ainda roda');
+});
+
+// O prazo por falta de sinal em executando (spec-auditoria, 2; #137).
+const MIN = 60_000;
+/** A Train de Staging de 12–13/12: 7 PRs, a sessão parada e o passo aberto sem heartbeat desde 00:24. */
+const trainDe7 = () => review('executando', {
+  id: 't1', tipo: 'train', caixa: 'staging', pedidaEm: 0, prazoAte: null, prazoParadoEm: null,
+  changes: [1170, 1172, 1174, 1176, 1178, 1180, 1185].map((n) => ({ change: n, pr: n - 1 })),
+});
+const HEARTBEAT = new Date(2026, 11, 13, 0, 24).toISOString();
+const passoDaTrain = (o = {}) => ({ id: 'p245', passo: 'train', ambiente: 'staging', pr: null, sinal: HEARTBEAT, semSinal: true, ...o });
+
+test('passoDaAcao: a Train do ambiente da publicação, o review do PR; as outras não têm passo', () => {
+  const passos = [passoDaTrain({ ambiente: 'production', id: 'prod' }), passoDaTrain(), { id: 'r', passo: 'review', pr: 1015 }];
+  assert.equal(passoDaAcao(trainDe7(), passos).id, 'p245');
+  assert.equal(passoDaAcao({ ...trainDe7(), caixa: 'production' }, passos).id, 'prod');
+  assert.equal(passoDaAcao(review('executando'), passos).id, 'r');
+  assert.equal(passoDaAcao(review('executando', { tipo: 'login' }), passos), null);
+});
+
+test('a Train parada de 12–13/12 (7 PRs, sessão parada, passo sem heartbeat) vira Divergência em 20 min, com o porquê', async () => {
+  const acoes = [trainDe7()];
+  const app = montar(acoes, { sessoes: [{ id: 's1', encerradaEm: null }], situacao: () => 'idle' });
+  app.estado.passos = [passoDaTrain()];
+  await app.conferencia.tique();
+  assert.equal(acoes[0].prazoAte, 100_000 + 20 * MIN, 'a de antes do prazo novo ganha um na primeira leitura');
+  for (let m = 1; m < 20; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual(app.fatos, [], '19 min sem sinal: ainda executando');
+  app.relogio.agora = 100_000 + 20 * MIN;
+  await app.conferencia.tique();
+  assert.deepEqual(app.fatos, [['t1', 'prazo']]);
+  assert.equal(acoes[0].estado, 'divergencia');
+  assert.equal(acoes[0].motivo, `parou de dar sinal há 20 min: sessão parada, passo da Train sem heartbeat desde ${horaDe(HEARTBEAT)}`);
+  assert.equal(horaDe(HEARTBEAT), '00:24');
+});
+
+test('a Train longa que segue dando sinal não vira Divergência; quando para, vence 20 min depois do último sinal', async () => {
+  const acoes = [trainDe7()];
+  let situacao = 'idle';
+  const app = montar(acoes, { sessoes: [{ id: 's1', encerradaEm: null }], situacao: () => situacao });
+  // 1 h de Train: o heartbeat do passo muda a cada minuto, com a sessão parada (o `run` em segundo plano).
+  for (let m = 0; m <= 60; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    app.estado.passos = [passoDaTrain({ semSinal: false, sinal: new Date(m * MIN).toISOString() })];
+    await app.conferencia.tique();
+  }
+  // Mais 1 h com o heartbeat parado e a sessão trabalhando: também é sinal.
+  situacao = 'working';
+  for (let m = 61; m <= 120; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual(app.fatos, [], '2 h dando sinal');
+  assert.equal(acoes[0].estado, 'executando');
+  situacao = 'idle';
+  for (let m = 121; m < 140; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual(app.fatos, [], 'o prazo conta do último sinal (aos 120 min)');
+  app.relogio.agora = 100_000 + 140 * MIN;
+  await app.conferencia.tique();
+  assert.deepEqual([app.fatos, acoes[0].estado], [[['t1', 'prazo']], 'divergencia']);
+  assert.match(acoes[0].motivo, /^parou de dar sinal há 20 min: sessão parada, passo da Train sem heartbeat desde /);
+});
+
+test('executando com o Dev-flow fora: o relógio do prazo para e o tempo fora não conta', async () => {
+  const acoes = [trainDe7()];
+  const app = montar(acoes, { sessoes: [{ id: 's1', encerradaEm: null }], situacao: () => 'idle' });
+  app.estado.passos = [passoDaTrain()];
+  await app.conferencia.tique();
+  app.relogio.agora += 5 * MIN;
+  app.medicao.fora = true;
+  for (let m = 0; m < 40; m += 1) {
+    app.relogio.agora += MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual(app.fatos, [], '40 min fora: nada vence');
+  app.medicao.fora = false;
+  app.relogio.agora += MIN;
+  await app.conferencia.tique();
+  assert.equal(acoes[0].prazoAte, 100_000 + 20 * MIN + 40 * MIN, 'os 40 min fora somam ao prazo');
+  app.relogio.agora = acoes[0].prazoAte;
+  await app.conferencia.tique();
+  assert.equal(acoes[0].estado, 'divergencia');
+});
+
+test('a Train esperando o seu OK por 1 h não vira Divergência: esperar você não é parar', async () => {
+  const acoes = [trainDe7()];
+  let situacao = 'waiting';
+  const app = montar(acoes, { sessoes: [{ id: 's1', encerradaEm: null }], situacao: () => situacao });
+  // Antes do primeiro merge a Train ainda não tem passo (ou tem, sem heartbeat): só a sessão esperando dá sinal.
+  app.estado.passos = [passoDaTrain()];
+  for (let m = 0; m <= 60; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual([app.fatos, acoes[0].estado], [[], 'executando'], '1 h esperando você');
+  // Você respondeu e o turno acabou sem fechar o passo: daí o relógio corre.
+  situacao = 'idle';
+  app.relogio.agora = 100_000 + 80 * MIN;
+  await app.conferencia.tique();
+  assert.equal(acoes[0].estado, 'divergencia');
+  assert.match(acoes[0].motivo, /: sessão parada, passo da Train/);
 });
