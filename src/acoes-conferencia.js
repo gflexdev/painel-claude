@@ -125,7 +125,7 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
 /**
  * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar, pedir,
  *   loginAgora, estado }), raias(), woodpecker ({ pipeline(url) }, src/woodpecker.js), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
- *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro)
+ *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro, campos) (campos do log: raia)
  */
 export function createConferencia({ banco, medicao, raias, woodpecker = null, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {} }) {
   /** Quando o conferir entrou em confirmando, pelo histórico (a Fila tem de ser de depois); null nos outros. */
@@ -143,7 +143,7 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
       // O Dev-flow fora para o relógio do prazo (spec 3.1): o tempo fora não conta. Outra falha só adia a leitura. A
       // medição marca a Raia como desatualizada, e o pedido deixa as Ações novas dela aguardando (spec 3.4).
       if (error.tipo === 'fora') ajustarRelogios(acoes, true);
-      else onError(`a conferência das Ações de ${raia.id} não leu as Sessões de passo`, error);
+      else onError(`a conferência das Ações de ${raia.id} não leu as Sessões de passo`, error, { raia: raia.id });
       return;
     }
     const rascunhosDe = new Map();
@@ -157,7 +157,7 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
         } catch (error) {
           eventosDe.set(pr, null);
           if (error.tipo === 'fora') eventosFora = true;
-          else onError(`a conferência das Ações de ${raia.id} não leu os eventos do #${pr}`, error);
+          else onError(`a conferência das Ações de ${raia.id} não leu os eventos do #${pr}`, error, { raia: raia.id });
         }
       }
       return eventosDe.get(pr);
@@ -169,7 +169,7 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
           rascunhosDe.set(a.maquina, rascunhosDaSaida(await medicao.rodar(raia.id, a.maquina, 'rascunhos')));
         } catch (error) {
           rascunhosDe.set(a.maquina, null);
-          onError(`a conferência das Ações de ${raia.id} não leu os rascunhos da ${a.maquina}`, error);
+          onError(`a conferência das Ações de ${raia.id} não leu os rascunhos da ${a.maquina}`, error, { raia: raia.id });
         }
       }
       // Só o review, a publicação dele e o descarte do rascunho leem rascunhos: a falha deles não segura os outros.
@@ -184,7 +184,7 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
         try {
           login = await medicao.loginAgora(raia.id, a.maquina);
         } catch (error) {
-          if (error.tipo !== 'fora') onError(`a conferência das Ações de ${raia.id} não leu o login da ${a.maquina}`, error);
+          if (error.tipo !== 'fora') onError(`a conferência das Ações de ${raia.id} não leu o login da ${a.maquina}`, error, { raia: raia.id });
         }
       }
       // A execução nova do reexecutar, lida a cada vez: o rodando muda entre leituras.

@@ -29,6 +29,7 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const abertas = [];
   const divergencias = [];
   const pedidas = [];
+  const registradas = [];
   const pedidosDe = {};
   const rodadas = [];
   const enviadas = [];
@@ -94,9 +95,9 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const acoes = createMesaAcoes({
     banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
     avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
-    pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker,
+    pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker, registrar: (l) => registradas.push(l),
   });
-  return { woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio };
+  return { registradas, woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -156,6 +157,11 @@ test('release como Ação: registrada antes da sessão de Publicação, com o se
     [['Publicar #1171 em Staging · BETA', 'publicacao', 'sonnet', 'mac', '/m/jaguar-beta', '/jp:flow train staging --only 1171 --session']]);
   assert.deepEqual(r.acoes.map((a) => [a.tipo, a.estado, a.efeito, a.changes]), [['release', 'executando', 'subindo para Staging', [{ change: 1172, pr: 1171 }]]]);
   assert.deepEqual(app.banco.historicoDaAcao(r.acoes[0].id).map((e) => e.para), ['registrada', 'executando']);
+  assert.deepEqual(app.registradas.map((l) => [l.evento, l.raia, l.acao, l.sessao, l.maquina, l.msg]), [
+    ['acao.transicao', 'BETA', r.acoes[0].id, undefined, null, 'release: → registrada'], // a máquina sai da Escolha depois,
+    ['acao.transicao', 'BETA', r.acoes[0].id, 's1', 'mac', 'release: registrada → executando'],
+  ], 'cada transição vai ao log com o contexto');
+  assert.ok(app.registradas.every((l) => l.porque), 'e o porquê');
   assert.equal(app.acoes.fimPorFora('s1'), true);
   app.acoes.aoMudarSessao(...stop(app.store.sessoes.s1));
   assert.deepEqual([app.conferidas, app.pedidas], [[r.acoes[0].id], [['BETA', 'passos']]]);

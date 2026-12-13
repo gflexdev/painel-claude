@@ -33,6 +33,8 @@ export function comandoRemoto({ pasta, args, env, base = {} }) {
   return ['cd', aspas(pasta), '&&', 'exec', 'env', ...tirar, ...repassar, 'claude', ...args.map(aspas)].join(' ');
 }
 
+const MAX_STDERR = 2000;
+
 /** Saídas do ssh que têm explicação; as outras ficam com a mensagem do SDK. */
 export function motivoDaSaida(codigo, nome) {
   if (codigo === 127) return `o claude não foi encontrado na ${nome} (PATH do ssh sem login)`;
@@ -42,13 +44,16 @@ export function motivoDaSaida(codigo, nome) {
 
 /**
  * O `spawnClaudeCodeProcess` do SDK para uma Máquina (src/carga.js, listaDeMaquinas). Devolve o ChildProcess do ssh,
- * que já é um SpawnedProcess. `base` é o process.env do painel; `aoSair(motivo)` recebe o texto de uma
- * saída conhecida (ou null).
+ * que já é um SpawnedProcess. `base` é o process.env do painel; `aoSair(motivo, stderr)` recebe o texto de uma
+ * saída conhecida (ou null) e o fim do stderr do ssh (o "Timeout, server … not responding"), que não cai cru no
+ * servidor.log: vai no `erro` da linha `sessao.caiu`.
  */
 export function criarSpawnRemoto({ maquina, pasta, base = {}, spawnar = spawn, aoSair = () => {} }) {
   return ({ args, env, signal }) => {
-    const filho = spawnar('ssh', [...OPCOES_SSH, '--', maquina.ssh, comandoRemoto({ pasta, args, env, base })], { stdio: ['pipe', 'pipe', 'inherit'], signal });
-    filho.on('exit', (codigo) => aoSair(motivoDaSaida(codigo, maquina.nome)));
+    const filho = spawnar('ssh', [...OPCOES_SSH, '--', maquina.ssh, comandoRemoto({ pasta, args, env, base })], { stdio: ['pipe', 'pipe', 'pipe'], signal });
+    let stderr = '';
+    filho.stderr?.on('data', (parte) => { stderr = (stderr + parte).slice(-MAX_STDERR); });
+    filho.on('exit', (codigo) => aoSair(motivoDaSaida(codigo, maquina.nome), stderr.trim()));
     // Sem um ouvinte de 'error', o abort do SDK (depois do fim gracioso) derrubaria o servidor.
     filho.on('error', (erro) => { if (erro.name !== 'AbortError') aoSair(`o ssh não abriu: ${erro.message}`); });
     return filho;

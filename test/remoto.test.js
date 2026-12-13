@@ -97,7 +97,7 @@ test('criarSpawnRemoto: ssh com as opções fixas, o alias da máquina e o coman
   assert.ok(argv[argv.length - 1].includes(" CLAUDE_CODE_ENTRYPOINT='sdk-ts' "), 'a base chegou ao comando');
   assert.ok(!argv.join(' ').includes('segredo'), 'o herdado não vai');
   assert.ok(!argv.join(' ').includes('ControlMaster'), 'conexão própria por sessão');
-  assert.deepEqual(opcoes.stdio, ['pipe', 'pipe', 'inherit']);
+  assert.deepEqual(opcoes.stdio, ['pipe', 'pipe', 'pipe'], 'o stderr do ssh vai ao log, não cru ao servidor.log');
   assert.equal(opcoes.signal, sinal);
 });
 
@@ -195,4 +195,22 @@ test('mensagensDoJsonl: depois da última compactação, sem subagente, sem meta
   assert.equal(mensagens[0].parent_tool_use_id, null);
   assert.deepEqual(itensDoHistorico(mensagens).map((item) => [item.tipo, item.texto]), [['voce', 'depois'], ['claude', 'Feito.']]);
   assert.deepEqual(mensagensDoJsonl(''), []);
+});
+
+test('criarSpawnRemoto: o stderr do ssh vai ao aoSair, não cru ao servidor.log', () => {
+  const { spawnar, chamadas } = spawnFalso();
+  const saidas = [];
+  criarSpawnRemoto({ maquina: VPS, pasta: '/p', spawnar, aoSair: (...args) => saidas.push(args) })({ command: 'claude', args: [], env: {}, signal: undefined });
+  const [{ filho }] = chamadas;
+  assert.ok(filho.stderr === undefined, 'o falso não tem stderr: o spawn não pode depender dele');
+  const comStderr = spawnFalso();
+  criarSpawnRemoto({ maquina: VPS, pasta: '/p', spawnar: (...a) => Object.assign(comStderr.spawnar(...a), { stderr: new EventEmitter() }), aoSair: (...args) => saidas.push(args) })({ command: 'claude', args: [], env: {}, signal: undefined });
+  const ssh = comStderr.chamadas[0].filho;
+  ssh.stderr.emit('data', Buffer.from('Timeout, server vps-dev not responding.\r\n'));
+  ssh.emit('exit', 255, null);
+  filho.emit('exit', 0, null);
+  assert.deepEqual(saidas, [
+    ['a conexão ssh com a vps-dev caiu ou não abriu', 'Timeout, server vps-dev not responding.'],
+    [null, ''],
+  ]);
 });

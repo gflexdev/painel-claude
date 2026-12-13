@@ -36,7 +36,9 @@ export function createRunner({ controlDir: wanted }) {
   const controlDir = socketDir(wanted);
   mkdirSync(controlDir, { recursive: true, mode: 0o700 });
   const nodeDir = dirname(process.execPath);
-  const exec = (bin, args, timeout, input) => new Promise((resolve, reject) => {
+  /** O erro leva a máquina e quanto demorou: o log (src/registro.js) faz dele a linha `leitura.falhou`. */
+  const exec = (maquina, bin, args, timeout, input) => new Promise((resolve, reject) => {
+    const inicio = Date.now();
     const child = execFile(bin, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       const detail = String(stderr || error.message).trim().split('\n').slice(-2).join(' ').slice(0, 300);
@@ -44,6 +46,8 @@ export function createRunner({ controlDir: wanted }) {
       return reject(Object.assign(new Error(error.killed ? 'demorou demais para responder' : detail || 'falhou'), {
         codigo: typeof error.code === 'number' ? error.code : null,
         stderr: String(stderr ?? ''),
+        maquina: maquina.id,
+        ms: Date.now() - inicio,
       }));
     });
     // O script que sai sem ler o stdin daria EPIPE: o erro de escrita não derruba o painel, a saída diz o resto.
@@ -52,8 +56,8 @@ export function createRunner({ controlDir: wanted }) {
   });
   /** `input` vai para o stdin do script (no ssh, do comando remoto): o dado que não pode entrar no texto do shell. */
   return (maquina, script, { timeout, input }) => {
-    if (maquina.tipo === 'mac') return exec('/bin/sh', ['-c', `${scriptPath(nodeDir)}\n${script}`], timeout, input);
-    return exec('ssh', [
+    if (maquina.tipo === 'mac') return exec(maquina, '/bin/sh', ['-c', `${scriptPath(nodeDir)}\n${script}`], timeout, input);
+    return exec(maquina, 'ssh', [
       '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ClearAllForwardings=yes',
       '-o', 'ControlMaster=auto', '-o', `ControlPath=${join(controlDir, '%C')}`, '-o', 'ControlPersist=120',
       '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',

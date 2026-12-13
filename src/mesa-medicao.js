@@ -145,7 +145,7 @@ export function createMedicao(deps) {
       try {
         if (!(await pastaExiste(m.id, caminho))) falta.push({ maquina: m.id, caminho });
       } catch (error) {
-        onError(`a pasta de ${raia.id} não foi conferida em ${m.nome}`, error);
+        onError(`a pasta de ${raia.id} não foi conferida em ${m.nome}`, error, { raia: raia.id });
       }
     }
     return falta;
@@ -217,13 +217,13 @@ export function createMedicao(deps) {
       const textos = lista.length ? relatoriosDaSaida(await run(m, scriptDaMesa('relatorios', onde), { timeout: TEMPOS.relatorios }).catch(() => '')) : new Map();
       e.rascunhos[m.id] = lista.map((r) => ({ ...r, ...textos.get(r.pr), maquina: m.id }));
     } catch (error) {
-      onError(`os rascunhos de ${raia.id} não vieram de ${m.nome}`, error);
+      onError(`os rascunhos de ${raia.id} não vieram de ${m.nome}`, error, { raia: raia.id });
     }
     try {
       const saida = await run(m, scriptDaMesa('registros', onde), { timeout: TEMPOS.registros });
       e.registros[m.id] = registrosDaSaida(saida).map((r) => ({ ...r, maquina: m.id }));
     } catch (error) {
-      onError(`o registro local de ${raia.id} não veio de ${m.nome}`, error);
+      onError(`o registro local de ${raia.id} não veio de ${m.nome}`, error, { raia: raia.id });
     }
   }
 
@@ -364,7 +364,7 @@ export function createMedicao(deps) {
       try {
         await passosDoDevflow(raia, e, mac, jpDoMac);
       } catch (error) {
-        onError(`as Sessões de passo de ${raia.id} não vieram do Dev-flow`, error);
+        onError(`as Sessões de passo de ${raia.id} não vieram do Dev-flow`, error, { raia: raia.id });
       }
     } else e.passos = [];
     e.passosEm = agora();
