@@ -702,6 +702,13 @@ export function createMesaAcoes(deps) {
       // O cursor leva o id: duas Ações encerradas no mesmo ms (a Train) não se perdem na virada da página.
       return { acoes, proximo: linhas.length > limite ? `${acoes.at(-1).encerradaEm}:${acoes.at(-1).id}` : null };
     },
+    /**
+     * Para o GET /api/mesa: as Ações validadas depois de `desde` (a leitura mais velha da raia). A leitura de antes
+     * ainda mostra a Change como estava (o rascunho pronto, a caixa antiga); a linha dela segue a Ação até a leitura
+     * seguinte alcançar.
+     */
+    recentesDaRaia: (raia, desde) => banco.acoesEncerradas(raia.projeto, raia.repositorio, { ate: Number.MAX_SAFE_INTEGER }, 50)
+      .filter((a) => a.estado === 'validada' && a.encerradaEm > desde).map((a) => ({ ...vista(a), encerradaEm: a.encerradaEm })),
     /** Para o GET /api/mesa: as Ações ativas da raia (o Andamento e os selos). */
     andamentoDaRaia: (raia) => banco.acoesEmCurso().filter((a) => raiaDa(a)?.id === raia.id).map(vista),
     /**

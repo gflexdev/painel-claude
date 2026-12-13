@@ -220,6 +220,7 @@ function acoesFalsas({ erro = null } = {}) {
       return { id, estado: 'cancelada' };
     },
     andamentoDaRaia: (r) => [{ id: 'n1', tipo: 'review', estado: 'executando', efeito: 'em revisão', raia: r.id }],
+    recentesDaRaia: () => [],
     refazer: async (id, aparelho) => { pedidos.push(['refazer', id, aparelho]); return { acoes: [{ id: 'n2', refeitaDe: id }] }; },
     resolver: (id, nota) => {
       pedidos.push(['resolver', id, nota]);

@@ -240,6 +240,20 @@ test('pilulaDaVez: quantos rascunhos esperam o seu OK e a gaveta da primeira rai
   assert.deepEqual(pilulaDaVez([train]), { n: 1, texto: 'sua vez', href: '#/mesa/FRONT/staging' });
 });
 
+test('o review publicado pela Mesa: até a leitura alcançar, a linha segue a Ação validada, sem rascunho nem sua vez', () => {
+  // O rascunho do #1163 ainda está na leitura velha; a publicação dele já validou (raia.recentes).
+  const publicado = nova({ id: 'p1', tipo: 'publicar_review', estado: 'validada', changes: [{ change: 1164, pr: 1163 }], change: 1164, pr: 1163, efeito: 'review publicado', situacao: null });
+  const r = raia({ recentes: [publicado] });
+  assert.equal(pilulaDaVez([r]), null, 'o OK já foi dado');
+  assert.equal(reviewDaChange(r, r.leitura.grupos.revisar[1], MAQUINAS).tipo, 'acao');
+  const linhaDa = (x) => gaveta(x, 'revisar', MAQUINAS, AGORA, { podeAgir: true }).linhas.find((l) => l.pr === 1164);
+  assert.ok(!linhaDa(r).botoes.some((b) => b.acao), 'nem Publicar review de novo, nem Descartar, nem o ▶');
+  assert.equal(linhaDa(r).selo.t, 'review publicado');
+  assert.ok(linhaDa(raia()).botoes.some((b) => b.acao === 'descartar_rascunho'));
+  // Sem a Ação recente, o rascunho volta a ser a sua vez.
+  assert.equal(pilulaDaVez([raia()]).n, 1);
+});
+
 test('ordemNova: arrastar uma raia para o lugar de outra grava a ordem das que mudaram', () => {
   const r = (id, ordem, projeto = id, repositorio = '') => ({ id, projeto, repositorio, ordem });
   const raias = [r('BETA', 1), r('FRONT', 2), r('hering-beta', 3, 'Hering', 'hering-beta')];

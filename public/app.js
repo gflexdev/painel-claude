@@ -34,7 +34,6 @@ import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
 import { createMenu } from './menu.js';
-import { createBarra } from './barra.js';
 import { createComando } from './comando-janela.js';
 import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
@@ -146,7 +145,7 @@ const agora = createAgora({
 });
 /** Visão escolhida no menu; vale por aparelho (a chave é a do antigo modo de ver: a Grade guardada vira Agora). */
 const VISAO_KEY = 'painel-claude-modo';
-/** Celular: a barra de baixo no lugar do menu, e o painel abre na Agora. */
+/** Celular: o menu vira gaveta (o ☰ do topo), e o painel abre na Agora. */
 const celular = window.matchMedia(MIDIA_DO_CELULAR);
 /**
  * Menu aberto ou fechado (o trilho só com os ícones): quem decide é o dono, pelo botão do alto do menu, e a escolha
@@ -165,18 +164,55 @@ function marcarTrilho() {
   botaoDoMenu.title = rotulo;
 }
 botaoDoMenu.addEventListener('click', () => {
+  // No celular o mesmo botão, no alto da gaveta, só a fecha.
+  if (celular.matches) {
+    fecharGaveta();
+    return;
+  }
   menuEscolhido = menuEscolhido === 'aberto' ? 'fechado' : 'aberto';
   writePref(MENU_KEY, menuEscolhido);
   render();
 });
 /**
- * Uma visão escolhida no menu, na barra ou no ⌘K: os dois marcam a mesma, e ela fica guardada no aparelho. Projetos
+ * Celular: o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ do topo. Aberta, o resto da tela fica
+ * inerte e o véu escurece; o véu, o Esc, o botão do alto e escolher uma visão a fecham, e o foco volta ao ☰.
+ */
+const botaoDaGaveta = $('topo-menu');
+const veuDaGaveta = $('menu-veu');
+const foraDaGaveta = () => [document.querySelector('.palco')];
+function abrirGaveta() {
+  document.body.toggleAttribute('data-gaveta', true);
+  veuDaGaveta.hidden = false;
+  foraDaGaveta().forEach((no) => { no.inert = true; });
+  botaoDaGaveta.setAttribute('aria-expanded', 'true');
+  // O foco vai à visão aberta (os Quadros, primeiros da lista, não aparecem no celular).
+  const menuNo = $('menu');
+  (menuNo.querySelector('.menu-item[aria-current="page"]') ?? menuNo.querySelector('.menu-item[data-visao="agora"]'))?.focus();
+}
+function fecharGaveta() {
+  if (!document.body.hasAttribute('data-gaveta')) return;
+  document.body.removeAttribute('data-gaveta');
+  veuDaGaveta.hidden = true;
+  foraDaGaveta().forEach((no) => { no.inert = false; });
+  botaoDaGaveta.setAttribute('aria-expanded', 'false');
+  botaoDaGaveta.focus();
+}
+botaoDaGaveta.addEventListener('click', abrirGaveta);
+veuDaGaveta.addEventListener('click', fecharGaveta);
+$('menu').addEventListener('keydown', (event) => { if (event.key === 'Escape') fecharGaveta(); });
+// Escolher uma visão fecha a gaveta. O que abre janela (Máquinas, Ajustes, ⌘K) a deixa aberta embaixo: fechar a
+// janela devolve o foco ao item, dentro da gaveta.
+$('menu').addEventListener('click', (event) => {
+  if (event.target.closest('.menu-item[data-visao]')) fecharGaveta();
+});
+
+/**
+ * Uma visão escolhida no menu ou no ⌘K: os dois marcam a mesma, e ela fica guardada no aparelho. Projetos
  * abre a lista; `projeto` (só o endereço #/projeto/<nome> passa) abre a página dele.
  */
 function escolherVisao(visao, projeto = null) {
   writePref(VISAO_KEY, visao);
   menu.marcar(visao);
-  barra.marcar(visao);
   // A página de um projeto é endereço: sem ela pedida, o endereço sai (e o menu na página volta à lista).
   if (!projeto && projetoDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   if (visao === 'projetos') projetos.abrir(projeto);
@@ -191,22 +227,13 @@ const menu = createMenu({
   inicial: visaoInicial({ guardada: readPref(VISAO_KEY, VISAO_INICIAL), celular: celular.matches }),
   aoEscolher: escolherVisao,
 });
-const barra = createBarra({
-  raiz: $('barra'),
-  inicial: menu.atual(),
-  aoEscolher: escolherVisao,
-  aoNova: () => launcher.open(),
-  // Este aparelho: a mesma janela do ⚙ do menu (fora do Mac ela já abre como Este aparelho, #53).
-  aoAparelho: () => abrirAjustes(),
-});
-// A janela estreitou até virar celular: os Quadros não estão na barra, então a Agora entra (sem mudar a guardada).
+// A janela estreitou até virar celular: os Quadros não cabem nele, então a Agora entra (sem mudar a guardada).
 // Nos dois sentidos desenha de novo: a fila ligada no menu só filtra fora do celular.
 celular.addEventListener('change', () => {
   const visao = celular.matches ? visaoNoCelular(menu.atual()) : menu.atual();
-  if (visao !== menu.atual()) {
-    menu.marcar(visao);
-    barra.marcar(visao);
-  }
+  if (visao !== menu.atual()) menu.marcar(visao);
+  // Voltou a ser tela larga: a gaveta não existe lá.
+  if (!celular.matches) fecharGaveta();
   render();
 });
 const topbar = createTopbar({ api, openDetail: openSession, onLaunch: () => launcher.open() });
@@ -242,7 +269,7 @@ const carga = createCarga({ api });
 const pushSettings = createPushSettings({ api, root: $('settings-push') });
 montarPreferencias($('settings-preferencias'));
 const pairSettings = createPairSettings({ api, root: $('settings-pair'), dialog: $('settings') });
-/** Ajustes no Mac, Este aparelho fora dele: pelo ⚙ do menu ou pela barra de baixo do celular. */
+/** Ajustes no Mac, Este aparelho fora dele: pelo ⚙ do rodapé do menu (no celular, na gaveta). */
 function abrirAjustes() {
   settings.open(snapshot.features);
   pushSettings.refresh();
@@ -355,7 +382,6 @@ function render() {
   new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== raizAberta; });
   ui.listaCompacta.hidden = asking || lado !== 'lista';
   topbar.update(snapshot);
-  barra.atualizar(snapshot.features);
   menu.contar('mesa', snapshot.mesa?.suaVez ?? 0);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId());
