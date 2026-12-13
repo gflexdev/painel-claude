@@ -211,6 +211,8 @@ export function passosDaSaida(texto, github) {
     host: s.machine ?? null,
     desde: s.since ?? null,
     sinal: s.heartbeat_at ?? null,
+    // O Dev-flow preenche `without_heartbeat` quando a sessão passou do limite dele sem sinal: a sessão que morreu sem fechar.
+    semSinal: s.without_heartbeat != null,
     rascunhoPronto: s.draft_ready === true,
   }));
 }

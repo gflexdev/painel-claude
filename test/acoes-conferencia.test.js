@@ -259,6 +259,7 @@ test('fatoDaLeitura da Train: confirma por Change, pelo deploy_* de cada uma dep
   const tres = [deploy(1272), deploy(1270), deploy(1268)];
   const vivo = [{ passo: 'train', ambiente: 'staging' }];
   assert.equal(fatoDaLeitura(train('executando'), { passos: vivo, rascunhos: [], eventos: tres }), null, 'a Train ainda roda');
+  assert.deepEqual(fatoDaLeitura(train('executando'), { passos: [{ ...vivo[0], semSinal: true }], rascunhos: [], eventos: tres }), { tipo: 'sessaoFim' }, 'a Train sem sinal (morreu sem fechar o passo) não segura');
   assert.equal(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [] }), null, 'nada subiu e a sessão segue');
   assert.deepEqual(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: tres }), { tipo: 'sessaoFim' });
   assert.equal(fatoDaLeitura(train('executando'), { passos: [], rascunhos: [], eventos: [], sessaoParada: true }), null, 'parada pedindo o OK, antes do passo: segue');
