@@ -554,7 +554,7 @@ test('o Pipeline cancelado não é falha; só é a sua vez se, relido, nada publ
   assert.equal(conferindo.passos[0].texto, 'merge feito · o Pipeline de Staging foi cancelado; conferindo se outro publicou');
   assert.equal(conferindo.porque, null);
   const orfao = ver(true);
-  assert.deepEqual([orfao.passos[0].estado, orfao.passos[0].botoes[0].href], ['falhou', 'https://ci/p/17']);
+  assert.deepEqual([orfao.passos[0].estado, orfao.passos[0].botoes[0].href, orfao.passos[0].botoes[0].t], ['falhou', 'https://ci/p/17', 'Ver a execução cancelada']);
   assert.equal(orfao.passos[0].texto, 'merge feito · o Pipeline de Staging foi cancelado, e nada publicou depois');
   assert.match(orfao.porque, /^Nada da ordem sobe enquanto o #1071 não for publicado.*rode o Pipeline na branch de Staging\.$/);
 });
@@ -759,7 +759,7 @@ test('pipelineDaVista: sem token, status e link de cada workflow; com token, os 
   // Com execução mais nova na branch, sem o Reexecutar e com o porquê.
   const velha = pipelineDaVista({ change: 1070, prs: [{ pr: 1070, caixa: 'staging', execucoes, detalhe: { ...detalhe, antigo: true } }] });
   assert.equal(velha[0].botao, null);
-  assert.match(velha[0].aviso, /reexecutar esta publicaria código antigo/);
+  assert.match(velha[0].aviso, /reexecutar esta publicaria código antigo.*rode o Pipeline na branch/);
   // Dois workflows: o nome do passo leva o do workflow.
   const dois = pipelineDaVista({ prs: [{ pr: 1, execucoes, detalhe: { workflows: [detalhe.workflows[0], { nome: 'prod', situacao: 'ok', passos: [{ nome: 'clone', situacao: 'ok', duracao: 1 }] }], log: null } }] });
   assert.equal(dois[0].passos.at(-1).nome, 'prod · clone');

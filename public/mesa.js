@@ -116,7 +116,7 @@ export function pipelineDaVista(dados, pr = null) {
     return {
       pr: p.pr, link: p.execucoes.find((e) => e.url)?.url ?? null, erro: p.detalhe?.erro ?? null, passos,
       botao: pode && !antigo ? reexecutarDe(dados.change, p.pr, p.caixa) : null,
-      ...(antigo && { aviso: 'Há uma execução mais nova nesta branch: reexecutar esta publicaria código antigo.' }),
+      ...(antigo && { aviso: 'Há uma execução mais nova nesta branch: reexecutar esta publicaria código antigo. Se nada publicou, rode o Pipeline na branch no Woodpecker.' }),
       log: log?.linhas?.length ? { passo: log.passo, texto: log.linhas.join('\n') } : null,
     };
   });
@@ -136,8 +136,11 @@ function textoDoCurso(p, ambiente) {
   return `merge feito · Pipeline de ${ambiente} rodando`;
 }
 const abrirNoCi = (p) => {
-  const w = pedeVoce(p) ? workflowsDe(p).find((x) => ['falhou', 'cancelado'].includes(x.estado) && x.url) : null;
-  return w ? { t: 'Abrir no Woodpecker', href: w.url, classe: 'leve', fora: true } : null;
+  if (!pedeVoce(p)) return null;
+  const achar = (estado) => workflowsDe(p).find((x) => x.estado === estado && x.url);
+  const w = achar('falhou') ?? achar('cancelado');
+  // Na cancelada o próximo passo é rodar na branch, não reiniciar a execução: o link só diz o que ela é.
+  return w ? { t: w.estado === 'cancelado' ? 'Ver a execução cancelada' : 'Abrir no Woodpecker', href: w.url, classe: 'leve', fora: true } : null;
 };
 /** Por que nada da ordem sobe: a Change em curso cujo Pipeline falhou segura a Train inteira (regra do jp). */
 function porqueDaTrain(plano, ambiente) {

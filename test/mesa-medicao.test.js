@@ -21,7 +21,7 @@ function falso(respostas = {}) {
   const chamadas = [];
   const run = async (maquina, script) => {
     const qual = [['installed_plugins.json', 'plugins'], ['.claude-plugin/plugin.json', 'nomes'], ['flow-queue', 'fila'],
-      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['flow/rascunhos', 'relatorios'], ['session.sh', 'registros'], ['whoami', 'login'], ['devflow.sh" reread ', 'reler']].find(([trecho]) => script.includes(trecho))[1];
+      ['step-session', 'passos'], ['rascunho.sh', 'rascunhos'], ['flow/rascunhos', 'relatorios'], ['session.sh', 'registros'], ['whoami', 'login'], ['devflow.sh" reread ', 'reler'], ['flow-train-collect.mjs" plan', 'train'], ['flow.sh" --json', 'ficha']].find(([trecho]) => script.includes(trecho))[1];
     chamadas.push([maquina.id, qual]);
     const resposta = respostas[qual]?.(maquina);
     if (resposta instanceof Error) throw resposta;
@@ -111,6 +111,26 @@ test('a Change parada no Pipeline é relida no Dev-flow antes da Fila, no máxim
   relogio.agora += 20 * 60_000;
   await medir();
   assert.equal(runner.de('reler').length, 4);
+});
+
+test('a cancelada só conta como não publicada na releitura 15 min ou mais depois do cancelamento', async (t) => {
+  const parada = { ...linha(1016), state: '5c', acao: 'follow_staging', desde: '2026-12-10T12:00:00Z' };
+  const execucao = { workflow: 'staging-web', status: 'completed', conclusao: 'cancelled', fim: '2026-12-10T12:50:00Z' };
+  const { mesa, relogio } = montar(t, { respostas: {
+    fila: () => fila({ publicarHml: [parada] }),
+    reler: () => 'ok',
+    train: () => JSON.stringify({ ambiente: 'HML', em_curso: [parada], ordem: [], espera: [], motivo: null }),
+    ficha: () => JSON.stringify({ state: {}, obs: { prs: [{ number: 1015, pipeline: { execucoes: [execucao] } }] } }),
+  } });
+  const relido = async () => {
+    mesa.pedir('BETA');
+    await mesa.ocioso();
+    return (await mesa.train('BETA', 'staging')).emCurso[0].relido;
+  };
+  await relido();
+  assert.equal(await relido(), false, 'relida 10 min depois: o Pipeline do push que cancelou ainda pode estar rodando');
+  relogio.agora += 20 * 60_000;
+  assert.equal(await relido(), true);
 });
 
 test('o mesmo repositório pedido de novo durante a medição não roda duas vezes', async (t) => {

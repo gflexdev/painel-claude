@@ -332,8 +332,9 @@ export function createMedicao(deps) {
         const pr = ambiente === 'staging' ? p.hml : p.prod;
         try {
           p.pipeline = pipelineDaFicha(await ficha(raia.id, p.prod), pr);
-          // Relida depois do fim da execução e ainda cancelada: nada publicou depois.
-          p.relido = (relidas.get(`${raia.id}:${p.prod}`) ?? 0) > Math.max(0, ...p.pipeline.execucoes.map((x) => Date.parse(x.fim) || 0));
+          // Ainda cancelada numa releitura bem depois do fim: nada publicou. Antes disso, o Pipeline do push que cancelou
+          // ainda pode estar rodando.
+          p.relido = (relidas.get(`${raia.id}:${p.prod}`) ?? 0) >= Math.max(0, ...p.pipeline.execucoes.map((x) => Date.parse(x.fim) || 0)) + PARADA_NO_PIPELINE;
         } catch {
           p.pipeline = null;
         }
