@@ -409,6 +409,15 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   (`issues: { lista, erro, lidoEm, github }`; sem `gh`, sem login ou sem rede, `erro` diz o motivo e a lista é a última
   boa). O snapshot leva `auditoria.alarmes` (quantos abertos), que acende o ponto do item no menu; o tique dos alarmes
   manda um snapshot quando a conta muda. O Aviso de alarme abre `#/auditoria`.
+- **Auditoria, o agente** (#140, `src/auditoria-agente.js`): roda como o Checkup (`query` sem sessão, `tools: []`,
+  `dontAsk`, sem disco), no tique de 1 min, quando passou o intervalo dos Ajustes desde a anterior (a primeira, desde
+  que o painel ligou). Lê pelo MCP `auditoria` o log, os Checkups, os alarmes e o histórico das Ações desde a última
+  rodada e as issues abertas com o rótulo `auditoria`; escreve só por `criar_issue` e `comentar_issue`, que o servidor
+  roda com o `gh` (args fixos, `execFile`) em gflexdev/painel-claude, com os rótulos `auditoria` e `needs-triage`, no
+  máximo 3 escritas por rodada (cobrado no servidor) e comentário só em issue aberta com o rótulo `auditoria`. Cada
+  rodada é uma linha da tabela `auditoria` (migração 13) e uma `auditoria.rodou` no log. `GET /api/auditoria` leva
+  `agente: { ultima, proxima, rodando }`; o intervalo (1–24 h, padrão 3) e o modelo (Haiku ou Sonnet) ficam em
+  `config.json` → `auditoria`, pelo bloco Auditoria dos Ajustes (`GET/POST /api/ajustes/auditoria`; de fora, 403).
 - **Sincronia da Raia** (#121, spec 3.4): o estado de cada raia no `GET /api/mesa` leva `sincronia { lidaEm, lendo,
   motivo }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca). Com a última
   chamada ao Dev-flow da raia saindo com 3 (Fila, passos, `events`, `whoami`, seja da medição, da conferência ou do

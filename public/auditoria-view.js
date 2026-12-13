@@ -3,7 +3,7 @@
 // GET /api/auditoria ao abrir, quando a conta de alarmes abertos do snapshot muda e a cada minuto com a tela aberta.
 import { el } from './format.js';
 import {
-  VAZIOS, avisoDasIssues, diagnosticosRecentes, linhaDaIssue, linhaDoAlarme, resumoDaAuditoria, textoDoCheckup,
+  VAZIOS, avisoDasIssues, diagnosticosRecentes, linhaDaIssue, linhaDoAlarme, resumoDaAuditoria, textoDoAgente, textoDoCheckup,
 } from './auditoria.js';
 
 const RELER_MS = 60_000;
@@ -115,6 +115,15 @@ export function createAuditoriaView({ raiz, api, agora, versao }) {
       github.rel = 'noopener';
     }
     const secao = parte('issues', 'Issues da Auditoria', github);
+    // A última rodada da Auditoria e a próxima (sem o motor no Mac, a Auditoria não roda e a caixa não aparece).
+    const agente = textoDoAgente(dados.agente, agora());
+    if (agente) {
+      const caixa = el('div', 'projeto-lado auditoria-checkup');
+      caixa.append(el('h3', 'auditoria-subtitulo', 'Última Auditoria'));
+      if (agente.quando) caixa.append(el('div', 'projeto-meta', agente.quando));
+      caixa.append(el('p', 'auditoria-detalhe', agente.texto), el('p', 'projeto-nota', agente.proxima));
+      secao.append(caixa);
+    }
     const aviso = avisoDasIssues(dados.issues);
     if (aviso) secao.append(el('p', 'projeto-alerta', aviso));
     const lista = dados.issues?.lista ?? [];

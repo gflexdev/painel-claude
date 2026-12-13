@@ -102,6 +102,23 @@ export function normalizeFeatures(raw) {
   return Object.freeze(Object.fromEntries(FEATURE_KEYS.map((key) => [key, source[key] === true])));
 }
 
+/**
+ * Os Ajustes da Auditoria (spec-auditoria, 5): de quantas em quantas horas ela roda e em que modelo. Começa em 3 h no
+ * Haiku; sobe para o Sonnet se as issues ficarem rasas.
+ */
+export const INTERVALOS_DA_AUDITORIA_H = Object.freeze([1, 2, 3, 6, 12, 24]);
+export const MODELOS_DA_AUDITORIA = Object.freeze(['claude-haiku-5-5', 'claude-sonnet-5-5']);
+export const AUDITORIA_PADRAO = Object.freeze({ intervaloHoras: 3, modelo: MODELOS_DA_AUDITORIA[0] });
+
+/** Qualquer coisa → { intervaloHoras, modelo } das listas acima; o que não estiver nelas volta ao padrão. */
+export function normalizeAuditoria(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return Object.freeze({
+    intervaloHoras: INTERVALOS_DA_AUDITORIA_H.includes(source.intervaloHoras) ? source.intervaloHoras : AUDITORIA_PADRAO.intervaloHoras,
+    modelo: MODELOS_DA_AUDITORIA.includes(source.modelo) ? source.modelo : AUDITORIA_PADRAO.modelo,
+  });
+}
+
 // Só o próprio Mac: de fora, só pelo túnel com o Access (ADR 0004). A rede local é opção: `"host": "0.0.0.0"`.
 const DEFAULTS = Object.freeze({ port: 7777, host: '127.0.0.1', debug: false });
 
@@ -125,6 +142,7 @@ export function loadConfig() {
     features: normalizeFeatures(config.features),
     maquinas: normalizeMaquinas(config.maquinas),
     escolha: normalizeEscolha(config),
+    auditoria: normalizeAuditoria(config.auditoria),
   };
 }
 
@@ -230,6 +248,13 @@ export function saveFeatures(features) {
   const next = normalizeFeatures(features);
   const stored = readStored();
   writeStored({ ...stored, features: { ...next } });
+  return next;
+}
+
+/** Grava os Ajustes da Auditoria no config.json (sem mexer no resto) e devolve o que ficou valendo. */
+export function saveAuditoria(auditoria) {
+  const next = normalizeAuditoria(auditoria);
+  writeStored({ ...readStored(), auditoria: { ...next } });
   return next;
 }
 

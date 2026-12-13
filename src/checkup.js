@@ -65,7 +65,7 @@ const SAIDA_DO_CHECKUP = Object.freeze({
 });
 
 const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
-const cortar = (texto, max) => (texto.length > max ? `${texto.slice(0, max - 1)}…` : texto);
+export const cortar = (texto, max) => (texto.length > max ? `${texto.slice(0, max - 1)}…` : texto);
 
 /**
  * A resposta do agente → { situacao, achados }, conferida. Aceita o objeto (structured_output) ou o texto com o JSON
@@ -209,7 +209,7 @@ export function resumoDoCheckup(c) {
 }
 
 /** O primeiro `result` do query (null se acabou sem). O `init` com chave de API para tudo: o Checkup só usa o plano. */
-async function resultDe(q) {
+export async function resultDe(q) {
   for await (const msg of q) {
     if (msg.type === 'system' && msg.subtype === 'init') {
       const motivo = motivoDaChave(msg.apiKeySource);

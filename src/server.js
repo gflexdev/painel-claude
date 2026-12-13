@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadConfig, saveEscolha, saveFeatures, saveWoodpecker, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
+import { loadConfig, saveAuditoria, saveEscolha, saveFeatures, saveWoodpecker, DATA_DIR, STATE_FILE, EVENTS_LOG, USAGE_FILE, PANEL_FILE } from './config.js';
 import { createUsage } from './usage.js';
 import { createAppLinks } from './app-links.js';
 import { createAppUsage } from './app-usage.js';
@@ -52,6 +52,7 @@ import { createConferencia } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
 import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
 import { createCheckup } from './checkup.js';
+import { createAuditoriaAgente } from './auditoria-agente.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
@@ -87,6 +88,8 @@ const PERMISSION_WAIT_MS = 570_000;
 const config = loadConfig();
 /** Ajustes (grupo 2): começam como estão no config.json e mudam só por POST /api/settings vindo do Mac. */
 let features = config.features;
+/** Os Ajustes da Auditoria (intervalo e modelo): mudam por POST /api/ajustes/auditoria vindo do Mac. */
+let ajusteDaAuditoria = config.auditoria;
 /** O log para máquina (src/registro.js). Se ele não gravar, o aviso cai no servidor.log, com horário. */
 const registro = createRegistro({
   dir: join(DATA_DIR, 'log'),
@@ -262,7 +265,7 @@ const discovery = createDiscovery({
   // Sessão do motor que o `claude agents` também lista fica com o motor: ele já manda o estado dela. O processo que
   // lista os comandos de uma pasta (src/comandos.js) não é sessão: não vira cartão.
   onList: (found) => store.adopt(
-    found.filter((f) => !motor.conhece(f.sessionId) && !comandos?.listando(f.sessionId) && !checkup?.conhece(f.sessionId)),
+    found.filter((f) => !motor.conhece(f.sessionId) && !comandos?.listando(f.sessionId) && !checkup?.conhece(f.sessionId) && !auditoriaAgente?.conhece(f.sessionId)),
     { transcriptFor: (cwd, id) => transcriptOf(cwd, id) },
   ),
   onError: logError,
@@ -551,6 +554,8 @@ let conferencia = null;
 let alarmes = null;
 /** O Checkup (src/checkup.js): com o banco e o SDK, roda quando um alarme abre e a cada 15 min com Ação ativa. */
 let checkup = null;
+/** A Auditoria (src/auditoria-agente.js): com o banco e o SDK, abre ou comenta issues de melhoria a cada intervalo dos Ajustes. */
+let auditoriaAgente = null;
 /** A situação da sessão para a Mesa: o turno acabou e só o segundo plano roda (`awaiting`) é sessão parada. */
 const situacaoDaSessao = (id) => {
   const s = store.get(id);
@@ -621,11 +626,25 @@ if (banco) {
       onErro: logError,
     });
     alarmes.aoAbrirAlarme((alarme) => checkup.pedir('alarme', alarme));
+    auditoriaAgente = createAuditoriaAgente({
+      banco, query, ferramentas, claudePath: claudeBin, cwd: DATA_DIR, lerLog: registro.lerLog, ajustes: () => ajusteDaAuditoria, registrar, onErro: logError,
+    });
   }
 }
 const alarmesRoutes = createAlarmesRoutes({ alarmes, hasToken });
 const auditoriaRoutes = createAuditoriaRoutes({
-  alarmes, issues: createIssuesDaAuditoria(), checkup: () => checkup?.ultimo() ?? null, diagnosticos: () => checkup?.diagnosticos() ?? [], hasToken,
+  alarmes, issues: createIssuesDaAuditoria(), checkup: () => checkup?.ultimo() ?? null, diagnosticos: () => checkup?.diagnosticos() ?? [],
+  agente: () => auditoriaAgente?.estado() ?? null,
+  ajustes: {
+    get: () => ajusteDaAuditoria,
+    set(mudancas) {
+      ajusteDaAuditoria = saveAuditoria({ ...ajusteDaAuditoria, ...mudancas });
+      log(`Auditoria mudada pelo Mac: a cada ${ajusteDaAuditoria.intervaloHoras} h, ${ajusteDaAuditoria.modelo}`);
+      return ajusteDaAuditoria;
+    },
+  },
+  isLoopback,
+  hasToken,
 });
 const mesaRoutes = createMesaRoutes({
   banco,
@@ -882,6 +901,11 @@ if (mesaAcoes) {
       checkup?.tique();
     } catch (e) {
       logError('o Checkup', e);
+    }
+    try {
+      auditoriaAgente?.tique();
+    } catch (e) {
+      logError('a Auditoria', e);
     }
   }, 60_000).unref();
 }
