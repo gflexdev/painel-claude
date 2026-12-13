@@ -49,6 +49,12 @@ sinal há 20 min: sessão parada, passo #245 sem heartbeat desde 00:24").
 Travas: um Aviso por problema (abre e fecha; nada no meio); só avisam enquanto há Ação ativa ou Divergência (fora
 disso, só o log). Cada alarme é um registro no banco (`alarme`: regra, alvo, aberto_em, fechado_em, detalhe).
 
+Feito no #137: `src/alarmes.js`, no tique de 1 min das Ações. A tabela leva também `rotulo` (o nome do alvo que pode ir
+ao Aviso: a raia, a máquina, o título da Ação) e `avisado` (o fechamento só avisa se a abertura avisou). A leitura velha
+só olha as Raias com a Medição automática; a máquina muda conta da última leitura boa da Carga. O Aviso é
+`{ status: 'alarme', name, alvo, alarmeId, fechou }`. Leitura: `GET /api/auditoria/alarmes` → `{ abertos, recentes }`
+(fechados nas últimas 24 h); gancho do Checkup: `alarmes.aoAbrirAlarme(fn)`.
+
 ## 3. Tela de Auditoria
 
 Item **Auditoria** no menu (na gaveta do celular), com ponto vermelho quando há alarme aberto. A tela, `#/auditoria`:
