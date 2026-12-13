@@ -2,12 +2,13 @@
  * Celular (#57, quadro "Celular, lista"; PR 4, CelularLista): até 720 px o menu de vidro vira uma gaveta que entra pela
  * esquerda, aberta pelo ☰ do topo (app.js#abrirGaveta), com as visões, as Máquinas, o uso e os Ajustes. Fechada, do
  * menu só fica o cartão Uso do plano (#55), logo depois do topo. O topo vira o cabeçalho da lista (☰, nome da visão,
- * Carga, lupa, Nova) com os contadores em quatro colunas embaixo.
+ * Carga, Nova) com os contadores em quatro colunas embaixo. A busca (⌘K) fica na gaveta: o topo não tem lupa, para o
+ * nome da visão caber.
  * O corte de 720 px é o de navegacao.js#MIDIA_DO_CELULAR. Só tokens de tokens.css; alvos de toque de 44 px ou mais.
  */
 
-/* Fora do celular o ☰ e a lupa do topo e o véu da gaveta não aparecem. */
-.topbar :is(.topo-menu, .topo-busca), .menu-veu { display: none; }
+/* Fora do celular o ☰ do topo e o véu da gaveta não aparecem. */
+.topbar .topo-menu, .menu-veu { display: none; }
 
 @media (max-width: 720px) {
   .casca {
@@ -98,17 +99,18 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  /* A 320 px o nome encolhe (com reticências) antes de os botões quebrarem a linha. */
+  /* O nome cabe inteiro até 320 px ("Auditoria", o mais largo, com a letra menor abaixo de 360 px); as reticências só
+     seguram um nome novo mais longo antes de os botões quebrarem a linha. */
   .topo-titulo { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--cb-letra-titulo); font-weight: 600; }
+  @media (max-width: 360px) { .topo-titulo { font-size: var(--cb-letra-titulo-p); } }
   .topo-espaco { display: none; }
   /* Nova demanda: só o +, do tamanho dos outros botões; o nome segue para o leitor de tela. */
   .topbar .topo-nova { order: 1; justify-content: center; width: 44px; padding: 0; }
   .topbar .topo-nova span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .topbar .top-btn, .topbar #carga-button { height: 44px; min-height: 44px; min-width: 44px; }
   .topbar .top-btn { padding: 0 var(--cb-esp-3); }
-  /* A lupa abre o ⌘K (#52), que no celular não tem o campo do menu. Vem depois da Carga (order 1 em carga.css). */
-  .topbar :is(.topo-busca, .topo-menu) {
-    order: 1;
+  /* O ☰ abre a linha, antes do nome da visão. */
+  .topbar .topo-menu {
     display: grid;
     place-items: center;
     width: 44px;
@@ -120,10 +122,8 @@
     color: var(--cb-tinta-suave);
     cursor: pointer;
   }
-  /* O ☰ abre a linha, antes do nome da visão. */
-  .topbar .topo-menu { order: 0; }
-  @media (hover: hover) { .topbar :is(.topo-busca, .topo-menu):hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); } }
-  .topbar :is(.topo-busca, .topo-menu):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+  @media (hover: hover) { .topbar .topo-menu:hover { color: var(--cb-tinta-forte); border-color: var(--cb-tinta-apagada); } }
+  .topbar .topo-menu:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
   .top-btn .long { display: none; }
   .top-btn .short { display: inline; }
 

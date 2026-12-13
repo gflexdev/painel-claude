@@ -37,7 +37,8 @@ export function createAjustesAuditoria({ api }) {
       return;
     }
     const form = el('form', 'escolha-grade auditoria-form');
-    const [rotuloIntervalo, intervalo] = seletor('intervaloHoras', 'Intervalo', dados.intervalos.map((h) => [h, `A cada ${h}${NBSP}h`]), dados.intervaloHoras);
+    // Só "24 h": o rótulo diz que é o intervalo, e a 320 px "A cada 24 h" não cabe no select ao lado do Modelo.
+    const [rotuloIntervalo, intervalo] = seletor('intervaloHoras', 'Intervalo', dados.intervalos.map((h) => [h, `${h}${NBSP}h`]), dados.intervaloHoras);
     const [rotuloModelo, modelo] = seletor('modelo', 'Modelo', dados.modelos.map((m) => [m, nomeDoModelo(m)]), dados.modelo);
     const salvar = el('button', 'escolha-salvar', 'Salvar');
     salvar.type = 'submit';

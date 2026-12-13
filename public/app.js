@@ -266,8 +266,6 @@ const comando = createComando({
   aoIrPara: escolherVisao,
   aoNovaSessao: (pai) => launcher.open(pai ? { parent: pai } : {}),
 });
-// No celular o menu (com o campo do ⌘K) sai; a lupa do topo abre o mesmo comando.
-$('topo-busca').addEventListener('click', () => comando.abrir());
 /** Carga das Máquinas: medidor no topo; "ver sessões" fecha o modal e volta aos quadros. */
 const carga = createCarga({ api });
 /** Avisos neste aparelho (Web Push): vale por aparelho, por isso fica fora das chaves do Mac. */

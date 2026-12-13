@@ -79,8 +79,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
-  cabem / não filtram no celular). A Nova demanda vira o + do topo. A 320 px o nome da visão encolhe com reticências
-  antes de os botões quebrarem a linha.
+  cabem / não filtram no celular). A Nova demanda vira o + do topo. O topo não tem lupa: a busca (⌘K) fica no alto
+  da gaveta, e o lugar dela vai para o nome da visão, que cabe inteiro até 320 px (abaixo de 360 px na letra
+  `--cb-letra-titulo-p`). As reticências só seguram um nome novo mais longo antes de os botões quebrarem a linha.
 
 ## Peças prontas
 
