@@ -29,4 +29,6 @@ export const ICONES_DAS_VISOES = Object.freeze({
   projetos: [['path', { d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' }]],
   mesa: [['rect', { x: 2, y: 6, width: 5, height: 12, rx: 1.5 }], ['rect', { x: 9.5, y: 6, width: 5, height: 12, rx: 1.5 }],
     ['rect', { x: 17, y: 6, width: 5, height: 12, rx: 1.5 }]],
+  // Auditoria: o escudo com o visto.
+  auditoria: [['path', { d: 'M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z' }], ['path', { d: 'm9 12 2 2 4-4' }]],
 });

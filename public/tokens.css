@@ -49,6 +49,8 @@
   --cb-terminou-claro: #BFD6FF;
   --cb-erro: #E070FF;
   --cb-erro-texto: #E9A0FF;
+  /* Alarme aberto (o ponto do item Auditoria no menu, #138): o erro, como a Divergência; pede atenção, não é "espera você". */
+  --cb-alarme: var(--cb-erro);
   --cb-parada: #5BD6A0;
   --cb-parada-texto: #7FE0B5;
   --cb-encerrada: #5E6280;

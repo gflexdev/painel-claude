@@ -1,0 +1,78 @@
+// A tela de Auditoria (spec-auditoria, 3; #138): a situação agora (último Checkup e alarmes abertos), os diagnósticos
+// recentes e as issues da Auditoria. Puro, sem DOM: diz os textos; o auditoria-view.js desenha.
+import { quandoFoi } from './projetos.js';
+
+export const ENDERECO_DA_AUDITORIA = '#/auditoria';
+
+/** O endereço é o da Auditoria (#/auditoria)? */
+export const ehAuditoria = (hash) => /^#\/auditoria\/?$/.test(hash ?? '');
+
+const MIN = 60_000;
+const NBSP = ' ';
+const plural = (n, um, varios) => `${n}${NBSP}${n === 1 ? um : varios}`;
+
+/** Quanto durou, curto: "menos de 1 min", "12 min", "2 h", "2 h 5 min". */
+export function duracao(ms) {
+  const min = Math.floor(Math.max(0, ms) / MIN);
+  if (min < 1) return `menos de 1${NBSP}min`;
+  if (min < 60) return `${min}${NBSP}min`;
+  const h = Math.floor(min / 60);
+  return min % 60 ? `${h}${NBSP}h ${min % 60}${NBSP}min` : `${h}${NBSP}h`;
+}
+
+/** O topo da tela: "2 alarmes abertos · 3 issues" (o resumo das três partes). */
+export function resumoDaAuditoria({ abertos, issues }) {
+  const alarmes = abertos.length ? plural(abertos.length, 'alarme aberto', 'alarmes abertos') : 'nenhum alarme aberto';
+  const lista = issues?.lista ?? [];
+  return `${alarmes} · ${lista.length ? plural(lista.length, 'issue', 'issues') : 'nenhuma issue'}`;
+}
+
+/** Um alarme aberto: a regra, o alvo, desde quando e o detalhe. */
+export const linhaDoAlarme = (a, agora) => ({
+  nome: a.nome ?? a.regra,
+  alvo: a.rotulo ?? a.alvo,
+  quando: `aberto ${quandoFoi(a.abertoEm, agora)}`,
+  detalhe: a.detalhe ?? '',
+});
+
+/** Um alarme fechado (por ora, o diagnóstico recente): quando fechou e quanto durou. */
+export const linhaDoFechado = (a, agora) => ({
+  nome: a.nome ?? a.regra,
+  alvo: a.rotulo ?? a.alvo,
+  quando: `fechou ${quandoFoi(a.fechadoEm, agora)}`,
+  durou: `durou ${duracao(a.fechadoEm - a.abertoEm)}`,
+  detalhe: a.detalhe ?? '',
+});
+
+/**
+ * O último Checkup (#139 preenche: { em, gatilho, resumo }). Sem ele, o estado vazio diz quando ele vai rodar.
+ * @returns {{ vazio: true, texto: string, dica: string } | { vazio: false, quando: string, gatilho: string, resumo: string }}
+ */
+export function textoDoCheckup(checkup, agora) {
+  if (!checkup) {
+    return { vazio: true, texto: 'Nenhum Checkup ainda.', dica: `Ele roda quando um alarme abre e, com Ação ativa, a cada 15${NBSP}min.` };
+  }
+  return { vazio: false, quando: quandoFoi(checkup.em, agora), gatilho: checkup.gatilho ?? '', resumo: checkup.resumo ?? '' };
+}
+
+/** Uma issue da Auditoria: título, número, quando abriu, ocorrências e o link. */
+export const linhaDaIssue = (i, agora) => ({
+  titulo: i.titulo,
+  numero: `#${i.numero}`,
+  quando: `aberta ${quandoFoi(i.abertaEm, agora)}`,
+  ocorrencias: plural(i.ocorrencias ?? 1, 'ocorrência', 'ocorrências'),
+  url: i.url,
+});
+
+/** O motivo de as issues não terem vindo, ou null. A lista que aparece é a última lida. */
+export function avisoDasIssues(issues) {
+  if (!issues?.erro) return null;
+  return `Não consegui ler as issues: ${issues.erro}. Confira com gh auth status no Mac; o painel tenta de novo em 3${NBSP}min.`;
+}
+
+/** Os estados vazios de cada parte: por que está vazio e o que vem ali. */
+export const VAZIOS = Object.freeze({
+  alarmes: 'Nenhum alarme aberto. As regras conferem a Mesa e as Máquinas a cada minuto.',
+  diagnosticos: `Nada nas últimas 24${NBSP}h. Os alarmes que fecharem aparecem aqui, e depois os diagnósticos do Checkup.`,
+  issues: 'Nenhuma issue da Auditoria. As abertas com o rótulo auditoria aparecem aqui; avaliar e fechar fica no GitHub.',
+});

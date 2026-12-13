@@ -163,7 +163,7 @@ test('GET /api/auditoria/alarmes: os abertos e os recentes, com o token; outro m
 
 test('o Aviso do alarme: a regra e o alvo; o de fechar diz resolvido e troca o de abrir (mesma etiqueta)', () => {
   const abriu = avisoNotification({ status: 'alarme', name: 'Máquina muda', alvo: 'vps-dev', alarmeId: 7, fechou: false });
-  assert.deepEqual([abriu.title, abriu.body, abriu.tag, abriu.url], ['Máquina muda', 'vps-dev', 'alarme-7', '/#/mesa']);
+  assert.deepEqual([abriu.title, abriu.body, abriu.tag, abriu.url], ['Máquina muda', 'vps-dev', 'alarme-7', '/#/auditoria']);
   const fechou = avisoNotification({ status: 'alarme', name: 'Máquina muda', alvo: 'vps-dev', alarmeId: 7, fechou: true });
   assert.deepEqual([fechou.title, fechou.tag], ['Máquina muda: resolvido', 'alarme-7']);
   assert.deepEqual([avisoNotification({ status: 'alarme', alarmeId: 'x' }).title, avisoNotification({ status: 'alarme', alarmeId: 'x' }).tag], ['Alarme', 'alarme']);

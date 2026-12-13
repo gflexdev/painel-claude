@@ -50,6 +50,7 @@ import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './wo
 import { createMesaAcoes } from './mesa-acoes.js';
 import { createConferencia } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
+import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
@@ -215,6 +216,8 @@ const pesadosRoutes = createPesadosRoutes({ pesados: PESADOS });
  * antes de o banco existir (durante o await do ligarMotor): até lá não guarda; depois semeia com store.all().
  */
 let guardarPasta = () => {};
+/** Quantos alarmes estão abertos: o ponto do item Auditoria no menu. Ligado quando o banco liga (mais abaixo). */
+let alarmesAbertos = () => 0;
 /** O carimbo da Mesa no snapshot; a medição é montada mais abaixo (depende do banco e do cadastro). */
 let resumoDaMesa = () => null;
 const store = createStore({
@@ -224,7 +227,7 @@ const store = createStore({
   onError: logError,
   decorate,
   version: ASSET_VERSION,
-  extras: () => ({ usage: usage.view(), features, mesa: resumoDaMesa() }),
+  extras: () => ({ usage: usage.view(), features, mesa: resumoDaMesa(), auditoria: { alarmes: alarmesAbertos() } }),
   onSessionChange: (before, after, event) => {
     guardarPasta(before, after);
     vigia.observe(before, after, event);
@@ -288,6 +291,7 @@ const { banco, motor, query } = await ligarMotor({
 });
 if (banco) {
   estadoDe = criarEstadoDe({ banco, statusAtual });
+  alarmesAbertos = () => banco.alarmesAbertos().length;
   demandaLigada = (id) => {
     const ligacao = banco.ligacaoDe(id);
     const demanda = ligacao && banco.demanda(ligacao.demandaId);
@@ -600,6 +604,7 @@ if (banco) {
   });
 }
 const alarmesRoutes = createAlarmesRoutes({ alarmes, hasToken });
+const auditoriaRoutes = createAuditoriaRoutes({ alarmes, issues: createIssuesDaAuditoria(), hasToken });
 const mesaRoutes = createMesaRoutes({
   banco,
   cadastro: () => cadastroEmMemoria,
@@ -793,6 +798,7 @@ async function route(req, res) {
   if (await cadastroRoutes.handle(req, res, url)) return undefined;
   if (await mesaRoutes.handle(req, res, url)) return undefined;
   if (alarmesRoutes.handle(req, res, url)) return undefined;
+  if (await auditoriaRoutes.handle(req, res, url)) return undefined;
   if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -843,7 +849,10 @@ if (mesaAcoes) {
   setInterval(() => {
     mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e));
     try {
+      // Abriu ou fechou alarme: o snapshot leva a conta nova (o ponto do item Auditoria).
+      const antes = alarmesAbertos();
       alarmes?.tique();
+      if (alarmesAbertos() !== antes) store.notify();
     } catch (e) {
       logError('as regras de alarme', e);
     }

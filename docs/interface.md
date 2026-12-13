@@ -68,6 +68,10 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 ## Navegação
 
 - **Menu largo:** as visões, as Filas e as **Máquinas** (o item abre a Carga, com as barras da pior Máquina ao lado).
+- **Auditoria** (#138): visão própria (`#/auditoria`) sob o título **Sistema**, a seção das telas em que o painel olha a
+  si mesmo. Com alarme aberto, um ponto no erro (`--cb-alarme`) à direita do item (no trilho, no canto do ícone), com
+  o texto "N alarmes abertos" para o leitor de tela e a dica. É o erro, não o coral: como a Divergência, o alarme pede
+  atenção, mas não é "espera você". Sem quadro no canvas, a tela usa as peças da página do Projeto (vidro, item, chip).
   Na Mesa o topo sai e o medidor da Carga some com ele; o item do menu é o caminho que fica.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
