@@ -20,21 +20,8 @@ export const VISOES = Object.freeze([
 
 export const VISAO_INICIAL = 'quadros';
 
-/**
- * A barra de baixo do celular (quadros "Celular, lista" e CelularLista do PR 4), na ordem em que aparece. Os Quadros
- * não cabem no celular; no lugar deles a barra leva as duas ações que no painel largo moram no topo e no rodapé do menu.
- * Seis itens a 375 px pedem rótulos curtos: `titulo` é o nome inteiro (leitor de tela e dica).
- * - tipo 'visao': troca a visão (o id é o de VISOES);
- * - tipo 'acao': abre uma janela (Nova demanda, Este aparelho) sem trocar a visão.
- */
-export const ITENS_DA_BARRA = Object.freeze([
-  Object.freeze({ id: 'agora', nome: 'Agora', tipo: 'visao' }),
-  Object.freeze({ id: 'mapa', nome: 'Mapa', tipo: 'visao' }),
-  Object.freeze({ id: 'nova', nome: 'Nova', titulo: 'Nova demanda', tipo: 'acao' }),
-  Object.freeze({ id: 'familias', nome: 'Famílias', tipo: 'visao' }),
-  Object.freeze({ id: 'projetos', nome: 'Projetos', tipo: 'visao' }),
-  Object.freeze({ id: 'aparelho', nome: 'Aparelho', titulo: 'Este aparelho', tipo: 'acao' }),
-]);
+/** As visões que não cabem no celular: os Quadros. A gaveta do menu não as mostra (celular.css). */
+export const FORA_DO_CELULAR = Object.freeze(['quadros']);
 
 /** Valores antigos da preferência que viraram outra visão (a Grade saiu; quem a tinha cai na Agora). */
 const RENOMEADAS = Object.freeze({ grade: 'agora' });
@@ -47,12 +34,7 @@ export function visaoGuardada(valor) {
   return visao(id) ? id : VISAO_INICIAL;
 }
 
-/** Os itens que a barra mostra agora: Nova demanda some com o ajuste desligado, como o botão do topo. */
-export function itensDaBarra(features) {
-  return ITENS_DA_BARRA.filter((item) => item.id !== 'nova' || features?.launch === true);
-}
-
-/** Tela de celular: a barra de baixo no lugar do menu. O mesmo corte do celular.css. */
+/** Tela de celular: o menu vira gaveta, aberta pelo ☰ do topo. O mesmo corte do celular.css. */
 export const MIDIA_DO_CELULAR = '(max-width: 720px)';
 
 /** Como o menu fica: aberto (o menu inteiro) ou fechado (o trilho só com os ícones). O dono escolhe e fica assim. */
@@ -63,7 +45,7 @@ export const menuGuardado = (valor) => (MENUS.includes(valor) ? valor : 'aberto'
 
 /**
  * O menu fica no trilho (só ícones, body[data-trilho])? Só quando o dono o fecha: nem o Mapa, nem o detalhe aberto,
- * nem a janela estreita fecham o menu sozinhos. No celular não: lá o menu é a barra de baixo (celular.css).
+ * nem a janela estreita fecham o menu sozinhos. No celular não: lá o menu é a gaveta do ☰ (celular.css).
  * @param {{ celular: boolean, menu: string }} estado
  */
 export function menuNoTrilho({ celular, menu }) {
@@ -81,13 +63,9 @@ export function visaoInicial({ guardada, celular }) {
   return celular ? INICIO_DO_CELULAR : visaoGuardada(guardada);
 }
 
-/**
- * A visão que fica aberta quando a tela vira celular: a mesma, se a barra tem; senão (Quadros) a Agora. A Mesa não
- * está na barra (abre pelo Aviso e pelo endereço #/mesa), mas cabe no celular, empilhada: fica.
- */
+/** A visão que fica aberta quando a tela vira celular: a mesma, se cabe nele; senão (Quadros) a Agora. */
 export function visaoNoCelular(id) {
-  const naBarra = ITENS_DA_BARRA.some((item) => item.tipo === 'visao' && item.id === id);
-  return naBarra || id === 'mesa' ? id : INICIO_DO_CELULAR;
+  return visao(id) && !FORA_DO_CELULAR.includes(id) ? id : INICIO_DO_CELULAR;
 }
 
 /** A tela que desenha a visão. */

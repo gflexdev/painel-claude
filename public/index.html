@@ -44,7 +44,7 @@
 <body>
   <div class="casca">
     <!-- Menu de vidro (#47): marca, busca, visões com a gota, filas, cartão de uso (#55) e o rodapé com a conexão e a hora. -->
-    <nav class="menu" aria-label="Principal">
+    <nav id="menu" class="menu" aria-label="Principal">
       <svg class="menu-filtros" width="0" height="0" aria-hidden="true" focusable="false">
         <!-- "goo": funde a gota com o rastro dela enquanto escorre. -->
         <filter id="menu-goo" x="-20%" y="-50%" width="140%" height="200%">
@@ -78,6 +78,15 @@
         <span id="filas-rotulo" class="menu-rotulo">Filas</span>
         <ul id="menu-filas" class="menu-lista filas-lista" aria-labelledby="filas-rotulo"></ul>
       </div>
+      <!-- Máquinas: a Carga também pelo menu (na Mesa o topo sai, e o medidor com ele). carga.js mostra e liga. -->
+      <div class="menu-secao menu-maquinas">
+        <ul class="menu-lista">
+          <li><button id="menu-maquinas" class="menu-item" type="button" aria-haspopup="dialog" aria-controls="carga" title="Máquinas" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+            <span class="menu-item-nome">Máquinas</span><span class="carga-bars menu-maquinas-barras" aria-hidden="true"></span>
+          </button></li>
+        </ul>
+      </div>
       <!-- #55: cartão "Uso do plano" (uso-cartao.js); some enquanto o servidor não tem nenhum uso. -->
       <section id="menu-uso" class="menu-uso uso" aria-labelledby="uso-titulo" hidden></section>
       <footer class="menu-rodape">
@@ -94,8 +103,10 @@
     <div class="palco">
       <!-- Topo de vidro (#47): nome da visão, contadores por Situação, medidor da Carga (#54) e Nova demanda. -->
       <header class="topbar">
-        <!-- Celular (#57): sem o menu, a marca vem para o topo, ao lado do nome da visão. -->
-        <span class="brand-mark topo-marca" role="img" aria-label="Clawdboard"></span>
+        <!-- Celular: o menu vira gaveta, aberta por este botão (app.js#abrirGaveta); a marca vai com ele. -->
+        <button id="topo-menu" class="topo-menu" type="button" aria-label="Abrir o menu" title="Abrir o menu" aria-expanded="false" aria-controls="menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <h1 id="visao-titulo" class="topo-titulo">Quadros</h1>
         <ul id="contadores" class="counters" aria-label="Resumo das sessões"></ul>
         <!-- #72: com uma Fila ligada (?fila=), o chip diz o que a visão mostra; tocar nele tira a Fila. Depois dos
@@ -146,8 +157,8 @@
     </div>
   </div>
 
-  <!-- Barra de baixo do celular (#57): no lugar do menu de vidro até 720 px. barra.js põe os itens. -->
-  <nav id="barra" class="barra" aria-label="Principal"></nav>
+  <!-- Celular: o véu atrás da gaveta do menu; tocar nele fecha (app.js#fecharGaveta). -->
+  <div id="menu-veu" class="menu-veu" hidden></div>
 
   <dialog id="detail" class="detail" aria-labelledby="detail-name">
     <div id="detail-resize" class="sheet-resize" role="separator" aria-orientation="vertical" tabindex="0"

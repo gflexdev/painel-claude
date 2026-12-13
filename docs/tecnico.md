@@ -750,7 +750,7 @@ agendadas à vista, os quadros recolhidos e fixados, as famílias abertas, o ní
 
 - **Menu:** só o dono abre e fecha, pelo botão no alto do menu (`#menu-alternar`); fechado, ele vira o trilho de
   ícones (`body[data-trilho]`). O Mapa, o detalhe aberto e a janela estreita não mexem nele. No celular (até 720 px) o
-  menu vira a barra de baixo. Com o menu aberto, a lista compacta ao lado do detalhe pede 1280 px (1100 com o
+  menu vira a gaveta aberta pelo ☰ do topo. Com o menu aberto, a lista compacta ao lado do detalhe pede 1280 px (1100 com o
   trilho); abaixo disso o detalhe ocupa a área toda (`public/lista-compacta.js#ladoDoDetalhe`).
 - **Fila:** a Fila ligada vai para o endereço (`?fila=esperando|vigiadas|agendadas`, `public/filas.js`): recarregar
   mantém o filtro, e o chip no topo ("Só vigiadas ✕") o tira. Valor desconhecido é sem filtro.

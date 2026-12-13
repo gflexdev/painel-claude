@@ -65,6 +65,16 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.
 - Contraste: texto comum 4,5:1, texto grande e ícone 3:1 sobre o fundo real (vidro sobre o céu).
 
+## Navegação
+
+- **Menu largo:** as visões, as Filas e as **Máquinas** (o item abre a Carga, com as barras da pior Máquina ao lado).
+  Na Mesa o topo sai e o medidor da Carga some com ele; o item do menu é o caminho que fica.
+- **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
+  substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
+  o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
+  cabem / não filtram no celular). A Nova demanda vira o + do topo. A 320 px o nome da visão encolhe com reticências
+  antes de os botões quebrarem a linha.
+
 ## Peças prontas
 
 Antes de criar, procure a peça que já existe e use do mesmo jeito.

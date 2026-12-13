@@ -14,6 +14,9 @@ const $ = (id) => document.getElementById(id);
 export function createCarga({ api, onVerSessoes = () => {} }) {
   const button = $('carga-button');
   const bars = button.querySelector('.carga-bars');
+  /** O item Máquinas do menu (no celular, na gaveta): abre o mesmo modal, com as mesmas barras. */
+  const itemDoMenu = $('menu-maquinas');
+  const barsDoMenu = itemDoMenu.querySelector('.carga-bars');
   const text = button.querySelector('.carga-text');
   const dialog = $('carga');
   const headBars = $('carga-barras');
@@ -43,8 +46,11 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     const medidor = medidorDe(resumo);
     if (!medidor) return;
     button.hidden = false;
+    itemDoMenu.hidden = false;
     button.dataset.nivel = medidor.nivel;
     bars.replaceChildren(...barrasDe(medidor));
+    barsDoMenu.replaceChildren(...barrasDe(medidor));
+    itemDoMenu.title = medidor.titulo;
     headBars?.replaceChildren(...barrasDe(medidor));
     text.replaceChildren(...(medidor.quieto ? [] : [el('span', 'carga-text-nome', `${medidor.nome} `), el('b', '', medidor.texto)]));
     text.hidden = medidor.quieto;
@@ -202,11 +208,14 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     timer = null;
   }
 
-  button.addEventListener('click', () => {
+  /** Quem abriu: o foco e o aria-expanded voltam para ele. */
+  let gatilho = button;
+  function alternar(origem) {
     if (dialog.open) {
       dialog.close();
       return;
     }
+    gatilho = origem;
     feedback.textContent = '';
     aberta = resumo?.pior?.id ?? resumo?.maquinas[0]?.id ?? null;
     detalhe = null;
@@ -214,10 +223,12 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
     renderModal();
     folha.abrir('carga');
     dialog.showModal();
-    button.setAttribute('aria-expanded', 'true');
+    gatilho.setAttribute('aria-expanded', 'true');
     if (aberta) lerDetalhe(aberta);
-  });
-  dialog.addEventListener('close', () => button.setAttribute('aria-expanded', 'false'));
+  }
+  button.addEventListener('click', () => alternar(button));
+  itemDoMenu.addEventListener('click', () => alternar(itemDoMenu));
+  dialog.addEventListener('close', () => gatilho.setAttribute('aria-expanded', 'false'));
   fecharAoTocarFora(dialog);
   $('carga-close').addEventListener('click', () => dialog.close());
   fecharAoTocarFora(confirmDialog);

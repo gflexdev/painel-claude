@@ -3,7 +3,7 @@
  * e o rodapé do menu com a conexão e a hora. Só tokens de tokens.css. As visões de dentro ainda são as de hoje.
  * Formas: menu inteiro e trilho só com ícones (body[data-trilho]). Quem escolhe é o dono, pelo botão no alto do
  * menu (navegacao.js#menuNoTrilho, guardado por aparelho); o Mapa, o detalhe e a largura da janela não mexem nele.
- * No celular (até 720 px) a barra de baixo toma o lugar do menu: celular.css.
+ * No celular (até 720 px) o menu vira a gaveta do ☰: celular.css.
  */
 
 html, body {
@@ -181,6 +181,10 @@ body[data-trilho] .menu-alternar-seta { transform: scaleX(-1); }
 }
 .menu-item-conta { margin-left: auto; }
 .fila[data-acesa] .fila-n, .menu-item-conta { background: var(--cb-esperando); color: var(--cb-tinta-sobre-esperando); }
+/* Máquinas: o item abre a Carga; as barras pequenas da pior Máquina ficam à direita, como a contagem da Mesa. */
+.menu-maquinas { margin-right: var(--cb-esp-3-5); }
+.menu-maquinas:not(:has(.menu-item:not([hidden]))) { display: none; }
+.menu-maquinas-barras { --carga-escala: 0.9px; margin-left: auto; height: 16px; }
 /* Fila ligada (a visão mostra só ela): o vidro claro de item escolhido e o ponto aceso; tocar de novo desliga. */
 .menu .fila[aria-pressed='true'] {
   background: color-mix(in srgb, var(--cb-vidro-tinta) 10%, transparent);
@@ -406,6 +410,9 @@ body[data-trilho] .menu-liquido { filter: none; }
 body[data-trilho] .menu-uso { margin: auto var(--cb-esp-2) 0; }
 /* Fila no trilho: o ponto e o número, um sobre o outro. */
 body[data-trilho] .menu-filas { margin: 0 var(--cb-esp-3-5); }
+/* Máquinas no trilho: o quadrado do ícone, como as visões; as barras saem. */
+body[data-trilho] .menu-maquinas { margin-right: 0; }
+body[data-trilho] .menu-maquinas-barras { display: none; }
 body[data-trilho] .menu .fila { flex-direction: column; justify-content: center; gap: 3px; height: 48px; padding: 0; }
 body[data-trilho] .fila-n { min-width: 20px; height: 18px; padding: 0 var(--cb-esp-1); font-size: var(--cb-letra-mini); }
 body[data-trilho] .menu-rodape { bottom: calc(-1 * var(--cb-esp-4)); flex-direction: column; gap: var(--cb-esp-2-5); margin: calc(-1 * var(--cb-esp-3)) 0 calc(-1 * var(--cb-esp-4)); padding: var(--cb-esp-3) 0 var(--cb-esp-4); font-size: var(--cb-letra-p); }
@@ -456,7 +463,7 @@ body[data-trilho] .menu-conexao-linha .link { margin-right: 0; }
   }
 }
 
-/* ---------- celular (até 720 px): a barra de baixo no lugar do menu, em celular.css (#57) ---------- */
+/* ---------- celular (até 720 px): o menu vira a gaveta do ☰, em celular.css (#57) ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   /* A gota pula para a visão nova sem escorrer (menu.js); sem o escorrer, o rastro nem aparece. */

@@ -14,7 +14,7 @@ import {
 
 const MODO_KEY = 'painel-claude-familia-modo';
 const ABERTA_KEY = 'painel-claude-familia-aberta';
-/** O mesmo corte do celular.css: a barra de baixo no lugar do menu. */
+/** O mesmo corte do celular.css: o menu vira a gaveta do ☰. */
 const CELULAR = '(max-width: 720px)';
 /**
  * Medidas da Linha em px (quadro Web-Familia): vão entre colunas, altura de cada linha, onde o fio sai e chega
