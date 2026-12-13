@@ -5,7 +5,7 @@
 // por vez, uma só para todas as Ações dela. Sem Ação ativa, nada roda aqui.
 import { eventosDaSaida, rascunhosDaSaida } from './mesa-plugin.js';
 import { chave } from './projetos.js';
-import { relogio } from './acoes.js';
+import { prazoSemSinal, relogio } from './acoes.js';
 
 const MIN = 60_000;
 const COM_RASCUNHO = new Set(['review', 'publicar_review', 'descartar_rascunho']);
@@ -37,6 +37,32 @@ const subiram = (acao, eventos, fila = null) => {
   return acao.changes.filter((c) => eventos.some((e) => e.pr === c.pr && e.tipo === tipo && depois(acao, e)) || (Array.isArray(caixa) && !naCaixa(c)))
     .map((c) => c.change);
 };
+/**
+ * A Sessão de passo da Ação no Dev-flow, ou null: a Train do ambiente (release e Train) ou o review do PR (review e a
+ * publicação dele). As outras não abrem passo.
+ */
+export function passoDaAcao(acao, passos = []) {
+  if (PUBLICACAO.has(acao.tipo)) {
+    const ambiente = acao.caixa === 'production' ? 'production' : 'staging';
+    return passos.find((p) => p.passo === 'train' && p.ambiente === ambiente) ?? null;
+  }
+  if (acao.tipo === 'review' || acao.tipo === 'publicar_review') return passos.find((p) => p.passo === 'review' && p.pr === acao.changes[0]?.pr) ?? null;
+  return null;
+}
+
+const doisDigitos = (n) => String(n).padStart(2, '0');
+/** "00:24", no relógio do Mac. */
+export const horaDe = (quando) => {
+  const d = new Date(quando);
+  return Number.isNaN(d.getTime()) ? null : `${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`;
+};
+/** O passo sem sinal, por extenso: "passo da Train sem heartbeat desde 00:24". */
+export const passoSemSinal = (p) => {
+  const desde = p.sinal ? horaDe(p.sinal) : null;
+  return `passo ${p.passo === 'train' ? 'da Train' : 'do review'} sem heartbeat${desde ? ` desde ${desde}` : ''}`;
+};
+const SESSAO_PAROU = Object.freeze({ idle: 'sessão parada', waiting: 'sessão esperando você', error: 'sessão com erro' });
+
 /**
  * Os PRs cujos eventos a Ação precisa nesta leitura: o review só depois de o passo sumir; a release e a Train, o de
  * cada Change (o PR do ambiente).
@@ -132,6 +158,23 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
   const desdeQueConfirma = (a) => (a.estado === 'confirmando' && a.tipo.startsWith('conferir') ? banco.historicoDaAcao(a.id).findLast((e) => e.para === 'confirmando')?.em ?? null : null);
   const lidaEm = new Map();
   const pedidas = new Set();
+  /** O último heartbeat visto do passo de cada Ação em executando: um diferente é sinal de vida. */
+  const heartbeats = new Map();
+
+  /**
+   * A Ação em executando deu sinal de vida nesta leitura? A sessão trabalhando ou o heartbeat novo do passo dela.
+   * `parou` diz o que está parado, para o porquê da Divergência.
+   */
+  function sinalDa(a, sessoes, passos) {
+    const abertas = sessoes.filter((s) => !s.encerradaEm).map((s) => situacao(s.id));
+    const p = passoDaAcao(a, passos);
+    const novo = p?.sinal != null && !p.semSinal && heartbeats.get(a.id) !== p.sinal;
+    if (p?.sinal != null) heartbeats.set(a.id, p.sinal);
+    const partes = [];
+    if (sessoes.length) partes.push(abertas.length ? SESSAO_PAROU[abertas.find((x) => x !== 'working')] ?? 'sessão parada' : 'sessão encerrada');
+    if (p) partes.push(passoSemSinal(p));
+    return { vivo: abertas.includes('working') || novo, parou: partes.join(', ') || null };
+  }
   let rodando = null;
   const raiaDa = (a) => raias().find((r) => chave(r.projeto) === chave(a.projeto) && chave(r.repositorio) === chave(a.repositorio)) ?? null;
 
@@ -148,6 +191,8 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
     }
     const rascunhosDe = new Map();
     const eventosDe = new Map();
+    /** As Ações em executando lidas inteiras nesta leitura e o sinal de cada uma. */
+    const sinais = new Map();
     let eventosFora = false;
     /** Os eventos do PR, lidos no Mac uma vez por leitura da raia; null se a leitura falhou (a Ação espera a próxima). */
     const eventosDoPr = async (pr) => {
@@ -197,6 +242,7 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
         sessaoEncerrada: sessoes.length > 0 && sessoes.every((s) => s.encerradaEm),
         sessaoParada: sessoes.some((s) => !s.encerradaEm && PARADA.has(situacao(s.id))),
       };
+      if (a.estado === 'executando') sinais.set(a.id, sinalDa(a, sessoes, passos));
       for (let atual = a, fato = fatoDaLeitura(atual, { ...leitura, confirmandoDesde: desdeQueConfirma(atual) }); fato;
         fato = fatoDaLeitura(atual, { ...leitura, confirmandoDesde: desdeQueConfirma(atual) })) {
         if (!aplicarNaAcao(atual.id, fato)) break;
@@ -212,9 +258,18 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
     // no fim, para não andar uns segundos a cada leitura em que os passos respondem e o events não.
     ajustarRelogios(acoes, eventosFora);
     if (eventosFora) return;
-    // Com o Dev-flow respondendo, a que segue confirmando depois da leitura e passou do prazo vira Divergência.
+    // Com o Dev-flow respondendo, a que segue confirmando depois da leitura e passou do prazo vira Divergência. A que
+    // segue executando tem o prazo empurrado pelo sinal de vida (ou ganha um, se veio de antes dele); sem sinal, vence.
     for (const a of acoes) {
-      if (banco.lerAcao(a.id)?.estado === 'confirmando') aplicarNaAcao(a.id, { tipo: 'prazo' });
+      const atual = banco.lerAcao(a.id);
+      if (atual?.estado !== 'executando') heartbeats.delete(a.id);
+      if (atual?.estado === 'confirmando') aplicarNaAcao(a.id, { tipo: 'prazo' });
+      const sinal = atual?.estado === 'executando' ? sinais.get(a.id) : null;
+      if (!sinal) continue;
+      if (sinal.vivo || atual.prazoAte == null) {
+        const prazoAte = prazoSemSinal(atual.tipo, agora());
+        if (prazoAte != null) banco.ajustarPrazo(a.id, { prazoAte, prazoParadoEm: null });
+      } else aplicarNaAcao(a.id, { tipo: 'prazo', parou: sinal.parou });
     }
   }
 

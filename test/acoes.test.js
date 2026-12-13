@@ -2,7 +2,7 @@
 // A máquina de estado da Ação (spec da Mesa com Ações, 3.1 e 3.2): pura, um teste por linha da tabela.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ATIVOS, CATALOGO, ESPERA_FORA, ESTADOS, PRAZO_MS, aplicar, efeitoDe, relogio } from '../src/acoes.js';
+import { ATIVOS, CATALOGO, ESPERA_FORA, ESTADOS, PRAZO_MS, SEM_SINAL_MS, aplicar, efeitoDe, relogio } from '../src/acoes.js';
 
 const AGORA = 50_000;
 const acao = (estado, o = {}) => ({ id: 'a1', tipo: 'review', estado, motivo: null, changes: [{ change: 1185, pr: 1184 }], ...o });
@@ -138,6 +138,27 @@ test('com o Dev-flow fora o relógio para: o prazo não vence e, na volta, anda 
   assert.deepEqual(relogio(parada, false, AGORA + 5000), { prazoAte: AGORA + 6000, prazoParadoEm: null });
   assert.equal(relogio(a, false, AGORA), null);
   assert.equal(relogio(acao('executando'), true, AGORA), null);
+});
+
+test('executando tem prazo por falta de sinal: 20 min para review, release e Train; 10 min para as demais (spec-auditoria, 2)', () => {
+  assert.deepEqual(Object.keys(SEM_SINAL_MS).sort(), Object.keys(CATALOGO).sort(), 'todo tipo do catálogo tem prazo em executando');
+  for (const tipo of ['review', 'release', 'train']) assert.equal(SEM_SINAL_MS[tipo], 20 * 60_000);
+  for (const tipo of Object.keys(CATALOGO).filter((t) => !['review', 'release', 'train'].includes(t))) assert.equal(SEM_SINAL_MS[tipo], 10 * 60_000, tipo);
+  const r = aplicar(acao('registrada', { tipo: 'train' }), { tipo: 'abriu', maquina: 'mac' }, AGORA);
+  assert.deepEqual([r.campos.prazoAte, r.campos.prazoParadoEm], [AGORA + 20 * 60_000, null], 'entrar em executando liga o prazo');
+});
+
+test('o prazo vencido em executando vira divergência dizendo o que parou; antes do prazo ou com o relógio parado, nada', () => {
+  const parou = 'sessão parada, passo da Train sem heartbeat desde 00:24';
+  const r = aplicar(acao('executando', { tipo: 'train', prazoAte: AGORA }), { tipo: 'prazo', parou }, AGORA);
+  assert.equal(r.campos.estado, 'divergencia');
+  assert.equal(r.campos.motivo, `parou de dar sinal há 20 min: ${parou}`);
+  assert.equal(r.evento.porQue, `parou de dar sinal há 20 min: ${parou}`);
+  assert.equal(aplicar(acao('executando', { prazoAte: AGORA + 1 }), { tipo: 'prazo', parou }, AGORA), null);
+  assert.equal(aplicar(acao('executando', { prazoAte: AGORA - 1, prazoParadoEm: AGORA - 10 }), { tipo: 'prazo', parou }, AGORA), null);
+  assert.equal(aplicar(acao('executando', { prazoAte: null }), { tipo: 'prazo', parou }, AGORA), null, 'a de antes do prazo novo espera a conferência dar um');
+  assert.equal(aplicar(acao('executando', { tipo: 'validar', prazoAte: AGORA }), { tipo: 'prazo' }, AGORA).campos.motivo, 'parou de dar sinal há 10 min');
+  assert.deepEqual(relogio(acao('executando', { prazoAte: AGORA + 1 }), true, AGORA), { prazoParadoEm: AGORA }, 'o Dev-flow fora para o relógio');
 });
 
 test('o catálogo traz publicar_review, descartar_rascunho e descartar_registro, com o Efeito esperado de cada um (spec 3.2)', () => {

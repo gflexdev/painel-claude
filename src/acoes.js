@@ -79,16 +79,27 @@ export const PRAZO_MS = Object.freeze({
   review: 10 * MIN, publicar_review: 10 * MIN, descartar_rascunho: 2 * MIN, descartar_registro: 2 * MIN, release: 30 * MIN, train: 30 * MIN,
   reexecutar_pipeline: 30 * MIN, conferir: 10 * MIN, conferir_todas: 10 * MIN, validar: 2 * MIN, reprovar: 2 * MIN, login: 5 * MIN,
 });
+/**
+ * Quanto a Ação em executando fica sem sinal de vida antes de virar Divergência (spec-auditoria, 2): a sessão
+ * trabalhando, o heartbeat novo do passo dela no Dev-flow ou um fato da conferência empurram o prazo. Chutes também.
+ */
+export const SEM_SINAL_MS = Object.freeze({
+  review: 20 * MIN, release: 20 * MIN, train: 20 * MIN, publicar_review: 10 * MIN, descartar_rascunho: 10 * MIN, descartar_registro: 10 * MIN,
+  conferir: 10 * MIN, conferir_todas: 10 * MIN, reexecutar_pipeline: 10 * MIN, validar: 10 * MIN, reprovar: 10 * MIN, login: 10 * MIN,
+});
 const minutosDo = (a) => Math.round((PRAZO_MS[a.tipo] ?? 0) / MIN);
+/** O prazo de executando a partir de agora (o último sinal), ou null num tipo fora da tabela. */
+export const prazoSemSinal = (tipo, agora) => (SEM_SINAL_MS[tipo] ? agora + SEM_SINAL_MS[tipo] : null);
 /** O prazo venceu? Com o relógio parado (Dev-flow fora) ou sem prazo, nunca. */
 const vencido = (a, agora) => a.prazoAte != null && a.prazoParadoEm == null && agora >= a.prazoAte;
 
+const COM_PRAZO = new Set(['executando', 'confirmando']);
 /**
  * O relógio do prazo com o Dev-flow fora (spec 3.1): o tempo fora não conta. Devolve os campos a gravar (sem evento:
  * não é transição) ou null.
  */
 export function relogio(acao, fora, agora) {
-  if (fora) return acao.estado === 'confirmando' && acao.prazoAte != null && acao.prazoParadoEm == null ? { prazoParadoEm: agora } : null;
+  if (fora) return COM_PRAZO.has(acao.estado) && acao.prazoAte != null && acao.prazoParadoEm == null ? { prazoParadoEm: agora } : null;
   if (acao.prazoParadoEm == null) return null;
   return { prazoAte: acao.prazoAte + (agora - acao.prazoParadoEm), prazoParadoEm: null };
 }
@@ -152,8 +163,13 @@ const REGRAS = {
     const motivo = faltam(a, f.confirmadas);
     return { estado: 'confirmando', motivo, porQue: motivo };
   }],
-  prazo: [['confirmando'], (a, f, agora) => {
+  // Em executando, `parou` diz o que parou de dar sinal ("sessão parada, passo da Train sem heartbeat desde 00:24").
+  prazo: [['executando', 'confirmando'], (a, f, agora) => {
     if (!vencido(a, agora)) return { estado: a.estado, motivo: a.motivo };
+    if (a.estado === 'executando') {
+      const motivo = `parou de dar sinal há ${Math.round(SEM_SINAL_MS[a.tipo] / MIN)} min${f.parou ? `: ${f.parou}` : ''}`;
+      return { estado: 'divergencia', motivo, porQue: motivo };
+    }
     const motivo = `${minutosDo(a)} min sem o Dev-flow confirmar${a.motivo ? `: ${a.motivo}` : ''}`;
     return { estado: 'divergencia', motivo, porQue: `o prazo de ${minutosDo(a)} min venceu sem o Dev-flow confirmar` };
   }],
@@ -175,9 +191,11 @@ export function aplicar(acao, fato, agora) {
   if (!de?.includes(acao.estado)) return null;
   const { porQue, ...campos } = regra(acao, fato, agora);
   if (campos.estado === acao.estado && (campos.motivo ?? null) === (acao.motivo ?? null)) return null;
-  // Entrar em confirmando liga o prazo do tipo (spec 3.2); seguir confirmando não o reinicia.
+  // Entrar em confirmando liga o prazo do tipo (spec 3.2); seguir confirmando não o reinicia. Entrar em executando liga
+  // o prazo por falta de sinal (spec-auditoria, 2): a conferência o empurra a cada sinal de vida.
   if (campos.estado === 'confirmando' && acao.estado !== 'confirmando') {
     Object.assign(campos, { prazoAte: PRAZO_MS[acao.tipo] ? agora + PRAZO_MS[acao.tipo] : null, prazoParadoEm: null });
   }
+  if (campos.estado === 'executando' && acao.estado !== 'executando') Object.assign(campos, { prazoAte: prazoSemSinal(acao.tipo, agora), prazoParadoEm: null });
   return { campos, evento: { em: agora, de: acao.estado, para: campos.estado, porQue } };
 }
