@@ -49,6 +49,7 @@ import { createMesaRoutes } from './mesa-rotas.js';
 import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './woodpecker.js';
 import { createMesaAcoes } from './mesa-acoes.js';
 import { createConferencia } from './acoes-conferencia.js';
+import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
@@ -541,6 +542,13 @@ const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
 }).sugerida;
 /** A conferência das Ações no Dev-flow (src/acoes-conferencia.js): montada junto com as ações da Mesa. */
 let conferencia = null;
+/** As regras de alarme (src/alarmes.js): também com o banco, rodadas no tique das ações da Mesa. */
+let alarmes = null;
+/** A situação da sessão para a Mesa: o turno acabou e só o segundo plano roda (`awaiting`) é sessão parada. */
+const situacaoDaSessao = (id) => {
+  const s = store.get(id);
+  return s ? (s.status === 'working' && s.awaiting ? 'idle' : s.status) : null;
+};
 if (banco) {
   const pastaExiste = (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho);
   mesaAcoes = createMesaAcoes({
@@ -572,13 +580,26 @@ if (banco) {
   });
   conferencia = createConferencia({
     banco, medicao, raias: raiasDaMesaAgora, woodpecker, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
-    // O turno acabou e só o segundo plano roda (`awaiting`): a sessão está parada, como na Mesa.
-    situacao: (id) => {
-      const s = store.get(id);
-      return s ? (s.status === 'working' && s.awaiting ? 'idle' : s.status) : null;
+    situacao: situacaoDaSessao,
+  });
+  alarmes = createAlarmes({
+    banco,
+    fontes: () => ({
+      // Sem a Medição automática (PAINEL_MESA=0) ou sem a Carga (PAINEL_CARGA=0), nada é lido sozinho: sem leitura velha nem máquina muda.
+      raias: raiasDaMesaAgora().map((r) => (process.env.PAINEL_MESA !== '0' ? r : { ...r, auto: false })),
+      estadoDaRaia: (id) => medicao.estado(id),
+      maquinas: process.env.PAINEL_CARGA !== '0' ? carga.view().maquinas : [],
+      situacao: situacaoDaSessao,
+    }),
+    avisar: (aviso) => {
+      log(`aviso de alarme: ${aviso.name}${aviso.fechou ? ' fechou' : ''} (${aviso.alvo})`);
+      push.notify(aviso);
     },
+    registrar,
+    onError: logError,
   });
 }
+const alarmesRoutes = createAlarmesRoutes({ alarmes, hasToken });
 const mesaRoutes = createMesaRoutes({
   banco,
   cadastro: () => cadastroEmMemoria,
@@ -771,6 +792,7 @@ async function route(req, res) {
   if (await projetosRoutes.handle(req, res, url)) return undefined;
   if (await cadastroRoutes.handle(req, res, url)) return undefined;
   if (await mesaRoutes.handle(req, res, url)) return undefined;
+  if (alarmesRoutes.handle(req, res, url)) return undefined;
   if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;
   const decisionRoute = pathname.match(/^\/api\/permissions\/([\w-]{1,80})$/);
@@ -816,7 +838,17 @@ if (process.env.PAINEL_CARGA !== '0') {
 // PAINEL_MESA=0 desliga a Medição automática da Mesa (o ↻ e a abertura seguem medindo).
 if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
 // As ações da Mesa: a espera por vaga e o registro das que rodam, a cada minuto (mesmo sem a Medição automática).
-if (mesaAcoes) setInterval(() => mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e)), 60_000).unref();
+// As regras de alarme vão no mesmo tique (spec-auditoria, 2), sem timer próprio.
+if (mesaAcoes) {
+  setInterval(() => {
+    mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e));
+    try {
+      alarmes?.tique();
+    } catch (e) {
+      logError('as regras de alarme', e);
+    }
+  }, 60_000).unref();
+}
 // A conferência decide pelo ritmo de cada Raia (1 min executando, 30 s confirmando); o tique só olha quem venceu.
 if (conferencia) setInterval(() => conferencia.tique().catch((e) => logError('a conferência das Ações da Mesa', e)), 10_000).unref();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.

@@ -83,7 +83,7 @@ export function createMedicao(deps) {
   let corrente = Promise.resolve();
   let timer = null;
 
-  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, fora: false, semClone: [], passos: [], rascunhos: {}, registros: {}, filaEm: null, passosEm: null });
+  const vazio = () => ({ leitura: null, erro: null, medindo: null, naFila: false, fora: false, semClone: [], passos: [], rascunhos: {}, registros: {}, filaEm: null, passosEm: null, passosLidosEm: null });
   const estadoDe = (id) => {
     if (!estados.has(id)) estados.set(id, vazio());
     return estados.get(id);
@@ -233,6 +233,8 @@ export function createMedicao(deps) {
     }
     marcarFora(e, false);
     e.passos = passosDaSaida(saida, e.leitura?.github ?? null).map((p) => ({ ...p, maquina: maquinaDoHost(p.host) }));
+    // A última leitura boa dos passos (a medição ou a conferência): a regra da leitura velha olha ela.
+    e.passosLidosEm = agora();
     return e.passos;
   }
 
@@ -494,13 +496,13 @@ export function createMedicao(deps) {
     },
     /** O estado de uma raia como o GET /api/mesa o entrega (as listas das máquinas juntas). */
     estado(id) {
-      const { leitura, erro, medindo, naFila, fora, semClone, passos, rascunhos, registros } = estadoDe(id);
+      const { leitura, erro, medindo, naFila, fora, semClone, passos, passosLidosEm, rascunhos, registros } = estadoDe(id);
       // A Sincronia da Raia (spec 3.4): "sincronizando…" só na leitura da Fila (o tique dos passos não pisca), e o
       // motivo da última falha; a idade da leitura, a página conta.
       const lendo = Boolean(medindo) || fila.some((f) => f.id === id && f.tipo === 'tudo');
       const motivo = fora || erro?.tipo === 'fora' ? MOTIVO_FORA : erro?.texto ?? null;
       return {
-        leitura, erro, medindo, naFila, semClone, passos, rascunhos: Object.values(rascunhos).flat(), registros: Object.values(registros).flat(),
+        leitura, erro, medindo, naFila, semClone, passos, passosLidosEm, rascunhos: Object.values(rascunhos).flat(), registros: Object.values(registros).flat(),
         sincronia: { lidaEm: leitura?.em ?? null, lendo, motivo },
       };
     },

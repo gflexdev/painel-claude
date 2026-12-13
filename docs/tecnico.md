@@ -391,6 +391,18 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   (saída 3) grava `prazo_parado_em` e, na volta, empurra o `prazo_ate` pelo tempo parado (`banco.ajustarPrazo`, sem
   evento: não é transição). A Divergência dá sempre um Aviso `{ status: 'acao', name, raia, acaoId }`, que abre
   `#/mesa/<raia>/acao/<id>`; a validada não avisa.
+- **Prazo em executando** (#137, spec-auditoria 2): entrar em executando liga `prazo_ate` pelo `SEM_SINAL_MS` do tipo
+  (20 min review, release e Train; 10 min as demais). A cada leitura, a conferência empurra o prazo quando a sessão da
+  Ação está trabalhando ou esperando você (`waiting`: só parada, encerrada ou com erro deixam o relógio correr) ou o passo dela no Dev-flow (`passoDaAcao`) trouxe heartbeat diferente do último visto; a
+  Ação de antes disso, sem prazo, ganha um. Vencido, o fato `prazo` leva `parou` e a Ação vira Divergência com "parou
+  de dar sinal há N min: …". O relógio parado do Dev-flow fora vale aqui também.
+- **Alarmes** (#137, `src/alarmes.js`): leitura velha (Fila > 45 min ou passos > 15 min, só Raias com a Medição
+  automática), máquina muda (5 min sem leitura boa da Carga), passo sem sinal (o passo de uma Ação nossa com
+  `without_heartbeat`) e sessão caída (a sessão de uma Ação ativa em `error`). Rodam no tique de 1 min das Ações, sem
+  timer próprio. Cada problema é uma linha da tabela `alarme` (migração 11), uma só aberta por regra e alvo; abrir e
+  fechar vão ao log (`alarme.abriu`, `alarme.fechou`). O Aviso `{ status: 'alarme', name, alvo, alarmeId, fechou }` só
+  sai com Ação ativa ou Divergência, e o de fechar só se o de abrir saiu. `GET /api/auditoria/alarmes` devolve os
+  abertos e os fechados das últimas 24 h; `alarmes.aoAbrirAlarme(fn)` é o gancho do Checkup.
 - **Sincronia da Raia** (#121, spec 3.4): o estado de cada raia no `GET /api/mesa` leva `sincronia { lidaEm, lendo,
   motivo }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca). Com a última
   chamada ao Dev-flow da raia saindo com 3 (Fila, passos, `events`, `whoami`, seja da medição, da conferência ou do

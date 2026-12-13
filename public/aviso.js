@@ -1,7 +1,7 @@
 // O que o service worker mostra de um Aviso (Web Push). Puro, sem DOM: o sw.js importa daqui e os testes também.
 // O payload chega já aberto pelo navegador (ADR 0001): { status, name?, project?, machine?, sessionId?, pedido? }; o da
 // Mesa (status 'mesa') traz raia, caixa e contagens por caixa, sem título nem número de PR; o da Ação em Divergência
-// (status 'acao') traz o título da Ação, a raia e o id dela.
+// (status 'acao') traz o título da Ação, a raia e o id dela; o do alarme (status 'alarme'), a regra, o nome do alvo e se fechou.
 // Nunca leva comando nem trecho de resposta, porque aparece na tela bloqueada e no relógio.
 import { aparenciaDoAviso } from './aparencia.js';
 
@@ -75,6 +75,21 @@ function textoDaAcao(aviso) {
   };
 }
 
+/**
+ * O Aviso do alarme (spec-auditoria, 2): um quando abre e outro quando fecha, com a mesma etiqueta (o de fechar
+ * substitui o de abrir). Só a regra e o nome do alvo: o detalhe fica na tela de Auditoria.
+ */
+function textoDoAlarme(aviso) {
+  const regra = String(aviso.name ?? '').slice(0, 80) || 'Alarme';
+  const id = Number.isInteger(aviso.alarmeId) ? aviso.alarmeId : null;
+  return {
+    title: aviso.fechou === true ? `${regra}: resolvido` : regra,
+    body: String(aviso.alvo ?? '').slice(0, 80),
+    tag: id ? `alarme-${id}` : 'alarme',
+    url: '/#/mesa',
+  };
+}
+
 /** Título, corpo, etiqueta e link do Aviso. O corpo diz onde: o projeto e a máquina, com vírgula. */
 function textoDoAviso(aviso) {
   if (aviso.status === 'test') {
@@ -82,6 +97,7 @@ function textoDoAviso(aviso) {
   }
   if (aviso.status === 'mesa') return textoDaMesa(aviso);
   if (aviso.status === 'acao') return textoDaAcao(aviso);
+  if (aviso.status === 'alarme') return textoDoAlarme(aviso);
   const id = SESSION_ID.test(aviso.sessionId ?? '') ? aviso.sessionId : null;
   const where = [aviso.project, aviso.machine].filter((part) => typeof part === 'string' && part).join(', ');
   return {
