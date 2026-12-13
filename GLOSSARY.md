@@ -83,7 +83,8 @@ pode ser pedida de novo sobre a mesma **Change**.
 _Evitar_: estado otimista, previsão
 
 **Divergência**:
-Uma **Ação** cujo **Efeito esperado** o Dev-flow não confirmou no prazo ou contradisse. Fica visível, com marca de
+Uma **Ação** cujo **Efeito esperado** o Dev-flow não confirmou no prazo ou contradisse, ou que parou de dar sinal de
+vida enquanto executava. Fica visível, com marca de
 alerta, até o dono resolver à mão; nunca se resolve sozinha. Sai de dois jeitos: tentar de novo (uma **Ação** nova,
 ligada a ela) ou dar por resolvida, com uma nota de por quê.
 _Evitar_: alerta (é do Dev-flow), erro, falha silenciosa
@@ -154,6 +155,16 @@ _Evitar_: parada (é outra Situação), morta
 **Fila**:
 Um recorte das sessões que o dono escolhe para ver só elas: esperando você, vigiadas, agendadas ou arquivadas.
 _Evitar_: filtro, aba, lista
+
+**Checkup**:
+O agente que confere a **Mesa** enquanto há **Ação** ativa ou **Divergência**, e também na hora em que uma regra do
+painel acusa algo preso. Só lê e avisa: o diagnóstico vai num **Aviso**, e quem age é o dono.
+_Evitar_: monitor, vigia (é **Vigiar**), alarme
+
+**Auditoria**:
+O agente que olha de tempos em tempos o que se repetiu na **Mesa** e no painel e abre issues de melhoria, sem
+duplicar as que já existem. Não age na **Mesa** nem manda **Aviso**.
+_Evitar_: relatório, revisão (é **Revisão**)
 
 ### Avisos
 

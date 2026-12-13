@@ -1,0 +1,76 @@
+# Spec: log estruturado, alarmes, Checkup e Auditoria
+
+Termos: `GLOSSARY.md` (Checkup, Auditoria, Divergência, Aviso, Ação). Origem: as Ações que pararam sem ninguém saber
+(a Train de Staging do JAGUAR-BETA, 12–13/12, ficou a noite em executando com os 7 PRs já mesclados) e um log que não
+serviu para achar a causa.
+
+## Decisões (grilling de 13/12)
+
+1. **Regras no código são o alarme; o agente explica.** As regras rodam a cada minuto, sem token. O Checkup roda quando
+   uma regra dispara e a cada 15 min enquanto há Ação ativa ou Divergência. A Auditoria roda de tempos em tempos
+   (intervalo configurável, começa em 3 h).
+2. **O log é só para máquina.** JSON Lines, uma linha por acontecimento.
+3. **O agente só lê e avisa.** Nunca age na Mesa, nem no Dev-flow. As ferramentas são travadas no código.
+4. **Executando ganha prazo por falta de sinal** e vira Divergência ao vencer.
+5. **Tela própria de Auditoria**, item do menu; servirá de base para as próximas telas desse tipo.
+6. **Roda no Mac, pelo motor, invisível** na lista de sessões; cada rodada é um registro no banco.
+
+## 1. Log estruturado
+
+- Arquivo por dia em `~/.config/painel-claude/log/AAAA-MM-DD.jsonl`, guardado 14 dias (o mais velho sai ao abrir o
+  dia novo). O `servidor.log` do launchd fica só com a partida e o que escapar (exceção não pega).
+- Cada linha: `{ em, nivel: 'info'|'aviso'|'erro', evento, raia?, acao?, sessao?, maquina?, msg, porque?, ms?, erro? }`.
+  `evento` é uma chave estável (`acao.transicao`, `leitura.falhou`, `maquina.muda`, `maquina.voltou`,
+  `sessao.caiu`, `alarme.disparou`, `checkup.rodou`…), para o agente filtrar.
+- Entra só o que muda algo ou falha: transição de Ação (já no `acao_evento`, repetida no log com o contexto), leitura
+  que falhou (qual, de qual máquina, quanto demorou), máquina que parou e voltou, sessão do motor que caiu, alarme.
+  O mesmo erro repetido vira uma linha com contagem, não uma por tique.
+- O stderr solto (o `Timeout, server … not responding` do ssh) é capturado e vira o campo `erro` da linha da leitura.
+- Um leitor `lerLog({ desde, ate, raia, acao, evento, nivel })` serve ao Checkup e à Auditoria.
+
+## 2. Prazo em Executando e as regras de alarme
+
+**Prazo por falta de sinal.** Em executando, o prazo conta do último sinal de vida: a sessão trabalhando, o passo do
+Dev-flow com heartbeat novo, ou um fato da conferência. Vencido, a Ação vira Divergência com o porquê ("parou de dar
+sinal há 20 min: sessão parada, passo #245 sem heartbeat desde 00:24").
+- 20 min: review, release, train.
+- 10 min: publicar_review, descartar_rascunho, descartar_registro, conferir, conferir_todas, reexecutar_pipeline,
+  validar, reprovar, login.
+
+**Regras** (não viram Divergência; mandam Aviso e disparam o Checkup):
+
+| Regra | Dispara quando |
+|---|---|
+| Leitura velha | Fila da Raia > 45 min, ou passos > 15 min |
+| Máquina muda | sem responder 5 min seguidos (e de novo quando volta) |
+| Passo sem sinal | passo do Dev-flow de uma Ação nossa com `without_heartbeat` |
+| Sessão caída | sessão do motor sai com erro com a Ação dela ativa |
+
+Travas: um Aviso por problema (abre e fecha; nada no meio); só avisam enquanto há Ação ativa ou Divergência (fora
+disso, só o log). Cada alarme é um registro no banco (`alarme`: regra, alvo, aberto_em, fechado_em, detalhe).
+
+## 3. Tela de Auditoria
+
+Item **Auditoria** no menu (na gaveta do celular), com ponto vermelho quando há alarme aberto. A tela, `#/auditoria`:
+1. **Situação agora:** o último Checkup (quando, gatilho, o que achou) e os alarmes abertos.
+2. **Diagnósticos recentes:** os Avisos do Checkup, com o texto inteiro.
+3. **Issues da Auditoria:** as abertas com o rótulo `auditoria` em gflexdev/painel-claude (título, ocorrências, link).
+Avaliar e fechar fica no GitHub. Segue `docs/interface.md`.
+
+## 4. Checkup
+
+- Haiku, pelo Agent SDK do motor, sem sessão visível. Gatilhos: alarme aberto (na hora) e a cada 15 min com Ação
+  ativa ou Divergência; nunca dois ao mesmo tempo.
+- Entrada: o trecho do log desde o último Checkup, o histórico das Ações ativas e Divergências, a Sincronia das Raias,
+  os alarmes abertos. Ferramentas: só leitura dessas fontes; nada de shell, nada que aja.
+- Saída: `{ situacao: 'ok'|'alerta', achados: [{ alvo, diagnostico, sugestao }] }`. Alerta novo vira Aviso (um por
+  problema; o mesmo achado no Checkup seguinte não repete). Cada rodada vira um registro (`checkup`: em, gatilho,
+  situacao, achados, tokens).
+
+## 5. Auditoria
+
+- Modelo configurável (Haiku; sobe para Sonnet se ficar raso). Intervalo nos Ajustes, começa em 3 h.
+- Lê o log e os registros de Checkup e alarme desde a última Auditoria. Junta o que se repetiu e propõe melhorias.
+- Abre no máximo 3 issues por rodada em gflexdev/painel-claude, rótulos `auditoria` e `needs-triage`. Antes, procura
+  uma aberta sobre o mesmo assunto e comenta nela em vez de duplicar. Única ferramenta de escrita: criar e comentar
+  issue, pelo `gh`. Não manda Aviso.
