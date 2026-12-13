@@ -17,8 +17,8 @@ export const VISOES = Object.freeze([
   Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
   Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos', secao: 'Trabalho' }),
   Object.freeze({ id: 'mesa', nome: 'Mesa', icone: 'mesa', tela: 'mesa', secao: 'Trabalho' }),
-  Object.freeze({ id: 'auditoria', nome: 'Auditoria', icone: 'auditoria', tela: 'auditoria', secao: 'Sistema' }),
   Object.freeze({ id: 'financas', nome: 'Finanças', icone: 'financas', tela: 'financas', secao: 'Pessoal' }),
+  Object.freeze({ id: 'auditoria', nome: 'Auditoria', icone: 'auditoria', tela: 'auditoria', secao: 'Sistema' }),
 ]);
 
 export const VISAO_INICIAL = 'quadros';

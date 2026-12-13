@@ -257,7 +257,14 @@ export const TEXTOS = Object.freeze({
 });
 
 /** O Aviso zero: o quadro "Sem Aviso". */
-export const semAviso = (p) => ({ titulo: `Nenhum Aviso até ${dia(p.until)}`, texto: 'O saldo de cada conta cobre o que sai nos próximos 30 dias.' });
+export function semAviso(p) {
+  const semSaldo = (p.accounts ?? []).map((l) => l.account).filter((c) => !c.passThrough && (c.balance === null || c.balance === undefined));
+  const nomes = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(semSaldo.map((c) => c.name));
+  const texto = semSaldo.length
+    ? `As contas com saldo cobrem o que sai nos próximos 30 dias. Sem o saldo ${semSaldo.length > 1 ? 'de' : 'do'} ${nomes}, a tela não sabe se falta dinheiro.`
+    : 'O saldo de cada conta cobre o que sai nos próximos 30 dias.';
+  return { titulo: `Nenhum Aviso até ${dia(p.until)}`, texto };
+}
 
 /** O lado sem contas. */
 export const LADO_VAZIO = Object.freeze({
@@ -277,7 +284,9 @@ export function foraDoAr(lida) {
   const motivo = lida.erro ? ` (${lida.erro})` : '';
   return {
     titulo: 'Não consegui ler o serviço de Finanças',
-    texto: `A última tentativa falhou${hora}${motivo}. O painel tenta de novo a cada minuto e mostra os dados quando ele responder.`,
+    texto: lida.projecao
+      ? `A última tentativa falhou${hora}${motivo}. O que se vê é da última leitura; o painel tenta de novo a cada minuto.`
+      : `A última tentativa falhou${hora}${motivo}. O painel tenta de novo a cada minuto e mostra os dados quando ele responder.`,
     comDados: Boolean(lida.projecao),
   };
 }

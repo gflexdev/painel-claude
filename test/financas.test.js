@@ -298,6 +298,9 @@ test('os Avisos da tela: título do serviço, frase de apoio, valor, quando cheg
   const antigo = linhaDoAviso(aviso('falta_de_saldo:nubank-pj:p1', { accountRef: 'nubank-pj', date: '2026-12-31', detail: { amount: 43600 } }), PROJECAO);
   assert.match(antigo.detalhe, /O saldo tem 12.dias: informe o de hoje ao agente para conferir\.$/);
   assert.equal(semAviso(PROJECAO).titulo, 'Nenhum Aviso até 12/01');
+  assert.equal(semAviso(PROJECAO).texto, 'O saldo de cada conta cobre o que sai nos próximos 30 dias.', 'a conta de passagem sem saldo não conta');
+  const semSaldo = { ...PROJECAO, accounts: [...PROJECAO.accounts, { account: { ref: 'c6', name: 'C6', side: 'casa', balance: null, passThrough: false }, events: [] }] };
+  assert.equal(semAviso(semSaldo).texto, 'As contas com saldo cobrem o que sai nos próximos 30 dias. Sem o saldo do C6, a tela não sabe se falta dinheiro.');
 });
 
 test('as contas da tela: saldo, movimentos só com sinal, saldo negativo marcado, passagem, sem movimento e a nota de cada caso', () => {
@@ -347,5 +350,7 @@ test('os estados: não configurado diz como ligar sem segredo; fora do ar diz a 
   assert.equal(f.titulo, 'Não consegui ler o serviço de Finanças');
   assert.equal(f.texto, 'A última tentativa falhou às 14:02 (o serviço respondeu 502). O painel tenta de novo a cada minuto e mostra os dados quando ele responder.');
   assert.equal(f.comDados, false);
-  assert.equal(foraDoAr({ tentouEm: hora, erro: 'x', projecao: PROJECAO }).comDados, true);
+  const comDados = foraDoAr({ tentouEm: hora, erro: 'x', projecao: PROJECAO });
+  assert.equal(comDados.comDados, true);
+  assert.equal(comDados.texto, 'A última tentativa falhou às 14:02 (x). O que se vê é da última leitura; o painel tenta de novo a cada minuto.');
 });

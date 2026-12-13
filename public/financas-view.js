@@ -82,8 +82,8 @@ function cabecaDaConta(conta, tag) {
   const nome = el(tag, 'fin-conta-nome', conta.nome);
   cabeca.append(nome);
   if (conta.passagem) cabeca.append(el('span', 'fin-selo', TEXTOS.passagem));
-  else if (conta.saldo.quando) cabeca.append(el('span', 'fin-quando', conta.saldo.quando));
   else if (!conta.linhas.length && !conta.saldo.semSaldo) cabeca.append(el('span', 'fin-quando', TEXTOS.nadaNosDias));
+  else if (conta.saldo.quando) cabeca.append(el('span', 'fin-quando', conta.saldo.quando));
   cabeca.append(el('span', 'fin-folga'), saldoGrande(conta));
   return cabeca;
 }
@@ -106,7 +106,13 @@ function linhaDaConta(conta, abertas) {
   const resumo = el('summary', 'fin-linha-resumo');
   const nome = el('strong', 'fin-conta-nome', conta.nome);
   const sub = el('span', `fin-linha-sub${conta.falta ? ' falta' : ''}`, conta.resumoCelular);
-  resumo.append(nome, saldoGrande(conta), sub);
+  resumo.append(nome, saldoGrande(conta));
+  if (conta.linhas.length || conta.aviso) {
+    const seta = el('span', 'fin-linha-seta', '›');
+    seta.setAttribute('aria-hidden', 'true');
+    resumo.append(seta);
+  }
+  resumo.append(sub);
   no.append(resumo);
   if (conta.linhas.length) no.append(tabelaDaConta(conta));
   if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
@@ -264,7 +270,7 @@ export function createFinancasView({ raiz, api, agora }) {
         lendoNo.append(el('p', 'fin-caixa-texto', TEXTOS.lendo), el('span', 'fin-esqueleto'), el('span', 'fin-esqueleto'), el('span', 'fin-esqueleto'));
         return raiz.replaceChildren(lendoNo);
       }
-      const erro = caixa('Não consegui ler Finanças', `${falha.message}. Confira a conexão com o Mac; o painel tenta de novo a cada minuto.`, { erro: true, status: true });
+      const erro = caixa('Não consegui ler Finanças', `${falha.message}. O painel tenta de novo a cada minuto.`, { erro: true, status: true });
       return raiz.replaceChildren(erro);
     }
     if (!dados.configurado) return raiz.replaceChildren(caixa(NAO_CONFIGURADO.titulo, NAO_CONFIGURADO.texto));

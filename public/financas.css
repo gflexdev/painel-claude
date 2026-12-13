@@ -127,14 +127,17 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-conta-linha { border: var(--cb-vidro-borda); border-radius: var(--cb-raio-m); background: var(--cb-vidro-fundo); }
   .fin-conta-linha.falta { border-color: color-mix(in srgb, var(--cb-erro) 35%, transparent); }
   .fin-linha-resumo {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--cb-esp-2-5); min-height: 44px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px var(--cb-esp-2-5); min-height: 44px;
     padding: var(--cb-esp-3) var(--cb-esp-3-5); cursor: pointer; list-style: none;
   }
   .fin-linha-resumo::-webkit-details-marker { display: none; }
+  /* A seta diz que a linha abre (o marcador nativo sai): para baixo quando aberta. */
+  .fin-linha-seta { grid-column: 3; grid-row: 1 / 3; align-self: center; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-g); }
+  .fin-conta-linha[open] .fin-linha-seta { rotate: 90deg; }
   .fin-linha-resumo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-m); }
   .fin-linha-resumo .fin-conta-nome { font-size: var(--cb-letra-nome); }
   .fin-linha-resumo .fin-saldo { font-size: var(--cb-letra-g); }
-  .fin-linha-sub { grid-column: 1 / -1; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
+  .fin-linha-sub { grid-column: 1 / 3; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
   .fin-linha-sub.falta { color: var(--cb-erro-texto); }
   .fin-conta-linha > :not(summary) { margin: 0 var(--cb-esp-3-5) var(--cb-esp-3); }
   .fin-conta-linha > .fin-tabela { width: calc(100% - 2 * var(--cb-esp-3-5)); font-size: var(--cb-letra); }
@@ -148,7 +151,9 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-tabela.movimentos { table-layout: auto; }
   .fin-tabela.movimentos :is(th, td) { width: auto; }
   .fin-tabela.movimentos :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
-  .fin-tabela.parcelas td.fin-num { font-size: var(--cb-letra-mini); }
+  /* Quatro colunas em 260 px: a tabela inteira na letra mínima; o plano só quebra dentro do valor se não houver outro jeito. */
+  .fin-tabela.parcelas :is(th, td) { font-size: var(--cb-letra-mini); }
+  .fin-tabela.parcelas :is(th, td):nth-child(4) { overflow-wrap: anywhere; }
   .fin-tabela.parcelas { table-layout: auto; }
   .fin-tabela.parcelas :is(th, td) { width: auto; }
   .fin-tabela.parcelas :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
