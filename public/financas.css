@@ -106,6 +106,7 @@
 .fin-dica { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); overflow-wrap: anywhere; }
 /* A Chave de Finanças (ADR 0009): o "aberta até" da faixa, com a letra da dica (e que o celular não esconde). */
 .fin-aberta { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
+.fin-aviso-trava { margin: 0; color: var(--cb-tinta-forte); }
 /* O role="status" vazio fica no leitor de tela, mas fora do fluxo: não abre o vão do cartão. */
 .fin-envio-status:empty { position: absolute; }
 .fin-resultado {

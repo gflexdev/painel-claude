@@ -14,13 +14,15 @@ import { readToken } from './api.js';
 import { qrSvg } from './pair-settings.js';
 import {
   TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
-  ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
+  avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
   periodo, resultadoDoEnvio, rotuloDoEnvio, semAviso, semConta, tituloDosAvisos,
 } from './financas.js';
 
 const RELER_MS = 60_000;
 /** O leitor de tela só anuncia o que muda num role="status" que já existe: o texto novo entra um instante depois dele. */
 const ESPERA_DO_ANUNCIO_MS = 150;
+/** O aviso de que Finanças vai travar sai 1 minuto antes (WCAG 2.2.1: dá tempo de salvar a correção). */
+const AVISO_DA_TRAVA_MS = 60_000;
 const NOME_DO_AVISO = Object.freeze({ falta_de_saldo: 'Falta de saldo', parcela: 'Parcela de Compromisso', transferencia: 'Transferência' });
 
 let contagem = 0;
@@ -230,6 +232,9 @@ export function createFinancasView({ raiz, api, agora }) {
   /** O QR do Cadastrar no celular: { url, restaMs, em }. */
   let qr = null;
   let fim = null;
+  /** O aviso de 1 minuto antes da trava: { texto, anunciar } depois que sai, até a tela travar. */
+  let aviso = null;
+  let fimDoAviso = null;
   let focarDepois = null;
 
   const destravada = () => Boolean(chave?.destravada);
@@ -239,6 +244,8 @@ export function createFinancasView({ raiz, api, agora }) {
     // Estava aberta e o foco estava nela (ou na janela dos Gastos): ele vai ao Destravar, não ao body.
     if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open)) focarDepois = 'chave';
     clearTimeout(fim);
+    clearTimeout(fimDoAviso);
+    aviso = null;
     chave = chave ? { ...chave, destravada: false, restaMs: 0 } : chave;
     dados = null;
     qr = null;
@@ -253,6 +260,33 @@ export function createFinancasView({ raiz, api, agora }) {
       travarNaTela();
       if (aberta) mostrar(true);
     }, restaMs);
+    if (aviso) return;
+    const fimEm = agora() + restaMs;
+    clearTimeout(fimDoAviso);
+    fimDoAviso = setTimeout(() => avisarDaTrava(fimEm), Math.max(0, restaMs - AVISO_DA_TRAVA_MS));
+  }
+
+  /**
+   * 1 minuto antes: o aviso em role="alert" na faixa e, com a janela dos Gastos aberta, também nela (a modal deixa o
+   * resto da tela inerte, e o leitor de tela não anunciaria o da faixa).
+   */
+  function avisarDaTrava(fimEm) {
+    aviso = { texto: avisoDaTrava(fimEm), anunciar: true };
+    if (gastos.janela.open) {
+      const p = avisoNo();
+      const status = gastos.janela.querySelector('.fin-janela-status');
+      if (status) status.before(p);
+      else gastos.janela.append(p);
+      aviso.anunciar = false;
+    }
+    if (aberta) mostrar(true);
+  }
+
+  /** O parágrafo do aviso: em role="alert" só na primeira vez, para a repintura não anunciar de novo. */
+  function avisoNo() {
+    const p = el('p', 'fin-aberta fin-aviso-trava', aviso.texto);
+    if (aviso.anunciar) p.setAttribute('role', 'alert');
+    return p;
   }
 
   async function ler() {
@@ -545,6 +579,10 @@ export function createFinancasView({ raiz, api, agora }) {
     faixa.append(el('span', 'fin-aberta', abertaAte(chave.restaMs, agora())), botao(TEXTOS_DA_CHAVE.travar, 'travar', travar));
     if (chave.doMac) faixa.append(botao(TEXTOS_DA_CHAVE.noCelular, 'celular', mostrarQr));
     const partes = [faixa];
+    if (aviso) {
+      partes.push(avisoNo());
+      aviso.anunciar = false;
+    }
     if (qr) {
       const caixaDoQr = el('div', 'fin-caixa fin-qr');
       const titulo = el('p', 'fin-caixa-titulo', 'Cadastrar a chave no celular');
@@ -552,7 +590,7 @@ export function createFinancasView({ raiz, api, agora }) {
       titulo.dataset.foco = 'qr';
       caixaDoQr.append(
         titulo,
-        el('p', 'fin-caixa-texto', `Aponte a câmera do celular e cadastre a passkey pelo 1Password de lá. O link vale até ${horaDe(qr.em + qr.restaMs)}, uma vez só.`),
+        el('p', 'fin-caixa-texto', `Aponte a câmera do celular e cadastre a chave pelo 1Password de lá. O link vale até ${horaDe(qr.em + qr.restaMs)}, uma vez só.`),
         qrSvg(qr.url, TEXTOS_DA_CHAVE.qr),
       );
       partes.push(caixaDoQr);

@@ -645,6 +645,9 @@ export const TEXTOS_DA_CHAVE = Object.freeze({
   qr: 'QR code para cadastrar a chave de Finanças no celular',
 });
 
+/** O aviso de 1 minuto antes da trava, na faixa e na janela dos Gastos. */
+export const avisoDaTrava = (fimEm) => `Finanças trava às ${horaDe(fimEm)}. Se estiver corrigindo uma Transação, salve antes disso.`;
+
 /** "aberta até 14:32": a sessão de 15 minutos, contada no relógio do aparelho (o do Mac pode estar diferente). */
 export const abertaAte = (restaMs, agora) => `aberta até ${horaDe(agora + restaMs)}`;
 
