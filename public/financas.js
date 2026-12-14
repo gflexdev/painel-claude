@@ -585,7 +585,7 @@ export function leituraDoLado(antes, mes, { relatorio = null, erro = null, agora
 }
 
 /** Uma lista de Transações que não veio: o motivo e o que o painel faz. */
-export const erroDaLista = (erro) => `Não consegui ler as Transações (${semPonto(erro)}). O painel tenta de novo a cada minuto.`;
+export const erroDaLista = (erro) => `Não consegui ler as Transações (${semPonto(erro) || 'o pedido falhou'}). O painel tenta de novo a cada minuto.`;
 
 /** Os textos fixos dos Gastos do mês (quadros Web-Financas-Gastos e Financas-Gastos-Estados). */
 export const TEXTOS_DOS_GASTOS = Object.freeze({
