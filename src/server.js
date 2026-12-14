@@ -52,6 +52,7 @@ import { createConferencia } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
 import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
 import { createAvisosDeFinancas, createFinancas, createFinancasRoutes, TIQUE_DE_FINANCAS_MS } from './financas.js';
+import { chaveDeFinancasLigada, cookieDe, createChaveDeFinancas, createChaveRoutes } from './financas-chave.js';
 import { createCheckup } from './checkup.js';
 import { createAuditoriaAgente } from './auditoria-agente.js';
 import { createComandos } from './comandos.js';
@@ -635,7 +636,22 @@ if (banco) {
 const alarmesRoutes = createAlarmesRoutes({ alarmes, hasToken });
 // Finanças: só o token das Telas (o do display da bancada e o do relógio não chegam aqui: não estão na lista do display).
 const financas = createFinancas({ config: () => config.financas });
-const financasRoutes = createFinancasRoutes({ financas, hasToken });
+// E a Chave de Finanças (ADR 0009): a passkey do 1Password destrava por 15 minutos; sem ela, as rotas respondem 403.
+// Só no painel de verdade (a pasta padrão, ou com o túnel no ar): o painel de teste (PAINEL_DIR próprio) não pede.
+const chaveLigada = chaveDeFinancasLigada({ painelDir: process.env.PAINEL_DIR, tunel: Boolean(tunnel) });
+if (!chaveLigada) log('Chave de Finanças desligada: painel de teste (PAINEL_DIR próprio e sem túnel)');
+const chaveDeFinancas = createChaveDeFinancas({ file: join(DATA_DIR, 'financas-chaves.json') });
+const chaveRoutes = createChaveRoutes({
+  ligada: chaveLigada,
+  chave: chaveDeFinancas,
+  hasToken,
+  isLoopback,
+  pelaPorta: (req) => Boolean(tunnel?.entry.isTunnel(req)),
+  hostDoTunel: () => config.tunnel?.host ?? '',
+  porta: config.port,
+  log,
+});
+const financasRoutes = createFinancasRoutes({ financas, hasToken, destravada: (req) => !chaveLigada || chaveDeFinancas.sessao(cookieDe(req)) !== null });
 const avisosDeFinancas = createAvisosDeFinancas({ financas, push, file: join(DATA_DIR, 'financas-avisos.json'), onError: logError });
 const auditoriaRoutes = createAuditoriaRoutes({
   alarmes, issues: createIssuesDaAuditoria(), checkup: () => checkup?.ultimo() ?? null, diagnosticos: () => checkup?.diagnosticos() ?? [],
@@ -845,6 +861,7 @@ async function route(req, res) {
   if (await mesaRoutes.handle(req, res, url)) return undefined;
   if (alarmesRoutes.handle(req, res, url)) return undefined;
   if (await auditoriaRoutes.handle(req, res, url)) return undefined;
+  if (await chaveRoutes.handle(req, res, url)) return undefined;
   if (await financasRoutes.handle(req, res, url)) return undefined;
   if (await comandosRoutes.handle(req, res, url)) return undefined;
   if (await cargaRoutes.handle(req, res, url)) return undefined;

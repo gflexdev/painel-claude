@@ -104,6 +104,8 @@
 .fin-giro { animation: fin-giro 0.9s linear infinite; }
 @keyframes fin-giro { to { rotate: 360deg; } }
 .fin-dica { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); overflow-wrap: anywhere; }
+/* A Chave de Finanças (ADR 0009): o "aberta até" da faixa, com a letra da dica (e que o celular não esconde). */
+.fin-aberta { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
 /* O role="status" vazio fica no leitor de tela, mas fora do fluxo: não abre o vão do cartão. */
 .fin-envio-status:empty { position: absolute; }
 .fin-resultado {
