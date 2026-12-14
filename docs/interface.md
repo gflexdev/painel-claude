@@ -63,6 +63,11 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   final no selo (validada no parada, cancelada e resolvida neutras). Sem nada em curso, o Andamento fica só com o topo
   ("nada em curso") para o link não sumir. Na página do Projeto, o bloco "Ações da Mesa" usa os mesmos chips: a
   Divergência no erro, executando no rodando, confirmando no terminou e a validada com a borda do parada.
+- **A Divergência orienta a saída** (Web-Mesa-Acao, sem quadro para isto): abaixo de "Esperado" e "O Dev-flow
+  mostra", o bloco "O painel já vê" diz o Efeito que a Mesa já enxerga (o rascunho do review pronto, as Changes da
+  Train que subiram) e "O que fazer" recomenda a saída pelo motivo (`saidaRecomendada` em `mesa.js`). O botão cheio é
+  o recomendado: com o Efeito à vista, nunca "Tentar de novo"; perdido o contato ou vencido o prazo, nenhum dos dois é
+  cheio, porque o dono confere antes. No review, o texto avisa que a linha volta a mostrar ▶ Publicar review.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.

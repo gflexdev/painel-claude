@@ -1327,7 +1327,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     fechar.setAttribute('aria-label', 'Fechar');
     fechar.dataset.foco = 'fechar';
     fechar.append(icone(FECHAR, 16));
-    const v = acao?.dados ? acaoAberta(acao.dados, maquinas(), agora()) : null;
+    const v = acao?.dados ? acaoAberta(acao.dados, maquinas(), agora(), raias().find((r) => r.id === alvo.raia)) : null;
     gavetaNo.setAttribute('aria-label', v ? `Ação ${v.titulo}` : 'Ação');
     if (v && acao.estadoDito !== acao.dados.estado) {
       if (acao.estadoDito) anuncio.textContent = `${v.titulo}: ${v.selo.rotulo ?? v.selo.t}`;
@@ -1357,6 +1357,9 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (v.lido && !celular.matches) mostra.append(el('span', 'mesa-acao-lido', v.lido));
       lado.append(blocoNo('Esperado', el('span', 'mesa-acao-valor', v.esperado ?? '—')), mostra);
       lista.append(lado);
+      // A Divergência orienta a saída: o Efeito que o painel já vê e o que fazer.
+      if (v.guia?.efeito) lista.append(blocoNo('O painel já vê', el('span', 'mesa-acao-valor', v.guia.efeito)));
+      if (v.guia) lista.append(blocoNo('O que fazer', el('span', 'mesa-acao-valor', v.guia.texto)));
       // O Pipeline do Woodpecker: com token, os passos, o log e o Reexecutar; sem token, o status e o link.
       const raiaDaAcao = raias().find((r) => r.id === alvo.raia);
       const reexecutar = podeAgir() && raiaDaAcao ? (b) => botaoDaMesa(raiaDaAcao, b) : null;
@@ -1382,10 +1385,11 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         const rotulo = el('label', '', 'O que aconteceu? ');
         rotulo.htmlFor = notaNo.id;
         rotulo.append(el('span', '', celular.matches ? 'Para dar por resolvida.' : 'Obrigatório para dar por resolvida.'));
-        resolverBt = botao('Dar por resolvida', 'mesa-acao-bt', () => sair('resolver'));
+        const classe = (saida) => (v.guia.saida === saida ? 'cheio mesa-acao-bt' : 'mesa-acao-bt');
+        resolverBt = botao('Dar por resolvida', classe('resolver'), () => sair('resolver'));
         resolverBt.dataset.foco = 'resolver';
         resolverBt.disabled = !notaNo.value.trim() || Boolean(acao.enviando);
-        const refazerBt = botao('Tentar de novo', 'cheio mesa-acao-bt', () => sair('refazer'));
+        const refazerBt = botao('Tentar de novo', classe('refazer'), () => sair('refazer'));
         refazerBt.dataset.foco = 'refazer';
         refazerBt.disabled = Boolean(acao.enviando);
         const botoes = el('div', 'mesa-acao-botoes');

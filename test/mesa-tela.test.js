@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, acaoAberta, andamento, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
+  CAIXAS, acaoAberta, andamento, efeitoVisto, saidaRecomendada, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -717,6 +717,45 @@ test('a Ação aberta: esperado × o que o Dev-flow mostra, quem, quando, como, 
   const resolvida = acaoAberta({ ...a, estado: 'resolvida', nota: 'subi à mão', refeitaPor: 'n9', lidaEm: null }, MAQUINAS, AGORA);
   assert.deepEqual([resolvida.saidas, resolvida.nota, resolvida.refeitaPor, resolvida.lido], [false, 'subi à mão', rotaDaAcao('BETA', 'n9'), null]);
   assert.equal(resolvida.selo.t, 'Resolvida');
+});
+
+test('a Divergência recomenda a saída pelo motivo: perdeu o contato, recusou, falta confirmar, sem rascunho', () => {
+  const div = (motivo, porQue = motivo) => nova({ estado: 'divergencia', motivo, historico: [{ em: AGORA, de: 'executando', para: 'divergencia', porQue }] });
+  const saida = (a) => saidaRecomendada(a).saida;
+  assert.equal(saida(div('parou de dar sinal há 20 min: sessão parada')), null, 'perdeu o contato: conferir antes de escolher');
+  assert.equal(saida(div('a máquina da Ação sumiu')), null);
+  assert.equal(saida(div('a sessão foi encerrada enquanto a máquina não respondia')), null);
+  assert.match(saidaRecomendada(div('a máquina da Ação sumiu')).texto, /Confira na conversa ou no Dev-flow: se terminou, dê por resolvida/);
+  assert.equal(saida(div('o Dev-flow recusou: a Change não está aprovada')), 'refazer');
+  assert.match(saidaRecomendada(div('o Dev-flow recusou: x')).texto, /Corrija a causa acima e tente de novo/);
+  assert.equal(saida(div('30 min sem o Dev-flow confirmar: #1185 sem confirmação')), null, 'o prazo venceu: ver o que falta');
+  assert.equal(saida(div('a execução #12 do Pipeline falhou: build', 'a leitura contradiz: a execução #12 do Pipeline falhou: build')), null, 'a leitura contradiz, pelo histórico');
+  assert.match(saidaRecomendada(div('30 min sem o Dev-flow confirmar')).texto, /Veja no Dev-flow o que falta/);
+  assert.equal(saida(div('a sessão acabou sem rascunho do review')), 'refazer');
+  assert.equal(saida(div('não abriu: sem máquina')), 'refazer', 'nada indica trabalho feito');
+});
+
+test('a Divergência com o Efeito já visto: o rascunho do review pronto e a Train que subiu tiram o "Tentar de novo" do principal', () => {
+  // O Review #1277 de 14/12: o rascunho ficou pronto, a conexão caiu e o Mac dormiu.
+  const review = nova({ estado: 'divergencia', changes: [{ change: 1164, pr: 1163 }], motivo: 'a máquina da Ação sumiu' });
+  const r = raia();
+  assert.deepEqual(efeitoVisto(review, r), { texto: 'o rascunho do review do #1164 está pronto: aprovado, 1 achado', review: 1164 });
+  const g = acaoAberta(review, MAQUINAS, AGORA, r).guia;
+  assert.equal(g.saida, 'resolver');
+  assert.equal(g.efeito, 'o rascunho do review do #1164 está pronto: aprovado, 1 achado');
+  assert.match(g.texto, /a linha do #1164 em Revisar volta a mostrar o rascunho pronto, com ▶ Publicar review/);
+  assert.equal(acaoAberta(review, MAQUINAS, AGORA, raia({ rascunhos: [] })).guia.saida, null, 'sem rascunho, o contato perdido pede conferir');
+  assert.equal(acaoAberta(review, MAQUINAS, AGORA).guia.efeito, undefined, 'sem a raia, nada visto');
+  assert.equal(acaoAberta({ ...review, estado: 'resolvida' }, MAQUINAS, AGORA, r).guia, null);
+
+  // A Train de Staging: #1172 saiu da caixa numa leitura depois do pedido; #1185 segue lá.
+  const train = (changes, motivo = 'o Dev-flow recusou: merge travado') => nova({ tipo: 'train', caixa: 'staging', estado: 'divergencia', changes, motivo, pedidaEm: AGORA - 12 * MIN });
+  const parte = saidaRecomendada(train([{ change: 1172, pr: 1171 }, { change: 1185, pr: 1184 }]), efeitoVisto(train([{ change: 1172, pr: 1171 }, { change: 1185, pr: 1184 }]), r));
+  assert.deepEqual([parte.efeito, parte.saida], ['#1172 já subiu para Staging; #1185 ainda não', null], 'parte subiu: tentar de novo deixa de ser o principal');
+  const toda = train([{ change: 1172, pr: 1171 }, { change: 1173, pr: 1172 }], 'parou de dar sinal há 20 min');
+  assert.deepEqual(efeitoVisto(toda, r), { texto: '#1172 e #1173 já subiram para Staging', completo: true });
+  assert.equal(saidaRecomendada(toda, efeitoVisto(toda, r)).saida, 'resolver');
+  assert.equal(efeitoVisto({ ...toda, pedidaEm: AGORA }, r), null, 'a leitura de antes do pedido não conta');
 });
 
 test('Validação (#124, Web-Mesa-Acao-Estados): Reprovar e Validar na linha; Reprovar pede o motivo; a coluna diz "validar ou reprovar"', () => {
