@@ -697,6 +697,8 @@ export function createMesaAcoes(deps) {
       return vista(banco.lerAcao(id));
     },
     /** As sessões de Ação paradas esperando você (o selo do menu). */
+    /** A Train da Mesa com o `run` vivo na máquina: a conferência conta como sinal de vida (o script não dá heartbeat). */
+    emFundo: (id) => emFundo.has(id),
     paradas() {
       const parada = (id) => {
         const status = situacaoDe(id);

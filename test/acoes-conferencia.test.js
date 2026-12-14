@@ -66,7 +66,7 @@ test('fatoDaLeitura dos descartes: o rascunho fora da lista da máquina; o passo
   assert.equal(fatoDaLeitura(review('executando', { tipo: 'descartar_rascunho' }), { passos: [], rascunhos: [] }), null, 'o script ainda roda');
 });
 
-function montar(acoes, { sessoes = [], situacao = () => null, tiqueMs = Infinity } = {}) {
+function montar(acoes, { sessoes = [], situacao = () => null, tiqueMs = Infinity, emFundo = () => false } = {}) {
   const relogio = { agora: 100_000 };
   const lidas = { passos: 0, rascunhos: [], eventos: [], pedidas: [] };
   const estado = { passos: [passo], rascunhos: [], eventos: [] };
@@ -105,7 +105,7 @@ function montar(acoes, { sessoes = [], situacao = () => null, tiqueMs = Infinity
   };
   const woodpecker = { pipeline: async () => null };
   const conferencia = createConferencia({
-    banco, medicao, woodpecker, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, situacao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`), tiqueMs,
+    banco, medicao, woodpecker, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, situacao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`), tiqueMs, emFundo,
   });
   return { conferencia, relogio, lidas, estado, fatos, medicao, ajustes, woodpecker };
 }
@@ -490,6 +490,27 @@ test('o Mac dormiu 3 h com a Train executando: o prazo não conta o sono e não 
     await app.conferencia.tique();
   }
   assert.deepEqual([app.fatos, acoes[0].estado], [[['t1', 'prazo']], 'divergencia'], 'acordado, os 20 min sem sinal ainda vencem');
+});
+
+test('a Train de 13/12 rodando em segundo plano (sessão ociosa, passo sem heartbeat) não vira Divergência; quando o run acaba, vence 20 min depois', async () => {
+  const acoes = [trainDe7()];
+  let rodando = true;
+  const app = montar(acoes, { sessoes: [{ id: 's1', encerradaEm: null }], situacao: () => 'idle', emFundo: (id) => id === 't1' && rodando });
+  app.estado.passos = [passoDaTrain()];
+  for (let m = 0; m <= 40; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual([app.fatos, acoes[0].estado], [[], 'executando'], '40 min com o run vivo');
+  rodando = false;
+  for (let m = 41; m < 60; m += 1) {
+    app.relogio.agora = 100_000 + m * MIN;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual(app.fatos, [], 'o prazo conta do último sinal (aos 40 min)');
+  app.relogio.agora = 100_000 + 60 * MIN;
+  await app.conferencia.tique();
+  assert.deepEqual([app.fatos, acoes[0].estado], [[['t1', 'prazo']], 'divergencia']);
 });
 
 test('executando com o Dev-flow fora: o relógio do prazo para e o tempo fora não conta', async () => {
