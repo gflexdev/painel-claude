@@ -350,7 +350,7 @@ export function createChaveRoutes({ ligada = true, chave, hasToken, isLoopback, 
         if (sessao) abrir(res, req, sessao, 'Finanças: chave nova cadastrada');
         else {
           log('Finanças: cadastro de chave recusado');
-          sendJson(res, 403, { success: false, error: 'o cadastro não foi aceito. Peça um link novo e tente de novo' });
+          sendJson(res, 403, { success: false, error: 'o cadastro não foi aceito. Tente de novo (no celular, gere um link novo no painel do Mac)' });
         }
       } else if (acao === '/destravar') {
         const sessao = chave.destravar({ ...ctx, credencial: corpo.credencial });

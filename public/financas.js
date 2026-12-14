@@ -671,8 +671,8 @@ export function telaDaTrava(estado, { codigo = '', hostname, porta, token = '' }
     return {
       titulo: 'Cadastre a chave de Finanças',
       texto: estado.primeira
-        ? 'Finanças vai abrir só com uma passkey guardada no seu 1Password. Cadastre a deste endereço: o 1Password pede para salvá-la.'
-        : 'Cadastre a passkey deste endereço: o 1Password pede para salvá-la. Depois, Finanças abre com ela aqui.',
+        ? 'Finanças vai abrir só com uma chave guardada no seu 1Password. Cadastre a chave deste endereço: é uma passkey, e o 1Password pede para salvá-la.'
+        : 'Cadastre a chave deste endereço: é uma passkey, e o 1Password pede para salvá-la. Depois, Finanças abre com ela aqui.',
       botao: 'cadastrar',
     };
   }

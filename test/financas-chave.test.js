@@ -273,3 +273,15 @@ test('a tela: o link de cadastro, o que a trava mostra e a passkey em base64url 
   assert.deepEqual(credencialDaPasskey(cred), criada);
   assert.ok(chave.cadastrar({ origem: MAC, doMac: true, cookie: '', credencial: credencialDaPasskey(cred) }));
 });
+
+test('a visão: o snapshot do app não repinta Finanças, e a falha da leitura da Chave aparece (revisão do #164)', () => {
+  const visao = readFileSync(new URL('../public/financas-view.js', import.meta.url), 'utf8');
+  // desenhar() roda a cada snapshot: aberta, só o link de cadastro repinta (#149).
+  assert.doesNotMatch(visao, /if \(aberta\) return mostrar\(true\)/);
+  assert.match(visao, /if \(aberta\) \{\s*\/\/[^\n]*\n\s*if \(doLink\) mostrar\(true\);\s*return;/);
+  // Sem estado da Chave e com falha: a caixa de erro, não o "Lendo" para sempre.
+  assert.match(visao, /if \(!chave && falha\) \{\s*return raiz\.replaceChildren\(caixa\('Não consegui ler Finanças'/);
+  // O erro da Chave entra no role="status" depois de ele existir.
+  assert.match(visao, /preencher\(status, \[r\], erroChave\)/);
+  assert.match(visao, /await carregar\(\);\s*\/\/[^\n]*\n\s*mostrar\(\);/, 'depois do carregar, sem pintura forçada');
+});

@@ -225,7 +225,8 @@ export function createFinancasView({ raiz, api, agora }) {
   /** O código do link de cadastro (#/financas/chave/<código>), guardado ao abrir e tirado do endereço. */
   let codigo = '';
   let usandoChave = false;
-  let erroChave = '';
+  /** O erro da Chave: { texto, anunciar } até a próxima tentativa (anunciado uma vez, como o resultado do extrato). */
+  let erroChave = null;
   /** O QR do Cadastrar no celular: { url, restaMs, em }. */
   let qr = null;
   let fim = null;
@@ -235,6 +236,8 @@ export function createFinancasView({ raiz, api, agora }) {
 
   /** Trava na tela: some com os valores e fecha a janela dos Gastos, se estiver aberta. */
   function travarNaTela() {
+    // Estava aberta e o foco estava nela (ou na janela dos Gastos): ele vai ao Destravar, não ao body.
+    if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open)) focarDepois = 'chave';
     clearTimeout(fim);
     chave = chave ? { ...chave, destravada: false, restaMs: 0 } : chave;
     dados = null;
@@ -283,7 +286,7 @@ export function createFinancasView({ raiz, api, agora }) {
   async function usarChave(para) {
     if (usandoChave) return;
     usandoChave = true;
-    erroChave = '';
+    erroChave = null;
     mostrar(true);
     try {
       const opcoes = await api.post('/api/financas/chave/desafio', { para, codigo });
@@ -293,12 +296,13 @@ export function createFinancasView({ raiz, api, agora }) {
       codigo = '';
       focarDepois = 'travar';
     } catch (error) {
-      erroChave = erroDaChave(error);
+      erroChave = { texto: erroDaChave(error), anunciar: true };
       focarDepois = 'chave';
     }
     usandoChave = false;
     await carregar();
-    mostrar(true);
+    // Sem forçar: se o carregar já pintou, outra pintura trocaria o role="status" antes de o erro entrar nele.
+    mostrar();
   }
 
   async function travar() {
@@ -311,21 +315,21 @@ export function createFinancasView({ raiz, api, agora }) {
   }
 
   async function mostrarQr() {
-    erroChave = '';
+    erroChave = null;
     try {
       const r = await api.post('/api/financas/chave/codigo');
       qr = { ...r, em: agora() };
       focarDepois = 'qr';
     } catch (error) {
       qr = null;
-      erroChave = erroDaChave(error);
+      erroChave = { texto: erroDaChave(error), anunciar: true };
     }
     mostrar(true);
   }
 
   function mostrar(forcar = false) {
     const agoraMostra = JSON.stringify([
-      chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave, qr?.url,
+      chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, celular.matches || !destravada() ? null : gastos.retrato(),
     ]);
     if (agoraMostra === pintado && !forcar) {
@@ -501,14 +505,17 @@ export function createFinancasView({ raiz, api, agora }) {
       marca.setAttribute('role', 'img');
       marca.setAttribute('aria-label', 'Erro');
       marca.append(icone(ICONES.falta_de_saldo, 20));
-      r.append(marca, el('p', '', erroChave));
-      status.append(r);
+      r.append(marca, el('p', '', erroChave.texto));
+      preencher(status, [r], erroChave);
     }
     return status;
   }
 
   /** Finanças travada: o porquê e o Destravar (ou o Cadastrar, ou o link para o localhost). */
   function pintarTrava() {
+    if (!chave && falha) {
+      return raiz.replaceChildren(caixa('Não consegui ler Finanças', `${falha.message}. O painel tenta de novo a cada minuto.`, { erro: true, status: true }));
+    }
     if (!chave) {
       const lendoNo = el('div', 'fin-caixa');
       lendoNo.setAttribute('aria-busy', 'true');
@@ -540,13 +547,13 @@ export function createFinancasView({ raiz, api, agora }) {
     const partes = [faixa];
     if (qr) {
       const caixaDoQr = el('div', 'fin-caixa fin-qr');
-      const figura = qrSvg(qr.url, TEXTOS_DA_CHAVE.qr);
-      figura.setAttribute('tabindex', '-1');
-      figura.dataset.foco = 'qr';
+      const titulo = el('p', 'fin-caixa-titulo', 'Cadastrar a chave no celular');
+      titulo.tabIndex = -1;
+      titulo.dataset.foco = 'qr';
       caixaDoQr.append(
-        el('p', 'fin-caixa-titulo', 'Cadastrar a chave no celular'),
+        titulo,
         el('p', 'fin-caixa-texto', `Aponte a câmera do celular e cadastre a passkey pelo 1Password de lá. O link vale até ${horaDe(qr.em + qr.restaMs)}, uma vez só.`),
-        figura,
+        qrSvg(qr.url, TEXTOS_DA_CHAVE.qr),
       );
       partes.push(caixaDoQr);
     }
@@ -597,7 +604,11 @@ export function createFinancasView({ raiz, api, agora }) {
         codigo = doLink;
         history.replaceState(null, '', location.pathname + location.search + ENDERECO_DE_FINANCAS);
       }
-      if (aberta) return mostrar(true);
+      if (aberta) {
+        // O render do app chama a cada snapshot: só o link novo repinta (a visão só redesenha quando muda, #149).
+        if (doLink) mostrar(true);
+        return;
+      }
       aberta = true;
       pintado = null;
       repintar();
