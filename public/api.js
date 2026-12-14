@@ -91,6 +91,8 @@ export function createApi(getToken) {
   return {
     get: (path) => request(path),
     post: (path, payload) => request(path, { method: 'POST', body: JSON.stringify(payload ?? {}) }),
+    /** Um arquivo (File) como veio, no corpo: o extrato OFX de Finanças. */
+    postArquivo: (path, arquivo) => request(path, { method: 'POST', body: arquivo, headers: { 'Content-Type': 'application/octet-stream' } }),
     /**
      * SSE de /api/stream por fetch, com o token no cabeçalho (o EventSource só o levaria na URL, e a URL passa pela
      * Cloudflare). Não reconecta sozinho: onError recebe o erro (com `status` se veio resposta) e quem chama decide.

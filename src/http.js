@@ -10,8 +10,8 @@ export function sendJson(res, status, body) {
 
 const tooLarge = () => Object.assign(new Error('corpo grande demais'), { status: 413 });
 
-/** Lê o corpo até `limit` bytes; passou disso, para de ler e falha com status 413. */
-export function readBody(req, limit) {
+/** Lê o corpo até `limit` bytes; passou disso, para de ler e falha com status 413. Com `encoding` null, devolve os bytes. */
+export function readBody(req, limit, encoding = 'utf8') {
   return new Promise((resolve, reject) => {
     if (Number(req.headers['content-length']) > limit) {
       req.resume();
@@ -29,7 +29,10 @@ export function readBody(req, limit) {
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => {
+      const bytes = Buffer.concat(chunks);
+      resolve(encoding ? bytes.toString(encoding) : bytes);
+    });
     req.on('error', reject);
   });
 }

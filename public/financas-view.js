@@ -1,15 +1,18 @@
 // A visão Finanças (#/financas, quadros Web-Financas, Cel-Financas e Financas-Estados): os Avisos, as contas da Casa e da
-// GFLEX nos próximos 30 dias e os Compromissos. Camada de DOM sobre financas.js. Só mostra: nada aqui muda dado.
+// GFLEX nos próximos 30 dias e os Compromissos. Camada de DOM sobre financas.js. A única ação é o Enviar extrato de cada
+// Conta manual (Financas-Extrato, Cel-Financas-Extrato), que manda o OFX ao painel e relê; o resto só mostra.
 // Lê GET /api/financas ao abrir e a cada minuto com a tela aberta. No celular as contas viram linhas compactas que abrem.
 import { el } from './format.js';
-import { icone, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
+import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import {
-  LADO_VAZIO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, linhaDoAviso, linhaDoCompromisso, lidoQuando, periodo, semAviso,
-  semConta, tituloDosAvisos,
+  LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
+  periodo, resultadoDoEnvio, rotuloDoEnvio, semAviso, semConta, tituloDosAvisos,
 } from './financas.js';
 
 const RELER_MS = 60_000;
+/** O leitor de tela só anuncia o que muda num role="status" que já existe: o texto novo entra um instante depois dele. */
+const ESPERA_DO_ANUNCIO_MS = 150;
 const NOME_DO_AVISO = Object.freeze({ falta_de_saldo: 'Falta de saldo', parcela: 'Parcela de Compromisso', transferencia: 'Transferência' });
 
 let contagem = 0;
@@ -88,26 +91,28 @@ function cabecaDaConta(conta, tag) {
   return cabeca;
 }
 
-/** Tela larga: o cartão da conta, com a tabela de movimentos. */
-function cartaoDaConta(conta) {
+/** Tela larga: o cartão da conta, com a tabela de movimentos e, na Conta manual, o envio do extrato. */
+function cartaoDaConta(conta, envio) {
   const no = el('article', `fin-conta${conta.falta ? ' falta' : ''}`);
   no.append(cabecaDaConta(conta, 'h3'));
   if (conta.linhas.length) no.append(tabelaDaConta(conta));
   if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
+  if (conta.extrato) no.append(...envio(conta));
   return no;
 }
 
-/** Celular: a linha compacta (nome, saldo e uma frase) que abre os movimentos. */
-function linhaDaConta(conta, abertas) {
+/** Celular: a linha compacta (nome, saldo e uma frase) que abre os movimentos e, na Conta manual, o envio do extrato. */
+function linhaDaConta(conta, abertas, envio) {
   const no = el('details', `fin-conta-linha${conta.falta ? ' falta' : ''}`);
   no.dataset.ref = conta.ref;
   no.open = abertas.has(conta.ref);
   no.addEventListener('toggle', () => (no.open ? abertas.add(conta.ref) : abertas.delete(conta.ref)));
   const resumo = el('summary', 'fin-linha-resumo');
+  resumo.dataset.foco = `resumo:${conta.ref}`;
   const nome = el('strong', 'fin-conta-nome', conta.nome);
   const sub = el('span', `fin-linha-sub${conta.falta ? ' falta' : ''}`, conta.resumoCelular);
   resumo.append(nome, saldoGrande(conta));
-  if (conta.linhas.length || conta.aviso) {
+  if (conta.linhas.length || conta.aviso || conta.extrato) {
     const seta = el('span', 'fin-linha-seta', '›');
     seta.setAttribute('aria-hidden', 'true');
     resumo.append(seta);
@@ -116,6 +121,7 @@ function linhaDaConta(conta, abertas) {
   no.append(resumo);
   if (conta.linhas.length) no.append(tabelaDaConta(conta));
   if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
+  if (conta.extrato) no.append(...envio(conta));
   return no;
 }
 
@@ -185,29 +191,134 @@ export function createFinancasView({ raiz, api, agora }) {
   let timer = null;
   /** O que a última pintura mostrou: igual, a releitura só troca o "lido há" (o foco e o leitor de tela ficam onde estão). */
   let pintado = null;
+  /** O envio do extrato por conta (ref): { arquivo } enquanto envia, { resultado } até o próximo envio; `anunciar` se é novo. */
+  const envios = new Map();
+  /** Os role="status" que a pintura criou vazios, com o que entra neles depois (o anúncio). */
+  let anuncios = [];
+  /** O seletor de arquivo, fora da raiz (a pintura troca a raiz inteira) e um só para todas as contas. */
+  const seletor = el('input');
+  seletor.type = 'file';
+  seletor.accept = '.ofx';
+  seletor.hidden = true;
+  let pedindo = null;
+  seletor.addEventListener('change', () => {
+    const arquivo = seletor.files?.[0];
+    seletor.value = '';
+    if (arquivo && pedindo) enviar(pedindo, arquivo);
+  });
+  raiz.after(seletor);
 
-  async function carregar() {
-    if (lendo) return;
-    lendo = true;
+  async function ler() {
     try {
       dados = await api.get('/api/financas');
       falha = null;
     } catch (error) {
       falha = error;
     }
+  }
+
+  async function carregar() {
+    if (lendo) return;
+    lendo = true;
+    await ler();
     lendo = false;
-    if (!aberta) return;
+    if (aberta) mostrar();
+  }
+
+  function mostrar(forcar = false) {
     const agoraMostra = JSON.stringify([dados?.configurado, dados?.projecao, dados?.erro, falha?.message]);
-    if (agoraMostra === pintado) {
+    if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
-      if (lido) lido.textContent = lidoQuando(dados.lidoEm, agora());
+      if (lido && dados) lido.textContent = lidoQuando(dados.lidoEm, agora());
       return;
     }
     pintado = agoraMostra;
-    // Mudou: pinta de novo e devolve o foco à linha da conta onde ele estava (no celular, o <summary>).
-    const foco = raiz.contains(document.activeElement) ? document.activeElement.closest('[data-ref]')?.dataset.ref : null;
+    repintar();
+  }
+
+  /** Pinta de novo e devolve o foco ao mesmo controle (o <summary> da conta, o Enviar extrato), pelo data-foco. */
+  function repintar() {
+    const foco = raiz.contains(document.activeElement) ? document.activeElement.closest('[data-foco]')?.dataset.foco : null;
     pintar();
-    if (foco) raiz.querySelector(`[data-ref="${CSS.escape(foco)}"] > summary`)?.focus({ preventScroll: true });
+    if (foco) raiz.querySelector(`[data-foco="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+    const prontos = anuncios;
+    anuncios = [];
+    if (prontos.length) setTimeout(() => prontos.forEach(([no, filhos]) => no.append(...filhos)), ESPERA_DO_ANUNCIO_MS);
+  }
+
+  /** Põe `filhos` num role="status": já dentro, ou (estado novo) um instante depois, para o leitor de tela anunciar. */
+  function preencher(no, filhos, estado) {
+    if (estado?.anunciar) {
+      estado.anunciar = false;
+      anuncios.push([no, filhos]);
+    } else no.append(...filhos);
+  }
+
+  /** O envio do extrato de uma Conta manual: o botão (e a dica ou o "Importando"), e o resultado até o próximo envio. */
+  function envioDaConta(conta) {
+    const estado = envios.get(conta.ref);
+    const tamanho = celular.matches ? 18 : 16;
+    const linha = el('div', 'fin-envio');
+    const botao = el('button', 'fin-botao');
+    botao.type = 'button';
+    botao.dataset.foco = `envio:${conta.ref}`;
+    if (estado?.arquivo) {
+      // aria-disabled, não disabled: o foco fica no botão enquanto envia.
+      botao.setAttribute('aria-disabled', 'true');
+      const giro = icone(ICONES_DO_EXTRATO.giro, tamanho);
+      giro.classList.add('fin-giro');
+      botao.append(giro, TEXTOS.enviando);
+      const dica = el('span', 'fin-dica');
+      dica.setAttribute('role', 'status');
+      preencher(dica, [importando(estado.arquivo)], estado);
+      linha.append(botao, dica);
+    } else {
+      botao.setAttribute('aria-label', rotuloDoEnvio(conta.nome));
+      botao.append(icone(ICONES_DO_EXTRATO.enviar, tamanho), TEXTOS.enviarExtrato);
+      linha.append(botao);
+      if (!estado?.resultado) linha.append(el('span', 'fin-dica', TEXTOS.dicaDoExtrato));
+    }
+    botao.addEventListener('click', () => {
+      if (envios.get(conta.ref)?.arquivo) return;
+      pedindo = conta;
+      seletor.click();
+    });
+    const status = el('div', 'fin-envio-status');
+    status.setAttribute('role', 'status');
+    if (estado?.resultado) {
+      const r = resultadoDoEnvio(estado.resultado, conta);
+      const caixaDoResultado = el('div', `fin-resultado${r.erro ? ' erro' : ''}`);
+      const marca = el('span', 'fin-resultado-icone');
+      if (r.erro) {
+        marca.setAttribute('role', 'img');
+        marca.setAttribute('aria-label', 'Recusado');
+        marca.append(icone(ICONES.falta_de_saldo, 20));
+      } else marca.append(icone(ICONES_DO_EXTRATO.visto, 20));
+      const texto = el('p');
+      texto.append(el('strong', '', r.titulo));
+      if (r.texto) texto.append(' ', r.texto);
+      caixaDoResultado.append(marca, texto);
+      preencher(status, [caixaDoResultado], estado);
+    }
+    return [linha, status];
+  }
+
+  async function enviar(conta, arquivo) {
+    envios.set(conta.ref, { arquivo: arquivo.name, anunciar: true });
+    if (aberta) repintar();
+    let resultado;
+    if (arquivo.size > LIMITE_DO_EXTRATO) resultado = { tipo: 'grande' };
+    else {
+      try {
+        resultado = { contagens: await api.postArquivo(`/api/financas/contas-manuais/${encodeURIComponent(conta.extrato)}/extrato`, arquivo) };
+      } catch (error) {
+        resultado = { tipo: error.tipo, mensagem: error.message };
+      }
+    }
+    // Importado: relê já, para a conta mostrar o saldo e a data novos junto do resultado.
+    if (resultado.contagens) await ler();
+    envios.set(conta.ref, { resultado, anunciar: true });
+    if (aberta) mostrar(true);
   }
 
   function lado(id, titulo, origem, contas) {
@@ -217,7 +328,7 @@ export function createFinancasView({ raiz, api, agora }) {
       no.append(caixa(LADO_VAZIO[id].titulo, LADO_VAZIO[id].texto));
       return no;
     }
-    no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas) : cartaoDaConta(c))));
+    no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas, envioDaConta) : cartaoDaConta(c, envioDaConta))));
     return no;
   }
 
@@ -289,7 +400,7 @@ export function createFinancasView({ raiz, api, agora }) {
     ].filter(Boolean));
   }
 
-  celular.addEventListener('change', () => aberta && dados && pintar());
+  celular.addEventListener('change', () => aberta && dados && repintar());
 
   return {
     /** A cada render: na entrada lê; depois só o relógio de um minuto relê. */
@@ -297,7 +408,7 @@ export function createFinancasView({ raiz, api, agora }) {
       if (aberta) return;
       aberta = true;
       pintado = null;
-      pintar();
+      repintar();
       carregar();
       timer = setInterval(carregar, RELER_MS);
     },

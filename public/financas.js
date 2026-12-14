@@ -1,6 +1,7 @@
 // A visão Finanças (#/financas): o dinheiro da Casa e da GFLEX nos próximos 30 dias, lido do serviço `financas` pelo Mac
 // (src/financas.js). Puro, sem DOM: diz os textos e as contas; o financas-view.js desenha.
-// Valores em reais; a tela só mostra, nada aqui muda dado. Entrada e saída levam só o sinal, sem cor.
+// Valores em reais. A única ação é o Enviar extrato das Contas manuais; o resto só mostra. Entrada e saída levam só o
+// sinal, sem cor.
 import { quandoFoi } from './projetos.js';
 
 export const ENDERECO_DE_FINANCAS = '#/financas';
@@ -179,7 +180,9 @@ export function linhaDaConta(linha, p) {
   let aviso = '';
   if (saldo.semSaldo) aviso = TEXTOS.contaSemSaldo;
   else if (saldo.antigo) aviso = TEXTOS.saldoAntigo;
-  return { ref: conta.ref, nome: conta.name, passagem: conta.passThrough === true, saldo, linhas, resumo, resumoCelular, falta, aviso };
+  // A Conta manual (ref `manual:<id>`) recebe o extrato: `extrato` é o id que vai à rota do envio.
+  const extrato = String(conta.ref).startsWith('manual:') ? String(conta.ref).slice('manual:'.length) : '';
+  return { ref: conta.ref, nome: conta.name, passagem: conta.passThrough === true, saldo, saldoEm: conta.balanceAt ?? null, linhas, resumo, resumoCelular, falta, aviso, extrato };
 }
 
 /** As contas de um lado ('casa' ou 'gflex'), na ordem do serviço. */
@@ -246,10 +249,13 @@ export const TEXTOS = Object.freeze({
   compromissos: 'Compromissos',
   passagem: 'conta de passagem',
   semSaldo: 'saldo não informado',
-  saldoAntigo: `O saldo tem mais de ${DIAS_DE_SALDO_ANTIGO} dias. Importe o extrato ou informe o saldo de hoje ao agente.`,
+  saldoAntigo: `O saldo tem mais de ${DIAS_DE_SALDO_ANTIGO} dias. Envie o extrato ou informe o saldo de hoje ao agente.`,
   contaSemSaldo: 'Sem o saldo, a tela não sabe se falta dinheiro. Informe o saldo ao agente.',
   nadaNosDias: 'nada nos 30 dias',
-  rodape: 'Contas fixas, Compromissos e saldos da GFLEX entram conversando com o agente de Finanças. Esta tela só mostra; nada aqui muda os dados.',
+  rodape: 'Contas fixas, Compromissos e saldos entram conversando com o agente de Finanças. Aqui só entra o extrato das contas da GFLEX, pelo Enviar extrato de cada conta.',
+  enviarExtrato: 'Enviar extrato',
+  enviando: 'Enviando…',
+  dicaDoExtrato: 'o arquivo OFX que o banco exporta',
   lendo: 'Lendo Finanças…',
   todasPagas: 'Todas as parcelas estão pagas.',
   semConta: 'Parcelas sem conta',
@@ -293,3 +299,65 @@ export function foraDoAr(lida) {
 
 /** A contagem do cabeçalho dos Avisos: "Avisos, 4". */
 export const tituloDosAvisos = (n) => (n ? `${TEXTOS.avisos}, ${n}` : TEXTOS.avisos);
+
+// ---------- Envio do extrato (Financas-Extrato, #151) ----------
+
+/** O mesmo limite da rota e do serviço: arquivo maior nem sai do aparelho. */
+export const LIMITE_DO_EXTRATO = 2 * 1024 * 1024;
+
+/** O nome acessível do botão: diz de que conta é o extrato. */
+export const rotuloDoEnvio = (nome) => `Enviar extrato do ${nome}`;
+
+/** Enquanto envia, ao lado do botão: "Importando extrato-dezembro.ofx". */
+export const importando = (arquivo) => `Importando ${arquivo}`;
+
+function contagensDoExtrato({ added, repeated, period }) {
+  const novas = added === 0 ? 'Nenhuma Transação nova' : added === 1 ? `1${NBSP}Transação nova` : `${added}${NBSP}Transações novas`;
+  const repetidas = repeated === 0 ? 'nenhuma repetida' : `${repeated} que já ${repeated === 1 ? 'estava' : 'estavam'} aqui`;
+  const quando = period ? `, de ${dia(period.start)} a ${dia(period.end)}` : '';
+  return `${novas} e ${repetidas}${quando}.`;
+}
+
+/** O saldo depois do envio: o do arquivo, ou o de antes quando ele é mais recente que o arquivo. */
+function saldoDepoisDoExtrato({ balanceUpdated, period }, saldoEm) {
+  if (!saldoEm) return balanceUpdated ? 'O saldo agora é o do arquivo.' : 'O arquivo não trouxe o saldo: informe o de hoje ao agente.';
+  if (balanceUpdated) return `O saldo agora é o de ${dia(saldoEm)}.`;
+  const maisRecente = period && String(period.end).slice(0, 10) < String(saldoEm).slice(0, 10);
+  return `O saldo continua o de ${dia(saldoEm)}${maisRecente ? ', que é mais recente que o arquivo' : ''}.`;
+}
+
+const semPonto = (texto) => String(texto ?? '').trim().replace(/[.\s]+$/, '');
+
+/**
+ * O resultado do envio como a conta o mostra até o próximo envio: importado é neutro (✓); recusa e falha são o erro (⚠)
+ * e começam por "Nada foi importado:". `resultado` é { contagens } (a resposta do serviço) ou { tipo, mensagem }.
+ * `conta` é a da tela depois de reler (o nome e a data do saldo).
+ * @returns {{ erro: boolean, titulo: string, texto: string }}
+ */
+export function resultadoDoEnvio(resultado, conta) {
+  if (resultado.contagens) {
+    return { erro: false, titulo: 'Extrato importado.', texto: `${contagensDoExtrato(resultado.contagens)} ${saldoDepoisDoExtrato(resultado.contagens, conta.saldoEm)}` };
+  }
+  const nada = (motivo, texto = '') => ({ erro: true, titulo: `Nada foi importado: ${motivo}.`, texto });
+  switch (resultado.tipo) {
+    case 'outra-conta':
+      return nada('o arquivo é de outra conta', `O ${conta.nome} só aceita o extrato da conta que entrou na primeira importação. Baixe o OFX do ${conta.nome} e envie de novo.`);
+    case 'invalido':
+      return nada('o arquivo não é um OFX válido', 'Ele pode ser de outro formato (CSV, PDF) ou ter vindo quebrado. Baixe de novo no banco, no formato OFX, e envie.');
+    case 'grande':
+      return nada(`o arquivo passa de 2${NBSP}MB`, 'Baixe no banco um período menor e envie.');
+    case 'fora':
+      return nada('o serviço de Finanças não respondeu', 'O arquivo não chegou. Envie de novo daqui a alguns minutos.');
+    case 'credenciais':
+      return nada('o serviço de Finanças recusou o painel', 'Confira "financas" no config.json do painel, no Mac, e envie de novo.');
+    case 'sem-conta':
+      return nada('o serviço não conhece esta conta', 'Peça ao agente de Finanças para conferir as Contas manuais.');
+    case 'recusado': {
+      // A mensagem do serviço já diz o que fazer; o "nada foi importado" dela sai, porque o título já diz.
+      const texto = semPonto(String(resultado.mensagem ?? '').replace(/[;.]?\s*nada foi importado\.?/gi, '.'));
+      return nada('o serviço recusou o arquivo', texto ? `${texto}.` : '');
+    }
+    default:
+      return nada(semPonto(resultado.mensagem) || 'o envio falhou');
+  }
+}

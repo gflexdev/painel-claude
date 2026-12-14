@@ -88,6 +88,36 @@
 .fin-segmento.paga { background: var(--cb-tinta-suave); }
 .fin-segmento.proxima { background: transparent; box-shadow: inset 0 0 0 1px var(--cb-tinta-suave); }
 
+/* ---------- Envio do extrato (Financas-Extrato, #151): o botão neutro, como os outros de agir ---------- */
+.fin-envio { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2) var(--cb-esp-3); padding-top: var(--cb-esp-1); }
+.fin-botao {
+  display: inline-flex; align-items: center; gap: var(--cb-esp-2); min-height: 40px; padding: 0 var(--cb-esp-3-5);
+  border: 1px solid rgb(var(--cb-vidro-rgb) / .2); border-radius: var(--cb-raio-item); background: rgb(var(--cb-vidro-rgb) / .06);
+  color: var(--cb-tinta-forte); font: 600 var(--cb-letra-m) var(--cb-fonte-texto); cursor: pointer;
+}
+@media (hover: hover) { .fin-botao:not([aria-disabled='true']):hover { background: rgb(var(--cb-vidro-rgb) / .1); } }
+.fin-botao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.fin-botao[aria-disabled='true'] { color: var(--cb-tinta-apagada); cursor: default; }
+.fin-giro { animation: fin-giro 0.9s linear infinite; }
+@keyframes fin-giro { to { rotate: 360deg; } }
+.fin-dica { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); overflow-wrap: anywhere; }
+/* O role="status" vazio fica no leitor de tela, mas fora do fluxo: não abre o vão do cartão. */
+.fin-envio-status:empty { position: absolute; }
+.fin-resultado {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: var(--cb-esp-2-5); padding: var(--cb-esp-3) var(--cb-esp-3-5);
+  border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-m); background: rgb(var(--cb-vidro-rgb) / .04);
+  color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45;
+}
+.fin-resultado p { margin: 0; overflow-wrap: anywhere; }
+.fin-resultado strong { color: var(--cb-tinta-forte); font-weight: 600; }
+.fin-resultado-icone { display: inline-flex; color: var(--cb-tinta-suave); }
+/* Recusa e serviço fora do ar: o erro, como o Aviso de falta, com o ⚠ e o "Nada foi importado:" no texto. */
+.fin-resultado.erro {
+  border-color: color-mix(in srgb, var(--cb-erro) 45%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cb-erro) 13%, transparent), color-mix(in srgb, var(--cb-erro) 3%, transparent));
+}
+.fin-resultado.erro .fin-resultado-icone { color: var(--cb-erro-texto); }
+
 /* ---------- Estados (Financas-Estados) ---------- */
 .fin-caixa {
   display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding: var(--cb-esp-4-5); border: var(--cb-vidro-borda);
@@ -143,6 +173,12 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-conta-linha > .fin-tabela { width: calc(100% - 2 * var(--cb-esp-3-5)); font-size: var(--cb-letra); }
 
   .fin-conta, .fin-sem-conta { padding: var(--cb-esp-3-5); border-radius: var(--cb-raio-m); }
+
+  /* Cel-Financas-Extrato: o botão ocupa a largura da conta aberta, abaixo dos movimentos; a dica sai (o quadro não tem). */
+  .fin-envio { padding-top: 0; }
+  .fin-botao { justify-content: center; width: 100%; min-height: 44px; font-size: var(--cb-letra-nome); }
+  .fin-envio .fin-dica:not([role]) { display: none; }
+  .fin-resultado { padding: var(--cb-esp-3); }
   .fin-conta-nome { font-size: var(--cb-letra-nome); }
   .fin-tabela { font-size: var(--cb-letra); }
   /* Os números cabem em 260 px (320 de tela): letra menor e colunas de valor mais largas que a do nome. */
