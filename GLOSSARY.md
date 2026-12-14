@@ -286,6 +286,11 @@ A visão do painel com o dinheiro do dono (a Casa e a GFLEX), lido do serviço `
 `gflex/financas`, com o glossário próprio). Só no painel web: nunca no display da bancada nem no relógio.
 _Evitar_: banco, carteira
 
+**Chave de Finanças**:
+A passkey guardada no 1Password que destrava **Finanças** por 15 minutos ([ADR 0009](docs/adr/0009-financas-so-com-a-passkey-do-1password.md)).
+Uma por endereço (o localhost do Mac, o **Endereço do painel**). O painel de teste não pede.
+_Evitar_: senha de Finanças, PIN
+
 **Aviso de finanças**:
 O **Aviso** que antecipa um aperto de dinheiro (débito sem saldo, conta fixa, parcela de compromisso). Não leva
 valores no texto, porque aparece na tela bloqueada e no relógio; o valor fica em **Finanças**.

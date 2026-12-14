@@ -426,6 +426,17 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   Projeção já não traz sai da lista, e leitura com erro não mexe nela. Na primeira vez com a config ligada, os Avisos já
   ativos saem de uma vez: de propósito, porque são justamente os apertos que estão valendo. Um redirecionamento do
   Access (service token recusado) aparece como credencial recusada.
+- **Chave de Finanças** (ADR 0009, `src/financas-chave.js`): além do token das Telas, toda rota `/api/financas*` pede o
+  cookie `financas` de uma sessão de 15 min; sem ele, `403 { tipo: 'travada' }`. Rotas (todas com o token):
+  `GET /api/financas/chave` → `{ destravada, restaMs, endereco, chaves, primeira, podeCadastrar, doMac }`;
+  `POST …/desafio { para: 'destravar'|'cadastrar', codigo? }` → as opções do WebAuthn em base64url (desafio de uso
+  único, 2 min); `POST …/cadastrar { credencial, codigo? }` (attestation `none`: a chave vem do `authData`, em CBOR,
+  convertida de COSE para SPKI) e `POST …/destravar { credencial }` → `Set-Cookie` e `{ restaMs }`; `POST …/travar`;
+  `POST …/codigo` (destravada) → `{ url, restaMs }` do link de cadastro no Endereço do painel (10 min, uso único).
+  Endereço do pedido: pelo túnel, `https://<tunnel.host>`; no Mac, só `Host: localhost:<porta>`. Chaves em
+  `financas-chaves.json` (0600); sessões, desafios e o código só na memória (o cookie guardado como sha256). Com
+  `PAINEL_DIR` próprio e sem túnel (painel de teste), a Chave fica desligada: o estado responde `{ destravada: true,
+  semChave: true }` e as rotas de Finanças não pedem o cookie.
 - **Auditoria, o agente** (#140, `src/auditoria-agente.js`): roda como o Checkup (`query` sem sessão, `tools: []`,
   `dontAsk`, sem disco), no tique de 1 min, quando passou o intervalo dos Ajustes desde a anterior (a primeira, desde
   que o painel ligou). Lê pelo MCP `auditoria` o log, os Checkups, os alarmes e o histórico das Ações desde a última

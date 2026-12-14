@@ -4,18 +4,25 @@
 // que manda o OFX ao painel e relê, e o Corrigir e o Classificar dos Gastos; o resto só mostra.
 // Lê GET /api/financas (e os Gastos) ao abrir e a cada minuto com a tela aberta. No celular as contas viram linhas
 // compactas que abrem.
+// Antes de tudo, a Chave de Finanças (ADR 0009): travada, a visão só mostra o Destravar com o 1Password (ou o cadastro
+// da passkey); destravada, a faixa "aberta até" com o Travar agora, e a tela trava sozinha quando os 15 minutos acabam.
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
+import { readToken } from './api.js';
+import { qrSvg } from './pair-settings.js';
 import {
-  LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
+  TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
+  avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
   periodo, resultadoDoEnvio, rotuloDoEnvio, semAviso, semConta, tituloDosAvisos,
 } from './financas.js';
 
 const RELER_MS = 60_000;
 /** O leitor de tela só anuncia o que muda num role="status" que já existe: o texto novo entra um instante depois dele. */
 const ESPERA_DO_ANUNCIO_MS = 150;
+/** O aviso de que Finanças vai travar sai 1 minuto antes (WCAG 2.2.1: dá tempo de salvar a correção). */
+const AVISO_DA_TRAVA_MS = 60_000;
 const NOME_DO_AVISO = Object.freeze({ falta_de_saldo: 'Falta de saldo', parcela: 'Parcela de Compromisso', transferencia: 'Transferência' });
 
 let contagem = 0;
@@ -215,13 +222,88 @@ export function createFinancasView({ raiz, api, agora }) {
   /** Os Gastos só existem no painel largo: no celular nem vão ao serviço. */
   const lerGastos = () => (celular.matches ? Promise.resolve() : gastos.ler());
 
+  /** O estado da Chave (GET /api/financas/chave); null até a primeira leitura. */
+  let chave = null;
+  /** O código do link de cadastro (#/financas/chave/<código>), guardado ao abrir e tirado do endereço. */
+  let codigo = '';
+  let usandoChave = false;
+  /** O erro da Chave: { texto, anunciar } até a próxima tentativa (anunciado uma vez, como o resultado do extrato). */
+  let erroChave = null;
+  /** O QR do Cadastrar no celular: { url, restaMs, em }. */
+  let qr = null;
+  let fim = null;
+  /** O aviso de 1 minuto antes da trava: { texto, anunciar } depois que sai, até a tela travar. */
+  let aviso = null;
+  let fimDoAviso = null;
+  let focarDepois = null;
+
+  const destravada = () => Boolean(chave?.destravada);
+
+  /** Trava na tela: some com os valores e fecha a janela dos Gastos, se estiver aberta. */
+  function travarNaTela() {
+    // Estava aberta e o foco estava nela (ou na janela dos Gastos): ele vai ao Destravar, não ao body.
+    if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open)) focarDepois = 'chave';
+    clearTimeout(fim);
+    clearTimeout(fimDoAviso);
+    aviso = null;
+    chave = chave ? { ...chave, destravada: false, restaMs: 0 } : chave;
+    dados = null;
+    qr = null;
+    gastos.usar(null);
+    if (gastos.janela.open) gastos.janela.close();
+  }
+
+  /** A sessão acaba em `restaMs`: a tela trava na hora, sem esperar a releitura de um minuto. */
+  function vigiarFim(restaMs) {
+    clearTimeout(fim);
+    fim = setTimeout(() => {
+      travarNaTela();
+      if (aberta) mostrar(true);
+    }, restaMs);
+    if (aviso) return;
+    const fimEm = agora() + restaMs;
+    clearTimeout(fimDoAviso);
+    fimDoAviso = setTimeout(() => avisarDaTrava(fimEm), Math.max(0, restaMs - AVISO_DA_TRAVA_MS));
+  }
+
+  /**
+   * 1 minuto antes: o aviso em role="alert" na faixa e, com a janela dos Gastos aberta, também nela (a modal deixa o
+   * resto da tela inerte, e o leitor de tela não anunciaria o da faixa).
+   */
+  function avisarDaTrava(fimEm) {
+    aviso = { texto: avisoDaTrava(fimEm), anunciar: true };
+    if (gastos.janela.open) {
+      const p = avisoNo();
+      const status = gastos.janela.querySelector('.fin-janela-status');
+      if (status) status.before(p);
+      else gastos.janela.append(p);
+      aviso.anunciar = false;
+    }
+    if (aberta) mostrar(true);
+  }
+
+  /** O parágrafo do aviso: em role="alert" só na primeira vez, para a repintura não anunciar de novo. */
+  function avisoNo() {
+    const p = el('p', 'fin-aberta fin-aviso-trava', aviso.texto);
+    if (aviso.anunciar) p.setAttribute('role', 'alert');
+    return p;
+  }
+
   async function ler() {
     try {
+      chave = await api.get('/api/financas/chave');
+      if (!chave.destravada) {
+        travarNaTela();
+        falha = null;
+        return;
+      }
+      if (!chave.semChave) vigiarFim(chave.restaMs);
       dados = await api.get('/api/financas');
       falha = null;
       gastos.usar(dados?.projecao ?? null);
     } catch (error) {
-      falha = error;
+      if (error.tipo === 'travada') travarNaTela();
+      else falha = error;
     }
   }
 
@@ -229,13 +311,61 @@ export function createFinancasView({ raiz, api, agora }) {
     if (lendo) return;
     lendo = true;
     await ler();
-    await lerGastos();
+    if (destravada()) await lerGastos();
     lendo = false;
     if (aberta) mostrar();
   }
 
+  /** Destravar ou cadastrar: o desafio do Mac, a passkey do 1Password e a conferência no Mac. */
+  async function usarChave(para) {
+    if (usandoChave) return;
+    usandoChave = true;
+    erroChave = null;
+    mostrar(true);
+    try {
+      const opcoes = await api.post('/api/financas/chave/desafio', { para, codigo });
+      const publicKey = opcoesDaPasskey(para, opcoes);
+      const cred = para === 'cadastrar' ? await navigator.credentials.create({ publicKey }) : await navigator.credentials.get({ publicKey });
+      await api.post(`/api/financas/chave/${para}`, { codigo, credencial: credencialDaPasskey(cred) });
+      codigo = '';
+      focarDepois = 'travar';
+    } catch (error) {
+      erroChave = { texto: erroDaChave(error), anunciar: true };
+      focarDepois = 'chave';
+    }
+    usandoChave = false;
+    await carregar();
+    // Sem forçar: se o carregar já pintou, outra pintura trocaria o role="status" antes de o erro entrar nele.
+    mostrar();
+  }
+
+  async function travar() {
+    try {
+      await api.post('/api/financas/chave/travar');
+    } catch { /* o cookie vence sozinho; a tela trava de qualquer jeito */ }
+    travarNaTela();
+    focarDepois = 'chave';
+    mostrar(true);
+  }
+
+  async function mostrarQr() {
+    erroChave = null;
+    try {
+      const r = await api.post('/api/financas/chave/codigo');
+      qr = { ...r, em: agora() };
+      focarDepois = 'qr';
+    } catch (error) {
+      qr = null;
+      erroChave = { texto: erroDaChave(error), anunciar: true };
+    }
+    mostrar(true);
+  }
+
   function mostrar(forcar = false) {
-    const agoraMostra = JSON.stringify([dados?.configurado, dados?.projecao, dados?.erro, falha?.message, celular.matches ? null : gastos.retrato()]);
+    const agoraMostra = JSON.stringify([
+      chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
+      dados?.configurado, dados?.projecao, dados?.erro, falha?.message, celular.matches || !destravada() ? null : gastos.retrato(),
+    ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
       if (lido && dados) lido.textContent = lidoQuando(dados.lidoEm, agora());
@@ -249,7 +379,9 @@ export function createFinancasView({ raiz, api, agora }) {
   function repintar() {
     const foco = raiz.contains(document.activeElement) ? document.activeElement.closest('[data-foco]')?.dataset.foco : null;
     pintar();
-    if (foco) raiz.querySelector(`[data-foco="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+    const alvo = focarDepois ?? foco;
+    focarDepois = null;
+    if (alvo) raiz.querySelector(`[data-foco="${CSS.escape(alvo)}"]`)?.focus({ preventScroll: true });
     const prontos = anuncios;
     anuncios = [];
     if (prontos.length) setTimeout(() => prontos.forEach(([no, filhos]) => no.append(...filhos)), ESPERA_DO_ANUNCIO_MS);
@@ -387,7 +519,88 @@ export function createFinancasView({ raiz, api, agora }) {
     return no;
   }
 
+  /** Um botão neutro de agir, com o data-foco que a repintura devolve. */
+  function botao(texto, foco, acao, ocupado = false) {
+    const b = el('button', 'fin-botao', texto);
+    b.type = 'button';
+    b.dataset.foco = foco;
+    if (ocupado) b.setAttribute('aria-disabled', 'true');
+    b.addEventListener('click', () => !ocupado && acao());
+    return b;
+  }
+
+  /** O role="status" do erro da Chave: vazio, ou o erro com ⚠ (como a recusa do extrato). */
+  function statusDaChave() {
+    const status = el('div', 'fin-envio-status');
+    status.setAttribute('role', 'status');
+    if (erroChave) {
+      const r = el('div', 'fin-resultado erro');
+      const marca = el('span', 'fin-resultado-icone');
+      marca.setAttribute('role', 'img');
+      marca.setAttribute('aria-label', 'Erro');
+      marca.append(icone(ICONES.falta_de_saldo, 20));
+      r.append(marca, el('p', '', erroChave.texto));
+      preencher(status, [r], erroChave);
+    }
+    return status;
+  }
+
+  /** Finanças travada: o porquê e o Destravar (ou o Cadastrar, ou o link para o localhost). */
+  function pintarTrava() {
+    if (!chave && falha) {
+      return raiz.replaceChildren(caixa('Não consegui ler Finanças', `${falha.message}. O painel tenta de novo a cada minuto.`, { erro: true, status: true }));
+    }
+    if (!chave) {
+      const lendoNo = el('div', 'fin-caixa');
+      lendoNo.setAttribute('aria-busy', 'true');
+      lendoNo.append(el('p', 'fin-caixa-texto', TEXTOS.lendo));
+      return raiz.replaceChildren(lendoNo);
+    }
+    const t = telaDaTrava(chave, { codigo, hostname: location.hostname, porta: location.port, token: readToken() ?? '' });
+    const no = caixa(t.titulo, t.texto);
+    no.classList.add('fin-trava');
+    const acoes = el('div', 'fin-envio');
+    if (t.botao) acoes.append(botao(usandoChave ? TEXTOS_DA_CHAVE.abrindo : TEXTOS_DA_CHAVE[t.botao], 'chave', () => usarChave(t.botao), usandoChave));
+    if (t.link) {
+      const a = el('a', 'fin-botao', t.link.texto);
+      a.href = t.link.href;
+      a.dataset.foco = 'chave';
+      acoes.append(a);
+    }
+    if (acoes.childElementCount) no.append(acoes);
+    no.append(statusDaChave());
+    return raiz.replaceChildren(no);
+  }
+
+  /** Destravada: "aberta até", o Travar agora e, no Mac, o Cadastrar no celular com o QR. No painel de teste, nada. */
+  function faixaDaChave() {
+    if (chave.semChave) return [];
+    const faixa = el('div', 'fin-envio fin-chave');
+    faixa.append(el('span', 'fin-aberta', abertaAte(chave.restaMs, agora())), botao(TEXTOS_DA_CHAVE.travar, 'travar', travar));
+    if (chave.doMac) faixa.append(botao(TEXTOS_DA_CHAVE.noCelular, 'celular', mostrarQr));
+    const partes = [faixa];
+    if (aviso) {
+      partes.push(avisoNo());
+      aviso.anunciar = false;
+    }
+    if (qr) {
+      const caixaDoQr = el('div', 'fin-caixa fin-qr');
+      const titulo = el('p', 'fin-caixa-titulo', 'Cadastrar a chave no celular');
+      titulo.tabIndex = -1;
+      titulo.dataset.foco = 'qr';
+      caixaDoQr.append(
+        titulo,
+        el('p', 'fin-caixa-texto', `Aponte a câmera do celular e cadastre a chave pelo 1Password de lá. O link vale até ${horaDe(qr.em + qr.restaMs)}, uma vez só.`),
+        qrSvg(qr.url, TEXTOS_DA_CHAVE.qr),
+      );
+      partes.push(caixaDoQr);
+    }
+    partes.push(statusDaChave());
+    return partes;
+  }
+
   function pintar() {
+    if (!destravada()) return pintarTrava();
     if (!dados) {
       if (!falha) {
         const lendoNo = el('div', 'fin-caixa');
@@ -410,7 +623,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const lados = el('div', 'fin-lados');
     lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
     return raiz.replaceChildren(...[
-      cabeca, ...alerta, avisos(p), lados, semContaSecao(p), compromissos(p), celular.matches ? null : gastos.secao(), el('p', 'fin-rodape', TEXTOS.rodape),
+      cabeca, ...faixaDaChave(), ...alerta, avisos(p), lados, semContaSecao(p), compromissos(p), celular.matches ? null : gastos.secao(), el('p', 'fin-rodape', TEXTOS.rodape),
     ].filter(Boolean));
   }
 
@@ -423,7 +636,17 @@ export function createFinancasView({ raiz, api, agora }) {
   return {
     /** A cada render: na entrada lê; depois só o relógio de um minuto relê. */
     desenhar() {
-      if (aberta) return;
+      // O link de cadastro do celular: o código fica guardado e sai do endereço (e do histórico).
+      const doLink = codigoDaChave(location.hash);
+      if (doLink) {
+        codigo = doLink;
+        history.replaceState(null, '', location.pathname + location.search + ENDERECO_DE_FINANCAS);
+      }
+      if (aberta) {
+        // O render do app chama a cada snapshot: só o link novo repinta (a visão só redesenha quando muda, #149).
+        if (doLink) mostrar(true);
+        return;
+      }
       aberta = true;
       pintado = null;
       repintar();
@@ -434,6 +657,7 @@ export function createFinancasView({ raiz, api, agora }) {
       if (!aberta) return;
       aberta = false;
       clearInterval(timer);
+      qr = null;
     },
   };
 }

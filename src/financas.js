@@ -264,16 +264,20 @@ async function pedidoDosGastos(req, url) {
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
  * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra). Todas só com o token das Telas.
  */
-export function createFinancasRoutes({ financas, hasToken }) {
+export function createFinancasRoutes({ financas, hasToken, destravada }) {
+  /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
+  const recusa = (req, res, url) => {
+    if (!hasToken(req, url)) sendJson(res, 401, { success: false, error: 'token inválido' });
+    else if (!destravada(req)) sendJson(res, 403, { success: false, tipo: 'travada', error: 'Finanças está travada' });
+    else return false;
+    req.resume();
+    return true;
+  };
   return {
     async handle(req, res, url) {
       if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$)/.test(url.pathname)) {
-        // O token antes de tudo: sem ele, nem o corpo é lido.
-        if (!hasToken(req, url)) {
-          req.resume();
-          sendJson(res, 401, { success: false, error: 'token inválido' });
-          return true;
-        }
+        // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
+        if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);
         if (!pedido) return false;
         if (pedido.metodo === 405 || pedido.erro) {
@@ -287,12 +291,12 @@ export function createFinancasRoutes({ financas, hasToken }) {
       }
       const envio = url.pathname.match(ROTA_DO_EXTRATO);
       if (envio) {
-        if (req.method !== 'POST' || !hasToken(req, url)) {
+        if (req.method !== 'POST') {
           req.resume();
-          if (req.method !== 'POST') sendJson(res, 405, { success: false, error: 'método não permitido' });
-          else sendJson(res, 401, { success: false, error: 'token inválido' });
+          sendJson(res, 405, { success: false, error: 'método não permitido' });
           return true;
         }
+        if (recusa(req, res, url)) return true;
         let arquivo;
         try {
           arquivo = await readBody(req, LIMITE_DO_EXTRATO, null);
@@ -308,8 +312,7 @@ export function createFinancasRoutes({ financas, hasToken }) {
       if (url.pathname !== ROTA_DE_FINANCAS) return false;
       req.resume();
       if (req.method !== 'GET') sendJson(res, 405, { success: false, error: 'método não permitido' });
-      else if (!hasToken(req, url)) sendJson(res, 401, { success: false, error: 'token inválido' });
-      else sendJson(res, 200, { success: true, data: await financas.ler() });
+      else if (!recusa(req, res, url)) sendJson(res, 200, { success: true, data: await financas.ler() });
       return true;
     },
   };

@@ -87,6 +87,14 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   os movimentos, com a seta › (como a Carga) no lugar do marcador nativo, e as tabelas medem as colunas pelos números;
   os Avisos guardam o título e a frase inteiros da tela larga (o quadro Cel-Financas encurtava; aqui o texto diz o que
   fazer e até quando, e isso não cabe numa linha); os tamanhos do quadro caem nos tokens de letra mais próximos (24 px do saldo → `--cb-letra-titulo`).
+- **Chave de Finanças** (ADR 0009, sem quadro no canvas): travada, a visão mostra só uma caixa de estado com o porquê
+  e um botão neutro: **Destravar com o 1Password** (ou **Cadastrar a chave no 1Password**, a primeira vez ou pelo link
+  do celular). Enquanto o 1Password responde, o botão diz "Esperando o 1Password…" e fica `aria-disabled`. Em
+  `127.0.0.1` o botão vira o link **Abrir em localhost**. O erro usa o resultado com ⚠ do envio do extrato, num
+  `role="status"`. Destravada, uma faixa abaixo do cabeçalho diz "aberta até HH:MM" e tem o **Travar agora** e, no
+  Mac, o **Cadastrar no celular**, que abre o QR (a peça do pareamento) numa caixa. Depois de destravar, o foco vai ao
+  Travar agora; depois de travar, ao Destravar. No fim dos 15 minutos a tela trava sozinha e a janela dos Gastos fecha.
+  O painel de teste não mostra nada disso.
 - **Envio do extrato** (#151): o botão fica na conta (no celular, dentro da conta aberta, abaixo dos movimentos) e é
   neutro, como os outros de agir. O resultado fica na conta até o próximo envio, num `role="status"`: importado é
   neutro com ✓ (novas, repetidas, período e se o saldo mudou); a recusa (outra conta, arquivo inválido) e o serviço

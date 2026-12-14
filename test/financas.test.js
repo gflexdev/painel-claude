@@ -85,7 +85,7 @@ test('a config: as quatro chaves ou nada; o endereço só http(s), sem barra no 
 test('sem config: a rota diz que Finanças não está configurada, sem ir à rede', async () => {
   let chamadas = 0;
   const financas = createFinancas({ config: () => null, ler: async () => { chamadas += 1; return PROJECAO; } });
-  const rotas = createFinancasRoutes({ financas, hasToken: () => true });
+  const rotas = createFinancasRoutes({ financas, hasToken: () => true, destravada: () => true });
   const r = await chamar(rotas);
   assert.equal(r.status, 200);
   assert.deepEqual([r.corpo.data.configurado, r.corpo.data.projecao], [false, null]);
@@ -97,7 +97,7 @@ test('a rota: só o token das Telas; o do display da bancada, o do relógio e ne
   const telas = createScreenTokenCheck('token-das-telas-1234');
   const display = createDisplayCheck({ hasScreenToken: telas, bancadaToken: () => 'token-da-bancada-5678' });
   // O servidor monta a rota com o `hasToken` das Telas, nunca com o do display.
-  const rotas = createFinancasRoutes({ financas, hasToken: telas });
+  const rotas = createFinancasRoutes({ financas, hasToken: telas, destravada: () => true });
   assert.equal((await chamar(rotas, { token: 'token-das-telas-1234' })).status, 200);
   assert.equal((await chamar(rotas, { token: 'token-da-bancada-5678' })).status, 401);
   assert.equal((await chamar(rotas, { token: 'token-do-relogio-9012' })).status, 401);
@@ -108,7 +108,7 @@ test('a rota: só o token das Telas; o do display da bancada, o do relógio e ne
   assert.equal(isDisplayRoute('GET', '/api/financas'), false);
   assert.equal(display({ method: 'GET', headers: { authorization: 'Bearer token-da-bancada-5678' } }, new URL('http://x/api/financas')), false);
   const servidor = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');
-  assert.match(servidor, /createFinancasRoutes\(\{ financas, hasToken \}\)/);
+  assert.match(servidor, /createFinancasRoutes\(\{ financas, hasToken, destravada: /);
 });
 
 test('o serviço é chamado com o token e o service token do Access; a resposta não leva segredo', async () => {
@@ -382,7 +382,7 @@ test('o envio: só POST com o token das Telas; repassa os bytes ao serviço com 
     return { status: 200, corpo: { ...CONTAGENS, extra: 'não passa' } };
   };
   const financas = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar });
-  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234') });
+  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234'), destravada: () => true });
   assert.equal((await enviarPelaRota(rotas, { token: 'token-da-bancada-5678' })).status, 401);
   assert.equal((await enviarPelaRota(rotas, { method: 'GET', token: 'token-das-telas-1234' })).status, 405);
   assert.equal(pedidos.length, 0, 'recusado antes de ir ao serviço');
@@ -402,7 +402,7 @@ test('o envio: o limite é o do serviço (2 MB), na rota e na tela; maior não c
   assert.equal(LIMITE_NA_TELA, LIMITE_DO_EXTRATO);
   let chamadas = 0;
   const financas = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar: async () => { chamadas += 1; return { status: 200, corpo: CONTAGENS }; } });
-  const rotas = createFinancasRoutes({ financas, hasToken: () => true });
+  const rotas = createFinancasRoutes({ financas, hasToken: () => true, destravada: () => true });
   const r = await enviarPelaRota(rotas, { tamanho: LIMITE_DO_EXTRATO + 1 });
   assert.deepEqual([r.status, r.corpo.tipo], [413, 'grande']);
   const grande = await enviarPelaRota(rotas, { corpo: Buffer.alloc(LIMITE_DO_EXTRATO + 1), tamanho: 0 });
@@ -547,7 +547,7 @@ function servicoFalso(resposta = { status: 200, corpo: RELATORIO }) {
 
 test('os Gastos: só o token das Telas, antes de ler o corpo; o lado, o mês, o id e o ref validados antes de ir ao serviço', async () => {
   const { pedidos, financas } = servicoFalso();
-  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234') });
+  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234'), destravada: () => true });
   const t = 'token-das-telas-1234';
   for (const caminho of ['/api/financas/gastos?lado=casa&mes=2026-11', '/api/financas/gastos/em-aberto?lado=casa&mes=2026-11', `/api/financas/gastos/categorias/${CATEGORIA}/transacoes?mes=2026-11`]) {
     assert.equal((await pedirPelaRota(rotas, { caminho, token: 'token-da-bancada-5678' })).status, 401);
@@ -575,7 +575,7 @@ test('os Gastos: só o token das Telas, antes de ler o corpo; o lado, o mês, o 
 
 test('os Gastos: o painel repassa ao serviço (caminho, método e corpo) e devolve o que veio, sem segredo', async () => {
   const { pedidos, financas } = servicoFalso((caminho) => ({ status: 200, corpo: caminho.startsWith('/api/gastos?') ? RELATORIO : caminho.startsWith('/api/transacoes/') ? { ref: REF_OFX, correcao: null } : [] }));
-  const rotas = createFinancasRoutes({ financas, hasToken: () => true });
+  const rotas = createFinancasRoutes({ financas, hasToken: () => true, destravada: () => true });
   const gastos = await pedirPelaRota(rotas, { caminho: '/api/financas/gastos?lado=casa&mes=2026-11' });
   assert.deepEqual([gastos.status, gastos.corpo], [200, { success: true, data: RELATORIO }]);
   await pedirPelaRota(rotas, { caminho: '/api/financas/gastos/em-aberto?lado=gflex&mes=2026-12' });
@@ -599,7 +599,7 @@ test('os Gastos: a recusa do serviço vem com a mensagem dele; fora do ar, crede
   const caminho = `/api/financas/transacoes/${encodeURIComponent(REF_PLUGGY)}/correcao`;
   const pedir = async (resposta) => {
     const { financas } = servicoFalso(resposta);
-    return pedirPelaRota(createFinancasRoutes({ financas, hasToken: () => true }), { caminho, method: 'PUT', corpo: { nature: 'retirada' } });
+    return pedirPelaRota(createFinancasRoutes({ financas, hasToken: () => true, destravada: () => true }), { caminho, method: 'PUT', corpo: { nature: 'retirada' } });
   };
   const recusa = await pedir({ status: 400, corpo: { message: 'O trecho “X” não está na descrição desta Transação.' } });
   assert.deepEqual([recusa.status, recusa.corpo.tipo, recusa.corpo.error], [400, 'recusado', 'O trecho “X” não está na descrição desta Transação.']);
@@ -611,7 +611,7 @@ test('os Gastos: a recusa do serviço vem com a mensagem dele; fora do ar, crede
   assert.ok(!fora.corpo.error.includes(AJUSTE.url), 'o motivo não leva o endereço');
   assert.equal((await pedir({ status: 500, corpo: { message: 'erro interno' } })).corpo.tipo, 'fora');
   const { financas } = servicoFalso({ status: 200, corpo: { categories: 'não é lista' } });
-  const torto = await pedirPelaRota(createFinancasRoutes({ financas, hasToken: () => true }), { caminho: '/api/financas/gastos?lado=casa&mes=2026-11' });
+  const torto = await pedirPelaRota(createFinancasRoutes({ financas, hasToken: () => true, destravada: () => true }), { caminho: '/api/financas/gastos?lado=casa&mes=2026-11' });
   assert.deepEqual([torto.status, torto.corpo.tipo], [502, 'fora']);
   const semConfig = createFinancas({ config: () => null, pedir: async () => assert.fail('sem config não vai à rede') });
   assert.equal((await semConfig.repassar('GET', '/api/gastos?side=casa&month=2026-11')).status, 409);
@@ -738,7 +738,7 @@ test('as Categorias e a prévia da Regra: só o token das Telas; lado e corpo va
     status: 200,
     corpo: caminho === '/api/regras/previa' ? { matches: 9, decides: 7 } : [{ id: CATEGORIA, side: 'casa', name: 'Mercado', pluggyCategories: ['Groceries'] }],
   }));
-  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234') });
+  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234'), destravada: () => true });
   const t = 'token-das-telas-1234';
   const previa = { match: 'PADARIA MODELO', side: 'casa', categoryId: CATEGORIA };
   assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/categorias?lado=casa', token: 'token-da-bancada-5678' })).status, 401);
@@ -759,10 +759,10 @@ test('as Categorias e a prévia da Regra: só o token das Telas; lado e corpo va
     ['POST', '/api/regras/previa', previa],
   ]);
   const { financas: torta } = servicoFalso({ status: 200, corpo: { matches: 'nove' } });
-  const ruim = await pedirPelaRota(createFinancasRoutes({ financas: torta, hasToken: () => true }), { caminho: '/api/financas/regras/previa', method: 'POST', corpo: previa });
+  const ruim = await pedirPelaRota(createFinancasRoutes({ financas: torta, hasToken: () => true, destravada: () => true }), { caminho: '/api/financas/regras/previa', method: 'POST', corpo: previa });
   assert.deepEqual([ruim.status, ruim.corpo.tipo], [502, 'fora']);
   const { financas: semDecisao } = servicoFalso({ status: 400, corpo: { message: 'Diga a Categoria ou a natureza da Regra' } });
-  const recusa = await pedirPelaRota(createFinancasRoutes({ financas: semDecisao, hasToken: () => true }), { caminho: '/api/financas/regras/previa', method: 'POST', corpo: { match: 'X' } });
+  const recusa = await pedirPelaRota(createFinancasRoutes({ financas: semDecisao, hasToken: () => true, destravada: () => true }), { caminho: '/api/financas/regras/previa', method: 'POST', corpo: { match: 'X' } });
   assert.deepEqual([recusa.status, recusa.corpo.error], [400, 'Diga a Categoria ou a natureza da Regra']);
 });
 

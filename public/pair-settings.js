@@ -8,13 +8,14 @@ const POLL_MS = 2000;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const hhmm = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-function qrSvg(text) {
+/** O QR de um link, em SVG (também o do cadastro da Chave de Finanças no celular). */
+export function qrSvg(text, rotulo = 'QR code para parear um aparelho') {
   const { d, size } = qrPath(qrMatrix(text));
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
   svg.setAttribute('class', 'pair-qr');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'QR code para parear um aparelho');
+  svg.setAttribute('aria-label', rotulo);
   const bg = document.createElementNS(SVG_NS, 'rect');
   bg.setAttribute('width', String(size));
   bg.setAttribute('height', String(size));

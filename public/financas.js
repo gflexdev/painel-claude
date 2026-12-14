@@ -6,8 +6,11 @@ import { quandoFoi } from './projetos.js';
 
 export const ENDERECO_DE_FINANCAS = '#/financas';
 
-/** O endereço é o de Finanças (#/financas)? */
-export const ehFinancas = (hash) => /^#\/financas\/?$/.test(hash ?? '');
+/** O endereço é o de Finanças (#/financas, ou o link de cadastro da Chave: #/financas/chave/<código>)? */
+export const ehFinancas = (hash) => /^#\/financas(\/chave\/[\w-]+)?\/?$/.test(hash ?? '');
+
+/** O código do link de cadastro da Chave, ou ''. */
+export const codigoDaChave = (hash) => /^#\/financas\/chave\/([\w-]+)\/?$/.exec(hash ?? '')?.[1] ?? '';
 
 const NBSP = '\u00a0';
 const MENOS = '−';
@@ -630,3 +633,81 @@ export const rotuloDoProximoMes = (mes) => `Próximo mês, ${nomeDoMes(mudarMes(
 /** "Nenhum Extraordinário em novembro." */
 export const semExtraordinario = (mes) => `Nenhum Extraordinário em ${soOMes(mes)}.`;
 export { LADOS as NOMES_DOS_LADOS };
+
+// ---------- A Chave de Finanças (ADR 0009) ----------
+
+export const TEXTOS_DA_CHAVE = Object.freeze({
+  destravar: 'Destravar com o 1Password',
+  cadastrar: 'Cadastrar a chave no 1Password',
+  travar: 'Travar agora',
+  noCelular: 'Cadastrar no celular',
+  abrindo: 'Esperando o 1Password…',
+  qr: 'QR code para cadastrar a chave de Finanças no celular',
+});
+
+/** O aviso de 1 minuto antes da trava, na faixa e na janela dos Gastos. */
+export const avisoDaTrava = (fimEm) => `Finanças trava às ${horaDe(fimEm)}. Se estiver corrigindo uma Transação, salve antes disso.`;
+
+/** "aberta até 14:32": a sessão de 15 minutos, contada no relógio do aparelho (o do Mac pode estar diferente). */
+export const abertaAte = (restaMs, agora) => `aberta até ${horaDe(agora + restaMs)}`;
+
+/**
+ * O que a tela travada mostra: título, texto e o botão (`destravar`, `cadastrar`) ou o link (127.0.0.1 → localhost).
+ * @param {{ endereco: boolean, chaves: number, primeira: boolean, podeCadastrar: boolean, doMac: boolean }} estado
+ * @param {{ codigo?: string, hostname: string, porta: string, token?: string }} local
+ */
+export function telaDaTrava(estado, { codigo = '', hostname, porta, token = '' }) {
+  if (!estado.endereco) {
+    if (hostname === '127.0.0.1') {
+      return {
+        titulo: 'Abra Finanças pelo localhost',
+        texto: 'A passkey do 1Password não funciona num endereço como 127.0.0.1. Abra o painel em localhost, no mesmo Mac, para destravar Finanças.',
+        link: { texto: 'Abrir em localhost', href: `http://localhost:${porta}/${token ? `?t=${encodeURIComponent(token)}` : ''}#/financas` },
+      };
+    }
+    return { titulo: 'Finanças não abre por este endereço', texto: 'A passkey do 1Password só funciona no Endereço do painel e no localhost do Mac. Abra Finanças por um deles.' };
+  }
+  if (estado.chaves && !codigo) {
+    return { titulo: 'Finanças está travada', texto: 'Abre com a passkey guardada no seu 1Password e fica aberta por 15 minutos.', botao: 'destravar' };
+  }
+  if (estado.podeCadastrar || codigo) {
+    return {
+      titulo: 'Cadastre a chave de Finanças',
+      texto: estado.primeira
+        ? 'Finanças vai abrir só com uma chave guardada no seu 1Password. Cadastre a chave deste endereço: é uma passkey, e o 1Password pede para salvá-la.'
+        : 'Cadastre a chave deste endereço: é uma passkey, e o 1Password pede para salvá-la. Depois, Finanças abre com ela aqui.',
+      botao: 'cadastrar',
+    };
+  }
+  if (estado.primeira) {
+    return { titulo: 'Finanças ainda não tem chave', texto: 'A primeira chave se cadastra no Mac: abra o painel em localhost e entre em Finanças.' };
+  }
+  return { titulo: 'Este endereço ainda não tem chave', texto: 'Destrave Finanças no painel do Mac e use o Cadastrar no celular: ele mostra o link para cadastrar a chave daqui.' };
+}
+
+/** A frase do erro da Chave: o que houve e o que fazer. */
+export function erroDaChave(error) {
+  if (error?.name === 'NotAllowedError') return 'O 1Password não confirmou (cancelado ou demorou demais). Tente de novo.';
+  if (error?.name === 'InvalidStateError') return 'Esta passkey já está cadastrada neste endereço. Use o Destravar.';
+  const motivo = String(error?.message ?? 'algo deu errado').replace(/\.$/, '');
+  return `Não deu: ${motivo}.`;
+}
+
+const bytes = (b64url) => Uint8Array.from(atob(b64url.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const base64url = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const comIds = (lista) => (lista ?? []).map((c) => ({ ...c, id: bytes(c.id) }));
+
+/** As opções do servidor (base64url) no formato do navigator.credentials (bytes). */
+export function opcoesDaPasskey(para, opcoes) {
+  if (para === 'destravar') return { ...opcoes, challenge: bytes(opcoes.challenge), allowCredentials: comIds(opcoes.allowCredentials) };
+  return { ...opcoes, challenge: bytes(opcoes.challenge), user: { ...opcoes.user, id: bytes(opcoes.user.id) }, excludeCredentials: comIds(opcoes.excludeCredentials) };
+}
+
+/** A resposta da passkey em base64url, para o servidor conferir. */
+export function credencialDaPasskey(cred) {
+  const r = cred.response;
+  const saida = { id: cred.id, clientDataJSON: base64url(r.clientDataJSON) };
+  if (r.attestationObject) saida.attestationObject = base64url(r.attestationObject);
+  else Object.assign(saida, { authenticatorData: base64url(r.authenticatorData), signature: base64url(r.signature) });
+  return saida;
+}
