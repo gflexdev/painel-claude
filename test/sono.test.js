@@ -19,3 +19,17 @@ test('despertar: o tique atrasado diz quanto o Mac dormiu, e o seguinte volta a 
   t += 60_000;
   assert.equal(sonoDesde(), 0);
 });
+
+test('dormidoDesde: soma o sono visto depois do momento, cortando o que começou antes dele', () => {
+  let t = 0;
+  const sonoDesde = createDespertar({ intervaloMs: 60_000, agora: () => t });
+  t = 60_000 + 600_000;
+  sonoDesde(); // dormiu de 60 s a 660 s
+  t += 60_000;
+  sonoDesde();
+  t += 60_000 + 300_000;
+  sonoDesde(); // dormiu de 840 s a 1140 s
+  assert.equal(sonoDesde.dormidoDesde(0), 900_000);
+  assert.equal(sonoDesde.dormidoDesde(360_000), 600_000, 'do primeiro, só o que veio depois');
+  assert.equal(sonoDesde.dormidoDesde(2_000_000), 0);
+});

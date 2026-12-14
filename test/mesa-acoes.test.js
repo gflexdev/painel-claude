@@ -22,7 +22,7 @@ const EXECUCAO = 'https://ci.example.com/repos/5/pipeline/17/1';
 /** A Ficha falsa: os PRs de HML e de PROD da Change com a execução do Pipeline (o 1171 e o 1172 da Change 1172). */
 const fichaCom = (prs, url = EXECUCAO) => ({ obs: { prs: prs.map((number) => ({ number, pipeline: { execucoes: [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url }] } })) } });
 
-function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falhaAbrir = null } = {}) {
+function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falhaAbrir = null, dormidoDesde } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'BETA', cliente: null, pastas: { mac: '/m/jaguar-beta' }, repositorios: [], apelidos: [] }, 1);
   const relogio = { agora: 1_000 };
@@ -96,7 +96,7 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const acoes = createMesaAcoes({
     banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
     avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
-    pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker, registrar: (l) => registradas.push(l),
+    pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker, registrar: (l) => registradas.push(l), dormidoDesde,
   });
   return { registradas, woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio };
 }
@@ -710,6 +710,24 @@ test('a máquina que não responde: aguardando com o motivo; volta religada; 15 
   await app.acoes.tentarEspera();
   assert.deepEqual([app.banco.lerAcao(b.id).estado, app.banco.lerAcao(b.id).motivo], ['divergencia', 'a máquina da Ação sumiu']);
   assert.equal(app.abertas.length, abertas, 'abrir nunca é chamado: a Ação não reabre em outra máquina');
+});
+
+test('a máquina sumida não conta o Mac dormindo: o review de 14/12 (a conexão caiu, o Mac dormiu 13 min) segue aguardando', async () => {
+  let dormido = 0;
+  const app = montar({ dormidoDesde: () => dormido });
+  const [a] = (await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016], maquina: 'vps-dev' })).acoes;
+  app.motor.semResposta = new Set([app.banco.sessoesDaAcao(a.id)[0].id]);
+  await app.acoes.recuperar();
+  assert.equal(app.banco.lerAcao(a.id).estado, 'aguardando');
+  // 4 min acordado sem a máquina, 13 min dormindo: 17 min no relógio, 4 acordado.
+  app.relogio.agora += 17 * 60_000;
+  dormido = 13 * 60_000;
+  await app.acoes.tentarEspera();
+  assert.equal(app.banco.lerAcao(a.id).estado, 'aguardando', 'o sono não conta');
+  // Mais 11 min acordado: 15 sem a máquina.
+  app.relogio.agora += 11 * 60_000;
+  await app.acoes.tentarEspera();
+  assert.deepEqual([app.banco.lerAcao(a.id).estado, app.banco.lerAcao(a.id).motivo], ['divergencia', 'a máquina da Ação sumiu']);
 });
 
 test('a máquina cai com o servidor no ar: a sessão Desligada da Ação é religada no tique; sem resposta, aguardando', async () => {

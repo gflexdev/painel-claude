@@ -181,12 +181,13 @@ export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null
  *   ({ get }), avisarDivergencia(aviso) (o Aviso da Ação que vira Divergência: { status: 'acao', name, raia,
  *   acaoId }), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
  *   pedidos(sessionId) → os pedidos pendentes da sessão (permissions.forSession), para a pergunta com opções,
- *   agora(), log(linha), onError(contexto, erro), registrar(linha) (o log de src/registro.js: cada transição de Ação)
+ *   agora(), log(linha), onError(contexto, erro), registrar(linha) (o log de src/registro.js: cada transição de Ação),
+ *   dormidoDesde(ms) (o sono do Mac depois de ms, src/sono.js: a máquina sumida não conta)
  */
 export function createMesaAcoes(deps) {
   const {
     banco, medicao, raias, maquinas, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisarDivergencia = () => {}, prompts, modelo = null, pedidos = () => [],
-    woodpecker = null, agora = Date.now, log = () => {}, onError = () => {}, registrar = () => {},
+    woodpecker = null, agora = Date.now, log = () => {}, onError = () => {}, registrar = () => {}, dormidoDesde = () => 0,
   } = deps;
   let fila = Promise.resolve();
   /** As Trains da Mesa cujo `run` está vivo na máquina: a sessão ociosa está esperando ele, não você. */
@@ -535,7 +536,8 @@ export function createMesaAcoes(deps) {
         // separar quando o motor der um código próprio à queda do ssh.
         aplicarNaAcao(a.id, { tipo: 'maquinaNaoResponde' });
         const desde = banco.historicoDaAcao(a.id).findLast((e) => e.para === 'aguardando').em;
-        aplicarNaAcao(a.id, { tipo: 'maquinaSumiu', desde });
+        // O sono do Mac não é a máquina sumida (src/sono.js): os 15 min contam só o tempo acordado.
+        aplicarNaAcao(a.id, { tipo: 'maquinaSumiu', desde: desde + dormidoDesde(desde) });
       }
       return;
     }

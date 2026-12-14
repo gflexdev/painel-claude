@@ -33,6 +33,8 @@ serviu para achar a causa.
   Auditoria. Origem: as três rodadas da Auditoria de 13/12 que "não responderam em 300 s" (~950 s, todas num sono).
   O prazo das Ações também não conta o sono: o tique da conferência (10 s) que chega atrasado empurra o `prazoAte`
   das Ações em executando e confirmando pelo tempo dormido, como o relógio parado do Dev-flow fora.
+  Os 15 min da máquina sumida (a Ação aguardando a máquina vira Divergência) também contam só o tempo acordado: o
+  tique de 1 min guarda os sonos que viu, e a espera desconta os que vieram depois dela.
 
 ## 2. Prazo em Executando e as regras de alarme
 
