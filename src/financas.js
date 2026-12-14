@@ -17,6 +17,9 @@ const TEMPO_DO_ENVIO_MS = 60_000;
 /** Os Gastos do mês: o painel repassa ao serviço, sem guardar. O caminho só leva o que passou por estes formatos. */
 const ROTA_DOS_GASTOS = '/api/financas/gastos';
 const ROTA_DO_EM_ABERTO = '/api/financas/gastos/em-aberto';
+const ROTA_DAS_CATEGORIAS = '/api/financas/categorias';
+/** POST, para o trecho da descrição não ir na URL (nem no log de acesso de quem estiver no caminho). */
+const ROTA_DA_PREVIA = '/api/financas/regras/previa';
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
 /** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
@@ -200,6 +203,18 @@ export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoSe
 
 const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categories) && Array.isArray(r.extraordinary?.transactions) && Number.isInteger(r.openCount);
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
+const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
+
+/** O corpo JSON de um pedido do navegador: só objeto, até 4 KB; senão null. */
+async function lerObjeto(req) {
+  try {
+    const corpo = JSON.parse(await readBody(req, LIMITE_DA_CORRECAO));
+    return ehObjeto(corpo) ? corpo : null;
+  } catch {
+    return null;
+  }
+}
+const CORPO_INVALIDO = 'o pedido não é um objeto JSON de até 4 KB';
 
 /**
  * O pedido dos Gastos que o navegador fez, como o serviço o recebe: { metodo, caminho, corpo?, ehValido } ou { erro } (400).
@@ -215,6 +230,15 @@ async function pedidoDosGastos(req, url) {
     const consulta = `side=${lado}&month=${mes}`;
     return url.pathname === ROTA_DOS_GASTOS ? daLista(`/api/gastos?${consulta}`, ehRelatorio) : daLista(`/api/gastos/em-aberto?${consulta}`, Array.isArray);
   }
+  if (url.pathname === ROTA_DAS_CATEGORIAS) {
+    if (!LADOS.has(lado)) return { erro: 'lado (casa ou gflex) inválido' };
+    return daLista(`/api/categorias?side=${lado}`, Array.isArray);
+  }
+  if (url.pathname === ROTA_DA_PREVIA) {
+    if (req.method !== 'POST') return { metodo: 405 };
+    const corpo = await lerObjeto(req);
+    return corpo ? { metodo: 'POST', caminho: '/api/regras/previa', corpo, ehValido: ehPrevia } : { erro: CORPO_INVALIDO };
+  }
   const categoria = url.pathname.match(ROTA_DA_CATEGORIA);
   if (categoria) {
     if (!MES.test(mes ?? '')) return { erro: 'mês (AAAA-MM) inválido' };
@@ -226,13 +250,8 @@ async function pedidoDosGastos(req, url) {
   let ref;
   try { ref = decodeURIComponent(transacao[1]); } catch { ref = ''; }
   if (!REF_DA_TRANSACAO.test(ref)) return { erro: 'Transação inválida' };
-  let corpo;
-  try {
-    corpo = JSON.parse(await readBody(req, LIMITE_DA_CORRECAO));
-  } catch {
-    return { erro: 'o pedido não é um objeto JSON de até 4 KB' };
-  }
-  if (!ehObjeto(corpo)) return { erro: 'o pedido não é um objeto JSON de até 4 KB' };
+  const corpo = await lerObjeto(req);
+  if (!corpo) return { erro: CORPO_INVALIDO };
   return { metodo: 'PUT', caminho: `/api/transacoes/${encodeURIComponent(ref)}/${transacao[2]}`, corpo, ehValido: ehObjeto };
 }
 
@@ -242,12 +261,13 @@ async function pedidoDosGastos(req, url) {
  * { success: false, tipo, error }. E os Gastos do mês, repassados ao serviço (README de gflexdev/financas):
  * GET /api/financas/gastos?lado=&mes=, GET /api/financas/gastos/em-aberto?lado=&mes=,
  * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
- * PUT /api/financas/transacoes/<ref>/extraordinario. Todas só com o token das Telas.
+ * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
+ * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken }) {
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$)/.test(url.pathname)) {
         // O token antes de tudo: sem ele, nem o corpo é lido.
         if (!hasToken(req, url)) {
           req.resume();

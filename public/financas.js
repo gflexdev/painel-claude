@@ -481,10 +481,14 @@ export function destinoDaCorrecao(correcao, categorias, lado) {
  * marca de Extraordinário não, o erro diz o que ficou de fora.
  * @returns {{ erro: boolean, titulo: string, texto: string }}
  */
-export function resultadoDaCorrecao({ pedido, destino, transacao, lado, falhaDaMarca = null }) {
+export function resultadoDaCorrecao({ pedido, destino, transacao, lado, decididas = null, falhaDaMarca = null }) {
   const frases = [];
   if (pedido.correcao?.createRule) {
-    frases.push(`A Regra “${pedido.correcao.createRule.match}” passa para ${destino} as Transações da ${LADOS[lado]} com esse trecho, as antigas e as novas.`);
+    const regra = `A Regra “${pedido.correcao.createRule.match}”`;
+    // `decididas` (o serviço conta no histórico inteiro); sem ela, o texto não inventa número.
+    frases.push(Number.isInteger(decididas)
+      ? `${regra} passou ${decididas === 1 ? `1${NBSP}Transação` : `${decididas}${NBSP}Transações`} para ${destino} e vale também para as novas da ${LADOS[lado]}.`
+      : `${regra} passa para ${destino} as Transações da ${LADOS[lado]} com esse trecho, as antigas e as novas.`);
   } else if (pedido.correcao) frases.push(`${transacao.titulo}, de ${transacao.dia}, agora é ${destino}.`);
   if (falhaDaMarca) {
     return {
@@ -517,6 +521,33 @@ export function emAberto(n) {
     titulo: n === 1 ? `1${NBSP}Transação em aberto` : `${n}${NBSP}Transações em aberto`,
     ver: n === 1 ? 'Ver' : `Ver as ${n}`,
   };
+}
+
+/**
+ * O que ficou fora dos Gastos no mês (`outsideSpending` do serviço): "Fora dos Gastos: 6 Movimentações internas (…) e
+ * 2 Retiradas." Na Casa, o parêntese diz o que costuma ser Movimentação interna. Nada fora: ''.
+ */
+export function foraDosGastos(lado, fora) {
+  const internas = Number.isInteger(fora?.internalMovements) ? fora.internalMovements : 0;
+  const retiradas = Number.isInteger(fora?.withdrawals) ? fora.withdrawals : 0;
+  const partes = [];
+  if (internas) {
+    const exemplo = lado === 'casa' ? ' (fatura, aplicação, PIX entre as suas contas)' : '';
+    partes.push(`${internas}${NBSP}${internas === 1 ? 'Movimentação interna' : 'Movimentações internas'}${exemplo}`);
+  }
+  if (retiradas) partes.push(`${retiradas}${NBSP}${retiradas === 1 ? 'Retirada' : 'Retiradas'}`);
+  return partes.length ? `Fora dos Gastos: ${partes.join(' e ')}.` : '';
+}
+
+/**
+ * O alcance da Regra, na ajuda do trecho ("Hoje casa com 9."): `matches` é quantas Transações o trecho casa; se outra
+ * correção ou Regra mais específica segura algumas, diz quantas passam a seguir esta.
+ */
+export function alcanceDaRegra({ matches, decides }) {
+  if (!matches) return 'Hoje não casa com nenhuma Transação: confira o trecho.';
+  const casa = `Hoje casa com ${matches}`;
+  if (decides >= matches) return `${casa}.`;
+  return `${casa}; ${decides} ${decides === 1 ? 'passa' : 'passam'} a seguir esta Regra.`;
 }
 
 /** O mês sem nada num lado (Financas-Gastos-Estados, "Mês sem Gastos"). */
@@ -552,6 +583,7 @@ export const TEXTOS_DOS_GASTOS = Object.freeze({
   extraordinarioNota: 'à parte, fora da média e do total',
   lendo: 'Lendo os Gastos…',
   lendoLista: 'Lendo as Transações…',
+  contando: 'Contando as Transações…',
   corrigir: 'Corrigir',
   classificar: 'Classificar',
   rodape: 'Categorias, Regras e a tradução da Pluggy mudam conversando com o agente de Finanças. Aqui você corrige uma Transação, cria a Regra junto e marca o Extraordinário.',

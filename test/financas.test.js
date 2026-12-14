@@ -18,7 +18,7 @@ import {
   linhaDoCompromisso, NAO_CONFIGURADO, planoDaParcela, resultadoDoEnvio, rotuloDoEnvio, saldoDaConta, saldoNaTabela, semAviso, TEXTOS, valorComSinal,
   ajudaDoTrecho, classificacaoDeHoje, colunaDoMes, destinoDaCorrecao, diferenca, emAberto, erroDaCorrecao, gastosForaDoAr, linhaDaTransacao, linhasDosGastos,
   mesDeHoje, mesSemGastos, mudarMes, naturezasDoLado, nomeDoMes, pedidoDaCorrecao, resultadoDaCorrecao, rotuloDaCategoria, rotuloDaMedia,
-  rotuloDoMesAnterior, rotuloDoProximoMes, semExtraordinario, semGastos, TEXTOS_DOS_GASTOS,
+  rotuloDoMesAnterior, rotuloDoProximoMes, semExtraordinario, semGastos, TEXTOS_DOS_GASTOS, alcanceDaRegra, foraDosGastos,
 } from '../public/financas.js';
 
 const NBSP = '\u00a0';
@@ -720,4 +720,56 @@ test('as Transações e a janela de correção (Financas-Gastos-Estados): de ond
     { titulo: 'Nada foi salvo.', texto: 'O trecho “X” não está na descrição desta Transação.' });
   assert.match(erroDaCorrecao({ tipo: 'credenciais' }).texto, /config\.json/);
   assert.equal(erroDaCorrecao({ mensagem: 'o Mac não respondeu. Confira a conexão e tente de novo' }).titulo, 'Nada foi salvo: o Mac não respondeu. Confira a conexão e tente de novo.');
+});
+
+test('as Categorias e a prévia da Regra: só o token das Telas; lado e corpo validados; a prévia é POST (o trecho fora da URL)', async () => {
+  const { pedidos, financas } = servicoFalso((caminho) => ({
+    status: 200,
+    corpo: caminho === '/api/regras/previa' ? { matches: 9, decides: 7 } : [{ id: CATEGORIA, side: 'casa', name: 'Mercado', pluggyCategories: ['Groceries'] }],
+  }));
+  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234') });
+  const t = 'token-das-telas-1234';
+  const previa = { match: 'PADARIA MODELO', side: 'casa', categoryId: CATEGORIA };
+  assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/categorias?lado=casa', token: 'token-da-bancada-5678' })).status, 401);
+  assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/regras/previa', method: 'POST', corpo: previa, token: '' })).status, 401);
+  assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/categorias?lado=outro', token: t })).status, 400);
+  assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/categorias?lado=casa', method: 'POST', token: t })).status, 405);
+  assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/regras/previa', token: t })).status, 405, 'a prévia não é GET: o trecho iria na URL');
+  for (const corpo of ['não é json', '[1]', JSON.stringify({ match: 'x'.repeat(5000) })]) {
+    assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/regras/previa', method: 'POST', corpo, token: t })).status, 400);
+  }
+  assert.equal(pedidos.length, 0, 'nada recusado chegou ao serviço');
+  const categorias = await pedirPelaRota(rotas, { caminho: '/api/financas/categorias?lado=gflex', token: t });
+  assert.equal(categorias.status, 200);
+  const r = await pedirPelaRota(rotas, { caminho: '/api/financas/regras/previa', method: 'POST', corpo: previa, token: t });
+  assert.deepEqual([r.status, r.corpo.data], [200, { matches: 9, decides: 7 }]);
+  assert.deepEqual(pedidos.map((p) => [p.metodo, p.caminho, p.corpo]), [
+    ['GET', '/api/categorias?side=gflex', undefined],
+    ['POST', '/api/regras/previa', previa],
+  ]);
+  const { financas: torta } = servicoFalso({ status: 200, corpo: { matches: 'nove' } });
+  const ruim = await pedirPelaRota(createFinancasRoutes({ financas: torta, hasToken: () => true }), { caminho: '/api/financas/regras/previa', method: 'POST', corpo: previa });
+  assert.deepEqual([ruim.status, ruim.corpo.tipo], [502, 'fora']);
+  const { financas: semDecisao } = servicoFalso({ status: 400, corpo: { message: 'Diga a Categoria ou a natureza da Regra' } });
+  const recusa = await pedirPelaRota(createFinancasRoutes({ financas: semDecisao, hasToken: () => true }), { caminho: '/api/financas/regras/previa', method: 'POST', corpo: { match: 'X' } });
+  assert.deepEqual([recusa.status, recusa.corpo.error], [400, 'Diga a Categoria ou a natureza da Regra']);
+});
+
+test('os textos dos dados novos: Fora dos Gastos, o "Hoje casa com N" e as Transações que a Regra passou', () => {
+  assert.equal(foraDosGastos('casa', { internalMovements: 6, withdrawals: 2 }),
+    `Fora dos Gastos: 6${NBSP}Movimentações internas (fatura, aplicação, PIX entre as suas contas) e 2${NBSP}Retiradas.`);
+  assert.equal(foraDosGastos('gflex', { internalMovements: 1, withdrawals: 2 }), `Fora dos Gastos: 1${NBSP}Movimentação interna e 2${NBSP}Retiradas.`);
+  assert.equal(foraDosGastos('gflex', { internalMovements: 0, withdrawals: 1 }), `Fora dos Gastos: 1${NBSP}Retirada.`);
+  assert.equal(foraDosGastos('casa', { internalMovements: 0, withdrawals: 0 }), '');
+  assert.equal(foraDosGastos('casa', undefined), '', 'serviço antigo, sem o campo: nada');
+  assert.equal(alcanceDaRegra({ matches: 9, decides: 9 }), 'Hoje casa com 9.');
+  assert.equal(alcanceDaRegra({ matches: 0, decides: 0 }), 'Hoje não casa com nenhuma Transação: confira o trecho.');
+  assert.equal(alcanceDaRegra({ matches: 9, decides: 7 }), 'Hoje casa com 9; 7 passam a seguir esta Regra.');
+  assert.equal(alcanceDaRegra({ matches: 2, decides: 1 }), 'Hoje casa com 2; 1 passa a seguir esta Regra.');
+  const pedido = { correcao: { categoryId: 'c-restaurante', createRule: { match: 'PADARIA MODELO', side: 'casa' } }, extraordinario: null };
+  const transacao = { titulo: 'Padaria Modelo', dia: '21/11' };
+  assert.equal(resultadoDaCorrecao({ pedido, destino: 'Restaurante', transacao, lado: 'casa', decididas: 9 }).texto,
+    `A Regra “PADARIA MODELO” passou 9${NBSP}Transações para Restaurante e vale também para as novas da Casa.`);
+  assert.equal(resultadoDaCorrecao({ pedido, destino: 'Restaurante', transacao, lado: 'casa', decididas: 1 }).texto,
+    `A Regra “PADARIA MODELO” passou 1${NBSP}Transação para Restaurante e vale também para as novas da Casa.`);
 });

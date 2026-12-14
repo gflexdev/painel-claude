@@ -2,12 +2,13 @@
 // Compromissos, com o mês próprio (‹ ›), só no painel largo. Por lado (Casa e GFLEX): o total, a média dos 3 meses
 // anteriores, a tabela por Categoria com a Diferença, as Transações em aberto e o Extraordinário à parte. Corrigir e
 // Classificar abrem a mesma janela (<dialog class="picker">), que manda a correção ao painel e relê.
-// Lê GET /api/financas/gastos (por lado e mês) e, quando a linha abre, as Transações da Categoria ou as em aberto.
+// Lê GET /api/financas/gastos (por lado e mês) e, quando a linha abre, as Transações da Categoria ou as em aberto. A
+// janela lê as Categorias ativas do lado e, com "Criar Regra", a prévia de quantas Transações a Regra pega.
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { FECHAR, icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS } from './icone.js';
 import {
-  ajudaDoTrecho, classificacaoDeHoje, colunaDoMes, destinoDaCorrecao, dinheiro, emAberto, erroDaCorrecao, gastosForaDoAr, linhaDaTransacao,
+  ajudaDoTrecho, alcanceDaRegra, classificacaoDeHoje, foraDosGastos, colunaDoMes, destinoDaCorrecao, dinheiro, emAberto, erroDaCorrecao, gastosForaDoAr, linhaDaTransacao,
   linhasDosGastos, mesDeHoje, mesSemGastos, mudarMes, naturezasDoLado, nomeDoMes, NOMES_DOS_LADOS, pedidoDaCorrecao, resultadoDaCorrecao,
   rotuloDaCategoria, rotuloDaMedia, rotuloDoMesAnterior, rotuloDoProximoMes, semExtraordinario, semGastos, soOMes, TEXTOS_DOS_GASTOS as T,
 } from './financas.js';
@@ -15,6 +16,8 @@ import {
 const SETA_ANTERIOR = 'M15 6l-6 6 6 6';
 const SETA_PROXIMA = 'M9 6l6 6-6 6';
 const LADOS = ['casa', 'gflex'];
+/** A prévia da Regra lê o histórico inteiro no serviço: espera a pessoa parar de digitar. */
+const ESPERA_DA_PREVIA_MS = 400;
 
 /**
  * @param {{ api: object, agora: () => number, repintar: () => void, preencher: Function, caixa: Function, secao: Function }} deps
@@ -30,6 +33,8 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
   /** O resultado da última correção, por lado, até a próxima ou a troca de mês. */
   const resultados = new Map();
   let projecao = null;
+  /** As Categorias ativas de cada lado (GET /api/financas/categorias), lidas ao abrir a janela; a leitura do minuto as esquece. */
+  const categoriasDoLado = new Map();
 
   // ---------- Leitura ----------
 
@@ -63,6 +68,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
   async function ler() {
     if (!projecao) return;
     mes ??= mesDeHoje(projecao);
+    categoriasDoLado.clear();
     for (const chave of [...listas.keys()]) if (!abertas.has(chave)) listas.delete(chave);
     await Promise.all([...LADOS.map(lerLado), ...[...abertas].map(lerLista)]);
   }
@@ -97,6 +103,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
   janela.id = 'fin-correcao';
   janela.setAttribute('aria-labelledby', 'fin-correcao-titulo');
   let salvando = false;
+  let abrindo = false;
   /** O controle que abriu a janela e, se ele sumir depois de salvar, o da lista dele (pelo data-foco). */
   let volta = { foco: null, reserva: null };
   fecharAoTocarFora(janela, { podeFechar: () => !salvando });
@@ -108,13 +115,31 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
   }
 
   /**
+   * As Categorias da janela: as ativas do lado; se o serviço não responder, as dos Gastos do mês. A de agora entra
+   * mesmo que já não esteja ativa, para o seletor mostrá-la.
+   */
+  async function categoriasDaJanela(lado, atual) {
+    if (!categoriasDoLado.has(lado)) {
+      try {
+        const lista = await api.get(`/api/financas/categorias?lado=${lado}`);
+        categoriasDoLado.set(lado, lista.map((c) => ({ id: c.id, nome: c.name })));
+      } catch { /* fica com as dos Gastos do mês, abaixo */ }
+    }
+    const doMes = linhasDosGastos(lados[lado]?.relatorio ?? { categories: [] }).filter((l) => l.abre).map((l) => ({ id: l.id, nome: l.nome }));
+    const lista = [...(categoriasDoLado.get(lado) ?? doMes)];
+    if (atual.categoriaId && !lista.some((c) => c.id === atual.categoriaId)) lista.push({ id: atual.categoriaId, nome: atual.categoria });
+    return lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  /**
    * Abre a janela para uma Transação. `atual`: { natureza, categoriaId, categoria, source, extraordinario, emAberto }.
    */
-  function abrir(transacao, lado, atual, foco) {
+  async function abrir(transacao, lado, atual, foco) {
+    if (janela.open || abrindo) return;
+    abrindo = true;
+    const categorias = await categoriasDaJanela(lado, atual).finally(() => { abrindo = false; });
     volta = foco;
     const linha = linhaDaTransacao(transacao, projecao);
-    const categorias = linhasDosGastos(lados[lado]?.relatorio ?? { categories: [] }).filter((l) => l.abre)
-      .map((l) => ({ id: l.id, nome: l.nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     const card = el('div', 'picker-card');
     const cabeca = el('header', 'picker-head');
     const titulo = el('h2', '', atual.emAberto ? T.janelaClassificar : T.janelaCorrigir);
@@ -189,8 +214,12 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     trecho.maxLength = 200;
     trecho.value = transacao.suggestedMatch ?? '';
     trecho.setAttribute('aria-describedby', 'fin-correcao-trecho-ajuda');
-    const ajuda = el('span', 'fin-ajuda', ajudaDoTrecho(lado));
+    const ajuda = el('span', 'fin-ajuda', `${ajudaDoTrecho(lado)} `);
     ajuda.id = 'fin-correcao-trecho-ajuda';
+    // O "Hoje casa com N" muda enquanto se digita: anunciado com calma, sem roubar o foco.
+    const alcance = el('span');
+    alcance.setAttribute('aria-live', 'polite');
+    ajuda.append(alcance);
     campoTrecho.append(rotuloTrecho, trecho, ajuda);
     blocoRegra.append(regra, campoTrecho);
 
@@ -211,7 +240,30 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
       campoTrecho.hidden = !querRegra.checked;
       salvar.textContent = salvando ? T.salvando : querRegra.checked ? T.salvarComRegra : T.salvar;
     };
-    form.addEventListener('change', sincronizar);
+    // A prévia da Regra (POST /api/financas/regras/previa): só com a decisão escolhida, que o serviço exige.
+    let espera = null;
+    let pedidoDaPrevia = 0;
+    const contar = () => {
+      clearTimeout(espera);
+      const minha = ++pedidoDaPrevia;
+      const match = trecho.value.trim();
+      const decisao = natureza() === 'gasto' ? (select.value ? { categoryId: select.value } : null) : natureza() ? { nature: natureza() } : null;
+      if (!querRegra.checked || !match || !decisao) {
+        alcance.textContent = '';
+        return;
+      }
+      espera = setTimeout(async () => {
+        alcance.textContent = T.contando;
+        let texto = '';
+        try {
+          texto = alcanceDaRegra(await api.post('/api/financas/regras/previa', { match, side: lado, ...decisao }));
+        } catch { /* sem a conta, a ajuda fica só com o que a Regra vale */ }
+        if (minha === pedidoDaPrevia) alcance.textContent = texto;
+      }, ESPERA_DA_PREVIA_MS);
+    };
+    form.addEventListener('change', () => { sincronizar(); contar(); });
+    trecho.addEventListener('input', contar);
+    janela.addEventListener('close', () => { clearTimeout(espera); pedidoDaPrevia += 1; }, { once: true });
     sincronizar();
 
     const avisar = ({ titulo: t, texto }, foco) => {
@@ -250,9 +302,10 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
         salvar.removeAttribute('aria-disabled');
         sincronizar();
       };
+      let decididas = null;
       if (pedido.correcao) {
         try {
-          await api.put(`${rota}/correcao`, pedido.correcao);
+          decididas = (await api.put(`${rota}/correcao`, pedido.correcao))?.decididas ?? null;
         } catch (error) {
           terminar();
           return avisar(erroDaCorrecao({ tipo: error.tipo, mensagem: error.message }));
@@ -272,7 +325,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
       }
       terminar();
       const destino = pedido.correcao ? destinoDaCorrecao(pedido.correcao, categorias, lado) : '';
-      resultados.set(lado, { ...resultadoDaCorrecao({ pedido, destino, transacao: linha, lado, falhaDaMarca }), anunciar: true });
+      resultados.set(lado, { ...resultadoDaCorrecao({ pedido, destino, transacao: linha, lado, decididas, falhaDaMarca }), anunciar: true });
       janela.close();
       // Os totais recalculados: o serviço classifica na leitura (ADR 0005 do financas).
       await ler();
@@ -466,14 +519,16 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     no.append(cabeca);
     if (fora) no.append(caixa(fora.titulo, fora.texto, { erro: true, status: true }));
     no.append(resultadoDoLado(id));
+    const naoGastos = foraDosGastos(id, relatorio.outsideSpending);
     if (mesSemGastos(relatorio)) {
       const vazio = semGastos(id, mes);
       no.append(caixa(vazio.titulo, vazio.texto));
-      return no;
+    } else {
+      no.append(emAbertoDoLado(id, relatorio.openCount));
+      if (linhasDosGastos(relatorio).length) no.append(tabelaDoLado(id, relatorio));
+      no.append(extraordinarioDoLado(id, relatorio));
     }
-    no.append(emAbertoDoLado(id, relatorio.openCount));
-    if (linhasDosGastos(relatorio).length) no.append(tabelaDoLado(id, relatorio));
-    no.append(extraordinarioDoLado(id, relatorio));
+    if (naoGastos) no.append(el('p', 'fin-rodape', naoGastos));
     return no;
   }
 
