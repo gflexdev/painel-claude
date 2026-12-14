@@ -16,7 +16,7 @@ import { VISOES } from '../public/navegacao.js';
 import {
   dia, diaCompleto, dinheiro, ehFinancas, foraDoAr, horaDe, importando, LIMITE_DO_EXTRATO as LIMITE_NA_TELA, linhaDaConta, linhaDoAviso,
   linhaDoCompromisso, NAO_CONFIGURADO, planoDaParcela, resultadoDoEnvio, rotuloDoEnvio, saldoDaConta, saldoNaTabela, semAviso, TEXTOS, valorComSinal,
-  ajudaDoTrecho, classificacaoDeHoje, colunaDoMes, destinoDaCorrecao, diferenca, emAberto, erroDaCorrecao, gastosForaDoAr, linhaDaTransacao, linhasDosGastos,
+  ajudaDoTrecho, classificacaoDeHoje, colunaDoMes, destinoDaCorrecao, diferenca, emAberto, erroDaCorrecao, erroDaLista, gastosForaDoAr, leituraDoLado, linhaDaTransacao, linhasDosGastos,
   mesDeHoje, mesSemGastos, mudarMes, naturezasDoLado, nomeDoMes, pedidoDaCorrecao, resultadoDaCorrecao, rotuloDaCategoria, rotuloDaMedia,
   rotuloDoMesAnterior, rotuloDoProximoMes, semExtraordinario, semGastos, TEXTOS_DOS_GASTOS, alcanceDaRegra, foraDosGastos,
 } from '../public/financas.js';
@@ -654,8 +654,16 @@ test('os textos dos Gastos (Web-Financas-Gastos): o mês, a média, a Diferença
     texto: 'Ainda não chegou nenhuma Transação deste mês. Envie o extrato de dezembro em cada conta da GFLEX, mais acima nesta visão.',
   });
   assert.match(semGastos('casa', '2026-12').texto, /Open Finance/);
-  assert.deepEqual(emAberto(5), { titulo: `5${NBSP}Transações em aberto`, ver: 'Ver as 5' });
-  assert.deepEqual(emAberto(1), { titulo: `1${NBSP}Transação em aberto`, ver: 'Ver' });
+  assert.deepEqual(emAberto(5, 'casa'), {
+    titulo: `5${NBSP}Transações em aberto`, ver: 'Ver as 5',
+    rotuloVer: 'Ver as 5 Transações em aberto da Casa', rotuloEsconder: 'Esconder as Transações em aberto da Casa',
+  });
+  assert.deepEqual(emAberto(1, 'gflex'), {
+    titulo: `1${NBSP}Transação em aberto`, ver: 'Ver',
+    rotuloVer: 'Ver a Transação em aberto da GFLEX', rotuloEsconder: 'Esconder a Transação em aberto da GFLEX',
+  });
+  assert.equal(emAberto(1200, 'casa').titulo, `1.200${NBSP}Transações em aberto`, 'a contagem leva o ponto do milhar');
+  assert.equal(erroDaLista('o serviço respondeu 502.'), 'Não consegui ler as Transações (o serviço respondeu 502). O painel tenta de novo a cada minuto.');
   assert.equal(TEXTOS_DOS_GASTOS.tudoClassificado, 'Tudo classificado: nenhuma Transação em aberto.');
   assert.equal(semExtraordinario('2026-11'), 'Nenhum Extraordinário em novembro.');
   const fora = gastosForaDoAr('2026-11', { tentouEm: new Date(2026, 10, 30, 14, 2).getTime(), erro: 'o serviço respondeu 502', comDados: false });
@@ -772,4 +780,14 @@ test('os textos dos dados novos: Fora dos Gastos, o "Hoje casa com N" e as Trans
     `A Regra “PADARIA MODELO” passou 9${NBSP}Transações para Restaurante e vale também para as novas da Casa.`);
   assert.equal(resultadoDaCorrecao({ pedido, destino: 'Restaurante', transacao, lado: 'casa', decididas: 1 }).texto,
     `A Regra “PADARIA MODELO” passou 1${NBSP}Transação para Restaurante e vale também para as novas da Casa.`);
+});
+
+test('Gastos: duas leituras certas e iguais deixam o retrato igual; só o erro leva a hora', () => {
+  const relatorio = { ...RELATORIO };
+  const primeira = leituraDoLado(null, '2026-11', { relatorio, agora: 1000 });
+  const segunda = leituraDoLado(primeira, '2026-11', { relatorio: { ...RELATORIO }, agora: 61_000 });
+  assert.equal(JSON.stringify(segunda), JSON.stringify(primeira), 'a leitura do minuto seguinte não repinta a visão');
+  const falhou = leituraDoLado(segunda, '2026-11', { erro: 'o serviço respondeu 502', agora: 121_000 });
+  assert.deepEqual(falhou, { mes: '2026-11', relatorio, erro: 'o serviço respondeu 502', tentouEm: 121_000 }, 'o erro guarda o que se lia antes e a hora');
+  assert.equal(leituraDoLado(segunda, '2026-12', { erro: 'x', agora: 1 }).relatorio, null, 'o erro de outro mês não mostra o relatório deste');
 });
