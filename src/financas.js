@@ -1,7 +1,8 @@
 // src/financas.js
 // A visão Finanças (#/financas): o painel, no Mac, lê o serviço `financas` (GET /api/proximos-30-dias, atrás do Access
 // da Cloudflare) e entrega a Projeção às Telas. Também manda cada Aviso de finanças novo, uma vez, por Web Push.
-// E repassa ao serviço o extrato OFX que o dono envia numa Conta manual (POST /api/contas-manuais/<id>/extrato).
+// E repassa ao serviço o extrato OFX que o dono envia numa Conta manual (POST /api/contas-manuais/<id>/extrato) e os
+// Gastos do mês (#154): a leitura dos Gastos e das Transações e a correção e o Extraordinário de uma Transação.
 // O endereço e as credenciais vêm de config.financas (src/config.js) e nunca vão ao log, à resposta ou ao Aviso; o
 // arquivo e os valores do extrato não vão ao log nem ficam no painel.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,17 @@ const ROTA_DO_EXTRATO = /^\/api\/financas\/contas-manuais\/([0-9a-f]{8}-[0-9a-f]
 /** O mesmo limite do serviço (2 MB): o painel não carrega o que ele recusaria. */
 export const LIMITE_DO_EXTRATO = 2 * 1024 * 1024;
 const TEMPO_DO_ENVIO_MS = 60_000;
+/** Os Gastos do mês: o painel repassa ao serviço, sem guardar. O caminho só leva o que passou por estes formatos. */
+const ROTA_DOS_GASTOS = '/api/financas/gastos';
+const ROTA_DO_EM_ABERTO = '/api/financas/gastos/em-aberto';
+const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
+const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
+/** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
+export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
+const LADOS = new Set(['casa', 'gflex']);
+const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** A correção é um objeto pequeno (Categoria, natureza, Regra com o trecho). */
+const LIMITE_DA_CORRECAO = 4096;
 /** O serviço é lido no máximo uma vez por minuto, por mais Telas abertas que haja. */
 export const VALIDADE_DE_FINANCAS_MS = 60_000;
 /** O tique que manda os Avisos novos. */
@@ -59,6 +71,26 @@ export async function enviarAoServico({ url, token, accessId, accessSecret }, id
   return { status: response.status, corpo };
 }
 
+/**
+ * Transporte de verdade dos Gastos: GET, ou PUT com o JSON, sem seguir redirecionamento. `caminho` já vem validado.
+ * Devolve o status e o JSON (ou null).
+ */
+export async function pedirAoServico({ url, token, accessId, accessSecret }, metodo, caminho, corpo) {
+  const response = await fetch(`${url}${caminho}`, {
+    method: metodo,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(TEMPO_DO_SERVICO_MS),
+    headers: {
+      Authorization: `Bearer ${token}`, 'CF-Access-Client-Id': accessId, 'CF-Access-Client-Secret': accessSecret, Accept: 'application/json',
+      ...(corpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  let json = null;
+  try { json = await response.json(); } catch { /* sem corpo */ }
+  return { status: response.status, corpo: json };
+}
+
 const ehContagem = (c) => c && Number.isInteger(c.added) && Number.isInteger(c.repeated) && typeof c.balanceUpdated === 'boolean';
 const ehPeriodo = (p) => p && typeof p.start === 'string' && typeof p.end === 'string';
 
@@ -84,7 +116,7 @@ export function tipoDaRecusa(status, mensagem = '') {
  * false`. Com erro, a Projeção é a última boa (ou null). Pedidos juntos durante a leitura esperam a mesma.
  * @param {{ config: () => (object | null), ler?: Function, agora?: () => number, validade?: number }} deps
  */
-export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoServico, agora = Date.now, validade = VALIDADE_DE_FINANCAS_MS }) {
+export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoServico, pedir = pedirAoServico, agora = Date.now, validade = VALIDADE_DE_FINANCAS_MS }) {
   let ultima = null;
   let lendo = null;
   // Sobe a cada extrato importado: a leitura que começou antes dele não volta a ser a última.
@@ -138,17 +170,101 @@ export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoSe
       if (tipo === 'fora' || tipo === 'credenciais') return { status: 502, tipo, erro: tipo === 'fora' ? 'o serviço de Finanças não respondeu' : motivoDaFalha({ status }) };
       return { status, tipo, erro: mensagem || `o serviço respondeu ${status}` };
     },
+    /**
+     * Repassa um pedido dos Gastos ao serviço. Devolve { status: 200, data } ou { status, tipo, erro }: a recusa do
+     * serviço (400, 404) vem com a mensagem dele, para o dono; fora do ar e credenciais viram 502. `ehValido` confere a
+     * forma do que voltou: fora dela é o serviço que falhou, não dado.
+     */
+    async repassar(metodo, caminho, corpo, ehValido = () => true) {
+      const ajuste = config();
+      if (!ajuste) return { status: 409, tipo: 'nao-configurado', erro: 'Finanças não está ligada neste painel' };
+      let resposta;
+      try {
+        resposta = await pedir(ajuste, metodo, caminho, corpo);
+      } catch (error) {
+        return { status: 502, tipo: 'fora', erro: motivoDaFalha(error) };
+      }
+      const { status, corpo: json } = resposta;
+      if (status >= 200 && status < 300) {
+        return json !== null && ehValido(json) ? { status: 200, data: json } : { status: 502, tipo: 'fora', erro: 'o serviço devolveu algo que o painel não esperava' };
+      }
+      if (status === 400 || status === 404) {
+        const mensagem = typeof json?.message === 'string' ? json.message.slice(0, 300) : '';
+        return { status, tipo: 'recusado', erro: mensagem || `o serviço respondeu ${status}` };
+      }
+      const tipo = tipoDaRecusa(status) === 'credenciais' ? 'credenciais' : 'fora';
+      return { status: 502, tipo, erro: motivoDaFalha({ status }) };
+    },
   };
+}
+
+const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categories) && Array.isArray(r.extraordinary?.transactions) && Number.isInteger(r.openCount);
+const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
+
+/**
+ * O pedido dos Gastos que o navegador fez, como o serviço o recebe: { metodo, caminho, corpo?, ehValido } ou { erro } (400).
+ * O que vai no caminho passou pelos formatos acima; o corpo da correção é relido (só JSON, só objeto).
+ * @returns {Promise<object | null>} null quando o caminho não é dos Gastos
+ */
+async function pedidoDosGastos(req, url) {
+  const lado = url.searchParams.get('lado');
+  const mes = url.searchParams.get('mes');
+  const daLista = (caminho, ehValido) => (req.method !== 'GET' ? { metodo: 405 } : { metodo: 'GET', caminho, ehValido });
+  if (url.pathname === ROTA_DOS_GASTOS || url.pathname === ROTA_DO_EM_ABERTO) {
+    if (!LADOS.has(lado) || !MES.test(mes ?? '')) return { erro: 'lado (casa ou gflex) e mês (AAAA-MM) inválidos' };
+    const consulta = `side=${lado}&month=${mes}`;
+    return url.pathname === ROTA_DOS_GASTOS ? daLista(`/api/gastos?${consulta}`, ehRelatorio) : daLista(`/api/gastos/em-aberto?${consulta}`, Array.isArray);
+  }
+  const categoria = url.pathname.match(ROTA_DA_CATEGORIA);
+  if (categoria) {
+    if (!MES.test(mes ?? '')) return { erro: 'mês (AAAA-MM) inválido' };
+    return daLista(`/api/gastos/categorias/${categoria[1].toLowerCase()}/transacoes?month=${mes}`, Array.isArray);
+  }
+  const transacao = url.pathname.match(ROTA_DA_TRANSACAO);
+  if (!transacao) return null;
+  if (req.method !== 'PUT') return { metodo: 405 };
+  let ref;
+  try { ref = decodeURIComponent(transacao[1]); } catch { ref = ''; }
+  if (!REF_DA_TRANSACAO.test(ref)) return { erro: 'Transação inválida' };
+  let corpo;
+  try {
+    corpo = JSON.parse(await readBody(req, LIMITE_DA_CORRECAO));
+  } catch {
+    return { erro: 'o pedido não é um objeto JSON de até 4 KB' };
+  }
+  if (!ehObjeto(corpo)) return { erro: 'o pedido não é um objeto JSON de até 4 KB' };
+  return { metodo: 'PUT', caminho: `/api/transacoes/${encodeURIComponent(ref)}/${transacao[2]}`, corpo, ehValido: ehObjeto };
 }
 
 /**
  * GET /api/financas → { success, data: { configurado, projecao, erro, lidoEm, tentouEm } } e
  * POST /api/financas/contas-manuais/<id>/extrato (o OFX no corpo, até 2 MB) → { success, data: contagens } ou
- * { success: false, tipo, error }. As duas só com o token das Telas.
+ * { success: false, tipo, error }. E os Gastos do mês, repassados ao serviço (README de gflexdev/financas):
+ * GET /api/financas/gastos?lado=&mes=, GET /api/financas/gastos/em-aberto?lado=&mes=,
+ * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
+ * PUT /api/financas/transacoes/<ref>/extraordinario. Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken }) {
   return {
     async handle(req, res, url) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/)/.test(url.pathname)) {
+        // O token antes de tudo: sem ele, nem o corpo é lido.
+        if (!hasToken(req, url)) {
+          req.resume();
+          sendJson(res, 401, { success: false, error: 'token inválido' });
+          return true;
+        }
+        const pedido = await pedidoDosGastos(req, url);
+        if (!pedido) return false;
+        if (pedido.metodo === 405 || pedido.erro) {
+          req.resume();
+          sendJson(res, pedido.erro ? 400 : 405, { success: false, error: pedido.erro ?? 'método não permitido' });
+          return true;
+        }
+        const r = await financas.repassar(pedido.metodo, pedido.caminho, pedido.corpo, pedido.ehValido);
+        sendJson(res, r.status, r.data ? { success: true, data: r.data } : { success: false, tipo: r.tipo, error: r.erro });
+        return true;
+      }
       const envio = url.pathname.match(ROTA_DO_EXTRATO);
       if (envio) {
         if (req.method !== 'POST' || !hasToken(req, url)) {

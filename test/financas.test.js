@@ -16,6 +16,9 @@ import { VISOES } from '../public/navegacao.js';
 import {
   dia, diaCompleto, dinheiro, ehFinancas, foraDoAr, horaDe, importando, LIMITE_DO_EXTRATO as LIMITE_NA_TELA, linhaDaConta, linhaDoAviso,
   linhaDoCompromisso, NAO_CONFIGURADO, planoDaParcela, resultadoDoEnvio, rotuloDoEnvio, saldoDaConta, saldoNaTabela, semAviso, TEXTOS, valorComSinal,
+  ajudaDoTrecho, classificacaoDeHoje, colunaDoMes, destinoDaCorrecao, diferenca, emAberto, erroDaCorrecao, gastosForaDoAr, linhaDaTransacao, linhasDosGastos,
+  mesDeHoje, mesSemGastos, mudarMes, naturezasDoLado, nomeDoMes, pedidoDaCorrecao, resultadoDaCorrecao, rotuloDaCategoria, rotuloDaMedia,
+  rotuloDoMesAnterior, rotuloDoProximoMes, semExtraordinario, semGastos, TEXTOS_DOS_GASTOS,
 } from '../public/financas.js';
 
 const NBSP = '\u00a0';
@@ -501,4 +504,220 @@ test('os textos do envio (quadro Financas-Extrato): importado neutro com as cont
   assert.equal(erro({ tipo: 'recusado', mensagem: 'O arquivo OFX repete o identificador de uma Transação com dados diferentes; nada foi importado. Baixe o extrato de novo no banco.' }),
     'Nada foi importado: o serviço recusou o arquivo. O arquivo OFX repete o identificador de uma Transação com dados diferentes. Baixe o extrato de novo no banco.');
   assert.equal(erro({ mensagem: 'o Mac não respondeu. Confira a conexão e tente de novo' }), 'Nada foi importado: o Mac não respondeu. Confira a conexão e tente de novo.');
+});
+
+// ---------- Gastos do mês (#154) ----------
+
+const CATEGORIA = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const REF_PLUGGY = 'pluggy:tx-exemplo-1';
+const REF_OFX = `ofx:${ID}:FIT/123 45`;
+/** Os Gastos de exemplo do quadro Web-Financas-Gastos (Casa, novembro). */
+const RELATORIO = {
+  side: 'casa', month: '2026-11',
+  categories: [
+    { categoryId: 'c-mercado', name: 'Mercado', total: 2140, average: 1980 },
+    { categoryId: 'c-restaurante', name: 'Restaurante', total: 1310, average: 860 },
+    { categoryId: 'c-saude', name: 'Saúde', total: 450, average: 610 },
+    { categoryId: 'c-escola', name: 'Escola', total: 1880, average: 1880 },
+  ],
+  spouseTransfer: { total: 1000, average: 1000 },
+  total: 6780, average: 6330,
+  extraordinary: { total: 4500, transactions: [{ ref: REF_PLUGGY, date: '2026-11-18', description: 'Loja de Móveis Exemplo', amount: -4500, accountRef: 'sicredi', source: 'pluggy', extraordinary: true, pluggyCategory: null, suggestedMatch: 'LOJA DE MOVEIS' }] },
+  openCount: 5,
+};
+
+function pedirPelaRota(rotas, { token = 'ok', caminho, method = 'GET', corpo } = {}) {
+  const bytes = Buffer.from(corpo === undefined ? '' : typeof corpo === 'string' ? corpo : JSON.stringify(corpo));
+  const req = Readable.from(bytes.length ? [bytes] : []);
+  Object.assign(req, { method, headers: { authorization: token ? `Bearer ${token}` : '', 'content-length': String(bytes.length) } });
+  const res = { status: 0, body: '', writeHead(s) { this.status = s; }, end(b) { this.body = b; } };
+  return rotas.handle(req, res, new URL(`http://x${caminho}`))
+    .then((tratou) => ({ tratou, status: res.status, corpo: res.body ? JSON.parse(res.body) : null }));
+}
+
+function servicoFalso(resposta = { status: 200, corpo: RELATORIO }) {
+  const pedidos = [];
+  const pedir = async (ajuste, metodo, caminho, corpo) => {
+    pedidos.push({ ajuste, metodo, caminho, corpo });
+    if (resposta instanceof Error) throw resposta;
+    return typeof resposta === 'function' ? resposta(caminho) : resposta;
+  };
+  return { pedidos, financas: createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, pedir }) };
+}
+
+test('os Gastos: só o token das Telas, antes de ler o corpo; o lado, o mês, o id e o ref validados antes de ir ao serviço', async () => {
+  const { pedidos, financas } = servicoFalso();
+  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234') });
+  const t = 'token-das-telas-1234';
+  for (const caminho of ['/api/financas/gastos?lado=casa&mes=2026-11', '/api/financas/gastos/em-aberto?lado=casa&mes=2026-11', `/api/financas/gastos/categorias/${CATEGORIA}/transacoes?mes=2026-11`]) {
+    assert.equal((await pedirPelaRota(rotas, { caminho, token: 'token-da-bancada-5678' })).status, 401);
+    assert.equal((await pedirPelaRota(rotas, { caminho, token: '' })).status, 401);
+    assert.equal((await pedirPelaRota(rotas, { caminho, token: t, method: 'POST' })).status, 405);
+  }
+  const correcao = `/api/financas/transacoes/${encodeURIComponent(REF_PLUGGY)}/correcao`;
+  assert.equal((await pedirPelaRota(rotas, { caminho: correcao, method: 'PUT', corpo: { categoryId: CATEGORIA }, token: 'token-da-bancada-5678' })).status, 401);
+  assert.equal((await pedirPelaRota(rotas, { caminho: correcao, token: t })).status, 405, 'a correção é só PUT');
+  for (const caminho of [
+    '/api/financas/gastos?lado=outro&mes=2026-11', '/api/financas/gastos?lado=casa&mes=2026-13', '/api/financas/gastos?lado=casa',
+    '/api/financas/gastos/em-aberto?lado=casa&mes=26-11', `/api/financas/gastos/categorias/${CATEGORIA}/transacoes?mes=novembro`,
+  ]) assert.equal((await pedirPelaRota(rotas, { caminho, token: t })).status, 400, caminho);
+  for (const ref of ['manual:x', 'pluggy:../../proximos-30-dias', 'ofx:nao-e-uuid:1', '%E0%A4%A']) {
+    const r = await pedirPelaRota(rotas, { caminho: `/api/financas/transacoes/${ref.startsWith('%') ? ref : encodeURIComponent(ref)}/correcao`, method: 'PUT', corpo: {}, token: t });
+    assert.equal(r.status, 400, ref);
+  }
+  for (const corpo of ['não é json', '[1, 2]', 'null', JSON.stringify({ match: 'x'.repeat(5000) })]) {
+    assert.equal((await pedirPelaRota(rotas, { caminho: correcao, method: 'PUT', corpo, token: t })).status, 400, corpo.slice(0, 20));
+  }
+  assert.equal((await pedirPelaRota(rotas, { caminho: '/api/financas/gastos/categorias/nao-e-uuid/transacoes?mes=2026-11', token: t })).tratou, false);
+  assert.equal(pedidos.length, 0, 'nada recusado chegou ao serviço');
+  assert.equal(isDisplayRoute('GET', '/api/financas/gastos'), false);
+});
+
+test('os Gastos: o painel repassa ao serviço (caminho, método e corpo) e devolve o que veio, sem segredo', async () => {
+  const { pedidos, financas } = servicoFalso((caminho) => ({ status: 200, corpo: caminho.startsWith('/api/gastos?') ? RELATORIO : caminho.startsWith('/api/transacoes/') ? { ref: REF_OFX, correcao: null } : [] }));
+  const rotas = createFinancasRoutes({ financas, hasToken: () => true });
+  const gastos = await pedirPelaRota(rotas, { caminho: '/api/financas/gastos?lado=casa&mes=2026-11' });
+  assert.deepEqual([gastos.status, gastos.corpo], [200, { success: true, data: RELATORIO }]);
+  await pedirPelaRota(rotas, { caminho: '/api/financas/gastos/em-aberto?lado=gflex&mes=2026-12' });
+  await pedirPelaRota(rotas, { caminho: `/api/financas/gastos/categorias/${CATEGORIA.toUpperCase()}/transacoes?mes=2026-11` });
+  const corpo = { categoryId: CATEGORIA, createRule: { match: 'PADARIA MODELO', side: 'casa' } };
+  const r = await pedirPelaRota(rotas, { caminho: `/api/financas/transacoes/${encodeURIComponent(REF_OFX)}/correcao`, method: 'PUT', corpo });
+  assert.equal(r.status, 200);
+  await pedirPelaRota(rotas, { caminho: `/api/financas/transacoes/${encodeURIComponent(REF_PLUGGY)}/extraordinario`, method: 'PUT', corpo: { extraordinary: true } });
+  assert.deepEqual(pedidos.map((p) => [p.metodo, p.caminho, p.corpo]), [
+    ['GET', '/api/gastos?side=casa&month=2026-11', undefined],
+    ['GET', '/api/gastos/em-aberto?side=gflex&month=2026-12', undefined],
+    ['GET', `/api/gastos/categorias/${CATEGORIA}/transacoes?month=2026-11`, undefined],
+    ['PUT', `/api/transacoes/${encodeURIComponent(REF_OFX)}/correcao`, corpo],
+    ['PUT', `/api/transacoes/${encodeURIComponent(REF_PLUGGY)}/extraordinario`, { extraordinary: true }],
+  ]);
+  assert.ok(pedidos.every((p) => p.ajuste === AJUSTE), 'com o token e o service token do Access');
+  for (const segredo of [AJUSTE.token, AJUSTE.accessId, AJUSTE.accessSecret, AJUSTE.url]) assert.ok(!JSON.stringify(gastos.corpo).includes(segredo));
+});
+
+test('os Gastos: a recusa do serviço vem com a mensagem dele; fora do ar, credenciais e resposta torta viram 502; sem config, 409', async () => {
+  const caminho = `/api/financas/transacoes/${encodeURIComponent(REF_PLUGGY)}/correcao`;
+  const pedir = async (resposta) => {
+    const { financas } = servicoFalso(resposta);
+    return pedirPelaRota(createFinancasRoutes({ financas, hasToken: () => true }), { caminho, method: 'PUT', corpo: { nature: 'retirada' } });
+  };
+  const recusa = await pedir({ status: 400, corpo: { message: 'O trecho “X” não está na descrição desta Transação.' } });
+  assert.deepEqual([recusa.status, recusa.corpo.tipo, recusa.corpo.error], [400, 'recusado', 'O trecho “X” não está na descrição desta Transação.']);
+  assert.deepEqual([(await pedir({ status: 404, corpo: { message: 'Transação pluggy:x não existe' } })).corpo.tipo], ['recusado']);
+  const login = await pedir({ status: 302, corpo: null });
+  assert.deepEqual([login.status, login.corpo.tipo], [502, 'credenciais']);
+  const fora = await pedir(new Error(`fetch ${AJUSTE.url} falhou`));
+  assert.deepEqual([fora.status, fora.corpo.tipo], [502, 'fora']);
+  assert.ok(!fora.corpo.error.includes(AJUSTE.url), 'o motivo não leva o endereço');
+  assert.equal((await pedir({ status: 500, corpo: { message: 'erro interno' } })).corpo.tipo, 'fora');
+  const { financas } = servicoFalso({ status: 200, corpo: { categories: 'não é lista' } });
+  const torto = await pedirPelaRota(createFinancasRoutes({ financas, hasToken: () => true }), { caminho: '/api/financas/gastos?lado=casa&mes=2026-11' });
+  assert.deepEqual([torto.status, torto.corpo.tipo], [502, 'fora']);
+  const semConfig = createFinancas({ config: () => null, pedir: async () => assert.fail('sem config não vai à rede') });
+  assert.equal((await semConfig.repassar('GET', '/api/gastos?side=casa&month=2026-11')).status, 409);
+});
+
+test('os Gastos não escrevem no log: nem valor, nem descrição, nem o corpo da correção', () => {
+  const codigo = readFileSync(new URL('../src/financas.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(codigo, /console\.|logError|registrar\(/);
+  const tela = readFileSync(new URL('../public/financas-gastos-view.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(tela, /console\./);
+});
+
+test('os textos dos Gastos (Web-Financas-Gastos): o mês, a média, a Diferença só com o sinal e o negrito de +25%', () => {
+  assert.deepEqual([mudarMes('2026-01', -1), mudarMes('2026-12', 1), mudarMes('2026-11', -3)], ['2025-12', '2027-01', '2026-08']);
+  assert.equal(mesDeHoje(PROJECAO), '2026-12');
+  assert.deepEqual([nomeDoMes('2026-11'), colunaDoMes('2026-11'), rotuloDaMedia('2026-11'), rotuloDaMedia('2026-02')],
+    ['novembro de 2026', 'Novembro', 'média de ago a out', 'média de nov a jan']);
+  assert.deepEqual([rotuloDoMesAnterior('2026-11'), rotuloDoProximoMes('2026-11')], ['Mês anterior, outubro de 2026', 'Próximo mês, dezembro de 2026']);
+  assert.deepEqual(diferenca(2140, 1980), { texto: '+8%', forte: false });
+  assert.deepEqual(diferenca(1310, 860), { texto: '+52%', forte: true });
+  assert.deepEqual(diferenca(1180, 940), { texto: '+26%', forte: true });
+  assert.deepEqual(diferenca(450, 610), { texto: '−26%', forte: false }, 'a queda nunca é negrito');
+  assert.deepEqual(diferenca(1880, 1880), { texto: 'igual', forte: false });
+  assert.deepEqual(diferenca(300, 0), { texto: 'sem média', forte: false });
+  const linhas = linhasDosGastos(RELATORIO);
+  assert.deepEqual(linhas.map((l) => [l.nome, l.valor, l.valorDaMedia, l.diferenca.texto, l.abre]), [
+    ['Mercado', '2.140,00', '1.980,00', '+8%', true],
+    ['Escola', '1.880,00', '1.880,00', 'igual', true],
+    ['Restaurante', '1.310,00', '860,00', '+52%', true],
+    ['Repasse à esposa', '1.000,00', '1.000,00', 'igual', false],
+    ['Saúde', '450,00', '610,00', '−26%', true],
+  ]);
+  assert.equal(linhasDosGastos({ ...RELATORIO, side: 'gflex', spouseTransfer: null }).some((l) => l.nome === 'Repasse à esposa'), false);
+  assert.equal(mesSemGastos(RELATORIO), false);
+  const vazio = { ...RELATORIO, categories: [{ categoryId: 'c', name: 'Mercado', total: 0, average: 900 }], spouseTransfer: { total: 0, average: 0 }, extraordinary: { total: 0, transactions: [] }, openCount: 0 };
+  assert.equal(mesSemGastos(vazio), true);
+  assert.equal(mesSemGastos({ ...vazio, openCount: 2 }), false, 'com Transação em aberto, o mês não está vazio');
+  assert.deepEqual(semGastos('gflex', '2026-12'), {
+    titulo: 'Nenhum Gasto da GFLEX em dezembro',
+    texto: 'Ainda não chegou nenhuma Transação deste mês. Envie o extrato de dezembro em cada conta da GFLEX, mais acima nesta visão.',
+  });
+  assert.match(semGastos('casa', '2026-12').texto, /Open Finance/);
+  assert.deepEqual(emAberto(5), { titulo: `5${NBSP}Transações em aberto`, ver: 'Ver as 5' });
+  assert.deepEqual(emAberto(1), { titulo: `1${NBSP}Transação em aberto`, ver: 'Ver' });
+  assert.equal(TEXTOS_DOS_GASTOS.tudoClassificado, 'Tudo classificado: nenhuma Transação em aberto.');
+  assert.equal(semExtraordinario('2026-11'), 'Nenhum Extraordinário em novembro.');
+  const fora = gastosForaDoAr('2026-11', { tentouEm: new Date(2026, 10, 30, 14, 2).getTime(), erro: 'o serviço respondeu 502', comDados: false });
+  assert.deepEqual(fora, {
+    titulo: 'Não consegui ler os Gastos de novembro',
+    texto: 'A última tentativa falhou às 14:02 (o serviço respondeu 502). O painel tenta de novo a cada minuto e mostra os Gastos quando o serviço responder.',
+  });
+});
+
+test('as Transações e a janela de correção (Financas-Gastos-Estados): de onde veio, o que é, o pedido e o resultado', () => {
+  const t = { ref: REF_PLUGGY, date: '2026-11-17', description: 'Hortifrúti Modelo', amount: -236.7, accountRef: 'sicredi', source: 'regra', extraordinary: false, suggestedMatch: 'HORTIFRUTI MODELO' };
+  assert.deepEqual(linhaDaTransacao(t, PROJECAO), { ref: REF_PLUGGY, dia: '17/11', titulo: 'Hortifrúti Modelo', conta: 'Sicredi', nota: 'Sicredi · pela sua Regra', valor: '−236,70' });
+  assert.equal(linhaDaTransacao({ ...t, source: 'pluggy', accountRef: 'desconhecida', description: '' }, PROJECAO).nota, '', 'a Pluggy é o comum: não vira nota');
+  assert.equal(linhaDaTransacao({ ...t, description: ' ' }, PROJECAO).titulo, 'Transação sem descrição');
+  assert.equal(classificacaoDeHoje({ categoria: 'Mercado', source: 'pluggy' }), 'Hoje: Mercado, pela categoria da Pluggy.');
+  assert.equal(classificacaoDeHoje({ categoria: 'Mercado', source: 'correcao' }), 'Hoje: Mercado, pela sua correção.');
+  assert.equal(classificacaoDeHoje({ emAberto: true }), 'Hoje: em aberto, fora dos totais.');
+  assert.equal(classificacaoDeHoje({ extraordinario: true }), 'Hoje: no Extraordinário, fora do total e da média.');
+  assert.deepEqual(naturezasDoLado('casa').map((n) => n.rotulo), ['Gasto', 'Movimentação interna', 'Retirada', 'Repasse à esposa']);
+  assert.equal(naturezasDoLado('gflex').some((n) => n.valor === 'repasse_esposa'), false, 'o Repasse à esposa é só da Casa');
+  assert.deepEqual([rotuloDaCategoria('casa'), ajudaDoTrecho('gflex')], ['Categoria da Casa', 'Vale para a GFLEX, nas Transações antigas e nas novas.']);
+  assert.deepEqual([TEXTOS_DOS_GASTOS.janelaCorrigir, TEXTOS_DOS_GASTOS.cancelar, TEXTOS_DOS_GASTOS.salvar, TEXTOS_DOS_GASTOS.salvarComRegra],
+    ['Corrigir Transação', 'Cancelar', 'Salvar correção', 'Salvar e criar Regra']);
+
+  const inicial = { natureza: 'gasto', categoriaId: 'c-mercado', extraordinario: false };
+  const base = { inicial, natureza: 'gasto', categoriaId: 'c-mercado', extraordinario: false, regra: false, trecho: 'PADARIA MODELO', lado: 'casa' };
+  assert.deepEqual(pedidoDaCorrecao(base), { nada: true }, 'nada mudou: não vai ao serviço');
+  assert.deepEqual(pedidoDaCorrecao({ ...base, categoriaId: 'c-restaurante' }), { correcao: { categoryId: 'c-restaurante' }, extraordinario: null });
+  assert.deepEqual(pedidoDaCorrecao({ ...base, natureza: 'retirada' }), { correcao: { nature: 'retirada' }, extraordinario: null });
+  assert.deepEqual(pedidoDaCorrecao({ ...base, extraordinario: true }), { correcao: null, extraordinario: true }, 'só a marca: a correção não vai');
+  assert.deepEqual(pedidoDaCorrecao({ ...base, categoriaId: 'c-restaurante', regra: true, trecho: '  PADARIA MODELO ' }),
+    { correcao: { categoryId: 'c-restaurante', createRule: { match: 'PADARIA MODELO', side: 'casa' } }, extraordinario: null });
+  assert.equal(pedidoDaCorrecao({ ...base, categoriaId: null }).campo, 'categoria');
+  assert.equal(pedidoDaCorrecao({ ...base, regra: true, trecho: ' ' }).campo, 'trecho');
+  assert.equal(pedidoDaCorrecao({ ...base, inicial: { natureza: null, categoriaId: null, extraordinario: false }, natureza: null, regra: true }).campo, 'natureza');
+  assert.deepEqual(pedidoDaCorrecao({ ...base, inicial: { natureza: null, categoriaId: null, extraordinario: false } }), { correcao: { categoryId: 'c-mercado' }, extraordinario: null },
+    'em aberto: classificar é corrigir');
+  assert.equal(pedidoDaCorrecao({ ...base, inicial: { natureza: null, categoriaId: null, extraordinario: false, emAberto: true }, natureza: null }).campo, 'natureza',
+    'classificar sem escolher: pede a escolha, não fecha calado');
+
+  const transacao = { titulo: 'Padaria Modelo', dia: '21/11' };
+  const categorias = [{ id: 'c-restaurante', nome: 'Restaurante' }];
+  const comRegra = pedidoDaCorrecao({ ...base, categoriaId: 'c-restaurante', regra: true });
+  assert.equal(destinoDaCorrecao(comRegra.correcao, categorias, 'casa'), 'Restaurante');
+  assert.equal(destinoDaCorrecao({ nature: 'movimentacao_interna' }, categorias, 'casa'), 'Movimentação interna');
+  assert.deepEqual(resultadoDaCorrecao({ pedido: comRegra, destino: 'Restaurante', transacao, lado: 'casa' }), {
+    erro: false, titulo: 'Correção salva.',
+    texto: 'A Regra “PADARIA MODELO” passa para Restaurante as Transações da Casa com esse trecho, as antigas e as novas.',
+  });
+  assert.equal(resultadoDaCorrecao({ pedido: { correcao: { nature: 'retirada' }, extraordinario: true }, destino: 'Retirada', transacao, lado: 'gflex' }).texto,
+    'Padaria Modelo, de 21/11, agora é Retirada. Ela foi para o Extraordinário, fora do total e da média.');
+  assert.equal(resultadoDaCorrecao({ pedido: { correcao: null, extraordinario: false }, destino: '', transacao, lado: 'casa' }).texto, 'Padaria Modelo voltou para os Gastos do mês.');
+  const parcial = resultadoDaCorrecao({ pedido: { correcao: { nature: 'retirada' }, extraordinario: true }, destino: 'Retirada', transacao, lado: 'casa', falhaDaMarca: 'o serviço de Finanças não respondeu.' });
+  assert.deepEqual([parcial.erro, parcial.titulo], [true, 'A correção foi salva, mas o Extraordinário não.']);
+  assert.match(parcial.texto, /agora é Retirada\. o serviço de Finanças não respondeu\. Abra o Corrigir de novo para marcar\.$/);
+
+  assert.deepEqual(erroDaCorrecao({ tipo: 'fora' }), {
+    titulo: 'Nada foi salvo: o serviço de Finanças não respondeu.',
+    texto: 'A janela continua aberta com o que você escolheu. Tente salvar de novo daqui a alguns minutos.',
+  });
+  assert.deepEqual(erroDaCorrecao({ tipo: 'recusado', mensagem: 'O trecho “X” não está na descrição desta Transação.' }),
+    { titulo: 'Nada foi salvo.', texto: 'O trecho “X” não está na descrição desta Transação.' });
+  assert.match(erroDaCorrecao({ tipo: 'credenciais' }).texto, /config\.json/);
+  assert.equal(erroDaCorrecao({ mensagem: 'o Mac não respondeu. Confira a conexão e tente de novo' }).titulo, 'Nada foi salvo: o Mac não respondeu. Confira a conexão e tente de novo.');
 });

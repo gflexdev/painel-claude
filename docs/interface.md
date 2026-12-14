@@ -98,7 +98,14 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   para a média dos 3 meses leva só o sinal; +25% ou mais fica em negrito, sem cor. Em aberto e tudo classificado são
   neutros (nada de Aviso). O Extraordinário fica à parte, de borda tracejada, fora do total e da média. Corrigir e
   Classificar abrem a mesma janela (`<dialog class="picker">`), que diz de onde veio a classificação atual; botões
-  neutros, "Cancelar" e "Salvar correção" (ou "Salvar e criar Regra").
+  neutros, "Cancelar" e "Salvar correção" (ou "Salvar e criar Regra"). Na tela (#154), o que o serviço ainda não dá
+  fica de fora do quadro: a linha "Fora dos Gastos" (Movimentações internas e Retiradas), o "Hoje casa com N" da Regra
+  e a contagem do "Correção salva" (o resultado diz que a Regra vale para as antigas e as novas). A lista de Categorias
+  da janela são as do lado que aparecem no mês ou na média; o Repasse à esposa não abre (não é Categoria); o
+  Extraordinário não diz a Categoria de cada Transação. Sem média, a Diferença diz "sem média". Classificar sem escolher
+  pede a escolha; enquanto salva, o botão fica `aria-disabled`, como o do extrato. Se a correção vai e a marca de
+  Extraordinário não, o lado mostra no erro o que ficou de fora. O título da seção usa a letra das outras seções da
+  visão, não a maior do quadro.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não

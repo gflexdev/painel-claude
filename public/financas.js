@@ -1,7 +1,7 @@
 // A visão Finanças (#/financas): o dinheiro da Casa e da GFLEX nos próximos 30 dias, lido do serviço `financas` pelo Mac
 // (src/financas.js). Puro, sem DOM: diz os textos e as contas; o financas-view.js desenha.
-// Valores em reais. A única ação é o Enviar extrato das Contas manuais; o resto só mostra. Entrada e saída levam só o
-// sinal, sem cor.
+// Valores em reais. As ações são o Enviar extrato das Contas manuais e, nos Gastos do mês, o Corrigir e o Classificar de
+// uma Transação; o resto só mostra. Entrada e saída levam só o sinal, sem cor.
 import { quandoFoi } from './projetos.js';
 
 export const ENDERECO_DE_FINANCAS = '#/financas';
@@ -363,3 +363,219 @@ export function resultadoDoEnvio(resultado, conta) {
       return nada(semPonto(resultado.mensagem) || 'o envio falhou');
   }
 }
+
+// ---------- Gastos do mês (Web-Financas-Gastos e Financas-Gastos-Estados, #153) ----------
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const partesDoMes = (mes) => String(mes).split('-').map(Number);
+const LADOS = Object.freeze({ casa: 'Casa', gflex: 'GFLEX' });
+
+/** O mês de hoje (AAAA-MM), pelo dia da Projeção. */
+export const mesDeHoje = (p) => String(p.today).slice(0, 7);
+
+/** Anda `n` meses: mudarMes('2026-01', -1) = '2025-12'. */
+export function mudarMes(mes, n) {
+  const [a, m] = partesDoMes(mes);
+  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
+
+/** "novembro de 2026". */
+export const nomeDoMes = (mes) => `${MESES[partesDoMes(mes)[1] - 1]} de ${partesDoMes(mes)[0]}`;
+/** "novembro". */
+export const soOMes = (mes) => MESES[partesDoMes(mes)[1] - 1];
+/** O cabeçalho da coluna do mês: "Novembro". */
+export const colunaDoMes = (mes) => soOMes(mes).replace(/^./, (c) => c.toUpperCase());
+const curto = (mes) => soOMes(mes).slice(0, 3);
+/** A média dos 3 meses anteriores: "média de ago a out". */
+export const rotuloDaMedia = (mes) => `média de ${curto(mudarMes(mes, -3))} a ${curto(mudarMes(mes, -1))}`;
+
+/**
+ * A Diferença do mês para a média: só o sinal; +25% ou mais fica em negrito (`forte`), sem cor.
+ * @returns {{ texto: string, forte: boolean }}
+ */
+export function diferenca(total, media) {
+  if (!media) return { texto: total ? 'sem média' : 'igual', forte: false };
+  const pct = Math.round(((total - media) / Math.abs(media)) * 100);
+  if (pct === 0) return { texto: 'igual', forte: false };
+  return { texto: `${pct < 0 ? MENOS : '+'}${Math.abs(pct)}%`, forte: pct >= 25 };
+}
+
+/**
+ * As linhas da tabela de um lado: as Categorias e, na Casa, o Repasse à esposa (sem Categoria: não abre), na ordem do
+ * maior gasto do mês.
+ */
+export function linhasDosGastos(relatorio) {
+  const linhas = relatorio.categories.map((c) => ({ id: c.categoryId, nome: c.name || 'Categoria sem nome', total: c.total, media: c.average, abre: true }));
+  const repasse = relatorio.spouseTransfer;
+  if (repasse && (repasse.total || repasse.average)) linhas.push({ id: 'repasse_esposa', nome: 'Repasse à esposa', total: repasse.total, media: repasse.average, abre: false });
+  return linhas
+    .sort((a, b) => b.total - a.total || b.media - a.media || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map((l) => ({ ...l, valor: saldoNaTabela(l.total), valorDaMedia: saldoNaTabela(l.media), diferenca: diferenca(l.total, l.media) }));
+}
+
+/** O lado não teve nada no mês: nenhum Gasto, nada em aberto, nada à parte. */
+export const mesSemGastos = (r) => !r.categories.some((c) => c.total) && !r.spouseTransfer?.total && !r.extraordinary.transactions.length && !r.openCount;
+
+const ORIGEM = Object.freeze({ regra: 'pela sua Regra', correcao: 'pela sua correção', pluggy: 'pela categoria da Pluggy', automatico: 'automática' });
+
+/**
+ * Uma Transação das listas: o dia, a descrição, a conta (e se veio de Regra ou correção sua) e o valor com o sinal.
+ * `p` é a Projeção, de onde vem o nome da conta.
+ */
+export function linhaDaTransacao(t, p) {
+  const conta = p ? nomeDaConta(p, t.accountRef) : '';
+  const origem = t.source === 'regra' || t.source === 'correcao' ? ORIGEM[t.source] : '';
+  return {
+    ref: t.ref,
+    dia: dia(t.date),
+    titulo: String(t.description ?? '').trim() || 'Transação sem descrição',
+    conta,
+    nota: [conta, origem].filter(Boolean).join(' · '),
+    valor: valorComSinal(t.amount),
+  };
+}
+
+/** De onde veio a classificação de agora, na janela: "Hoje: Mercado, pela categoria da Pluggy." */
+export function classificacaoDeHoje({ categoria = '', source = null, emAberto = false, extraordinario = false }) {
+  if (emAberto) return 'Hoje: em aberto, fora dos totais.';
+  if (extraordinario && !categoria) return 'Hoje: no Extraordinário, fora do total e da média.';
+  const origem = ORIGEM[source] ? `, ${ORIGEM[source]}` : '';
+  return `Hoje: ${categoria}${origem}${extraordinario ? ', no Extraordinário' : ''}.`;
+}
+
+/** As naturezas da janela; o Repasse à esposa só na Casa. */
+export const naturezasDoLado = (lado) => [
+  { valor: 'gasto', rotulo: 'Gasto' },
+  { valor: 'movimentacao_interna', rotulo: 'Movimentação interna' },
+  { valor: 'retirada', rotulo: 'Retirada' },
+  ...(lado === 'casa' ? [{ valor: 'repasse_esposa', rotulo: 'Repasse à esposa' }] : []),
+];
+
+/**
+ * O que a janela manda ao serviço: a correção (com a Regra, se pedida) e a marca de Extraordinário, só o que mudou.
+ * `inicial` é a classificação de agora ({ natureza, categoriaId, extraordinario, emAberto }; natureza null se não se
+ * sabe). Classificar uma Transação em aberto pede uma escolha; corrigir sem mudar nada não vai ao serviço.
+ * @returns {{ erro: string, campo: string } | { nada: true } | { correcao: object | null, extraordinario: boolean | null }}
+ */
+export function pedidoDaCorrecao({ inicial, natureza, categoriaId, extraordinario, regra, trecho, lado }) {
+  if (natureza === 'gasto' && !categoriaId) return { erro: 'Escolha a Categoria do Gasto.', campo: 'categoria' };
+  if (regra && !natureza) return { erro: 'Escolha o que é a Transação para criar a Regra.', campo: 'natureza' };
+  const match = String(trecho ?? '').trim();
+  if (regra && !match) return { erro: 'Escreva o trecho da descrição que a Regra procura.', campo: 'trecho' };
+  const decisao = natureza === 'gasto' ? { categoryId: categoriaId } : natureza ? { nature: natureza } : null;
+  const mudou = decisao && (inicial.natureza !== natureza || (natureza === 'gasto' && inicial.categoriaId !== categoriaId));
+  const correcao = regra ? { ...decisao, createRule: { match, side: lado } } : mudou ? decisao : null;
+  const marca = extraordinario === inicial.extraordinario ? null : extraordinario;
+  if (correcao || marca !== null) return { correcao, extraordinario: marca };
+  return inicial.emAberto && !natureza ? { erro: 'Escolha o que é a Transação.', campo: 'natureza' } : { nada: true };
+}
+
+/** O nome do que a Transação passou a ser: a Categoria ou a natureza. */
+export function destinoDaCorrecao(correcao, categorias, lado) {
+  if (correcao.categoryId) return categorias.find((c) => c.id === correcao.categoryId)?.nome ?? 'a Categoria escolhida';
+  return naturezasDoLado(lado).find((n) => n.valor === correcao.nature)?.rotulo ?? '';
+}
+
+/**
+ * O resultado no lado depois de salvar (Financas-Gastos-Estados, "Correção salva"): neutro com ✓. Se a correção foi e a
+ * marca de Extraordinário não, o erro diz o que ficou de fora.
+ * @returns {{ erro: boolean, titulo: string, texto: string }}
+ */
+export function resultadoDaCorrecao({ pedido, destino, transacao, lado, falhaDaMarca = null }) {
+  const frases = [];
+  if (pedido.correcao?.createRule) {
+    frases.push(`A Regra “${pedido.correcao.createRule.match}” passa para ${destino} as Transações da ${LADOS[lado]} com esse trecho, as antigas e as novas.`);
+  } else if (pedido.correcao) frases.push(`${transacao.titulo}, de ${transacao.dia}, agora é ${destino}.`);
+  if (falhaDaMarca) {
+    return {
+      erro: true,
+      titulo: 'A correção foi salva, mas o Extraordinário não.',
+      texto: [...frases, `${semPonto(falhaDaMarca)}. Abra o Corrigir de novo para marcar.`].join(' '),
+    };
+  }
+  if (pedido.extraordinario !== null) {
+    // Logo depois da frase da correção da mesma Transação, "Ela" basta; depois da Regra, o nome diz de qual se fala.
+    const quem = pedido.correcao && !pedido.correcao.createRule ? 'Ela' : transacao.titulo;
+    frases.push(pedido.extraordinario ? `${quem} foi para o Extraordinário, fora do total e da média.` : `${quem} voltou para os Gastos do mês.`);
+  }
+  return { erro: false, titulo: 'Correção salva.', texto: frases.join(' ') };
+}
+
+/** O que salvar não deu (Financas-Gastos-Estados, "Correção não salva"): no erro, começando por "Nada foi salvo". */
+export function erroDaCorrecao({ tipo, mensagem }) {
+  if (tipo === 'fora') {
+    return { titulo: 'Nada foi salvo: o serviço de Finanças não respondeu.', texto: 'A janela continua aberta com o que você escolheu. Tente salvar de novo daqui a alguns minutos.' };
+  }
+  if (tipo === 'credenciais') return { titulo: 'Nada foi salvo: o serviço de Finanças recusou o painel.', texto: 'Confira "financas" no config.json do painel, no Mac, e salve de novo.' };
+  if (tipo === 'recusado') return { titulo: 'Nada foi salvo.', texto: semPonto(mensagem) ? `${semPonto(mensagem)}.` : '' };
+  return { titulo: `Nada foi salvo: ${semPonto(mensagem) || 'o pedido falhou'}.`, texto: 'A janela continua aberta com o que você escolheu.' };
+}
+
+/** As Transações em aberto do lado: "5 Transações em aberto", e o botão que mostra a lista. */
+export function emAberto(n) {
+  return {
+    titulo: n === 1 ? `1${NBSP}Transação em aberto` : `${n}${NBSP}Transações em aberto`,
+    ver: n === 1 ? 'Ver' : `Ver as ${n}`,
+  };
+}
+
+/** O mês sem nada num lado (Financas-Gastos-Estados, "Mês sem Gastos"). */
+export function semGastos(lado, mes) {
+  const proximo = lado === 'gflex'
+    ? `Envie o extrato de ${soOMes(mes)} em cada conta da GFLEX, mais acima nesta visão.`
+    : 'As Transações da Casa vêm do Open Finance, todo dia.';
+  return { titulo: `Nenhum Gasto da ${LADOS[lado]} em ${soOMes(mes)}`, texto: `Ainda não chegou nenhuma Transação deste mês. ${proximo}` };
+}
+
+/** Os Gastos não vieram (Financas-Gastos-Estados, "Serviço fora do ar"). Com dados de antes, eles ficam e o aviso vai em cima. */
+export function gastosForaDoAr(mes, { tentouEm, erro, comDados }) {
+  const hora = tentouEm ? ` às ${horaDe(tentouEm)}` : '';
+  const motivo = erro ? ` (${semPonto(erro)})` : '';
+  return {
+    titulo: `Não consegui ler os Gastos de ${soOMes(mes)}`,
+    texto: `A última tentativa falhou${hora}${motivo}. ${comDados ? 'O que se vê é da última leitura; o painel tenta de novo a cada minuto.' : 'O painel tenta de novo a cada minuto e mostra os Gastos quando o serviço responder.'}`,
+  };
+}
+
+/** Os textos fixos dos Gastos do mês (quadros Web-Financas-Gastos e Financas-Gastos-Estados). */
+export const TEXTOS_DOS_GASTOS = Object.freeze({
+  titulo: 'Gastos do mês',
+  navegacao: 'Mês dos Gastos',
+  categoria: 'Categoria',
+  media: 'Média',
+  diferenca: 'Diferença',
+  foraDosTotais: ', fora dos totais até você classificar.',
+  classifiqueAqui: 'Classifique aqui ou peça ao agente de Finanças para perguntar uma a uma.',
+  tudoClassificado: 'Tudo classificado: nenhuma Transação em aberto.',
+  esconder: 'Esconder',
+  extraordinario: 'Extraordinário',
+  extraordinarioNota: 'à parte, fora da média e do total',
+  lendo: 'Lendo os Gastos…',
+  lendoLista: 'Lendo as Transações…',
+  corrigir: 'Corrigir',
+  classificar: 'Classificar',
+  rodape: 'Categorias, Regras e a tradução da Pluggy mudam conversando com o agente de Finanças. Aqui você corrige uma Transação, cria a Regra junto e marca o Extraordinário.',
+  // A janela (Financas-Gastos-Estados).
+  janelaCorrigir: 'Corrigir Transação',
+  janelaClassificar: 'Classificar Transação',
+  oQueE: 'O que é',
+  escolhaCategoria: 'Escolha a Categoria',
+  extraordinarioAjuda: 'Fica à parte, fora do total e da média.',
+  criarRegra: 'Criar Regra com esta correção',
+  trecho: 'Trecho da descrição',
+  cancelar: 'Cancelar',
+  salvar: 'Salvar correção',
+  salvarComRegra: 'Salvar e criar Regra',
+  salvando: 'Salvando…',
+});
+
+/** O rótulo do campo da Categoria: "Categoria da Casa". */
+export const rotuloDaCategoria = (lado) => `Categoria da ${LADOS[lado]}`;
+/** A ajuda do trecho da Regra: para que lado vale e que pega as Transações de antes. */
+export const ajudaDoTrecho = (lado) => `Vale para a ${LADOS[lado]}, nas Transações antigas e nas novas.`;
+/** Os nomes acessíveis da navegação do mês. */
+export const rotuloDoMesAnterior = (mes) => `Mês anterior, ${nomeDoMes(mudarMes(mes, -1))}`;
+export const rotuloDoProximoMes = (mes) => `Próximo mês, ${nomeDoMes(mudarMes(mes, 1))}`;
+/** "Nenhum Extraordinário em novembro." */
+export const semExtraordinario = (mes) => `Nenhum Extraordinário em ${soOMes(mes)}.`;
+export { LADOS as NOMES_DOS_LADOS };

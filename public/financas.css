@@ -136,6 +136,95 @@
 .fin-esqueleto:nth-of-type(3) { width: 45%; }
 .fin-rodape { margin: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); line-height: 1.5; }
 
+/* ---------- Gastos do mês (Web-Financas-Gastos e Financas-Gastos-Estados, #153): só no painel largo ---------- */
+.fin-gastos-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2) var(--cb-esp-4); }
+.fin-meses { display: flex; align-items: center; gap: var(--cb-esp-2); }
+.fin-mes { min-width: 150px; color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; text-align: center; }
+.fin-mes-passo {
+  display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-item);
+  background: rgb(var(--cb-vidro-rgb) / .04); color: var(--cb-tinta-suave); cursor: pointer;
+}
+@media (hover: hover) { .fin-mes-passo:not([aria-disabled='true']):hover { color: var(--cb-tinta-forte); background: rgb(var(--cb-vidro-rgb) / .1); } }
+.fin-mes-passo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.fin-mes-passo[aria-disabled='true'] { opacity: .4; cursor: default; }
+
+.fin-gastos-lado .fin-saldo { margin-inline-start: auto; }
+/* A linha de agir de uma Transação: o botão neutro do extrato, mais baixo (o quadro tem 32 px). */
+.fin-botao-linha { min-height: 32px; padding: 0 var(--cb-esp-3); font-size: var(--cb-letra); }
+
+.fin-em-aberto { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+/* Em aberto e tudo classificado são neutros: nada de Aviso. */
+.fin-em-aberto-linha {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-2) var(--cb-esp-3); margin: 0;
+  padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-g);
+  background: rgb(var(--cb-vidro-rgb) / .04); color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45;
+}
+p.fin-em-aberto-linha { justify-content: flex-start; }
+.fin-em-aberto-linha p { flex: 1 1 240px; margin: 0; }
+.fin-em-aberto-linha strong { color: var(--cb-tinta-forte); font-weight: 600; }
+
+.fin-tabela.gastos :is(th, td):nth-child(1) { width: 42%; }
+.fin-tabela.gastos :is(th, td):nth-child(n+2) { width: 20%; }
+.fin-tabela.gastos :is(th, td):nth-child(4) { width: 18%; }
+.fin-tabela.gastos td.fin-valor { color: var(--cb-tinta-forte); }
+.fin-tabela.gastos :is(td.fin-media, td.fin-diferenca) { color: var(--cb-tinta-suave); }
+/* +25% ou mais: negrito, sem cor (o sinal e o número dizem; a cor não). */
+.fin-tabela.gastos td.fin-diferenca.forte { color: var(--cb-tinta-forte); font-weight: 600; }
+.fin-tabela.gastos tr:has(+ .fin-tabela-lista) :is(th, td) { border-bottom: 0; }
+.fin-tabela.gastos .fin-tabela-lista td { padding-top: 0; }
+.fin-categoria {
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); min-height: 32px; padding: 0; border: 0; background: none;
+  color: var(--cb-tinta-forte); font: 400 var(--cb-letra-m) var(--cb-fonte-texto); text-align: start; cursor: pointer;
+}
+.fin-categoria svg { flex: none; color: var(--cb-tinta-apagada); transition: rotate var(--cb-rapido) var(--cb-ease-saida); }
+.fin-categoria[aria-expanded='true'] svg { rotate: 90deg; }
+.fin-categoria:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-mini); }
+/* O Repasse à esposa não tem Categoria nem lista para abrir: o nome alinha com os outros, sem a seta. */
+.fin-categoria.fixa { padding-inline-start: calc(14px + var(--cb-esp-1-5)); cursor: default; }
+
+.fin-lista { display: flex; flex-direction: column; padding: var(--cb-esp-1) var(--cb-esp-3); border: 1px solid var(--cb-linha); border-radius: var(--cb-raio-m); background: rgb(var(--cb-vidro-rgb) / .04); }
+.fin-lista > .fin-aviso-conta { padding: var(--cb-esp-2) 0; }
+.fin-transacoes { display: flex; flex-direction: column; }
+.fin-transacao {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: var(--cb-esp-1) var(--cb-esp-3);
+  padding: var(--cb-esp-2) 0; border-bottom: 1px solid var(--cb-linha); font-size: var(--cb-letra-m);
+}
+.fin-transacao:last-child { border-bottom: 0; }
+.fin-transacao-quem { min-width: 0; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.fin-transacao-nota { display: block; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); }
+.fin-transacao-valor { color: var(--cb-tinta-forte); }
+
+/* O Extraordinário: à parte, de borda tracejada, fora do total e da média. */
+.fin-extra { display: flex; flex-direction: column; gap: var(--cb-esp-2); padding: var(--cb-esp-3-5); border: 1px dashed rgb(var(--cb-vidro-rgb) / .24); border-radius: var(--cb-raio-g); }
+.fin-extra-titulo { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
+.fin-extra-total { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
+
+/* ---------- A janela "Corrigir Transação" (Financas-Gastos-Estados): moldura e campos da Nova demanda (ajustes.css) ---------- */
+#fin-correcao { --passo: var(--cb-esp-4); }
+.fin-janela-transacao {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--cb-esp-3); margin-bottom: var(--passo);
+  padding: var(--cb-esp-3) var(--cb-esp-3-5); border-radius: var(--cb-raio-m); background: rgb(var(--cb-vidro-rgb) / .05);
+}
+.fin-janela-descricao { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; overflow-wrap: anywhere; }
+.fin-janela-valor { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); }
+.fin-janela-onde { grid-column: 1 / -1; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
+.fin-janela-hoje { grid-column: 1 / -1; margin-top: var(--cb-esp-1-5); color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
+.fin-janela-form { display: flex; flex-direction: column; gap: var(--passo); }
+.fin-campo { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); min-width: 0; margin: 0; padding: 0; border: 0; }
+.fin-campo[hidden] { display: none; }
+.fin-campo > :is(label, legend) { padding: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra); font-weight: 600; }
+.fin-campo > legend { margin-bottom: var(--cb-esp-1-5); }
+#fin-correcao select.launch-input { height: 46px; padding-block: 0; }
+.fin-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--cb-esp-2) var(--cb-esp-3); }
+.fin-opcao { display: flex; align-items: flex-start; gap: var(--cb-esp-2-5); min-height: 24px; color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); line-height: 1.4; cursor: pointer; }
+.fin-opcao input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--cb-tinta); }
+.fin-opcao input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.fin-ajuda { display: block; color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
+.fin-regra { display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding: var(--cb-esp-3-5); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-m); }
+/* Vazio, o role="status" fica no leitor de tela, fora do fluxo (como o do envio): o anúncio chega quando ele enche. */
+.fin-janela-status:empty { position: absolute; }
+.fin-janela-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-2); }
+
 /* A tela não é de Sessões: o palco "Nenhuma sessão aberta" não aparece embaixo dela (como na Auditoria). */
 body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 
