@@ -6,15 +6,16 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAvisosDeFinancas, createFinancas, createFinancasRoutes, VALIDADE_DE_FINANCAS_MS } from '../src/financas.js';
+import { createAvisosDeFinancas, createFinancas, createFinancasRoutes, LIMITE_DO_EXTRATO, tipoDaRecusa, VALIDADE_DE_FINANCAS_MS } from '../src/financas.js';
+import { Readable } from 'node:stream';
 import { normalizeFinancas } from '../src/config.js';
 import { createScreenTokenCheck } from '../src/tokens.js';
 import { createDisplayCheck, isDisplayRoute } from '../src/bancada.js';
 import { avisoNotification } from '../public/aviso.js';
 import { VISOES } from '../public/navegacao.js';
 import {
-  dia, diaCompleto, dinheiro, ehFinancas, foraDoAr, horaDe, linhaDaConta, linhaDoAviso, linhaDoCompromisso, NAO_CONFIGURADO, planoDaParcela,
-  saldoDaConta, saldoNaTabela, semAviso, valorComSinal,
+  dia, diaCompleto, dinheiro, ehFinancas, foraDoAr, horaDe, importando, LIMITE_DO_EXTRATO as LIMITE_NA_TELA, linhaDaConta, linhaDoAviso,
+  linhaDoCompromisso, NAO_CONFIGURADO, planoDaParcela, resultadoDoEnvio, rotuloDoEnvio, saldoDaConta, saldoNaTabela, semAviso, TEXTOS, valorComSinal,
 } from '../public/financas.js';
 
 const NBSP = '\u00a0';
@@ -311,7 +312,7 @@ test('as contas da tela: saldo, movimentos só com sinal, saldo negativo marcado
   assert.equal(sicredi.resumo, `chega a −R$${NBSP}4.712,00 em 26/12`);
   assert.equal(sicredi.aviso, '');
   assert.deepEqual([picpay.linhas.length, picpay.resumo], [0, 'nada nos 30 dias']);
-  assert.match(nubank.aviso, /^O saldo tem mais de 10 dias\. Importe o extrato/);
+  assert.match(nubank.aviso, /^O saldo tem mais de 10 dias\. Envie o extrato/);
   assert.equal(nubank.saldo.antigo, true);
   assert.deepEqual([passagem.passagem, passagem.saldo.semSaldo, passagem.falta], [true, true, false]);
   assert.equal(passagem.resumoCelular, `conta de passagem, 1${NBSP}movimento, saldo não informado`);
@@ -353,4 +354,151 @@ test('os estados: não configurado diz como ligar sem segredo; fora do ar diz a 
   const comDados = foraDoAr({ tentouEm: hora, erro: 'x', projecao: PROJECAO });
   assert.equal(comDados.comDados, true);
   assert.equal(comDados.texto, 'A última tentativa falhou às 14:02 (x). O que se vê é da última leitura; o painel tenta de novo a cada minuto.');
+});
+
+// ---------- Envio do extrato (#152) ----------
+
+const ID = '0f6d1c2e-3a4b-4c5d-8e9f-a0b1c2d3e4f5';
+const ROTA_DO_ENVIO = `/api/financas/contas-manuais/${ID}/extrato`;
+/** Um OFX de exemplo, em Windows-1252 (o "ç" é um byte só): o painel não pode mexer nos bytes. */
+const OFX = Buffer.from('OFXHEADER:100\nENCODING:USASCII\nCHARSET:1252\n<OFX><MEMO>Servi\xe7o de exemplo</OFX>', 'latin1');
+const CONTAGENS = { added: 18, repeated: 6, period: { start: '2026-12-01', end: '2026-12-12' }, balanceUpdated: true };
+
+function enviarPelaRota(rotas, { token = 'ok', caminho = ROTA_DO_ENVIO, method = 'POST', corpo = OFX, tamanho } = {}) {
+  const req = Readable.from([corpo]);
+  Object.assign(req, { method, headers: { authorization: token ? `Bearer ${token}` : '', 'content-length': String(tamanho ?? corpo.length) } });
+  const res = { status: 0, body: '', writeHead(s) { this.status = s; }, end(b) { this.body = b; } };
+  return rotas.handle(req, res, new URL(`http://x${caminho}`))
+    .then((tratou) => ({ tratou, status: res.status, corpo: res.body ? JSON.parse(res.body) : null }));
+}
+
+test('o envio: só POST com o token das Telas; repassa os bytes ao serviço com as credenciais e devolve só as contagens', async () => {
+  const pedidos = [];
+  const enviar = async (ajuste, id, arquivo) => {
+    pedidos.push({ ajuste, id, arquivo });
+    return { status: 200, corpo: { ...CONTAGENS, extra: 'não passa' } };
+  };
+  const financas = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar });
+  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234') });
+  assert.equal((await enviarPelaRota(rotas, { token: 'token-da-bancada-5678' })).status, 401);
+  assert.equal((await enviarPelaRota(rotas, { method: 'GET', token: 'token-das-telas-1234' })).status, 405);
+  assert.equal(pedidos.length, 0, 'recusado antes de ir ao serviço');
+  const r = await enviarPelaRota(rotas, { token: 'token-das-telas-1234' });
+  assert.deepEqual([r.status, r.corpo], [200, { success: true, data: CONTAGENS }]);
+  assert.deepEqual(pedidos.map((p) => [p.ajuste, p.id]), [[AJUSTE, ID]]);
+  assert.ok(pedidos[0].arquivo.equals(OFX), 'os bytes como vieram, sem virar texto');
+  for (const segredo of [AJUSTE.token, AJUSTE.accessId, AJUSTE.accessSecret, AJUSTE.url]) assert.ok(!JSON.stringify(r.corpo).includes(segredo));
+  // O id só passa se for um uuid: nada de caminho montado com outro texto.
+  for (const caminho of ['/api/financas/contas-manuais/..%2Fproximos-30-dias/extrato', '/api/financas/contas-manuais/manual:x/extrato']) {
+    assert.equal((await enviarPelaRota(rotas, { caminho, token: 'token-das-telas-1234' })).tratou, false);
+  }
+});
+
+test('o envio: o limite é o do serviço (2 MB), na rota e na tela; maior não chega ao serviço', async () => {
+  assert.equal(LIMITE_DO_EXTRATO, 2 * 1024 * 1024);
+  assert.equal(LIMITE_NA_TELA, LIMITE_DO_EXTRATO);
+  let chamadas = 0;
+  const financas = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar: async () => { chamadas += 1; return { status: 200, corpo: CONTAGENS }; } });
+  const rotas = createFinancasRoutes({ financas, hasToken: () => true });
+  const r = await enviarPelaRota(rotas, { tamanho: LIMITE_DO_EXTRATO + 1 });
+  assert.deepEqual([r.status, r.corpo.tipo], [413, 'grande']);
+  const grande = await enviarPelaRota(rotas, { corpo: Buffer.alloc(LIMITE_DO_EXTRATO + 1), tamanho: 0 });
+  assert.deepEqual([grande.status, grande.corpo.tipo], [413, 'grande'], 'sem Content-Length, conta os bytes');
+  assert.equal(chamadas, 0);
+});
+
+test('o envio: a recusa do serviço vira o tipo que a tela sabe dizer, com a mensagem dele; fora do ar e credenciais viram 502', async () => {
+  assert.equal(tipoDaRecusa(400, 'O arquivo é de outra conta: esta Conta manual já recebeu o extrato de uma conta diferente.'), 'outra-conta');
+  assert.equal(tipoDaRecusa(400, 'O arquivo não é um OFX.'), 'invalido');
+  assert.equal(tipoDaRecusa(400, 'O arquivo OFX está incompleto ou quebrado. Baixe o extrato de novo no banco.'), 'invalido');
+  assert.equal(tipoDaRecusa(400, 'O arquivo OFX traz mais de uma conta; baixe o extrato de uma conta só.'), 'recusado');
+  assert.deepEqual([404, 413, 415, 401, 403, 302, 500, 502].map((s) => tipoDaRecusa(s)),
+    ['sem-conta', 'grande', 'recusado', 'credenciais', 'credenciais', 'credenciais', 'fora', 'fora']);
+  const resposta = { status: 400, corpo: { statusCode: 400, message: 'O arquivo OFX traz mais de uma conta; baixe o extrato de uma conta só.' } };
+  const financas = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar: async () => resposta });
+  assert.deepEqual(await financas.importar(ID, OFX), { status: 400, tipo: 'recusado', erro: resposta.corpo.message });
+  const fora = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar: async () => { throw new Error(`fetch ${AJUSTE.url}`); } });
+  const f = await fora.importar(ID, OFX);
+  assert.deepEqual([f.status, f.tipo], [502, 'fora']);
+  assert.ok(!f.erro.includes(AJUSTE.url), 'o motivo não leva o endereço');
+  const login = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar: async () => ({ status: 302, corpo: null }) });
+  assert.deepEqual([(await login.importar(ID, OFX)).tipo], ['credenciais']);
+  const torto = createFinancas({ config: () => AJUSTE, ler: async () => PROJECAO, enviar: async () => ({ status: 200, corpo: { ok: true } }) });
+  assert.equal((await torto.importar(ID, OFX)).tipo, 'fora', '200 sem as contagens não é importado');
+  const semConfig = createFinancas({ config: () => null, enviar: async () => assert.fail('sem config não vai à rede') });
+  assert.equal((await semConfig.importar(ID, OFX)).tipo, 'nao-configurado');
+});
+
+test('o envio: importado, a próxima leitura vai ao serviço (o saldo novo), mesmo dentro do minuto e com uma leitura em curso', async () => {
+  let vezes = 0;
+  let soltar;
+  const ler = async () => {
+    vezes += 1;
+    if (vezes === 2) await new Promise((r) => { soltar = r; });
+    return { ...PROJECAO, today: `leitura-${vezes}` };
+  };
+  const financas = createFinancas({ config: () => AJUSTE, ler, enviar: async () => ({ status: 200, corpo: CONTAGENS }), agora: () => 0 });
+  await financas.ler();
+  assert.equal((await financas.ler()).projecao.today, 'leitura-1', 'dentro do minuto, do cache');
+  await financas.importar(ID, OFX);
+  const emCurso = financas.ler(); // a 2ª leitura, que fica presa
+  await financas.importar(ID, OFX); // outro envio enquanto ela não volta
+  assert.equal((await financas.ler()).projecao.today, 'leitura-3');
+  soltar();
+  await emCurso;
+  assert.equal((await financas.ler()).projecao.today, 'leitura-3', 'a leitura de antes do envio não volta a ser a última');
+});
+
+test('o envio não escreve no log: nem o arquivo, nem as contagens', () => {
+  const codigo = readFileSync(new URL('../src/financas.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(codigo, /console\.|registrar\(|onError\([^)]*(arquivo|contagens|corpo)/);
+});
+
+const MANUAL = { account: { ref: `manual:${ID}`, name: 'Nubank PJ', side: 'gflex', balance: 9250, balanceAt: '2026-12-12', passThrough: false }, events: [], lowest: 9250 };
+
+test('a Conta manual tem o Enviar extrato; a do Open Finance não', () => {
+  assert.equal(linhaDaConta(MANUAL, PROJECAO).extrato, ID);
+  assert.equal(linhaDaConta(PROJECAO.accounts[0], PROJECAO).extrato, '');
+  assert.equal(rotuloDoEnvio('Nubank PJ'), 'Enviar extrato do Nubank PJ');
+  assert.equal(importando('extrato-dezembro.ofx'), 'Importando extrato-dezembro.ofx');
+  assert.deepEqual([TEXTOS.enviarExtrato, TEXTOS.enviando, TEXTOS.dicaDoExtrato], ['Enviar extrato', 'Enviando…', 'o arquivo OFX que o banco exporta']);
+  assert.match(TEXTOS.rodape, /Aqui só entra o extrato das contas da GFLEX, pelo Enviar extrato de cada conta\.$/);
+});
+
+test('os textos do envio (quadro Financas-Extrato): importado neutro com as contagens e o saldo; o resto começa por "Nada foi importado:"', () => {
+  const conta = linhaDaConta(MANUAL, PROJECAO);
+  assert.deepEqual(resultadoDoEnvio({ contagens: CONTAGENS }, conta), {
+    erro: false, titulo: 'Extrato importado.', texto: `18${NBSP}Transações novas e 6 que já estavam aqui, de 01/12 a 12/12. O saldo agora é o de 12/12.`,
+  });
+  const antigo = { added: 31, repeated: 0, period: { start: '2026-11-01', end: '2026-11-30' }, balanceUpdated: false };
+  assert.equal(resultadoDoEnvio({ contagens: antigo }, conta).texto,
+    `31${NBSP}Transações novas e nenhuma repetida, de 01/11 a 30/11. O saldo continua o de 12/12, que é mais recente que o arquivo.`);
+  assert.equal(resultadoDoEnvio({ contagens: { added: 1, repeated: 1, period: null, balanceUpdated: false } }, conta).texto,
+    `1${NBSP}Transação nova e 1 que já estava aqui. O saldo continua o de 12/12.`);
+  assert.equal(resultadoDoEnvio({ contagens: CONTAGENS, relido: false }, { ...conta, saldoEm: '2026-12-01' }).texto,
+    `18${NBSP}Transações novas e 6 que já estavam aqui, de 01/12 a 12/12. O saldo agora é o do arquivo.`, 'a releitura falhou: a data da tela é a de antes');
+  assert.equal(resultadoDoEnvio({ contagens: antigo, relido: false }, conta).texto,
+    `31${NBSP}Transações novas e nenhuma repetida, de 01/11 a 30/11. O saldo continua o de 12/12, que é mais recente que o arquivo.`, 'saldo que não mudou: a data de antes vale');
+  assert.equal(resultadoDoEnvio({ contagens: { added: 0, repeated: 0, period: null, balanceUpdated: false } }, { ...conta, saldoEm: null }).texto,
+    'Nenhuma Transação nova e nenhuma repetida. O arquivo não trouxe o saldo: informe o de hoje ao agente.');
+
+  const erro = (resultado) => {
+    const r = resultadoDoEnvio(resultado, conta);
+    assert.equal(r.erro, true);
+    assert.match(r.titulo, /^Nada foi importado: /);
+    return `${r.titulo} ${r.texto}`.trim();
+  };
+  assert.equal(erro({ tipo: 'outra-conta' }),
+    'Nada foi importado: o arquivo é de outra conta. O Nubank PJ só aceita o extrato da conta que entrou na primeira importação. Baixe o OFX do Nubank PJ e envie de novo.');
+  assert.equal(erro({ tipo: 'invalido' }),
+    'Nada foi importado: o arquivo não é um OFX válido. Ele pode ser de outro formato (CSV, PDF) ou ter vindo quebrado. Baixe de novo no banco, no formato OFX, e envie.');
+  assert.equal(erro({ tipo: 'fora' }), 'Nada foi importado: o serviço de Finanças não respondeu. O arquivo não chegou. Envie de novo daqui a alguns minutos.');
+  assert.equal(erro({ tipo: 'grande' }), `Nada foi importado: o arquivo passa de 2${NBSP}MB. Baixe no banco um período menor e envie.`);
+  assert.match(erro({ tipo: 'credenciais' }), /config\.json/);
+  assert.match(erro({ tipo: 'sem-conta' }), /não conhece esta conta/);
+  assert.equal(erro({ tipo: 'recusado', mensagem: 'O arquivo é de uma conta que já está ligada a outra Conta manual; importe-o nela. Nada foi importado.' }),
+    'Nada foi importado: o serviço recusou o arquivo. O arquivo é de uma conta que já está ligada a outra Conta manual; importe-o nela.');
+  assert.equal(erro({ tipo: 'recusado', mensagem: 'O arquivo OFX repete o identificador de uma Transação com dados diferentes; nada foi importado. Baixe o extrato de novo no banco.' }),
+    'Nada foi importado: o serviço recusou o arquivo. O arquivo OFX repete o identificador de uma Transação com dados diferentes. Baixe o extrato de novo no banco.');
+  assert.equal(erro({ mensagem: 'o Mac não respondeu. Confira a conexão e tente de novo' }), 'Nada foi importado: o Mac não respondeu. Confira a conexão e tente de novo.');
 });

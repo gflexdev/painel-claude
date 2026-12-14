@@ -90,7 +90,10 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - **Envio do extrato** (#151): o botão fica na conta (no celular, dentro da conta aberta, abaixo dos movimentos) e é
   neutro, como os outros de agir. O resultado fica na conta até o próximo envio, num `role="status"`: importado é
   neutro com ✓ (novas, repetidas, período e se o saldo mudou); a recusa (outra conta, arquivo inválido) e o serviço
-  fora do ar usam o erro com ⚠ e começam por "Nada foi importado:".
+  fora do ar usam o erro com ⚠ e começam por "Nada foi importado:". Enquanto envia, o botão fica `aria-disabled` (não
+  `disabled`, como no quadro), para o foco não sair dele (#152). O que o quadro não desenhou usa o mesmo erro: o arquivo
+  de mais de 2 MB (recusado no aparelho, sem enviar), o serviço que recusa o painel e a recusa que o painel não conhece,
+  esta com a frase do próprio serviço.
 - **Gastos do mês** (#153): seção depois dos Compromissos, com o mês próprio (‹ ›), só no painel largo. A Diferença
   para a média dos 3 meses leva só o sinal; +25% ou mais fica em negrito, sem cor. Em aberto e tudo classificado são
   neutros (nada de Aviso). O Extraordinário fica à parte, de borda tracejada, fora do total e da média. Corrigir e
