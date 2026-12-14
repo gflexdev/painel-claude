@@ -18,7 +18,8 @@ export const PARCELAS_LISTADAS = 6;
 
 const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const NUMERO = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const plural = (n, um, varios) => `${n}${NBSP}${n === 1 ? um : varios}`;
+const INTEIRO = new Intl.NumberFormat('pt-BR');
+const plural = (n, um, varios) => `${INTEIRO.format(n)}${NBSP}${n === 1 ? um : varios}`;
 
 /** "R$ 4.712,00"; negativo com o sinal de menos de verdade: "−R$ 4.712,00". */
 export function dinheiro(valor) {
@@ -487,7 +488,7 @@ export function resultadoDaCorrecao({ pedido, destino, transacao, lado, decidida
     const regra = `A Regra “${pedido.correcao.createRule.match}”`;
     // `decididas` (o serviço conta no histórico inteiro); sem ela, o texto não inventa número.
     frases.push(Number.isInteger(decididas)
-      ? `${regra} passou ${decididas === 1 ? `1${NBSP}Transação` : `${decididas}${NBSP}Transações`} para ${destino} e vale também para as novas da ${LADOS[lado]}.`
+      ? `${regra} passou ${plural(decididas, 'Transação', 'Transações')} para ${destino} e vale também para as novas da ${LADOS[lado]}.`
       : `${regra} passa para ${destino} as Transações da ${LADOS[lado]} com esse trecho, as antigas e as novas.`);
   } else if (pedido.correcao) frases.push(`${transacao.titulo}, de ${transacao.dia}, agora é ${destino}.`);
   if (falhaDaMarca) {
@@ -515,11 +516,17 @@ export function erroDaCorrecao({ tipo, mensagem }) {
   return { titulo: `Nada foi salvo: ${semPonto(mensagem) || 'o pedido falhou'}.`, texto: 'A janela continua aberta com o que você escolheu.' };
 }
 
-/** As Transações em aberto do lado: "5 Transações em aberto", e o botão que mostra a lista. */
-export function emAberto(n) {
+/**
+ * As Transações em aberto do lado: "5 Transações em aberto", e o botão que mostra e esconde a lista. O nome do botão
+ * começa pelo texto que se vê e diz o lado: "Ver as 5 Transações em aberto da Casa".
+ */
+export function emAberto(n, lado) {
+  const da = `em aberto da ${LADOS[lado]}`;
   return {
-    titulo: n === 1 ? `1${NBSP}Transação em aberto` : `${n}${NBSP}Transações em aberto`,
-    ver: n === 1 ? 'Ver' : `Ver as ${n}`,
+    titulo: `${plural(n, 'Transação', 'Transações')} em aberto`,
+    ver: n === 1 ? 'Ver' : `Ver as ${INTEIRO.format(n)}`,
+    rotuloVer: n === 1 ? `Ver a Transação ${da}` : `Ver as ${INTEIRO.format(n)} Transações ${da}`,
+    rotuloEsconder: `Esconder ${n === 1 ? 'a Transação' : 'as Transações'} ${da}`,
   };
 }
 
@@ -533,9 +540,9 @@ export function foraDosGastos(lado, fora) {
   const partes = [];
   if (internas) {
     const exemplo = lado === 'casa' ? ' (fatura, aplicação, PIX entre as suas contas)' : '';
-    partes.push(`${internas}${NBSP}${internas === 1 ? 'Movimentação interna' : 'Movimentações internas'}${exemplo}`);
+    partes.push(`${plural(internas, 'Movimentação interna', 'Movimentações internas')}${exemplo}`);
   }
-  if (retiradas) partes.push(`${retiradas}${NBSP}${retiradas === 1 ? 'Retirada' : 'Retiradas'}`);
+  if (retiradas) partes.push(plural(retiradas, 'Retirada', 'Retiradas'));
   return partes.length ? `Fora dos Gastos: ${partes.join(' e ')}.` : '';
 }
 
@@ -545,9 +552,9 @@ export function foraDosGastos(lado, fora) {
  */
 export function alcanceDaRegra({ matches, decides }) {
   if (!matches) return 'Hoje não casa com nenhuma Transação: confira o trecho.';
-  const casa = `Hoje casa com ${matches}`;
+  const casa = `Hoje casa com ${INTEIRO.format(matches)}`;
   if (decides >= matches) return `${casa}.`;
-  return `${casa}; ${decides} ${decides === 1 ? 'passa' : 'passam'} a seguir esta Regra.`;
+  return `${casa}; ${INTEIRO.format(decides)} ${decides === 1 ? 'passa' : 'passam'} a seguir esta Regra.`;
 }
 
 /** O mês sem nada num lado (Financas-Gastos-Estados, "Mês sem Gastos"). */
@@ -567,6 +574,18 @@ export function gastosForaDoAr(mes, { tentouEm, erro, comDados }) {
     texto: `A última tentativa falhou${hora}${motivo}. ${comDados ? 'O que se vê é da última leitura; o painel tenta de novo a cada minuto.' : 'O painel tenta de novo a cada minuto e mostra os Gastos quando o serviço responder.'}`,
   };
 }
+
+/**
+ * O que a leitura de um lado dos Gastos guarda. Só o erro leva a hora, que o aviso mostra: a leitura certa e igual à
+ * anterior deixa o retrato igual, e a visão não repinta a cada minuto.
+ */
+export function leituraDoLado(antes, mes, { relatorio = null, erro = null, agora = null }) {
+  if (!erro) return { mes, relatorio, erro: null };
+  return { mes, relatorio: antes?.mes === mes ? antes.relatorio : null, erro, tentouEm: agora };
+}
+
+/** Uma lista de Transações que não veio: o motivo e o que o painel faz. */
+export const erroDaLista = (erro) => `Não consegui ler as Transações (${semPonto(erro)}). O painel tenta de novo a cada minuto.`;
 
 /** Os textos fixos dos Gastos do mês (quadros Web-Financas-Gastos e Financas-Gastos-Estados). */
 export const TEXTOS_DOS_GASTOS = Object.freeze({

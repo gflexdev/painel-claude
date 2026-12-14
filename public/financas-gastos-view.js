@@ -8,7 +8,7 @@ import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { FECHAR, icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS } from './icone.js';
 import {
-  ajudaDoTrecho, alcanceDaRegra, classificacaoDeHoje, foraDosGastos, colunaDoMes, destinoDaCorrecao, dinheiro, emAberto, erroDaCorrecao, gastosForaDoAr, linhaDaTransacao,
+  ajudaDoTrecho, alcanceDaRegra, classificacaoDeHoje, foraDosGastos, colunaDoMes, destinoDaCorrecao, dinheiro, emAberto, erroDaCorrecao, erroDaLista, gastosForaDoAr, leituraDoLado, linhaDaTransacao,
   linhasDosGastos, mesDeHoje, mesSemGastos, mudarMes, naturezasDoLado, nomeDoMes, NOMES_DOS_LADOS, pedidoDaCorrecao, resultadoDaCorrecao,
   rotuloDaCategoria, rotuloDaMedia, rotuloDoMesAnterior, rotuloDoProximoMes, semExtraordinario, semGastos, soOMes, TEXTOS_DOS_GASTOS as T,
 } from './financas.js';
@@ -25,7 +25,7 @@ const ESPERA_DA_PREVIA_MS = 400;
  */
 export function createGastos({ api, agora, repintar, preencher, caixa, secao }) {
   let mes = null;
-  /** O que a última leitura de cada lado deu: { mes, relatorio, erro, tentouEm }. */
+  /** O que a última leitura de cada lado deu (leituraDoLado): { mes, relatorio, erro, tentouEm? }. */
   const lados = { casa: null, gflex: null };
   /** As listas abertas (Transações de uma Categoria, em aberto de um lado), pela chave: { itens } | { erro } | { lendo }. */
   const listas = new Map();
@@ -57,10 +57,9 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     const pedido = mes;
     try {
       const relatorio = await api.get(`/api/financas/gastos?lado=${lado}&mes=${pedido}`);
-      if (pedido === mes) lados[lado] = { mes: pedido, relatorio, erro: null, tentouEm: agora() };
+      if (pedido === mes) lados[lado] = leituraDoLado(lados[lado], pedido, { relatorio });
     } catch (error) {
-      const antes = lados[lado]?.mes === pedido ? lados[lado].relatorio : null;
-      if (pedido === mes) lados[lado] = { mes: pedido, relatorio: antes, erro: error.message, tentouEm: agora() };
+      if (pedido === mes) lados[lado] = leituraDoLado(lados[lado], pedido, { erro: error.message, agora: agora() });
     }
   }
 
@@ -104,14 +103,17 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
   janela.setAttribute('aria-labelledby', 'fin-correcao-titulo');
   let salvando = false;
   let abrindo = false;
-  /** O controle que abriu a janela e, se ele sumir depois de salvar, o da lista dele (pelo data-foco). */
-  let volta = { foco: null, reserva: null };
+  /**
+   * O controle que abriu a janela; se ele sumir depois de salvar, o da lista dele; se a lista também sumir (era a última
+   * Transação dela), o título do lado. Tudo pelo data-foco.
+   */
+  let volta = { foco: null, reserva: null, lado: null };
   fecharAoTocarFora(janela, { podeFechar: () => !salvando });
   janela.addEventListener('close', () => devolverFoco());
 
   function devolverFoco() {
     const achar = (chave) => (chave ? document.querySelector(`[data-foco="${CSS.escape(chave)}"]`) : null);
-    (achar(volta.foco) ?? achar(volta.reserva))?.focus();
+    (achar(volta.foco) ?? achar(volta.reserva) ?? achar(volta.lado && `lado:${volta.lado}`))?.focus();
   }
 
   /**
@@ -138,7 +140,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     if (janela.open || abrindo) return;
     abrindo = true;
     const categorias = await categoriasDaJanela(lado, atual).finally(() => { abrindo = false; });
-    volta = foco;
+    volta = { ...foco, lado };
     const linha = linhaDaTransacao(transacao, projecao);
     const card = el('div', 'picker-card');
     const cabeca = el('header', 'picker-head');
@@ -224,6 +226,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     blocoRegra.append(regra, campoTrecho);
 
     const status = el('div', 'fin-janela-status');
+    status.id = 'fin-correcao-status';
     status.setAttribute('role', 'status');
     const botoes = el('footer', 'fin-janela-botoes');
     const cancelar = el('button', 'fin-botao', T.cancelar);
@@ -261,8 +264,24 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
         if (minha === pedidoDaPrevia) alcance.textContent = texto;
       }, ESPERA_DA_PREVIA_MS);
     };
-    form.addEventListener('change', () => { sincronizar(); contar(); });
-    trecho.addEventListener('input', contar);
+    // O campo que a validação recusou aponta para o erro (aria-describedby) até a pessoa mexer nele.
+    const ajudaDe = new Map([[trecho, ajuda.id]]);
+    let invalido = null;
+    const marcarInvalido = (campo) => {
+      limparInvalido();
+      invalido = campo;
+      campo.setAttribute('aria-invalid', 'true');
+      campo.setAttribute('aria-describedby', [ajudaDe.get(campo), status.id].filter(Boolean).join(' '));
+    };
+    const limparInvalido = () => {
+      if (!invalido) return;
+      invalido.removeAttribute('aria-invalid');
+      if (ajudaDe.has(invalido)) invalido.setAttribute('aria-describedby', ajudaDe.get(invalido));
+      else invalido.removeAttribute('aria-describedby');
+      invalido = null;
+    };
+    form.addEventListener('change', () => { limparInvalido(); sincronizar(); contar(); });
+    trecho.addEventListener('input', () => { limparInvalido(); contar(); });
     janela.addEventListener('close', () => { clearTimeout(espera); pedidoDaPrevia += 1; }, { once: true });
     sincronizar();
 
@@ -288,8 +307,9 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
         regra: querRegra.checked, trecho: trecho.value, lado,
       });
       if (pedido.erro) {
-        const campo = { categoria: select, trecho, natureza: opcoes.querySelector('input') }[pedido.campo];
-        return avisar({ titulo: pedido.erro, texto: '' }, campo);
+        const campo = { categoria: select, trecho, natureza: naturezas }[pedido.campo];
+        if (campo) marcarInvalido(campo);
+        return avisar({ titulo: pedido.erro, texto: '' }, campo === naturezas ? opcoes.querySelector('input') : campo);
       }
       if (pedido.nada) return janela.close();
       salvando = true;
@@ -371,7 +391,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
   function conteudoDaLista(chave, legenda, acao) {
     const estado = listas.get(chave);
     if (!estado || estado.lendo) return el('p', 'fin-aviso-conta', T.lendoLista);
-    if (estado.erro) return el('p', 'fin-aviso-conta', `Não consegui ler as Transações: ${estado.erro}.`);
+    if (estado.erro) return el('p', 'fin-aviso-conta', erroDaLista(estado.erro));
     if (!estado.itens.length) return el('p', 'fin-aviso-conta', 'Nenhuma Transação nesta lista agora.');
     return listaDeTransacoes(estado.itens, legenda, acao);
   }
@@ -434,7 +454,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     }
     const chave = `aberto:${lado}`;
     const aberta = abertas.has(chave);
-    const textos = emAberto(n);
+    const textos = emAberto(n, lado);
     const linha = el('div', 'fin-em-aberto-linha');
     const frase = el('p');
     frase.append(el('strong', '', textos.titulo), T.foraDosTotais);
@@ -442,6 +462,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     const b = el('button', 'fin-botao fin-botao-linha', aberta ? T.esconder : textos.ver);
     b.type = 'button';
     b.dataset.foco = chave;
+    b.setAttribute('aria-label', aberta ? textos.rotuloEsconder : textos.rotuloVer);
     b.setAttribute('aria-expanded', String(aberta));
     b.addEventListener('click', () => alternar(chave));
     linha.append(frase, b);
@@ -468,7 +489,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     const cabeca = el('header', 'fin-conta-cabeca');
     cabeca.append(h4, el('span', 'fin-quando', T.extraordinarioNota), el('span', 'fin-folga'), el('span', 'fin-num fin-extra-total', dinheiro(total)));
     no.append(cabeca, listaDeTransacoes(transactions, `Transações extraordinárias da ${NOMES_DOS_LADOS[lado]} em ${soOMes(mes)}`, (t, linha) => botaoDeAcao(T.corrigir, `${T.corrigir} ${linha.titulo} de ${linha.dia}`, `corrigir:${t.ref}`,
-      () => abrir(t, lado, { natureza: null, categoriaId: null, categoria: '', source: t.source, extraordinario: true, emAberto: false }, { foco: `corrigir:${t.ref}`, reserva: `mes:anterior` }))));
+      () => abrir(t, lado, { natureza: null, categoriaId: null, categoria: '', source: t.source, extraordinario: true, emAberto: false }, { foco: `corrigir:${t.ref}`, reserva: null }))));
     return no;
   }
 
@@ -497,6 +518,9 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     const no = el('section', 'fin-conta fin-gastos-lado');
     const h3 = el('h3', 'fin-conta-nome', NOMES_DOS_LADOS[id]);
     h3.id = `fin-gastos-${id}`;
+    // Recebe o foco (só por script) quando a Transação salva some e leva a lista dela junto.
+    h3.tabIndex = -1;
+    h3.dataset.foco = `lado:${id}`;
     no.setAttribute('aria-labelledby', h3.id);
     const lido = lados[id];
     if (!lido) {
@@ -546,9 +570,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
       b.addEventListener('click', () => b.getAttribute('aria-disabled') !== 'true' && trocarMes(n));
       return b;
     };
-    const nome = el('span', 'fin-mes', nomeDoMes(mes));
-    nome.setAttribute('aria-live', 'polite');
-    nav.append(passo(-1, SETA_ANTERIOR, rotuloDoMesAnterior(mes), 'mes:anterior'), nome, passo(1, SETA_PROXIMA, rotuloDoProximoMes(mes), 'mes:proximo'));
+    nav.append(passo(-1, SETA_ANTERIOR, rotuloDoMesAnterior(mes), 'mes:anterior'), el('span', 'fin-mes', nomeDoMes(mes)), passo(1, SETA_PROXIMA, rotuloDoProximoMes(mes), 'mes:proximo'));
     return nav;
   }
 

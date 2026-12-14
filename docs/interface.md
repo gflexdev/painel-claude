@@ -106,7 +106,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   cada Transação. Sem média, a Diferença diz "sem média". Classificar sem escolher
   pede a escolha; enquanto salva, o botão fica `aria-disabled`, como o do extrato. Se a correção vai e a marca de
   Extraordinário não, o lado mostra no erro o que ficou de fora. O título da seção usa a letra das outras seções da
-  visão, não a maior do quadro.
+  visão, não a maior do quadro. Depois de salvar, o foco volta a quem abriu a janela; se a Transação saiu da lista, ao
+  botão da lista; se a lista sumiu junto (era a última), ao título do lado. As colunas da tabela seguem o quadro, mas
+  um valor que não cabe alarga a coluna dele e a da Categoria quebra linha.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
