@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { encerrarGrupo, scriptDaLimpeza, scriptDoReinicio } from './carga-acoes.js';
 import { MAC_PS, parseProcesses, scriptPath } from './carga-ler.js';
 import { readBody, sendJson } from './http.js';
+import { dormiu } from './sono.js';
 
 const MAX_BODY = 4 * 1024;
 const LIMPAR_TIMEOUT_MS = 180_000;
@@ -32,22 +33,29 @@ function socketDir(wanted) {
  * Roda um script fixo: no Mac por /bin/sh, numa VPS pelo ssh com uma conexão que fica aberta (ControlMaster).
  * Endereço, usuário e chave vêm do ~/.ssh/config; ClearAllForwardings evita brigar com os túneis do alias.
  */
-export function createRunner({ controlDir: wanted }) {
+export function createRunner({ controlDir: wanted, agora = Date.now }) {
   const controlDir = socketDir(wanted);
   mkdirSync(controlDir, { recursive: true, mode: 0o700 });
   const nodeDir = dirname(process.execPath);
-  /** O erro leva a máquina e quanto demorou: o log (src/registro.js) faz dele a linha `leitura.falhou`. */
+  /**
+   * O erro leva a máquina e quanto demorou: o log (src/registro.js) faz dele a linha `leitura.falhou`. A que levou bem
+   * mais que o próprio tempo limite pegou o Mac dormindo (src/sono.js): leva `dormiu`, e não é falha da máquina.
+   */
   const exec = (maquina, bin, args, timeout, input) => new Promise((resolve, reject) => {
-    const inicio = Date.now();
+    const inicio = agora();
     const child = execFile(bin, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       const detail = String(stderr || error.message).trim().split('\n').slice(-2).join(' ').slice(0, 300);
       // A Mesa lê o código (o cliente do Dev-flow diz 1 recusa, 3 fora do ar) e o stderr inteiro (login vencido).
-      return reject(Object.assign(new Error(error.killed ? 'demorou demais para responder' : detail || 'falhou'), {
+      const ms = agora() - inicio;
+      const sono = dormiu(ms, timeout);
+      const mensagem = sono ? 'o Mac dormiu durante a leitura' : error.killed ? 'demorou demais para responder' : detail || 'falhou';
+      return reject(Object.assign(new Error(mensagem), {
         codigo: typeof error.code === 'number' ? error.code : null,
         stderr: String(stderr ?? ''),
         maquina: maquina.id,
-        ms: Date.now() - inicio,
+        ms,
+        ...(sono && { dormiu: true }),
       }));
     });
     // O script que sai sem ler o stdin daria EPIPE: o erro de escrita não derruba o painel, a saída diz o resto.

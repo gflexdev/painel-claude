@@ -27,6 +27,10 @@ serviu para achar a causa.
   O mesmo erro repetido vira uma linha com contagem, não uma por tique.
 - O stderr solto (o `Timeout, server … not responding` do ssh) é capturado e vira o campo `erro` da linha da leitura.
 - Um leitor `lerLog({ desde, ate, raia, acao, evento, nivel })` serve ao Checkup e à Auditoria.
+- **O Mac dormindo** (`src/sono.js`): na bateria ele dorme e desperta ~45 s a cada 15 min, e o timer atrasado
+  dispara no despertar com o relógio pulado. A leitura que levou mais que o próprio limite + 60 s vira `mac.dormiu`
+  (info, sem `maquina.muda`); o tique de 1 min que chega atrasado grava `mac.acordou` e pula alarmes, Checkup e
+  Auditoria. Origem: as três rodadas da Auditoria de 13/12 que "não responderam em 300 s" (~950 s, todas num sono).
 
 ## 2. Prazo em Executando e as regras de alarme
 

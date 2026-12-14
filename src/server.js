@@ -57,6 +57,7 @@ import { createAuditoriaAgente } from './auditoria-agente.js';
 import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
+import { createDespertar } from './sono.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -99,10 +100,13 @@ const registro = createRegistro({
 const { registrar } = registro;
 /**
  * Erro com contexto vai ao log. O erro do runner da Carga traz a máquina e o tempo (src/carga-rotas.js): é a leitura
- * que falhou. `campos` soma o contexto (raia, acao, sessao) ou troca o evento.
+ * que falhou, ou a que o Mac dormindo cortou (`mac.dormiu`, só info). `campos` soma o contexto (raia, acao, sessao) ou
+ * troca o evento.
  */
 const logError = (context, error, campos = {}) => registrar({
-  nivel: 'erro', evento: error?.maquina ? 'leitura.falhou' : 'painel.erro', msg: context, maquina: error?.maquina, ms: error?.ms, erro: error, ...campos,
+  nivel: error?.dormiu ? 'info' : 'erro',
+  evento: error?.dormiu ? 'mac.dormiu' : error?.maquina ? 'leitura.falhou' : 'painel.erro',
+  msg: context, maquina: error?.maquina, ms: error?.ms, erro: error, ...campos,
 });
 
 /** Sessão aberta por outra (no app do Claude, ou pelo "+ sessão filha" do painel): leva a mãe e a profundidade. */
@@ -897,8 +901,17 @@ if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
 // As ações da Mesa: a espera por vaga e o registro das que rodam, a cada minuto (mesmo sem a Medição automática).
 // As regras de alarme vão no mesmo tique (spec-auditoria, 2), sem timer próprio, e o Checkup confere ali se já deu 15 min.
 if (mesaAcoes) {
+  const sonoDesde = createDespertar({ intervaloMs: 60_000 });
   setInterval(() => {
     mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e));
+    // O tique atrasado é o do Mac que acabou de despertar (às vezes só ~45 s, na manutenção, e volta a dormir): as
+    // máquinas ainda não responderam, e a rodada que começasse agora pararia com o Mac. Alarmes, Checkup e Auditoria
+    // esperam o tique seguinte.
+    const dormiuMs = sonoDesde();
+    if (dormiuMs) {
+      registrar({ evento: 'mac.acordou', msg: `o Mac acordou depois de ${Math.round(dormiuMs / 60_000)} min dormindo`, ms: dormiuMs });
+      return;
+    }
     try {
       // Abriu ou fechou alarme: o snapshot leva a conta nova (o ponto do item Auditoria).
       const antes = alarmesAbertos();

@@ -78,6 +78,8 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
         lerSistema(maquina);
       }
     } catch (error) {
+      // O Mac dormiu no meio: a máquina não parou, a próxima leitura conta (o log fica com a linha do sono).
+      if (error?.dormiu) return onError(`carga ${maquina.nome}`, error);
       if (st.erro === null) registrar({ nivel: 'aviso', evento: 'maquina.muda', maquina: maquina.id, msg: `${maquina.nome} parou de responder`, erro: error });
       if (st.erro !== curto(error)) onError(`carga ${maquina.nome}`, error);
       st.erro = curto(error);
