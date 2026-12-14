@@ -66,7 +66,7 @@ test('fatoDaLeitura dos descartes: o rascunho fora da lista da máquina; o passo
   assert.equal(fatoDaLeitura(review('executando', { tipo: 'descartar_rascunho' }), { passos: [], rascunhos: [] }), null, 'o script ainda roda');
 });
 
-function montar(acoes, { sessoes = [], situacao = () => null } = {}) {
+function montar(acoes, { sessoes = [], situacao = () => null, tiqueMs = Infinity } = {}) {
   const relogio = { agora: 100_000 };
   const lidas = { passos: 0, rascunhos: [], eventos: [], pedidas: [] };
   const estado = { passos: [passo], rascunhos: [], eventos: [] };
@@ -105,7 +105,7 @@ function montar(acoes, { sessoes = [], situacao = () => null } = {}) {
   };
   const woodpecker = { pipeline: async () => null };
   const conferencia = createConferencia({
-    banco, medicao, woodpecker, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, situacao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`),
+    banco, medicao, woodpecker, raias: () => [{ id: 'BETA', projeto: 'BETA', repositorio: '' }], aplicarNaAcao, situacao, agora: () => relogio.agora, onError: (c, e) => assert.fail(`${c}: ${e.message}`), tiqueMs,
   });
   return { conferencia, relogio, lidas, estado, fatos, medicao, ajustes, woodpecker };
 }
@@ -463,6 +463,33 @@ test('a Train longa que segue dando sinal não vira Divergência; quando para, v
   await app.conferencia.tique();
   assert.deepEqual([app.fatos, acoes[0].estado], [[['t1', 'prazo']], 'divergencia']);
   assert.match(acoes[0].motivo, /^parou de dar sinal há 20 min: sessão parada, passo da Train sem heartbeat desde /);
+});
+
+test('o Mac dormiu 3 h com a Train executando: o prazo não conta o sono e não vira Divergência no despertar', async () => {
+  const acoes = [trainDe7()];
+  const app = montar(acoes, { sessoes: [{ id: 's1', encerradaEm: null }], situacao: () => 'idle', tiqueMs: 10_000 });
+  app.estado.passos = [passoDaTrain()];
+  await app.conferencia.tique();
+  for (let s = 10_000; s <= 5 * MIN; s += 10_000) {
+    app.relogio.agora = 100_000 + s;
+    await app.conferencia.tique();
+  }
+  app.relogio.agora += 3 * 60 * MIN;
+  await app.conferencia.tique();
+  assert.deepEqual(app.fatos, [], 'o despertar não vence o prazo');
+  assert.equal(acoes[0].prazoAte, 100_000 + 20 * MIN + 3 * 60 * MIN - 10_000, 'empurrado pelo sono, menos o tique esperado');
+  // Acordado, o relógio anda no ritmo do tique; a raia é lida a cada minuto, então vence até 1 min depois do prazo.
+  const prazo = acoes[0].prazoAte;
+  while (app.relogio.agora < prazo - 10_000) {
+    app.relogio.agora += 10_000;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual(app.fatos, [], 'antes do prazo, ainda executando');
+  while (app.relogio.agora < prazo + MIN) {
+    app.relogio.agora += 10_000;
+    await app.conferencia.tique();
+  }
+  assert.deepEqual([app.fatos, acoes[0].estado], [[['t1', 'prazo']], 'divergencia'], 'acordado, os 20 min sem sinal ainda vencem');
 });
 
 test('executando com o Dev-flow fora: o relógio do prazo para e o tempo fora não conta', async () => {

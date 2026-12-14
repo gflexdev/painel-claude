@@ -48,7 +48,7 @@ import { raiasDaMesa } from './mesa-raias.js';
 import { createMesaRoutes } from './mesa-rotas.js';
 import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './woodpecker.js';
 import { createMesaAcoes } from './mesa-acoes.js';
-import { createConferencia } from './acoes-conferencia.js';
+import { createConferencia, TIQUE_DA_CONFERENCIA_MS } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
 import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
 import { createAvisosDeFinancas, createFinancas, createFinancasRoutes, TIQUE_DE_FINANCAS_MS } from './financas.js';
@@ -933,7 +933,7 @@ if (mesaAcoes) {
   }, 60_000).unref();
 }
 // A conferência decide pelo ritmo de cada Raia (1 min executando, 30 s confirmando); o tique só olha quem venceu.
-if (conferencia) setInterval(() => conferencia.tique().catch((e) => logError('a conferência das Ações da Mesa', e)), 10_000).unref();
+if (conferencia) setInterval(() => conferencia.tique().catch((e) => logError('a conferência das Ações da Mesa', e)), TIQUE_DA_CONFERENCIA_MS).unref();
 // PAINEL_DESCOBRIR=0 desliga a descoberta (só os hooks contam), útil em testes.
 if (process.env.PAINEL_DESCOBRIR !== '0') discovery.start();
 // As sessões do motor abertas no banco voltam ao painel como Desligadas.

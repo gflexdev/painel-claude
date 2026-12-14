@@ -6,12 +6,15 @@
 import { eventosDaSaida, rascunhosDaSaida } from './mesa-plugin.js';
 import { chave } from './projetos.js';
 import { prazoSemSinal, relogio } from './acoes.js';
+import { createDespertar } from './sono.js';
 
 const MIN = 60_000;
 const COM_RASCUNHO = new Set(['review', 'publicar_review', 'descartar_rascunho']);
 /** A sessão fora do turno: espera você, pede permissão ou deu erro. */
 const PARADA = new Set(['idle', 'waiting', 'error']);
 export const RITMO = Object.freeze({ executando: MIN, confirmando: 30_000 });
+/** O tique da conferência no servidor. */
+export const TIQUE_DA_CONFERENCIA_MS = 10_000;
 /** A Fila mais velha que isto é pedida de novo enquanto uma publicação espera por ela. */
 const FILA_VELHA_MS = 2 * MIN;
 
@@ -155,8 +158,9 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
  * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar, pedir,
  *   loginAgora, estado }), raias(), woodpecker ({ pipeline(url) }, src/woodpecker.js), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
  *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro, campos) (campos do log: raia)
+ *   e tiqueMs (o intervalo do tique, para ver o Mac que dormiu; Infinity desliga)
  */
-export function createConferencia({ banco, medicao, raias, woodpecker = null, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {} }) {
+export function createConferencia({ banco, medicao, raias, woodpecker = null, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {}, tiqueMs = TIQUE_DA_CONFERENCIA_MS }) {
   /** Quando o conferir entrou em confirmando, pelo histórico (a Fila tem de ser de depois); null nos outros. */
   const desdeQueConfirma = (a) => (a.estado === 'confirmando' && a.tipo.startsWith('conferir') ? banco.historicoDaAcao(a.id).findLast((e) => e.para === 'confirmando')?.em ?? null : null);
   const lidaEm = new Map();
@@ -302,8 +306,22 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
     }
   }
 
+  const sonoDesde = createDespertar({ intervaloMs: tiqueMs, agora });
+  /**
+   * O Mac dormiu (src/sono.js): ninguém deu sinal porque o painel não olhava, e o prazo não conta esse tempo. Corre antes
+   * da rodada, e também com uma em andamento: ela relê a Ação no fim e vê o prazo empurrado.
+   */
+  function descontarSono() {
+    const dormiuMs = sonoDesde();
+    if (!dormiuMs) return;
+    for (const a of banco.acoesEmCurso()) {
+      if (RITMO[a.estado] && a.prazoAte != null && a.prazoParadoEm == null) banco.ajustarPrazo(a.id, { prazoAte: a.prazoAte + dormiuMs });
+    }
+  }
+
   /** Um tique por vez: quem chega no meio espera o mesmo. */
   function tique() {
+    descontarSono();
     rodando ??= rodada().finally(() => { rodando = null; });
     return rodando;
   }
