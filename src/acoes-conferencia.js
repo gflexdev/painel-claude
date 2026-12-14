@@ -158,9 +158,10 @@ export function fatoDaLeitura(acao, { passos, rascunhos, eventos = [], sessaoEnc
  * @param {object} deps banco ({ acoesEmCurso, lerAcao, sessoesDaAcao, historicoDaAcao, ajustarPrazo }), medicao ({ passosAgora, rodar, pedir,
  *   loginAgora, estado }), raias(), woodpecker ({ pipeline(url) }, src/woodpecker.js), aplicarNaAcao(id, fato) (src/mesa-acoes.js; null se o fato não mudou nada),
  *   situacao(sessionId) (a do store: working, idle, waiting...), agora(), onError(contexto, erro, campos) (campos do log: raia)
- *   e tiqueMs (o intervalo do tique, para ver o Mac que dormiu; Infinity desliga)
+ *   e tiqueMs (o intervalo do tique, para ver o Mac que dormiu; Infinity desliga), emFundo(acaoId) (a Train com o `run`
+ *   vivo na máquina, src/mesa-acoes.js)
  */
-export function createConferencia({ banco, medicao, raias, woodpecker = null, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {}, tiqueMs = TIQUE_DA_CONFERENCIA_MS }) {
+export function createConferencia({ banco, medicao, raias, woodpecker = null, aplicarNaAcao, situacao = () => null, agora = Date.now, onError = () => {}, tiqueMs = TIQUE_DA_CONFERENCIA_MS, emFundo = () => false }) {
   /** Quando o conferir entrou em confirmando, pelo histórico (a Fila tem de ser de depois); null nos outros. */
   const desdeQueConfirma = (a) => (a.estado === 'confirmando' && a.tipo.startsWith('conferir') ? banco.historicoDaAcao(a.id).findLast((e) => e.para === 'confirmando')?.em ?? null : null);
   const lidaEm = new Map();
@@ -170,7 +171,9 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
 
   /**
    * A Ação em executando deu sinal de vida nesta leitura? A sessão trabalhando ou esperando você (a Train pedindo o OK,
-   * uma pergunta: esperar você não é parar), ou o heartbeat novo do passo dela. Parada, encerrada ou com erro, não.
+   * uma pergunta: esperar você não é parar), o heartbeat novo do passo dela, ou o `run` da Train vivo na máquina (o
+   * script roda em segundo plano, com a sessão ociosa e sem heartbeat: a de 13/12 virou Divergência 4 min antes de
+   * terminar bem). Parada, encerrada ou com erro, não.
    * `parou` diz o que está parado, para o porquê da Divergência.
    */
   function sinalDa(a, sessoes, passos) {
@@ -181,7 +184,7 @@ export function createConferencia({ banco, medicao, raias, woodpecker = null, ap
     const partes = [];
     if (sessoes.length) partes.push(abertas.length ? SESSAO_PAROU[abertas.find((x) => !VIVA.has(x))] ?? 'sessão parada' : 'sessão encerrada');
     if (p) partes.push(passoSemSinal(p));
-    return { vivo: abertas.some((x) => VIVA.has(x)) || novo, parou: partes.join(', ') || null };
+    return { vivo: abertas.some((x) => VIVA.has(x)) || novo || emFundo(a.id), parou: partes.join(', ') || null };
   }
   let rodando = null;
   const raiaDa = (a) => raias().find((r) => chave(r.projeto) === chave(a.projeto) && chave(r.repositorio) === chave(a.repositorio)) ?? null;

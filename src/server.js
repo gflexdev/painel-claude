@@ -597,7 +597,7 @@ if (banco) {
   });
   conferencia = createConferencia({
     banco, medicao, raias: raiasDaMesaAgora, woodpecker, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
-    situacao: situacaoDaSessao,
+    situacao: situacaoDaSessao, emFundo: (id) => mesaAcoes.emFundo(id),
   });
   alarmes = createAlarmes({
     banco,

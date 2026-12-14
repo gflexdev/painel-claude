@@ -38,7 +38,9 @@ serviu para achar a causa.
 
 **Prazo por falta de sinal.** Em executando, o prazo conta do último sinal de vida: a sessão trabalhando ou esperando você (a Train pedindo o OK,
 uma pergunta: esperar você não é parar), o passo do
-Dev-flow com heartbeat novo, ou um fato da conferência. Vencido, a Ação vira Divergência com o porquê ("parou de dar
+Dev-flow com heartbeat novo, o `run` da Train ou da release vivo na máquina (o script roda em segundo plano com a sessão
+ociosa e não dá heartbeat; sem isso, a Train de 13/12 virou Divergência 4 min antes de terminar bem), ou um fato da
+conferência. Vencido, a Ação vira Divergência com o porquê ("parou de dar
 sinal há 20 min: sessão parada, passo #245 sem heartbeat desde 00:24").
 - 20 min: review, release, train.
 - 10 min: publicar_review, descartar_rascunho, descartar_registro, conferir, conferir_todas, reexecutar_pipeline,
