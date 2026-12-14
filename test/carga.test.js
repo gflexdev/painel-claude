@@ -216,6 +216,20 @@ test('Carga: lê cada Máquina, guarda o histórico e vira "sem leitura" ao falh
   assert.match(linhas[1].porque, /timed out/, 'a volta diz do que ela voltou');
 });
 
+test('Carga: a leitura que o Mac dormindo cortou não diz que a máquina parou', async () => {
+  const run = async (maquina) => {
+    if (maquina.tipo === 'linux') throw Object.assign(new Error('o Mac dormiu durante a leitura'), { maquina: maquina.id, dormiu: true });
+    return MAC_OUT;
+  };
+  const erros = [];
+  const linhas = [];
+  const carga = createCarga({ maquinas: listaDeMaquinas([{ nome: 'vps-dev', ssh: 'vps-dev' }]), run, onError: (c, e) => erros.push([c, e.dormiu]), registrar: (l) => linhas.push(l) });
+  await carga.lerAgora('vps-dev');
+  assert.deepEqual(linhas, [], 'sem maquina.muda');
+  assert.deepEqual(erros, [['carga vps-dev', true]], 'o log fica com a linha do sono');
+  assert.doesNotMatch(String(carga.view().maquinas[1].erro), /dormiu/, 'a tela não mostra o sono como erro da máquina');
+});
+
 test('Carga: detalhe com o que pesa; a limpeza é medida à parte, sem fazer o detalhe esperar', async () => {
   let medirLimpeza;
   const run = (maquina, script) => {

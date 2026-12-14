@@ -23,3 +23,15 @@ test('runner: a falha leva o código de saída e o stderr inteiro, e a mensagem 
   assert.equal(lento.message, 'demorou demais para responder');
   assert.equal(lento.codigo, null, 'quem foi morto pelo tempo não tem código');
 });
+
+test('runner: a leitura que levou bem mais que o próprio limite pegou o Mac dormindo', async (t) => {
+  const pasta = mkdtempSync(join(tmpdir(), 'runner-'));
+  t.after(() => rmSync(pasta, { recursive: true, force: true }));
+  // O relógio pula 15 min entre o começo e o fim, como no despertar do Mac.
+  const marcas = [0, 900_000];
+  const run = createRunner({ controlDir: join(pasta, 'ssh'), agora: () => marcas.shift() ?? 900_000 });
+  const erro = await run(MAC, 'exit 1', { timeout: 20_000 }).catch((e) => e);
+  assert.equal(erro.dormiu, true);
+  assert.equal(erro.message, 'o Mac dormiu durante a leitura');
+  assert.equal(erro.ms, 900_000);
+});
