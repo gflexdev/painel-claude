@@ -8,7 +8,8 @@ Esboços no [canvas](https://claude.ai/artifact/Ft3RMSivNa8XTas3AMNXFL), seção
 áreas**: Web-Fin-Resumo, Web-Fin-Contas, Web-Fin-Cartoes, Web-Fin-Compromissos, Web-Fin-Divergencias,
 Cel-Fin-Resumo, Cel-Fin-Gastos e Cel-Fin-Compromissos. O Extrato e os Gastos do painel largo não têm esboço:
 reaproveitam os quadros que já existem (Web-Financas-Gastos) com o que a seção 3 acrescenta. Os quadros só valem depois
-de o dono aprovar: **Web-Fin-Contas e Cel-Fin-Gastos foram aprovados em 14/12**; os outros ainda não.
+de o dono aprovar: **os da fatia 1 foram aprovados em 14/12** (Web-Fin-Resumo, Cel-Fin-Resumo, Web-Fin-Contas e
+Cel-Fin-Gastos); Cartões, Compromissos e Divergências ainda não.
 
 ## 1. O problema
 
@@ -349,7 +350,7 @@ A ordem de Financiamentos (2) antes de Cartões (3) foi decidida com o dono em 1
 | # | Fatia | Serviço | Painel | Por que nesta ordem |
 |---|---|---|---|---|
 | 0 | **Preencher o planejamento** (feita em 14/12: o Compromisso do sítio, 17 Contas fixas, 4 da GFLEX e 13 da Casa, e 3 Regras, o Repasse à esposa e a Retirada nos dois lados) | nada | nada | Uma conversa do dono com o agente: Contas fixas, Retirada, o sítio, as Regras da esposa e da Retirada, as respostas da análise de 13/12. Sem isso qualquer tela fica vazia. Pode correr junto da fatia 1. Os financiamentos do banco não entram à mão: a fatia 2 os traz da Pluggy, e cadastrá-los antes duplicaria. |
-| 1 | **Áreas com o que já existe** | `GET /api/conexoes`, `GET /api/investimentos` | navegação em áreas; Resumo (Para você, números, caixa de 30 dias); Contas (com Conexões e Reservas); Gastos e Compromissos como estão; a lista das áreas no celular e a subtela dos Gastos, só leitura | Resolve o "sem sentido" com quase nada de serviço novo. Quadros das Contas e dos Gastos no celular aprovados em 14/12. |
+| 1 | **Áreas com o que já existe** | `GET /api/conexoes`, `GET /api/investimentos` | navegação em áreas; Resumo (Para você, números, caixa de 30 dias); Contas (com Conexões e Reservas); Gastos e Compromissos como estão; a lista das áreas no celular e a subtela dos Gastos, só leitura | Resolve o "sem sentido" com quase nada de serviço novo. Quadros do Resumo, das Contas e dos Gastos no celular aprovados em 14/12. |
 | 2 | **Financiamentos** | sync de `/loans` e a tabela `loans`; o calendário calculado das parcelas; o casamento com o débito do extrato; só os contratos com parcelas restantes (`contractRemainingNumber` > 0); `GET /api/compromissos`; `listar_financiamentos`, `ligar_financiamento`, `cadastrar_lancamento`; as parcelas dos contratos entram na projeção e nos Avisos | área Compromissos com os gráficos | É o pedido novo do dono. O teste de 14/12 já confirmou que a Pluggy traz os contratos; o cadastro à mão fica para o que não está nela. |
 | 3 | **Cartões** | `GET /api/cartoes`, assinaturas, `analisar_cartao` | área Cartões com a análise | Os dados já estão no banco; só faltam a rota e a tela. |
 | 4 | **Extrato e Regras** | `POST /api/transacoes/busca`, Regras para o painel | área Extrato, lista e edição de Regras | Fecha a spec financas#7 e dá à janela de correção o seu lugar. |
