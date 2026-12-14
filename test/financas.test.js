@@ -664,6 +664,9 @@ test('os textos dos Gastos (Web-Financas-Gastos): o mês, a média, a Diferença
   });
   assert.equal(emAberto(1200, 'casa').titulo, `1.200${NBSP}Transações em aberto`, 'a contagem leva o ponto do milhar');
   assert.equal(erroDaLista('o serviço respondeu 502.'), 'Não consegui ler as Transações (o serviço respondeu 502). O painel tenta de novo a cada minuto.');
+  for (const vazio of ['', undefined, ' . ']) {
+    assert.equal(erroDaLista(vazio), 'Não consegui ler as Transações (o pedido falhou). O painel tenta de novo a cada minuto.', 'sem mensagem, nada de parêntese vazio');
+  }
   assert.equal(TEXTOS_DOS_GASTOS.tudoClassificado, 'Tudo classificado: nenhuma Transação em aberto.');
   assert.equal(semExtraordinario('2026-11'), 'Nenhum Extraordinário em novembro.');
   const fora = gastosForaDoAr('2026-11', { tentouEm: new Date(2026, 10, 30, 14, 2).getTime(), erro: 'o serviço respondeu 502', comDados: false });

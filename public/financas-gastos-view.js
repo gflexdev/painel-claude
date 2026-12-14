@@ -165,7 +165,13 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     const form = el('form', 'fin-janela-form');
     form.noValidate = true;
     const naturezas = el('fieldset', 'fin-campo');
-    naturezas.append(el('legend', '', T.oQueE));
+    // radiogroup, não o group do fieldset: só nele o aria-invalid da validação vale (ARIA 1.2). O nome vem da legend, dito
+    // com aria-labelledby para não depender de o navegador ainda ler a legend com o papel trocado.
+    naturezas.setAttribute('role', 'radiogroup');
+    const tituloDasNaturezas = el('legend', '', T.oQueE);
+    tituloDasNaturezas.id = 'fin-correcao-natureza-titulo';
+    naturezas.setAttribute('aria-labelledby', tituloDasNaturezas.id);
+    naturezas.append(tituloDasNaturezas);
     const opcoes = el('div', 'fin-opcoes');
     for (const n of naturezasDoLado(lado)) {
       const rotulo = el('label', 'fin-opcao');
@@ -267,6 +273,8 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     // O campo que a validação recusou aponta para o erro (aria-describedby) até a pessoa mexer nele.
     const ajudaDe = new Map([[trecho, ajuda.id]]);
     let invalido = null;
+    /** A caixa do erro de validação no status; a recusa do serviço não entra aqui e fica até o próximo Salvar. */
+    let erroDeValidacao = null;
     const marcarInvalido = (campo) => {
       limparInvalido();
       invalido = campo;
@@ -279,6 +287,8 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
       if (ajudaDe.has(invalido)) invalido.setAttribute('aria-describedby', ajudaDe.get(invalido));
       else invalido.removeAttribute('aria-describedby');
       invalido = null;
+      if (erroDeValidacao && status.firstChild === erroDeValidacao) status.replaceChildren();
+      erroDeValidacao = null;
     };
     form.addEventListener('change', () => { limparInvalido(); sincronizar(); contar(); });
     trecho.addEventListener('input', () => { limparInvalido(); contar(); });
@@ -297,6 +307,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
       caixaDoErro.append(sinal, p);
       status.replaceChildren(caixaDoErro);
       foco?.focus();
+      return caixaDoErro;
     };
 
     form.addEventListener('submit', async (event) => {
@@ -309,7 +320,8 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
       if (pedido.erro) {
         const campo = { categoria: select, trecho, natureza: naturezas }[pedido.campo];
         if (campo) marcarInvalido(campo);
-        return avisar({ titulo: pedido.erro, texto: '' }, campo === naturezas ? opcoes.querySelector('input') : campo);
+        erroDeValidacao = avisar({ titulo: pedido.erro, texto: '' }, campo === naturezas ? opcoes.querySelector('input') : campo);
+        return;
       }
       if (pedido.nada) return janela.close();
       salvando = true;
