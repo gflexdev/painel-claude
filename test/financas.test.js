@@ -475,6 +475,10 @@ test('os textos do envio (quadro Financas-Extrato): importado neutro com as cont
     `31${NBSP}Transações novas e nenhuma repetida, de 01/11 a 30/11. O saldo continua o de 12/12, que é mais recente que o arquivo.`);
   assert.equal(resultadoDoEnvio({ contagens: { added: 1, repeated: 1, period: null, balanceUpdated: false } }, conta).texto,
     `1${NBSP}Transação nova e 1 que já estava aqui. O saldo continua o de 12/12.`);
+  assert.equal(resultadoDoEnvio({ contagens: CONTAGENS, relido: false }, { ...conta, saldoEm: '2026-12-01' }).texto,
+    `18${NBSP}Transações novas e 6 que já estavam aqui, de 01/12 a 12/12. O saldo agora é o do arquivo.`, 'a releitura falhou: a data da tela é a de antes');
+  assert.equal(resultadoDoEnvio({ contagens: antigo, relido: false }, conta).texto,
+    `31${NBSP}Transações novas e nenhuma repetida, de 01/11 a 30/11. O saldo continua o de 12/12, que é mais recente que o arquivo.`, 'saldo que não mudou: a data de antes vale');
   assert.equal(resultadoDoEnvio({ contagens: { added: 0, repeated: 0, period: null, balanceUpdated: false } }, { ...conta, saldoEm: null }).texto,
     'Nenhuma Transação nova e nenhuma repetida. O arquivo não trouxe o saldo: informe o de hoje ao agente.');
 

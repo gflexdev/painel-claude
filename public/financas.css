@@ -98,6 +98,9 @@
 @media (hover: hover) { .fin-botao:not([aria-disabled='true']):hover { background: rgb(var(--cb-vidro-rgb) / .1); } }
 .fin-botao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .fin-botao[aria-disabled='true'] { color: var(--cb-tinta-apagada); cursor: default; }
+/* O aperto dos outros botões de agir (style.css), menos enquanto envia: aria-disabled não é :disabled. */
+.fin-botao { transition: transform var(--cb-rapido) ease; }
+.fin-botao:active:not([aria-disabled='true']) { transform: scale(var(--cb-aperto)); }
 .fin-giro { animation: fin-giro 0.9s linear infinite; }
 @keyframes fin-giro { to { rotate: 360deg; } }
 .fin-dica { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); overflow-wrap: anywhere; }

@@ -315,8 +315,12 @@ export function createFinancasView({ raiz, api, agora }) {
         resultado = { tipo: error.tipo, mensagem: error.message };
       }
     }
-    // Importado: relê já, para a conta mostrar o saldo e a data novos junto do resultado.
-    if (resultado.contagens) await ler();
+    // Importado: relê já, para a conta mostrar o saldo e a data novos junto do resultado. Se a releitura falha, a data
+    // da tela é a de antes do envio: o resultado não a cita.
+    if (resultado.contagens) {
+      await ler();
+      resultado.relido = !falha;
+    }
     envios.set(conta.ref, { resultado, anunciar: true });
     if (aberta) mostrar(true);
   }

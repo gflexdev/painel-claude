@@ -331,12 +331,14 @@ const semPonto = (texto) => String(texto ?? '').trim().replace(/[.\s]+$/, '');
 /**
  * O resultado do envio como a conta o mostra até o próximo envio: importado é neutro (✓); recusa e falha são o erro (⚠)
  * e começam por "Nada foi importado:". `resultado` é { contagens } (a resposta do serviço) ou { tipo, mensagem }.
- * `conta` é a da tela depois de reler (o nome e a data do saldo).
+ * `conta` é a da tela depois de reler (o nome e a data do saldo); `relido: false` diz que a releitura falhou.
  * @returns {{ erro: boolean, titulo: string, texto: string }}
  */
 export function resultadoDoEnvio(resultado, conta) {
   if (resultado.contagens) {
-    return { erro: false, titulo: 'Extrato importado.', texto: `${contagensDoExtrato(resultado.contagens)} ${saldoDepoisDoExtrato(resultado.contagens, conta.saldoEm)}` };
+    // Saldo novo sem a releitura depois do envio: a data na tela ainda é a de antes, e o texto não a usa.
+    const saldoEm = resultado.relido === false && resultado.contagens.balanceUpdated ? null : conta.saldoEm;
+    return { erro: false, titulo: 'Extrato importado.', texto: `${contagensDoExtrato(resultado.contagens)} ${saldoDepoisDoExtrato(resultado.contagens, saldoEm)}` };
   }
   const nada = (motivo, texto = '') => ({ erro: true, titulo: `Nada foi importado: ${motivo}.`, texto });
   switch (resultado.tipo) {
