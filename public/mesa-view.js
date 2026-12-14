@@ -1202,9 +1202,13 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   notaNo.rows = 2;
   notaNo.placeholder = 'Ex.: publiquei o review à mão';
   notaNo.dataset.foco = 'nota';
-  let resolverBt = null;
+  // "Dar por resolvida" fica ligado e confere a nota no clique: desligado, o botão recomendado parecia indisponível.
+  const NOTA_VAZIA = 'Escreva o que aconteceu para dar por resolvida.';
   notaNo.addEventListener('input', () => {
-    if (resolverBt) resolverBt.disabled = !notaNo.value.trim() || Boolean(acao?.enviando);
+    if (acao?.erroSaida === NOTA_VAZIA && notaNo.value.trim()) {
+      acao.erroSaida = '';
+      pintarGaveta();
+    }
   });
 
   async function lerAcao() {
@@ -1242,6 +1246,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   async function sair(saida) {
     const { id } = acao;
     const daqui = () => acao?.id === id;
+    if (saida === 'resolver' && !notaNo.value.trim()) {
+      acao.erroSaida = NOTA_VAZIA;
+      notaNo.focus();
+      pintarGaveta();
+      return;
+    }
     acao.enviando = true;
     acao.erroSaida = '';
     anuncio.textContent = 'enviando…';
@@ -1386,22 +1396,32 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         rotulo.htmlFor = notaNo.id;
         rotulo.append(el('span', '', celular.matches ? 'Para dar por resolvida.' : 'Obrigatório para dar por resolvida.'));
         const classe = (saida) => (v.guia.saida === saida ? 'cheio mesa-acao-bt' : 'mesa-acao-bt');
-        resolverBt = botao('Dar por resolvida', classe('resolver'), () => sair('resolver'));
+        const resolverBt = botao('Dar por resolvida', classe('resolver'), () => sair('resolver'));
         resolverBt.dataset.foco = 'resolver';
-        resolverBt.disabled = !notaNo.value.trim() || Boolean(acao.enviando);
+        resolverBt.disabled = Boolean(acao.enviando);
         const refazerBt = botao('Tentar de novo', classe('refazer'), () => sair('refazer'));
         refazerBt.dataset.foco = 'refazer';
         refazerBt.disabled = Boolean(acao.enviando);
         const botoes = el('div', 'mesa-acao-botoes');
         botoes.append(resolverBt, refazerBt);
         pe.append(rotulo, notaNo, botoes);
+        const notaFalta = acao.erroSaida === NOTA_VAZIA;
+        // O aria-invalid vazio vale false: o erro da nota precisa do "true".
+        if (notaFalta) {
+          notaNo.setAttribute('aria-invalid', 'true');
+          notaNo.setAttribute('aria-describedby', 'mesa-acao-erro');
+        } else {
+          notaNo.removeAttribute('aria-invalid');
+          notaNo.removeAttribute('aria-describedby');
+        }
         if (acao.erroSaida) {
           const erro = el('p', 'mesa-gaveta-erro', acao.erroSaida);
+          erro.id = 'mesa-acao-erro';
           erro.setAttribute('role', 'alert');
           pe.append(erro);
         }
         partes.push(pe);
-      } else resolverBt = null;
+      }
     }
     gavetaNo.replaceChildren(...partes);
     // O redesenho troca os nós: o foco volta ao mesmo controle; sem ele (o botão saiu), ao ✕.

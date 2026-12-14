@@ -68,6 +68,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Train que subiram) e "O que fazer" recomenda a saída pelo motivo (`saidaRecomendada` em `mesa.js`). O botão cheio é
   o recomendado: com o Efeito à vista, nunca "Tentar de novo"; perdido o contato ou vencido o prazo, nenhum dos dois é
   cheio, porque o dono confere antes. No review, o texto avisa que a linha volta a mostrar ▶ Publicar review.
+  "Dar por resolvida" nunca fica desligado pela nota vazia: o clique põe o foco na nota e diz o que falta.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.
