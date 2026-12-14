@@ -1,8 +1,11 @@
 // A visão Finanças (#/financas, quadros Web-Financas, Cel-Financas e Financas-Estados): os Avisos, as contas da Casa e da
-// GFLEX nos próximos 30 dias e os Compromissos. Camada de DOM sobre financas.js. A única ação é o Enviar extrato de cada
-// Conta manual (Financas-Extrato, Cel-Financas-Extrato), que manda o OFX ao painel e relê; o resto só mostra.
-// Lê GET /api/financas ao abrir e a cada minuto com a tela aberta. No celular as contas viram linhas compactas que abrem.
+// GFLEX nos próximos 30 dias, os Compromissos e, só no painel largo, os Gastos do mês (financas-gastos-view.js). Camada de
+// DOM sobre financas.js. As ações são o Enviar extrato de cada Conta manual (Financas-Extrato, Cel-Financas-Extrato),
+// que manda o OFX ao painel e relê, e o Corrigir e o Classificar dos Gastos; o resto só mostra.
+// Lê GET /api/financas (e os Gastos) ao abrir e a cada minuto com a tela aberta. No celular as contas viram linhas
+// compactas que abrem.
 import { el } from './format.js';
+import { createGastos } from './financas-gastos-view.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import {
@@ -207,11 +210,16 @@ export function createFinancasView({ raiz, api, agora }) {
     if (arquivo && pedindo) enviar(pedindo, arquivo);
   });
   raiz.after(seletor);
+  const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
+  raiz.after(gastos.janela);
+  /** Os Gastos só existem no painel largo: no celular nem vão ao serviço. */
+  const lerGastos = () => (celular.matches ? Promise.resolve() : gastos.ler());
 
   async function ler() {
     try {
       dados = await api.get('/api/financas');
       falha = null;
+      gastos.usar(dados?.projecao ?? null);
     } catch (error) {
       falha = error;
     }
@@ -221,12 +229,13 @@ export function createFinancasView({ raiz, api, agora }) {
     if (lendo) return;
     lendo = true;
     await ler();
+    await lerGastos();
     lendo = false;
     if (aberta) mostrar();
   }
 
   function mostrar(forcar = false) {
-    const agoraMostra = JSON.stringify([dados?.configurado, dados?.projecao, dados?.erro, falha?.message]);
+    const agoraMostra = JSON.stringify([dados?.configurado, dados?.projecao, dados?.erro, falha?.message, celular.matches ? null : gastos.retrato()]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
       if (lido && dados) lido.textContent = lidoQuando(dados.lidoEm, agora());
@@ -320,6 +329,7 @@ export function createFinancasView({ raiz, api, agora }) {
     if (resultado.contagens) {
       await ler();
       resultado.relido = !falha;
+      await lerGastos();
     }
     envios.set(conta.ref, { resultado, anunciar: true });
     if (aberta) mostrar(true);
@@ -400,11 +410,15 @@ export function createFinancasView({ raiz, api, agora }) {
     const lados = el('div', 'fin-lados');
     lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
     return raiz.replaceChildren(...[
-      cabeca, ...alerta, avisos(p), lados, semContaSecao(p), compromissos(p), el('p', 'fin-rodape', TEXTOS.rodape),
+      cabeca, ...alerta, avisos(p), lados, semContaSecao(p), compromissos(p), celular.matches ? null : gastos.secao(), el('p', 'fin-rodape', TEXTOS.rodape),
     ].filter(Boolean));
   }
 
-  celular.addEventListener('change', () => aberta && dados && repintar());
+  celular.addEventListener('change', () => {
+    if (!aberta || !dados) return;
+    repintar();
+    if (!celular.matches) lerGastos().then(() => aberta && mostrar(true));
+  });
 
   return {
     /** A cada render: na entrada lê; depois só o relógio de um minuto relê. */

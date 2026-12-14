@@ -1,10 +1,11 @@
 /*
  * Nova demanda, Ajustes e Este aparelho (#53, quadro "Web · Comando"): cartões de vidro de 420 sobre o céu, chaves
  * de 46×28, linhas em vidro fosco. Só tokens de tokens.css. Vale para #launch, #settings e a janela de projeto do
- * PR 6 (#projeto-janela, que usa os campos e os botões da Nova demanda) e a de Arquivadas (#archived).
+ * PR 6 (#projeto-janela, que usa os campos e os botões da Nova demanda), a de Arquivadas (#archived) e a "Corrigir
+ * Transação" de Finanças (#fin-correcao, #154: a moldura, o cabeçalho com ✕ e os campos).
  */
 
-:is(#launch, #settings, #projeto-janela, #archived).picker {
+:is(#launch, #settings, #projeto-janela, #archived, #fin-correcao).picker {
   width: min(420px, calc(100vw - 32px));
   max-width: none; /* o showModal põe max-width: calc(100% - 38px), que come a largura do celular */
   max-height: calc(100dvh - 48px);
@@ -18,27 +19,27 @@
   scrollbar-width: thin;
   scrollbar-color: var(--cb-linha-forte) transparent;
 }
-:is(#launch, #settings, #projeto-janela, #archived).picker::backdrop {
+:is(#launch, #settings, #projeto-janela, #archived, #fin-correcao).picker::backdrop {
   background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-:is(#launch, #settings, #projeto-janela, #archived) .picker-card { padding: var(--cb-esp-6); }
+:is(#launch, #settings, #projeto-janela, #archived, #fin-correcao) .picker-card { padding: var(--cb-esp-6); }
 /* O quadro empilha tudo com um passo só: 18 na Nova demanda, 14 nos Ajustes (título, subtítulo e cada linha). */
 :is(#launch, #projeto-janela) { --passo: 18px; }
 :is(#settings, #archived) { --passo: 14px; }
-:is(#launch, #settings, #projeto-janela, #archived) .picker-head { margin-bottom: var(--passo); }
-:is(#launch, #settings, #projeto-janela, #archived) .picker-head h2 {
+:is(#launch, #settings, #projeto-janela, #archived, #fin-correcao) .picker-head { margin-bottom: var(--passo); }
+:is(#launch, #settings, #projeto-janela, #archived, #fin-correcao) .picker-head h2 {
   font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo);
   color: var(--cb-tinta-forte);
 }
-:is(#launch, #settings, #projeto-janela, #archived) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
+:is(#launch, #settings, #projeto-janela, #archived, #fin-correcao) .picker-sub { margin-top: var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
 /* O quadro não tem ✕: aqui ele fica (no toque é o jeito de fechar), pequeno ao lado do título, e o subtítulo
    corre a largura toda embaixo dos dois. */
-:is(#settings, #launch) .picker-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--cb-esp-3); }
-:is(#settings, #launch) .picker-head > div { display: contents; }
-:is(#settings, #launch) .picker-head .picker-sub { grid-column: 1 / -1; }
-:is(#settings, #launch) .picker-head form { grid-row: 1; grid-column: 2; margin: calc(-1 * var(--cb-esp-1-5)) calc(-1 * var(--cb-esp-1-5)) calc(-1 * var(--cb-esp-1-5)) 0; }
+:is(#settings, #launch, #fin-correcao) .picker-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--cb-esp-3); }
+:is(#settings, #launch, #fin-correcao) .picker-head > div { display: contents; }
+:is(#settings, #launch, #fin-correcao) .picker-head .picker-sub { grid-column: 1 / -1; }
+:is(#settings, #launch, #fin-correcao) .picker-head form { grid-row: 1; grid-column: 2; margin: calc(-1 * var(--cb-esp-1-5)) calc(-1 * var(--cb-esp-1-5)) calc(-1 * var(--cb-esp-1-5)) 0; }
 
 /* Chave liga/desliga (checkbox com role="switch"): 46×28, bolinha branca de 22. */
 :is(#launch, #settings, #projeto-janela, .projeto-devflow, .watch-check) .setting-switch {
@@ -66,7 +67,7 @@
 /* ---------- Nova demanda ---------- */
 :is(#launch, #projeto-janela) .launch-form { gap: var(--passo); }
 :is(#launch, #projeto-janela) .launch-field { gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
-:is(#launch, #projeto-janela) .launch-input {
+:is(#launch, #projeto-janela, #fin-correcao) .launch-input {
   min-height: 46px;
   padding: var(--cb-esp-2-5) var(--cb-esp-3);
   border: 1px solid var(--cb-linha-forte);
@@ -76,8 +77,8 @@
   font: 400 var(--cb-letra-nome) / 1.45 var(--cb-fonte-texto);
   transition: border-color var(--cb-rapido);
 }
-@media (hover: hover) { :is(#launch, #projeto-janela) .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); } }
-:is(#launch, #projeto-janela) .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
+@media (hover: hover) { :is(#launch, #projeto-janela, #fin-correcao) .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); } }
+:is(#launch, #projeto-janela, #fin-correcao) .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
 /* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
 #launch textarea.launch-input { resize: none; min-height: 113px; padding: var(--cb-esp-3); }
 #launch select.launch-input { height: 46px; padding-block: 0; }
@@ -289,11 +290,11 @@
 
 /* Celular: a janela ocupa quase a tela toda e o texto do campo fica em 16 px (sem zoom do iOS). */
 @media (max-width: 520px) {
-  :is(#launch, #settings, #projeto-janela).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: var(--cb-raio-cartao); }
-  :is(#launch, #settings, #projeto-janela) .picker-card { padding: var(--cb-esp-5) var(--cb-esp-4-5) calc(var(--cb-esp-5) + env(safe-area-inset-bottom)); }
-  :is(#launch, #projeto-janela) .launch-input { font-size: var(--cb-letra-g); }
+  :is(#launch, #settings, #projeto-janela, #fin-correcao).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: var(--cb-raio-cartao); }
+  :is(#launch, #settings, #projeto-janela, #fin-correcao) .picker-card { padding: var(--cb-esp-5) var(--cb-esp-4-5) calc(var(--cb-esp-5) + env(safe-area-inset-bottom)); }
+  :is(#launch, #projeto-janela, #fin-correcao) .launch-input { font-size: var(--cb-letra-g); }
   #settings .push-btn { height: 44px; }
-  :is(#settings, #launch) .picker-head form { margin-block: calc(-1 * var(--cb-esp-2-5)); }
+  :is(#settings, #launch, #fin-correcao) .picker-head form { margin-block: calc(-1 * var(--cb-esp-2-5)); }
 }
 
 /* PR 2: Escolha da máquina (layout "Ajustes"). Três seções em vidro, campos de 40px, o estado da rede com o ponto da
