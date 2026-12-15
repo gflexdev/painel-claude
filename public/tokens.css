@@ -336,3 +336,20 @@
   --cb-comandos-fundo: linear-gradient(170deg, rgba(42, 45, 92, 0.97), rgba(20, 22, 52, 0.98));
   --cb-comandos-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.5);
 }
+
+/* Gráficos de Finanças (gflexdev/financas#33, docs/interface.md): só dentro de gráfico de Finanças, exceção à regra "cor
+   só de Situação". As 6 séries do categórico da skill dataviz no tom escuro (azul, laranja, água, amarelo, magenta,
+   verde), validadas contra o céu #10132B pelo validate_palette.js (pior par vizinho ΔE 10,1 para deuteranopia, todas
+   acima de 3:1). Mais de 6 coisas: "Outras", em cinza. A cor segue a coisa (a Categoria), nunca a posição. */
+:root {
+  --cb-fin-serie-1: #338CED;
+  --cb-fin-serie-2: #E76624;
+  --cb-fin-serie-3: #00A888;
+  --cb-fin-serie-4: #D28E05;
+  --cb-fin-serie-5: #E24D8B;
+  --cb-fin-serie-6: #0AAC23;
+  --cb-fin-outras: #80839F;
+  /* A altura do gráfico de linha: a do painel largo e a do celular (estudo, seção 6). */
+  --cb-fin-grafico-altura: 200px;
+  --cb-fin-grafico-altura-celular: 160px;
+}

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AREAS, areaDoEndereco, codigoDaChave, ehFinancas } from '../public/financas.js';
-import { areasDoCelular, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, ritmoDoGasto, TITULO_PARA_VOCE } from '../public/financas-resumo.js';
+import { areasDoCelular, caixaProjetado, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, ritmoDoGasto, TITULO_PARA_VOCE } from '../public/financas-resumo.js';
 
 const NBSP = ' ';
 
@@ -143,4 +143,41 @@ test('no celular, o Resumo termina na lista das outras áreas', () => {
   assert.deepEqual(lista.map((a) => a.id), ['contas', 'extrato', 'gastos', 'cartoes', 'compromissos', 'divergencias']);
   assert.deepEqual(lista.map((a) => a.nota), [`4${NBSP}contas`, '', 'dezembro', '', `1${NBSP}Compromisso`, '']);
   assert.equal(lista[0].rota, '#/financas/contas');
+});
+
+test('o caixa projetado da Casa: a soma das contas correntes em degraus, as faturas com marca e a frase sem aperto', () => {
+  const c = caixaProjetado(PROJECAO, 'casa');
+  assert.equal(c.frase, `O caixa da Casa não fica negativo nos próximos 30 dias; o menor saldo é R$${NBSP}190,60, em 08/01.`);
+  assert.deepEqual(c.pontos.map((p) => [p.x, p.y, p.valor, p.nota]), [
+    [0, 1250.5, `R$${NBSP}1.250,50`, ''],
+    [1, 1190.6, `R$${NBSP}1.190,60`, 'Assinatura'],
+    [5, 510.6, `R$${NBSP}510,60`, 'Fatura do cartão A'],
+    [25, 190.6, `R$${NBSP}190,60`, 'Fatura do cartão A'],
+  ]);
+  assert.equal(c.fim, 30);
+  assert.equal(c.rotuloX(30), '13/01');
+  assert.deepEqual(c.marcas, [{ x: 5, nome: 'Fatura do cartão' }, { x: 25, nome: 'Fatura do cartão' }]);
+  assert.deepEqual(c.destaques, [{ ponto: 0, texto: `hoje, R$${NBSP}1.250,50` }, { ponto: 3, texto: `menor saldo: 08/01, R$${NBSP}190,60` }]);
+});
+
+test('o caixa projetado da GFLEX: os trechos negativos e o menor saldo na frase; a Conta de passagem só com as saídas', () => {
+  const ev = (id, date, accountRef, amount, title, kind = 'conta_fixa') => ({ id, kind, date, accountRef, amount, title, balanceAfter: 0 });
+  const p = {
+    ...PROJECAO,
+    accounts: [
+      {
+        account: { ref: 'c', name: 'Conta C', side: 'gflex', balance: 100, balanceAt: '2026-12-14', passThrough: false },
+        events: [ev('p1', '2026-12-16', 'c', -300, 'Sítio: 5ª parcela', 'parcela'), ev('e1', '2026-12-18', 'c', 250, 'Cliente A'), ev('f1', '2026-12-20', 'c', -100, 'a fatura do Cartão B', 'fatura')],
+      },
+      { account: { ref: 'd', name: 'Conta D', side: 'gflex', balance: 999, balanceAt: '2026-12-14', passThrough: true }, events: [ev('t1', '2026-12-17', 'd', -30, 'Contador')] },
+    ],
+  };
+  const c = caixaProjetado(p, 'gflex');
+  assert.equal(c.frase, `O caixa da GFLEX fica negativo de 16/12 a 17/12 e a partir de 20/12; o menor saldo é −R$${NBSP}230,00, em 17/12.`);
+  assert.deepEqual(c.pontos.map((q) => q.y), [100, -200, -230, 20, -80]);
+  assert.deepEqual(c.marcas, [{ x: 2, nome: 'Sítio' }, { x: 6, nome: 'Fatura Cartão B' }]);
+  assert.deepEqual(c.destaques.map((d) => d.texto), [`hoje, R$${NBSP}100,00`, `menor saldo: 17/12, −R$${NBSP}230,00`]);
+  // Sem conta corrente com saldo, nada para projetar: diz o próximo passo.
+  const semSaldo = caixaProjetado({ ...p, accounts: [{ ...p.accounts[0], account: { ...p.accounts[0].account, balance: null } }] }, 'gflex');
+  assert.equal(semSaldo.vazio, 'Nenhuma conta da GFLEX tem saldo ainda: informe o saldo ao agente para ver o caixa.');
 });

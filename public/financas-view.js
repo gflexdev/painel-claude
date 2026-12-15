@@ -13,6 +13,7 @@
 // da passkey); destravada, a faixa "aberta até" com o Travar agora, e a tela trava sozinha quando os 15 minutos acabam.
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
+import { createCaixa } from './financas-caixa-view.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -229,6 +230,7 @@ export function createFinancasView({ raiz, api, agora }) {
   raiz.after(seletor);
   const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
   raiz.after(gastos.janela);
+  const caixaProjetado = createCaixa({ repintar: () => aberta && mostrar(true), secao, caixa });
   /** Os Gastos só existem no painel largo: no celular nem vão ao serviço. */
   const lerGastos = () => (celular.matches ? Promise.resolve() : gastos.ler());
 
@@ -647,7 +649,7 @@ export function createFinancasView({ raiz, api, agora }) {
    * com o seu -view.js; a que não está aqui mostra o vazio.
    */
   const CONTEUDO = {
-    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), celular.matches ? null : proximosDiasSecao(p)],
+    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), celular.matches ? null : proximosDiasSecao(p)],
     contas: (p) => {
       const lados = el('div', 'fin-lados');
       lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
