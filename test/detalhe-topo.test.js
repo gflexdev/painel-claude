@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, pilulaDoSubagente, tempoFalado } from '../public/detalhe-topo.js';
 import { PEDIDOS } from '../public/acoes.js';
-import { DEFAULT_WIDTH, KEEP_FOR_GRID, clampWidth } from '../public/sheet-resize.js';
 
 // Detalhe da sessão (#51): o loop da Situação no topo, o contexto numa barra e a cabeça do pedido.
 
@@ -51,17 +50,6 @@ test('sem leitura de contexto, não há barra', () => {
   assert.equal(contextoDe({}), null);
   assert.equal(contextoDe({ contextTokens: 0 }), null);
   assert.equal(contextoDe({ contextTokens: null }), null);
-});
-
-test('em 1440 px, com o menu da casca ao lado, o detalhe aberto ainda deixa a visão utilizável', () => {
-  // Menu inteiro (256) e as margens da casca (20 de cada lado e 20 entre menu, visão e detalhe).
-  const menuEMargens = 20 + 256 + 20 + 20 + 20;
-  const visao = (largura) => 1440 - menuEMargens - clampWidth(largura, 1440, menuEMargens);
-  assert.ok(visao(DEFAULT_WIDTH) >= 560, `a visão ficou com ${visao(DEFAULT_WIDTH)} px`);
-  // Arrastar a borda até o fim não espreme a visão abaixo do mínimo dela.
-  assert.equal(visao(5000), KEEP_FOR_GRID);
-  // Sem nada ao lado (o padrão de antes), a conta é a mesma de sempre.
-  assert.equal(clampWidth(5000, 1440), 1440 - KEEP_FOR_GRID);
 });
 
 const AGORA = 1_800_000_000_000;

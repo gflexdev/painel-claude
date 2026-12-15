@@ -21,38 +21,6 @@
 /* Quadrado da sessão aberta no painel: anel claro. */
 .tile[data-selected] { outline: 2px solid var(--cb-tinta); outline-offset: 2px; }
 
-/* Borda esquerda do painel: arrasta (ou setas com foco) para mudar a largura. */
-.sheet-resize {
-  position: fixed;
-  top: var(--topbar-h, 0px);
-  bottom: 0;
-  right: calc(var(--sheet) - 5px);
-  z-index: 6;
-  width: 10px;
-  cursor: col-resize;
-  touch-action: none;
-}
-.sheet-resize::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 2px;
-  width: 6px;
-  height: 48px;
-  margin-top: calc(-1 * var(--cb-esp-6));
-  border-radius: 3px;
-  background: var(--cb-linha-forte);
-  transition: background var(--cb-rapido), transform var(--cb-rapido);
-}
-.sheet-resize:hover::after, .sheet-resize:focus-visible::after, body[data-resizing] .sheet-resize::after {
-  background: var(--cb-link);
-  /* Cresce no transform, não na altura: não refaz o layout a cada quadro. */
-  transform: scaleY(2);
-}
-.sheet-resize:focus-visible { outline: none; }
-body[data-resizing] { user-select: none; cursor: col-resize; }
-body[data-resizing] .tile { animation: none; }
-
 /* ---------- janelas: nova demanda, ajustes, arquivadas ---------- */
 /* A linha de retorno das janelas (Nova demanda, Ajustes). */
 .act-note { margin: var(--cb-esp-2) 0 0; min-height: 1.2em; font-size: var(--cb-letra-p); line-height: 1.45; color: var(--cb-tinta-apagada); overflow-wrap: anywhere; }
@@ -185,7 +153,6 @@ textarea.launch-input { resize: vertical; min-height: 96px; }
 @media (max-width: 899px) {
   /* A alça da Carga e da família (a do detalhe é do folhas.css). */
   .sheet-grip { display: block; position: absolute; top: 7px; left: 50%; width: 44px; height: 5px; margin-left: calc(-1 * var(--cb-esp-5-5)); border-radius: 3px; background: var(--cb-linha-forte); }
-  .sheet-resize { display: none; }
   .launch-input { font-size: var(--cb-letra-g); }
 }
 

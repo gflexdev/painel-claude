@@ -122,8 +122,6 @@ const COM_ARTIGO = Object.freeze({
   quadros: 'os Quadros', agora: 'a Agora', mapa: 'o Mapa', familias: 'as Famílias', projetos: 'os Projetos', mesa: 'a Mesa',
   auditoria: 'a Auditoria', financas: 'Finanças',
 });
-/** O Detalhe é visão (#/sessao/<id>) do painel largo para cima; abaixo, a folha de baixo, sem endereço (até a #194). */
-const largo = window.matchMedia('(min-width: 900px)');
 const detail = createDetail({
   api,
   serverNow,
@@ -136,6 +134,8 @@ const detail = createDetail({
   origem: () => COM_ARTIGO[menu.atual()] ?? 'a Agora',
   // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
+    // Fechou sem passar pelo endereço (o voltar do Android numa tela aberta sem toque): o endereço sai também.
+    if (id == null && sessaoDaRota(location.hash)) sairDoEndereco();
     // Fechando: a visão volta e o foco vai para a Sessão que estava aberta (a lista em que ele estava some).
     const marcada = id == null ? TELAS[telaDaVisao(menu.atual())].raiz.querySelector('[data-selected]') : null;
     marcarTrilho();
@@ -147,27 +147,28 @@ const detail = createDetail({
   },
 });
 /**
- * Abrir uma Sessão: no largo, o endereço #/sessao/<id> (ADR 0010). Vindo de uma visão, entra no histórico (o voltar
- * do Chrome volta a ela); já no Detalhe, trocar de Sessão (lista, J e K, Família) só troca o endereço.
+ * Abrir uma Sessão: o endereço #/sessao/<id> (ADR 0010). Vindo de uma visão, entra no histórico (o voltar do Chrome, e
+ * o do Android, volta a ela); já no Detalhe, trocar de Sessão (lista, J e K, Família) só troca o endereço.
  */
 function openSession(id) {
   const session = snapshot.sessions.find((s) => s.id === id);
-  if (largo.matches) {
-    const endereco = location.pathname + location.search + enderecoDaSessao(id);
-    if (sessaoDaRota(location.hash)) history.replaceState(history.state, '', endereco);
-    else history.pushState({ sessaoDe: menu.atual() }, '', endereco);
-  }
+  const endereco = location.pathname + location.search + enderecoDaSessao(id);
+  if (sessaoDaRota(location.hash)) history.replaceState(history.state, '', endereco);
+  else history.pushState({ sessaoDe: menu.atual() }, '', endereco);
   detail.open(id, session);
 }
 
-/** Sair do Detalhe: com a visão de origem no histórico, o voltar do Chrome; sem ela (link, Aviso), a visão aberta. */
+/** Tira o endereço da Sessão: com a visão de origem no histórico, volta a ela; sem ela (link, Aviso), só o apaga. */
+function sairDoEndereco() {
+  if (history.state?.sessaoDe) history.back();
+  else history.replaceState(null, '', location.pathname + location.search);
+}
+
+/** Sair do Detalhe: o voltar fecha pelo hashchange; sem a visão de origem, fecha aqui. */
 function voltarDaSessao() {
-  if (history.state?.sessaoDe) {
-    history.back();
-    return;
-  }
-  history.replaceState(null, '', location.pathname + location.search);
-  detail.close();
+  const voltando = Boolean(history.state?.sessaoDe);
+  sairDoEndereco();
+  if (!voltando) detail.close();
 }
 
 /** O endereço #/sessao/<id> (link, Aviso, voltar e avançar do Chrome): abre a Sessão; outro endereço fecha o Detalhe. */
@@ -175,7 +176,7 @@ let navegouAqui = false;
 function abrirSessaoDaRota() {
   const id = sessaoDaRota(location.hash);
   if (!id) {
-    if (detail.openId() && largo.matches) detail.close();
+    if (detail.openId()) detail.close();
     return;
   }
   if (id === detail.openId() || !lastContactAt) return;
@@ -401,7 +402,7 @@ function arrumarDetalhe(id, marcada) {
   if (lado === 'cheio') $('detail-name').focus();
   else if (!lado) marcada?.focus();
 }
-// A janela passou do ponto em que a lista cabe (com o trilho ou com o menu aberto) ou de 900 px (folha de baixo).
+// A janela passou do ponto em que a lista cabe (com o trilho ou com o menu aberto) ou de 900 px (o celular).
 [LARGURA_DA_LISTA, LARGURA_DA_LISTA + FOLGA_DO_MENU_ABERTO, 900].map((px) => `(min-width: ${px}px)`).forEach((midia) => {
   window.matchMedia(midia).addEventListener('change', () => arrumarDetalhe(detail.openId(), null));
 });
@@ -581,16 +582,16 @@ function setOnline(value) {
 
 /**
  * Link antigo de um Aviso e o "Abrir a sessão" da Mesa (#sessao=<id>): abre o Detalhe assim que a Sessão estiver no
- * snapshot. No largo o endereço vira #/sessao/<id>; vindo de dentro do painel, o voltar volta à visão.
+ * snapshot. O endereço vira #/sessao/<id>; vindo de dentro do painel, o voltar volta à visão.
  */
 function openFromHash() {
   const id = sessionFromHash(location.hash);
   if (!id) return;
   const session = snapshot.sessions.find((s) => s.id === id);
   if (!session) return;
-  const endereco = location.pathname + location.search + (largo.matches ? enderecoDaSessao(id) : '');
-  history.replaceState(largo.matches && navegouAqui ? { sessaoDe: menu.atual() } : null, '', endereco);
-  if (largo.matches && !navegouAqui && menu.atual() !== 'agora') menu.marcar('agora');
+  const endereco = location.pathname + location.search + enderecoDaSessao(id);
+  history.replaceState(navegouAqui ? { sessaoDe: menu.atual() } : null, '', endereco);
+  if (!navegouAqui && menu.atual() !== 'agora') menu.marcar('agora');
   detail.open(id, session);
 }
 

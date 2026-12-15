@@ -1,8 +1,7 @@
 /*
- * Detalhe da sessão (quadros Web-Detalhe, Cel-Pedido e Cel-Pergunta): vidro ao lado da visão, o cabeçalho numa
- * linha (Clawd com o anel do contexto, nome, linha da Sessão, Vigiada, fechar), o pedido (permissão, pergunta,
- * plano), a conversa, os Subagentes em pílulas e a mensagem presa no pé. A folha do celular é do folhas.css.
- * Carregado depois de style.css, que só guarda a caixa do .detail (posição, largura, rolagem).
+ * Detalhe da Sessão, a visão #/sessao/<id> (ADR 0010; quadros Web-Sessao no largo, Cel-Sessao no celular): o
+ * cabeçalho, a conversa num scroll só com o pedido no fim, a faixa de estado, o pé e a coluna da direita (no celular,
+ * a folha "Sobre a Sessão"). Carregado depois de style.css, que só guarda a caixa do .detail.
  * --sit / --sit-texto: a cor da Situação, posta pelo detail.js a partir de aparencia.js.
  */
 
@@ -31,17 +30,11 @@
 .detail [hidden] { display: none !important; }
 
 @media (min-width: 900px) {
-  /* A visão encolhe para o detalhe caber ao lado, com o mesmo respiro da casca entre os dois. */
-  /* O detalhe vai do alto ao pé, como no quadro Web-Detalhe: o topo encolhe junto com a visão. */
-  body[data-sheet] :is(main, .offline, .topbar) { margin-right: calc(var(--sheet) + var(--cb-esp-5)); }
   .detail { inset: var(--cb-esp-5) var(--cb-esp-5) var(--cb-esp-5) auto; }
   /* Com o detalhe aberto o topo fica numa linha só (a Máquina e Nova demanda voltam ao fechar; Nova demanda segue no ⌘K e
      na tecla N) e o trilho mostra só as visões, como no quadro. */
   body[data-sheet] :is(.topo-carga, .topo-nova) { display: none; }
   body[data-trilho][data-sheet] .menu :is(.menu-filas, .uso) { display: none; }
-  .sheet-resize { top: var(--cb-esp-5); bottom: var(--cb-esp-5); right: calc(var(--sheet) + var(--cb-esp-5) - 5px); }
-  .sheet-resize::after { background: var(--cb-linha-forte); }
-  .sheet-resize:hover::after, .sheet-resize:focus-visible::after, body[data-resizing] .sheet-resize::after { background: var(--cb-link); }
 
   /*
    * A visão #/sessao/<id> (ADR 0010, quadros Web-Sessao e Web-Sessao-Duas; body[data-detalhe-lado],
@@ -60,8 +53,6 @@
     -webkit-backdrop-filter: none;
   }
   body[data-detalhe-lado='lista'] .topbar > :not(.topo-fila) { display: none; }
-  body[data-detalhe-lado] .sheet-resize { display: none; }
-  body[data-detalhe-lado] :is(main, .offline, .topbar) { margin-right: 0; }
   body[data-detalhe-lado='lista'] .lista-compacta { width: var(--cb-lista-largura); }
   body[data-detalhe-lado='cheio'] .palco { visibility: hidden; }
   body[data-detalhe-lado] .detail {
@@ -73,7 +64,7 @@
   body[data-detalhe-lado='lista'] .detail { left: calc(var(--detalhe-inicio) + var(--cb-lista-largura) + var(--cb-esp-5)); }
 }
 
-/* ---------- cabeçalho: uma linha (Clawd, textos, Vigiada, fechar), como no quadro ---------- */
+/* ---------- cabeçalho: uma linha (Clawd, textos, Vigiar, Interromper, ⋯), como no quadro ---------- */
 .detail .detail-head {
   position: relative;
   display: flex;
@@ -84,24 +75,12 @@
   border-bottom: 1px solid var(--cb-linha);
   background: none;
 }
-.detail .detail-head > :not(.detalhe-loop) { position: relative; z-index: 1; }
 /* O título recebe o foco ao abrir (leitor de tela lê o nome); sem anel, ele não é um controle. */
 .detail .detail-head h2:focus { outline: none; }
 
-/* Sem pedido em aberto, o loop da Situação fica atrás do cabeçalho, só na ponta dos botões: atrás do texto ele
-   derrubava o contraste da linha de baixo para 2,4:1. */
-.detalhe-loop {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  margin: 0;
-  overflow: hidden;
-  opacity: 0.5;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(270deg, #000 0%, transparent 30%);
-  mask-image: linear-gradient(270deg, #000 0%, transparent 30%);
-}
-.detail:not([data-folha='detalhe']) .detalhe-loop { display: none; }
+/* O loop da Situação, no alto da coluna da direita (decisão 6): 16:9. */
+.detalhe-loop { display: block; margin: 0; overflow: hidden; aspect-ratio: 16 / 9; border-radius: var(--cb-raio-g); pointer-events: none; }
+.detalhe-loop:empty { display: none; }
 .detalhe-loop video, .detalhe-loop img {
   display: block;
   width: 100%;
@@ -128,9 +107,6 @@
 .detail .detail-title h2 { margin: 0; font: 600 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-texto); color: var(--cb-tinta-forte); overflow-wrap: break-word; }
 .detail .detail-meta { margin: 0; font-size: var(--cb-letra-m); line-height: 1.35; color: var(--cb-tinta-apagada); overflow-wrap: anywhere; text-wrap: pretty; }
 .detail .detail-status { margin: 0; padding: 0; border: 0; background: none; font-size: var(--cb-letra); line-height: 1.35; color: var(--sit-texto, var(--cb-tinta-suave)); }
-/* Com pedido em aberto o cartão já diz quem espera e há quanto tempo. */
-.detail:not([data-folha='detalhe']) .detail-status { display: none; }
-.detalhe-contexto { margin: 0; font-size: var(--cb-letra); line-height: 1.35; color: var(--ctx); text-wrap: pretty; }
 .detalhe-marcas { display: flex; flex-wrap: wrap; gap: var(--cb-esp-1-5); margin: 2px 0 0; }
 .detalhe-marcas:empty { display: none; }
 .detalhe-marca {
@@ -498,8 +474,6 @@
 .chat-send:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .chat-note { margin: 0; font-size: var(--cb-letra-p); line-height: 1.45; color: var(--cb-tinta-dim); }
 .chat-note:empty { position: absolute; } /* sem tamanho, mas desenhada: o role=status anuncia o que entrar */
-/* "Vigiar também" junto com a mensagem: liga a vigia no mesmo toque. */
-.detail article > :last-child:not(.chat) { margin-bottom: var(--cb-esp-6); }
 
 /* Movimento reduzido: o loop já vira a arte parada (detail.js); o cartão do pedido não pulsa. */
 @media (prefers-reduced-motion: reduce) {
@@ -576,170 +550,153 @@
 .motor-demanda-nome { margin: 0; font-weight: 600; color: var(--cb-tinta-forte); }
 
 /* ---------- A visão #/sessao/<id> no largo (ADR 0010, quadros Web-Sessao, Web-Sessao-Pedido e Sessao-Estados) ---------- */
-/* No celular (até a #194), as colunas não existem: os filhos voltam à folha, na ordem de antes. */
-@media (max-width: 899px) {
-  .detail :is(.sessao-centro, .sessao-rolo, .sessao-coluna) { display: contents; }
-  .detail :is(.sessao-loop, #sessao-info, .sessao-pe, .sessao-novas, .modo-trocar > summary, #detail-links[data-vazia]) { display: none; }
+/* O vidro sai da caixa e fica só na conversa; a coluna da direita são blocos soltos sobre o céu (quadro Web-Sessao). */
+.detail {
+  container: sessao / inline-size;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
+.detail article.sessao-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--cb-coluna-largura);
+  gap: var(--cb-esp-4);
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+.sessao-centro {
+  overflow: hidden;
+  border: var(--cb-vidro-borda);
+  border-radius: var(--detalhe-raio);
+  background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / 0.12), rgb(var(--cb-vidro-rgb) / 0.035)), color-mix(in srgb, var(--cb-ceu) 78%, transparent);
+  box-shadow: var(--cb-vidro-brilho), 0 40px 80px rgb(var(--cb-sombra-rgb) / 0.45);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+.detail .detalhe-fechar { display: none; }
 
+/* A coluna do centro: o cabeçalho, a conversa (o único scroll), a faixa de estado e o pé. */
+.sessao-centro { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.detail .detail-head { margin: 0; padding: var(--cb-esp-4) var(--detalhe-margem); }
+.detail .detail-bot, .detail .detail-bot .astro { --astro: 32px; width: 32px; height: 32px; }
+.detail .detail-title { gap: 2px; }
+.detail .detail-title h2 { font-size: var(--cb-letra-titulo-p); }
+.detail[open] .detail-head .detail-status { display: block; font-size: var(--cb-letra-m); }
+.detail .detail-title { min-width: 0; }
+/* O nome corta numa linha (o nome inteiro fica no title); a Situação quebra, para o tempo de espera não sumir. */
+.detail .detail-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail .detail-title .detail-status { text-wrap: pretty; }
+.detail .detalhe-botoes { align-items: center; gap: var(--cb-esp-2); }
+.detail[data-contexto] .detail-bot .astro-anel { animation: none; }
+
+.sessao-rolo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--cb-esp-4);
+  min-height: 0;
+  padding: var(--cb-esp-5) var(--detalhe-margem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* Pouca conversa fica embaixo, perto do pé, como num chat. */
+.sessao-rolo > :first-child { margin-top: auto; }
+.detail .motor-lista { max-height: none; overflow: visible; }
+.detail .req-preview { max-height: none; }
+.detail .motor-conversa { gap: var(--cb-esp-4); }
+
+/* O pé: a mensagem, ou "Mensagem" e os botões do que pede decisão (Web-Sessao-Pedido). */
+.sessao-pe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-2);
+  padding: var(--cb-esp-4) var(--detalhe-margem) var(--cb-esp-5);
+  border-top: 1px solid var(--cb-linha);
+}
+.sessao-pe:not(:has(> :not([hidden]))) { display: none; }
+/* Com um pedido aberto, o pé ganha a borda e o brilho coral do pedido (quadro Web-Sessao-Pedido). */
+.sessao-pe:has(.req-actions:not([hidden])) {
+  --req: var(--cb-esperando);
+  border-top-color: color-mix(in srgb, var(--req) 35%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--req) 7%, transparent), transparent);
+}
+.detail .sessao-pe .chat { position: static; margin: 0; padding: 0; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.detail[data-mensagem-guardada]:not([data-escrevendo]) .sessao-pe .chat { display: none; }
+.sessao-pe-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
+.sessao-pe-botoes[hidden] { display: none; }
+.sessao-pe-botoes > :not(#act-message) { margin-left: auto; }
+.sessao-pe-botoes .req-actions { display: flex; gap: var(--cb-esp-2); }
+.sessao-pe-botoes .req-btn { min-width: 112px; }
+.sessao-pe-botoes :is(.motor-faixa-botoes, .motor-proposta-botoes) { display: flex; gap: var(--cb-esp-2); }
+/* Continuar e Concluir, Agora não e a Proposta: neutros, o de aceitar cheio (divergência 3 do #192). */
+.detail .sessao-pe-botoes .act-btn { min-height: 48px; padding: 0 var(--cb-esp-5); border-radius: var(--cb-raio-m); font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto); }
+.detail .sessao-pe-botoes #act-message { background: none; }
+.detail .sessao-pe-botoes :is(.motor-concluir, .motor-proposta-sim) { border-color: transparent; background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); }
+/* "Concluir a demanda?" espera você: o coral do pedido, como no quadro Web-Sessao-Pedido. */
+.sessao-rolo .motor-faixa {
+  --req: var(--cb-esperando);
+  border-color: color-mix(in srgb, var(--req) 45%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--req) 14%, transparent), color-mix(in srgb, var(--req) 3%, transparent));
+}
+.sessao-rolo .motor-faixa-titulo { font-size: var(--cb-letra-g); color: var(--cb-tinta-forte); }
+.sessao-pe .req-feedback { min-height: 0; font-size: var(--cb-letra-p); }
+.sessao-pe .req-feedback:empty { display: none; }
+.sessao-pe .act-retorno:not(:has(.act-note:not(:empty))) { display: none; }
+
+/* A coluna da direita, só de leitura: o loop 16:9 e os blocos em vidro fosco. */
+.sessao-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-3);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.sessao-loop:not(:has(video, img)) { display: none; }
+.sessao-coluna .detail-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-esp-2-5);
+  padding: var(--cb-esp-3-5) var(--cb-esp-4);
+  border: var(--cb-fosco-borda);
+  border-radius: var(--cb-raio-g);
+  background: var(--cb-fosco-fundo);
+}
+.sessao-coluna .detail-block[hidden] { display: none; }
+.sessao-coluna .detail-meta { font-size: var(--cb-letra-p); }
+/* Os títulos dos blocos, que o resto do detalhe só lê para o leitor de tela. */
+.sessao-coluna .detail-block > h3.detalhe-rotulo,
+.sessao-coluna .detail-block > h3 {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  font: 600 var(--cb-letra-p) / 1.3 var(--cb-fonte-texto);
+  letter-spacing: 0.02em;
+  color: var(--cb-tinta-apagada);
+}
+.sessao-coluna #detail-links .link-list { overflow: visible; border: 0; background: none; }
+.sessao-coluna #detail-links .muted { padding: 0; font-size: var(--cb-letra-p); font-style: normal; color: var(--cb-tinta-apagada); }
+.sessao-coluna .act-btn { align-self: flex-start; }
+.sessao-coluna .detalhe-subagentes { flex-direction: row; flex-wrap: wrap; }
+/* O Modo mora na Demanda (o Trocar… vem para cá); o bloco Modo de antes não aparece no largo. */
+.sessao-coluna .motor-modo { display: none; }
+.detail:has(#motor-modo[hidden]) #motor-modo-trocar { display: none; }
+
+/* O largo apertado (900 px com o menu aberto): a coluna estreita, sem o loop. */
 @media (min-width: 900px) {
-  /* O vidro sai da caixa e fica só na conversa; a coluna da direita são blocos soltos sobre o céu (quadro Web-Sessao). */
-  .detail {
-    container: sessao / inline-size;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  @container sessao (max-width: 760px) {
+    .detail article.sessao-corpo { grid-template-columns: minmax(0, 1fr) var(--cb-coluna-largura-estreita); }
+    .sessao-loop { display: none; }
   }
-  .detail article.sessao-corpo {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--cb-coluna-largura);
-    gap: var(--cb-esp-4);
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-  }
-  .sessao-centro {
-    overflow: hidden;
-    border: var(--cb-vidro-borda);
-    border-radius: var(--detalhe-raio);
-    background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / 0.12), rgb(var(--cb-vidro-rgb) / 0.035)), color-mix(in srgb, var(--cb-ceu) 78%, transparent);
-    box-shadow: var(--cb-vidro-brilho), 0 40px 80px rgb(var(--cb-sombra-rgb) / 0.45);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
-  }
-  .detail .actions { display: none; }
-  .detail .detalhe-fechar { display: none; }
-
-  /* A coluna do centro: o cabeçalho, a conversa (o único scroll), a faixa de estado e o pé. */
-  .sessao-centro { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .detail .detail-head { margin: 0; padding: var(--cb-esp-4) var(--detalhe-margem); }
-  .detail .detail-bot, .detail .detail-bot .astro { --astro: 32px; width: 32px; height: 32px; }
-  .detail .detail-title { gap: 2px; }
-  .detail .detail-title h2 { font-size: var(--cb-letra-titulo-p); }
-  .detail :is(.detail-meta, .detalhe-contexto):not(.sessao-coluna *) { display: none; }
-  .detail[open] .detail-head .detail-status { display: block; font-size: var(--cb-letra-m); }
-  .detail .detail-title { min-width: 0; }
-  /* O nome corta numa linha (o nome inteiro fica no title); a Situação quebra, para o tempo de espera não sumir. */
-  .detail .detail-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .detail .detail-title .detail-status { text-wrap: pretty; }
-  .detail .detalhe-botoes { align-items: center; gap: var(--cb-esp-2); }
-  .detail[data-contexto] .detail-bot .astro-anel { animation: none; }
-
-  .sessao-rolo {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: var(--cb-esp-4);
-    min-height: 0;
-    padding: var(--cb-esp-5) var(--detalhe-margem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-  /* Pouca conversa fica embaixo, perto do pé, como num chat. */
-  .sessao-rolo > :first-child { margin-top: auto; }
-  .detail .motor-lista { max-height: none; overflow: visible; }
-  .detail .req-preview { max-height: none; }
-  .detail .motor-conversa { gap: var(--cb-esp-4); }
-
-  /* O pé: a mensagem, ou "Mensagem" e os botões do que pede decisão (Web-Sessao-Pedido). */
-  .sessao-pe {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cb-esp-2);
-    padding: var(--cb-esp-4) var(--detalhe-margem) var(--cb-esp-5);
-    border-top: 1px solid var(--cb-linha);
-  }
-  .sessao-pe:not(:has(> :not([hidden]))) { display: none; }
-  /* Com um pedido aberto, o pé ganha a borda e o brilho coral do pedido (quadro Web-Sessao-Pedido). */
-  .sessao-pe:has(.req-actions:not([hidden])) {
-    --req: var(--cb-esperando);
-    border-top-color: color-mix(in srgb, var(--req) 35%, transparent);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--req) 7%, transparent), transparent);
-  }
-  .detail .sessao-pe .chat { position: static; margin: 0; padding: 0; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .detail[data-mensagem-guardada]:not([data-escrevendo]) .sessao-pe .chat { display: none; }
-  .sessao-pe-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
-  .sessao-pe-botoes[hidden] { display: none; }
-  .sessao-pe-botoes > :not(#act-message) { margin-left: auto; }
-  .sessao-pe-botoes .req-actions { display: flex; gap: var(--cb-esp-2); }
-  .sessao-pe-botoes .req-btn { min-width: 112px; }
-  .sessao-pe-botoes :is(.motor-faixa-botoes, .motor-proposta-botoes) { display: flex; gap: var(--cb-esp-2); }
-  /* Continuar e Concluir, Agora não e a Proposta: neutros, o de aceitar cheio (divergência 3 do #192). */
-  .detail .sessao-pe-botoes .act-btn { min-height: 48px; padding: 0 var(--cb-esp-5); border-radius: var(--cb-raio-m); font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto); }
-  .detail .sessao-pe-botoes #act-message { background: none; }
-  .detail .sessao-pe-botoes :is(.motor-concluir, .motor-proposta-sim) { border-color: transparent; background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); }
-  /* "Concluir a demanda?" espera você: o coral do pedido, como no quadro Web-Sessao-Pedido. */
-  .sessao-rolo .motor-faixa {
-    --req: var(--cb-esperando);
-    border-color: color-mix(in srgb, var(--req) 45%, transparent);
-    background: linear-gradient(160deg, color-mix(in srgb, var(--req) 14%, transparent), color-mix(in srgb, var(--req) 3%, transparent));
-  }
-  .sessao-rolo .motor-faixa-titulo { font-size: var(--cb-letra-g); color: var(--cb-tinta-forte); }
-  .sessao-pe .req-feedback { min-height: 0; font-size: var(--cb-letra-p); }
-  .sessao-pe .req-feedback:empty { display: none; }
-  .sessao-pe .act-retorno:not(:has(.act-note:not(:empty))) { display: none; }
-
-  /* A coluna da direita, só de leitura: o loop 16:9 e os blocos em vidro fosco. */
-  .sessao-coluna {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cb-esp-3);
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-  }
-  .sessao-loop:empty { display: none; }
-  .sessao-loop .detalhe-loop {
-    position: static;
-    display: block;
-    aspect-ratio: 16 / 9;
-    border-radius: var(--cb-raio-g);
-    opacity: 1;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .detail:not([data-folha='detalhe']) .sessao-loop .detalhe-loop { display: block; }
-  .sessao-coluna .detail-block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cb-esp-2-5);
-    padding: var(--cb-esp-3-5) var(--cb-esp-4);
-    border: var(--cb-fosco-borda);
-    border-radius: var(--cb-raio-g);
-    background: var(--cb-fosco-fundo);
-  }
-  .sessao-coluna .detail-block[hidden] { display: none; }
-  .sessao-coluna .detail-meta { font-size: var(--cb-letra-p); }
-  /* Os títulos dos blocos, que a folha do celular só lê para o leitor de tela. */
-  .sessao-coluna .detail-block > h3.detalhe-rotulo,
-  .sessao-coluna .detail-block > h3 {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
-    font: 600 var(--cb-letra-p) / 1.3 var(--cb-fonte-texto);
-    letter-spacing: 0.02em;
-    color: var(--cb-tinta-apagada);
-  }
-  .sessao-coluna #detail-links .link-list { overflow: visible; border: 0; background: none; }
-  .sessao-coluna #detail-links .muted { padding: 0; font-size: var(--cb-letra-p); font-style: normal; color: var(--cb-tinta-apagada); }
-  .sessao-coluna .act-btn { align-self: flex-start; }
-  .sessao-coluna .detalhe-subagentes { flex-direction: row; flex-wrap: wrap; }
-  /* O Modo mora na Demanda (o Trocar… vem para cá); o bloco Modo de antes não aparece no largo. */
-  .sessao-coluna .motor-modo { display: none; }
-  .detail:has(#motor-modo[hidden]) #motor-modo-trocar { display: none; }
-}
-
-@container sessao (max-width: 760px) {
-  .detail article.sessao-corpo { grid-template-columns: minmax(0, 1fr) var(--cb-coluna-largura-estreita); }
-  .sessao-loop { display: none; }
 }
 
 /* O bloco Sessão: os dados em duas colunas e o medidor do contexto, na cor do nível. */
@@ -866,3 +823,96 @@
 /* A que não chegou: a borda tracejada, o "não entregue" e a linha ⚠ dizem; esmaecer o texto tirava o contraste. */
 .motor-voce[data-state='dropped'] .prompt { border-style: dashed; }
 .chat-erro { margin: 0; font-size: var(--cb-letra-p); color: var(--cb-erro-texto); text-align: right; }
+
+/* ---------- No celular (abaixo de 900 px, quadros Cel-Sessao e Cel-Sessao-Info) ---------- */
+/* Os botões que só o celular tem: o "‹" e o ⓘ do cabeçalho. */
+.sessao-icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: none;
+  color: var(--cb-tinta-suave);
+  cursor: pointer;
+}
+.sessao-icone:focus-visible { outline: 2px solid var(--cb-link); outline-offset: -2px; }
+@media (min-width: 900px) { .sessao-so-celular { display: none; } }
+
+@media (max-width: 899px) {
+  /* A tela cheia: a coluna do centro ocupa tudo; a da direita mora na folha ⓘ. */
+  .detail {
+    --detalhe-margem: var(--cb-esp-3-5);
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .detail::backdrop { background: var(--cb-ceu-fundo); backdrop-filter: none; }
+  .detail article.sessao-corpo { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sessao-centro {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* O topo: "‹", o Clawd de 28 px, o nome e a Situação (o toque abre a folha ⓘ), o ⓘ e o ⋯. */
+  .detail .detail-head { gap: var(--cb-esp-1); padding: var(--cb-esp-1-5) var(--cb-esp-2) var(--cb-esp-1-5) var(--cb-esp-1); }
+  .detail .detail-bot, .detail .detail-bot .astro { --astro: 28px; width: 28px; height: 28px; }
+  .detail .detail-title { justify-content: center; min-height: 44px; padding: 0 var(--cb-esp-1-5); cursor: pointer; }
+  .detail .detail-title h2 { font-size: var(--cb-letra-nome); }
+  .detail[open] .detail-head .detail-status { font-size: var(--cb-letra-p); font-weight: 600; }
+  .detail .detalhe-botoes { gap: 0; }
+  .detail .sessao-mais-botao { width: 44px; min-height: 44px; border: 0; background: none; }
+  .detail .sessao-mais-menu .act-btn { min-height: 44px; }
+
+  .sessao-rolo { padding: var(--cb-esp-3-5); }
+  .sessao-estado { margin-inline: var(--cb-esp-3-5); }
+
+  /* O pé: a mensagem, ou "Mensagem" e os botões do pedido, grandes (Negar e Permitir dividem a largura). */
+  .sessao-pe { padding: var(--cb-esp-3) var(--cb-esp-3-5) calc(var(--cb-esp-3-5) + env(safe-area-inset-bottom)); }
+  .sessao-pe-botoes { flex-wrap: nowrap; }
+  .sessao-pe-botoes > :is(.req-actions, .motor-faixa-botoes, .motor-proposta-botoes) { flex: 1; min-width: 0; }
+  .sessao-pe-botoes .req-btn { flex: 1; min-width: 0; }
+  .sessao-pe-botoes .req-btn.allow { flex: 1.4; }
+  .detail .sessao-pe-botoes .act-btn { flex: 1; padding: 0 var(--cb-esp-3); }
+  .detail .sessao-pe-botoes #act-message { flex: none; }
+  .sessao-pe .req-feedback { text-align: center; }
+  /* O campo de 16 px: menos que isso, o Chrome do celular aproxima a tela ao tocar nele. */
+  .detail .chat-text { min-height: 48px; font-size: var(--cb-letra-g); }
+  .detail .chat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Alvos de toque de 44 px. */
+  .detail .act-btn, .detail .more-btn, .detail .link-row, .modo-trocar > summary { min-height: 44px; }
+  .modo-trocar > summary { display: inline-flex; align-items: center; }
+  /* O ▶ do Passo é o marcador do summary (list-item): a altura vem do padding, não do flex. */
+  .motor-passos > summary { min-height: 0; padding-block: var(--cb-esp-3); }
+}
+
+/* A folha "Sobre a Sessão" (Cel-Sessao-Info): a coluna da direita, de baixo para cima. */
+.sessao-sobre {
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  margin: 0;
+  padding: 0;
+  border: var(--cb-folha-borda);
+  border-bottom: 0;
+  border-radius: var(--cb-raio-folha) var(--cb-raio-folha) 0 0;
+  background: var(--cb-folha-fundo);
+  box-shadow: var(--cb-folha-sombra);
+  color: var(--cb-tinta);
+}
+.sessao-sobre[open] { display: flex; flex-direction: column; animation: folha-sobe var(--cb-normal) var(--cb-ease-saida); }
+.sessao-sobre::backdrop { background: rgb(var(--cb-ceu-fundo-rgb) / 0.62); }
+.sessao-sobre-alca { flex: none; align-self: center; width: 40px; height: 5px; margin-top: var(--cb-esp-2); border-radius: 3px; background: color-mix(in srgb, var(--cb-vidro-tinta) 30%, transparent); }
+.sessao-sobre-topo { display: flex; align-items: center; gap: var(--cb-esp-2-5); padding: var(--cb-esp-1-5) var(--cb-esp-2) var(--cb-esp-1-5) var(--cb-esp-4-5); }
+.sessao-sobre-topo h2 { flex: 1; margin: 0; font: 600 var(--cb-letra-sub) / 1.25 var(--cb-fonte-texto); color: var(--cb-tinta-forte); }
+.detail .sessao-sobre .detalhe-fechar { display: grid; }
+.sessao-sobre .sessao-coluna { flex: 1; padding: var(--cb-esp-1) var(--cb-esp-4) calc(var(--cb-esp-6) + env(safe-area-inset-bottom)); overflow-y: auto; scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) { .sessao-sobre[open] { animation: none; } }

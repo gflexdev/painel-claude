@@ -1,8 +1,9 @@
 // O Detalhe de uma Sessão (ADR 0010, spec-detalhe). No painel largo (≥ 900 px) é a visão #/sessao/<id> (o endereço é
 // do app.js): a coluna do centro com o cabeçalho (Clawd, nome, Situação, Vigiar, Interromper e o ⋯), a conversa num
 // scroll só com o que pede decisão no fim, a faixa de estado e o pé (a mensagem, ou os botões do pedido); a coluna da
-// direita, só de leitura (o loop, Sessão, Demanda, Modo, Família, Subagentes). No celular, até a #194, a folha de
-// baixo de hoje. Os nós que mudam de lugar entre os dois estão em LUGARES.
+// direita, só de leitura (o loop, Sessão, Demanda, Modo, Família, Subagentes). No celular (quadros Cel-Sessao), a
+// coluna do centro em tela cheia e a da direita na folha "Sobre a Sessão" (ⓘ). Os nós que mudam de lugar entre os dois
+// estão em LUGARES.
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { movimentoReduzido } from './movimento.js';
 import { erroAoResponder, jaRespondido, textosDoPedido, rotaDaSessao, rotaDoPedido } from './acoes.js';
@@ -12,7 +13,7 @@ import { el, pintarSituacao, placeOf } from './format.js';
 import { atalhosLigados } from './preferencias-aparelho.js';
 import { vizinhaNaLista } from './sessao-rota.js';
 import {
-  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tempoFalado, tipoDaFolha,
+  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tempoFalado,
 } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondidas } from './pergunta.js';
@@ -21,7 +22,6 @@ import { createChatBox } from './detail-chat.js';
 import { createConversa, itemDoPasso } from './detail-conversa.js';
 import { createModo } from './detail-modo.js';
 import { createLigada } from './detail-ligada.js';
-import { setupSheetDrag, setupSheetResize } from './sheet-resize.js';
 import { createDetailActions } from './session-actions.js';
 
 const REFRESH_AFTER_DECISION_MS = 1500;
@@ -32,38 +32,18 @@ const $ = (id) => document.getElementById(id);
 const WIDE = '(min-width: 900px)';
 /** Quando reler a conversa: o `conversaSeq` do motor; na Sessão de fora, cada evento dos hooks muda o `lastEventAt`. */
 const seqDe = (sessao) => sessao.conversaSeq ?? sessao.lastEventAt ?? null;
-/** Abaixo da tela larga o detalhe é folha de baixo, que se arrasta (#58). */
-const FOLHA = '(max-width: 899px)';
+/** Abaixo da tela larga o Detalhe é a tela cheia do celular (Cel-Sessao). */
+const CELULAR = '(max-width: 899px)';
 
 /**
- * Onde cada nó mora: no painel largo (o pé, o cabeçalho, a coluna da direita) e na folha do celular (onde estava). Só
- * muda de pai quando o pai é outro (mexer no nó com foco o tiraria dele); `antes`: entra antes deste irmão, se ele
- * estiver lá. Na mudança de largura, os nós entram na ordem desta lista.
+ * Onde cada nó mora no painel largo e no celular (`folha`). Só muda de pai quando o pai é outro (mexer no nó com foco o
+ * tiraria dele); `antes`: entra antes deste irmão, se ele estiver lá. No celular Vigiar e Interromper vão para o ⋯ e a
+ * coluna da direita, para a folha ⓘ.
  */
 const LUGARES = Object.freeze([
-  { id: 'detail-loop', largo: 'sessao-loop', folha: '.detail-head', antes: { folha: 'detail-bot' } },
-  { id: 'act-watch', largo: 'detail-botoes', folha: 'act-row', antes: { largo: '.sessao-mais' } },
-  { id: 'act-child', largo: 'sessao-mais-menu', folha: 'act-row' },
-  { id: 'act-archive', largo: 'sessao-mais-menu', folha: 'act-row' },
-  { id: 'act-message', largo: 'sessao-pe-botoes', folha: 'act-row' },
-  { id: 'act-interrupt', largo: 'detail-botoes', folha: 'act-row', antes: { largo: '.sessao-mais' } },
-  { id: 'act-close', largo: 'sessao-mais-menu', folha: 'act-row' },
-  { id: 'act-remove', largo: 'sessao-mais-menu', folha: 'act-row' },
-  { id: 'act-retorno', largo: 'sessao-pe', folha: 'detail-actions', antes: { largo: 'sessao-pe-botoes' } },
-  { id: 'detail-chat', largo: 'sessao-pe', folha: '.sessao-corpo', antes: { largo: 'sessao-pe-botoes' } },
-  { id: 'motor-faixa-botoes', largo: 'sessao-pe-botoes', folha: 'motor-faixa' },
-  { id: 'motor-proposta-botoes', largo: 'sessao-pe-botoes', folha: 'motor-proposta' },
-  { id: 'req-actions', largo: 'sessao-pe-botoes', folha: 'detail-pe', antes: { folha: 'req-feedback' } },
-  { id: 'req-feedback', largo: 'sessao-pe', folha: 'detail-pe' },
-  // A folha do celular lê na ordem de antes (o pedido no alto; o resumo, a faixa, os Subagentes e a Família depois dos
-  // blocos da demanda): os nós mudam de pai, e não só de lugar na tela, para o Tab e o leitor de tela irem na mesma ordem.
-  { id: 'detail-request', largo: 'sessao-rolo', folha: '.sessao-centro', antes: { folha: 'sessao-rolo' } },
-  { id: 'detail-agents', largo: 'sessao-coluna', folha: '.sessao-corpo', antes: { folha: 'detail-actions' } },
-  { id: 'detail-links', largo: 'sessao-coluna', folha: '.sessao-corpo', antes: { largo: 'detail-agents', folha: 'detail-actions' } },
-  { id: 'detail-resumo', largo: 'sessao-rolo', folha: '.sessao-corpo', antes: { largo: 'detail-request', folha: 'detail-agents' } },
-  { id: 'sessao-estado', largo: '.sessao-centro', folha: '.sessao-corpo', antes: { largo: 'sessao-pe', folha: 'detail-agents' } },
-  // O Modo é uma linha da Demanda no largo, com o Trocar… (divergência 2 do #192); na folha, o bloco Modo de antes.
-  { id: 'motor-modo-trocar', largo: 'motor-demanda', folha: 'motor-modo', antes: { largo: 'motor-medicao' } },
+  { id: 'act-watch', largo: 'detail-botoes', folha: 'sessao-mais-menu', antes: { largo: 'sessao-sobre-abrir', folha: 'act-child' } },
+  { id: 'act-interrupt', largo: 'detail-botoes', folha: 'sessao-mais-menu', antes: { largo: 'sessao-sobre-abrir', folha: 'act-child' } },
+  { id: 'sessao-coluna', largo: '.sessao-corpo', folha: 'sessao-sobre' },
 ]);
 
 /**
@@ -78,9 +58,9 @@ export function createDetail({
 }) {
   const irPara = (id) => (aoAbrir ? aoAbrir(id) : open(id));
   const dialog = $('detail');
-  setupSheetResize($('detail-resize'));
-  const folha = setupSheetDrag({ folha: dialog, alcas: [dialog.querySelector('.sheet-grip'), dialog.querySelector('.detail-head')], midia: FOLHA });
-  const comoFolha = window.matchMedia(FOLHA);
+  /** A folha "Sobre a Sessão" do celular (Cel-Sessao-Info). */
+  const sobre = $('sessao-sobre');
+  const comoFolha = window.matchMedia(CELULAR);
   const largo = window.matchMedia(WIDE);
   /** O último detalhe lido (GET), para a faixa de estado. */
   let lido = null;
@@ -98,8 +78,6 @@ export function createDetail({
   let lastLoopSession = null;
   /** Relógio da cabeça do pedido ("esperando há 32s"), ligado só enquanto há pedido na tela. */
   let requestClock = null;
-  /** A Sessão pintada por último no cabeçalho: virar folha (ou painel) repinta a linha curta (ou a longa). */
-  let lastHeader = null;
   /** Sessão do motor aberta: o pedido não está também no Mac, e a caixa de mensagem vale sempre. */
   let sessaoDoMotor = false;
   /** `conversaSeq` mostrado por último: mudou no snapshot, o detalhe relê a conversa. */
@@ -107,7 +85,7 @@ export function createDetail({
   /** Conta os GET do detalhe: a resposta de um pedido que já tem outro mais novo é descartada. */
   let ultimoGet = 0;
   const conversa = createConversa({
-    rolavel: () => (largo.matches ? $('sessao-rolo') : $('motor-lista')),
+    rolavel: () => $('sessao-rolo'),
     aoNovas: (n) => mostrarNovas(n),
     aoMaisAntigas: () => open(openId),
   });
@@ -182,25 +160,17 @@ export function createDetail({
     if (dialog.open) video.play().catch(() => {});
   }
 
-  /**
-   * O loop só toca com o Detalhe aberto. Na folha, também sem pedido em aberto (com pedido o cabeçalho é o do quadro,
-   * sem loop); no largo ele fica na coluna da direita e toca sempre.
-   */
+  /** O loop toca com a coluna da direita à vista: no largo, com o Detalhe aberto; no celular, com a folha ⓘ aberta. */
   function syncLoopPlay() {
     const video = $('detail-loop').querySelector('video');
     if (!video) return;
-    if (dialog.open && (largo.matches || !shown)) video.play().catch(() => {});
+    if (dialog.open && (largo.matches || sobre.open)) video.play().catch(() => {});
     else video.pause();
   }
 
-  /**
-   * O contexto: o texto na cor do nível e, no painel largo, o anel do Clawd vira o medidor (quadro Web-Detalhe:
-   * arco até a porcentagem). Sem leitura, o anel volta a ser o da Situação.
-   */
+  /** O contexto: o medidor do bloco Sessão, na cor do nível (decisão 5). */
   function fillContext(data) {
     const contexto = contextoDe(data);
-    const box = $('detail-contexto');
-    box.hidden = !contexto;
     $('sessao-contexto').hidden = !contexto;
     if (!contexto) {
       delete dialog.dataset.contexto;
@@ -208,7 +178,6 @@ export function createDetail({
     }
     dialog.dataset.contexto = contexto.nivel;
     dialog.style.setProperty('--ctx-pct', `${contexto.pct}%`);
-    box.textContent = contexto.texto;
     // O bloco Sessão da coluna da direita (decisão 5): o medidor, a porcentagem e quanto foi usado.
     $('sessao-contexto-pct').textContent = `${contexto.pct}%`;
     $('sessao-contexto-texto').textContent = contexto.usado;
@@ -232,14 +201,9 @@ export function createDetail({
     }));
   }
 
-  /** Linha da Sessão: a do quadro Web-Detalhe no painel, a curta (sem o modelo) na folha do celular. */
-  function fillMeta(data) {
-    const { linha, curta, marcas } = linhaDaSessao(data, serverNow());
-    const meta = $('detail-meta');
-    meta.textContent = comoFolha.matches ? curta : linha;
-    // O caminho inteiro fica no title: na tela, só o projeto e a pasta onde a sessão roda.
-    if (data.cwd) meta.title = data.cwd;
-    else meta.removeAttribute('title');
+  /** As marcas dos estados raros (agendada, arquivada, --bg) sob o nome; o resto da linha da Sessão está na coluna. */
+  function fillMarcas(data) {
+    const { marcas } = linhaDaSessao(data, serverNow());
     $('detail-marcas').replaceChildren(...marcas.map((marca) => el('span', 'detalhe-marca', marca)));
   }
 
@@ -251,8 +215,7 @@ export function createDetail({
     // No largo o nome corta numa linha: o inteiro fica no title.
     $('detail-name').title = data.name ?? '';
     $('chat-label').textContent = `Mensagem para ${data.name}`;
-    lastHeader = data;
-    fillMeta(data);
+    fillMarcas(data);
     fillInfo(data);
     $('detail-status').textContent = linhaDaSituacao(data, serverNow());
     fillContext(data);
@@ -314,23 +277,18 @@ export function createDetail({
   /** O pai de um lugar: um id ou, começando por ".", um seletor dentro do Detalhe. */
   const lugar = (ref) => (ref.startsWith('.') ? dialog.querySelector(ref) : $(ref));
 
-  /**
-   * Põe cada nó de LUGARES no pai do largo ou no da folha. Na folha, o pé de baixo (Cel-Pedido) só aparece com pedido;
-   * o aviso do Mac fica dentro do cartão, menos na pergunta (Cel-Pergunta: embaixo do botão).
-   */
+  /** Põe cada nó de LUGARES no pai do largo ou no do celular. */
   function colocarBotoes() {
     const modo = largo.matches ? 'largo' : 'folha';
     LUGARES.forEach(({ id, antes, ...pais }) => {
-      let pai = lugar(pais[modo]);
-      if (id === 'req-feedback' && modo === 'folha' && shown?.kind !== 'question') pai = $('detail-request');
+      const pai = lugar(pais[modo]);
       const no = $(id);
       if (no.parentElement === pai) return;
       const irmao = antes?.[modo] ? lugar(antes[modo]) : null;
       pai.insertBefore(no, irmao?.parentElement === pai ? irmao : null);
-      // No largo, o Trocar… guarda as duas saídas, fechado; na folha elas ficam à vista, como antes.
-      if (id === 'motor-modo-trocar') no.open = modo === 'folha';
     });
-    $('detail-pe').hidden = largo.matches || $('detail-request').hidden;
+    // Voltou ao largo com a folha ⓘ aberta: a coluna já está ao lado.
+    if (largo.matches && sobre.open) sobre.close();
     syncMensagem();
   }
 
@@ -340,7 +298,6 @@ export function createDetail({
    */
   function decisaoAberta() {
     if (shown) return 'pedido';
-    if (!largo.matches) return null;
     if (!$('motor-faixa').hidden) return 'faixa';
     if (!$('motor-proposta').hidden) return 'proposta';
     return null;
@@ -348,9 +305,9 @@ export function createDetail({
 
   function syncMensagem() {
     const decisao = decisaoAberta();
-    $('req-actions').hidden = decisao !== 'pedido' && largo.matches;
-    $('motor-faixa-botoes').hidden = largo.matches && decisao !== 'faixa';
-    $('motor-proposta-botoes').hidden = largo.matches && decisao !== 'proposta';
+    $('req-actions').hidden = decisao !== 'pedido';
+    $('motor-faixa-botoes').hidden = decisao !== 'faixa';
+    $('motor-proposta-botoes').hidden = decisao !== 'proposta';
     $('sessao-pe-botoes').hidden = !decisao;
     const guardada = Boolean(decisao) && !('escrevendo' in dialog.dataset);
     $('act-message').hidden = !(guardada && chatBox.disponivel());
@@ -358,11 +315,15 @@ export function createDetail({
     syncPilula();
   }
 
-  /** O que muda de texto entre o painel e a folha: a linha da Sessão, a cabeça do pedido e o aviso do Mac. */
+  /** O que muda entre o painel e o celular: os lugares de LUGARES e o aviso do Mac (curto no celular). */
   function repintarPorTela() {
+    // Passou de 900 px com o Detalhe aberto: a tela cheia do celular é modal, a visão do largo não (o close que isto
+    // dispara chega com ele já aberto de novo, e o handler de close o ignora).
+    if (dialog.open && dialog.matches(':modal') === largo.matches) {
+      dialog.close();
+      show();
+    }
     colocarBotoes();
-    if (lastHeader) fillMeta(lastHeader);
-    paintRequestHead();
     if (shown && !deciding) $('req-feedback').textContent = avisoDoMac(shown);
   }
 
@@ -422,14 +383,10 @@ export function createDetail({
     return box;
   }
 
-  /**
-   * "Quer rodar um comando, esperando há 32 s": o tempo anda a cada segundo enquanto o pedido está na tela. Na
-   * folha do celular só a frase (Cel-Pedido): a espera já está no cabeçalho.
-   */
+  /** "Quer rodar um comando, esperando há 32 s": o tempo anda a cada segundo enquanto o pedido está na tela. */
   function paintRequestHead() {
     if (!shown) return;
-    const { rotulo, frase } = cabecaDoPedido(shown, serverNow());
-    $('req-title').textContent = comoFolha.matches ? frase : rotulo;
+    $('req-title').textContent = cabecaDoPedido(shown, serverNow()).rotulo;
   }
 
   function syncRequestClock() {
@@ -446,14 +403,12 @@ export function createDetail({
     const sameRequest = shown?.id === request?.id;
     shown = request ?? null;
     section.hidden = !request;
-    const tipo = tipoDaFolha(shown);
-    dialog.dataset.folha = tipo;
-    folha.trocarTipo(tipo);
+    // O aviso do Mac mora no pé: sem pedido (ou outra Sessão), ele sai junto.
+    if (!request) $('req-feedback').textContent = '';
     // Com pedido, a resposta de antes vira "Antes de pedir" (Cel-Pedido).
     $('detail-answer-title').textContent = request ? 'Antes de pedir' : 'Última resposta';
     colocarBotoes();
     syncRequestClock();
-    syncLoopPlay();
     if (!request || sameRequest) return;
     respostas = {};
     const copy = textosDoPedido(request);
@@ -512,8 +467,8 @@ export function createDetail({
   }
   function syncPilula() {
     const pilula = $('sessao-novas');
-    const pedido = largo.matches && Boolean(shown) && !pedidoVisivel;
-    pilula.hidden = !largo.matches || !(pedido || novas > 0);
+    const pedido = Boolean(shown) && !pedidoVisivel;
+    pilula.hidden = !(pedido || novas > 0);
     pilula.textContent = pedido ? '↓ pedido aberto' : `↓ ${novas === 1 ? '1 nova' : `${novas} novas`}`;
     pilula.dataset.alvo = pedido ? 'pedido' : 'fim';
   }
@@ -555,14 +510,9 @@ export function createDetail({
     if (!menuMais.hidden && !event.target.closest('.sessao-mais')) abrirMais(false);
   });
 
-  /** Tela larga: a visão ao lado da lista (o app.js põe o endereço). Celular: folha de baixo, por cima de tudo. */
-  function show(tipo) {
-    if (dialog.open) {
-      folha.trocarTipo(tipo);
-      return;
-    }
-    dialog.dataset.folha = tipo;
-    folha.abrir(tipo);
+  /** Tela larga: a visão ao lado da lista. Celular: a tela cheia, por cima de tudo. O endereço é do app.js. */
+  function show() {
+    if (dialog.open) return;
     if (largo.matches) dialog.show();
     else dialog.showModal();
     document.body.setAttribute('data-sheet', '');
@@ -597,8 +547,7 @@ export function createDetail({
       fillSummary({ ...session, summary: null }, { loading: true });
     }
     syncEstado(session);
-    // O pedido do snapshot já diz a folha (pedido e pergunta abrem inteiros); o GET logo abaixo confirma.
-    show(tipoDaFolha(session?.permission ?? shown));
+    show();
     onOpenChange(id);
     if (session?.unseen) api.post(rotaDaSessao(id, 'seen')).catch(() => {});
     const esteGet = ++ultimoGet;
@@ -702,13 +651,37 @@ export function createDetail({
     if (dialog.open) dialog.close();
   }
 
-  /** Voltar à visão: o ✕, o Esc, o "Voltar para" (no largo, o app.js tira o endereço; no celular, só fecha). */
+  /** Voltar à visão: o ✕, o "‹", o Esc, o voltar do Android e o "Voltar para" (o app.js tira o endereço). */
   function fechar() {
-    if (largo.matches && aoFechar) aoFechar();
+    if (aoFechar) aoFechar();
     else close();
   }
 
+  /** A folha ⓘ do celular: a coluna da direita (o loop toca só com ela aberta). */
+  function abrirSobre() {
+    if (largo.matches || sobre.open) return;
+    sobre.showModal();
+    syncLoopPlay();
+  }
+  $('sessao-sobre-abrir').addEventListener('click', abrirSobre);
+  // Tocar no nome também abre (Cel-Sessao); pelo teclado, o ⓘ.
+  dialog.querySelector('.detail-title').addEventListener('click', abrirSobre);
+  $('sessao-sobre-fechar').addEventListener('click', () => sobre.close());
+  fecharAoTocarFora(sobre);
+  sobre.addEventListener('close', syncLoopPlay);
+  // O Esc e o voltar do Android chegam como cancel (a tela cheia é modal no celular): com o ⋯ aberto, fecham só ele;
+  // senão voltam à visão pelo endereço.
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (menuMais.hidden) fechar();
+    else {
+      abrirMais(false);
+      mais.focus();
+    }
+  });
+
   $('detail-close').addEventListener('click', fechar);
+  $('sessao-voltar').addEventListener('click', fechar);
   $('sessao-sumiu-voltar').addEventListener('click', fechar);
   $('sessao-tentar').addEventListener('click', () => { if (openId) open(openId); });
   comoFolha.addEventListener('change', repintarPorTela);
@@ -724,8 +697,6 @@ export function createDetail({
   $('detail-prompt-more').addEventListener('click', togglePrompt);
   $('req-allow').addEventListener('click', () => decide('allow'));
   $('req-deny').addEventListener('click', () => decide('deny'));
-  // Na folha do celular, tocar no fundo fecha. O rascunho fica guardado (detail-chat.js), então fechar não perde texto.
-  fecharAoTocarFora(dialog, { fechar: close });
   dialog.addEventListener('close', () => {
     // O evento chega depois: se outra Sessão abriu nesse meio-tempo (o endereço mudou logo após fechar), ela fica.
     if (dialog.open) return;
@@ -733,6 +704,7 @@ export function createDetail({
     delete dialog.dataset.escrevendo;
     delete dialog.dataset.sumiu;
     abrirMais(false);
+    if (sobre.open) sobre.close();
     // Fechado, o loop para e o relógio do pedido também.
     syncLoopPlay();
     syncRequestClock();
