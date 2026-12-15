@@ -40,6 +40,8 @@ const HISTORICO_INDISPONIVEL = 'histórico indisponível';
 const LEITURA_MS = 20_000;
 /** "Recomendou dar por resolvida": a linha da conversa quando a `propor_saida` guarda a recomendação. */
 const RECOMENDOU = Object.freeze({ resolver: 'dar por resolvida', refazer: 'tentar de novo', inconclusiva: 'nada: a Investigação ficou inconclusiva' });
+/** O Mac para o runner (src/carga-rotas.js): a Investigação lê o `pmset` dele. */
+const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
 const textoDaFila = (n) => (n === 1
@@ -104,7 +106,7 @@ export function createMotor(deps) {
   const { limiteContaVps = LIMITE_CONTA_VPS_MS, limiteComandos = LIMITE_COMANDOS_MS } = deps;
   const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir(), ferramentas = null } = deps;
   // A Investigação de uma Divergência lê o log do painel (src/registro.js) e a Raia da Ação (para filtrar o log).
-  const { lerLog = () => [], raiaDe = () => null } = deps;
+  const { lerLog = () => [], raiaDe = () => null, medicao = null } = deps;
   // A recomendação da Investigação (propor_saida) muda o cartão da Divergência: a Mesa relê.
   const { aoRecomendar = () => {} } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
@@ -220,7 +222,11 @@ export function createMotor(deps) {
    */
   const opcoesDeLeitura = (id) => {
     const acaoId = banco.sessao(id)?.acaoId;
-    const leituras = acaoId ? leiturasDaInvestigacao({ acaoId, banco, lerLog, raiaDe, agora }) : null;
+    const leituras = acaoId ? leiturasDaInvestigacao({
+      acaoId, banco, lerLog, raiaDe, agora, medicao,
+      lerMensagens: (sessao) => lerMensagens(sessao.id, sessao),
+      rodarNoMac: (script, opcoes) => run(MAQUINA_DO_MAC, script, opcoes),
+    }) : null;
     return {
       hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
         aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
@@ -400,12 +406,15 @@ export function createMotor(deps) {
     return status;
   }
 
-  /** A conversa guardada → itens: no Mac pelo SDK; na VPS, o fim do transcript de lá pelo runner. Lança se falhar. */
-  async function lerHistorico(id, sessao) {
+  /** As mensagens guardadas: no Mac pelo SDK; na VPS, o fim do transcript de lá pelo runner. Lança se falhar. */
+  async function lerMensagens(id, sessao) {
     const maquina = maquinaDe(id);
-    if (!maquina) return itensDoHistorico(await getSessionMessages(id, { dir: sessao?.cwd }));
-    return itensDoHistorico(mensagensDoJsonl(await run(maquina, scriptDoHistorico(sessao.cwd, id), { timeout: LEITURA_MS })));
+    if (!maquina) return getSessionMessages(id, { dir: sessao?.cwd });
+    return mensagensDoJsonl(await run(maquina, scriptDoHistorico(sessao.cwd, id), { timeout: LEITURA_MS }));
   }
+
+  /** A conversa guardada → itens. Lança se falhar. */
+  const lerHistorico = async (id, sessao) => itensDoHistorico(await lerMensagens(id, sessao));
 
   /** id → leitura do histórico em andamento: quem pede a conversa nesse meio espera a mesma. */
   const lendoHistorico = new Map();

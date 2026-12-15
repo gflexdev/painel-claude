@@ -124,7 +124,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, aoRecomendar } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -155,6 +155,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     ferramentas,
     lerLog,
     raiaDe,
+    medicao,
     aoRecomendar,
   });
   return { motor, abertas, store, banco: db, permissions, run, spawn, ferramentas };
@@ -870,7 +871,8 @@ test('a Investigação de uma Ação (a Divergência) lê o histórico e o log d
   assert.deepEqual(abertas[0].options.mcpServers.painel.tools.map((t) => t.nome), ['entregar', 'propor_modo'], 'a da demanda: sem as leituras');
   await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Investigue', modo: 'investigacao' });
   await assentar();
-  assert.deepEqual(abertas[1].options.mcpServers.painel.tools.map((t) => t.nome), ['entregar', 'propor_modo', 'historico_da_acao', 'log', 'propor_saida']);
+  assert.deepEqual(abertas[1].options.mcpServers.painel.tools.map((t) => t.nome),
+    ['entregar', 'propor_modo', 'historico_da_acao', 'log', 'transcript_da_acao', 'devflow', 'sono_do_mac', 'alarmes_e_checkups', 'propor_saida']);
   const historico = JSON.parse((await ferramentas.registradas.historico_da_acao({})).content[0].text);
   assert.equal(historico.acao.titulo, 'Review #1015');
   const log = JSON.parse((await ferramentas.registradas.log({})).content[0].text);
@@ -891,6 +893,25 @@ test('propor_saida na Investigação vira uma linha na conversa e avisa a Mesa, 
   assert.equal(banco.recomendacaoDa('a1').saida, 'resolver');
   assert.equal((await motor.conversa(id)).at(-1).texto, 'Recomendou dar por resolvida');
   assert.deepEqual(avisos, ['relê']);
+});
+
+test('a Investigação de uma Ação lê o transcript na máquina da sessão, o pmset no Mac e o Dev-flow pela medição', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda(DEMANDA);
+  registrarAcao(banco);
+  banco.criarSessao({ id: 'rev', acaoId: 'a1', modo: 'revisao', maquina: 'vps-dev', modelo: 'opus', cwd: '/home/dev/loja', abertaEm: 1 });
+  const jsonl = JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'rascunho salvo' }] } });
+  const pmset = '1970-01-01 00:00:00 +0000 Sleep               \tEntering Sleep state';
+  const medicao = { passosAgora: async () => [], rodar: async () => '[]' };
+  const { motor, run, ferramentas } = montar({ banco, raiaDe: () => 'LOJA', medicao, respostas: [['rev.jsonl', jsonl], ['pmset -g log', pmset]] });
+  await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Investigue', modo: 'investigacao' });
+  await assentar();
+  const ler = async (nome) => JSON.parse((await ferramentas.registradas[nome]({})).content[0].text);
+  const { sessoes } = await ler('transcript_da_acao');
+  assert.deepEqual(sessoes.map((s) => [s.sessao, s.itens]), [['rev', [{ tipo: 'claude', texto: 'rascunho salvo' }]]]);
+  assert.deepEqual((await ler('sono_do_mac')).eventos.map((e) => e.tipo), ['Sleep']);
+  assert.deepEqual(run.chamadas.map((c) => c.maquina), ['vps-dev', 'mac']);
+  assert.equal((await ler('devflow')).raia, 'LOJA');
 });
 
 test('a Investigação de uma Ação fica nela: a instrução da Divergência, e nem troca de modo nem passa para Livre', async () => {

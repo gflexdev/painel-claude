@@ -31,14 +31,18 @@ Pelo servidor `painel` desta sessão, sem argumentos (só leem esta Ação):
 - `mcp__painel__historico_da_acao`: a Ação, cada transição com hora (UTC) e porquê, a regra, as sessões dela e a Ação
   que ela tentou de novo;
 - `mcp__painel__log`: o log do painel de 30 min antes do pedido até agora, só as linhas da Ação, da Raia e da máquina
-  dela, mais o sono do Mac (`mac.acordou`, `mac.dormiu`).
-
-Quando disponíveis (ainda não existem; se a ferramenta não estiver na lista, diga que faltou):
-
-- `mcp__painel__transcript_da_acao`: o fim do transcript de cada sessão da Ação, na máquina dela;
-- `mcp__painel__devflow`: os passos, os eventos dos PRs da Ação e os rascunhos da máquina;
-- `mcp__painel__sono_do_mac`: os sonos e despertares do Mac na janela da Ação (`pmset`);
-- `mcp__painel__alarmes_e_checkups`: os alarmes e os achados do Checkup na janela.
+  dela, mais o sono do Mac (`mac.acordou`, `mac.dormiu`);
+- `mcp__painel__transcript_da_acao`: o fim do transcript de cada sessão da Ação, lido na máquina dela: os últimos 40
+  itens (`pedido`, `claude`, `ferramenta`, `resultado`), cada um com até 1.200 caracteres. Do `resultado` longo fica o
+  fim (a saída do script); `erro: true` marca o resultado de erro. `total` diz quantos itens a sessão tinha;
+- `mcp__painel__devflow`: o Dev-flow agora, pela medição da Mesa: as Sessões de passo da Raia e o `passoDaAcao` (com o
+  heartbeat `sinal` e `semSinal`), os `eventos` de cada PR das Changes (`deploy_*`, `review`, `approved`…) e os
+  `rascunhos` de review na máquina da Ação. Cada parte que falha traz `{ erro }`, e as outras chegam;
+- `mcp__painel__sono_do_mac`: os `Sleep`, `Wake` e `DarkWake` do Mac na janela da Ação, pelo `pmset`, com o motivo de
+  cada um. `DarkWake` é o despertar de manutenção (~45 s), em que o painel quase não roda;
+- `mcp__painel__alarmes_e_checkups`: os alarmes do painel sobre a Raia, a máquina, as sessões ou o passo da Ação
+  (regra, alvo, quando abriu e fechou; os ainda abertos também) e as rodadas do Checkup com os achados, na janela da
+  Ação, em ordem de hora.
 
 Uma leitura que falha devolve o erro como resultado ("a vps-dev não respondeu"). Isso já é um achado: anote e siga.
 
@@ -53,12 +57,12 @@ motor perdeu o processo), `maquina.muda` e `maquina.voltou` (a máquina parou e 
    quanto tempo a Ação passou em cada estado e se ela tenta de novo uma Ação anterior.
 2. **O log na janela.** Leia `log`. Procure o que aconteceu perto da Divergência: a sessão caiu? A máquina parou de
    responder? O Mac dormiu? Alguma leitura falhou?
-3. **O transcript.** Quando `transcript_da_acao` existir: o que a sessão fez por último e se terminou (a saída do
-   script, o rascunho salvo, a pergunta sem resposta).
-4. **O Dev-flow agora.** Quando `devflow` existir: o Efeito esperado apareceu depois da Divergência? Sem a leitura,
-   diga o que conferir.
-5. **O sono do Mac.** Pelo `mac.acordou` do log (e por `sono_do_mac`, quando existir): o prazo venceu com o Mac
-   dormindo?
+3. **O transcript.** Leia `transcript_da_acao`: o que a sessão fez por último e se terminou (a saída do script, o
+   rascunho salvo, a pergunta sem resposta).
+4. **O Dev-flow agora.** Leia `devflow`: o Efeito esperado apareceu depois da Divergência (o evento no PR, o passo que
+   sumiu, o rascunho na máquina)? Compare a hora do evento com a da transição para `divergencia`.
+5. **O sono do Mac.** Leia `sono_do_mac` e o `mac.acordou` do log: o prazo venceu com o Mac dormindo? Confira
+   também `alarmes_e_checkups`: o que o painel já tinha visto (a máquina muda, o passo sem sinal) e quando.
 6. **A Origem e a saída.** Escreva a causa em uma frase, a Origem, a saída recomendada, a nota (para o resolver) e a
    evidência de cada afirmação (a linha do log, a transição, o trecho do transcript). Então chame `propor_saida`.
 
@@ -76,8 +80,10 @@ máquina.
 - **Costuma causar:** a Train ou a release com o `run` em segundo plano (a sessão fica ociosa e o script não dá
   heartbeat); a sessão que caiu (`sessao.caiu`) com o trabalho terminando sozinho; o Mac dormindo no meio do prazo; a
   sessão parada numa pergunta sem resposta.
-- **Conferir:** o log perto da Divergência (`sessao.caiu`, `maquina.muda`, `mac.acordou`); o transcript (a saída do
-  script, o fim do `run`, a pergunta); o Dev-flow (os `deploy_*` da Train, o rascunho do review).
+- **Conferir:** o log perto da Divergência (`sessao.caiu`, `maquina.muda`, `mac.acordou`); em `transcript_da_acao`,
+  o fim do `run` (o `resultado` com a saída do script) ou a pergunta sem resposta; em `devflow`, o `sinal` do
+  `passoDaAcao` e os eventos `deploy_*` dos PRs da Train (ou o rascunho do review); em `sono_do_mac`, um `Sleep`
+  dentro do prazo; em `alarmes_e_checkups`, o `Passo sem sinal` e quando abriu.
 - **Saída típica:** o Efeito apareceu depois → **resolver** (Origem painel, se foi o sinal perdido; máquina, se a
   sessão caiu). O trabalho parou no meio e não voltou → **refazer**.
 
@@ -87,8 +93,8 @@ A sessão terminou, mas o Dev-flow não mostrou o Efeito esperado no prazo do ti
 
 - **Costuma causar:** o Pipeline ainda rodando ou vermelho; o evento do Dev-flow que não veio (o `jp` não deu o
   sinal); o Mac dormindo no meio do prazo; o Efeito que veio por outro caminho (publicado à mão).
-- **Conferir:** o motivo (quais Changes faltaram); o Dev-flow agora (o Efeito veio depois?); o Pipeline da Change;
-  o `mac.acordou` no prazo.
+- **Conferir:** o motivo (quais Changes faltaram); em `devflow`, os `eventos` dos PRs que faltaram (o Efeito veio
+  depois?); o Pipeline da Change; em `sono_do_mac`, um `Sleep` no prazo.
 - **Saída típica:** o Efeito apareceu depois → **resolver** (Origem devflow ou painel). Pipeline vermelho →
   **refazer** depois de corrigir a causa (Origem trabalho). Nada veio e a causa não aparece → **inconclusiva**.
 
@@ -97,7 +103,8 @@ A sessão terminou, mas o Dev-flow não mostrou o Efeito esperado no prazo do ti
 A conferência leu o contrário do esperado: o Pipeline do Reexecutar ficou vermelho, a execução não foi guardada.
 
 - **Costuma causar:** a falha real do Pipeline (teste, build, deploy); uma execução cancelada por um push mais novo.
-- **Conferir:** o motivo (o que a leitura contradisse); o Pipeline da Change; se há uma execução mais nova verde.
+- **Conferir:** o motivo (o que a leitura contradisse); o Pipeline da Change; se há uma execução mais nova verde; em
+  `devflow`, os `eventos` do PR depois da Divergência.
 - **Saída típica:** falha real → **refazer** depois de corrigir (Origem trabalho). Uma execução mais nova resolveu →
   **resolver**, com a execução na nota.
 
@@ -107,7 +114,8 @@ O script da Ação saiu com código diferente de 0: o Dev-flow recusou o pedido 
 
 - **Costuma causar:** a trava do Dev-flow (outra Train no repositório, a Sessão de passo de outra pessoa, a Change
   fora do passo esperado); o login do Dev-flow vencido na máquina.
-- **Conferir:** o texto da recusa no motivo; os passos no Dev-flow; o login da máquina.
+- **Conferir:** o texto da recusa no motivo e no fim de `transcript_da_acao` (o `resultado` com erro); em `devflow`,
+  as Sessões de passo da Raia (quem segura a trava); o login da máquina.
 - **Saída típica:** a recusa é do estado do trabalho → **refazer** quando a trava sair (Origem trabalho ou devflow).
   O pedido já não faz sentido → **resolver**, dizendo por quê.
 
@@ -118,7 +126,8 @@ ela não pôde abrir.
 
 - **Costuma causar:** a máquina sem resposta ao abrir; o `claude` recusado pela garantia do plano; a pasta do clone
   que não existe; o impedimento que apareceu enquanto ela esperava (o rascunho que já existe, a Train em curso).
-- **Conferir:** o porquê da transição; o log de quando ela tentou abrir (`leitura.falhou`, `maquina.muda`).
+- **Conferir:** o porquê da transição; o log de quando ela tentou abrir (`leitura.falhou`, `maquina.muda`); em
+  `alarmes_e_checkups`, a `Máquina muda` na hora; em `transcript_da_acao`, se a sessão chegou a escrever algo.
 - **Saída típica:** a causa passou → **refazer** (Origem máquina). O impedimento é real → **resolver**, dizendo qual.
 
 ### `maquina_sumiu`
@@ -127,8 +136,9 @@ A Ação esperou a máquina voltar por 15 min acordados e ela não voltou.
 
 - **Costuma causar:** a queda do ssh ou da VPS; o sono do Mac contado como máquina sumida (corrigido no #170, mas o
   reinício do painel esquece os sonos guardados).
-- **Conferir:** `maquina.muda` e `maquina.voltou` no log; `mac.acordou` na janela; o que a sessão deixou pronto antes
-  de cair (o rascunho do review, os deploys da Train).
+- **Conferir:** `maquina.muda` e `maquina.voltou` no log; em `sono_do_mac`, o `Sleep` e o `Wake` nos 15 min (quanto
+  deles o Mac dormiu); em `transcript_da_acao`, o que a sessão deixou pronto antes de cair (a sessão que não deu para
+  ler, com o erro, diz se a máquina ainda não responde); em `devflow`, o rascunho do review e os `deploy_*` da Train.
 - **Saída típica:** o trabalho ficou pronto antes da queda → **resolver** (Origem máquina ou painel). Não ficou →
   **refazer** quando a máquina responder.
 
@@ -138,8 +148,8 @@ A sessão do review acabou e a Mesa não achou o rascunho.
 
 - **Costuma causar:** o review que parou no meio (pergunta, erro, contexto estourado); o rascunho salvo noutra
   máquina ou com outro número de PR; a leitura dos rascunhos antes de o arquivo aparecer.
-- **Conferir:** o fim do transcript (o review salvou?); os rascunhos da máquina (`devflow`, quando existir); o
-  histórico da sessão.
+- **Conferir:** o fim de `transcript_da_acao` (o review salvou? parou numa pergunta ou num erro?); em `devflow`, os
+  `rascunhos` da máquina (um com outro número de PR também conta) e os eventos `review` do PR; o histórico da sessão.
 - **Saída típica:** o rascunho existe → **resolver** (a linha volta a mostrar ▶ Publicar review; Origem painel). Não
   existe → **refazer** (Origem trabalho, ou máquina se a sessão caiu).
 

@@ -88,7 +88,7 @@ const comoResultado = (acao) => async (args) => {
 /** Leitura → handler do SDK: o JSON da leitura, ou o erro como resultado (a leitura que falha já é um achado). */
 const comoLeitura = (ler) => async () => {
   try {
-    return { content: [{ type: 'text', text: JSON.stringify(ler()) }] };
+    return { content: [{ type: 'text', text: JSON.stringify(await ler()) }] };
   } catch (erro) {
     return { content: [{ type: 'text', text: `não consegui ler: ${erro.message}` }], isError: true };
   }
@@ -99,7 +99,7 @@ const comoLeitura = (ler) => async () => {
  * (src/investigacao.js) acrescenta as leituras da Ação, sem argumento; a `propor_saida` (#176) entra junto delas.
  * @param {{ createSdkMcpServer: Function, tool: Function }} sdk as duas funções do Agent SDK
  * @param {ReturnType<typeof acoesDoPainel>} acoes
- * @param {Record<string, () => object> | null} [leituras]
+ * @param {Record<string, () => object | Promise<object>> | null} [leituras]
  */
 export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, leituras = null) {
   return createSdkMcpServer({
