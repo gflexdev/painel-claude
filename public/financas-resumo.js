@@ -1,6 +1,7 @@
 // O Resumo de Finanças (#/financas, quadros Web-Fin-Resumo e Cel-Fin-Resumo, gflexdev/financas#32 e #33): Para você, os
 // quatro números do dia, o caixa projetado, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
 // contas sobre a Projeção (e o relatório dos Gastos da Casa no mês); o financas-view.js desenha.
+import { contagemDaAba } from './financas-divergencias.js';
 import { AREAS, dia, diasEntre, dinheiro, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
 import { porcentoSobreAMedia, RITMO_IGUAL, ritmoAteHoje } from './financas-gastos-serie.js';
 
@@ -100,8 +101,9 @@ export function proximos7Dias(p) {
 }
 
 /** No celular, o Resumo termina na lista das outras áreas, cada uma com uma nota curta quando a Projeção já diz algo. */
-export function areasDoCelular(p) {
+export function areasDoCelular(p, divergencias = null) {
   const notas = {
+    divergencias: contagemDaAba(divergencias).nota,
     contas: plural(p.accounts.length, 'conta', 'contas'),
     gastos: soOMes(mesDeHoje(p)),
     compromissos: Array.isArray(p.commitments) && p.commitments.length ? plural(p.commitments.length, 'Compromisso', 'Compromissos') : '',
