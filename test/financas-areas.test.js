@@ -1,0 +1,146 @@
+// test/financas-areas.test.js
+// A visão Finanças em áreas (gflexdev/financas#32): as rotas das sete áreas e os textos do Resumo (public/financas.js e
+// public/financas-resumo.js), como funções puras. Valores e nomes de exemplo.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { AREAS, areaDoEndereco, codigoDaChave, ehFinancas } from '../public/financas.js';
+import { areasDoCelular, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, ritmoDoGasto, TITULO_PARA_VOCE } from '../public/financas-resumo.js';
+
+const NBSP = ' ';
+
+const evento = (id, date, accountRef, amount, title, extra = {}) => ({ id, kind: 'conta_fixa', date, accountRef, amount, title, balanceAfter: 0, ...extra });
+const aviso = (id, date, from, extra = {}) => ({
+  id, kind: 'falta_de_saldo', date, from, active: from <= '2026-12-14', text: 'Conta A: falta saldo para a conta de luz. Abra Finanças.',
+  accountRef: 'a', detail: { amount: 100, eventId: 'e1' }, ...extra,
+});
+
+/** Uma Projeção de exemplo: hoje é 14/12. */
+const PROJECAO = {
+  today: '2026-12-14',
+  until: '2027-01-13',
+  accounts: [
+    {
+      account: { ref: 'a', name: 'Conta A', side: 'casa', balance: 1000, balanceAt: '2026-12-14', passThrough: false },
+      events: [
+        evento('e1', '2026-12-15', 'a', -59.9, 'Assinatura'),
+        evento('f1', '2026-12-19', 'a', -680, 'Fatura do cartão A', { kind: 'fatura' }),
+        evento('f2', '2027-01-08', 'a', -320, 'Fatura do cartão A', { kind: 'fatura', estimated: true }),
+      ],
+      lowest: 260,
+    },
+    { account: { ref: 'b', name: 'Conta B', side: 'casa', balance: 250.5, balanceAt: '2026-12-10', passThrough: false }, events: [], lowest: 250.5 },
+    {
+      account: { ref: 'c', name: 'Conta C', side: 'gflex', balance: 5000, balanceAt: '2026-12-14', passThrough: false },
+      events: [evento('e2', '2026-12-16', 'c', 500, 'Cliente A, nota 1'), evento('e3', '2026-12-22', 'c', -100, 'Contador')],
+      lowest: 4900,
+    },
+    // A Conta de passagem não entra no caixa (o dinheiro só passa por ela).
+    { account: { ref: 'd', name: 'Conta D', side: 'gflex', balance: 999, balanceAt: '2026-12-14', passThrough: true }, events: [], lowest: null },
+  ],
+  unassigned: [{ id: 'p1', kind: 'parcela', date: '2026-12-20', accountRef: null, amount: -200, title: 'Compromisso X: 2ª parcela' }],
+  avisos: [],
+  commitments: [{ id: 'x', name: 'Compromisso X', installments: [] }],
+};
+
+test('as sete áreas, cada uma com a sua rota; o endereço diz a área e o resto não é Finanças', () => {
+  assert.deepEqual(AREAS.map((a) => [a.id, a.nome, a.rota]), [
+    ['resumo', 'Resumo', '#/financas'],
+    ['contas', 'Contas', '#/financas/contas'],
+    ['extrato', 'Extrato', '#/financas/extrato'],
+    ['gastos', 'Gastos', '#/financas/gastos'],
+    ['cartoes', 'Cartões', '#/financas/cartoes'],
+    ['compromissos', 'Compromissos', '#/financas/compromissos'],
+    ['divergencias', 'Divergências', '#/financas/divergencias'],
+  ]);
+  for (const a of AREAS) {
+    assert.equal(ehFinancas(a.rota), true, a.rota);
+    assert.equal(ehFinancas(`${a.rota}/`), true, a.rota);
+    assert.equal(areaDoEndereco(a.rota), a.id);
+  }
+  assert.equal(areaDoEndereco('#/financas/chave/abc'), 'resumo');
+  assert.equal(areaDoEndereco('#/agora'), 'resumo');
+  assert.equal(ehFinancas('#/financas/outra'), false);
+  assert.equal(ehFinancas('#/financas/contas/x'), false);
+  assert.equal(codigoDaChave('#/financas/contas'), '');
+  // As áreas ainda sem conteúdo dizem o que vem ali (estado vazio: por que está vazio e o próximo passo).
+  for (const id of ['extrato', 'cartoes', 'divergencias']) {
+    const { vazio } = AREAS.find((a) => a.id === id);
+    assert.ok(vazio.titulo && vazio.texto, id);
+  }
+});
+
+test('o app troca de área pelo endereço sem sair de Finanças (o voltar do Chrome volta de área)', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /else if \(ehFinancas\(location\.hash\)\) financas\.desenhar\(\)/);
+});
+
+test('Para você: os Avisos de hoje, até 5, pelo prazo; sem nenhum, "Nada precisa de você hoje"', () => {
+  const avisos = [
+    aviso('falta_de_saldo:a:7', '2026-12-30', '2026-12-14'),
+    aviso('falta_de_saldo:a:1', '2026-12-16', '2026-12-10'),
+    aviso('falta_de_saldo:a:9', '2027-01-10', '2027-01-03'), // ainda não é de hoje
+    ...[2, 3, 4, 5, 6].map((n) => aviso(`falta_de_saldo:a:${n}`, `2026-12-2${n}`, '2026-12-12')),
+  ];
+  const itens = paraVoce({ ...PROJECAO, avisos });
+  assert.deepEqual(itens.map((i) => i.id), ['falta_de_saldo:a:1', 'falta_de_saldo:a:2', 'falta_de_saldo:a:3', 'falta_de_saldo:a:4', 'falta_de_saldo:a:5']);
+  assert.equal(itens[0].titulo, 'Conta A: falta saldo para a conta de luz');
+  assert.equal(TITULO_PARA_VOCE(itens.length), 'Para você, 5');
+  assert.equal(TITULO_PARA_VOCE(0), 'Para você');
+
+  assert.deepEqual(paraVoce(PROJECAO), []);
+  assert.deepEqual(nadaParaVoce(PROJECAO), { titulo: 'Nada precisa de você hoje', texto: 'O saldo de cada conta cobre o que sai nos próximos 30 dias.' });
+  // Um Aviso que só chega depois: o vazio diz quando, em vez de dizer que está tudo coberto.
+  assert.deepEqual(nadaParaVoce({ ...PROJECAO, avisos: [avisos[2]] }), { titulo: 'Nada precisa de você hoje', texto: 'O próximo Aviso chega em 03/01.' });
+});
+
+test('o ritmo do gasto: o mês até hoje contra a média até o mesmo dia', () => {
+  // Média de 3.100 num mês de 31 dias: até o dia 14, 1.400.
+  assert.deepEqual(ritmoDoGasto(1652, 3100, '2026-12-14'), { destaque: '+18%', texto: ' sobre a média até o dia 14' });
+  assert.deepEqual(ritmoDoGasto(1232, 3100, '2026-12-14'), { destaque: '12%', texto: ' abaixo da média até o dia 14' });
+  assert.deepEqual(ritmoDoGasto(1420, 3100, '2026-12-14'), { destaque: '', texto: 'no ritmo da média até o dia 14' });
+  assert.deepEqual(ritmoDoGasto(500, 0, '2026-12-14'), { destaque: '', texto: 'sem média dos 3 meses anteriores' });
+});
+
+test('os quatro números do dia: o caixa de cada lado, as faturas dos 30 dias e o gasto da Casa no mês', () => {
+  const relatorio = { month: '2026-12', side: 'casa', categories: [], total: 1652, average: 3100, extraordinary: { total: 0, transactions: [] } };
+  const [casa, gflex, faturas, gasto] = numerosDoDia(PROJECAO, { relatorio });
+  assert.deepEqual(casa, { id: 'casa', rotulo: 'Caixa da Casa hoje', valor: `R$${NBSP}1.250,50`, destaque: '', nota: `2${NBSP}contas`, negativo: false, href: '#/financas/contas' });
+  // A Conta de passagem fica fora do caixa.
+  assert.equal(gflex.valor, `R$${NBSP}5.000,00`);
+  assert.equal(gflex.nota, `1${NBSP}conta`);
+  assert.deepEqual([faturas.rotulo, faturas.valor, faturas.nota, faturas.href], ['Faturas nos próximos 30 dias', `R$${NBSP}1.000,00`, `2${NBSP}faturas, vencem 19/12 e 08/01`, '#/financas/cartoes']);
+  assert.deepEqual([gasto.rotulo, gasto.valor, gasto.destaque, gasto.nota, gasto.href], ['Gasto da Casa em dezembro', `R$${NBSP}1.652,00`, '+18%', ' sobre a média até o dia 14', '#/financas/gastos']);
+
+  // Sem o saldo de uma conta, o caixa diz qual falta; negativo, o sinal (e a tela pinta no erro).
+  const semSaldo = { ...PROJECAO, accounts: [
+    { account: { ref: 'a', name: 'Conta A', side: 'casa', balance: -300, balanceAt: '2026-12-14', passThrough: false }, events: [], lowest: -300 },
+    { account: { ref: 'b', name: 'Conta B', side: 'casa', balance: null, balanceAt: null, passThrough: false }, events: [], lowest: null },
+  ] };
+  const [casa2, gflex2, faturas2] = numerosDoDia(semSaldo, null);
+  assert.deepEqual([casa2.valor, casa2.nota, casa2.negativo], [`−R$${NBSP}300,00`, 'sem o saldo da Conta B', true]);
+  assert.deepEqual([gflex2.valor, gflex2.nota], ['—', 'nenhuma conta da GFLEX']);
+  assert.deepEqual([faturas2.valor, faturas2.nota], [`R$${NBSP}0,00`, 'nenhuma fatura até 13/01']);
+  // O gasto: lendo, e sem resposta do serviço.
+  assert.deepEqual([numerosDoDia(PROJECAO, null)[3].valor, numerosDoDia(PROJECAO, null)[3].nota], ['—', 'lendo os Gastos…']);
+  assert.deepEqual([numerosDoDia(PROJECAO, { erro: 'x' })[3].valor, numerosDoDia(PROJECAO, { erro: 'x' })[3].nota], ['—', 'não consegui ler os Gastos']);
+});
+
+test('os próximos 7 dias: o que entra e sai em todas as contas, pela data, e o total', () => {
+  const { linhas, total } = proximos7Dias(PROJECAO);
+  assert.deepEqual(linhas, [
+    { dia: '15/12', titulo: 'Assinatura', conta: 'Conta A', valor: '−59,90' },
+    { dia: '16/12', titulo: 'Cliente A, nota 1', conta: 'Conta C', valor: '+500,00' },
+    { dia: '19/12', titulo: 'Fatura do cartão A', conta: 'Conta A', valor: '−680,00' },
+    { dia: '20/12', titulo: 'Compromisso X: 2ª parcela', conta: 'sem conta', valor: '−200,00' },
+  ]);
+  assert.equal(total, `−R$${NBSP}439,90 no total`);
+  assert.deepEqual(proximos7Dias({ ...PROJECAO, accounts: [], unassigned: [] }), { linhas: [], total: '' });
+});
+
+test('no celular, o Resumo termina na lista das outras áreas', () => {
+  const lista = areasDoCelular(PROJECAO);
+  assert.deepEqual(lista.map((a) => a.id), ['contas', 'extrato', 'gastos', 'cartoes', 'compromissos', 'divergencias']);
+  assert.deepEqual(lista.map((a) => a.nota), [`4${NBSP}contas`, '', 'dezembro', '', `1${NBSP}Compromisso`, '']);
+  assert.equal(lista[0].rota, '#/financas/contas');
+});

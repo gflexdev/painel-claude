@@ -1,13 +1,13 @@
 /*
- * Visão Finanças (quadros Web-Financas, Cel-Financas e Financas-Estados): os Avisos, as contas da Casa e da GFLEX e os
- * Compromissos. Usa o .projetos (largura e contêiner) e os tokens; aqui só o que é dela. Decisões de cor (docs/interface.md):
+ * Visão Finanças (quadros Web-Financas, Cel-Financas e Financas-Estados), em áreas (Web-Fin-Resumo, Cel-Fin-Resumo): as
+ * abas, o Resumo (Para você, os números do dia, os próximos 7 dias), as contas da Casa e da GFLEX e os Compromissos. Usa o .projetos (largura e contêiner) e os tokens; aqui só o que é dela. Decisões de cor (docs/interface.md):
  * falta de saldo é o erro (atenção, não o coral de "espera você"); transferência e parcela são neutras; valores de
  * entrada e saída levam só o sinal, sem cor. Nada rola de lado: tabelas de colunas fixas, texto que quebra, números sem quebra.
  */
 .financas { gap: var(--cb-esp-8); }
 .fin-folga { flex: 1; }
 .fin-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.fin-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-num { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fin-direita { text-align: end; }
 
 .fin-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-2) var(--cb-esp-4); color: var(--cb-tinta-apagada); }
@@ -17,6 +17,41 @@
 .fin-secao { display: flex; flex-direction: column; gap: var(--cb-esp-3); min-width: 0; }
 .fin-titulo-secao { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-2-5); margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-nome); font-weight: 600; }
 .fin-origem { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); font-weight: 400; }
+
+/* ---------- As áreas (gflexdev/financas#32, Web-Fin-Resumo): abas que são links, a área aberta com aria-current ---------- */
+.fin-abas {
+  display: flex; flex-wrap: wrap; gap: var(--cb-esp-1); padding: var(--cb-esp-1); border: 1px solid rgb(var(--cb-vidro-rgb) / .12);
+  border-radius: var(--cb-raio-ajuste); background: rgb(var(--cb-vidro-rgb) / .04);
+}
+.fin-aba {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--cb-esp-3-5); border-radius: var(--cb-raio-item);
+  color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); font-weight: 500; text-decoration: none;
+}
+@media (hover: hover) { .fin-aba:hover { background: rgb(var(--cb-vidro-rgb) / .06); color: var(--cb-tinta-forte); } }
+.fin-aba[aria-current='page'] { background: rgb(var(--cb-vidro-rgb) / .12); color: var(--cb-tinta-forte); font-weight: 600; }
+.fin-aba:focus-visible, .fin-numero:focus-visible, .fin-voltar:focus-visible, .fin-area-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* Os quatro números do dia: blocos de número grande que levam à área de onde vêm (não são gráficos). */
+.fin-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cb-esp-4); }
+.fin-numero {
+  display: flex; flex-direction: column; gap: var(--cb-esp-1-5); min-width: 0; padding: var(--cb-esp-4-5) var(--cb-esp-5);
+  border: var(--cb-vidro-borda); border-radius: var(--cb-raio-caixa); background: var(--cb-vidro-fundo); color: inherit; text-decoration: none;
+}
+.fin-numero-rotulo { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
+.fin-numero-valor { color: var(--cb-tinta-forte); font: 400 var(--cb-letra-titulo) var(--cb-fonte-titulo); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* O caixa negativo: o erro da falta de saldo, com o sinal de menos (nunca só a cor). */
+.fin-numero-valor.falta { color: var(--cb-erro-texto); }
+.fin-numero-nota { color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
+.fin-numero-nota strong { color: var(--cb-tinta-forte); font-weight: 600; }
+/* O .projetos é contêiner: a grade segue a largura da visão (com ou sem o menu aberto), não a da janela. */
+@container (max-width: 1000px) { .fin-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Estreita no painel largo (menu aberto, 721 a 900 px): o número desce um passo para caber inteiro na coluna. */
+@container (max-width: 600px) { .fin-numero-valor { font-size: var(--cb-letra-sub); } }
+
+.fin-tabela.proximos :is(th, td):nth-child(1) { width: 12%; }
+.fin-tabela.proximos :is(th, td):nth-child(2) { width: 46%; padding-inline-end: var(--cb-esp-2); }
+.fin-tabela.proximos :is(th, td):nth-child(3) { width: 22%; padding-inline-end: var(--cb-esp-2); }
+.fin-tabela.proximos :is(th, td):nth-child(4) { width: 20%; }
 
 /* ---------- Avisos ---------- */
 .fin-avisos { display: flex; flex-direction: column; gap: var(--cb-esp-3); margin: 0; padding: 0; list-style: none; }
@@ -30,7 +65,7 @@
 .fin-aviso-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; overflow-wrap: anywhere; }
 .fin-aviso-detalhe { color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45; overflow-wrap: anywhere; }
 .fin-aviso-lado { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.fin-aviso-valor { color: var(--cb-tinta-forte); font: 400 var(--cb-letra-sub) var(--cb-fonte-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-aviso-valor { color: var(--cb-tinta-forte); font: 400 var(--cb-letra-sub) var(--cb-fonte-titulo); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fin-aviso-quando { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); white-space: nowrap; }
 /* Falta de saldo: o erro, com o triângulo e o texto "Falta de saldo" no nome do ícone; a cor só reforça. */
 .fin-aviso.falta {
@@ -50,7 +85,7 @@
 .fin-conta-nome { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-sub); font-weight: 600; overflow-wrap: anywhere; }
 .fin-quando { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); }
 .fin-selo { padding: 3px var(--cb-esp-2-5); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-pilula); color: var(--cb-tinta-suave); font-size: var(--cb-letra-p); }
-.fin-saldo { color: var(--cb-tinta-forte); font: 400 var(--cb-letra-titulo) var(--cb-fonte-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-saldo { color: var(--cb-tinta-forte); font: 400 var(--cb-letra-titulo) var(--cb-fonte-titulo); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* Saldo com mais de 10 dias: apagado, e a nota embaixo diz por quê (não é só a cor). */
 .fin-saldo.antigo { color: var(--cb-tinta-apagada); }
 .fin-sem-saldo { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-m); }
@@ -62,7 +97,7 @@
 .fin-tabela thead th { padding-top: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); font-weight: 500; }
 .fin-tabela tbody tr:last-child :is(th, td) { border-bottom: 0; }
 .fin-tabela .fin-direita { text-align: end; }
-.fin-tabela td.fin-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-tabela td.fin-num { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fin-dia { color: var(--cb-tinta-suave); }
 .fin-quem { color: var(--cb-tinta-forte); font-weight: 400; }
 .fin-nota-curta { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); }
@@ -271,6 +306,27 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-conta-linha > .fin-tabela { width: calc(100% - 2 * var(--cb-esp-3-5)); font-size: var(--cb-letra); }
 
   .fin-conta, .fin-sem-conta { padding: var(--cb-esp-3-5); border-radius: var(--cb-raio-m); }
+
+  /* Cel-Fin-Resumo: os números em 2 × 2, a lista das áreas no fim do Resumo e a subtela com "‹ Finanças". */
+  .fin-numeros { gap: var(--cb-esp-2-5); }
+  .fin-numero { gap: var(--cb-esp-1); padding: var(--cb-esp-3); border-radius: var(--cb-raio-ajuste); }
+  .fin-numero-rotulo, .fin-numero-nota { font-size: var(--cb-letra-p); }
+  /* O quadro tem 16 px a 390 de largura; a 320 só "R$ 18.400,00" inteiro cabe na coluna com 14 px. */
+  .fin-numero-valor { font-size: var(--cb-letra-m); }
+  .fin-areas { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+  .fin-area-linha {
+    display: flex; align-items: center; gap: var(--cb-esp-2-5); min-height: 48px; padding: 0 var(--cb-esp-3-5); border: 1px solid rgb(var(--cb-vidro-rgb) / .12);
+    border-radius: var(--cb-raio-m); background: rgb(var(--cb-vidro-rgb) / .04); color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); text-decoration: none;
+  }
+  .fin-area-nome { flex: 1; min-width: 0; }
+  .fin-area-nota { color: var(--cb-tinta-apagada); font-size: var(--cb-letra); text-align: end; }
+  .fin-voltar {
+    display: inline-flex; align-self: flex-start; align-items: center; gap: var(--cb-esp-1-5); min-height: 44px; margin-bottom: calc(-1 * var(--cb-esp-3));
+    color: var(--cb-link); font-size: var(--cb-letra-m); font-weight: 600; text-decoration: none;
+  }
+  .fin-voltar span { font-size: var(--cb-letra-sub); }
+  .fin-subtela-titulo { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-titulo-p); font-weight: 600; }
+  .fin-subtela-titulo:focus { outline: none; }
 
   /* Cel-Financas-Extrato: o botão ocupa a largura da conta aberta, abaixo dos movimentos; a dica sai (o quadro não tem). */
   .fin-envio { padding-top: 0; }

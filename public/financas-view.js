@@ -1,7 +1,12 @@
-// A visão Finanças (#/financas, quadros Web-Financas, Cel-Financas e Financas-Estados): os Avisos, as contas da Casa e da
-// GFLEX nos próximos 30 dias, os Compromissos e, só no painel largo, os Gastos do mês (financas-gastos-view.js). Camada de
-// DOM sobre financas.js. As ações são o Enviar extrato de cada Conta manual (Financas-Extrato, Cel-Financas-Extrato),
-// que manda o OFX ao painel e relê, e o Corrigir e o Classificar dos Gastos; o resto só mostra.
+// A visão Finanças (#/financas, quadros Web-Financas, Cel-Financas e Financas-Estados), em sete áreas (gflexdev/financas#32,
+// quadros Web-Fin-Resumo e Cel-Fin-Resumo), cada uma na sua rota (#/financas/<área>): no painel largo, uma fileira de
+// abas que são links; no celular, o Resumo termina na lista das áreas e cada uma abre como subtela com "‹ Finanças". O
+// topo (período, "lido há") é o mesmo em todas. O conteúdo de cada área sai de CONTEUDO, em createFinancasView; a área
+// sem conteúdo mostra o `vazio` dela (AREAS, em financas.js). Resumo: Para você, os quatro números do dia e os próximos
+// 7 dias (financas-resumo.js); Contas: as contas da Casa e da GFLEX nos próximos 30 dias; Compromissos; e, só no painel
+// largo, os Gastos do mês (financas-gastos-view.js). Camada de DOM sobre financas.js. As ações são o Enviar extrato de
+// cada Conta manual (Financas-Extrato, Cel-Financas-Extrato), que manda o OFX ao painel e relê, e o Corrigir e o
+// Classificar dos Gastos; o resto só mostra.
 // Lê GET /api/financas (e os Gastos) ao abrir e a cada minuto com a tela aberta. No celular as contas viram linhas
 // compactas que abrem.
 // Antes de tudo, a Chave de Finanças (ADR 0009): travada, a visão só mostra o Destravar com o 1Password (ou o cadastro
@@ -12,10 +17,11 @@ import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } fro
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
 import { qrSvg } from './pair-settings.js';
+import { areasDoCelular, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, TITULO_PARA_VOCE } from './financas-resumo.js';
 import {
-  TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
+  AREAS, areaDoEndereco, mesDeHoje, TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
   avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
-  periodo, resultadoDoEnvio, rotuloDoEnvio, semAviso, semConta, tituloDosAvisos,
+  periodo, resultadoDoEnvio, rotuloDoEnvio, semConta,
 } from './financas.js';
 
 const RELER_MS = 60_000;
@@ -199,6 +205,10 @@ export function createFinancasView({ raiz, api, agora }) {
   let falha = null;
   let lendo = false;
   let timer = null;
+  /** A área aberta (AREAS), pelo endereço. */
+  let area = 'resumo';
+  /** O gasto da Casa no mês de hoje, para o Resumo: null (lendo), { relatorio } ou { erro } (com o relatório de antes, se havia). */
+  let gastoDoMes = null;
   /** O que a última pintura mostrou: igual, a releitura só troca o "lido há" (o foco e o leitor de tela ficam onde estão). */
   let pintado = null;
   /** O envio do extrato por conta (ref): { arquivo } enquanto envia, { resultado } até o próximo envio; `anunciar` se é novo. */
@@ -248,6 +258,7 @@ export function createFinancasView({ raiz, api, agora }) {
     aviso = null;
     chave = chave ? { ...chave, destravada: false, restaMs: 0 } : chave;
     dados = null;
+    gastoDoMes = null;
     qr = null;
     gastos.usar(null);
     if (gastos.janela.open) gastos.janela.close();
@@ -307,11 +318,22 @@ export function createFinancasView({ raiz, api, agora }) {
     }
   }
 
+  /** O relatório dos Gastos da Casa no mês de hoje, nos dois tamanhos de tela (o número do Resumo). */
+  async function lerGastoDoMes() {
+    const p = dados?.projecao;
+    if (!p) return;
+    try {
+      gastoDoMes = { relatorio: await api.get(`/api/financas/gastos?lado=casa&mes=${mesDeHoje(p)}`) };
+    } catch (error) {
+      gastoDoMes = { ...gastoDoMes, erro: error.message };
+    }
+  }
+
   async function carregar() {
     if (lendo) return;
     lendo = true;
     await ler();
-    if (destravada()) await lerGastos();
+    if (destravada()) await Promise.all([lerGastos(), lerGastoDoMes()]);
     lendo = false;
     if (aberta) mostrar();
   }
@@ -365,6 +387,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, celular.matches || !destravada() ? null : gastos.retrato(),
+      area, gastoDoMes,
     ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
@@ -461,7 +484,7 @@ export function createFinancasView({ raiz, api, agora }) {
     if (resultado.contagens) {
       await ler();
       resultado.relido = !falha;
-      await lerGastos();
+      await Promise.all([lerGastos(), lerGastoDoMes()]);
     }
     envios.set(conta.ref, { resultado, anunciar: true });
     if (aberta) mostrar(true);
@@ -475,20 +498,6 @@ export function createFinancasView({ raiz, api, agora }) {
       return no;
     }
     no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas, envioDaConta) : cartaoDaConta(c, envioDaConta))));
-    return no;
-  }
-
-  function avisos(p) {
-    const linhas = p.avisos.map((a) => linhaDoAviso(a, p));
-    const { no } = secao(tituloDosAvisos(linhas.length));
-    if (!linhas.length) {
-      const vazio = semAviso(p);
-      no.append(caixa(vazio.titulo, vazio.texto));
-      return no;
-    }
-    const lista = el('ul', 'fin-avisos');
-    lista.append(...linhas.map(itemDoAviso));
-    no.append(lista);
     return no;
   }
 
@@ -620,11 +629,139 @@ export function createFinancasView({ raiz, api, agora }) {
     if (!p) return raiz.replaceChildren(...alerta);
     const cabeca = el('header', 'fin-cabeca');
     cabeca.append(el('span', 'fin-periodo', celular.matches ? `até ${dia(p.until)}` : periodo(p)), el('span', 'fin-folga'), el('span', 'fin-lido', lidoQuando(dados.lidoEm, agora())));
-    const lados = el('div', 'fin-lados');
-    lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
-    return raiz.replaceChildren(...[
-      cabeca, ...faixaDaChave(), ...alerta, avisos(p), lados, semContaSecao(p), compromissos(p), celular.matches ? null : gastos.secao(), el('p', 'fin-rodape', TEXTOS.rodape),
-    ].filter(Boolean));
+    const doCelular = celular.matches;
+    const naArea = [];
+    if (!doCelular) naArea.push(abas());
+    else if (area !== 'resumo') naArea.push(...topoDaSubtela());
+    const conteudo = (CONTEUDO[area]?.(p) ?? []).filter(Boolean);
+    const { vazio } = AREAS.find((a) => a.id === area);
+    naArea.push(...(conteudo.length ? conteudo : [caixa(vazio.titulo, vazio.texto)]));
+    if (doCelular && area === 'resumo') naArea.push(listaDasAreas(p));
+    return raiz.replaceChildren(cabeca, ...faixaDaChave(), ...alerta, ...naArea);
+  }
+
+  // ---------- As áreas ----------
+
+  /**
+   * O conteúdo de cada área: (Projeção) => nós (null e [] viram o `vazio` da área, em AREAS). Área nova pluga aqui,
+   * com o seu -view.js; a que não está aqui mostra o vazio.
+   */
+  const CONTEUDO = {
+    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), celular.matches ? null : proximosDiasSecao(p)],
+    contas: (p) => {
+      const lados = el('div', 'fin-lados');
+      lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
+      return [lados, el('p', 'fin-rodape', TEXTOS.rodape)];
+    },
+    // No celular, o vazio dos Gastos até a subtela de leitura (gflexdev/financas#35).
+    gastos: () => (celular.matches ? [] : [gastos.secao()]),
+    compromissos: (p) => [semContaSecao(p), compromissos(p)],
+  };
+
+  /** Painel largo: as abas, links com aria-current na área aberta; o data-foco devolve o foco à aba depois da troca. */
+  function abas() {
+    const nav = el('nav', 'fin-abas');
+    nav.setAttribute('aria-label', 'Áreas de Finanças');
+    nav.append(...AREAS.map((a) => {
+      const link = el('a', 'fin-aba', a.nome);
+      link.href = a.rota;
+      link.dataset.foco = `aba:${a.id}`;
+      if (a.id === area) link.setAttribute('aria-current', 'page');
+      return link;
+    }));
+    return nav;
+  }
+
+  /** Celular: a subtela de uma área, com "‹ Finanças" (volta ao Resumo) e o nome da área, que recebe o foco ao abrir. */
+  function topoDaSubtela() {
+    const voltar = el('a', 'fin-voltar');
+    voltar.href = ENDERECO_DE_FINANCAS;
+    const seta = el('span', '', '‹');
+    seta.setAttribute('aria-hidden', 'true');
+    voltar.append(seta, 'Finanças');
+    const titulo = el('h2', 'fin-subtela-titulo', AREAS.find((a) => a.id === area).nome);
+    titulo.tabIndex = -1;
+    titulo.dataset.foco = 'subtela';
+    return [voltar, titulo];
+  }
+
+  /** Celular: o fim do Resumo, uma linha com › por área (como a Carga). */
+  function listaDasAreas(p) {
+    const nav = el('nav', 'fin-areas');
+    nav.setAttribute('aria-label', 'Áreas de Finanças');
+    nav.append(...areasDoCelular(p).map((a) => {
+      const link = el('a', 'fin-area-linha');
+      link.href = a.rota;
+      link.dataset.foco = `area:${a.id}`;
+      const seta = el('span', 'fin-linha-seta', '›');
+      seta.setAttribute('aria-hidden', 'true');
+      link.append(el('span', 'fin-area-nome', a.nome), a.nota ? el('span', 'fin-area-nota', a.nota) : '', seta);
+      return link;
+    }));
+    return nav;
+  }
+
+  /** A troca de área pelo endereço. No celular o foco vai ao nome da subtela, e de volta ao Resumo, à linha da área. */
+  function trocarArea(nova) {
+    const antes = area;
+    area = nova;
+    if (celular.matches) focarDepois = nova === 'resumo' ? `area:${antes}` : 'subtela';
+    mostrar(true);
+    if (celular.matches && nova !== 'resumo') raiz.scrollIntoView?.({ block: 'start' });
+  }
+
+  // ---------- O Resumo ----------
+
+  function paraVoceSecao(p) {
+    const itens = paraVoce(p);
+    const { no } = secao(TITULO_PARA_VOCE(itens.length));
+    if (!itens.length) {
+      const nada = nadaParaVoce(p);
+      no.append(caixa(nada.titulo, nada.texto));
+      return no;
+    }
+    const lista = el('ul', 'fin-avisos');
+    lista.append(...itens.map(itemDoAviso));
+    no.append(lista);
+    return no;
+  }
+
+  /** Os quatro números do dia: cada um é um link para a área de onde ele vem; o caixa negativo, no erro e com o sinal. */
+  function numerosSecao(p) {
+    const no = el('section', 'fin-numeros');
+    no.setAttribute('aria-label', 'Os números do dia');
+    no.append(...numerosDoDia(p, gastoDoMes).map((n) => {
+      const link = el('a', 'fin-numero');
+      link.href = n.href;
+      link.dataset.foco = `numero:${n.id}`;
+      const nota = el('span', 'fin-numero-nota');
+      if (n.destaque) nota.append(el('strong', '', n.destaque));
+      nota.append(n.nota);
+      link.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', `fin-numero-valor${n.negativo ? ' falta' : ''}`, n.valor), nota);
+      return link;
+    }));
+    return no;
+  }
+
+  /** Painel largo: o que entra e sai nos próximos 7 dias, de todas as contas, com o total. */
+  function proximosDiasSecao(p) {
+    const { linhas, total } = proximos7Dias(p);
+    const { no, h2 } = secao('Próximos 7 dias');
+    if (total) h2.append(' ', el('span', 'fin-origem', total));
+    if (!linhas.length) {
+      no.append(caixa('Nada entra nem sai nos próximos 7 dias', 'Os movimentos de cada conta nos 30 dias ficam em Contas.'));
+      return no;
+    }
+    const cartao = el('div', 'fin-conta');
+    cartao.append(tabela('Próximos 7 dias', 'proximos', [{ nome: 'Dia' }, { nome: 'O quê' }, { nome: 'Conta' }, { nome: 'Valor', direita: true }], linhas.map((m) => {
+      const tr = el('tr');
+      const titulo = el('th', 'fin-quem', m.titulo);
+      titulo.scope = 'row';
+      tr.append(celulaDeNumero(m.dia, 'fin-dia'), titulo, el('td', 'fin-dia', m.conta), celulaDeNumero(m.valor, 'fin-direita'));
+      return tr;
+    })));
+    no.append(cartao);
+    return no;
   }
 
   celular.addEventListener('change', () => {
@@ -643,11 +780,13 @@ export function createFinancasView({ raiz, api, agora }) {
         history.replaceState(null, '', location.pathname + location.search + ENDERECO_DE_FINANCAS);
       }
       if (aberta) {
-        // O render do app chama a cada snapshot: só o link novo repinta (a visão só redesenha quando muda, #149).
-        if (doLink) mostrar(true);
+        // O render do app chama a cada snapshot: só o link novo ou a área nova repintam (a visão só redesenha quando muda, #149).
+        if (areaDoEndereco(location.hash) !== area) trocarArea(areaDoEndereco(location.hash));
+        else if (doLink) mostrar(true);
         return;
       }
       aberta = true;
+      area = areaDoEndereco(location.hash);
       pintado = null;
       repintar();
       carregar();

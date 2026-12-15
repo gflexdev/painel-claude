@@ -87,6 +87,21 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   os movimentos, com a seta › (como a Carga) no lugar do marcador nativo, e as tabelas medem as colunas pelos números;
   os Avisos guardam o título e a frase inteiros da tela larga (o quadro Cel-Financas encurtava; aqui o texto diz o que
   fazer e até quando, e isso não cabe numa linha); os tamanhos do quadro caem nos tokens de letra mais próximos (24 px do saldo → `--cb-letra-titulo`).
+- **Áreas de Finanças** (gflexdev/financas#32, quadros Web-Fin-Resumo e Cel-Fin-Resumo): sete áreas, cada uma na sua
+  rota (`#/financas` é o Resumo; `#/financas/contas`, `/extrato`, `/gastos`, `/cartoes`, `/compromissos`,
+  `/divergencias`), e o voltar do Chrome volta de área. O topo (período e "lido há") e a faixa da Chave são os mesmos em
+  todas. No painel largo, abaixo do topo, uma fileira de abas que são links (`<nav>` com `aria-current="page"` na
+  aberta), neutras como os filtros. No celular não há abas (sete não cabem em 320 px): o Resumo termina na lista das
+  áreas, linhas com › (como a Carga), e cada área abre como subtela com o link "‹ Finanças" e o nome da área, que
+  recebe o foco; de volta ao Resumo, o foco vai à linha da área. A área sem conteúdo mostra uma caixa que diz o que vem
+  ali e onde ver por enquanto. O Resumo tem Para você (os Avisos que já chegaram ao celular, até 5, pelo prazo; sem
+  nenhum, "Nada precisa de você hoje", neutro), os quatro números do dia (o caixa de cada lado, só as contas correntes;
+  as faturas dos 30 dias; o gasto da Casa no mês contra a média até o dia, a diferença em negrito, sem cor), cada um
+  um link para a sua área, em 4 colunas ou 2 × 2 quando a visão estreita, e, só no painel largo, os próximos 7 dias.
+  O caixa negativo usa o erro com o sinal. Contas fica com as contas de cada lado e o Enviar extrato; Compromissos com
+  as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles, e no celular a área mostra o vazio
+  até a subtela de leitura. Ainda fora: a variação do caixa desde ontem, a contagem da aba Divergências e os links de
+  cada item de Para você (entram com as suas fatias).
 - **Chave de Finanças** (ADR 0009, sem quadro no canvas): travada, a visão mostra só uma caixa de estado com o porquê
   e um botão neutro: **Destravar com o 1Password** (ou **Cadastrar a chave no 1Password**, a primeira vez ou pelo link
   do celular). Enquanto o 1Password responde, o botão diz "Esperando o 1Password…" e fica `aria-disabled`. Em

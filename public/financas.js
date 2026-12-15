@@ -6,8 +6,43 @@ import { quandoFoi } from './projetos.js';
 
 export const ENDERECO_DE_FINANCAS = '#/financas';
 
-/** O endereço é o de Finanças (#/financas, ou o link de cadastro da Chave: #/financas/chave/<código>)? */
-export const ehFinancas = (hash) => /^#\/financas(\/chave\/[\w-]+)?\/?$/.test(hash ?? '');
+/**
+ * As áreas da visão (gflexdev/financas#30), na ordem das abas, cada uma com a sua rota. `vazio` é o estado da área que
+ * ainda não tem conteúdo (ou cujo conteúdo não veio): o que vem ali e onde ver por enquanto.
+ */
+export const AREAS = Object.freeze([
+  { id: 'resumo', nome: 'Resumo' },
+  { id: 'contas', nome: 'Contas' },
+  {
+    id: 'extrato', nome: 'Extrato',
+    vazio: { titulo: 'O Extrato ainda não chegou', texto: 'Aqui vão ficar todas as Transações da Casa e da GFLEX numa lista só, com filtros, o Corrigir, o Classificar e as Regras. Por enquanto, as Transações de cada Categoria abrem nos Gastos.' },
+  },
+  {
+    id: 'gastos', nome: 'Gastos',
+    // Só o celular chega aqui: os Gastos do mês ficam no painel largo até a subtela de leitura (gflexdev/financas#35).
+    vazio: { titulo: 'Os Gastos ficam no painel largo por enquanto', texto: 'No celular eles vão chegar só para leitura, com cada Categoria contra a média dos 3 meses. Para ver ou corrigir agora, abra Finanças no computador.' },
+  },
+  {
+    id: 'cartoes', nome: 'Cartões',
+    vazio: { titulo: 'Os Cartões ainda não chegaram', texto: 'Aqui vão ficar, por cartão, a fatura aberta, o limite, as próximas faturas e as parcelas em curso. Por enquanto, as faturas aparecem nos movimentos de cada conta, em Contas.' },
+  },
+  {
+    id: 'compromissos', nome: 'Compromissos',
+    vazio: { titulo: 'Nenhum Compromisso ainda', texto: 'Os Compromissos com parcelas entram conversando com o agente de Finanças.' },
+  },
+  {
+    id: 'divergencias', nome: 'Divergências',
+    vazio: { titulo: 'As Divergências ainda não chegaram', texto: 'Aqui vai ficar a fila do que o serviço não conseguiu conferir sozinho: o que não bate, o que falta e o que falta classificar. Por enquanto, o que precisa de você fica no Para você do Resumo.' },
+  },
+].map((a) => Object.freeze({ ...a, rota: a.id === 'resumo' ? ENDERECO_DE_FINANCAS : `${ENDERECO_DE_FINANCAS}/${a.id}` })));
+
+const ROTA_DE_AREA = new RegExp(`^#/financas(?:/(${AREAS.slice(1).map((a) => a.id).join('|')}))?/?$`);
+
+/** O endereço é o de Finanças (uma das áreas, ou o link de cadastro da Chave: #/financas/chave/<código>)? */
+export const ehFinancas = (hash) => ROTA_DE_AREA.test(hash ?? '') || /^#\/financas\/chave\/[\w-]+\/?$/.test(hash ?? '');
+
+/** A área que o endereço abre; o Resumo, a casa da visão, para #/financas e o resto. */
+export const areaDoEndereco = (hash) => ROTA_DE_AREA.exec(hash ?? '')?.[1] ?? 'resumo';
 
 /** O código do link de cadastro da Chave, ou ''. */
 export const codigoDaChave = (hash) => /^#\/financas\/chave\/([\w-]+)\/?$/.exec(hash ?? '')?.[1] ?? '';
@@ -22,7 +57,7 @@ export const PARCELAS_LISTADAS = 6;
 const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const NUMERO = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const INTEIRO = new Intl.NumberFormat('pt-BR');
-const plural = (n, um, varios) => `${INTEIRO.format(n)}${NBSP}${n === 1 ? um : varios}`;
+export const plural = (n, um, varios) => `${INTEIRO.format(n)}${NBSP}${n === 1 ? um : varios}`;
 
 /** "R$ 4.712,00"; negativo com o sinal de menos de verdade: "−R$ 4.712,00". */
 export function dinheiro(valor) {
