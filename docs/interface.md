@@ -117,7 +117,13 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Conta de passagem só com as saídas), a linha do zero mais forte, o trecho abaixo de zero no erro, o rótulo de hoje e
   o do menor saldo, e um tique com o nome curto em cada fatura e parcela. O título diz que é projeção, por isso a linha
   é contínua. No celular, um lado por vez, alternado pelos botões Casa e GFLEX acima do gráfico (`aria-pressed`), a
-  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela).
+  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela). A **barra cortada** (#39): nas barras de pé,
+  a que passa do dobro da segunda maior é cortada por uma faixa inclinada da cor do fundo, com o valor escrito em cima,
+  e a escala vai até um quarto acima da segunda, para os outros meses não virarem um traço. As **linhas que descem até
+  zero** (#39): uma por série, na cor dela, parando no primeiro zero, com o nome no fim, cada nome um andar acima do
+  outro (todas acabam no zero) e numa linha só (cortado com reticências; inteiro na dica e na tabela); mais de 4, só a
+  soma, na tinta suave. A tabela de mais de 3 colunas vira, no celular, um bloco por linha com o nome da coluna em
+  cada valor, para não passar da borda.
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
   "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
   importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
@@ -132,8 +138,13 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   proporção, porque 120 segmentos não cabem, e os dados numa lista: parcela, próxima, atrasada no erro e com a palavra,
   CET, término), Compromissos à mão (o cartão de antes, com "combinado à mão" e o débito automático) e as Contas fixas
   do mês numa tabela (dia, nome com o lado, a conta e o estado, e a transferência da Conta de passagem; valor com sinal,
-  sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Os gráficos (#39) entram depois dos
-  números e os Lançamentos previstos (#38) depois das Contas fixas.
+  sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Depois dos números, **Por mês e
+  até o fim** (#39), dois gráficos lado a lado (um embaixo do outro no celular): quanto sai em cada um dos próximos 12
+  meses, em barras empilhadas por contrato (a parcela paga pelo valor do extrato) com as Contas fixas de saída juntas
+  em cinza, e a barra do mês pesado cortada; e quanto falta pagar até o fim, uma linha por contrato (as parcelas ainda
+  não pagas), um ponto por mês ou a cada tantos meses (no máximo 24) num contrato longo. Um contrato tem a mesma cor de
+  série nos dois; do 7º em diante, ele vai para o cinza das Contas fixas. No celular, os 12 meses levam um nome sim, um
+  não. Os Lançamentos previstos (#38) vêm depois das Contas fixas.
 - **Chave de Finanças** (ADR 0009, sem quadro no canvas): travada, a visão mostra só uma caixa de estado com o porquê
   e um botão neutro: **Destravar com o 1Password** (ou **Cadastrar a chave no 1Password**, a primeira vez ou pelo link
   do celular). Enquanto o 1Password responde, o botão diz "Esperando o 1Password…" e fica `aria-disabled`. Em

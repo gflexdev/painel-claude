@@ -1,8 +1,8 @@
 // A área Compromissos de Finanças (#/financas/compromissos, gflexdev/financas#36): os números da área, um cartão por
 // Financiamento (o contrato que o banco informa pelo Open Finance), os Compromissos à mão e as Contas fixas do mês.
 // Puro, sem DOM: diz os textos sobre o que GET /api/financas/compromissos devolve; o financas-compromissos-view.js
-// desenha. Os gráficos (gflexdev/financas#39) entram com o ticket deles.
-import { diaAntes, diaCompleto, dia, dinheiro, nomeDaConta, NOMES_DOS_LADOS, nomeDoMes, plural, valorComSinal } from './financas.js';
+// desenha, com os gráficos (gflexdev/financas#39) de financas-graficos.js.
+import { diaAntes, diaCompleto, dia, dinheiro, mudarMes, nomeDaConta, NOMES_DOS_LADOS, nomeDoMes, plural, soOMes, valorComSinal } from './financas.js';
 
 const PORCENTO = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
 const soma = (valores) => valores.reduce((total, v) => total + Math.round(Number(v ?? 0) * 100), 0) / 100;
@@ -138,5 +138,85 @@ export function linhaDoLancamento(l, p) {
     titulo: l.name,
     valor: valorComSinal(l.amount),
     nota: conta ? [NOMES_DOS_LADOS[conta.side], conta.name].filter(Boolean).join(', ') : 'conta que o painel não conhece',
+  };
+}
+
+// ---------- Os gráficos (gflexdev/financas#39) ----------
+
+/** Meses no gráfico de quanto sai; pontos, no máximo, mais o zero, no de quanto falta. */
+const MESES_DO_GRAFICO = 12;
+const PONTOS_DA_LINHA = 24;
+/** Cores de série (financas-graficos.js): um contrato por cor; do 7º em diante, junto das Contas fixas, em cinza. */
+const CORES = 6;
+
+const mesCurto = (mes) => soOMes(mes).slice(0, 3);
+const mesComAno = (mes) => `${mesCurto(mes)}/${mes.slice(2, 4)}`;
+const mesesEntre = (de, ate) => (Number(ate.slice(0, 4)) - Number(de.slice(0, 4))) * 12 + Number(ate.slice(5, 7)) - Number(de.slice(5, 7));
+
+/**
+ * Os dados dos dois gráficos da área, para barras() e linhas() de financas-graficos.js; null no que não tem o que mostrar.
+ * - porMes: quanto sai em cada um dos próximos 12 meses, empilhado por contrato (as parcelas que vencem no mês, a paga
+ *   pelo valor do extrato) e as Contas fixas de saída juntas, em cinza; a barra que não cabe é cortada.
+ * - faltaPagar: quanto falta pagar de cada contrato (as parcelas ainda não pagas), de hoje até o fim do último.
+ * Os contratos são os Financiamentos e os Compromissos à mão com algo a pagar, na ordem da área: a cor é a mesma nos dois.
+ */
+export function graficosDosCompromissos({ financiamentos, compromissos, contasFixas }, hoje) {
+  const contratos = [
+    ...financiamentos.map((f) => ({ nome: nomeDoContrato(f), falta: f.remainingAmount, parcelas: f.installments })),
+    ...compromissos.map((c) => ({ nome: c.name, falta: c.remainingAmount, parcelas: c.installments })),
+  ].filter((c) => c.falta > 0);
+  const mes0 = hoje.slice(0, 7);
+  const meses = Array.from({ length: MESES_DO_GRAFICO }, (_, i) => mudarMes(mes0, i));
+  const doMes = (c, mes) => soma(c.parcelas.filter((i) => i.due.startsWith(mes)).map((i) => i.paidAmount ?? i.amount));
+  const fixas = soma(contasFixas.filter((b) => b.kind === 'saida').map((b) => b.amount));
+  const comCor = contratos.slice(0, CORES);
+  const outros = contratos.slice(CORES);
+  const cinza = [fixas > 0 && 'Contas fixas', outros.length && 'outros contratos'].filter(Boolean).join(' e ');
+  const series = [
+    ...comCor.map((c, i) => ({ nome: c.nome, cor: i + 1, valor: (mes) => doMes(c, mes) })),
+    ...(cinza ? [{ nome: cinza.replace(/^./, (l) => l.toUpperCase()), cor: 'outras', valor: (mes) => soma([fixas, ...outros.map((c) => doMes(c, mes))]) }] : []),
+  ];
+  let porMes = null;
+  if (series.length) {
+    const grupos = meses.map((mes) => ({ rotulo: mesCurto(mes), valores: series.map((s) => s.valor(mes)) }));
+    const totais = grupos.map((g) => soma(g.valores));
+    const maior = totais.indexOf(Math.max(...totais));
+    const resto = totais.filter((_, i) => i !== maior);
+    porMes = {
+      frase: Math.min(...totais) === totais[maior]
+        ? `Sai ${dinheiro(totais[maior])} por mês nos próximos ${MESES_DO_GRAFICO} meses.`
+        : `Sai mais em ${nomeDoMes(meses[maior])}: ${dinheiro(totais[maior])}; nos outros meses, ${Math.min(...resto) === Math.max(...resto)
+          ? dinheiro(resto[0]) : `de ${dinheiro(Math.min(...resto))} a ${dinheiro(Math.max(...resto))}`}.`,
+      legenda: `Quanto sai por mês, de ${nomeDoMes(meses[0])} a ${nomeDoMes(meses.at(-1))}`,
+      rotulo: 'Mês',
+      series: series.map(({ nome, cor }) => ({ nome, cor })),
+      grupos,
+      formatar: dinheiro,
+      corte: true,
+    };
+  }
+  if (!contratos.length) return { porMes, faltaPagar: null };
+
+  // Um ponto por mês (no dia 1º), ou a cada tantos meses num contrato longo; o primeiro é hoje, com tudo o que falta.
+  const naoPagas = contratos.map((c) => c.parcelas.filter((i) => !i.paidAt));
+  const ultimoMes = (ps) => ps.reduce((m, i) => (i.due.slice(0, 7) > m ? i.due.slice(0, 7) : m), mes0);
+  const ate = mesesEntre(mes0, ultimoMes(naoPagas.flat())) + 1;
+  const passo = Math.ceil(ate / PONTOS_DA_LINHA);
+  const pontos = Array.from({ length: Math.ceil(ate / passo) + 1 }, (_, k) => mudarMes(mes0, k * passo));
+  const falta = (ps, k) => soma(ps.filter((i) => !k || i.due >= `${pontos[k]}-01`).map((i) => i.amount));
+  const fins = naoPagas.map(ultimoMes);
+  const ultimo = fins.indexOf([...fins].sort().at(-1));
+  return {
+    porMes,
+    faltaPagar: {
+      frase: `Falta pagar ${dinheiro(soma(naoPagas.map((ps) => falta(ps, 0))))} em ${plural(contratos.length, 'contrato', 'contratos')}; o último acaba em ${nomeDoMes(fins[ultimo])} (${contratos[ultimo].nome}).`,
+      legenda: 'Falta pagar até o fim de cada contrato',
+      colunas: ['Contrato', 'Falta pagar', 'Acaba em'],
+      rotulosX: pontos.map((mes, k) => (k ? mesComAno(mes) : 'hoje')),
+      series: contratos.map((c, i) => ({
+        nome: c.nome, cor: i < CORES ? i + 1 : 'outras', fim: mesComAno(fins[i]), valores: pontos.map((_, k) => falta(naoPagas[i], k)),
+      })),
+      formatar: dinheiro,
+    },
   };
 }
