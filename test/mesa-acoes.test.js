@@ -34,6 +34,7 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const rodadas = [];
   const enviadas = [];
   const religadas = [];
+  const encerradas = [];
   const estado = { leitura: LEITURA, passos, rascunhos, registros: [] };
   const store = { sessoes: {}, get: (id) => store.sessoes[id] };
   let n = 0;
@@ -82,6 +83,10 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const motor = {
     conversa: async () => [{ tipo: 'voce', texto: 'oi' }, { tipo: 'claude', texto: 'Review aprovado com 1 achado.' }],
     enviar: async (id, texto) => { enviadas.push([id, texto]); return 'delivered'; },
+    encerrar: (id) => {
+      encerradas.push(id);
+      return banco.encerrarSessao(id, relogio.agora);
+    },
     religar: async (id) => {
       if (!banco.sessao(id) || banco.sessao(id).encerradaEm) throw Object.assign(new Error('sessão não encontrada'), { code: 'nao-encontrada' });
       if (motor.semResposta?.has(id)) throw new Error('o claude não abriu: ssh: connect timed out');
@@ -98,7 +103,7 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
     avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
     pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker, registrar: (l) => registradas.push(l), dormidoDesde,
   });
-  return { registradas, woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, rodadas, enviadas, religadas, motor, store, medicao, estado, relogio };
+  return { registradas, woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, rodadas, enviadas, religadas, encerradas, motor, store, medicao, estado, relogio };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -632,6 +637,51 @@ test('verAcao leva a recomendação da Investigação: a última que ela propôs
   assert.deepEqual(app.acoes.verAcao(a.id).recomendacao, {
     saida: 'resolver', origem: 'painel', causa: 'o Mac dormiu', nota: 'publicado', porque: 'o rascunho existe', falta: null, em: 20, id: 2,
   });
+});
+
+test('dar por resolvida encerra a Investigação da Divergência, e só ela', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  const { sessionId } = await app.acoes.investigar(a.id);
+  app.acoes.resolver(a.id, 'publiquei à mão');
+  assert.deepEqual(app.encerradas, [sessionId], 'a sessão do review não é encerrada por aqui');
+  assert.ok(app.banco.sessao(sessionId).encerradaEm);
+  assert.equal(app.acoes.verAcao(a.id).investigacao, null);
+});
+
+test('tentar de novo encerra a Investigação, e a sessão nova recebe a causa e a evidência da última recomendação', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  app.store.sessoes.s1.status = 'ended';
+  const { sessionId } = await app.acoes.investigar(a.id);
+  app.banco.gravarRecomendacao({ acaoId: a.id, sessaoId: sessionId, em: 10, saida: 'resolver', origem: 'painel', causa: 'velha', nota: 'x', porque: 'velha' });
+  app.banco.gravarRecomendacao({
+    acaoId: a.id, sessaoId: sessionId, em: 20, saida: 'refazer', origem: 'maquina', causa: 'a vps-dev caiu no meio do review', porque: 'o rascunho de 09:45 existe na vps-dev',
+  });
+  const { acoes: [nova] } = await app.acoes.refazer(a.id, 'mac');
+  assert.deepEqual(app.encerradas, [sessionId]);
+  // O comando segue sendo o do jp (o texto depois dele viraria argumento da skill): o diagnóstico vai à parte.
+  assert.equal(app.abertas.at(-1).pedido, '/jp:pr-review 1015 --session');
+  const [[para, texto]] = app.enviadas;
+  assert.equal(para, app.banco.sessoesDaAcao(nova.id)[0].id);
+  assert.match(texto, /a vps-dev caiu no meio do review/);
+  assert.match(texto, /o rascunho de 09:45 existe na vps-dev/);
+  assert.doesNotMatch(texto, /velha/);
+});
+
+test('sem Investigação, as duas saídas são as de antes: nada encerrado, nada a mais no pedido', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  app.store.sessoes.s1.status = 'ended';
+  const { acoes: [nova] } = await app.acoes.refazer(a.id, 'mac');
+  assert.equal(app.abertas.at(-1).pedido, '/jp:pr-review 1015 --session');
+  app.acoes.aplicar(nova.id, { tipo: 'semRascunho' });
+  app.acoes.resolver(nova.id, 'publiquei à mão');
+  assert.deepEqual(app.encerradas, [], 'nada encerrado');
+  assert.deepEqual(app.enviadas, [], 'nada a mais na sessão nova');
 });
 
 test('Investigar de novo abre a mesma sessão, nunca uma segunda, mesmo com dois cliques juntos', async () => {
