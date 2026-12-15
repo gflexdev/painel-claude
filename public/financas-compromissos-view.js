@@ -1,12 +1,13 @@
 // A área Compromissos de Finanças (#/financas/compromissos, gflexdev/financas#36): os números (falta pagar, quanto sai
-// por mês, quando acaba o último), um cartão por Financiamento do banco, os Compromissos à mão e as Contas fixas do mês.
+// por mês, quando acaba o último), um cartão por Financiamento do banco, os Compromissos à mão, as Contas fixas do mês
+// e os Lançamentos previstos.
 // Lê GET /api/financas/compromissos só com a área aberta (ao abrir e a cada minuto); travada, esquece o que leu. Só
 // mostra: o cadastro é conversando com o agente, e o vazio de cada grupo diz isso. Camada de DOM sobre
 // financas-compromissos.js.
 import { el } from './format.js';
 import { linhaDoCompromisso } from './financas.js';
 import {
-  cartaoDoFinanciamento, linhaDaContaFixa, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS as VAZIOS,
+  cartaoDoFinanciamento, linhaDaContaFixa, linhaDoLancamento, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS as VAZIOS,
 } from './financas-compromissos.js';
 
 /**
@@ -43,8 +44,8 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
     return no;
   }
 
-  function cartaoDoContrato(f) {
-    const c = cartaoDoFinanciamento(f);
+  function cartaoDoContrato(f, p) {
+    const c = cartaoDoFinanciamento(f, p);
     const no = el('article', 'fin-conta');
     const cabeca = el('div', 'fin-conta-cabeca');
     cabeca.append(el('h3', 'fin-conta-nome', c.nome), el('span', 'fin-quando', c.quem));
@@ -93,6 +94,28 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
     return no;
   }
 
+  /** Os Lançamentos previstos (gflexdev/financas#38): de hoje em diante, por data, como o serviço manda. */
+  function lancamentos(area, p) {
+    const { no } = secao('Lançamentos previstos');
+    if (!area.lancamentos.length) {
+      no.append(caixa(VAZIOS.lancamentos.titulo, VAZIOS.lancamentos.texto));
+      return no;
+    }
+    const linhas = area.lancamentos.map((lancamento) => {
+      const l = linhaDoLancamento(lancamento, p);
+      const tr = el('tr');
+      const titulo = el('th', 'fin-quem', l.titulo);
+      titulo.scope = 'row';
+      titulo.append(el('span', 'fin-nota-curta', l.nota));
+      tr.append(el('td', 'fin-num fin-dia', l.dia), titulo, el('td', 'fin-num fin-direita', l.valor));
+      return tr;
+    });
+    const cartao = el('div', 'fin-conta');
+    cartao.append(tabela('Lançamentos previstos', 'lancamentos', [{ nome: 'Data' }, { nome: 'Lançamento' }, { nome: 'Valor', direita: true }], linhas));
+    no.append(cartao);
+    return no;
+  }
+
   return {
     async ler() {
       try {
@@ -104,7 +127,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
     /** Travada: nada do que foi lido fica na memória da tela. */
     limpar() { leitura = null; },
     retrato: () => JSON.stringify(leitura),
-    /** As seções da área, na ordem do estudo; os gráficos (#39) entram depois dos números, os Lançamentos previstos (#38) no fim. */
+    /** As seções da área, na ordem do estudo; os gráficos (#39) entram depois dos números. */
     secoes(p) {
       if (!leitura) {
         const lendo = el('div', 'fin-caixa');
@@ -117,12 +140,13 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
       return [
         erro ? caixa('Não consegui ler os Compromissos de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura.`, { erro: true, status: true }) : null,
         numeros(area),
-        grupo('Financiamentos', area.financiamentos, VAZIOS.financiamentos, cartaoDoContrato),
+        grupo('Financiamentos', area.financiamentos, VAZIOS.financiamentos, (f) => cartaoDoContrato(f, p)),
         grupo('Compromissos à mão', area.compromissos, VAZIOS.compromissos, (c) => {
           const linha = linhaDoCompromisso(c, p);
           return cartaoDoCompromisso({ ...linha, quem: origemDoCompromisso(c, linha.quem) });
         }),
         contasFixas(area, p),
+        lancamentos(area, p),
       ];
     },
   };

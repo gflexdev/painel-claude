@@ -36,7 +36,8 @@ export const AREAS = Object.freeze([
   },
 ].map((a) => Object.freeze({ ...a, rota: a.id === 'resumo' ? ENDERECO_DE_FINANCAS : `${ENDERECO_DE_FINANCAS}/${a.id}` })));
 
-const ROTA_DE_AREA = new RegExp(`^#/financas(?:/(${AREAS.slice(1).map((a) => a.id).join('|')}))?/?$`);
+// O filtro do Extrato vai depois do `?` (#/financas/extrato?conta=…).
+const ROTA_DE_AREA = new RegExp(`^#/financas(?:/(${AREAS.slice(1).map((a) => a.id).join('|')}))?/?(?:\\?[^#]*)?$`);
 
 /** O endereço é o de Finanças (uma das áreas, ou o link de cadastro da Chave: #/financas/chave/<código>)? */
 export const ehFinancas = (hash) => ROTA_DE_AREA.test(hash ?? '') || /^#\/financas\/chave\/[\w-]+\/?$/.test(hash ?? '');
@@ -455,7 +456,7 @@ export function linhasDosGastos(relatorio) {
 /** O lado não teve nada no mês: nenhum Gasto, nada em aberto, nada à parte. */
 export const mesSemGastos = (r) => !r.categories.some((c) => c.total) && !r.spouseTransfer?.total && !r.extraordinary.transactions.length && !r.openCount;
 
-const ORIGEM = Object.freeze({ regra: 'pela sua Regra', correcao: 'pela sua correção', pluggy: 'pela categoria da Pluggy', automatico: 'automática' });
+export const ORIGEM = Object.freeze({ regra: 'pela sua Regra', correcao: 'pela sua correção', pluggy: 'pela categoria da Pluggy', automatico: 'automática' });
 
 /**
  * Uma Transação das listas: o dia, a descrição, a conta (e se veio de Regra ou correção sua) e o valor com o sinal.

@@ -1,7 +1,7 @@
 // A área Compromissos de Finanças (#/financas/compromissos, gflexdev/financas#36): os números da área, um cartão por
 // Financiamento (o contrato que o banco informa pelo Open Finance), os Compromissos à mão e as Contas fixas do mês.
 // Puro, sem DOM: diz os textos sobre o que GET /api/financas/compromissos devolve; o financas-compromissos-view.js
-// desenha. Os gráficos (gflexdev/financas#39) e os Lançamentos previstos (#38) entram com os tickets deles.
+// desenha. Os gráficos (gflexdev/financas#39) entram com o ticket deles.
 import { diaAntes, diaCompleto, dia, dinheiro, nomeDaConta, NOMES_DOS_LADOS, nomeDoMes, plural, valorComSinal } from './financas.js';
 
 const PORCENTO = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
@@ -31,6 +31,10 @@ export const VAZIOS_DOS_COMPROMISSOS = Object.freeze({
   contasFixas: {
     titulo: 'Nenhuma Conta fixa ainda',
     texto: 'O que se repete todo mês entra conversando com o agente de Finanças.',
+  },
+  lancamentos: {
+    titulo: 'Nenhum Lançamento previsto',
+    texto: 'Uma entrada ou saída única com data (um bônus, um imposto anual) entra conversando com o agente de Finanças.',
   },
 });
 
@@ -68,15 +72,20 @@ export function numerosDosCompromissos({ financiamentos, compromissos, contasFix
 
 /**
  * Um Financiamento no cartão: nome, quem (credor, tipo quando há nome, origem), "N de M pagas", quanto falta e os dados
- * (parcela, próxima, atrasadas, CET, término). Só a próxima parcela tem o valor que o banco informa.
+ * (parcela, a paga do mês com o valor do extrato, próxima, de onde sai, atrasadas, CET, término). Só a próxima parcela
+ * tem o valor que o banco informa; a paga vem do débito ligado ao contrato (gflexdev/financas#37).
  */
-export function cartaoDoFinanciamento(f) {
+export function cartaoDoFinanciamento(f, p) {
   const atrasadas = f.installments.filter((i) => i.pastDue);
-  const proxima = f.installments.find((i) => !i.pastDue);
-  const estimado = f.installments.some((i) => i.estimated);
+  const paga = f.installments.find((i) => i.paidAt);
+  const proxima = f.installments.find((i) => !i.pastDue && !i.paidAt);
+  const estimado = f.installments.some((i) => i.estimated && !i.paidAt);
+  const sai = p && f.accountRef ? nomeDaConta(p, f.accountRef) : '';
   const dados = [];
   if (f.installmentAmount != null) dados.push(['Parcela', dinheiro(f.installmentAmount)]);
+  if (paga) dados.push(['Paga', `${diaCompleto(paga.paidAt)}, ${dinheiro(paga.paidAmount)}`]);
   if (proxima) dados.push(['Próxima', `${diaCompleto(proxima.due)}, ${dinheiro(proxima.amount)}${proxima.estimated ? ', estimada' : ''}`]);
+  if (sai) dados.push(['Sai de', sai]);
   if (atrasadas.length) {
     dados.push([atrasadas.length === 1 ? 'Atrasada' : 'Atrasadas', `${plural(atrasadas.length, 'parcela', 'parcelas')}, desde ${diaCompleto(atrasadas[0].due)}`]);
   }
@@ -117,5 +126,17 @@ export function linhaDaContaFixa(b, p) {
     valor: valorComSinal(entrada ? b.amount : -b.amount),
     nota: [NOMES_DOS_LADOS[b.side], conta, estado].join(', '),
     transferencia,
+  };
+}
+
+/** Um Lançamento previsto (gflexdev/financas#38): a data, o nome, o valor só com o sinal, o lado e a conta. */
+export function linhaDoLancamento(l, p) {
+  const conta = p.accounts.find((a) => a.account.ref === l.accountRef)?.account;
+  return {
+    id: l.id,
+    dia: diaCompleto(l.date),
+    titulo: l.name,
+    valor: valorComSinal(l.amount),
+    nota: conta ? [NOMES_DOS_LADOS[conta.side], conta.name].filter(Boolean).join(', ') : 'conta que o painel não conhece',
   };
 }

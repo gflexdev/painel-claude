@@ -507,6 +507,87 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-tabela.contas-fixas td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
 
+/* ---------- Lançamentos previstos (gflexdev/financas#38): a lista da área Compromissos, com a data completa ---------- */
+.fin-tabela.lancamentos :is(th, td):nth-child(1) { width: 18%; }
+.fin-tabela.lancamentos :is(th, td):nth-child(2) { width: 58%; padding-inline-end: var(--cb-esp-2); }
+.fin-tabela.lancamentos :is(th, td):nth-child(3) { width: 24%; }
+.fin-tabela.lancamentos .fin-nota-curta { display: block; font-weight: 400; }
+@media (max-width: 720px) {
+  .fin-tabela.lancamentos { table-layout: auto; }
+  .fin-tabela.lancamentos :is(th, td) { width: auto; }
+  .fin-tabela.lancamentos :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+  /* A data e o valor nunca quebram no meio; o nome e a conta quebram. */
+  .fin-tabela.lancamentos td.fin-num { white-space: nowrap; overflow-wrap: normal; }
+}
+
+/* ---------- Extrato (gflexdev/financas#42, sem quadro: copia as linhas de Transação dos Gastos) ----------
+ * Os filtros numa fileira acima da lista (no celular, na folha de baixo #fin-filtros); os dias com o saldo do fim do dia
+ * quando o filtro é uma conta; cada linha com a descrição, a conta e a origem, a Categoria e de onde veio a decisão, o
+ * valor só com o sinal e, no painel largo, o Corrigir ou o Classificar. Em aberto é neutro, como nos Gastos.
+ */
+.fin-ext-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--cb-esp-3); }
+.fin-ext-campo { flex: 1 1 150px; }
+.fin-ext-filtros .launch-input { width: 100%; min-height: 40px; padding-block: var(--cb-esp-1-5); font-size: var(--cb-letra-m); }
+.fin-ext-datas { display: flex; flex: 2 1 300px; flex-wrap: wrap; gap: var(--cb-esp-3); }
+.fin-ext-datas[hidden] { display: none; }
+.fin-ext-aberto { align-items: center; min-height: 40px; }
+.fin-ext-aberto input { margin: 0; }
+.fin-ext-busca { display: flex; flex: 2 1 280px; align-items: flex-end; gap: var(--cb-esp-2); }
+.fin-ext-busca .fin-ext-campo { flex: 1 1 auto; }
+.fin-ext-botoes { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+
+.fin-ext-dias { display: flex; flex-direction: column; gap: var(--cb-esp-5); }
+.fin-ext-dias:focus { outline: none; }
+.fin-ext-dia { display: flex; flex-direction: column; gap: var(--cb-esp-1); min-width: 0; }
+.fin-ext-dia-cabeca {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--cb-esp-1) var(--cb-esp-3);
+  padding-bottom: var(--cb-esp-1-5); border-bottom: 1px solid var(--cb-linha-forte);
+}
+.fin-ext-dia-titulo { margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); font-weight: 600; }
+.fin-ext-saldo { color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
+/* O saldo do dia que fica negativo: no erro e com o sinal de menos, nunca só a cor. */
+.fin-ext-saldo.falta { color: var(--cb-erro-texto); }
+.fin-ext-linhas { margin: 0; padding: 0; list-style: none; }
+.fin-ext-linha {
+  /* O valor e o botão com largura mínima: as colunas alinham de uma linha (e de um dia) para a outra. */
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(8.5em, auto) minmax(6.5em, auto); align-items: center; gap: var(--cb-esp-1) var(--cb-esp-4);
+  padding: var(--cb-esp-2) 0; border-bottom: 1px solid var(--cb-linha); font-size: var(--cb-letra-m);
+}
+.fin-ext-linha:last-child { border-bottom: 0; }
+.fin-ext-texto, .fin-ext-classe { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fin-ext-titulo { color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
+.fin-ext-onde, .fin-ext-decisao { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); overflow-wrap: anywhere; }
+.fin-ext-categoria { color: var(--cb-tinta-suave); overflow-wrap: anywhere; }
+.fin-ext-valor { color: var(--cb-tinta-forte); text-align: end; white-space: nowrap; }
+.fin-ext-linha > .fin-botao { justify-self: end; }
+.fin-ext-mais { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2) var(--cb-esp-3); }
+.fin-ext-mais .fin-rodape:focus { outline: none; }
+/* Dos Gastos: o link que leva a Categoria aberta ao Extrato, no pé da lista dela. */
+.fin-ver-no-extrato { align-self: flex-start; margin-block: var(--cb-esp-2); }
+#fin-filtros { --passo: var(--cb-esp-3-5); }
+
+/* Celular: linhas de duas alturas (a descrição e o valor; a conta e a Categoria) e a folha dos filtros embaixo. */
+@media (max-width: 720px) {
+  .fin-ext-linha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'titulo valor' 'onde classe'; gap: 2px var(--cb-esp-3); min-height: 44px; }
+  .fin-ext-texto { display: contents; }
+  .fin-ext-titulo { grid-area: titulo; }
+  .fin-ext-onde { grid-area: onde; }
+  .fin-ext-valor { grid-area: valor; }
+  .fin-ext-classe { grid-area: classe; max-width: 45vw; text-align: end; }
+  .fin-ext-categoria { font-size: var(--cb-letra-p); }
+  .fin-ext-decisao { display: none; }
+  dialog#fin-filtros.picker {
+    width: 100vw; max-height: 85dvh; margin: auto auto 0;
+    border-radius: var(--cb-raio-folha) var(--cb-raio-folha) 0 0;
+  }
+  #fin-filtros .fin-ext-filtros { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  #fin-filtros :is(.fin-ext-campo, .fin-ext-datas, .fin-ext-busca) { flex: none; }
+  #fin-filtros .fin-ext-busca { flex-direction: column; align-items: stretch; }
+  #fin-filtros .launch-input { min-height: 44px; }
+  #fin-filtros .fin-ext-aberto { min-height: 44px; }
+  #fin-filtros .fin-ext-botoes { flex-direction: column; }
+}
+
 /* ---------- Contas: a linha pequena do saldo (gflexdev/financas#47) ---------- */
 /* Só a forma, sem eixo: os 90 dias para trás contínuos, os 30 da projeção tracejados e a marca de hoje. */
 .fin-linha-pequena { display: block; width: 100%; height: 32px; overflow: visible; }
