@@ -1,7 +1,7 @@
 // src/alarmes.js
 // As regras de alarme (spec-auditoria, 2): regras no código, sem token, rodadas no tique de 1 min das Ações da Mesa.
 // Cada problema é um alarme no banco, aberto enquanto a regra vale e fechado quando deixa de valer. Avisa na abertura e
-// no fechamento, nada no meio, e só enquanto há Ação ativa ou Divergência; fora disso, só a linha no log. A tela de
+// no fechamento, nada no meio, e só enquanto há Ação em andamento; fora disso (só Divergência, ou nada), só o log. A tela de
 // Auditoria (#138) lê pelo GET /api/auditoria/alarmes; o Checkup (#139) assina o aoAbrirAlarme.
 import { sendJson } from './http.js';
 import { passoDaAcao, passoSemSinal } from './acoes-conferencia.js';
@@ -20,6 +20,8 @@ export const LIMITES_DO_ALARME = Object.freeze({ fila: 45 * MIN, passos: 15 * MI
 /** O campo do log que leva o alvo de cada regra (o passo não tem campo: vai no texto). */
 const CAMPO_DO_ALVO = Object.freeze({ leitura_velha: 'raia', maquina_muda: 'maquina', sessao_caida: 'sessao' });
 const EM_CURSO = new Set(['registrada', 'aguardando', 'executando', 'confirmando']);
+/** As Ações em andamento (de registrada a confirmando): a Divergência fica de fora, ela espera o dono. */
+export const emAndamento = (acoes) => acoes.filter((a) => EM_CURSO.has(a.estado));
 /** Os fechados que a leitura devolve: as últimas 24 h, no máximo 50. */
 const RECENTES_MS = 24 * 60 * MIN;
 const MAX_RECENTES = 50;
@@ -83,8 +85,8 @@ export function createAlarmes({ banco, fontes, avisar, registrar = () => {}, ago
   /** Abre o que passou a valer e fecha o que deixou de valer. */
   function tique() {
     const acoes = banco.acoesEmCurso();
-    // A trava do Aviso (spec-auditoria, 2): com a Mesa parada, o alarme fica só no banco e no log.
-    const avisa = acoes.length > 0;
+    // A trava do Aviso (spec-auditoria, 2): sem Ação em andamento (só Divergência, ou nada), o alarme fica no banco e no log.
+    const avisa = emAndamento(acoes).length > 0;
     const agoraMs = agora();
     const problemas = problemasDeAgora({ ...fontes(), agora: agoraMs, desde, acoes, sessoesDaAcao: banco.sessoesDaAcao });
     const abertos = banco.alarmesAbertos();

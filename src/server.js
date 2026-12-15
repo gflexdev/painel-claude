@@ -558,7 +558,7 @@ const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
 let conferencia = null;
 /** As regras de alarme (src/alarmes.js): também com o banco, rodadas no tique das ações da Mesa. */
 let alarmes = null;
-/** O Checkup (src/checkup.js): com o banco e o SDK, roda quando um alarme abre e a cada 15 min com Ação ativa. */
+/** O Checkup (src/checkup.js): com o banco e o SDK, roda quando um alarme abre e a cada 15 min com Ação em andamento. */
 let checkup = null;
 /** A Auditoria (src/auditoria-agente.js): com o banco e o SDK, abre ou comenta issues de melhoria a cada intervalo dos Ajustes. */
 let auditoriaAgente = null;

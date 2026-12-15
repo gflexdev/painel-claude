@@ -7,7 +7,7 @@ serviu para achar a causa.
 ## Decisões (grilling de 13/12)
 
 1. **Regras no código são o alarme; o agente explica.** As regras rodam a cada minuto, sem token. O Checkup roda quando
-   uma regra dispara e a cada 15 min enquanto há Ação ativa ou Divergência. A Auditoria roda de tempos em tempos
+   uma regra dispara e a cada 15 min enquanto há Ação em andamento. A Auditoria roda de tempos em tempos
    (intervalo configurável, começa em 3 h).
 2. **O log é só para máquina.** JSON Lines, uma linha por acontecimento.
 3. **O agente só lê e avisa.** Nunca age na Mesa, nem no Dev-flow. As ferramentas são travadas no código.
@@ -57,8 +57,10 @@ sinal há 20 min: sessão parada, passo #245 sem heartbeat desde 00:24").
 | Passo sem sinal | passo do Dev-flow de uma Ação nossa com `without_heartbeat` |
 | Sessão caída | sessão do motor sai com erro com a Ação dela ativa |
 
-Travas: um Aviso por problema (abre e fecha; nada no meio); só avisam enquanto há Ação ativa ou Divergência (fora
-disso, só o log). Cada alarme é um registro no banco (`alarme`: regra, alvo, aberto_em, fechado_em, detalhe).
+Travas: um Aviso por problema (abre e fecha; nada no meio); só avisam enquanto há Ação em andamento (registrada,
+aguardando, executando ou confirmando). Com só uma Divergência na Mesa, ou nada, o alarme abre calado: fica no banco e no
+log, e o fechamento também não avisa. A Divergência já está na tela esperando o dono, e quem a explica é a Investigação
+(spec-investigar-divergencia, 7; #173: na noite de 13/12, uma Divergência parada manteve o Checkup por 9 h). Cada alarme é um registro no banco (`alarme`: regra, alvo, aberto_em, fechado_em, detalhe).
 
 Feito no #137: `src/alarmes.js`, no tique de 1 min das Ações. A tabela leva também `rotulo` (o nome do alvo que pode ir
 ao Aviso: a raia, a máquina, o título da Ação) e `avisado` (o fechamento só avisa se a abertura avisou). A leitura velha
@@ -77,7 +79,7 @@ Avaliar e fechar fica no GitHub. Segue `docs/interface.md`.
 ## 4. Checkup
 
 - Haiku, pelo Agent SDK do motor, sem sessão visível. Gatilhos: alarme aberto (na hora) e a cada 15 min com Ação
-  ativa ou Divergência; nunca dois ao mesmo tempo.
+  em andamento; uma Divergência sozinha não o mantém; nunca dois ao mesmo tempo.
 - Entrada: o trecho do log desde o último Checkup, o histórico das Ações ativas e Divergências, a Sincronia das Raias,
   os alarmes abertos. Ferramentas: só leitura dessas fontes; nada de shell, nada que aja.
 - Saída: `{ situacao: 'ok'|'alerta', achados: [{ alvo, diagnostico, sugestao }] }`. Alerta novo vira Aviso (um por
@@ -89,7 +91,7 @@ configurações do disco, fora da descoberta), com `tools: []`, `allowedTools` s
 `checkup` (`log`, `acoes`, `sincronia`, `alarmes`) e `permissionMode: 'dontAsk'` negando o resto. Modelo em
 `MODELO_DO_CHECKUP`. A resposta vem pelo `outputFormat` (JSON Schema) e é conferida; torta vira rodada com `erro`, sem
 Aviso. A tabela `checkup` guarda também ms, tokens e custo. O Aviso é `{ status: 'checkup', name: alvo, diagnostico,
-checkupId }` e abre `#/auditoria`; vale a trava dos alarmes (só com Ação ativa ou Divergência), e o mesmo achado (o
+checkupId }` e abre `#/auditoria`; vale a trava dos alarmes (só com Ação em andamento), e o mesmo achado (o
 mesmo alvo e metade das palavras do diagnóstico) da rodada anterior em alerta não avisa de novo. A rota
 `GET /api/auditoria` leva `checkup` (o último) e `diagnosticos` (os achados das últimas 24 h, repetidos juntos com
 `vezes`). Uma rodada real com dados de teste: ~8,6 mil tokens (a maior parte cache), ~US$ 0,0016, ~12 s.

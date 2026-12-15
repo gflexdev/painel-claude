@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import { ambienteDoMotor, motivoDaChave } from './ambiente.js';
-import { REGRAS_DE_ALARME } from './alarmes.js';
+import { REGRAS_DE_ALARME, emAndamento } from './alarmes.js';
 import { DISCOVER_EVERY_MS } from './discover.js';
 import { arredondar, retratoDoResult } from './medicao.js';
 import { comLimite } from './motor.js';
@@ -192,7 +192,7 @@ export function opcoesDoCheckup({ claudePath, cwd, servidor, sessionId, modelo =
 export function pedidoDoCheckup(gatilho, alarme, agora) {
   const porque = gatilho === 'alarme' && alarme
     ? `Um alarme acabou de abrir: ${REGRAS_DE_ALARME[alarme.regra] ?? alarme.regra} em ${alarme.rotulo} (${alarme.detalhe}).`
-    : 'É a conferência de 15 min da Mesa com Ação ativa.';
+    : 'É a conferência de 15 min da Mesa com Ação em andamento.';
   const local = new Date(agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   return `${porque} Agora é ${iso(agora)} (${local} na hora do Mac). As ferramentas dão as horas em UTC; o detalhe dos alarmes e o log em texto usam a hora do Mac. Leia as quatro ferramentas e responda o JSON.`;
 }
@@ -235,7 +235,9 @@ export function createCheckup(deps) {
   let pendente = null;
   let ativoDesde = null;
 
-  const haTrabalho = () => banco.acoesEmCurso().length > 0 || banco.alarmesAbertos().length > 0;
+  // Uma Divergência sozinha não conta (spec-investigar-divergencia, 7): quem a explica é a Investigação.
+  const emCurso = () => emAndamento(banco.acoesEmCurso()).length > 0;
+  const haTrabalho = () => emCurso() || banco.alarmesAbertos().length > 0;
 
   async function rodada(gatilho, alarme) {
     const inicio = agora();
@@ -274,8 +276,8 @@ export function createCheckup(deps) {
       msg: erro ? `o Checkup (${gatilho}) não terminou` : `Checkup (${gatilho}): ${saida.situacao}, ${saida.achados.length} achado(s)`,
       gatilho, situacao: saida?.situacao, achados: saida?.achados.length ?? 0, tokens, ms, erro,
     });
-    // A trava dos alarmes (spec-auditoria, 2) vale aqui: com a Mesa parada, o alerta fica só no banco e no log.
-    if (saida?.situacao === 'alerta' && banco.acoesEmCurso().length > 0) {
+    // A trava dos alarmes (spec-auditoria, 2) vale aqui: sem Ação em andamento, o alerta fica só no banco e no log.
+    if (saida?.situacao === 'alerta' && emCurso()) {
       // O mesmo achado da rodada anterior em alerta já avisou: não repete.
       const ja = comparar?.situacao === 'alerta' ? comparar.achados : [];
       for (const achado of saida.achados.filter((a) => !ja.some((b) => mesmoAchado(a, b)))) avisar(avisoDo(achado, gravado.id));
@@ -285,7 +287,7 @@ export function createCheckup(deps) {
 
   /**
    * Pede uma rodada. Durante uma rodada, o pedido vira no máximo uma rodada seguinte (o alarme passa na frente do
-   * intervalo). Sem Ação ativa e sem alarme aberto, não roda. Devolve a rodada em andamento (ou null).
+   * intervalo). Sem Ação em andamento e sem alarme aberto, não roda. Devolve a rodada em andamento (ou null).
    */
   function pedir(gatilho, alarme = null) {
     if (rodando) {
@@ -309,9 +311,9 @@ export function createCheckup(deps) {
 
   return {
     pedir,
-    /** O tique de 1 min: com Ação ativa (ou Divergência), uma rodada a cada 15 min desde a anterior ou desde que ficou ativa. */
+    /** O tique de 1 min: com Ação em andamento, uma rodada a cada 15 min desde a anterior ou desde que ficou em andamento. */
     tique() {
-      if (!banco.acoesEmCurso().length) {
+      if (!emCurso()) {
         ativoDesde = null;
         return;
       }

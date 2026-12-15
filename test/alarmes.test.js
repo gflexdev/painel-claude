@@ -1,6 +1,6 @@
 // test/alarmes.test.js
 // As regras de alarme (spec-auditoria, 2; #137): abrem e fecham um registro no banco, avisam na abertura e no
-// fechamento, nada no meio, e só com Ação ativa ou Divergência.
+// fechamento, nada no meio, e só com Ação em andamento (uma Divergência sozinha não avisa).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBanco } from '../src/banco.js';
@@ -98,6 +98,17 @@ test('com a Mesa parada, nenhum Aviso: só o banco e o log; o fechamento do que 
   app.passar(1);
   assert.deepEqual(app.avisos, [], 'abriu calado, fecha calado');
   assert.deepEqual(app.log.map((l) => l.evento), ['alarme.abriu', 'alarme.fechou']);
+});
+
+test('só com uma Divergência na Mesa, nenhum Aviso: o alarme abre no banco e no log', () => {
+  const app = montar();
+  app.mundo.acoes = [train('divergencia')];
+  app.mundo.maquinas = [];
+  app.mundo.estado = { leitura: { em: INICIO }, passosLidosEm: INICIO, passos: [passoMorto] };
+  app.passar(16);
+  assert.deepEqual(app.alarmes.lista().abertos.map((a) => [a.regra, a.avisado]), [['leitura_velha', false], ['passo_sem_sinal', false]]);
+  assert.deepEqual(app.log.map((l) => l.evento), ['alarme.abriu', 'alarme.abriu']);
+  assert.deepEqual(app.avisos, []);
 });
 
 test('as regras do passo sem sinal e da sessão caída abrem e fecham com a Ação; o gancho aoAbrirAlarme recebe cada abertura', async () => {
