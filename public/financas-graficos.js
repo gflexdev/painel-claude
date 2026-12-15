@@ -33,6 +33,21 @@ const RESPIRO = 8;
 const CHEIO = 90;
 /** Dois nomes de marca mais perto que isto (em % da largura) se cobririam: o segundo fica só no tique. */
 const ENTRE_NOMES = 12;
+/** O vão mínimo (px) entre dois nomes na tela; o que encostaria no anterior some (o nome fica no tique e na dica). */
+const VAO_ENTRE_NOMES = 8;
+
+/** Os 12% não bastam num gráfico estreito com muitas marcas (o caixa de 90 dias): mede na tela a cada mudança de largura. */
+function semEncostar(nomes) {
+  new ResizeObserver(() => {
+    let fim = -Infinity;
+    for (const span of nomes.children) {
+      span.hidden = false;
+      const caixa = span.getBoundingClientRect();
+      if (caixa.left < fim + VAO_ENTRE_NOMES) span.hidden = true;
+      else fim = caixa.right;
+    }
+  }).observe(nomes);
+}
 
 const r = (n) => Math.round(n * 100) / 100;
 const negativo = (v) => Math.round(v * 100) < 0;
@@ -264,6 +279,7 @@ export function figura(f) {
       return span;
     }));
     no.append(nomes);
+    semEncostar(nomes);
   }
   if (f.eixo) {
     const eixo = el('div', 'fin-grafico-eixo');
