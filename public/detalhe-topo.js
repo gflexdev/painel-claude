@@ -131,6 +131,24 @@ function tituloDoPedido({ kind, tool = '' }) {
 }
 
 /**
+ * O texto da faixa de estado acima do pé (decisão 13): a falha ao ler, Encerrada ou Desligada; vazio sem nada a dizer.
+ * A Desligada diverge do quadro (#205): diz que o turno em andamento não volta, para ninguém esperar que a próxima
+ * mensagem o continue.
+ * @param {{ falha?: string | null, sessao?: object | null, desligada?: boolean, agora?: number }} estado
+ */
+export function textoDoEstado({ falha = null, sessao = null, desligada = false, agora = Date.now() } = {}) {
+  if (falha) return `⚠ Não consegui ler a conversa (${falha}).`;
+  if (sessao?.status === 'ended') {
+    const quando = new Date(sessao.lastEventAt ?? agora);
+    const dia = quando.toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' });
+    const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `Encerrada em ${dia} às ${hora}.`;
+  }
+  if (desligada) return 'Desligada: o processo parou, e o turno que estava rodando não volta. A conversa está guardada; a próxima mensagem a retoma.';
+  return '';
+}
+
+/**
  * Cabeça do cartão de pedido: "Quer rodar um comando, esperando há 32 s" (o rótulo do painel), "Quer rodar um
  * comando" (a frase da folha do celular, que já diz a espera no cabeçalho) e o título.
  * Pedido de dentro de um Subagente começa por ele: "◇ test-runner quer rodar um comando…".

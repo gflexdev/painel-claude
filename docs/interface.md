@@ -330,6 +330,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Livre (no máximo um ajuste por bloco; no largo o bloco Modo sai e o Trocar… mora na Demanda); a linha da Demanda
   separa com vírgulas, não com "·".
 - **Estados** numa faixa acima do pé: Desligada e Encerrada neutras; a falha ao ler no erro, com Tentar de novo.
+  A Desligada diverge do quadro (#205): "Desligada: o processo parou, e o turno que estava rodando não volta. A
+  conversa está guardada; a próxima mensagem a retoma." Sem a frase do meio, quem teve o processo derrubado no meio
+  de um turno acharia que a próxima mensagem continua o que ele fazia.
   Lendo: linhas-fantasma no lugar da conversa. A Sessão que não existe mais toma a conversa inteira ("Esta Sessão não
   existe mais no painel" e "‹ Voltar para <visão>") e nunca fecha sozinha.
 - **No celular (abaixo de 900 px, Cel-Sessao e Cel-Sessao-Info):** a coluna do centro em tela cheia (modal: o resto

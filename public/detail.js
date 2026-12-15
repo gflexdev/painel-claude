@@ -13,7 +13,7 @@ import { el, pintarSituacao, placeOf } from './format.js';
 import { atalhosLigados } from './preferencias-aparelho.js';
 import { vizinhaNaLista } from './sessao-rota.js';
 import {
-  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tempoFalado,
+  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tempoFalado, textoDoEstado,
 } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondidas } from './pergunta.js';
@@ -436,16 +436,7 @@ export function createDetail({
    */
   function syncEstado(sessao) {
     const sumiu = 'sumiu' in dialog.dataset;
-    let texto = '';
-    if (falhaAoLer) texto = `⚠ Não consegui ler a conversa (${falhaAoLer}).`;
-    else if (sessao?.status === 'ended') {
-      const quando = new Date(sessao.lastEventAt ?? serverNow());
-      const dia = quando.toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' });
-      const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      texto = `Encerrada em ${dia} às ${hora}.`;
-    } else if (lido?.desligada === true) {
-      texto = 'Desligada: o processo parou. A conversa está guardada; a próxima mensagem a retoma.';
-    }
+    const texto = textoDoEstado({ falha: falhaAoLer, sessao, desligada: lido?.desligada === true, agora: serverNow() });
     // A faixa fica sempre desenhada (vazia, sem tamanho): o role=status só anuncia o texto que muda numa região que já existe.
     const faixa = $('sessao-estado');
     const mostrar = !sumiu && Boolean(texto);
