@@ -11,7 +11,8 @@
 //     (no celular, só o tique). destaques = [{ ponto, texto }]: o índice de um ponto e o rótulo dele (o menor saldo).
 //     Tabela: `colunas` (2 ou 3) com [rotuloX(x), valor, nota].
 //   barras({ frase, legenda, rotulo, series, grupos, formatar, horizontal? }) → Figura
-//     series = [{ nome, cor }], cor de 1 a 6 ou 'outras' (a cor da coisa, nunca a da posição); grupos = [{ rotulo,
+//     series = [{ nome, cor, tracejada? }], cor de 1 a 6 ou 'outras' (a cor da coisa, nunca a da posição); `tracejada`
+//     é o previsto (só o contorno, tracejado), na mesma cor do real; grupos = [{ rotulo,
 //     valores }], um número ≥ 0 por série. Com mais de uma série, empilha e mostra a legenda. `horizontal` deita as
 //     barras (o rótulo do grupo fica em cima da barra). Tabela: [rotulo, ...as séries, 'Total' quando empilha].
 //   bala({ frase, legenda, colunas, linhas, formatar }) → Figura
@@ -22,8 +23,7 @@
 //
 // Cor por classe (financas.css, com os tokens --cb-fin-*), nunca hex aqui. A linha não anima: a figura entra com
 // marcaNova, e "Reduzir movimento" tira até isso (style.css).
-// shortcut: sem o tracejado do previsto, a linha pequena sem eixo nem a barra cortada; entram com quem os usa
-// (gflexdev/financas#39, #40, #41, #47).
+// shortcut: sem a linha pequena sem eixo nem a barra cortada; entram com quem os usa (gflexdev/financas#39, #47).
 import { el, marcaNova } from './format.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -121,7 +121,7 @@ export function barras({ frase, legenda, rotulo, series, grupos, formatar, horiz
       const caixa = horizontal
         ? { x: r(de), y: r(i * faixa + faixa * 0.5), width: r(tamanho), height: r(faixa * 0.4) }
         : { x: r(i * faixa + faixa * 0.2), y: r(100 - de - tamanho), width: r(faixa * 0.6), height: r(tamanho) };
-      return ['rect', { ...caixa, class: `fin-grafico-barra fin-serie-${series[j].cor}` }];
+      return ['rect', { ...caixa, class: `fin-grafico-barra fin-serie-${series[j].cor}${series[j].tracejada ? ' tracejada' : ''}` }];
     });
   });
   const tabela = {
@@ -205,7 +205,7 @@ export function figura(f) {
     legenda.setAttribute('aria-hidden', 'true');
     legenda.append(...f.series.map((s) => {
       const item = el('li');
-      item.append(el('span', `fin-grafico-cor fin-serie-${s.cor}`), s.nome);
+      item.append(el('span', `fin-grafico-cor fin-serie-${s.cor}${s.tracejada ? ' tracejada' : ''}`), s.nome);
       return item;
     }));
     no.append(legenda);

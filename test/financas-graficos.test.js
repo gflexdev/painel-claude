@@ -83,6 +83,16 @@ test('barras de uma série só: sem total nem legenda', () => {
   assert.deepEqual(f.series, []);
 });
 
+test('barras: a série prevista sai tracejada, na cor da coisa, também na legenda', () => {
+  const f = barras({
+    frase: 'x', legenda: 'Faturas', rotulo: 'Mês', formatar: reais,
+    series: [{ nome: 'Já lançado', cor: 1 }, { nome: 'Estimativa', cor: 1, tracejada: true }],
+    grupos: [{ rotulo: 'jan', valores: [10, 5] }],
+  });
+  assert.deepEqual(classes(f), ['fin-grafico-barra fin-serie-1', 'fin-grafico-barra fin-serie-1 tracejada']);
+  assert.deepEqual(f.series.map((s) => s.tracejada ?? false), [false, true]);
+});
+
 test('bala: a frase e a tabela (o valor e o alvo de cada linha)', () => {
   const f = bala({
     frase: 'Mercado está acima da média.',

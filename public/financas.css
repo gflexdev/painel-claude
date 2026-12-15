@@ -366,13 +366,16 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-grafico-barra { stroke: var(--cb-ceu); stroke-width: 1px; }
 .fin-grafico-valor { fill: var(--cb-tinta-suave); }
 .fin-grafico-alvo { stroke: var(--cb-tinta-forte); stroke-width: 2px; }
-.fin-serie-1 { fill: var(--cb-fin-serie-1); background: var(--cb-fin-serie-1); }
-.fin-serie-2 { fill: var(--cb-fin-serie-2); background: var(--cb-fin-serie-2); }
-.fin-serie-3 { fill: var(--cb-fin-serie-3); background: var(--cb-fin-serie-3); }
-.fin-serie-4 { fill: var(--cb-fin-serie-4); background: var(--cb-fin-serie-4); }
-.fin-serie-5 { fill: var(--cb-fin-serie-5); background: var(--cb-fin-serie-5); }
-.fin-serie-6 { fill: var(--cb-fin-serie-6); background: var(--cb-fin-serie-6); }
-.fin-serie-outras { fill: var(--cb-fin-outras); background: var(--cb-fin-outras); }
+.fin-serie-1 { color: var(--cb-fin-serie-1); fill: currentColor; background: currentColor; }
+.fin-serie-2 { color: var(--cb-fin-serie-2); fill: currentColor; background: currentColor; }
+.fin-serie-3 { color: var(--cb-fin-serie-3); fill: currentColor; background: currentColor; }
+.fin-serie-4 { color: var(--cb-fin-serie-4); fill: currentColor; background: currentColor; }
+.fin-serie-5 { color: var(--cb-fin-serie-5); fill: currentColor; background: currentColor; }
+.fin-serie-6 { color: var(--cb-fin-serie-6); fill: currentColor; background: currentColor; }
+.fin-serie-outras { color: var(--cb-fin-outras); fill: currentColor; background: currentColor; }
+/* O previsto: só o contorno, tracejado, na cor da série (o real ao lado é cheio). */
+.fin-grafico-barra.tracejada { fill: none; stroke: currentColor; stroke-width: 2px; stroke-dasharray: 4 3; }
+.fin-grafico-cor.tracejada { background: none; box-shadow: inset 0 0 0 2px currentColor; }
 .fin-grafico-legenda { display: flex; flex-wrap: wrap; gap: var(--cb-esp-1) var(--cb-esp-3); margin: 0; padding: 0; list-style: none; color: var(--cb-tinta-suave); font-size: var(--cb-letra-p); }
 .fin-grafico-legenda li { display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); }
 .fin-grafico-cor { width: 10px; height: 10px; border-radius: 2px; }
@@ -505,4 +508,30 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-tabela.contas-fixas :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
   /* O dia e o valor nunca quebram no meio; o nome e as notas quebram. */
   .fin-tabela.contas-fixas td.fin-num { white-space: nowrap; overflow-wrap: normal; }
+}
+
+/* ---------- Cartões (gflexdev/financas#40): um cartão por vez, a fatura e o limite, as faturas e as parcelas ---------- */
+/* O título, os botões de cada cartão e de onde vem: quebram de linha em 320 px em vez de passar da borda. */
+.fin-cartoes-topo { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-3); }
+.fin-cartoes-abas { flex-wrap: wrap; max-width: 100%; }
+/* Duas caixas: uma linha no largo; uma embaixo da outra quando a visão estreita, como os Compromissos. */
+.fin-cartoes-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 800px) { .fin-cartoes-numeros { grid-template-columns: minmax(0, 1fr); } }
+/* A barra do limite, como a das Reservas: o usado em tinta suave; a partir de 90%, no erro (o texto diz por quê). */
+.fin-limite { display: block; height: var(--cb-esp-2); border-radius: var(--cb-raio-mini); background: var(--cb-linha); }
+.fin-limite > span { display: block; width: calc(var(--fracao) * 100%); min-width: 2px; height: 100%; border-radius: inherit; background: var(--cb-tinta-suave); }
+.fin-limite.falta > span { background: var(--cb-erro); }
+.fin-numero-nota.falta { color: var(--cb-erro-texto); font-weight: 600; }
+.fin-tabela.parcelas-do-cartao :is(th, td):nth-child(1) { width: 34%; padding-inline-end: var(--cb-esp-2); }
+.fin-tabela.parcelas-do-cartao :is(th, td):nth-child(2) { width: 30%; }
+.fin-tabela.parcelas-do-cartao :is(th, td):nth-child(3) { width: 20%; }
+.fin-tabela.parcelas-do-cartao :is(th, td):nth-child(4) { width: 16%; }
+.fin-tabela.parcelas-do-cartao .fin-nota-curta { display: block; font-weight: 400; }
+.fin-parcela { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
+@media (max-width: 720px) {
+  .fin-tabela.parcelas-do-cartao { table-layout: auto; }
+  .fin-tabela.parcelas-do-cartao :is(th, td) { width: auto; }
+  .fin-tabela.parcelas-do-cartao :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+  /* O valor e o mês nunca quebram no meio; a compra quebra. */
+  .fin-tabela.parcelas-do-cartao td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
