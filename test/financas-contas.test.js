@@ -144,9 +144,69 @@ test('o cartão da conta: até 5 movimentos e o resto no Extrato; na Conta manua
   assert.equal(a.mais, `e mais 2${NBSP}movimentos nos 30 dias`);
   assert.match(a.resumo, /^7 movimentos/, 'o resumo do celular conta todos');
   assert.equal(a.extratoAte, '', 'a do Open Finance não tem extrato');
-  assert.deepEqual(VER_NO_EXTRATO, { texto: 'ver no Extrato', href: '#/financas/extrato' });
+  assert.equal(VER_NO_EXTRATO, 'ver no Extrato');
+  assert.equal(a.noExtrato, '#/financas/extrato?conta=pluggy%3Aa', 'o Extrato filtrado pela conta');
   const [pj, pj2] = contasDaArea(PROJECAO, 'gflex');
   assert.deepEqual([pj.mais, pj.extratoAte, pj2.extratoAte], ['', 'extrato até 10/12', 'nenhum extrato enviado ainda']);
   const semCampo = { ...PROJECAO, accounts: [{ ...PROJECAO.accounts[1], account: { ...PROJECAO.accounts[1].account, statementUntil: undefined } }] };
   assert.equal(contasDaArea(semCampo, 'gflex')[0].extratoAte, '', 'serviço sem o campo: a tela não afirma nada');
+});
+
+// ---------- A linha do saldo de cada conta (gflexdev/financas#47) ----------
+import { linhaDoSaldo } from '../public/financas-contas.js';
+
+const REF_MANUAL = 'manual:3f2a0c1e-5b7d-4c8a-9e1f-0a1b2c3d4e5f';
+const rotaDosSaldos = (ref) => `/api/financas/contas/${encodeURIComponent(ref)}/saldos`;
+const SALDOS = { accountRef: 'pluggy:a', balanceAt: '2026-12-14', balances: [{ date: '2026-12-12', balance: 900 }, { date: '2026-12-13', balance: 900 }, { date: '2026-12-14', balance: 1000 }] };
+
+test('os saldos de uma conta: só o token das Telas e só GET; a conta validada antes de ir ao serviço', async () => {
+  const { pedidos, financas } = servicoFalso({ status: 200, corpo: SALDOS });
+  const rotas = createFinancasRoutes({ financas, hasToken: createScreenTokenCheck('token-das-telas-1234'), destravada: () => true });
+  const caminho = rotaDosSaldos('pluggy:a');
+  assert.equal((await pedirPelaRota(rotas, { caminho, token: 'token-da-bancada-5678' })).status, 401);
+  assert.equal((await pedirPelaRota(rotas, { caminho, token: 'token-das-telas-1234', method: 'POST' })).status, 405);
+  assert.equal(isDisplayRoute('GET', caminho), false);
+  for (const ref of ['banco', 'pluggy:../../proximos-30-dias', 'manual:nao-e-uuid', 'Pluggy:a', 'ofx:x:y', '%E0%A4%A']) {
+    const r = await pedirPelaRota(rotas, { caminho: ref.startsWith('%') ? `/api/financas/contas/${ref}/saldos` : rotaDosSaldos(ref), token: 'token-das-telas-1234' });
+    assert.equal(r.status, 400, ref);
+  }
+  assert.equal(pedidos.length, 0, 'nada recusado chegou ao serviço');
+});
+
+test('os saldos de uma conta: o painel repassa ao serviço e devolve o que veio; recusa com a mensagem; torto e fora do ar, 502; sem config, 409', async () => {
+  const { pedidos, financas } = servicoFalso({ status: 200, corpo: SALDOS });
+  const rotas = createFinancasRoutes({ financas, hasToken: () => true, destravada: () => true });
+  const r = await pedirPelaRota(rotas, { caminho: rotaDosSaldos(REF_MANUAL) });
+  assert.deepEqual([r.status, r.corpo], [200, { success: true, data: SALDOS }]);
+  await pedirPelaRota(rotas, { caminho: rotaDosSaldos('pluggy:a-1_b') });
+  assert.deepEqual(pedidos.map((p) => [p.metodo, p.caminho]), [
+    ['GET', `/api/contas/${encodeURIComponent(REF_MANUAL)}/saldos`],
+    ['GET', `/api/contas/${encodeURIComponent('pluggy:a-1_b')}/saldos`],
+  ]);
+  assert.ok(pedidos.every((p) => p.ajuste === AJUSTE));
+  const pedir = async (resposta) => {
+    const { financas: f } = servicoFalso(resposta);
+    return pedirPelaRota(createFinancasRoutes({ financas: f, hasToken: () => true, destravada: () => true }), { caminho: rotaDosSaldos('pluggy:a') });
+  };
+  const recusa = await pedir({ status: 400, corpo: { message: 'Um cartão não tem saldo por dia: veja a fatura na área Cartões.' } });
+  assert.deepEqual([recusa.status, recusa.corpo.tipo], [400, 'recusado']);
+  assert.equal((await pedir({ status: 200, corpo: { balances: 'não é lista' } })).status, 502);
+  assert.equal((await pedir(new Error(`fetch ${AJUSTE.url} falhou`))).corpo.tipo, 'fora');
+  const semConfig = createFinancas({ config: () => null, pedir: async () => assert.fail('sem config não vai à rede') });
+  assert.equal((await pedirPelaRota(createFinancasRoutes({ financas: semConfig, hasToken: () => true, destravada: () => true }), { caminho: rotaDosSaldos('pluggy:a') })).status, 409);
+});
+
+test('a linha do saldo: os dias para trás e a projeção para a frente, em dias desde hoje, e a frase do leitor de tela', () => {
+  const linha = PROJECAO.accounts[0];
+  const l = linhaDoSaldo(SALDOS, linha, PROJECAO);
+  assert.deepEqual(l.passado, [{ x: -2, y: 900 }, { x: -1, y: 900 }, { x: 0, y: 1000 }]);
+  // Do saldo de hoje, cada movimento da projeção e o último saldo até o fim dos 30 dias.
+  assert.deepEqual(l.futuro, [{ x: 0, y: 1000 }, ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ x: n, y: 1000 - 10 * n })), { x: 30, y: 930 }]);
+  assert.equal(l.frase, `Saldo de R$${NBSP}900,00 em 12/12 a R$${NBSP}1.000,00 hoje; pela projeção, R$${NBSP}930,00 em 13/01.`);
+  // Sem movimento à frente, o saldo segue igual até o fim.
+  const parada = linhaDoSaldo(SALDOS, { ...linha, events: [] }, PROJECAO);
+  assert.deepEqual(parada.futuro, [{ x: 0, y: 1000 }, { x: 30, y: 1000 }]);
+  assert.match(parada.frase, /pela projeção, R\$.1\.000,00 em 13\/01\.$/);
+  // Sem saldo (a conta sem saldo informado), nada de linha.
+  assert.equal(linhaDoSaldo({ ...SALDOS, balanceAt: null, balances: [] }, PROJECAO.accounts[2], PROJECAO), null);
 });
