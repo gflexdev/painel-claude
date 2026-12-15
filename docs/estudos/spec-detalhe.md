@@ -79,7 +79,7 @@ A Sessão de fora mostrava só um resumo.
 ## Fatias
 
 1. **Passos com resultado e máscara** (#190, servidor): `tool_result` na Sessão do motor, a tabela de cortes, a máscara
-   com testes de cada formato, a conversa paginada (últimos 150 e anteriores). A tela de hoje não muda.
+   com testes de cada formato, a conversa paginada (últimos 150 e anteriores), e o resultado já visível nos passos do Detalhe de hoje (tracer bullet: o peso e a máscara são conferidos antes da tela nova).
 2. **Conversa da Sessão de fora** (#191, servidor): do transcript, com a mesma tabela e máscara, relendo só o que mudou;
    também a de outra máquina, por `/remote/transcript`.
 3. **Quadros no canvas** (#192, decisão 14), em paralelo com 1 e 2.
