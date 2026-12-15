@@ -56,7 +56,13 @@ test('o repasse do Extrato: só o token das Telas, só POST, e o corpo conferido
   assert.equal((await pedirPelaRota(rotas, { corpo: busca, token: 'token-da-bancada-5678' })).status, 401);
   assert.equal((await pedirPelaRota(rotas, { corpo: busca, token: '' })).status, 401);
   assert.equal((await pedirPelaRota(rotas, { method: 'GET' })).status, 405, 'não é GET: a busca iria na URL');
-  for (const corpo of ['não é json', '[1]', 'null', { side: 'casa', outro: 1 }, { search: 'x'.repeat(5000) }]) {
+  // Os nomes, os tipos e os tamanhos de cada campo, como o serviço aceita.
+  for (const corpo of [
+    'não é json', '[1]', 'null', { side: 'casa', outro: 1 }, { search: 'x'.repeat(5000) }, { search: 'x'.repeat(201) }, { search: '  ' }, { search: 5 },
+    { limit: 0 }, { limit: 201 }, { limit: 2.5 }, { limit: '50' }, { side: 'outro' }, { side: null }, { nature: 'compra' }, { open: 'sim' },
+    { from: '2026-12' }, { to: '01/12/2026' }, { categoryId: 'nao-e-uuid' }, { accountRef: 'conta-a' }, { accountRef: 'manual:nao-e-uuid' },
+    { cursor: '' }, { cursor: 'c'.repeat(1001) }, { cursor: 3 },
+  ]) {
     const r = await pedirPelaRota(rotas, { corpo });
     assert.equal(r.status, 400, JSON.stringify(corpo).slice(0, 30));
   }

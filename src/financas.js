@@ -24,12 +24,11 @@ const ROTA_DAS_CATEGORIAS = '/api/financas/categorias';
 const ROTA_DA_PREVIA = '/api/financas/regras/previa';
 /** O Extrato (gflexdev/financas#42): POST, para a busca pela descrição não ir na URL. Só estes campos chegam ao serviço. */
 const ROTA_DA_BUSCA = '/api/financas/extrato';
-const CAMPOS_DA_BUSCA = new Set(['side', 'accountRef', 'from', 'to', 'nature', 'categoryId', 'open', 'search', 'cursor', 'limit']);
+
 /** As Regras pela tela (gflexdev/financas#43): a lista (GET) e cada Regra pelo id (PUT edita, DELETE apaga). */
 const ROTA_DAS_REGRAS = '/api/financas/regras';
 const ROTA_DA_REGRA = /^\/api\/financas\/regras\/([^/]+)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CAMPOS_DA_REGRA = new Set(['match', 'side', 'accountRef', 'sign', 'categoryId', 'nature']);
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
 /** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão, as Contas fixas do mês e os Lançamentos previstos (#38). */
 const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
@@ -60,6 +59,29 @@ const REF_DA_CONTA = /^(?:pluggy:[\w-]{1,100}|manual:[0-9a-f]{8}-[0-9a-f]{4}-[0-
 export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
 const LADOS = new Set(['casa', 'gflex']);
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// Cada campo da busca do Extrato e da edição da Regra, com o tipo e o tamanho que o serviço aceita (painel.controller.ts e
+// mcp/schemas.ts de gflexdev/financas): o que não passa é 400 aqui e não chega ao serviço.
+const umDe = (...valores) => (v) => valores.includes(v);
+const texto = (max) => (v) => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+const ehUuid = (v) => typeof v === 'string' && UUID.test(v);
+const ehRefDaConta = (v) => typeof v === 'string' && REF_DA_CONTA.test(v);
+const ehData = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const ouNulo = (ehValido) => (v) => v === null || ehValido(v);
+const LADO = umDe('casa', 'gflex');
+const CAMPOS_DA_BUSCA = {
+  side: LADO, accountRef: ehRefDaConta, from: ehData, to: ehData,
+  nature: umDe('gasto', 'movimentacao_interna', 'retirada', 'repasse_esposa', 'entrada'),
+  categoryId: ehUuid, open: (v) => typeof v === 'boolean', search: texto(200),
+  // O nextCursor do serviço (a data e o ref da última linha, em base64url): curto, mas o fitid do OFX é livre.
+  cursor: texto(1000), limit: (v) => Number.isInteger(v) && v >= 1 && v <= 200,
+};
+const CAMPOS_DA_REGRA = {
+  match: texto(200), side: ouNulo(LADO), accountRef: ouNulo(ehRefDaConta), sign: ouNulo(umDe('saida', 'entrada')),
+  categoryId: ouNulo(ehUuid), nature: ouNulo(umDe('movimentacao_interna', 'retirada', 'repasse_esposa')),
+};
+/** O corpo só com campos conhecidos, cada um no formato dele. */
+const conforme = (corpo, campos) => Boolean(corpo) && Object.entries(corpo).every(([k, v]) => Object.hasOwn(campos, k) && campos[k](v));
 /** A correção é um objeto pequeno (Categoria, natureza, Regra com o trecho). */
 const LIMITE_DA_CORRECAO = 4096;
 /** O serviço é lido no máximo uma vez por minuto, por mais Telas abertas que haja. */
@@ -321,8 +343,7 @@ async function pedidoDosGastos(req, url) {
   if (url.pathname === ROTA_DA_BUSCA) {
     if (req.method !== 'POST') return { metodo: 405 };
     const corpo = await lerObjeto(req);
-    const conhecido = corpo && Object.keys(corpo).every((k) => CAMPOS_DA_BUSCA.has(k));
-    return conhecido ? { metodo: 'POST', caminho: '/api/extrato', corpo, ehValido: ehPagina } : { erro: 'o pedido do Extrato não é um objeto JSON de até 4 KB com os campos da busca' };
+    return conforme(corpo, CAMPOS_DA_BUSCA) ? { metodo: 'POST', caminho: '/api/extrato', corpo, ehValido: ehPagina } : { erro: 'o pedido do Extrato não é um objeto JSON de até 4 KB com os campos da busca, cada um no formato certo' };
   }
   if (url.pathname === ROTA_DAS_REGRAS) return daLista('/api/regras', ehListaDeRegras);
   const regra = url.pathname.match(ROTA_DA_REGRA);
@@ -332,8 +353,7 @@ async function pedidoDosGastos(req, url) {
     const caminho = `/api/regras/${regra[1].toLowerCase()}`;
     if (req.method === 'DELETE') return { metodo: 'DELETE', caminho, ehValido: (r) => ehObjeto(r) && r.apagada === true };
     const corpo = await lerObjeto(req);
-    const conhecido = corpo && Object.keys(corpo).every((k) => CAMPOS_DA_REGRA.has(k));
-    return conhecido ? { metodo: 'PUT', caminho, corpo, ehValido: ehRegra } : { erro: 'a edição da Regra não é um objeto JSON de até 4 KB com os campos da Regra' };
+    return conforme(corpo, CAMPOS_DA_REGRA) ? { metodo: 'PUT', caminho, corpo, ehValido: ehRegra } : { erro: 'a edição da Regra não é um objeto JSON de até 4 KB com os campos da Regra, cada um no formato certo' };
   }
   const categoria = url.pathname.match(ROTA_DA_CATEGORIA);
   if (categoria) {

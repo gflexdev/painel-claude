@@ -50,7 +50,10 @@ test('o repasse das Regras: só o token das Telas, só os métodos de cada rota,
   assert.equal((await pedirPelaRota(rotas, { method: 'POST' })).status, 405);
   assert.equal((await pedirPelaRota(rotas, { method: 'GET', caminho: daRegra })).status, 405);
   assert.equal((await pedirPelaRota(rotas, { method: 'DELETE', caminho: '/api/financas/regras/nao-e-id' })).status, 400);
-  for (const corpo of ['não é json', '[1]', 'null', { match: 'x', outro: 1 }, { match: 'x'.repeat(5000) }]) {
+  for (const corpo of [
+    'não é json', '[1]', 'null', { match: 'x', outro: 1 }, { match: 'x'.repeat(5000) }, { match: 'x'.repeat(201) }, { match: ' ' }, { match: null },
+    { side: 'outro' }, { sign: 'debito' }, { nature: 'gasto' }, { categoryId: 'nao-e-uuid' }, { accountRef: 'conta-a' }, { side: 3 },
+  ]) {
     assert.equal((await pedirPelaRota(rotas, { method: 'PUT', caminho: daRegra, corpo })).status, 400, JSON.stringify(corpo).slice(0, 30));
   }
   assert.equal(pedidos.length, 0, 'nada recusado chegou ao serviço');
@@ -60,7 +63,7 @@ test('o repasse das Regras: cada rota vai ao serviço com as credenciais, o corp
   const { pedidos, rotas } = servicoFalso();
   const lista = await pedirPelaRota(rotas);
   assert.deepEqual([lista.status, lista.corpo], [200, { success: true, data: [regra()] }]);
-  const edicao = { match: 'PADARIA', side: 'casa', sign: null, nature: 'retirada' };
+  const edicao = { match: 'PADARIA', side: 'casa', sign: null, nature: 'retirada', accountRef: null, categoryId: null };
   const editada = await pedirPelaRota(rotas, { method: 'PUT', caminho: `/api/financas/regras/${ID.toUpperCase()}`, corpo: edicao });
   assert.deepEqual([editada.status, editada.corpo], [200, { success: true, data: regra() }]);
   const apagada = await pedirPelaRota(rotas, { method: 'DELETE', caminho: `/api/financas/regras/${ID}` });
