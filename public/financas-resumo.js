@@ -1,5 +1,5 @@
-// O Resumo de Finanças (#/financas, quadros Web-Fin-Resumo e Cel-Fin-Resumo, gflexdev/financas#32): Para você, os
-// quatro números do dia, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
+// O Resumo de Finanças (#/financas, quadros Web-Fin-Resumo e Cel-Fin-Resumo, gflexdev/financas#32 e #33): Para você, os
+// quatro números do dia, o caixa projetado, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
 // contas sobre a Projeção (e o relatório dos Gastos da Casa no mês); o financas-view.js desenha.
 import { AREAS, dia, diasEntre, dinheiro, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
 
@@ -110,4 +110,80 @@ export function areasDoCelular(p) {
     compromissos: Array.isArray(p.commitments) && p.commitments.length ? plural(p.commitments.length, 'Compromisso', 'Compromissos') : '',
   };
   return AREAS.filter((a) => a.id !== 'resumo').map((a) => ({ id: a.id, nome: a.nome, rota: a.rota, nota: notas[a.id] ?? '' }));
+}
+
+/** As saídas grandes do caixa, que levam uma marca com o nome curto no gráfico. */
+const SAIDA_GRANDE = new Set(['fatura', 'parcela']);
+/** O nome curto de uma marca cabe em tantas letras (as palavras inteiras que couberem). */
+const NOME_CURTO = 16;
+const UM_DIA_MS = 86_400_000;
+
+/** "a fatura do Cartão B" → "Fatura Cartão B"; "Sítio: 5ª parcela" → "Sítio"; cortado nas palavras que cabem. */
+function nomeCurto(evento) {
+  const nome = evento.kind === 'fatura' ? evento.title.replace(/^a fatura do\s+/i, 'Fatura ') : evento.title.split(':')[0];
+  const palavras = nome.trim().split(/\s+/);
+  let curto = palavras[0];
+  for (const p of palavras.slice(1)) {
+    if (`${curto} ${p}`.length > NOME_CURTO) break;
+    curto = `${curto} ${p}`;
+  }
+  return curto;
+}
+
+/**
+ * O caixa projetado de um lado (o gráfico em degraus do Resumo, gflexdev/financas#33): a soma dos saldos das contas
+ * correntes com saldo, que muda no dia de cada evento. A Conta de passagem não soma o saldo, mas as saídas dela contam
+ * (o dinheiro vem de uma conta corrente do lado). Devolve os dados do degraus() de financas-graficos.js e a frase do
+ * leitor de tela; sem conta com saldo, só o `vazio`.
+ * shortcut: as parcelas sem conta (Projeção.unassigned) ficam fora, porque não têm lado; entram quando tiverem plano.
+ */
+export function caixaProjetado(p, lado) {
+  const nome = NOME_DO_LADO[lado];
+  const doLado = p.accounts.filter((l) => l.account.side === lado);
+  const comSaldo = doLado.filter((l) => !l.account.passThrough && typeof l.account.balance === 'number');
+  if (!comSaldo.length) return { nome, vazio: `Nenhuma conta da ${nome} tem saldo ainda: informe o saldo ao agente para ver o caixa.` };
+  const eventos = [...comSaldo, ...doLado.filter((l) => l.account.passThrough)]
+    .flatMap((l) => l.events)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  let y = Math.round(comSaldo.reduce((s, l) => s + l.account.balance, 0) * 100) / 100;
+  // Um ponto por dia, com o saldo no fim do dia; o que já passou (ou é hoje) fica no ponto de hoje.
+  const pontos = [{ x: 0, y, data: p.today, titulos: [] }];
+  for (const e of eventos) {
+    y = Math.round((y + e.amount) * 100) / 100;
+    const data = e.date < p.today ? p.today : e.date;
+    if (pontos.at(-1).data !== data) pontos.push({ x: diasEntre(p.today, data), data, titulos: [] });
+    Object.assign(pontos.at(-1), { y }).titulos.push(e.title);
+  }
+  const fim = diasEntre(p.today, p.until);
+  const rotuloX = (x) => dia(new Date(Date.parse(`${p.today}T12:00:00Z`) + x * UM_DIA_MS).toISOString());
+
+  // Os trechos negativos: do primeiro dia negativo ao dia antes de voltar a zero ou mais.
+  const trechos = [];
+  let desde = null;
+  for (const q of pontos) {
+    const falta = Math.round(q.y * 100) < 0;
+    if (falta && desde === null) desde = q.x;
+    if (!falta && desde !== null) {
+      trechos.push(desde === q.x - 1 ? `em ${rotuloX(desde)}` : `de ${rotuloX(desde)} a ${rotuloX(q.x - 1)}`);
+      desde = null;
+    }
+  }
+  if (desde !== null) trechos.push(`a partir de ${rotuloX(desde)}`);
+  const menor = pontos.reduce((i, q, j) => (q.y < pontos[i].y ? j : i), 0);
+  const noMenor = `o menor saldo é ${dinheiro(pontos[menor].y)}, em ${rotuloX(pontos[menor].x)}`;
+  const frase = trechos.length
+    ? `O caixa da ${nome} fica negativo ${LISTA.format(trechos)}; ${noMenor}.`
+    : `O caixa da ${nome} não fica negativo nos próximos ${fim} dias; ${noMenor}.`;
+
+  const destaques = [{ ponto: 0, texto: `hoje, ${dinheiro(pontos[0].y)}` }];
+  if (menor) destaques.push({ ponto: menor, texto: `menor saldo: ${rotuloX(pontos[menor].x)}, ${dinheiro(pontos[menor].y)}` });
+  return {
+    nome,
+    frase,
+    pontos: pontos.map((q) => ({ x: q.x, y: q.y, valor: dinheiro(q.y), nota: q.titulos.join('; ') })),
+    fim,
+    rotuloX,
+    marcas: eventos.filter((e) => SAIDA_GRANDE.has(e.kind) && e.amount < 0).map((e) => ({ x: Math.max(0, diasEntre(p.today, e.date)), nome: nomeCurto(e) })),
+    destaques,
+  };
 }

@@ -14,6 +14,7 @@
 // da passkey); destravada, a faixa "aberta até" com o Travar agora, e a tela trava sozinha quando os 15 minutos acabam.
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
+import { createCaixa } from './financas-caixa-view.js';
 import { createContas } from './financas-contas-view.js';
 import { contasDaArea, VER_NO_EXTRATO } from './financas-contas.js';
 import { createGastosDoCelular } from './financas-gastos-celular-view.js';
@@ -250,6 +251,7 @@ export function createFinancasView({ raiz, api, agora }) {
   const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa });
   const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
   const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
+  const caixaProjetado = createCaixa({ repintar: () => aberta && mostrar(true), secao, caixa });
 
   /** O estado da Chave (GET /api/financas/chave); null até a primeira leitura. */
   let chave = null;
@@ -658,7 +660,7 @@ export function createFinancasView({ raiz, api, agora }) {
    * com o seu -view.js; a que não está aqui mostra o vazio.
    */
   const CONTEUDO = {
-    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), celular.matches ? null : proximosDiasSecao(p)],
+    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), celular.matches ? null : proximosDiasSecao(p)],
     contas: (p) => {
       const lados = el('div', 'fin-lados');
       lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDaArea(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDaArea(p, 'gflex')));

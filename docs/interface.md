@@ -63,6 +63,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   final no selo (validada no parada, cancelada e resolvida neutras). Sem nada em curso, o Andamento fica só com o topo
   ("nada em curso") para o link não sumir. Na página do Projeto, o bloco "Ações da Mesa" usa os mesmos chips: a
   Divergência no erro, executando no rodando, confirmando no terminou e a validada com a borda do parada.
+- **Gráficos de Finanças** (gflexdev/financas#33, decidido com o dono em 14/12) são a outra exceção, só dentro de um
+  gráfico de Finanças: 6 cores de série (`--cb-fin-serie-1` a `-6`, o categórico da skill `dataviz` no tom escuro,
+  validado contra o céu) e o cinza de "Outras" (`--cb-fin-outras`), para o que passa de 6. A cor segue a coisa (a
+  Categoria, o contrato), nunca a posição, e não muda com o filtro; com mais de uma série há legenda, e a tabela
+  equivalente sempre. Fora delas, o gráfico usa as regras daqui: a linha de saldo na tinta suave, o abaixo de zero no
+  erro (a falta de saldo), entrada e saída só com o sinal.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.
@@ -102,6 +108,16 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
   abaixo). Ainda fora: a variação do caixa desde ontem, a contagem da aba Divergências e os links de
   cada item de Para você (entram com as suas fatias).
+- **Gráficos de Finanças** (gflexdev/financas#33, `financas-graficos.js`): SVG feito à mão, sem biblioteca, com três
+  formas: linha em degraus, barras (empilhadas ou não, de pé ou deitadas) e bala. Cada gráfico é um `role="img"` com
+  uma frase que diz a conclusão ("O caixa da GFLEX fica negativo de 16/12 a 17/12; o menor saldo é …") e um "Ver como
+  tabela" logo abaixo; ao passar o mouse (ou tocar e arrastar), a mira no dia e a dica com o valor e o que houve. A
+  linha não anima: a figura entra com `marcaNova`, e com "Reduzir movimento" nada se move. O primeiro uso é o **caixa
+  projetado** do Resumo, depois dos números do dia: um gráfico por lado, a soma das contas correntes em degraus (a
+  Conta de passagem só com as saídas), a linha do zero mais forte, o trecho abaixo de zero no erro, o rótulo de hoje e
+  o do menor saldo, e um tique com o nome curto em cada fatura e parcela. O título diz que é projeção, por isso a linha
+  é contínua. No celular, um lado por vez, alternado pelos botões Casa e GFLEX acima do gráfico (`aria-pressed`), a
+  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela).
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
   "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
   importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
