@@ -24,7 +24,14 @@ const ROTA_DA_PREVIA = '/api/financas/regras/previa';
 const ROTA_DA_BUSCA = '/api/financas/extrato';
 const CAMPOS_DA_BUSCA = new Set(['side', 'accountRef', 'from', 'to', 'nature', 'categoryId', 'open', 'search', 'cursor', 'limit']);
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
+/** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão e as Contas fixas do mês. */
+const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
+/** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
+const ROTAS_DAS_CONTAS = {
+  '/api/financas/conexoes': ['/api/conexoes', (r) => ehObjeto(r) && Array.isArray(r.connections)],
+  '/api/financas/investimentos': ['/api/investimentos', (r) => ehObjeto(r) && typeof r.total === 'number' && Array.isArray(r.groups)],
+};
 /** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
 export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
 const LADOS = new Set(['casa', 'gflex']);
@@ -206,6 +213,7 @@ export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoSe
 
 const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categories) && Array.isArray(r.extraordinary?.transactions) && Number.isInteger(r.openCount);
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
+const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas'].every((k) => Array.isArray(r[k]));
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
 const ehPagina = (r) => ehObjeto(r) && Array.isArray(r.transactions) && Array.isArray(r.accounts) && (r.nextCursor === null || typeof r.nextCursor === 'string');
 
@@ -234,10 +242,12 @@ async function pedidoDosGastos(req, url) {
     const consulta = `side=${lado}&month=${mes}`;
     return url.pathname === ROTA_DOS_GASTOS ? daLista(`/api/gastos?${consulta}`, ehRelatorio) : daLista(`/api/gastos/em-aberto?${consulta}`, Array.isArray);
   }
+  if (ROTAS_DAS_CONTAS[url.pathname]) return daLista(...ROTAS_DAS_CONTAS[url.pathname]);
   if (url.pathname === ROTA_DAS_CATEGORIAS) {
     if (!LADOS.has(lado)) return { erro: 'lado (casa ou gflex) inválido' };
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
   }
+  if (url.pathname === ROTA_DOS_COMPROMISSOS) return daLista('/api/compromissos', ehAreaDosCompromissos);
   if (url.pathname === ROTA_DA_PREVIA) {
     if (req.method !== 'POST') return { metodo: 405 };
     const corpo = await lerObjeto(req);
@@ -272,8 +282,9 @@ async function pedidoDosGastos(req, url) {
  * GET /api/financas/gastos?lado=&mes=, GET /api/financas/gastos/em-aberto?lado=&mes=,
  * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
- * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra) e POST /api/financas/extrato (uma página do Extrato,
- * com os filtros e a busca no corpo). Todas só com o token das Telas.
+ * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
+ * GET /api/financas/investimentos (as Reservas), GET /api/financas/compromissos (a área Compromissos) e
+ * POST /api/financas/extrato (uma página do Extrato, com os filtros e a busca no corpo). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -286,7 +297,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|extrato$)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$|extrato$)/.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);

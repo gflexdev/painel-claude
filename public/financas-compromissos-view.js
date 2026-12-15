@@ -1,0 +1,129 @@
+// A área Compromissos de Finanças (#/financas/compromissos, gflexdev/financas#36): os números (falta pagar, quanto sai
+// por mês, quando acaba o último), um cartão por Financiamento do banco, os Compromissos à mão e as Contas fixas do mês.
+// Lê GET /api/financas/compromissos só com a área aberta (ao abrir e a cada minuto); travada, esquece o que leu. Só
+// mostra: o cadastro é conversando com o agente, e o vazio de cada grupo diz isso. Camada de DOM sobre
+// financas-compromissos.js.
+import { el } from './format.js';
+import { linhaDoCompromisso } from './financas.js';
+import {
+  cartaoDoFinanciamento, linhaDaContaFixa, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS as VAZIOS,
+} from './financas-compromissos.js';
+
+/**
+ * @param {{ api: object, caixa: Function, secao: Function, tabela: Function, cartaoDoCompromisso: Function }} deps
+ *   as peças da visão (financas-view.js).
+ */
+export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso }) {
+  const semPonto = (texto) => String(texto ?? '').replace(/\.$/, '');
+  /** null (lendo), { area } ou { erro } (com a área de antes, se havia). */
+  let leitura = null;
+
+  function numeros(area) {
+    const no = el('section', 'fin-numeros tres');
+    no.setAttribute('aria-label', 'Os números dos Compromissos');
+    no.append(...numerosDosCompromissos(area).map((n) => {
+      const bloco = el('div', 'fin-numero');
+      bloco.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', 'fin-numero-valor', n.valor), el('span', 'fin-numero-nota', n.nota));
+      return bloco;
+    }));
+    return no;
+  }
+
+  /** "N de M pagas" numa barra só, na proporção: um contrato de 120 parcelas não cabe em segmentos. */
+  function barra(c) {
+    const no = el('div', 'fin-barra');
+    no.setAttribute('role', 'img');
+    no.setAttribute('aria-label', `${c.pagas} de ${c.total} parcelas pagas`);
+    for (const [classe, n] of [['paga', c.pagas], ['', c.total - c.pagas]]) {
+      if (n <= 0) continue;
+      const parte = el('span', `fin-segmento ${classe}`.trim());
+      parte.style.flexGrow = String(n);
+      no.append(parte);
+    }
+    return no;
+  }
+
+  function cartaoDoContrato(f) {
+    const c = cartaoDoFinanciamento(f);
+    const no = el('article', 'fin-conta');
+    const cabeca = el('div', 'fin-conta-cabeca');
+    cabeca.append(el('h3', 'fin-conta-nome', c.nome), el('span', 'fin-quando', c.quem));
+    const progresso = el('div', 'fin-progresso');
+    progresso.append(el('span', 'fin-progresso-texto', c.resumo), el('span', 'fin-num', c.faltam));
+    const dados = el('dl', 'fin-contrato-dados');
+    for (const [rotulo, valor] of c.dados) dados.append(el('dt', '', rotulo), el('dd', /^Atrasada/.test(rotulo) ? 'falta' : '', valor));
+    no.append(cabeca, progresso);
+    if (c.total > 0) no.append(barra(c));
+    no.append(dados);
+    return no;
+  }
+
+  /** Um grupo: o título e os cartões numa grade, ou o vazio que diz que o cadastro é pelo agente. */
+  function grupo(titulo, itens, vazio, cartao) {
+    const { no } = secao(titulo);
+    if (!itens.length) {
+      no.append(caixa(vazio.titulo, vazio.texto));
+      return no;
+    }
+    const grade = el('div', 'fin-compromissos');
+    grade.append(...itens.map(cartao));
+    no.append(grade);
+    return no;
+  }
+
+  function contasFixas(area, p) {
+    const { no } = secao('Contas fixas');
+    if (!area.contasFixas.length) {
+      no.append(caixa(VAZIOS.contasFixas.titulo, VAZIOS.contasFixas.texto));
+      return no;
+    }
+    const linhas = area.contasFixas.map((b) => {
+      const l = linhaDaContaFixa(b, p);
+      const tr = el('tr');
+      const titulo = el('th', 'fin-quem', l.titulo);
+      titulo.scope = 'row';
+      titulo.append(el('span', 'fin-nota-curta', l.nota));
+      if (l.transferencia) titulo.append(el('span', 'fin-nota-curta', l.transferencia));
+      tr.append(el('td', 'fin-num fin-dia', l.dia), titulo, el('td', 'fin-num fin-direita', l.valor));
+      return tr;
+    });
+    const cartao = el('div', 'fin-conta');
+    cartao.append(tabela('Contas fixas do mês', 'contas-fixas', [{ nome: 'Dia' }, { nome: 'Conta fixa' }, { nome: 'Valor', direita: true }], linhas));
+    no.append(cartao);
+    return no;
+  }
+
+  return {
+    async ler() {
+      try {
+        leitura = { area: await api.get('/api/financas/compromissos') };
+      } catch (error) {
+        leitura = { area: leitura?.area ?? null, erro: error.message };
+      }
+    },
+    /** Travada: nada do que foi lido fica na memória da tela. */
+    limpar() { leitura = null; },
+    retrato: () => JSON.stringify(leitura),
+    /** As seções da área, na ordem do estudo; os gráficos (#39) entram depois dos números, os Lançamentos previstos (#38) no fim. */
+    secoes(p) {
+      if (!leitura) {
+        const lendo = el('div', 'fin-caixa');
+        lendo.setAttribute('aria-busy', 'true');
+        lendo.append(el('p', 'fin-caixa-texto', 'Lendo os Compromissos…'));
+        return [lendo];
+      }
+      const { area, erro } = leitura;
+      if (!area) return [caixa('Não consegui ler os Compromissos', `A leitura falhou (${semPonto(erro)}). O painel tenta de novo a cada minuto.`, { erro: true, status: true })];
+      return [
+        erro ? caixa('Não consegui ler os Compromissos de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura.`, { erro: true, status: true }) : null,
+        numeros(area),
+        grupo('Financiamentos', area.financiamentos, VAZIOS.financiamentos, cartaoDoContrato),
+        grupo('Compromissos à mão', area.compromissos, VAZIOS.compromissos, (c) => {
+          const linha = linhaDoCompromisso(c, p);
+          return cartaoDoCompromisso({ ...linha, quem: origemDoCompromisso(c, linha.quem) });
+        }),
+        contasFixas(area, p),
+      ];
+    },
+  };
+}

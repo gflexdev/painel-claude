@@ -19,8 +19,8 @@ export const AREAS = Object.freeze([
   },
   {
     id: 'gastos', nome: 'Gastos',
-    // Só o celular chega aqui: os Gastos do mês ficam no painel largo até a subtela de leitura (gflexdev/financas#35).
-    vazio: { titulo: 'Os Gastos ficam no painel largo por enquanto', texto: 'No celular eles vão chegar só para leitura, com cada Categoria contra a média dos 3 meses. Para ver ou corrigir agora, abra Finanças no computador.' },
+    // Só antes da primeira leitura: depois, o painel largo mostra os Gastos do mês e o celular a subtela de leitura (#35).
+    vazio: { titulo: 'Os Gastos ainda não foram lidos', texto: 'Eles aparecem aqui quando o serviço de Finanças responder; o painel tenta de novo a cada minuto.' },
   },
   {
     id: 'cartoes', nome: 'Cartões',
@@ -132,7 +132,7 @@ const SUFIXO_DO_TEXTO = /\s*Abra Finanças\.?\s*$/;
 export const tituloDoAviso = (aviso) => String(aviso.text ?? '').replace(SUFIXO_DO_TEXTO, '').replace(/[.\s]+$/, '');
 
 const todosOsEventos = (p) => [...p.accounts.flatMap((l) => l.events), ...(p.unassigned ?? [])];
-const nomeDaConta = (p, ref) => p.accounts.find((l) => l.account.ref === ref)?.account.name ?? '';
+export const nomeDaConta = (p, ref) => p.accounts.find((l) => l.account.ref === ref)?.account.name ?? '';
 
 /** A frase das parcelas de um grupo: o que sai de cada conta e o que ainda não tem conta. */
 function frasesDaParcela(p, chave) {
