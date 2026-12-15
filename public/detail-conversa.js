@@ -1,14 +1,21 @@
-// A conversa de uma sessão do motor no detalhe (src/motor.js): pedidos seus, respostas do Claude em markdown, passos
-// seguidos recolhidos numa linha e os avisos do painel; embaixo, a demanda com o modo e a medição. Sessão de fora
-// (sem `motor` no detalhe) continua com o resumo de hoje. Todo texto vai por textContent (o markdown também).
-import { el } from './format.js';
+// A conversa da Sessão no Detalhe (spec-detalhe, decisões 3 e 10): a do motor (src/motor.js) e a de fora, lida do
+// transcript (src/conversa-de-fora.js). Pedidos seus, respostas do Claude em markdown, Passos seguidos recolhidos numa
+// linha e os avisos do painel; as mensagens mandadas pelo painel com "na fila", "entregue" ou "não entregue". Abre no
+// fim, acompanha o que chega se você está no fim (senão, "↓ N novas"); item novo entra sozinho, sem redesenhar a
+// lista, e os Passos abertos continuam abertos. Sessão de fora sem transcript fica com o resumo. Todo texto vai por
+// textContent (o markdown também).
+import { el, marcaNova } from './format.js';
 import { passoDaFerramenta } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
-import { horaDoItem, linhaDoModo, linhasDaConversa, resumoDosPassos, textoDaMedicao } from './conversa.js';
+import {
+  chavesDasLinhas, horaDoItem, linhaDoModo, linhasDaConversa, mensagensDoPainel, resumoDosPassos, textoDaMedicao,
+} from './conversa.js';
+import { PALAVRA_DO_ESTADO, metaDaMensagem, naoChegou } from './detail-chat.js';
 
 const $ = (id) => document.getElementById(id);
-/** Perto do fim da lista (px): ela acompanha o que chega; mais acima, você está lendo e ela não pula. */
+/** Perto do fim (px): a conversa acompanha o que chega; mais acima, você está lendo e ela não pula. */
 const PERTO_DO_FIM = 80;
+const hora = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 /** Linhas de código num bloco que rola de lado; no diff, a linha de − e a de + ganham a cor de reforço. */
 function blocoDeCodigo(linhas, classe = '') {
@@ -67,7 +74,7 @@ export function itemDoPasso(passo) {
   return item;
 }
 
-function itemDaLinha(linha) {
+function itemDaLinha(linha, doPainel) {
   const item = el('li', `motor-item motor-${linha.tipo}`);
   if (linha.tipo === 'passos') {
     const detalhes = el('details', 'motor-passos');
@@ -97,7 +104,7 @@ function itemDaLinha(linha) {
     item.append(resposta);
   } else if (linha.tipo === 'voce') {
     const pedido = el('p', 'prompt', linha.texto);
-    // Na conversa o pedido vai inteiro (o resumo de cima corta em 4 linhas).
+    // Na conversa o pedido vai inteiro (o resumo corta em 4 linhas).
     pedido.dataset.open = '';
     item.append(pedido);
   } else if (linha.tipo === 'trava' || linha.tipo === 'nota') {
@@ -106,59 +113,167 @@ function itemDaLinha(linha) {
   } else {
     item.append(el('p', 'motor-aviso', linha.texto));
   }
-  const hora = horaDoItem(linha);
-  if (hora) item.append(el('span', 'chat-meta', hora));
+  const quando = doPainel ? metaDaMensagem(hora(doPainel.at), PALAVRA_DO_ESTADO[doPainel.status] ?? doPainel.status) : horaDoItem(linha);
+  if (quando) item.append(el('span', 'chat-meta', quando));
   return item;
 }
 
-export function createConversa() {
+/** A mensagem mandada pelo painel que a conversa ainda não tem: no fim, com o estado; a não entregue diz o que fazer. */
+function itemDaMensagem(mensagem, nome) {
+  const item = el('li', 'motor-item motor-voce');
+  item.dataset.state = mensagem.status;
+  const pedido = el('p', 'prompt', mensagem.text);
+  pedido.dataset.open = '';
+  item.append(pedido, el('span', 'chat-meta', metaDaMensagem(hora(mensagem.at), PALAVRA_DO_ESTADO[mensagem.status] ?? mensagem.status)));
+  if (mensagem.status === 'dropped') item.append(el('p', 'chat-erro', `⚠ ${naoChegou(nome)}`));
+  return item;
+}
+
+/** O nó redesenhado herda o que você abriu no de antes: o grupo de Passos e cada resultado, pelo id do Passo. */
+function herdarAbertos(antes, depois) {
+  const grupo = antes.querySelector('.motor-passos');
+  if (grupo?.open) depois.querySelector('.motor-passos')?.setAttribute('open', '');
+  const abertos = new Map([...antes.querySelectorAll('.passo-resultado[data-id]')].map((d) => [d.dataset.id, d.open]));
+  const comFoco = antes.contains(document.activeElement) ? document.activeElement.closest('.passo-resultado[data-id]')?.dataset.id : null;
+  depois.querySelectorAll('.passo-resultado[data-id]').forEach((detalhes) => {
+    if (abertos.has(detalhes.dataset.id)) detalhes.open = abertos.get(detalhes.dataset.id);
+    // O foco fica no mesmo Passo (docs/interface.md, Visão que relê sozinha).
+    if (detalhes.dataset.id === comFoco) queueMicrotask(() => detalhes.querySelector('summary').focus({ preventScroll: true }));
+  });
+}
+
+/** Deixa `pai` com exatamente estes filhos, nesta ordem, mexendo só no que está fora do lugar. */
+function colocar(pai, nos) {
+  nos.forEach((no, i) => {
+    if (pai.children[i] !== no) pai.insertBefore(no, pai.children[i] ?? null);
+  });
+  while (pai.children.length > nos.length) pai.lastElementChild.remove();
+}
+
+/**
+ * @param {{ rolavel: () => HTMLElement, aoNovas: (n: number) => void, aoMaisAntigas: () => void }} opcoes
+ *   rolavel: quem rola a conversa (a coluna do centro no largo, a lista na folha); aoNovas: chegaram N linhas com
+ *   você lendo mais acima; aoMaisAntigas: o "Mostrar anteriores" pediu mais uma página (o Detalhe relê).
+ */
+export function createConversa({ rolavel, aoNovas = () => {}, aoMaisAntigas = () => {} }) {
   const secao = $('motor-conversa');
   const lista = $('motor-lista');
-  const desligada = $('motor-desligada');
+  const enviadas = $('sessao-enviadas');
   const demanda = $('motor-demanda');
   const resumo = $('detail-resumo');
+  const anteriores = $('sessao-anteriores');
+  const cortada = $('sessao-cortada');
+  /** chave da linha → { no, assinatura }. */
+  let nos = new Map();
+  /** Nada desenhado ainda: a primeira leitura abre no fim e não conta "novas". */
+  let primeira = true;
+  /** Páginas pedidas (o "Mostrar anteriores" soma uma; src/motor-eventos.js#paginaDaConversa). */
+  let paginas = 1;
+  /** Ao trazer as anteriores, a posição de leitura fica onde estava (a distância até o fim). */
+  let manterDoFim = null;
+  /** Mandadas por aqui e ainda não relidas (a Sessão do motor não tem o histórico do painel). */
+  let locais = [];
+
+  const noFim = () => {
+    const r = rolavel();
+    return r.scrollHeight - r.scrollTop - r.clientHeight < PERTO_DO_FIM;
+  };
+  const rolarAoFim = () => {
+    const r = rolavel();
+    r.scrollTop = r.scrollHeight;
+  };
+
+  anteriores.addEventListener('click', () => {
+    paginas += 1;
+    const r = rolavel();
+    manterDoFim = r.scrollHeight - r.scrollTop;
+    anteriores.disabled = true;
+    aoMaisAntigas();
+  });
+
+  function desenhar(data) {
+    const linhas = linhasDaConversa(data.conversa);
+    const chaves = chavesDasLinhas(linhas);
+    const historico = data.chatHistory ?? [];
+    const jaNoHistorico = new Set(historico.map((m) => m.text.trim()));
+    const { meta, soltas } = mensagensDoPainel(linhas, [...historico, ...locais.filter((m) => !jaNoHistorico.has(m.text))]);
+    locais = locais.filter((m) => !meta.has(m.text) && !jaNoHistorico.has(m.text));
+    const acompanhar = primeira || noFim();
+    let novas = 0;
+    const proximos = new Map();
+    const filhos = linhas.map((linha, i) => {
+      const doPainel = linha.tipo === 'voce' ? meta.get(linha.texto.trim()) : null;
+      const assinatura = JSON.stringify([linha, doPainel?.status]);
+      const atual = nos.get(chaves[i]);
+      let no = atual?.no;
+      if (!atual || atual.assinatura !== assinatura) {
+        no = itemDaLinha(linha, doPainel);
+        if (atual) herdarAbertos(atual.no, no);
+        else if (!primeira) {
+          marcaNova(no);
+          novas += 1;
+        }
+      }
+      proximos.set(chaves[i], { no, assinatura });
+      return no;
+    });
+    nos = proximos;
+    colocar(lista, filhos);
+    enviadas.replaceChildren(...soltas.map((m) => itemDaMensagem(m, data.name)));
+    anteriores.hidden = !(data.anteriores > 0) || paginas >= 2;
+    anteriores.disabled = false;
+    cortada.hidden = !(data.cortada && (data.anteriores ?? 0) === 0);
+    if (manterDoFim !== null) {
+      const r = rolavel();
+      r.scrollTop = r.scrollHeight - manterDoFim;
+      manterDoFim = null;
+    } else if (acompanhar) rolarAoFim();
+    else if (novas) aoNovas(novas);
+    primeira = false;
+  }
+
   return {
-    /** `data`: o detalhe (GET /api/sessions/:id). */
+    /** `data`: o detalhe (GET /api/sessions/:id). Com `conversa` (motor ou transcript), a conversa; sem, o resumo. */
     fill(data) {
-      // shortcut: a Sessão de fora também traz `conversa` (#191), mas fica com o resumo de hoje; a #193 a desenha.
-      const doMotor = data.motor === true;
-      secao.hidden = !doMotor;
-      demanda.hidden = !doMotor || !data.demanda; // a sessão de uma Ação não tem Demanda: sem o bloco
-      resumo.hidden = doMotor;
-      if (!doMotor) return;
-      desligada.hidden = data.desligada !== true;
-      const acompanhar = lista.scrollHeight - lista.scrollTop - lista.clientHeight < PERTO_DO_FIM;
-      // Os passos que você abriu continuam abertos quando a conversa é redesenhada (chega item novo a cada passo).
-      const abertos = [...lista.querySelectorAll('.motor-passos')].map((detalhes) => detalhes.open);
-      // Cada resultado, pelo id do passo: o que você abriu (ou fechou, o do erro) fica como estava.
-      const resultados = new Map([...lista.querySelectorAll('.passo-resultado[data-id]')].map((detalhes) => [detalhes.dataset.id, detalhes.open]));
-      const comFoco = lista.contains(document.activeElement) ? document.activeElement.closest('.passo-resultado[data-id]')?.dataset.id : null;
-      lista.replaceChildren(...linhasDaConversa(data.conversa).map(itemDaLinha));
-      lista.querySelectorAll('.motor-passos').forEach((detalhes, i) => { if (abertos[i]) detalhes.open = true; });
-      lista.querySelectorAll('.passo-resultado[data-id]').forEach((detalhes) => {
-        if (resultados.has(detalhes.dataset.id)) detalhes.open = resultados.get(detalhes.dataset.id);
-        // O foco volta ao mesmo passo depois de redesenhar (docs/interface.md, Visão que relê sozinha).
-        if (detalhes.dataset.id === comFoco) detalhes.querySelector('summary').focus({ preventScroll: true });
-      });
-      if (acompanhar) lista.scrollTop = lista.scrollHeight;
+      const temConversa = Array.isArray(data.conversa);
+      secao.hidden = !temConversa;
+      demanda.hidden = data.motor !== true || !data.demanda; // a sessão de uma Ação não tem Demanda: sem o bloco
+      resumo.hidden = temConversa;
+      if (!temConversa) {
+        anteriores.hidden = true;
+        cortada.hidden = true;
+        return;
+      }
+      desenhar(data);
+      if (data.motor !== true) return;
       $('motor-demanda-nome').textContent = data.demanda?.titulo ?? '';
       $('motor-demanda-modo').textContent = linhaDoModo(data.motorInfo);
       const { sessao, turno } = textoDaMedicao(data.medicao);
       $('motor-medicao').textContent = sessao;
       $('motor-medicao-turno').textContent = turno;
     },
-    /** Falha ao ler o detalhe de uma sessão do motor: o aviso vai no fim da conversa (o resumo de baixo fica escondido). */
-    erro(texto) {
-      secao.hidden = false;
-      resumo.hidden = true;
-      lista.append(itemDaLinha({ tipo: 'aviso', texto }));
-      lista.scrollTop = lista.scrollHeight;
+    /** A mensagem que você acabou de mandar entra na hora, com o estado; a releitura a põe no lugar dela. */
+    enviada(mensagem) {
+      locais = [...locais, mensagem];
+      enviadas.append(itemDaMensagem(mensagem, ''));
+      rolarAoFim();
     },
+    noFim,
+    rolarAoFim,
+    paginas: () => paginas,
     reset() {
       secao.hidden = true;
       demanda.hidden = true;
       resumo.hidden = false;
+      anteriores.hidden = true;
+      cortada.hidden = true;
       lista.replaceChildren();
+      enviadas.replaceChildren();
+      nos = new Map();
+      primeira = true;
+      paginas = 1;
+      manterDoFim = null;
+      locais = [];
     },
   };
 }

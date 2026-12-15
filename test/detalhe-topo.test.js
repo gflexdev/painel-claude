@@ -34,7 +34,7 @@ test('com movimento reduzido o topo mostra a arte parada da Situação', () => {
 
 test('o contexto vira uma barra: quanto da janela de 200 mil tokens já foi usado', () => {
   assert.deepEqual(contextoDe({ contextTokens: 156_000 }), {
-    pct: 78, nivel: 'alto', texto: 'Contexto em 78%: 156 mil de 200 mil tokens',
+    pct: 78, nivel: 'alto', texto: 'Contexto em 78%: 156 mil de 200 mil tokens', usado: '156 mil de 200 mil tokens',
   });
   assert.equal(contextoDe({ contextTokens: 40_000 }).nivel, 'normal');
   assert.equal(contextoDe({ contextTokens: 190_000 }).nivel, 'critico');
@@ -42,7 +42,7 @@ test('o contexto vira uma barra: quanto da janela de 200 mil tokens já foi usad
 
 test('passou de 200 mil tokens, a Sessão usa a janela longa de 1 milhão (como o relógio e o display)', () => {
   assert.deepEqual(contextoDe({ contextTokens: 450_000 }), {
-    pct: 45, nivel: 'normal', texto: 'Contexto em 45%: 450 mil de 1 milhão de tokens',
+    pct: 45, nivel: 'normal', texto: 'Contexto em 45%: 450 mil de 1 milhão de tokens', usado: '450 mil de 1 milhão de tokens',
   });
   assert.equal(contextoDe({ contextTokens: 1_250_000 }).pct, 100, 'a barra não passa de cheia');
 });

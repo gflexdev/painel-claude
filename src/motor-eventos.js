@@ -142,14 +142,18 @@ export function juntarItens(itens, novos) {
 /** Itens por página do detalhe (spec-detalhe, decisão 10). */
 const PAGINA_DA_CONVERSA = 150;
 
+/** Páginas que o detalhe pode pedir de uma vez: a memória guarda duas (src/motor.js e src/conversa-de-fora.js, MAX_ITENS). */
+const MAX_PAGINAS = 2;
+
 /**
- * Uma página da conversa: as `PAGINA_DA_CONVERSA` antes das últimas `pular` (0: as mais novas) e quantas ainda há
- * antes delas. `pular` que não é número inteiro conta como 0.
+ * As últimas `paginas` páginas da conversa (`PAGINA_DA_CONVERSA` itens cada), antes das últimas `pular` (0: as mais
+ * novas), e quantas ainda há antes delas. O "Mostrar anteriores" pede uma página a mais, e a próxima leitura volta com
+ * as duas: assim o item que chega não abre buraco entre elas. Número que não é inteiro conta como 0 (ou 1 página).
  */
-export function paginaDaConversa(itens, pular = 0) {
-  const n = Number.isSafeInteger(Number(pular)) && Number(pular) > 0 ? Number(pular) : 0;
-  const fim = Math.max(0, itens.length - n);
-  const inicio = Math.max(0, fim - PAGINA_DA_CONVERSA);
+export function paginaDaConversa(itens, pular = 0, paginas = 1) {
+  const inteiro = (valor, padrao) => (Number.isSafeInteger(Number(valor)) && Number(valor) > 0 ? Number(valor) : padrao);
+  const fim = Math.max(0, itens.length - inteiro(pular, 0));
+  const inicio = Math.max(0, fim - PAGINA_DA_CONVERSA * Math.min(inteiro(paginas, 1), MAX_PAGINAS));
   return { conversa: itens.slice(inicio, fim), anteriores: inicio };
 }
 
@@ -188,12 +192,14 @@ function textoDoPedido(mensagem) {
 export function itensDoHistorico(mensagens, passos = new Map(), jaLidos = []) {
   // isMeta: o corpo da skill que o CLI injeta depois do comando. O getSessionMessages e o remoto já tiram; fica por garantia.
   return (mensagens ?? []).filter((msg) => doTopo(msg) && msg.isMeta !== true).reduce((itens, msg) => {
-    if (msg.type === 'assistant') return juntarItens(itens, itensDaMensagem(msg, null, passos));
+    // A hora da linha do transcript (`timestamp`); o getSessionMessages do SDK não a traz.
+    const em = Number.isFinite(Date.parse(msg.timestamp)) ? Date.parse(msg.timestamp) : null;
+    if (msg.type === 'assistant') return juntarItens(itens, itensDaMensagem(msg, em, passos));
     if (msg.type !== 'user') return itens;
-    const resultados = itensDaMensagem(msg, null, passos);
+    const resultados = itensDaMensagem(msg, em, passos);
     if (resultados.length) return juntarItens(itens, resultados);
     const texto = textoDoPedido(msg.message);
     // A instrução do modo, na frente do pedido ou na troca, vira um item próprio (src/modos.js).
-    return texto ? [...itens, ...itensDoPedido(cortar(texto), null).itens] : itens;
+    return texto ? [...itens, ...itensDoPedido(cortar(texto), em).itens] : itens;
   }, jaLidos);
 }

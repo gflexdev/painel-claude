@@ -83,7 +83,8 @@ function emPalavras(n) {
 /**
  * Quanto da janela de contexto a Sessão já usou, para a barra do topo; null sem leitura.
  * @param {{ contextTokens?: number | null }} sessao
- * @returns {{ pct: number, nivel: 'normal' | 'alto' | 'critico', texto: string } | null}
+ * @returns {{ pct: number, nivel: 'normal' | 'alto' | 'critico', texto: string, usado: string } | null}
+ *   usado: "56 mil de 200 mil tokens", embaixo do medidor do bloco Sessão.
  */
 export function contextoDe({ contextTokens } = {}) {
   if (!Number.isFinite(contextTokens) || contextTokens <= 0) return null;
@@ -92,7 +93,7 @@ export function contextoDe({ contextTokens } = {}) {
   const nivel = pct >= CRITICO ? 'critico' : pct >= ALTO ? 'alto' : 'normal';
   const total = emPalavras(janela);
   const de = total.endsWith('milhão') ? `${total} de tokens` : `${total} tokens`;
-  return { pct, nivel, texto: `Contexto em ${pct}%: ${emPalavras(contextTokens)} de ${de}` };
+  return { pct, nivel, texto: `Contexto em ${pct}%: ${emPalavras(contextTokens)} de ${de}`, usado: `${emPalavras(contextTokens)} de ${de}` };
 }
 
 /** O que o Claude quer fazer, pela ferramenta do pedido. A que não está aqui aparece pelo nome. */

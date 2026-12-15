@@ -1,118 +1,105 @@
-// "Mensagem para esta sessão" no pé do detalhe (Ajustes → "Mandar mensagens às sessões") e a conversa pelo
-// painel: as últimas mensagens mandadas daqui, com a situação de cada uma (entregue, na fila, descartada). A caixa
-// "Vigiar também" liga a vigia junto com a mensagem; some quando a sessão já é vigiada ou não dá para mandar.
+// A mensagem para a Sessão, no pé do Detalhe (spec-detalhe, decisão 11): cresce até 10 linhas (detail.css), Enter
+// manda no teclado físico (no toque, quebra a linha e só o botão manda), o rascunho fica por Sessão neste aparelho até
+// mandar, e a mensagem mandada entra na conversa (detail-conversa.js) com "na fila", "entregue" ou "não entregue".
+// Sem como mandar, a caixa some e o pé diz o porquê.
 import { rotaDaSessao } from './acoes.js';
 import { ligarComandos } from './comandos-view.js';
-import { el } from './format.js';
 
 const $ = (id) => document.getElementById(id);
-/** O placeholder diz quando ela lê (quadro Web-Detalhe); a nota embaixo só aparece quando não dá para mandar. */
+/** O placeholder diz quando ela lê (quadro Web-Sessao). */
 const PLACEHOLDER = Object.freeze({
   ready: 'Escreva. Ela lê na hora, mesmo parada.',
   busy: 'Escreva. Ela lê quando terminar o turno.',
-  none: 'Escreva uma mensagem.',
-  remote: 'Escreva uma mensagem.',
 });
+/** Sem como mandar: o pé diz o porquê no lugar da caixa (Sessao-Estados, "Sem como mandar"). */
 const NOTES = Object.freeze({
   ready: '',
   busy: '',
   none: 'Esta sessão ainda não está ouvindo o painel. Ela passa a ouvir no fim do próximo turno (ou ao ser aberta de novo).',
   remote: 'Sessões de outra máquina não recebem mensagens do painel.',
 });
-/** Retorno de Enviar (quadro Textos): repete o verbo e diz quando ela lê. */
-const SENT = Object.freeze({
-  delivered: 'Enviada. Ela leu na hora.',
-  queued: 'Enviada. Ela lê ao terminar o turno.',
-});
 /** O servidor responde 404 quando a sessão fechou no Mac entre abrir o detalhe e mandar. */
 const SESSAO_FECHOU = 404;
 /** "Mensagem não chegou" (quadro Textos). */
 export const naoChegou = (nome) => `${nome || 'A sessão'} fechou no Mac. Abra uma sessão nova ou mande para outra.`;
-/** O retorno de Enviar, com a vigia quando ela foi ligada junto. */
-export const retornoDeEnviar = (status, vigiouAgora) =>
-  `${SENT[status] ?? 'Enviada.'}${vigiouAgora ? ' Vigiando. Aviso quando terminar.' : ''}`;
 /** "enviada pelo painel às 14:02, na fila": sem ponto do meio, como pede o quadro Textos. */
 export const metaDaMensagem = (hora, estado) => `enviada pelo painel às ${hora}, ${estado}`;
-const STATE_WORD = Object.freeze({ delivered: 'entregue', pending: 'na fila', dropped: 'não entregue' });
+export const PALAVRA_DO_ESTADO = Object.freeze({ delivered: 'entregue', pending: 'na fila', queued: 'na fila', dropped: 'não entregue' });
 
-const timeOf = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+/** O rascunho de cada Sessão neste aparelho, até mandar. */
+const chaveDoRascunho = (id) => `painel-claude-rascunho:${id}`;
+function lerRascunho(id) {
+  try { return localStorage.getItem(chaveDoRascunho(id)) ?? ''; } catch { return ''; }
+}
+function guardarRascunho(id, texto) {
+  try {
+    if (texto.trim()) localStorage.setItem(chaveDoRascunho(id), texto);
+    else localStorage.removeItem(chaveDoRascunho(id));
+  } catch { /* sem armazenamento: o rascunho vale até recarregar */ }
+}
 
-/** @returns {{ fill: (data: object, enabled: boolean) => void, reset: () => void, focar: () => void, disponivel: () => boolean,
- *   temTexto: () => boolean }} */
+/**
+ * @param {{ api: object, sessionId: () => string | null, onSent?: (mensagem: { text: string, status: string, at: number }) => void }} opcoes
+ * @returns {{ fill: (data: object, enabled: boolean) => void, reset: () => void, focar: () => void,
+ *   disponivel: () => boolean }}
+ */
 export function createChatBox({ api, sessionId, onSent = () => {} }) {
   const section = $('detail-chat');
   const form = $('chat-form');
+  const row = form.querySelector('.chat-row');
   const input = $('chat-text');
   const button = $('chat-send');
   const note = $('chat-note');
-  const historyBox = $('chat-history');
-  const historyList = $('chat-list');
-  const watchRow = $('chat-watch-row');
-  const watch = $('chat-watch');
+  /** No toque (teclado da tela), Enter quebra a linha; só o botão manda. */
+  const toque = window.matchMedia('(pointer: coarse)');
   let sending = false;
   let state = 'none';
   let feedback = '';
-  let vigiada = false;
   let nome = '';
+  /** A Sessão cujo rascunho está na caixa. */
+  let doRascunho = null;
   /** A máquina da sessão aberta (null no Mac), para a linha "Buscando skills da …". */
   let maquina = null;
 
+  const usavel = () => state === 'ready' || state === 'busy';
   const sync = () => {
-    const usable = state === 'ready' || state === 'busy';
-    input.disabled = !usable || sending;
-    // "Vigiar também" só faz sentido quando dá para mandar e ela ainda não é vigiada.
-    watchRow.hidden = vigiada || !usable;
-    watch.disabled = !usable || sending;
-    button.disabled = !usable || sending || !input.value.trim();
-    note.textContent = feedback || NOTES[state];
-    input.placeholder = PLACEHOLDER[state];
+    row.hidden = !usavel();
+    input.disabled = !usavel() || sending;
+    button.disabled = !usavel() || sending || !input.value.trim();
+    note.textContent = feedback || NOTES[state] || '';
+    note.hidden = !note.textContent;
+    input.placeholder = PLACEHOLDER[state] ?? '';
   };
 
-  function fillHistory(history) {
-    historyBox.hidden = !history?.length;
-    historyList.replaceChildren(...(history ?? []).map((message) => {
-      const item = el('li', 'chat-item');
-      item.dataset.state = message.status;
-      item.append(
-        el('p', 'chat-bubble', message.text),
-        el('span', 'chat-meta', metaDaMensagem(timeOf(message.at), STATE_WORD[message.status] ?? message.status)),
-      );
-      return item;
-    }));
-  }
-
-  /** Leva à caixa e põe o cursor nela (botão "Mensagem" da folha do pedido). */
+  /** Leva à caixa e põe o cursor nela (o botão "Mensagem" com pedido aberto, a tecla M). */
   function focar() {
     section.scrollIntoView({ block: 'nearest' });
     if (!input.disabled) input.focus();
   }
 
-  /** `data`: item do snapshot (sem histórico) ou detalhe (com `chatHistory`). */
+  /** `data`: item do snapshot ou detalhe. */
   function fill(data, enabled) {
     section.hidden = !enabled;
-    if (!enabled) {
-      historyBox.hidden = true;
-      return;
-    }
+    if (!enabled) return;
     // Sessão de outra máquina vinda pelos hooks não recebe mensagem; a do motor recebe em qualquer máquina.
     state = data.machine && !data.motor ? 'remote' : data.chat ?? 'none';
-    // `watched` só vem quando verdadeiro.
-    vigiada = data.watched === true;
     if (data.name) nome = data.name;
     maquina = data.machine ?? null;
-    if (Array.isArray(data.chatHistory)) fillHistory(data.chatHistory);
+    const id = sessionId();
+    if (id && id !== doRascunho) {
+      doRascunho = id;
+      input.value = lerRascunho(id);
+    }
     sync();
   }
 
   function reset() {
     input.value = '';
-    watch.checked = false;
+    doRascunho = null;
     feedback = '';
     state = 'none';
-    vigiada = false;
     nome = '';
     maquina = null;
-    fillHistory([]);
     sync();
   }
 
@@ -121,16 +108,14 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     const text = input.value.trim();
     if (!id || !text || sending) return;
     sending = true;
-    feedback = 'enviando…';
+    feedback = '';
     sync();
     try {
-      const vigiar = watch.checked;
-      const { status, watched } = await api.post(rotaDaSessao(id, 'message'), { text, ...(vigiar && { vigiar }) });
+      const { status } = await api.post(rotaDaSessao(id, 'message'), { text });
+      guardarRascunho(id, '');
       if (sessionId() === id) {
         input.value = '';
-        watch.checked = false;
-        feedback = retornoDeEnviar(status, vigiar && watched);
-        onSent();
+        onSent({ text, status, at: Date.now() });
       }
     } catch (error) {
       feedback = error.status === SESSAO_FECHOU ? naoChegou(nome) : `Não consegui enviar: ${error.message}.`;
@@ -140,21 +125,25 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
   }
 
   form.addEventListener('submit', (event) => { event.preventDefault(); send(); });
-  input.addEventListener('input', () => { feedback = ''; sync(); });
+  input.addEventListener('input', () => {
+    feedback = '';
+    if (doRascunho) guardarRascunho(doRascunho, input.value);
+    sync();
+  });
   // Enter manda; Shift+Enter quebra a linha. Com a lista de comandos aberta, o Enter completa (ela o marca antes).
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.defaultPrevented) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.defaultPrevented && !toque.matches) {
       event.preventDefault();
       send();
     }
   });
 
-  // Em sessão remota o campo fica desabilitado e não recebe foco: a lista nem é pedida.
+  // Em sessão remota o campo some: a lista nem é pedida.
   ligarComandos(input, {
     api,
     rota: () => (sessionId() ? `/api/comandos?sessao=${encodeURIComponent(sessionId())}` : null),
     maquina: () => maquina,
   });
 
-  return { fill, reset, focar, disponivel: () => !section.hidden, temTexto: () => sending || input.value.trim() !== '' };
+  return { fill, reset, focar, disponivel: () => !section.hidden && usavel() };
 }

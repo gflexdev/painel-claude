@@ -793,13 +793,13 @@ function handleStream(req, res) {
  * Detalhe de uma sessão do motor: a conversa (uma página: `pular` itens do fim, e quantos há antes), a demanda com o estado e a entrega mais nova, a proposta de modo, o
  * modo e a medição (src/banco.js).
  */
-async function detalheDoMotor(id, pular) {
+async function detalheDoMotor(id, pular, paginas) {
   const sessao = banco?.sessao(id);
   if (!sessao) return {};
   // A sessão de uma Ação não tem Demanda: o detalhe vem sem demanda, estado e entrega.
   const demanda = sessao.demandaId ? banco.demanda(sessao.demandaId) : null;
   return {
-    ...paginaDaConversa(await motor.conversa(id), pular),
+    ...paginaDaConversa(await motor.conversa(id), pular, paginas),
     demanda,
     estado: demanda && estadoDe(demanda.id),
     entrega: demanda && banco.ultimaEntrega(demanda.id),
@@ -815,7 +815,7 @@ async function detalheDoMotor(id, pular) {
  * A conversa da Sessão de fora (src/conversa-de-fora.js), na mesma página da do motor, com `cortada` quando o começo
  * do transcript ficou de fora. Sem transcript legível, nada (o detalhe segue com o resumo).
  */
-async function conversaDeFora(session, pular) {
+async function conversaDeFora(session, pular, paginas) {
   let conversa = null;
   if (session.machine) conversa = store.remoteConversa(session.id);
   else {
@@ -825,7 +825,7 @@ async function conversaDeFora(session, pular) {
       if (error.code !== 'ENOENT') logError('conversa de fora', error);
     }
   }
-  return conversa ? { ...paginaDaConversa(conversa.itens, pular), cortada: conversa.cortada } : {};
+  return conversa ? { ...paginaDaConversa(conversa.itens, pular, paginas), cortada: conversa.cortada } : {};
 }
 
 async function handleDetail(res, id, url) {
@@ -839,7 +839,8 @@ async function handleDetail(res, id, url) {
   }
   const [view] = toView({ [id]: session }, Date.now()).map(decorate);
   const pular = url.searchParams.get('pular');
-  const conversa = session.motor ? await detalheDoMotor(id, pular) : await conversaDeFora(session, pular);
+  const paginas = url.searchParams.get('paginas');
+  const conversa = session.motor ? await detalheDoMotor(id, pular, paginas) : await conversaDeFora(session, pular, paginas);
   return sendJson(res, 200, {
     success: true,
     data: {

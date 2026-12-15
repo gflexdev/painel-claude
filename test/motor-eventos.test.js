@@ -189,3 +189,11 @@ test('a conversa vem em páginas de 150: as últimas, e pulando-as, as anteriore
   assert.deepEqual(paginaDaConversa(itens, 900), { conversa: [], anteriores: 0 });
   assert.deepEqual(paginaDaConversa(itens.slice(0, 3), 'lixo'), { conversa: itens.slice(0, 3), anteriores: 0 });
 });
+
+test('"Mostrar anteriores": duas páginas de uma vez, no máximo as duas que a memória guarda', () => {
+  const itens = Array.from({ length: 400 }, (_, i) => ({ tipo: 'voce', texto: String(i) }));
+  const duas = paginaDaConversa(itens, 0, 2);
+  assert.deepEqual([duas.conversa.length, duas.conversa[0].texto, duas.anteriores], [300, '100', 100]);
+  assert.equal(paginaDaConversa(itens, 0, 9).conversa.length, 300);
+  assert.equal(paginaDaConversa(itens, 0, 'lixo').conversa.length, 150);
+});
