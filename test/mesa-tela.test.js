@@ -265,6 +265,15 @@ test('a Ação recente não segue a Change para a caixa seguinte: aprovada e já
   assert.notEqual(l.grupo, 'anda');
 });
 
+test('a Ação recente de outro PR não volta: a Change de volta a Revisar com o review num PR novo é outra rodada', () => {
+  // O #1164 foi aprovado no #1160, subiu e voltou a Revisar com o review no #1163: o "aprovada" do #1160 não é desta rodada.
+  const antiga = nova({ id: 'p3', tipo: 'publicar_review', estado: 'validada', changes: [{ change: 1164, pr: 1160 }], change: 1164, pr: 1160, efeito: 'aprovada', situacao: null });
+  const r = raia({ recentes: [antiga] });
+  const l = gaveta(r, 'revisar', MAQUINAS, AGORA, { podeAgir: true }).linhas.find((x) => x.pr === 1164);
+  assert.equal(l.selo, null, 'sem o selo "aprovada · Publicar review #1160"');
+  assert.ok(l.botoes.some((b) => b.acao === 'publicar_review'), 'o rascunho do #1163 volta a ser a sua vez');
+});
+
 test('ordemNova: arrastar uma raia para o lugar de outra grava a ordem das que mudaram', () => {
   const r = (id, ordem, projeto = id, repositorio = '') => ({ id, projeto, repositorio, ordem });
   const raias = [r('BETA', 1), r('FRONT', 2), r('hering-beta', 3, 'Hering', 'hering-beta')];
