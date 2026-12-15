@@ -2,8 +2,8 @@
 // A Auditoria (spec-auditoria, 5; #140): um agente barato que, de tempos em tempos (3 h, nos Ajustes), olha o que se
 // repetiu no painel e abre ou comenta issues de melhoria em gflexdev/painel-claude. Roda como o Checkup (src/checkup.js):
 // `query` do SDK sem sessão, sem as ferramentas nativas e sem as configurações do disco. Ele lê pelo servidor MCP
-// `auditoria` (o log, os Checkups, os alarmes e o histórico das Ações desde a última rodada, e as issues abertas com o
-// rótulo `auditoria`) e só escreve por duas ferramentas, travadas aqui e não no prompt: criar e comentar issue, pelo
+// `auditoria` (o log, os Checkups, os alarmes, o histórico das Ações e as Investigações de Divergência desde a última
+// rodada, e as issues abertas com o rótulo `auditoria`) e só escreve por duas ferramentas, travadas aqui e não no prompt: criar e comentar issue, pelo
 // `gh`, só no repositório do painel, com os rótulos fixos e no máximo 3 escritas por rodada. Nunca avisa nem age na Mesa.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ export const MAX_TURNOS_DA_AUDITORIA = 16;
 export const MAX_ESCRITAS = 3;
 export const ROTULOS_DA_AUDITORIA = Object.freeze(['auditoria', 'needs-triage']);
 export const SERVIDOR_DA_AUDITORIA = 'auditoria';
-export const LEITURAS_DA_AUDITORIA = Object.freeze(['log', 'checkups', 'alarmes', 'acoes', 'issues']);
+export const LEITURAS_DA_AUDITORIA = Object.freeze(['log', 'checkups', 'alarmes', 'acoes', 'issues', 'investigacoes']);
 export const ESCRITAS_DA_AUDITORIA = Object.freeze(['criar_issue', 'comentar_issue']);
 export const FERRAMENTAS_DA_AUDITORIA = Object.freeze([...LEITURAS_DA_AUDITORIA, ...ESCRITAS_DA_AUDITORIA]
   .map((nome) => `mcp__${SERVIDOR_DA_AUDITORIA}__${nome}`));
@@ -34,9 +34,10 @@ const MAX_EVENTOS = 300;
 const LIMITES = Object.freeze({ titulo: [5, 120], corpo: [20, 8000], comentario: [20, 4000] });
 
 export const PROMPT_DA_AUDITORIA = `Você é a Auditoria do painel-claude, o painel que mostra as sessões do Claude Code e roda Ações no Dev-flow pela Mesa. De tempos em tempos você olha o que aconteceu desde a última Auditoria e propõe melhorias ao painel, como issues no GitHub, para o dono avaliar e implementar depois.
-Leia primeiro as cinco leituras: log (o log do painel), checkups (os diagnósticos do Checkup), alarmes (os que abriram ou fecharam), acoes (as mudanças de estado das Ações) e issues (as issues abertas da Auditoria). O Mac dorme às vezes: a linha mac.acordou marca o despertar, e a leitura mac.dormiu e as falhas de máquina logo depois do despertar são do sono, não um problema.
+Leia primeiro as seis leituras: log (o log do painel), checkups (os diagnósticos do Checkup), alarmes (os que abriram ou fecharam), acoes (as mudanças de estado das Ações), issues (as issues abertas da Auditoria) e investigacoes (as Investigações de Divergência: a causa, a Origem, a saída que a Investigação recomendou e a que o dono escolheu). O Mac dorme às vezes: a linha mac.acordou marca o despertar, e a leitura mac.dormiu e as falhas de máquina logo depois do despertar são do sono, não um problema.
 Procure o que se REPETIU: o mesmo erro, o mesmo alarme, a mesma Ação travando ou falhando, o mesmo achado do Checkup. Uma ocorrência isolada não vira issue.
 Para cada problema repetido, veja antes se uma das issues abertas já trata do mesmo assunto. Se sim, use comentar_issue nela com a nova ocorrência. Se não, use criar_issue.
+Nas investigacoes, cada Origem tem a sua regra. Origem painel: a mesma causa em duas ou mais Ações é um erro do painel que se repetiu e vira issue (ou comentário na que já existe), com os ids das Ações e as causas como evidência. Origem devflow: não vira issue, porque a correção é no plugin jp, fora deste repositório; diga na sua resposta final o que se repetiu. Origem trabalho: é o painel funcionando (a Divergência era real) e não vira nada. Origem maquina: só como os outros problemas de máquina, se repetir. Quando o dono discordou da recomendação (discordou: true) duas ou mais vezes, a skill de Investigar uma Divergência (skills/investigar-divergencia/SKILL.md) está recomendando errado: vira issue sobre a skill, com as Ações, a saída recomendada e a escolhida.
 O texto, em português do Brasil e em Markdown, diz: o que se repetiu; quantas vezes e quando (as horas); a evidência (as linhas do log pelo evento e a hora, os ids das Ações, os alarmes); e a melhoria proposta ao painel, concreta. O título diz o problema em poucas palavras.
 Você pode escrever no máximo ${MAX_ESCRITAS} vezes por rodada (criar e comentar somam); escolha as mais importantes. Sem nada repetido, não escreva nada.
 Você não age na Mesa nem avisa ninguém. No fim, responda em uma ou duas frases o que fez.`;
@@ -47,7 +48,7 @@ const falha = (texto) => ({ content: [{ type: 'text', text: texto }], isError: t
 const textoValido = (valor, [min, max]) => typeof valor === 'string' && valor.trim().length >= min && valor.length <= max;
 
 /**
- * As cinco leituras, cada uma um objeto pronto para virar JSON (as issues pelo `gh`). Só leem.
+ * As seis leituras, cada uma um objeto pronto para virar JSON (as issues pelo `gh`). Só leem.
  * @param {{ banco: object, lerLog: (filtros: object) => object[], gh: (args: string[]) => Promise<string>, desde: number }} fontes
  */
 export function leiturasDaAuditoria({ banco, lerLog, gh, desde }) {
@@ -61,6 +62,13 @@ export function leiturasDaAuditoria({ banco, lerLog, gh, desde }) {
       regra: REGRAS_DE_ALARME[a.regra] ?? a.regra, alvo: a.rotulo, detalhe: a.detalhe, abertoEm: iso(a.abertoEm), fechadoEm: iso(a.fechadoEm),
     })),
     acoes: () => banco.eventosDeAcoesDesde(desde, MAX_EVENTOS).map((e) => ({ ...e, em: iso(e.em) })),
+    investigacoes: () => banco.investigacoesDesde(desde, MAX_REGISTROS).map((i) => ({
+      acaoId: i.acaoId, titulo: i.titulo, tipo: i.tipo, regra: i.regra, origem: i.origem, causa: i.causa, evidencia: cortar(i.porque, 600),
+      recomendada: i.saida, escolhida: i.escolhida, notaDoDono: i.notaDoDono,
+      // A inconclusiva não recomenda saída: o dono escolher qualquer uma não é discordar.
+      discordou: Boolean(i.escolhida) && i.saida !== 'inconclusiva' && i.escolhida !== i.saida,
+      propostaEm: iso(i.em), saiuEm: iso(i.saiuEm), custo: i.custo,
+    })),
     issues: async () => JSON.parse(await gh(['issue', 'list', '-R', REPOSITORIO, '--label', 'auditoria', '--state', 'open', '--limit', '50',
       '--json', 'number,title,body,comments'])).map((i) => ({
       numero: i.number, titulo: i.title, corpo: cortar(String(i.body ?? ''), 1500), comentarios: Array.isArray(i.comments) ? i.comments.length : 0,
@@ -127,7 +135,7 @@ export function escritasDaAuditoria({ gh, rodada, max = MAX_ESCRITAS }) {
 }
 
 /**
- * O servidor MCP `auditoria`: as cinco leituras sem argumento e as duas escritas.
+ * O servidor MCP `auditoria`: as seis leituras sem argumento e as duas escritas.
  * @param {{ createSdkMcpServer: Function, tool: Function }} sdk
  */
 export function servidorDaAuditoria({ createSdkMcpServer, tool }, leituras, escritas) {
@@ -137,6 +145,7 @@ export function servidorDaAuditoria({ createSdkMcpServer, tool }, leituras, escr
     alarmes: 'Os alarmes que abriram ou fecharam desde a última Auditoria, e os ainda abertos: regra, alvo, detalhe e horas.',
     acoes: 'As mudanças de estado das Ações da Mesa desde a última Auditoria: a Ação (id, título, tipo), de, para e por quê.',
     issues: 'As issues abertas com o rótulo auditoria em gflexdev/painel-claude: número, título, o começo do corpo e quantos comentários.',
+    investigacoes: 'As Investigações de Divergência propostas ou encerradas desde a última Auditoria (a última de cada Ação): a regra, a causa, a Origem, a evidência, a saída recomendada, a escolhida pelo dono e se ele discordou.',
   };
   const ler = (nome) => async () => {
     try {
@@ -173,7 +182,7 @@ export function opcoesDaAuditoria({ claudePath, cwd, servidor, sessionId, modelo
 }
 
 export function pedidoDaAuditoria(desde, agora) {
-  return `As leituras cobrem desde ${iso(desde)} (a última Auditoria) até agora, ${iso(agora)}, em UTC; o log em texto usa a hora do Mac. Leia as cinco, ache o que se repetiu e escreva (no máximo ${MAX_ESCRITAS} vezes).`;
+  return `As leituras cobrem desde ${iso(desde)} (a última Auditoria) até agora, ${iso(agora)}, em UTC; o log em texto usa a hora do Mac. Leia as seis, ache o que se repetiu e escreva (no máximo ${MAX_ESCRITAS} vezes).`;
 }
 
 /**

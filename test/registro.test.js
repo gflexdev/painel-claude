@@ -30,6 +30,14 @@ test('registro: uma linha JSON por acontecimento, com em, nivel, evento e só o 
   ]);
 });
 
+test('registro: a divergencia.investigada guarda a regra, a Origem e as duas saídas', (t) => {
+  const dir = pasta(t);
+  const { registrar } = createRegistro({ dir, agora: () => dia('2026-12-15') });
+  registrar({ evento: 'divergencia.investigada', acao: 'a1', regra: 'sem_rascunho', origem: 'painel', recomendada: 'refazer', escolhida: 'resolver', msg: 'x', ruido: 'fora' });
+  const [linha] = linhasDe(dir);
+  assert.deepEqual([linha.regra, linha.origem, linha.recomendada, linha.escolhida, linha.ruido], ['sem_rascunho', 'painel', 'refazer', 'resolver', undefined]);
+});
+
 test('registro: o erro repetido vira uma linha com contagem, não uma por tique', (t) => {
   const dir = pasta(t);
   let agora = dia('2026-12-13');

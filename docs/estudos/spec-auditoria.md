@@ -104,3 +104,10 @@ mesmo alvo e metade das palavras do diagnóstico) da rodada anterior em alerta n
 - Abre no máximo 3 issues por rodada em gflexdev/painel-claude, rótulos `auditoria` e `needs-triage`. Antes, procura
   uma aberta sobre o mesmo assunto e comenta nela em vez de duplicar. Única ferramenta de escrita: criar e comentar
   issue, pelo `gh`. Não manda Aviso.
+- **Lê as Investigações de Divergência** (spec-investigar-divergencia, 6; #178), pela leitura `investigacoes`: a
+  última de cada Ação proposta ou encerrada desde a última rodada, com a regra, a causa, a Origem, a evidência, a saída
+  recomendada, a escolhida e `discordou` (a escolhida diferente da recomendada; a inconclusiva não conta). As regras,
+  no prompt: a mesma causa de Origem painel em duas ou mais Ações vira issue (ou comentário na que já existe) com as
+  Ações como evidência; Origem Dev-flow vai só para o resumo da rodada (a correção é no plugin `jp`); Origem trabalho
+  não vira nada; Origem máquina conta como os outros problemas de máquina; o dono discordar duas ou mais vezes vira
+  issue sobre a skill `skills/investigar-divergencia/SKILL.md`. Sem duplicar, como as outras: procura a aberta e comenta.

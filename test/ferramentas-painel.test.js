@@ -135,8 +135,21 @@ test('propor_saida guarda a recomendação na Ação; chamada de novo, vale a ú
   assert.deepEqual(banco.recomendacaoDa('a1'), {
     id: 2, acaoId: 'a1', sessaoId: 's1', em: 51, saida: 'resolver', origem: 'painel', causa: 'o Mac dormiu',
     nota: 'o review foi publicado; o painel dormiu', porque: 'o rascunho de 09:45 existe', falta: null,
+    regra: null, custo: 0, escolhida: null, notaDoDono: null, saiuEm: null,
   });
   assert.deepEqual(mudancas, [{ saida: 'refazer' }, { saida: 'resolver' }]);
+});
+
+test('propor_saida grava o registro da Investigação: a regra da Divergência e o custo da sessão até ali', () => {
+  const { banco, acoes } = montarInvestigacao();
+  banco.transitarAcao('a1', { regra: 'sem_rascunho' }, { em: 3, de: 'executando', para: 'divergencia', porQue: 'sem rascunho', regra: 'sem_rascunho' });
+  const gasto = { custo: 0.42, entrada: 1000, cacheLido: 0, cacheGravado: 0, saida: 200, porModelo: {} };
+  banco.gravarTurno({ sessaoId: 's1', fim: 40, duracaoMs: 900, resultado: 'success', modo: 'investigacao', retrato: gasto });
+  acoes.proporSaida({ saida: 'refazer', origem: 'painel', causa: 'o Mac dormiu', porque: 'o rascunho de 09:45 existe' });
+  const registro = banco.recomendacaoDa('a1');
+  assert.equal(registro.regra, 'sem_rascunho');
+  assert.equal(registro.custo, 0.42);
+  assert.equal(registro.escolhida, null, 'a saída escolhida só vem quando o dono sai da Divergência');
 });
 
 test('propor_saida confere os valores como o painel confere o resolver', () => {

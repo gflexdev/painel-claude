@@ -109,11 +109,11 @@ function montar({ ajustes = { ...AUDITORIA_PADRAO } } = {}) {
   return { banco, auditoria, sdk, gh, linhas, relogio, registro, ajustes, limpar };
 }
 
-test('as ferramentas são travadas: as cinco leituras e as duas escritas, nada nativo, sem disco, sem sessão guardada', async () => {
+test('as ferramentas são travadas: as seis leituras e as duas escritas, nada nativo, sem disco, sem sessão guardada', async () => {
   const m = montar();
   await m.auditoria.pedir();
   const { options } = m.sdk.chamadas[0];
-  assert.deepEqual(FERRAMENTAS_DA_AUDITORIA, ['log', 'checkups', 'alarmes', 'acoes', 'issues', 'criar_issue', 'comentar_issue'].map((n) => `mcp__auditoria__${n}`));
+  assert.deepEqual(FERRAMENTAS_DA_AUDITORIA, ['log', 'checkups', 'alarmes', 'acoes', 'issues', 'investigacoes', 'criar_issue', 'comentar_issue'].map((n) => `mcp__auditoria__${n}`));
   assert.deepEqual(options.tools, []);
   assert.deepEqual(options.allowedTools, FERRAMENTAS_DA_AUDITORIA);
   for (const nativa of ['Bash', 'Read', 'Write', 'Edit', 'WebFetch', 'Task', 'Grep']) assert.ok(options.disallowedTools.includes(nativa), nativa);
@@ -128,6 +128,12 @@ test('as ferramentas são travadas: as cinco leituras e as duas escritas, nada n
   assert.equal(options.model, 'claude-haiku-5-5');
   assert.equal(options.canUseTool, undefined);
   assert.match(options.systemPrompt, /no máximo 3 vezes por rodada/);
+  // As regras das Investigações (spec-investigar-divergencia, 6): o que cada Origem vira.
+  assert.match(options.systemPrompt, /Origem painel[^.]*repet[^.]*issue/);
+  assert.match(options.systemPrompt, /Origem devflow[^.]*resposta final/);
+  assert.match(options.systemPrompt, /Origem trabalho[^.]*não vira nada/);
+  assert.match(options.systemPrompt, /discordou[^.]*skill/);
+  assert.match(m.sdk.chamadas[0].prompt, /Leia as seis/);
   assert.equal(m.sdk.chamadas[0].fechada, true);
   assert.equal(m.auditoria.conhece('auditoria-1'), true);
   m.limpar();
@@ -165,6 +171,48 @@ test('as leituras: log, Checkups, alarmes e histórico das Ações desde a últi
   assert.deepEqual(lido.issues.map((i) => i.numero), [150, 151], 'só abertas (o gh filtra o rótulo)');
   assert.deepEqual(m.gh.chamadas.find((a) => a[1] === 'list'),
     ['issue', 'list', '-R', REPO, '--label', 'auditoria', '--state', 'open', '--limit', '50', '--json', 'number,title,body,comments']);
+  m.limpar();
+});
+
+test('a leitura investigacoes: a última de cada Ação proposta ou encerrada desde a última Auditoria, com a Origem e se o dono discordou', async () => {
+  const m = montar();
+  const divergencia = (id, em) => {
+    m.banco.registrarAcao({ id, projeto: 'BETA', repositorio: '', tipo: 'review', changes: [], titulo: `Review ${id}`, estado: 'divergencia', quem: 'mac', pedidaEm: em }, 'x');
+    m.banco.transitarAcao(id, { regra: 'sem_rascunho' }, { em, de: 'divergencia', para: 'divergencia', porQue: 'x', regra: 'sem_rascunho' });
+    m.banco.criarSessao({ id: `s-${id}`, acaoId: id, modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/beta', abertaEm: em });
+  };
+  const propor = (id, em, saida, origem, extra = {}) => m.banco.gravarRecomendacao({
+    acaoId: id, sessaoId: `s-${id}`, em, saida, origem, causa: `causa de ${id}`, porque: `evidência de ${id}`, ...extra,
+  });
+  divergencia('velha', INICIO);
+  propor('velha', INICIO + MIN, 'refazer', 'maquina');
+  divergencia('saiu-agora', INICIO);
+  propor('saiu-agora', INICIO + MIN, 'refazer', 'painel');
+  m.relogio.agora += 5 * MIN;
+  await m.auditoria.pedir();
+  m.relogio.agora += 3 * HORA;
+  m.banco.registrarSaida('saiu-agora', { escolhida: 'refazer', em: m.relogio.agora - 3 * MIN });
+  divergencia('discordou', m.relogio.agora - 20 * MIN);
+  propor('discordou', m.relogio.agora - 15 * MIN, 'inconclusiva', 'devflow', { falta: 'o transcript' });
+  propor('discordou', m.relogio.agora - 10 * MIN, 'resolver', 'devflow', { nota: 'o jp não mandou o sinal' });
+  m.banco.registrarSaida('discordou', { escolhida: 'refazer', em: m.relogio.agora - 5 * MIN });
+  divergencia('aberta', m.relogio.agora - 20 * MIN);
+  propor('aberta', m.relogio.agora - 8 * MIN, 'inconclusiva', 'trabalho', { falta: 'o Pipeline' });
+  let lido = null;
+  m.sdk.respostas.push(async (options) => {
+    lido = JSON.parse((await chamar(options, 'investigacoes')).texto);
+    return [resultado()];
+  });
+  await m.auditoria.pedir();
+  assert.deepEqual(lido.map((i) => [i.acaoId, i.origem, i.recomendada, i.escolhida, i.discordou]), [
+    ['saiu-agora', 'painel', 'refazer', 'refazer', false],
+    ['discordou', 'devflow', 'resolver', 'refazer', true],
+    ['aberta', 'trabalho', 'inconclusiva', null, false],
+  ], 'a velha ficou na rodada de antes; da que propôs duas vezes, vale a última');
+  assert.deepEqual(
+    (({ titulo, tipo, regra, causa, evidencia }) => ({ titulo, tipo, regra, causa, evidencia }))(lido[1]),
+    { titulo: 'Review discordou', tipo: 'review', regra: 'sem_rascunho', causa: 'causa de discordou', evidencia: 'evidência de discordou' },
+  );
   m.limpar();
 });
 

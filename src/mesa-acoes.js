@@ -289,7 +289,8 @@ export function createMesaAcoes(deps) {
   };
   /** A recomendação da Investigação (o último propor_saida) para o cartão, ou null; o id muda a cada chamada. */
   const recomendacaoDa = (id) => {
-    const { acaoId, sessaoId, ...r } = banco.recomendacaoDa(id) ?? {};
+    // O registro da Investigação (regra, custo, a saída do dono) é da Auditoria, não do cartão.
+    const { acaoId, sessaoId, regra, custo, escolhida, notaDoDono, saiuEm, ...r } = banco.recomendacaoDa(id) ?? {};
     return r.id ? r : null;
   };
   const rascunhoDaAcao = (a) => {
@@ -367,6 +368,8 @@ export function createMesaAcoes(deps) {
       nivel: r.evento.para === 'divergencia' ? 'aviso' : 'info', evento: 'acao.transicao', raia: raiaDa(a)?.id, acao: id,
       sessao: sessaoDaAcao(id)?.id, maquina: r.campos.maquina ?? a.maquina, msg: `${a.tipo}: ${r.evento.de} → ${r.evento.para}`, porque: r.evento.porQue,
     });
+    // Sair da Divergência fecha o registro da Investigação (spec-investigar-divergencia, 6), se houve uma.
+    if (fato.tipo === 'resolver' || fato.tipo === 'refazer') registrarInvestigada(a, fato.tipo, r);
     medicao.mudou();
     // A Divergência avisa sempre e o Aviso abre a Ação (spec 3.10); a validada não avisa: só sai do Andamento.
     if (r.campos.estado === 'divergencia') avisarDivergencia({ status: 'acao', name: a.titulo, raia: raiaDa(a)?.id ?? null, acaoId: id });
@@ -374,6 +377,15 @@ export function createMesaAcoes(deps) {
     const raia = r.campos.estado === 'validada' ? raiaDa(a) : null;
     if (raia) medicao.pedir(raia.id, 'tudo');
     return r;
+  }
+
+  function registrarInvestigada(a, escolhida, r) {
+    const inv = banco.registrarSaida(a.id, { escolhida, nota: r.campos.nota ?? null, em: r.evento.em });
+    if (!inv) return;
+    registrar({
+      evento: 'divergencia.investigada', raia: raiaDa(a)?.id, acao: a.id, sessao: inv.sessaoId, regra: inv.regra, origem: inv.origem,
+      recomendada: inv.saida, escolhida, msg: `${a.tipo}: a Investigação recomendou ${inv.saida}, o dono escolheu ${escolhida}`, porque: inv.causa,
+    });
   }
 
   /** A Ação em Divergência, para as duas saídas dela; 404 se não existe, 409 em outro estado. */
