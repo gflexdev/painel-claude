@@ -69,6 +69,8 @@ test('a aba, o app instalado e o atalho do iPhone se chamam Clawdboard', () => {
 test('o título da aba conta as sessões esperando você', () => {
   assert.equal(tituloDaPagina(0), 'Clawdboard');
   assert.equal(tituloDaPagina(3), '(3) Clawdboard');
+  assert.equal(tituloDaPagina(0, 'Deploy do site'), 'Deploy do site · Clawdboard');
+  assert.equal(tituloDaPagina(2, 'Deploy do site'), '(2) Deploy do site · Clawdboard');
 });
 
 test('o Sobre diz Clawdboard e que o projeto é independente da Anthropic', () => {

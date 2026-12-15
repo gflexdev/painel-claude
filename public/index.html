@@ -264,7 +264,7 @@
         </div>
         <button id="sessao-novas" class="sessao-novas" type="button" hidden></button>
         <!-- Os estados (decisão 13): numa faixa acima do pé. -->
-        <div id="sessao-estado" class="sessao-estado" hidden>
+        <div id="sessao-estado" class="sessao-estado" data-vazia>
           <p id="sessao-estado-texto" role="status"></p>
           <button id="sessao-tentar" class="act-btn" type="button" hidden>Tentar de novo</button>
         </div>
@@ -283,16 +283,6 @@
             <p id="sessao-contexto-texto" class="detail-meta"></p>
           </div>
         </section>
-        <section id="motor-demanda" class="detail-block motor-demanda" aria-labelledby="motor-demanda-titulo" hidden>
-          <h3 id="motor-demanda-titulo" class="detalhe-rotulo">Demanda</h3>
-          <p id="motor-demanda-nome" class="motor-demanda-nome"></p>
-          <p id="motor-demanda-linha" class="detail-meta"></p>
-          <p id="motor-demanda-modo" class="detail-meta"></p>
-          <p id="motor-medicao" class="detail-meta"></p>
-          <p id="motor-medicao-turno" class="detail-meta"></p>
-          <button id="motor-demanda-concluir" class="act-btn" type="button">Concluir demanda</button>
-          <p id="motor-demanda-retorno" class="act-note" role="status"></p>
-        </section>
         <!-- Quadro Investigacao: o Modo, só nas sessões de leitura ainda abertas. No largo, o Trocar… abre as duas saídas. -->
         <section id="motor-modo" class="detail-block motor-modo" aria-labelledby="motor-modo-titulo" hidden>
           <h3 id="motor-modo-titulo" class="detalhe-rotulo">Modo</h3>
@@ -306,6 +296,16 @@
             </div>
             <p id="motor-modo-nota" class="detail-meta"></p>
           </details>
+        </section>
+        <section id="motor-demanda" class="detail-block motor-demanda" aria-labelledby="motor-demanda-titulo" hidden>
+          <h3 id="motor-demanda-titulo" class="detalhe-rotulo">Demanda</h3>
+          <p id="motor-demanda-nome" class="motor-demanda-nome"></p>
+          <p id="motor-demanda-linha" class="detail-meta"></p>
+          <p id="motor-demanda-modo" class="detail-meta"></p>
+          <p id="motor-medicao" class="detail-meta"></p>
+          <p id="motor-medicao-turno" class="detail-meta"></p>
+          <button id="motor-demanda-concluir" class="act-btn" type="button">Concluir demanda</button>
+          <p id="motor-demanda-retorno" class="act-note" role="status"></p>
         </section>
         <!-- Sessão de fora ligada a uma demanda (PR 4): detail-ligada.js. -->
         <section id="ligada" class="detail-block motor-demanda" aria-labelledby="ligada-titulo" hidden>

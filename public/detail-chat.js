@@ -20,8 +20,14 @@ const NOTES = Object.freeze({
 });
 /** O servidor responde 404 quando a sessão fechou no Mac entre abrir o detalhe e mandar. */
 const SESSAO_FECHOU = 404;
-/** "Mensagem não chegou" (quadro Textos). */
+/** "Mensagem não chegou" (quadro Textos): a Sessão fechou, ou o Ajuste das mensagens foi desligado com ela na fila. */
 export const naoChegou = (nome) => `${nome || 'A sessão'} fechou no Mac. Abra uma sessão nova ou mande para outra.`;
+export const MENSAGENS_DESLIGADAS = 'As mensagens às sessões foram desligadas nos Ajustes. Ligue de novo e mande outra vez.';
+/** O que o leitor de tela ouve (e a nota mostra) depois de mandar, até você escrever de novo. */
+const DEPOIS_DE_MANDAR = Object.freeze({
+  delivered: 'Entregue: ela leu na hora.',
+  queued: 'Na fila: ela lê quando terminar o turno.',
+});
 /** "enviada pelo painel às 14:02, na fila": sem ponto do meio, como pede o quadro Textos. */
 export const metaDaMensagem = (hora, estado) => `enviada pelo painel às ${hora}, ${estado}`;
 export const PALAVRA_DO_ESTADO = Object.freeze({ delivered: 'entregue', pending: 'na fila', queued: 'na fila', dropped: 'não entregue' });
@@ -64,10 +70,11 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
   const usavel = () => state === 'ready' || state === 'busy';
   const sync = () => {
     row.hidden = !usavel();
+    // Sem caixa, o rótulo dela também sai: fica só a nota dizendo por quê (Sessao-Estados, "Sem como mandar").
+    $('chat-label').hidden = !usavel();
     input.disabled = !usavel() || sending;
     button.disabled = !usavel() || sending || !input.value.trim();
     note.textContent = feedback || NOTES[state] || '';
-    note.hidden = !note.textContent;
     input.placeholder = PLACEHOLDER[state] ?? '';
   };
 
@@ -88,6 +95,7 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     const id = sessionId();
     if (id && id !== doRascunho) {
       doRascunho = id;
+      feedback = '';
       input.value = lerRascunho(id);
     }
     sync();
@@ -108,10 +116,11 @@ export function createChatBox({ api, sessionId, onSent = () => {} }) {
     const text = input.value.trim();
     if (!id || !text || sending) return;
     sending = true;
-    feedback = '';
+    feedback = 'enviando…';
     sync();
     try {
       const { status } = await api.post(rotaDaSessao(id, 'message'), { text });
+      feedback = DEPOIS_DE_MANDAR[status] ?? '';
       guardarRascunho(id, '');
       if (sessionId() === id) {
         input.value = '';

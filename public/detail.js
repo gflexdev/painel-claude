@@ -55,6 +55,13 @@ const LUGARES = Object.freeze([
   { id: 'motor-proposta-botoes', largo: 'sessao-pe-botoes', folha: 'motor-proposta' },
   { id: 'req-actions', largo: 'sessao-pe-botoes', folha: 'detail-pe', antes: { folha: 'req-feedback' } },
   { id: 'req-feedback', largo: 'sessao-pe', folha: 'detail-pe' },
+  // A folha do celular lê na ordem de antes (o pedido no alto; o resumo, a faixa, os Subagentes e a Família depois dos
+  // blocos da demanda): os nós mudam de pai, e não só de lugar na tela, para o Tab e o leitor de tela irem na mesma ordem.
+  { id: 'detail-request', largo: 'sessao-rolo', folha: '.sessao-centro', antes: { folha: 'sessao-rolo' } },
+  { id: 'detail-agents', largo: 'sessao-coluna', folha: '.sessao-corpo', antes: { folha: 'detail-actions' } },
+  { id: 'detail-links', largo: 'sessao-coluna', folha: '.sessao-corpo', antes: { largo: 'detail-agents', folha: 'detail-actions' } },
+  { id: 'detail-resumo', largo: 'sessao-rolo', folha: '.sessao-corpo', antes: { largo: 'detail-request', folha: 'detail-agents' } },
+  { id: 'sessao-estado', largo: '.sessao-centro', folha: '.sessao-corpo', antes: { largo: 'sessao-pe', folha: 'detail-agents' } },
   // O Modo é uma linha da Demanda no largo, com o Trocar… (divergência 2 do #192); na folha, o bloco Modo de antes.
   { id: 'motor-modo-trocar', largo: 'motor-demanda', folha: 'motor-modo', antes: { largo: 'motor-medicao' } },
 ]);
@@ -218,8 +225,9 @@ export function createDetail({
     ].filter(([, valor]) => valor);
     $('sessao-info-lista').replaceChildren(...dados.flatMap(([nome, valor]) => {
       const dd = el('dd', '', valor);
-      // O caminho inteiro fica no title, como na linha da Sessão.
-      if (nome === 'Pasta' && data.cwd) dd.title = data.cwd;
+      // O valor corta numa linha (a coluna estreita tem 232 px): o inteiro fica no title; na Pasta, o caminho todo.
+      dd.title = nome === 'Pasta' && data.cwd ? data.cwd : valor;
+      dd.classList.toggle('sessao-pasta', nome === 'Pasta');
       return [el('dt', '', nome), dd];
     }));
   }
@@ -240,6 +248,8 @@ export function createDetail({
     paintClawd(aparenciaDe(data));
     paintLoop(data);
     $('detail-name').textContent = data.name;
+    // No largo o nome corta numa linha: o inteiro fica no title.
+    $('detail-name').title = data.name ?? '';
     $('chat-label').textContent = `Mensagem para ${data.name}`;
     lastHeader = data;
     fillMeta(data);
@@ -481,10 +491,12 @@ export function createDetail({
     } else if (lido?.desligada === true) {
       texto = 'Desligada: o processo parou. A conversa está guardada; a próxima mensagem a retoma.';
     }
+    // A faixa fica sempre desenhada (vazia, sem tamanho): o role=status só anuncia o texto que muda numa região que já existe.
     const faixa = $('sessao-estado');
-    faixa.hidden = sumiu || !texto;
-    faixa.toggleAttribute('data-erro', Boolean(falhaAoLer));
-    $('sessao-estado-texto').textContent = texto;
+    const mostrar = !sumiu && Boolean(texto);
+    faixa.toggleAttribute('data-vazia', !mostrar);
+    faixa.toggleAttribute('data-erro', mostrar && Boolean(falhaAoLer));
+    $('sessao-estado-texto').textContent = mostrar ? texto : '';
     $('sessao-tentar').hidden = !falhaAoLer;
     $('sessao-sumiu').hidden = !sumiu;
     $('sessao-sumiu-voltar').textContent = `‹ Voltar para ${origem()}`;
@@ -533,7 +545,12 @@ export function createDetail({
     if (aberto) menuMais.querySelector('button:not([hidden])')?.focus();
   }
   mais.addEventListener('click', () => abrirMais(menuMais.hidden));
-  menuMais.addEventListener('click', (event) => { if (event.target.closest('button')) abrirMais(false); });
+  // Na captura, antes da ação: o foco volta ao ⋯ já; a confirmação de Fechar e Apagar, ao fechar, o devolve a ele.
+  menuMais.addEventListener('click', (event) => {
+    if (!event.target.closest('button')) return;
+    abrirMais(false);
+    mais.focus();
+  }, { capture: true });
   document.addEventListener('pointerdown', (event) => {
     if (!menuMais.hidden && !event.target.closest('.sessao-mais')) abrirMais(false);
   });
@@ -754,6 +771,9 @@ export function createDetail({
       if (!vizinha) return;
       event.preventDefault();
       irPara(vizinha);
+      // O nome da outra Sessão já está no h2: o leitor de tela o lê de novo ao receber o foco.
+      $('detail-name').blur();
+      $('detail-name').focus({ preventScroll: true });
     } else if (letra === 'm' && chatBox.disponivel()) {
       event.preventDefault();
       dialog.dataset.escrevendo = '';

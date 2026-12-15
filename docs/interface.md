@@ -320,7 +320,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   painel" e o "Vigiar também". O rascunho fica guardado por Sessão neste aparelho, então fechar com texto não perde nada
   e não é mais bloqueado.
 - **Cabeçalho:** Clawd de 32 px, nome e a linha da Situação, Vigiar e Interromper à vista, e o ⋯ com Demanda filha,
-  Arquivar, Fechar e Apagar. A linha da Sessão e o contexto saem do cabeçalho e vão para o bloco Sessão da coluna.
+  Arquivar, Fechar e Apagar. A linha da Sessão e o contexto saem do cabeçalho e vão para o bloco Sessão da coluna. O
+  nome corta numa linha (o inteiro no title e no título da aba, "<nome> · Clawdboard"); a Situação quebra, para o
+  tempo de espera nunca sumir.
 - **Coluna da direita, só de leitura:** o loop 16:9 no alto (com movimento reduzido, a arte parada), Sessão (com o
   medidor do contexto, neutro; no alto e no crítico, na cor do nível), Demanda, Família e Sessões ligadas (sem nenhuma,
   diz "Nenhuma") e Subagentes. O loop ali diverge do Web-Detalhe, que o punha atrás do cabeçalho.

@@ -10,7 +10,7 @@ import { renderMarkdown } from './markdown.js';
 import {
   chavesDasLinhas, horaDoItem, linhaDoModo, linhasDaConversa, mensagensDoPainel, resumoDosPassos, textoDaMedicao,
 } from './conversa.js';
-import { PALAVRA_DO_ESTADO, metaDaMensagem, naoChegou } from './detail-chat.js';
+import { MENSAGENS_DESLIGADAS, PALAVRA_DO_ESTADO, metaDaMensagem, naoChegou } from './detail-chat.js';
 
 const $ = (id) => document.getElementById(id);
 /** Perto do fim (px): a conversa acompanha o que chega; mais acima, você está lendo e ela não pula. */
@@ -121,13 +121,14 @@ function itemDaLinha(linha, doPainel) {
 }
 
 /** A mensagem mandada pelo painel que a conversa ainda não tem: no fim, com o estado; a não entregue diz o que fazer. */
-function itemDaMensagem(mensagem, nome) {
+function itemDaMensagem(mensagem, nome, encerrada = false) {
   const item = el('li', 'motor-item motor-voce');
   item.dataset.state = mensagem.status;
   const pedido = el('p', 'prompt', mensagem.text);
   pedido.dataset.open = '';
   item.append(pedido, el('span', 'chat-meta', metaDaMensagem(hora(mensagem.at), PALAVRA_DO_ESTADO[mensagem.status] ?? mensagem.status)));
-  if (mensagem.status === 'dropped') item.append(el('p', 'chat-erro', `⚠ ${naoChegou(nome)}`));
+  // Não chegou porque a Sessão fechou (src/server.js, src/actions.js) ou porque o Ajuste foi desligado (src/chat.js#releaseAll).
+  if (mensagem.status === 'dropped') item.append(el('p', 'chat-erro', `⚠ ${encerrada ? naoChegou(nome) : MENSAGENS_DESLIGADAS}`));
   return item;
 }
 
@@ -207,7 +208,11 @@ export function createConversa({ rolavel, aoNovas = () => {}, aoMaisAntigas = ()
   }
   for (const no of [lista, $('detail-request'), resumo]) tamanho.observe(no);
 
+  /** Pediu as anteriores pelo teclado: o foco vai à mais antiga que chegou (o botão some). */
+  let focarAntigas = false;
+
   anteriores.addEventListener('click', () => {
+    focarAntigas = anteriores.matches(':focus-visible');
     paginas += 1;
     const r = rolavel();
     manterDoFim = r.scrollHeight - r.scrollTop;
@@ -243,7 +248,7 @@ export function createConversa({ rolavel, aoNovas = () => {}, aoMaisAntigas = ()
     });
     nos = proximos;
     colocar(lista, filhos);
-    enviadas.replaceChildren(...soltas.map((m) => itemDaMensagem(m, data.name)));
+    enviadas.replaceChildren(...soltas.map((m) => itemDaMensagem(m, data.name, data.status === 'ended')));
     anteriores.hidden = !(data.anteriores > 0) || paginas >= 2;
     anteriores.disabled = false;
     cortada.hidden = !(data.cortada && (data.anteriores ?? 0) === 0);
@@ -251,6 +256,11 @@ export function createConversa({ rolavel, aoNovas = () => {}, aoMaisAntigas = ()
       const r = rolavel();
       r.scrollTop = r.scrollHeight - manterDoFim;
       manterDoFim = null;
+      if (focarAntigas && lista.firstElementChild) {
+        lista.firstElementChild.tabIndex = -1;
+        lista.firstElementChild.focus();
+      }
+      focarAntigas = false;
     } else if (acompanhar) rolarAoFim();
     else if (novas) aoNovas(novas);
     primeira = false;

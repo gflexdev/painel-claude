@@ -143,6 +143,7 @@ const detail = createDetail({
     agora.marcar(id);
     orbit?.select(id);
     arrumarDetalhe(id, marcada);
+    renderCounters();
   },
 });
 /**
@@ -522,7 +523,8 @@ function renderCounters() {
     item.firstChild.textContent = String(n);
     item.lastChild.textContent = celular.matches ? rotuloCurto : rotulo;
   });
-  document.title = tituloDaPagina(contadores.find((c) => c.situacao === 'esperando').n);
+  const aberta = detail.openId() ? snapshot.sessions.find((s) => s.id === detail.openId()) : null;
+  document.title = tituloDaPagina(contadores.find((c) => c.situacao === 'esperando').n, aberta?.name ?? null);
 }
 
 /** A entrada no Access venceu: a faixa do topo pede para entrar de novo (recarregar leva ao login da Cloudflare). */
