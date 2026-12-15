@@ -4,6 +4,7 @@
 /**
  * As visões do menu, na ordem em que aparecem.
  * - id: o que fica guardado no aparelho e no `body[data-visao]`;
+ * - comArtigo: o nome na frase ("Esc volta para a Agora", "Voltar para os Quadros");
  * - tela: quem desenha a visão no app.js (a tabela TELAS de lá). Visão nova: a função dela entra na tabela do
  *   app.js e o `tela` daqui aponta para ela.
  * - icone: o desenho do menu.js;
@@ -11,14 +12,14 @@
  *   (a Auditoria, #138: o painel olhando a si mesmo) e o Pessoal (Finanças: o dinheiro do dono, fora do trabalho).
  */
 export const VISOES = Object.freeze([
-  Object.freeze({ id: 'quadros', nome: 'Quadros', icone: 'quadros', tela: 'quadros' }),
-  Object.freeze({ id: 'agora', nome: 'Agora', icone: 'agora', tela: 'agora' }),
-  Object.freeze({ id: 'mapa', nome: 'Mapa', icone: 'mapa', tela: 'mapa' }),
-  Object.freeze({ id: 'familias', nome: 'Famílias', icone: 'familias', tela: 'familias' }),
-  Object.freeze({ id: 'projetos', nome: 'Projetos', icone: 'projetos', tela: 'projetos', secao: 'Trabalho' }),
-  Object.freeze({ id: 'mesa', nome: 'Mesa', icone: 'mesa', tela: 'mesa', secao: 'Trabalho' }),
-  Object.freeze({ id: 'financas', nome: 'Finanças', icone: 'financas', tela: 'financas', secao: 'Pessoal' }),
-  Object.freeze({ id: 'auditoria', nome: 'Auditoria', icone: 'auditoria', tela: 'auditoria', secao: 'Sistema' }),
+  Object.freeze({ id: 'quadros', nome: 'Quadros', comArtigo: 'os Quadros', icone: 'quadros', tela: 'quadros' }),
+  Object.freeze({ id: 'agora', nome: 'Agora', comArtigo: 'a Agora', icone: 'agora', tela: 'agora' }),
+  Object.freeze({ id: 'mapa', nome: 'Mapa', comArtigo: 'o Mapa', icone: 'mapa', tela: 'mapa' }),
+  Object.freeze({ id: 'familias', nome: 'Famílias', comArtigo: 'as Famílias', icone: 'familias', tela: 'familias' }),
+  Object.freeze({ id: 'projetos', nome: 'Projetos', comArtigo: 'os Projetos', icone: 'projetos', tela: 'projetos', secao: 'Trabalho' }),
+  Object.freeze({ id: 'mesa', nome: 'Mesa', comArtigo: 'a Mesa', icone: 'mesa', tela: 'mesa', secao: 'Trabalho' }),
+  Object.freeze({ id: 'financas', nome: 'Finanças', comArtigo: 'Finanças', icone: 'financas', tela: 'financas', secao: 'Pessoal' }),
+  Object.freeze({ id: 'auditoria', nome: 'Auditoria', comArtigo: 'a Auditoria', icone: 'auditoria', tela: 'auditoria', secao: 'Sistema' }),
 ]);
 
 export const VISAO_INICIAL = 'quadros';
@@ -30,6 +31,12 @@ export const FORA_DO_CELULAR = Object.freeze(['quadros']);
 const RENOMEADAS = Object.freeze({ grade: 'agora' });
 
 const visao = (id) => VISOES.find((v) => v.id === id);
+
+/** O nome da visão na frase, com o artigo ("a Agora"); visão estranha é a Agora, para onde vai quem chega por link. */
+export const visaoComArtigo = (id) => (visao(id) ?? visao('agora')).comArtigo;
+
+/** O nome dos três voltar do Detalhe (a lista compacta, o ‹ do celular e a Sessão que sumiu), sempre o mesmo. */
+export const voltarPara = (id) => `Voltar para ${visaoComArtigo(id)}`;
 
 /** A visão a abrir a partir do valor guardado no aparelho. */
 export function visaoGuardada(valor) {

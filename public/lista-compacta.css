@@ -80,6 +80,7 @@
 .compacta-voltar {
   display: inline-flex;
   align-items: center;
+  gap: var(--cb-esp-1);
   min-height: 44px;
   margin-bottom: var(--cb-esp-2);
   padding: 0 var(--cb-esp-2);

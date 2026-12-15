@@ -168,8 +168,8 @@
     <article class="sessao-corpo">
       <div class="sessao-centro">
         <header class="detail-head">
-          <!-- No celular: o "‹" volta à visão de origem (o ✕ é do largo, onde não aparece). -->
-          <button id="sessao-voltar" class="sessao-icone sessao-so-celular" type="button" aria-label="Voltar">
+          <!-- No celular: o "‹" volta à visão de origem (o ✕ é do largo, onde não aparece); o nome diz qual (detail.js#syncEstado). -->
+          <button id="sessao-voltar" class="sessao-icone sessao-so-celular" type="button" aria-label="Voltar para a Agora">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
           </button>
           <div id="detail-bot" class="detail-bot" aria-hidden="true"></div>
@@ -208,7 +208,7 @@
           <p id="sessao-sumiu" class="sessao-sumiu" hidden>
             <b>Esta Sessão não existe mais no painel</b>
             <span>Ela foi fechada ou apagada, ou o link é antigo.</span>
-            <button id="sessao-sumiu-voltar" class="act-btn" type="button"></button>
+            <button id="sessao-sumiu-voltar" class="act-btn" type="button"><span aria-hidden="true">‹</span> <span id="sessao-sumiu-voltar-texto"></span></button>
           </p>
           <div id="sessao-fantasma" class="sessao-fantasma" aria-hidden="true" hidden><span></span><span></span><span></span></div>
           <button id="sessao-anteriores" class="act-btn sessao-anteriores" type="button" hidden>Mostrar anteriores</button>
@@ -257,7 +257,7 @@
             <div id="req-questions" class="req-questions"></div>
           </section>
         </div>
-        <button id="sessao-novas" class="sessao-novas" type="button" hidden></button>
+        <button id="sessao-novas" class="sessao-novas" type="button" hidden><span aria-hidden="true">↓</span> <span id="sessao-novas-texto"></span></button>
         <!-- Os estados (decisão 13): numa faixa acima do pé. -->
         <div id="sessao-estado" class="sessao-estado" data-vazia>
           <p id="sessao-estado-texto" role="status"></p>

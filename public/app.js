@@ -38,7 +38,7 @@ import { createFinancasView } from './financas-view.js';
 import { ENDERECO_DE_FINANCAS, ehFinancas } from './financas.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
-import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoInicial, visaoNoCelular } from './navegacao.js';
+import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoComArtigo, visaoInicial, visaoNoCelular, voltarPara } from './navegacao.js';
 import { createMenu } from './menu.js';
 import { createComando } from './comando-janela.js';
 import { contadoresDoTopo } from './contadores.js';
@@ -117,11 +117,6 @@ const launcher = createLauncher({
 const settings = createSettingsDialog({ api });
 /** Palco sem sessão (#56): abertura, vazio (com Nova demanda) e sem conexão, com os loops. */
 const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
-/** O nome da visão com o artigo, para "Voltar para a Agora" (o Detalhe que sumiu). */
-const COM_ARTIGO = Object.freeze({
-  quadros: 'os Quadros', agora: 'a Agora', mapa: 'o Mapa', familias: 'as Famílias', projetos: 'os Projetos', mesa: 'a Mesa',
-  auditoria: 'a Auditoria', financas: 'Finanças',
-});
 const detail = createDetail({
   api,
   serverNow,
@@ -131,7 +126,7 @@ const detail = createDetail({
   aoAbrir: (id) => openSession(id),
   aoFechar: () => voltarDaSessao(),
   idsDaLista: () => (lado === 'lista' ? listaCompacta.ids() : linhasDaLista(shown).linhas.map((linha) => linha.id)),
-  origem: () => COM_ARTIGO[menu.atual()] ?? 'a Agora',
+  nomeDoVoltar: () => voltarPara(menu.atual()),
   // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
     // Fechou sem passar pelo endereço (o voltar do Android numa tela aberta sem toque): o endereço sai também.
@@ -383,7 +378,7 @@ const ladoAgora = () => ladoDoDetalhe({
   detalheAberto: detail.openId() != null, largura: window.innerWidth, menuAberto: menuAberto(),
 });
 /** A dica embaixo da lista compacta (quadro Web-Sessao), só com os atalhos de uma tecla ligados. */
-const dicaDaLista = () => (atalhosLigados() ? `J e K trocam de Sessão. Esc volta para ${COM_ARTIGO[menu.atual()] ?? 'a Agora'}.` : '');
+const dicaDaLista = () => (atalhosLigados() ? `J e K trocam de Sessão. Esc volta para ${visaoComArtigo(menu.atual())}.` : '');
 /** O foco estava no que sumiu ao trocar a visão pela lista (ou o contrário, ou no detalhe que fechou). */
 function focoPerdido() {
   const foco = document.activeElement;
@@ -474,7 +469,7 @@ function render() {
   menu.alarmar('auditoria', snapshot.auditoria?.alarmes ?? 0);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
   const nomeDaVisao = VISOES.find((v) => v.id === visao).nome;
-  if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId(), { origem: nomeDaVisao, dica: dicaDaLista() });
+  if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId(), { origem: nomeDaVisao, voltar: voltarPara(visao), dica: dicaDaLista() });
   else if (!lado) tela.desenhar();
   familiaFolha.desenhar(shown);
   renderPalco();

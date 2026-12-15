@@ -37,13 +37,18 @@ function vizinha(botoes, atual, tecla) {
 
 /**
  * @param {{ raiz: HTMLElement, aoAbrir: (id: string) => void, aoVoltar: () => void }} opcoes
- * @returns {{ desenhar(sessoes: object[], aberta: string | null, rotulos?: { origem: string, dica: string }): void,
+ * @returns {{ desenhar(sessoes: object[], aberta: string | null, rotulos?: { origem: string, voltar: string, dica: string }): void,
  *   marcar(id: string | null): void, ids(): string[] }}
  */
 export function createListaCompacta({ raiz, aoAbrir, aoVoltar = () => {} }) {
   const voltar = el('button', 'compacta-voltar');
   voltar.type = 'button';
   voltar.addEventListener('click', aoVoltar);
+  // O ‹ é só desenho: o leitor de tela ouve o nome inteiro, "Voltar para a Agora" (#202).
+  const glifo = el('span', '', '‹');
+  glifo.setAttribute('aria-hidden', 'true');
+  const destino = el('span');
+  voltar.append(glifo, destino);
   const lista = el('ul', 'compacta-lista');
   const dica = el('p', 'compacta-dica');
   raiz.replaceChildren(voltar, lista, dica);
@@ -87,8 +92,9 @@ export function createListaCompacta({ raiz, aoAbrir, aoVoltar = () => {} }) {
   });
 
   return {
-    desenhar(sessoes, aberta, { origem = 'Agora', dica: textoDaDica = '' } = {}) {
-      voltar.textContent = `‹ ${origem}`;
+    desenhar(sessoes, aberta, { origem = 'Agora', voltar: nomeDoVoltar = 'Voltar para a Agora', dica: textoDaDica = '' } = {}) {
+      destino.textContent = origem;
+      voltar.setAttribute('aria-label', nomeDoVoltar);
       dica.textContent = textoDaDica;
       dica.hidden = !textoDaDica;
       const porId = new Map(sessoes.map((s) => [s.id, s]));

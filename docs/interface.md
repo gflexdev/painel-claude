@@ -305,6 +305,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   alto e, com os atalhos ligados, a dica de J, K e Esc embaixo. Sem largura para ela (abaixo de 1200 px com o trilho,
   ou de 1380 px com o menu aberto), duas colunas, como no Web-Sessao-Duas. Com pouca janela (900 px com o menu aberto),
   a coluna estreita para 232 px e o loop sai, para a conversa caber; o menu continua como o dono deixou.
+  Os três voltar (o da lista, o ‹ do celular e o da Sessão que sumiu) têm o mesmo nome, "Voltar para <visão>"
+  (`voltarPara` em `navegacao.js`); o ‹ e o ↓ da pílula ficam fora do leitor de tela (#202).
 - **Um scroll só:** a conversa rola; a coluna da direita rola sozinha só se não couber. A lista do motor e o comando do
   pedido não têm mais altura própria (os 60vh e 30vh da folha saíram). O vidro fica na conversa; os blocos da coluna ficam soltos
   sobre o céu.

@@ -50,11 +50,11 @@ const LUGARES = Object.freeze([
  * @param {object} options api, serverNow, sessions (lista do snapshot), features (Ajustes do snapshot),
  *   launcher (janela "Nova demanda"), onOpenChange(id | null), avisado quando abre ou fecha; aoAbrir(id), o abrir de
  *   outra Sessão pelo endereço (o link da Família, J e K); aoFechar(), o voltar à visão (✕, Esc, "Voltar para");
- *   idsDaLista(), a ordem da lista compacta (J e K); origem(), o nome da visão de onde veio ("Voltar para a Agora").
+ *   idsDaLista(), a ordem da lista compacta (J e K); nomeDoVoltar(), o nome dos voltar ("Voltar para a Agora").
  */
 export function createDetail({
   api, serverNow, sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},
-  aoAbrir = null, aoFechar = null, idsDaLista = () => [], origem = () => 'a Agora',
+  aoAbrir = null, aoFechar = null, idsDaLista = () => [], nomeDoVoltar = () => 'Voltar para a Agora',
 }) {
   const irPara = (id) => (aoAbrir ? aoAbrir(id) : open(id));
   const dialog = $('detail');
@@ -445,7 +445,8 @@ export function createDetail({
     $('sessao-estado-texto').textContent = mostrar ? texto : '';
     $('sessao-tentar').hidden = !falhaAoLer;
     $('sessao-sumiu').hidden = !sumiu;
-    $('sessao-sumiu-voltar').textContent = `‹ Voltar para ${origem()}`;
+    $('sessao-sumiu-voltar-texto').textContent = nomeDoVoltar();
+    $('sessao-voltar').setAttribute('aria-label', nomeDoVoltar());
     $('sessao-fantasma').hidden = !('lendo' in dialog.dataset) || sumiu;
   }
 
@@ -460,7 +461,7 @@ export function createDetail({
     const pilula = $('sessao-novas');
     const pedido = Boolean(shown) && !pedidoVisivel;
     pilula.hidden = !(pedido || novas > 0);
-    pilula.textContent = pedido ? '↓ pedido aberto' : `↓ ${novas === 1 ? '1 nova' : `${novas} novas`}`;
+    $('sessao-novas-texto').textContent = pedido ? 'pedido aberto' : novas === 1 ? '1 nova' : `${novas} novas`;
     pilula.dataset.alvo = pedido ? 'pedido' : 'fim';
   }
   const vigiaDoPedido = new IntersectionObserver(([entrada]) => {
