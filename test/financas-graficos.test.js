@@ -83,6 +83,15 @@ test('barras de uma série só: sem total nem legenda', () => {
   assert.deepEqual(f.series, []);
 });
 
+test('barras de uma série: cada grupo pode ter a cor da sua coisa (a Categoria), e sem ela fica neutro', () => {
+  const f = barras({
+    frase: 'x', legenda: 'Categorias', rotulo: 'Categoria', series: [{ nome: 'Gasto', cor: 'outras' }], formatar: reais, horizontal: true,
+    grupos: [{ rotulo: 'Mercado', valores: [9], cor: 2 }, { rotulo: 'Outra', valores: [3], cor: null }, { rotulo: 'Sem', valores: [1] }],
+  });
+  assert.deepEqual(classes(f), ['fin-grafico-barra fin-serie-2', 'fin-grafico-barra fin-grafico-valor', 'fin-grafico-barra fin-serie-outras']);
+  assert.deepEqual(f.series, []);
+});
+
 test('barras: a série prevista sai tracejada, na cor da coisa, também na legenda', () => {
   const f = barras({
     frase: 'x', legenda: 'Faturas', rotulo: 'Mês', formatar: reais,

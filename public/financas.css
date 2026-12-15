@@ -726,3 +726,15 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   /* O valor e o mês nunca quebram no meio; a compra quebra. */
   .fin-tabela.parcelas-do-cartao td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* ---------- Cartões, a análise do mês (gflexdev/financas#41): as maiores compras e as Assinaturas ---------- */
+/* A compra quebra e leva o cartão embaixo (em Todos); os números nunca quebram no meio. */
+.fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td):nth-child(1) { width: 56%; padding-inline-end: var(--cb-esp-2); }
+.fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td):nth-child(n+2) { width: 22%; }
+.fin-tabela:is(.maiores-compras, .assinaturas) .fin-nota-curta { display: block; font-weight: 400; }
+@media (max-width: 720px) {
+  .fin-tabela:is(.maiores-compras, .assinaturas) { table-layout: auto; }
+  .fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td) { width: auto; }
+  .fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+  .fin-tabela:is(.maiores-compras, .assinaturas) td.fin-num { white-space: nowrap; overflow-wrap: normal; }
+}

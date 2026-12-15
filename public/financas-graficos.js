@@ -176,7 +176,9 @@ export function barras({ frase, legenda, rotulo, series, grupos, formatar, horiz
       const caixa = horizontal
         ? { x: r(de), y: r(i * faixa + faixa * 0.5), width: r(tamanho), height: r(faixa * 0.4) }
         : { x: r(i * faixa + faixa * inicio), y: r(100 - de - tamanho), width: r(faixa * largura), height: r(tamanho) };
-      return ['rect', { ...caixa, class: `fin-grafico-barra fin-serie-${series[j].cor}${series[j].tracejada ? ' tracejada' : ''}` }];
+      // Um grupo pode trazer a cor da sua coisa (a Categoria); `cor: null` (a cor ainda não lida) fica neutro.
+      const cor = 'cor' in g ? g.cor : series[j].cor;
+      return ['rect', { ...caixa, class: `fin-grafico-barra ${cor == null ? 'fin-grafico-valor' : `fin-serie-${cor}`}${series[j].tracejada ? ' tracejada' : ''}` }];
     });
   });
   const cortes = grupos.flatMap((g, i) => (total(g) > maximo ? [corteDaBarra(i, faixa, formatar(total(g)))] : []));

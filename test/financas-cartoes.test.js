@@ -28,12 +28,33 @@ const NUBANK = {
     { description: 'LOJA EXEMPLO', amount: 100, number: 3, total: 10, lastDue: '2027-07-27' },
     { description: 'CURSO EXEMPLO', amount: 40, number: 2, total: 2, lastDue: '2026-12-27' },
   ],
+  analysis: {
+    month: '2026-12',
+    categories: [{ categoryId: 'c-mercado', name: 'Mercado', total: 50 }, { categoryId: 'c-lazer', name: 'Lazer', total: 30 }],
+    open: 140,
+    largest: [
+      { date: '2026-12-05', description: 'LOJA EXEMPLO', amount: 100 },
+      { date: '2026-12-01', description: 'MERCADO EXEMPLO', amount: 50 },
+    ],
+    subscriptions: [{ description: 'STREAMING EXEMPLO', amount: 30, annual: 360 }],
+    subscriptionsAnnual: 360,
+    split: { earlierInstallments: 140, newInstallments: 0, upfront: 60 },
+  },
 };
 const ESPOSA = {
   ref: 'manual:e', name: 'Cartão da esposa', origin: 'fatura', limit: null, available: null, open: null,
   closed: [{ due: '2026-11-10', total: 100 }, { due: '2026-12-10', total: 360 }],
   upcoming: proximas(['2027-01-10', '2027-02-10'], [60, 0], [170, 230]),
   installments: [{ description: 'LOJA EXEMPLO B', amount: 60, number: 3, total: 5, lastDue: '2027-02-10' }],
+  analysis: {
+    month: '2026-12',
+    categories: [{ categoryId: 'c-mercado', name: 'Mercado', total: 20 }],
+    open: 0,
+    largest: [{ date: '2026-12-05', description: 'LOJA EXEMPLO B', amount: 60 }],
+    subscriptions: [],
+    subscriptionsAnnual: 0,
+    split: { earlierInstallments: 60, newInstallments: 0, upfront: 0 },
+  },
 };
 const AREA = { cartoes: [NUBANK, ESPOSA] };
 
@@ -205,3 +226,57 @@ test('o endereço leva a um cartão: o link das Divergências abre a aba dele, e
   assert.equal(enderecoDoCartao(TODOS), '#/financas/cartoes');
 });
 
+// A cor de cada Categoria vem da série dos Gastos (coresDasCategorias): a mesma em toda a visão.
+const cor = (id) => ({ 'c-mercado': 2 })[id] ?? 'outras';
+
+test('a análise do mês de um cartão: as Categorias nas cores dos Gastos, as maiores compras, as Assinaturas e o parcelado', () => {
+  const { analise: a } = vistaDosCartoes(AREA.cartoes, 'pluggy:a', cor);
+  assert.equal(a.titulo, 'Análise de dezembro');
+  assert.equal(a.vazia, false);
+  assert.equal(a.categorias.frase, `Em dezembro, Mercado foi a maior Categoria de Exemplo A, com ${reais('50,00')} de ${reais('80,00')} classificados.`);
+  assert.equal(a.categorias.legenda, 'Gastos de Exemplo A por Categoria em dezembro de 2026');
+  assert.equal(a.categorias.horizontal, true);
+  assert.deepEqual(a.categorias.grupos, [
+    { rotulo: 'Mercado', valores: [50], cor: 2 }, { rotulo: 'Lazer', valores: [30], cor: 'outras' },
+  ]);
+  assert.equal(a.emAberto, `Mais ${reais('140,00')} em aberto, sem Categoria.`);
+  assert.deepEqual(a.maiores, [
+    { dia: '05/12', compra: 'LOJA EXEMPLO', cartao: '', valor: reais('100,00') },
+    { dia: '01/12', compra: 'MERCADO EXEMPLO', cartao: '', valor: reais('50,00') },
+  ]);
+  assert.deepEqual(a.assinaturas, [{ nome: 'STREAMING EXEMPLO', cartao: '', mensal: reais('30,00'), anual: reais('360,00') }]);
+  assert.equal(a.totalAnual, `${reais('360,00')} por ano em 1${NBSP}assinatura`);
+  assert.deepEqual(a.divisao, [
+    { rotulo: 'Parcelas de meses anteriores', valor: reais('140,00'), nota: '70% do mês' },
+    { rotulo: 'Primeiras parcelas', valor: reais('0,00'), nota: '0% do mês' },
+    { rotulo: 'À vista', valor: reais('60,00'), nota: '30% do mês' },
+  ]);
+  // Sem a série dos Gastos (lendo, ou o serviço fora), a barra fica neutra.
+  assert.deepEqual(vistaDosCartoes(AREA.cartoes, 'pluggy:a').analise.categorias.grupos.map((g) => g.cor), [null, null]);
+});
+
+test('a análise de Todos soma as Categorias e o parcelado e junta as compras e as Assinaturas, com o cartão', () => {
+  const { analise: a } = vistaDosCartoes(AREA.cartoes, TODOS, cor);
+  assert.deepEqual(a.categorias.grupos.map((g) => [g.rotulo, g.valores[0]]), [['Mercado', 70], ['Lazer', 30]]);
+  assert.deepEqual(a.maiores.map((m) => [m.compra, m.cartao]), [
+    ['LOJA EXEMPLO', 'Exemplo A'], ['LOJA EXEMPLO B', 'Cartão da esposa'], ['MERCADO EXEMPLO', 'Exemplo A'],
+  ]);
+  assert.deepEqual(a.assinaturas.map((x) => x.cartao), ['Exemplo A']);
+  assert.deepEqual(a.divisao.map((d) => d.valor), [reais('200,00'), reais('0,00'), reais('60,00')]);
+});
+
+test('a análise vazia (o cartão da Fatura antes da Fatura do mês) e o serviço sem a análise', () => {
+  const vazio = {
+    month: '2026-12', categories: [], open: 0, largest: [], subscriptions: [], subscriptionsAnnual: 0,
+    split: { earlierInstallments: 0, newInstallments: 0, upfront: 0 },
+  };
+  const { analise: a } = vistaDosCartoes([{ ...ESPOSA, analysis: vazio }], 'manual:e', cor);
+  assert.equal(a.vazia, true);
+  assert.equal(a.categorias, null);
+  assert.equal(a.emAberto, '');
+  assert.equal(a.totalAnual, '');
+  assert.deepEqual(a.divisao.map((d) => d.nota), ['', '', '']);
+  assert.match(VAZIOS_DOS_CARTOES.analise.texto, /Fatura em PDF/);
+  const { analysis: _, ...semAnalise } = NUBANK;
+  assert.equal(vistaDosCartoes([semAnalise], 'pluggy:a', cor).analise, null);
+});

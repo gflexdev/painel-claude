@@ -2,8 +2,9 @@
 // "Todos", que soma), a fatura aberta, o limite, as faturas fechadas e as próximas na mesma escala (o previsto
 // tracejado) e as compras parceladas em curso. O cartão da esposa mostra a última Fatura importada e que a próxima
 // entra pelo agente, em PDF. Puro, sem DOM: diz os textos sobre o que GET /api/financas/cartoes devolve; o
-// financas-cartoes-view.js desenha. A análise do mês (gflexdev/financas#41) entra com o ticket dela.
-import { dia, dinheiro, plural, soOMes } from './financas.js';
+// financas-cartoes-view.js desenha. A análise do mês (gflexdev/financas#41): as Categorias do cartão nas cores dos
+// Gastos, as maiores compras, as Assinaturas com o total anual e o parcelado contra à vista.
+import { dia, dinheiro, nomeDoMes, plural, soOMes } from './financas.js';
 
 export const TODOS = 'todos';
 /** A partir daqui o limite está quase todo usado (o erro, com a palavra). */
@@ -31,6 +32,10 @@ export const VAZIOS_DOS_CARTOES = Object.freeze({
   parcelas: {
     titulo: 'Nenhuma compra parcelada em curso',
     texto: 'As compras parceladas aparecem aqui com a parcela de agora e o mês da última.',
+  },
+  analise: {
+    titulo: 'Nenhuma compra no mês ainda',
+    texto: 'A análise aparece com as compras do mês. No cartão da Fatura em PDF, depois que o agente de Finanças importar a Fatura.',
   },
 });
 
@@ -114,22 +119,78 @@ function parcelas(escolhidos, todos) {
     }));
 }
 
+/** Soma por chave: [{ chave, nome, valor }] → Map chave → { nome, valor }, na ordem em que a chave apareceu. */
+function somarPor(itens) {
+  const somas = new Map();
+  for (const { chave, nome, valor } of itens) somas.set(chave, { nome, valor: soma([somas.get(chave)?.valor ?? 0, valor]) });
+  return somas;
+}
+
+/**
+ * A análise do mês (gflexdev/financas#41) dos cartões escolhidos; Todos soma as Categorias e o parcelado e junta as
+ * compras e as Assinaturas, com o cartão. `cor(categoryId)` é coresDasCategorias da série da Casa: null deixa neutro.
+ * Sem a análise no serviço, null.
+ */
+function analise(escolhidos, todos, nome, cor) {
+  const com = escolhidos.filter((c) => c.analysis);
+  if (!com.length) return null;
+  const mes = com[0].analysis.month;
+  const doCartao = (c) => (todos ? nomeNaAba(c) : '');
+  const categorias = [...somarPor(com.flatMap((c) => c.analysis.categories.map((x) => ({ chave: x.categoryId, nome: x.name || 'Categoria sem nome', valor: x.total })))).entries()]
+    .filter(([, x]) => x.valor > 0)
+    .sort(([, a], [, b]) => b.valor - a.valor || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const classificado = soma(categorias.map(([, x]) => x.valor));
+  const aberto = soma(com.map((c) => c.analysis.open));
+  const assinaturas = com.flatMap((c) => c.analysis.subscriptions.map((x) => ({ ...x, cartao: doCartao(c) })))
+    .sort((a, b) => b.annual - a.annual || a.description.localeCompare(b.description));
+  const partes = [
+    ['Parcelas de meses anteriores', 'earlierInstallments'], ['Primeiras parcelas', 'newInstallments'], ['À vista', 'upfront'],
+  ].map(([rotulo, campo]) => ({ rotulo, valor: soma(com.map((c) => c.analysis.split[campo])) }));
+  const doMes = soma(partes.map((p) => p.valor));
+  const maiores = com.flatMap((c) => c.analysis.largest.map((x) => ({ ...x, cartao: doCartao(c) })))
+    .sort((a, b) => b.amount - a.amount || a.date.localeCompare(b.date))
+    .slice(0, 5);
+  const [maior] = categorias;
+  return {
+    titulo: `Análise de ${soOMes(mes)}`,
+    vazia: !categorias.length && !aberto && !maiores.length && !assinaturas.length && !doMes,
+    categorias: maior ? {
+      frase: `Em ${soOMes(mes)}, ${maior[1].nome} foi a maior Categoria de ${nome}, com ${dinheiro(maior[1].valor)} de ${dinheiro(classificado)} classificados.`,
+      legenda: `Gastos de ${nome} por Categoria em ${nomeDoMes(mes)}`,
+      rotulo: 'Categoria',
+      series: [{ nome: 'Gasto', cor: 'outras' }],
+      grupos: categorias.map(([id, x]) => ({ rotulo: x.nome, valores: [x.valor], cor: cor(id) })),
+      horizontal: true,
+      formatar: dinheiro,
+    } : null,
+    emAberto: aberto > 0 ? `${categorias.length ? 'Mais ' : ''}${dinheiro(aberto)} em aberto, sem Categoria.` : '',
+    maiores: maiores.map((m) => ({ dia: dia(m.date), compra: m.description, cartao: m.cartao, valor: dinheiro(m.amount) })),
+    assinaturas: assinaturas.map((x) => ({ nome: x.description, cartao: x.cartao, mensal: dinheiro(x.amount), anual: dinheiro(x.annual) })),
+    totalAnual: assinaturas.length
+      ? `${dinheiro(soma(assinaturas.map((x) => x.annual)))} por ano em ${plural(assinaturas.length, 'assinatura', 'assinaturas')}`
+      : '',
+    divisao: partes.map((p) => ({ rotulo: p.rotulo, valor: dinheiro(p.valor), nota: doMes > 0 ? `${Math.round((p.valor / doMes) * 100)}% do mês` : '' })),
+  };
+}
+
 /** O que a área mostra do cartão escolhido (ou de Todos); a aba que sumiu cai na primeira. */
-export function vistaDosCartoes(cartoes, id) {
+export function vistaDosCartoes(cartoes, id, cor = () => null) {
   const abas = abasDosCartoes(cartoes);
   const escolhida = abas.find((a) => a.id === id) ?? abas[0];
   const todos = escolhida.id === TODOS;
   const escolhidos = todos ? cartoes : cartoes.filter((c) => c.ref === escolhida.id);
   const [unico] = escolhidos;
+  const nome = todos ? 'todos os cartões' : escolhida.nome;
   return {
     id: escolhida.id,
-    nome: todos ? 'todos os cartões' : escolhida.nome,
+    nome,
     fonte: todos ? `soma dos ${cartoes.length} cartões` : unico.origin === 'fatura' ? 'da Fatura em PDF' : 'do Open Finance, todo dia',
     aberta: aberta(escolhidos, todos),
     limite: limite(escolhidos),
     faturas: faturasPorMes(escolhidos),
     parcelas: parcelas(escolhidos, todos),
     explicacao: !todos && unico.origin === 'fatura' ? EXPLICACAO_DA_FATURA : null,
+    analise: analise(escolhidos, todos, nome, cor),
   };
 }
 

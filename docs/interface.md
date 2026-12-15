@@ -163,8 +163,16 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   próximas em barras na mesma escala, as fechadas em "outras", o já lançado na cor da série e a estimativa pela média
   tracejada na mesma cor (no celular, só da aberta em diante); e as Compras parceladas numa tabela (compra, "N de M"
   com a barra dos Compromissos, valor, o mês da última). No cartão da esposa, a frase de que a Fatura entra pelo agente,
-  em PDF. A análise do mês (#41) entra depois das parcelas. O módulo dos gráficos ganhou a série `tracejada` (o
+  em PDF. O módulo dos gráficos ganhou a série `tracejada` (o
   previsto): só o contorno, tracejado, na cor da série, também na legenda; a cor das séries virou `currentColor`.
+  Depois das parcelas, a **análise do mês** (gflexdev/financas#41, sem quadro aprovado: segue o estudo), "Análise de
+  dezembro", em quatro blocos: Por Categoria (barras deitadas, cada Categoria na cor dela nos Gastos, pela série da
+  Casa, e neutra enquanto a série não chega; abaixo, o que ficou em aberto, escrito), Maiores compras (até 5) e
+  Assinaturas (a mesma compra, com o mesmo valor, todo mês, 3 meses seguidos), em tabelas de 3 colunas com o cartão
+  embaixo da compra em Todos, a das Assinaturas com o total por ano escrito, e Parcelado contra à vista (três números:
+  parcelas de meses anteriores, primeiras parcelas e à vista, com a parte do mês). Todos soma. Sem compra no mês (o
+  cartão da Fatura antes da Fatura do mês), uma caixa diz por quê. As barras ganharam a cor por grupo (`cor` no
+  grupo, numa série só), para a cor seguir a Categoria e não a série.
 - **Área Divergências** (gflexdev/financas#44, sem quadro no canvas): a fila do serviço em três grupos, na ordem
   dele: **Não bate** (o cartão no erro e ⚠ no título, como a Divergência da Mesa), **Falta dado** e **Falta classificar**
   (neutros). Cada item diz o que não bate, a descrição e os valores (com o esperado, quando há), o que fazer e o lado

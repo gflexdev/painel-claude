@@ -1,19 +1,22 @@
 // A área Cartões de Finanças (#/financas/cartoes, gflexdev/financas#40, quadro Web-Fin-Cartoes): um cartão por vez,
 // escolhido nos botões de alternar (Todos soma), com a fatura aberta e a barra do limite, as faturas fechadas e as
 // próximas num gráfico de barras (o previsto tracejado; no celular, só da aberta em diante) e as compras parceladas
-// em curso com a barra dos Compromissos. O endereço diz o cartão (`?cartao=<ref>`, o link das Divergências). Lê GET /api/financas/cartoes só com a área aberta (ao abrir e a cada minuto);
+// em curso com a barra dos Compromissos, e a análise do mês (gflexdev/financas#41): as Categorias em barras deitadas nas
+// cores dos Gastos, as maiores compras, as Assinaturas com o total anual e o parcelado contra à vista. O endereço diz o cartão (`?cartao=<ref>`, o link das Divergências). Lê GET /api/financas/cartoes só com a área aberta (ao abrir e a cada minuto);
 // travada, esquece o que leu. Só mostra. Camada de DOM sobre financas-cartoes.js.
 import { el } from './format.js';
 import { barras, figura } from './financas-graficos.js';
+import { coresDasCategorias } from './financas-gastos-serie.js';
 import {
   abasDosCartoes, cartaoDoEndereco, enderecoDoCartao, graficoDasFaturas, VAZIOS_DOS_CARTOES as VAZIOS, vistaDosCartoes,
 } from './financas-cartoes.js';
 
 /**
- * @param {{ api: object, caixa: Function, secao: Function, tabela: Function, repintar: () => void }} deps
- *   as peças da visão (financas-view.js); repintar pinta de novo, devolvendo o foco pelo data-foco.
+ * @param {{ api: object, caixa: Function, secao: Function, tabela: Function, repintar: () => void, serie: Function }} deps
+ *   as peças da visão (financas-view.js); repintar pinta de novo, devolvendo o foco pelo data-foco; serie(lado) é a
+ *   série dos Gastos do lado (a cor de cada Categoria), ou null.
  */
-export function createCartoes({ api, caixa, secao, tabela, repintar }) {
+export function createCartoes({ api, caixa, secao, tabela, repintar, serie }) {
   const semPonto = (texto) => String(texto ?? '').replace(/\.$/, '');
   /** null (lendo), { area } ou { erro } (com a área de antes, se havia). */
   let leitura = null;
@@ -120,6 +123,59 @@ export function createCartoes({ api, caixa, secao, tabela, repintar }) {
     return no;
   }
 
+  /** Uma tabela de 3 colunas (cabe em 320 px); a primeira é o th da linha, com o cartão em Todos. */
+  function lista(legenda, classe, colunas, itens, celulas) {
+    const linhas = itens.map((item) => {
+      const [primeira, ...resto] = celulas(item);
+      const tr = el('tr');
+      const th = el('th', 'fin-quem', primeira);
+      th.scope = 'row';
+      if (item.cartao) th.append(el('span', 'fin-nota-curta', item.cartao));
+      tr.append(th, ...resto.map((texto) => el('td', 'fin-num fin-direita', texto)));
+      return tr;
+    });
+    return tabela(legenda, classe, colunas.map((nome, i) => ({ nome, direita: i > 0 })), linhas);
+  }
+
+  /** A análise do mês: as Categorias, as maiores compras, as Assinaturas e o parcelado contra à vista. */
+  function analise(a) {
+    const { no } = secao(a.titulo);
+    if (a.vazia) {
+      no.append(caixa(VAZIOS.analise.titulo, VAZIOS.analise.texto));
+      return no;
+    }
+    const bloco = (titulo, ...filhos) => {
+      const cartao = el('div', 'fin-conta');
+      cartao.append(el('h3', 'fin-conta-nome', titulo), ...filhos.filter(Boolean));
+      return cartao;
+    };
+    no.append(
+      bloco(
+        'Por Categoria',
+        a.categorias ? figura(barras(a.categorias)) : null,
+        a.emAberto ? el('p', 'fin-quando', a.emAberto) : null,
+      ),
+      bloco(
+        'Maiores compras',
+        a.maiores.length
+          ? lista('Maiores compras do mês', 'maiores-compras', ['Compra', 'Dia', 'Valor'], a.maiores, (m) => [m.compra, m.dia, m.valor])
+          : el('p', 'fin-quando', 'Nenhuma compra no mês.'),
+      ),
+      bloco(
+        'Assinaturas',
+        a.assinaturas.length
+          ? lista('Assinaturas', 'assinaturas', ['Assinatura', 'Por mês', 'Por ano'], a.assinaturas, (x) => [x.nome, x.mensal, x.anual])
+          : el('p', 'fin-quando', 'Nenhuma compra repetida todo mês com o mesmo valor, nos últimos 3 meses.'),
+        a.totalAnual ? el('p', 'fin-quando', a.totalAnual) : null,
+      ),
+    );
+    const numeros = el('section', 'fin-numeros tres');
+    numeros.setAttribute('aria-label', 'Parcelado contra à vista');
+    numeros.append(...a.divisao.map((d) => numero(d)));
+    no.append(bloco('Parcelado contra à vista', numeros));
+    return no;
+  }
+
   return {
     async ler() {
       try {
@@ -132,7 +188,7 @@ export function createCartoes({ api, caixa, secao, tabela, repintar }) {
     limpar() { leitura = null; },
     retrato: () => JSON.stringify([leitura, escolhida]),
     seguir,
-    /** As seções da área; a análise do mês (gflexdev/financas#41) entra depois das parcelas. */
+    /** As seções da área; a análise do mês (gflexdev/financas#41) vem depois das parcelas. */
     secoes(celular) {
       seguir(location.hash);
       if (!leitura) {
@@ -145,7 +201,7 @@ export function createCartoes({ api, caixa, secao, tabela, repintar }) {
       if (!area) return [caixa('Não consegui ler os Cartões', `A leitura falhou (${semPonto(erro)}). O painel tenta de novo a cada minuto.`, { erro: true, status: true })];
       const falha = erro ? caixa('Não consegui ler os Cartões de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura.`, { erro: true, status: true }) : null;
       if (!area.cartoes.length) return [falha, caixa(VAZIOS.cartoes.titulo, VAZIOS.cartoes.texto)];
-      const v = vistaDosCartoes(area.cartoes, escolhida);
+      const v = vistaDosCartoes(area.cartoes, escolhida, coresDasCategorias(serie('casa')));
       escolhida = v.id;
       const { no: topo } = secao('Cartão');
       topo.classList.add('fin-cartoes-topo');
@@ -162,6 +218,7 @@ export function createCartoes({ api, caixa, secao, tabela, repintar }) {
         v.explicacao ? el('p', 'fin-aviso-conta', v.explicacao) : null,
         faturas(v, celular),
         parcelas(v),
+        v.analise ? analise(v.analise) : null,
       ];
     },
   };

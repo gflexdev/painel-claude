@@ -267,7 +267,7 @@ export function createFinancasView({ raiz, api, agora }) {
   const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa, serie: serieDo });
   const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
   const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
-  const cartoes = createCartoes({ api, caixa, secao, tabela, repintar: () => aberta && mostrar(true) });
+  const cartoes = createCartoes({ api, caixa, secao, tabela, repintar: () => aberta && mostrar(true), serie: serieDo });
   /** As áreas que leem a sua rota só abertas. */
   const daArea = { compromissos: comp, cartoes };
   /** As Divergências (gflexdev/financas#44): lidas em qualquer área, porque a aba mostra a contagem. */
