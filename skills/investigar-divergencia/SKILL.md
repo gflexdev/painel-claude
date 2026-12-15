@@ -145,6 +145,10 @@ A sessão do review acabou e a Mesa não achou o rascunho.
 
 ## Casos já vistos
 
+- **Train Staging · JAGUAR-BETA, 12–13/12** (antes das regras: hoje seria `prazo_executando`). A Train ficou a noite
+  inteira em executando com os 7 PRs já mesclados: não havia prazo por falta de sinal, então nada virou Divergência e
+  ninguém soube. Causa: o painel não dava prazo à Ação em executando (daí a regra `prazo_executando`, na
+  spec-auditoria). Origem painel; o trabalho estava feito, saída **resolver**.
 - **Train Staging · JAGUAR-BETA (4), 13/12** (`prazo_executando`). Virou Divergência às 22:35 da hora do Mac (01:35Z
   de 14/12) por "sessão parada, passo da Train sem heartbeat desde 22:15". O `run` rodava em segundo plano na
   vps-dev: terminou às 22:40, com saída 0, 4 min depois da Divergência, e os PRs #1284, #1319, #1321 e #1323 foram

@@ -877,6 +877,20 @@ test('a Investigação de uma Ação (a Divergência) lê o histórico e o log d
   assert.equal(filtros[0].ate, 1000);
 });
 
+test('a Investigação de uma Ação fica nela: a instrução da Divergência, e nem troca de modo nem passa para Livre', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda(DEMANDA);
+  registrarAcao(banco);
+  const { motor, abertas } = montar({ banco });
+  const id = await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'o retrato', modo: 'investigacao' });
+  await assentar();
+  assert.deepEqual(abertas[0].recebidas, [primeiroPedido('investigacao', 'o retrato', { divergencia: true })]);
+  await assert.rejects(motor.trocarModo(id, 'analise'), { code: 'modo-invalido', message: 'a Investigação de uma Divergência fica no modo Investigação' });
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'corrija' }), { code: 'modo-invalido', message: 'a Investigação de uma Divergência fica no modo Investigação' });
+  assert.equal(banco.sessao(id).modo, 'investigacao');
+  assert.equal(abertas.length, 1, 'nenhuma Livre aberta');
+});
+
 test('a trava recusa Edit e anota a linha na conversa; Bash fora da lista pergunta', async () => {
   const { motor, abertas } = montar();
   const id = await abrirLeitura(motor);
@@ -1148,13 +1162,3 @@ test('abrir com dono Ação: a sessão grava a Ação, nenhuma Demanda, e leva o
   assert.equal(motor.titulo(id), 'Review #1015');
 });
 
-test('passar para Livre numa sessão da Ação: a Livre nova é da mesma Ação, sem Demanda', async () => {
-  const { motor, banco } = montar();
-  registrarAcao(banco);
-  const id = await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Ache', modo: 'investigacao' });
-  const nova = await motor.passarParaLivre(id, { pedido: 'Siga.', comEntrega: true });
-  assert.equal(banco.sessao(nova).acaoId, 'a1');
-  assert.equal(banco.sessao(nova).demandaId, null);
-  assert.ok(banco.sessao(id).encerradaEm);
-  assert.equal(motor.titulo(nova), 'Review #1015');
-});

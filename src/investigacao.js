@@ -2,7 +2,7 @@
 // A Investigação de uma Divergência (spec-investigar-divergencia, 2 e 3; ADR 0008): o primeiro pedido da sessão (a
 // skill e o retrato da Divergência) e as leituras do servidor `painel` dessa sessão. As leituras são travadas no código:
 // não têm argumento, então só leem a Ação da sessão, e nenhuma escreve. Uma leitura nova (#175) entra em
-// LEITURAS_DA_INVESTIGACAO, em leiturasDaInvestigacao e em FERRAMENTAS_DO_PAINEL (src/trava-leitura.js).
+// LEITURAS_DA_INVESTIGACAO (o servidor e a trava a leem dali) e em leiturasDaInvestigacao.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -31,6 +31,18 @@ const resumo = (a) => ({
   maquina: a.maquina, comando: a.comando, pedidaEm: iso(a.pedidaEm), nota: a.nota ?? null,
 });
 
+/** A Ação, para a Investigação: o retrato do primeiro pedido (`acao`, `historico`) e a leitura historico_da_acao. */
+export function historicoDaInvestigacao(banco, a) {
+  const velha = a.refeitaDe ? banco.lerAcao(a.refeitaDe) : null;
+  return {
+    acao: resumo(a),
+    historico: eventos(banco.historicoDaAcao(a.id)),
+    sessoes: banco.sessoesDaAcao(a.id).map((s) => ({ id: s.id, modo: s.modo, maquina: s.maquina, cwd: s.cwd, abertaEm: iso(s.abertaEm), encerradaEm: iso(s.encerradaEm) })),
+    refeitaDe: velha && { ...resumo(velha), historico: eventos(banco.historicoDaAcao(velha.id)) },
+    refeitaPor: banco.refeitaPor(a.id),
+  };
+}
+
 /**
  * As leituras de uma sessão que investiga a Ação `acaoId`. Cada uma lança quando não consegue ler; o servidor devolve
  * o erro como resultado (src/ferramentas-painel.js), e isso já é um achado.
@@ -44,17 +56,7 @@ export function leiturasDaInvestigacao({ acaoId, banco, lerLog, raiaDe, agora })
     return a;
   };
   return {
-    historico_da_acao() {
-      const a = acao();
-      const velha = a.refeitaDe ? banco.lerAcao(a.refeitaDe) : null;
-      return {
-        acao: resumo(a),
-        historico: eventos(banco.historicoDaAcao(a.id)),
-        sessoes: banco.sessoesDaAcao(a.id).map((s) => ({ id: s.id, modo: s.modo, maquina: s.maquina, cwd: s.cwd, abertaEm: iso(s.abertaEm), encerradaEm: iso(s.encerradaEm) })),
-        refeitaDe: velha && { ...resumo(velha), historico: eventos(banco.historicoDaAcao(velha.id)) },
-        refeitaPor: banco.refeitaPor(a.id),
-      };
-    },
+    historico_da_acao: () => historicoDaInvestigacao(banco, acao()),
     log() {
       const a = acao();
       const [desde, ate] = [a.pedidaEm - JANELA_ANTES_MS, agora()];

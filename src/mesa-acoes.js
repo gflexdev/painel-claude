@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { CATALOGO, ESPERA_FORA, aplicar, efeitoDe, esperadoDe, semResposta } from './acoes.js';
 import { MAC_ID } from './config.js';
-import { leiturasDaInvestigacao, lerSkill, pedidoDaInvestigacao } from './investigacao.js';
+import { historicoDaInvestigacao, lerSkill, pedidoDaInvestigacao } from './investigacao.js';
 import { MODOS, ehLeitura } from './modos.js';
 import { raiaPeloId } from './mesa-raias.js';
 import { pipelineDaFicha } from './mesa-plugin.js';
@@ -33,6 +33,8 @@ const FORA = 'o Dev-flow não respondeu; os ▶ voltam quando ele responder';
 
 
 const falha = (status, texto) => Object.assign(new Error(texto), { status });
+/** A sessão de leitura de uma Ação é a Investigação da Divergência dela, não a que executa a Ação. */
+const investiga = (sessao) => ehLeitura(sessao.modo);
 const emEspera = (l) => Boolean(l.espera?.em_espera);
 /** O número da Change, o que a Mesa mostra: o `prod`, ou o que houver. */
 export const numeroDaChange = (l) => l.prod ?? l.hml ?? l.review;
@@ -266,9 +268,9 @@ export function createMesaAcoes(deps) {
   }
 
   /** A sessão que executa a Ação (a do review, da Train): a de leitura é a Investigação da Divergência, não conta. */
-  const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).findLast((s) => !ehLeitura(s.modo)) ?? null;
+  const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).findLast((s) => !investiga(s)) ?? null;
   /** A Investigação aberta da Divergência, ou null (uma por Divergência; encerrada, o Investigar abre outra). */
-  const investigacaoDa = (id) => banco.sessoesDaAcao(id).findLast((s) => ehLeitura(s.modo) && !s.encerradaEm) ?? null;
+  const investigacaoDa = (id) => banco.sessoesDaAcao(id).findLast((s) => investiga(s) && !s.encerradaEm) ?? null;
   const rascunhoDaAcao = (a) => {
     const raia = raiaDa(a);
     return Boolean(raia) && medicao.estado(raia.id).rascunhos.some((r) => r.pr === a.changes[0]?.pr);
@@ -601,13 +603,14 @@ export function createMesaAcoes(deps) {
     if (!raia) throw falha(409, 'a raia da Ação saiu da Mesa');
     const pasta = raia.clones[MAC_ID];
     if (!pasta) throw falha(409, 'a raia não tem o clone no Mac: a Investigação roda no Mac');
-    const { acao, historico } = leiturasDaInvestigacao({ acaoId: a.id, banco, lerLog: () => [], raiaDe: () => raia.id, agora }).historico_da_acao();
+    const { acao, historico } = historicoDaInvestigacao(banco, a);
     try {
       return await abrirSessaoDaAcao({
         acao: a, pasta, maquina: MAC_ID, modelo: modelo ?? MODOS.investigacao.modelo, modo: 'investigacao', pedido: pedidoDaInvestigacao({ acao, historico, skill }),
       });
     } catch (error) {
-      throw falha(502, error.message);
+      // A pasta que não existe (400) segue com o status dela; o resto é a sessão que não abriu.
+      throw error.status ? error : falha(502, error.message);
     }
   }
 
@@ -656,7 +659,7 @@ export function createMesaAcoes(deps) {
       const sessao = banco.sessao(depois.id);
       const acaoId = sessao?.acaoId;
       // A Investigação só lê: o turno dela não muda nada no Dev-flow.
-      if (acaoId && !ehLeitura(sessao.modo)) {
+      if (acaoId && !investiga(sessao)) {
         conferir(acaoId);
         // O review pode ter salvo o rascunho: relê os rascunhos já, para os botões da decisão virem sem esperar a medição.
         const acao = banco.lerAcao(acaoId);
@@ -824,7 +827,7 @@ export function createMesaAcoes(deps) {
      */
     fimPorFora: (sessionId) => {
       const sessao = banco.sessao(sessionId);
-      return Boolean(sessao?.acaoId) && !ehLeitura(sessao.modo);
+      return Boolean(sessao?.acaoId) && !investiga(sessao);
     },
     /** Para os testes: espera o que está na fila. */
     ocioso: () => fila,

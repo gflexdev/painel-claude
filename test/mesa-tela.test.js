@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CAIXAS, acaoAberta, andamento, efeitoVisto, saidaRecomendada, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
-  maquinasDaRaia, mesaDoEndereco, rotaDaInvestigacao, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
+  maquinasDaRaia, mesaDoEndereco, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
 const MIN = 60_000;
@@ -50,8 +50,7 @@ test('o endereço da Mesa: #/mesa, a raia, a caixa e a ficha, codificados, e de 
   assert.deepEqual(mesaDoEndereco(rotaDaAcao('HER · BETA', '4f1c-9a')), { raia: 'HER · BETA', caixa: null, pr: null, acao: '4f1c-9a' });
   assert.deepEqual(mesaDoEndereco('#/mesa/BETA/acao/../x'), { raia: 'BETA', caixa: null, pr: null }, 'id torto abre a raia');
   // O Investigar do Aviso da Divergência: abre a Ação e pede a Investigação dela.
-  assert.equal(rotaDaInvestigacao('HER · BETA', '4f1c-9a'), '#/mesa/HER%20%C2%B7%20BETA/acao/4f1c-9a/investigar');
-  assert.deepEqual(mesaDoEndereco(rotaDaInvestigacao('BETA', '4f1c-9a')), { raia: 'BETA', caixa: null, pr: null, acao: '4f1c-9a', investigar: true });
+  assert.deepEqual(mesaDoEndereco('#/mesa/HER%20%C2%B7%20BETA/acao/4f1c-9a/investigar'), { raia: 'HER · BETA', caixa: null, pr: null, acao: '4f1c-9a', investigar: true });
   assert.deepEqual(mesaDoEndereco('#/mesa/BETA/acao/4f1c-9a/outra'), { raia: 'BETA', caixa: null, pr: null }, 'outro pedaço abre a raia');
   assert.equal(mesaDoEndereco('#sessao=abc'), null);
   assert.deepEqual(CAIXAS.map((c) => c.id), ['revisar', 'staging', 'validacao', 'production']);
@@ -720,7 +719,7 @@ test('a Ação aberta: esperado × o que o Dev-flow mostra, quem, quando, como, 
   assert.deepEqual([v.saidas, v.refeitaDe, v.refeitaPor], [true, rotaDaAcao('BETA', 'n0'), null]);
   // A Divergência pode ser investigada; a Investigação aberta muda só a dica (o Investigar volta a ela).
   assert.deepEqual(v.investigar, { aberta: false, dica: 'Uma sessão no Mac lê o histórico e o log desta Ação e diz a causa. A saída continua sendo sua.' });
-  assert.deepEqual(acaoAberta({ ...a, investigacao: 's9' }, MAQUINAS, AGORA).investigar, { aberta: true, dica: 'A Investigação está aberta: Investigar volta para a conversa dela.' });
+  assert.deepEqual(acaoAberta({ ...a, investigacao: 's9' }, MAQUINAS, AGORA).investigar, { aberta: true, dica: 'A Investigação está aberta: Investigar volta para a sessão dela.' });
   const resolvida = acaoAberta({ ...a, estado: 'resolvida', nota: 'subi à mão', refeitaPor: 'n9', lidaEm: null }, MAQUINAS, AGORA);
   assert.deepEqual([resolvida.saidas, resolvida.nota, resolvida.refeitaPor, resolvida.lido], [false, 'subi à mão', rotaDaAcao('BETA', 'n9'), null]);
   assert.equal(resolvida.selo.t, 'Resolvida');

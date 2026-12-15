@@ -100,3 +100,12 @@ test('toda ferramenta do servidor "painel" passa pela trava de leitura sem cart�
   const fora = registradas.map((n) => `mcp__painel__${n}`).filter((n) => !FERRAMENTAS_DO_PAINEL.includes(n));
   assert.deepEqual(fora, [], 'ponha a ferramenta nova em FERRAMENTAS_DO_PAINEL (src/trava-leitura.js)');
 });
+
+test('propor_modo na Investigação de uma Divergência recusa: quem sai dela é o dono', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.registrarAcao({ id: 'a1', projeto: 'loja', tipo: 'review', changes: [], titulo: 'Review', estado: 'divergencia', quem: 'mac', pedidaEm: 1 }, 'x');
+  banco.criarSessao({ id: 's1', acaoId: 'a1', modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
+  const acoes = acoesDoPainel({ id: 's1', banco, agora: () => 50, aoMudar: () => assert.fail('não avisa') });
+  assert.throws(() => acoes.proporModo({ modo: 'livre', motivo: 'corrigir' }), /fica no modo Investigação/);
+  assert.equal(banco.sessao('s1').propostaModo, null);
+});

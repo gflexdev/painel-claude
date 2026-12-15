@@ -73,6 +73,12 @@ export function cabecaDaEntrega(entrega, total) {
 /** A frase da faixa de concluir: "A Investigação entregou achados às 09:41." */
 export const fraseDaFaixa = (entrega) => `A ${nomeDoModo(entrega.modo)} entregou ${NA_FRASE[entrega.tipo] ?? entrega.tipo} às ${hora(entrega.criadaEm)}.`;
 
+/**
+ * O bloco Modo (Trocar e Passar para Livre) aparece na sessão de leitura viva de uma demanda. A de uma Ação é a
+ * Investigação de uma Divergência: fica no modo Investigação (ADR 0008), então ele some.
+ */
+export const mostraBlocoDoModo = (data) => Array.isArray(data.conversa) && Boolean(data.motorInfo) && data.status !== 'ended'
+  && ehLeitura(data.motorInfo.modo) && Boolean(data.demanda);
 /** A faixa de concluir aparece com a entrega mais nova sem resposta, numa demanda ainda aberta. */
 export const mostraFaixa = ({ entrega, estado }) => Boolean(entrega && !entrega.respondidaEm && estado?.estado !== 'concluida');
 

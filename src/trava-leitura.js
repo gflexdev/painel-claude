@@ -5,14 +5,15 @@
 // O Bash é lido como o shell leria (zsh no Mac, bash na VPS): o que muda onde a aspa fecha ou o que o programa
 // recebe (escape, expansão, subshell, chaves, comentário, heredoc, redireção para arquivo, fundo) pergunta antes de
 // qualquer outra regra; o resto é partido em partes e palavras, e cada parte tem de estar na lista de leitura.
+import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
 
 const RECUSADAS = new Set(['Write', 'Edit', 'NotebookEdit', 'EnterWorktree']);
 const SUBAGENTE = new Set(['Agent', 'Task']);
 /**
- * As ferramentas do servidor `painel` (src/ferramentas-painel.js): passam sem cartão. Uma ferramenta nova do servidor
- * entra aqui (o teste dele confere); as leituras da Investigação só existem na sessão de uma Divergência.
+ * As ferramentas do servidor `painel` (src/ferramentas-painel.js): passam sem cartão. As leituras da Investigação
+ * (só na sessão de uma Divergência) vêm da lista delas; outra ferramenta nova do servidor entra aqui (o teste confere).
  */
-export const FERRAMENTAS_DO_PAINEL = Object.freeze(['mcp__painel__entregar', 'mcp__painel__propor_modo', 'mcp__painel__historico_da_acao', 'mcp__painel__log']);
+export const FERRAMENTAS_DO_PAINEL = Object.freeze(['entregar', 'propor_modo', ...LEITURAS_DA_INVESTIGACAO.map((l) => l.nome)].map((n) => `mcp__painel__${n}`));
 const LIVRES = new Set([
   'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'TodoWrite', 'AskUserQuestion', 'Skill', 'ToolSearch', 'SubagentHandback',
   ...FERRAMENTAS_DO_PAINEL,

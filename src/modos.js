@@ -26,9 +26,25 @@ const FECHA = '[Fim da instrução]';
 const TROCA = (nome) => `Modo agora: ${nome}.`;
 const BLOCO = /^(?:Modo agora: ([^\n]+)\.\n\n)?\[Instrução do modo ([^\]\n]+)\]\n([\s\S]*?)\n\[Fim da instrução\](?:\n\n([\s\S]*))?$/;
 
-/** O texto da instrução de um modo de leitura; '' no Livre. */
-export function instrucaoDoModo(modo) {
+/** Fica no modo: a Investigação de uma Divergência não troca de modo nem passa para Livre (ADR 0008). */
+export const FICA_NA_INVESTIGACAO = 'a Investigação de uma Divergência fica no modo Investigação';
+
+/**
+ * A Investigação de uma Divergência (spec-investigar-divergencia, 2): só diagnostica. A sessão é da Ação, sem demanda
+ * para o `entregar`, e o que é da máquina da Ação chega pelas leituras do servidor `painel`, nunca por ssh solto.
+ */
+const INSTRUCAO_DA_DIVERGENCIA = [
+  'Você está no modo Investigação do painel, investigando uma Divergência da Mesa: só leitura.',
+  '- Pode ler código e rodar comandos de leitura no Mac (git log, rg, db query). O que é da máquina da Ação (o transcript, o clone) chega pelas leituras do servidor painel (mcp__painel__*), não por ssh.',
+  '- Não edite arquivos: Write, Edit e NotebookEdit são recusados. Comando fora da lista de leitura pede o OK do dono num cartão; se ele negar, siga sem.',
+  '- Escreva os achados na conversa, em markdown, com a evidência: a sessão é da Ação, sem demanda onde guardar uma entrega.',
+  '- Não troque de modo nem peça um ato ao dono: você diagnostica e recomenda; quem sai da Divergência é o dono.',
+].join('\n');
+
+/** O texto da instrução de um modo de leitura; '' no Livre. `divergencia`: a Investigação de uma Divergência. */
+export function instrucaoDoModo(modo, { divergencia = false } = {}) {
   if (!ehLeitura(modo)) return '';
+  if (divergencia && modo === 'investigacao') return INSTRUCAO_DA_DIVERGENCIA;
   const { nome, entrega } = MODOS[modo];
   const outro = modo === 'investigacao' ? 'analise' : 'investigacao';
   return [
@@ -40,10 +56,10 @@ export function instrucaoDoModo(modo) {
   ].join('\n');
 }
 
-const bloco = (modo) => `${ABRE(nomeDoModo(modo))}\n${instrucaoDoModo(modo)}\n${FECHA}`;
+const bloco = (modo, opcoes) => `${ABRE(nomeDoModo(modo))}\n${instrucaoDoModo(modo, opcoes)}\n${FECHA}`;
 
 /** O primeiro pedido de uma sessão: no modo de leitura, com a instrução na frente (uma mensagem, um turno). */
-export const primeiroPedido = (modo, pedido) => (ehLeitura(modo) ? `${bloco(modo)}\n\n${pedido}` : pedido);
+export const primeiroPedido = (modo, pedido, opcoes) => (ehLeitura(modo) ? `${bloco(modo, opcoes)}\n\n${pedido}` : pedido);
 
 /** A mensagem da troca de modo na mesma sessão. */
 export const mensagemDeTroca = (modo) => `${TROCA(nomeDoModo(modo))}\n\n${bloco(modo)}`;

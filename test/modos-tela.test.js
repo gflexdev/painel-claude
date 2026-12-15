@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MODELO_DO_MODO, MODOS_DA_TELA, MODO_DE_PARTIDA, cabecaDaEntrega, ehLeitura, erroDoLivre, fraseDaFaixa, linhaDaDemanda,
-  mostraFaixa, nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, textoDaProposta, textoDoLivre,
+  mostraBlocoDoModo, mostraFaixa, nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, textoDaProposta, textoDoLivre,
 } from '../public/modos.js';
 import { MODOS } from '../src/modos.js';
 
@@ -40,6 +40,15 @@ test('bloco Modo e bloco Demanda', () => {
   assert.equal(outroModo('livre'), null);
   assert.equal(linhaDaDemanda({ estado: { estado: 'sua-vez' }, sessoes: 1, entregas: 1 }), 'Sua vez · 1 sessão · 1 entrega');
   assert.equal(linhaDaDemanda({ estado: { estado: 'parada' }, sessoes: 2, entregas: 0 }), 'Parada · 2 sessões · sem entrega ainda');
+});
+
+test('o bloco Modo (Trocar e Passar para Livre): só na sessão de leitura viva de uma demanda; a Investigação de uma Divergência fica no modo', () => {
+  const sessao = { status: 'idle', conversa: [], motorInfo: { modo: 'investigacao' }, demanda: { id: 'd1' } };
+  assert.equal(mostraBlocoDoModo(sessao), true);
+  assert.equal(mostraBlocoDoModo({ ...sessao, demanda: null }), false, 'a da Ação');
+  assert.equal(mostraBlocoDoModo({ ...sessao, status: 'ended' }), false);
+  assert.equal(mostraBlocoDoModo({ ...sessao, motorInfo: { modo: 'livre' } }), false);
+  assert.equal(mostraBlocoDoModo({ ...sessao, conversa: undefined }), false, 'sessão de fora');
 });
 
 test('entrega: cabeça do bloco, frase da faixa e quando a faixa aparece', () => {

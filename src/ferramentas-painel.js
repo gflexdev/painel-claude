@@ -5,7 +5,7 @@
 // SDK; o esquema zod é a primeira validação e as ações conferem de novo.
 import { z } from 'zod';
 import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
-import { MODOS, nomeDoModo } from './modos.js';
+import { FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
 
 export const TIPOS_DE_ENTREGA = Object.freeze(['achados', 'proposta', 'plano', 'spec', 'decisoes']);
 export const MAX_ENTREGA = 100_000;
@@ -41,6 +41,7 @@ export function acoesDoPainel({ id, banco, agora, aoMudar }) {
       if (!MODOS_PROPOSTOS.includes(modo)) throw new Error(`modo deve ser ${MODOS_PROPOSTOS.join(', ')}`);
       if (!textoValido(motivo, MAX_MOTIVO)) throw new Error(`motivo de 1 a ${MAX_MOTIVO} caracteres`);
       const sessao = sessaoViva();
+      if (sessao.acaoId) throw new Error(FICA_NA_INVESTIGACAO);
       if (sessao.modo === modo) throw new Error(`a sessão já está no modo ${nomeDoModo(modo)}`);
       banco.proporModo(id, { modo, motivo: motivo.trim() });
       aoMudar({ proposta: modo });

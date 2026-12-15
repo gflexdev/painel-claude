@@ -108,6 +108,6 @@ test('a skill tem uma seção para cada regra que produz Divergência', () => {
 test('a skill tem o roteiro, os casos já vistos e as regras de conduta', () => {
   const skill = lerSkill();
   for (const titulo of ['## Roteiro', '## Regras', '## Casos já vistos', '## Conduta']) assert.ok(skill.includes(titulo), `falta ${titulo}`);
-  for (const caso of ['JAGUAR-BETA', '13/12', '22:40', '#1277', '14/12']) assert.ok(skill.includes(caso), `falta o caso ${caso}`);
+  for (const caso of ['12–13/12', 'JAGUAR-BETA', '13/12', '22:40', '#1277', '14/12']) assert.ok(skill.includes(caso), `falta o caso ${caso}`);
   assert.match(skill, /inconclusiva/);
 });

@@ -17,7 +17,7 @@ import { MAC_ID } from './config.js';
 import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
 import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
-import { ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
+import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico } from './motor-eventos.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
@@ -476,7 +476,8 @@ export function createMotor(deps) {
     const pronto = iniciar(id, { cwd: dono.pasta, modelo, retomar: false });
     abrindo.set(id, pronto);
     try {
-      mandar(id, await pronto, primeiroPedido(modo, pedido));
+      // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js).
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao' }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
@@ -539,6 +540,7 @@ export function createMotor(deps) {
      */
     async trocarModo(id, modo) {
       const sessao = sessaoAberta(id);
+      if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
       if (typeof modo !== 'string' || !ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
         throw modoInvalido('a troca na mesma sessão é só entre Investigação e Análise');
       }
@@ -561,16 +563,17 @@ export function createMotor(deps) {
     async passarParaLivre(id, { pedido, comEntrega }) {
       const sessao = sessaoAberta(id);
       if (!ehLeitura(sessao.modo)) throw modoInvalido('a sessão já é Livre');
+      // Uma Livre que escreve, dona da Ação, sairia da Divergência por fora do dono (ADR 0008).
+      if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
       if (passandoParaLivre.has(id)) throw Object.assign(new Error('já está passando para Livre'), { code: 'em-andamento' });
       passandoParaLivre.add(id);
       try {
-        // A Livre é do mesmo dono. A sessão da Ação não tem Demanda nem entrega; a pasta e o título vêm dela.
-        const demanda = sessao.demandaId ? banco.demanda(sessao.demandaId) : null;
-        const dono = demanda ? { tipo: 'demanda', ...demanda } : { tipo: 'acao', id: sessao.acaoId, titulo: titulos.get(id), pasta: sessao.cwd };
-        const entrega = comEntrega && demanda ? banco.ultimaEntrega(demanda.id) : null;
-        const nova = await abrir({ dono, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
+        // A Livre é da mesma demanda (a de leitura de uma Ação, a Investigação, foi recusada acima).
+        const demanda = banco.demanda(sessao.demandaId);
+        const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
+        const nova = await abrir({ dono: { tipo: 'demanda', ...demanda }, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
         // Concluída enquanto a Livre abria: a nova não fica órfã numa demanda concluída.
-        if (demanda && banco.demanda(demanda.id)?.concluidaEm) {
+        if (banco.demanda(demanda.id)?.concluidaEm) {
           encerrar(nova);
           throw Object.assign(new Error('demanda concluída'), { code: 'encerrada' });
         }

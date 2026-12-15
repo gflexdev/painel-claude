@@ -72,8 +72,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   "Dar por resolvida" nunca fica desligado pela nota vazia: o clique põe o foco na nota e diz o que falta.
 - **Investigar a Divergência** (#174, sem quadro): no pé do bloco "O que fazer", uma dica apagada à esquerda e o botão
   neutro **Investigar** à direita (quebram em duas linhas no estreito). Só aparece com o Ajuste Abrir sessões. O clique
-  abre a sessão de Investigação no Mac, ou a que já existe, e leva à conversa dela; com ela aberta, a dica diz que o
-  Investigar volta para a conversa. Enquanto abre (a conta do Claude pode levar 30 s), o botão diz "Abrindo…" e fica
+  abre a Sessão de Investigação no Mac, ou a que já existe, e leva ao detalhe dela; com ela aberta, a dica diz que o
+  Investigar volta para a Sessão dela. Enquanto abre (a conta do Claude pode levar 30 s), o botão diz "Abrindo…" e fica
   `aria-disabled`, para o foco não sair dele; a falha fica no bloco, no erro, em `role="alert"`. O Aviso da Divergência
   tem o botão Investigar, que abre a Ação e pede a Investigação (`#/mesa/<raia>/acao/<id>/investigar`); o endereço volta
   ao da Ação logo depois, para recarregar não pedir de novo.
