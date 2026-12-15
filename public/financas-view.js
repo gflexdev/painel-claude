@@ -837,11 +837,14 @@ export function createFinancasView({ raiz, api, agora }) {
     return no;
   }
 
-  /** Os quatro números do dia: cada um é um link para a área de onde ele vem; o caixa negativo, no erro e com o sinal. */
+  /**
+   * Os quatro números do dia: cada um é um link para a área de onde ele vem; o caixa negativo, no erro e com o sinal, e
+   * a variação desde ontem pelos saldos de cada conta (os mesmos da linha do saldo em Contas).
+   */
   function numerosSecao(p) {
     const no = el('section', 'fin-numeros');
     no.setAttribute('aria-label', 'Os números do dia');
-    no.append(...numerosDoDia(p, series.casa).map((n) => {
+    no.append(...numerosDoDia(p, series.casa, contas.saldos(p)).map((n) => {
       const link = el('a', 'fin-numero');
       link.href = n.href;
       link.dataset.foco = `numero:${n.id}`;

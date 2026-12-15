@@ -2,7 +2,7 @@
 // quatro números do dia, o caixa projetado, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
 // contas sobre a Projeção (e o relatório dos Gastos da Casa no mês); o financas-view.js desenha.
 import { comFiltro, contagemDaAba, destinoDaDivergencia, itemDaDivergencia } from './financas-divergencias.js';
-import { AREAS, dia, diasEntre, dinheiro, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
+import { AREAS, dia, diaAntes, diasEntre, dinheiro, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
 import { porcentoSobreAMedia, RITMO_IGUAL, ritmoAteHoje } from './financas-gastos-serie.js';
 
 /** Para você mostra no máximo tantos itens. */
@@ -75,14 +75,36 @@ export function ritmoDoGasto(total, media, diaDoMes) {
   return porcento > 0 ? { destaque: `+${porcento}%`, texto: ` sobre a ${ate}` } : { destaque: `${-porcento}%`, texto: ` abaixo da ${ate}` };
 }
 
-/** O caixa de um lado hoje: a soma dos saldos das contas correntes (a Conta de passagem fica fora). */
-function caixaDoLado(p, lado) {
+/**
+ * Quanto o caixa mudou de ontem para hoje, pelos saldos para trás de cada conta (GET /api/financas/contas/<ref>/saldos,
+ * os mesmos da linha do saldo em Contas). null enquanto lê, ou se falta o de alguma conta: uma parte enganaria.
+ */
+function variacaoDesdeOntem(contas, saldos, hoje) {
+  const ontem = diaAntes(hoje);
+  let soma = 0;
+  for (const c of contas) {
+    const dias = saldos?.get(c.ref)?.balances ?? [];
+    const [de, ate] = [ontem, hoje].map((d) => dias.find((b) => b.date === d)?.balance);
+    if (typeof de !== 'number' || typeof ate !== 'number') return null;
+    soma += ate - de;
+  }
+  return Math.round(soma * 100) / 100;
+}
+
+/** "+R$ 100,00 desde ontem", "−R$ 200,00 desde ontem" ou "igual a ontem". */
+function textoDaVariacao(v) {
+  if (Math.round(v * 100) === 0) return 'igual a ontem';
+  return `${v > 0 ? '+' : ''}${dinheiro(v)} desde ontem`;
+}
+
+/** O caixa de um lado hoje: a soma dos saldos das contas correntes (a Conta de passagem fica fora), com a variação desde ontem. */
+function caixaDoLado(p, lado, saldos) {
   const contas = p.accounts.map((l) => l.account).filter((c) => c.side === lado && !c.passThrough);
   const comSaldo = contas.filter((c) => typeof c.balance === 'number');
   const semSaldo = contas.filter((c) => typeof c.balance !== 'number');
   const soma = comSaldo.reduce((s, c) => s + c.balance, 0);
-  // shortcut: sem a variação desde ontem, que pede o saldo de ontem; entra com os saldos para trás (gflexdev/financas#47).
-  let nota = plural(contas.length, 'conta', 'contas');
+  const variacao = comSaldo.length ? variacaoDesdeOntem(comSaldo, saldos, p.today) : null;
+  let nota = variacao === null ? plural(contas.length, 'conta', 'contas') : textoDaVariacao(variacao);
   if (!contas.length) nota = `nenhuma conta da ${NOME_DO_LADO[lado]}`;
   else if (semSaldo.length) nota = `sem o saldo da ${LISTA.format(semSaldo.map((c) => c.name))}`;
   return {
@@ -115,8 +137,11 @@ function gastoDoMes(p, gasto) {
   return { ...base, valor: dinheiro(hoje.total), destaque, nota: texto };
 }
 
-/** Os quatro números do dia, na ordem do quadro; cada um leva à área de onde ele vem. */
-export const numerosDoDia = (p, gasto) => [caixaDoLado(p, 'casa'), caixaDoLado(p, 'gflex'), faturas(p), gastoDoMes(p, gasto)];
+/**
+ * Os quatro números do dia, na ordem do quadro; cada um leva à área de onde ele vem. `saldos`: os saldos para trás de
+ * cada conta (Map ref → resposta da rota), ou null enquanto lê.
+ */
+export const numerosDoDia = (p, gasto, saldos = null) => [caixaDoLado(p, 'casa', saldos), caixaDoLado(p, 'gflex', saldos), faturas(p), gastoDoMes(p, gasto)];
 
 /** O que entra e sai nos próximos 7 dias, de todas as contas, pela data; e o total ("−R$ 439,90 no total"). */
 export function proximos7Dias(p) {

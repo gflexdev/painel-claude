@@ -104,12 +104,14 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   batem, até 5, pelo prazo; cada item com um botão neutro que leva ao lugar onde se resolve: a conta ou a Conexão em
   Contas, a parcela em Compromissos, a Divergência onde a área Divergências leva; o Aviso de Conexão sem valor; a
   Divergência no erro, como a falta de saldo; quando não cabe, "Ver as N Divergências" abaixo da lista; sem nenhum,
-  "Nada precisa de você hoje", neutro), os quatro números do dia (o caixa de cada lado, só as contas correntes;
+  "Nada precisa de você hoje", neutro), os quatro números do dia (o caixa de cada lado, só as contas correntes, com a
+  variação desde ontem pelos saldos para trás de cada conta, só com o sinal, sem cor, e sem ela enquanto lê ou se falta
+  o de alguma conta;
   as faturas dos 30 dias; o gasto da Casa no mês contra a média até o dia, a diferença em negrito, sem cor), cada um
   um link para a sua área, em 4 colunas ou 2 × 2 quando a visão estreita, e, só no painel largo, os próximos 7 dias.
   O caixa negativo usa o erro com o sinal. Contas fica com as contas de cada lado e o Enviar extrato; Compromissos com
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
-  abaixo). Ainda fora: a variação do caixa desde ontem (entra com a sua fatia). O "ir até lá" que
+  abaixo). O "ir até lá" que
   chega a Contas (`?conta=`, `?conexao=`) ou a Compromissos (`?financiamento=`, `?contaFixa=`) leva o item à vista,
   com o foco nele e a borda do foco (aberto, se é a linha da conta no celular), uma vez por endereço.
 - **Gráficos de Finanças** (gflexdev/financas#33, `financas-graficos.js`): SVG feito à mão, sem biblioteca, com três

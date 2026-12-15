@@ -1,7 +1,8 @@
 // A área Contas de Finanças (gflexdev/financas#34, quadro Web-Fin-Contas): as seções das Conexões e das Reservas,
 // abaixo das contas de cada lado (que o financas-view.js desenha). Lê GET /api/financas/conexoes e
 // GET /api/financas/investimentos a cada Projeção nova (a sincronização que muda uma muda a outra) e repinta. E a linha
-// pequena do saldo de cada conta (gflexdev/financas#47), de GET /api/financas/contas/<ref>/saldos, também a cada Projeção.
+// pequena do saldo de cada conta (gflexdev/financas#47), de GET /api/financas/contas/<ref>/saldos, também a cada Projeção;
+// os mesmos saldos dão ao Resumo a variação do caixa desde ontem.
 // Só mostra; nada vai ao log.
 import { el } from './format.js';
 import { linhaDoSaldo, linhasDasConexoes, reservasPorTipo } from './financas-contas.js';
@@ -9,7 +10,7 @@ import { linhaPequena, linhaPequenaNo } from './financas-graficos.js';
 
 /**
  * @param {{ api: object, agora: () => number, repintar: () => void, caixa: Function, secao: Function }} deps
- * @returns {{ secoes: (p: object) => HTMLElement[] }}
+ * @returns {{ secoes: (p: object) => HTMLElement[], saldos: (p: object) => Map<string, object>, linhaDoSaldo: Function }}
  */
 export function createContas({ api, agora, repintar, caixa, secao }) {
   /** A Projeção da última leitura: outra (a releitura do minuto que mudou algo, ou depois de destravar) lê de novo. */
@@ -93,17 +94,28 @@ export function createContas({ api, agora, repintar, caixa, secao }) {
     const refs = p.accounts.map((l) => l.account.ref);
     const lidos = await Promise.allSettled(refs.map((ref) => api.get(`/api/financas/contas/${encodeURIComponent(ref)}/saldos`)));
     if (p !== saldosPara) return;
-    saldos = new Map(refs.flatMap((ref, i) => (lidos[i].status === 'fulfilled' ? [[ref, lidos[i].value]] : [])));
-    repintar();
+    const novos = new Map(refs.flatMap((ref, i) => (lidos[i].status === 'fulfilled' ? [[ref, lidos[i].value]] : [])));
+    // Igual ao de antes (a releitura do minuto), não repinta: o foco e o leitor de tela ficam onde estão.
+    const mudou = JSON.stringify([...novos]) !== JSON.stringify([...saldos]);
+    saldos = novos;
+    if (mudou) repintar();
+  }
+
+  /** Os saldos para trás de cada conta (ref → resposta), lidos a cada Projeção nova; os de antes enquanto lê. */
+  function saldosDe(p) {
+    if (p !== saldosPara) {
+      saldosPara = p;
+      lerSaldos(p);
+    }
+    return saldos;
   }
 
   return {
+    /** Para a variação do caixa desde ontem, no Resumo (gflexdev/financas#30). */
+    saldos: saldosDe,
     /** (conta) => a linha pequena do saldo, ou null enquanto lê, sem saldo ou se a leitura falhou: só reforço. */
     linhaDoSaldo(p) {
-      if (p !== saldosPara) {
-        saldosPara = p;
-        lerSaldos(p);
-      }
+      saldosDe(p);
       return (conta) => {
         const linha = p.accounts.find((l) => l.account.ref === conta.ref);
         const dados = linha && linhaDoSaldo(saldos.get(conta.ref), linha, p);

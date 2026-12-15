@@ -129,6 +129,20 @@ test('os quatro números do dia: o caixa de cada lado, as faturas dos 30 dias e 
   assert.deepEqual([numerosDoDia(PROJECAO, { erro: 'x' })[3].valor, numerosDoDia(PROJECAO, { erro: 'x' })[3].nota], ['—', 'não consegui ler os Gastos']);
 });
 
+test('o caixa de cada lado com a variação desde ontem, dos saldos para trás de cada conta corrente', () => {
+  const saldos = (ontem, hoje) => ({ balanceAt: '2026-12-14', balances: [{ date: '2026-12-12', balance: 1 }, { date: '2026-12-13', balance: ontem }, { date: '2026-12-14', balance: hoje }] });
+  // A Conta de passagem (d) fica fora: não precisa dos saldos dela.
+  const lidos = new Map([['a', saldos(900, 1000)], ['b', saldos(250.5, 250.5)], ['c', saldos(5200, 5000)]]);
+  const [casa, gflex] = numerosDoDia(PROJECAO, null, lidos);
+  assert.deepEqual([casa.valor, casa.nota], [`R$${NBSP}1.250,50`, `+R$${NBSP}100,00 desde ontem`]);
+  assert.deepEqual([gflex.valor, gflex.nota], [`R$${NBSP}5.000,00`, `−R$${NBSP}200,00 desde ontem`]);
+  assert.equal(numerosDoDia(PROJECAO, null, new Map([['c', saldos(5000, 5000)]]))[1].nota, 'igual a ontem');
+  // Lendo, ou sem os saldos de uma das contas: sem a variação (uma parte dela enganaria).
+  assert.equal(numerosDoDia(PROJECAO, null, new Map([['a', saldos(900, 1000)]]))[0].nota, `2${NBSP}contas`);
+  assert.equal(numerosDoDia(PROJECAO, null, null)[0].nota, `2${NBSP}contas`);
+  assert.equal(numerosDoDia(PROJECAO, null, new Map([['c', { balanceAt: null, balances: [] }]]))[1].nota, `1${NBSP}conta`);
+});
+
 test('os próximos 7 dias: o que entra e sai em todas as contas, pela data, e o total', () => {
   const { linhas, total } = proximos7Dias(PROJECAO);
   assert.deepEqual(linhas, [
