@@ -159,6 +159,10 @@ export const MIGRACOES = Object.freeze([
      resumo TEXT, ms INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, saida INTEGER NOT NULL DEFAULT 0,
      cache_lido INTEGER NOT NULL DEFAULT 0, cache_gravado INTEGER NOT NULL DEFAULT 0, custo_api_usd REAL NOT NULL DEFAULT 0, erro TEXT);
    CREATE INDEX auditoria_em ON auditoria (em);`,
+  // 14: a regra que produziu a Divergência (spec-investigar-divergencia, 1), na Ação e no evento da transição. As
+  // antigas ficam sem regra.
+  `ALTER TABLE acao ADD COLUMN regra TEXT;
+   ALTER TABLE acao_evento ADD COLUMN regra TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -183,12 +187,12 @@ const CHAVES = `SELECT projeto, repositorio, na_mesa AS naMesa, vigiado, auto, o
 /** A Ação (tabela acao, spec da Mesa com Ações 3.5): changes e contexto são JSON. */
 const ACAO_NOVA = `SELECT id, projeto, repositorio, tipo, caixa, changes, titulo, estado, motivo, por_que AS porQue, nota, quem, maquina,
   comando, modelo, contexto, pedida_em AS pedidaEm, prazo_ate AS prazoAte, prazo_parado_em AS prazoParadoEm, refeita_de AS refeitaDe,
-  resolvida_em AS resolvidaEm FROM acao`;
+  resolvida_em AS resolvidaEm, regra FROM acao`;
 const acaoNovaDaLinha = (l) => (l ? { ...l, changes: JSON.parse(l.changes), contexto: l.contexto ? JSON.parse(l.contexto) : null } : null);
 /** Os campos que uma transição muda e a coluna de cada um. */
 const COLUNA_DA_ACAO_NOVA = Object.freeze({
   estado: 'estado', motivo: 'motivo', nota: 'nota', maquina: 'maquina', modelo: 'modelo', comando: 'comando', prazoAte: 'prazo_ate',
-  prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em', changes: 'changes',
+  prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em', changes: 'changes', regra: 'regra',
 });
 const ATIVAS = "('registrada', 'aguardando', 'executando', 'confirmando', 'divergencia')";
 const ALARME = `SELECT id, regra, alvo, rotulo, detalhe, aberto_em AS abertoEm, fechado_em AS fechadoEm, avisado FROM alarme`;
@@ -441,7 +445,8 @@ export function createBanco({ arquivo }) {
         if (pares.length) {
           db.prepare(`UPDATE acao SET ${pares.map(([k]) => `${COLUNA_DA_ACAO_NOVA[k]} = ?`).join(', ')} WHERE id = ?`).run(...pares.map(([k, v]) => (k === 'changes' ? JSON.stringify(v) : v)), id);
         }
-        db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES (?, ?, ?, ?, ?)').run(id, evento.em, evento.de ?? null, evento.para, evento.porQue);
+        db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que, regra) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(id, evento.em, evento.de ?? null, evento.para, evento.porQue, evento.regra ?? null);
       });
     },
     /** O relógio do prazo (Dev-flow fora e de volta): só prazoAte e prazoParadoEm, sem evento, porque não é transição. */
@@ -474,7 +479,7 @@ export function createBanco({ arquivo }) {
     /** As Ações ativas (com a Divergência aberta), da mais antiga para a mais nova. */
     acoesEmCurso: () => db.prepare(`${ACAO_NOVA} WHERE estado IN ${ATIVAS} ORDER BY pedida_em, rowid`).all().map(acaoNovaDaLinha),
     /** O histórico da Ação, na ordem em que aconteceu. Só recebe INSERT: nenhuma função apaga linha daqui. */
-    historicoDaAcao: (id) => db.prepare('SELECT em, de, para, por_que AS porQue FROM acao_evento WHERE acao_id = ? ORDER BY id').all(id).map(plano),
+    historicoDaAcao: (id) => db.prepare('SELECT em, de, para, por_que AS porQue, regra FROM acao_evento WHERE acao_id = ? ORDER BY id').all(id).map(plano),
     /** Abre um alarme (spec-auditoria, 2) e devolve-o; o índice recusa o segundo aberto na mesma regra e alvo. */
     abrirAlarme({ regra, alvo, rotulo, detalhe, abertoEm, avisado }) {
       const { lastInsertRowid } = db.prepare('INSERT INTO alarme (regra, alvo, rotulo, detalhe, aberto_em, avisado) VALUES (?, ?, ?, ?, ?, ?)')
@@ -501,7 +506,7 @@ export function createBanco({ arquivo }) {
       ORDER BY aberto_em DESC, id DESC LIMIT ?`).all(desde, desde, limite).map(alarmeDaLinha),
     /** As mudanças de estado das Ações desde `desde`, com o título e o tipo da Ação, da mais antiga à mais nova (as últimas `limite`). */
     eventosDeAcoesDesde: (desde, limite) => db.prepare(`SELECT * FROM (SELECT e.id, e.acao_id AS acaoId, a.titulo, a.tipo, e.em, e.de, e.para,
-      e.por_que AS porQue FROM acao_evento e JOIN acao a ON a.id = e.acao_id WHERE e.em >= ? ORDER BY e.id DESC LIMIT ?) ORDER BY id`)
+      e.por_que AS porQue, e.regra FROM acao_evento e JOIN acao a ON a.id = e.acao_id WHERE e.em >= ? ORDER BY e.id DESC LIMIT ?) ORDER BY id`)
       .all(desde, limite).map(({ id: _id, ...e }) => e),
     /** Grava uma rodada da Auditoria e devolve-a. */
     gravarAuditoria({ em, criadas = [], comentadas = [], resumo = null, ms = 0, entrada = 0, saida = 0, cacheLido = 0, cacheGravado = 0, custo = 0, erro = null }) {

@@ -2,7 +2,7 @@
 // A máquina de estado da Ação (spec da Mesa com Ações, 3.1 e 3.2): pura, um teste por linha da tabela.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ATIVOS, CATALOGO, ESPERA_FORA, ESTADOS, PRAZO_MS, SEM_SINAL_MS, aplicar, efeitoDe, relogio } from '../src/acoes.js';
+import { ATIVOS, CATALOGO, ESPERA_FORA, ESTADOS, PRAZO_MS, REGRAS_DE_DIVERGENCIA, SEM_SINAL_MS, aplicar, efeitoDe, relogio } from '../src/acoes.js';
 
 const AGORA = 50_000;
 const acao = (estado, o = {}) => ({ id: 'a1', tipo: 'review', estado, motivo: null, changes: [{ change: 1185, pr: 1184 }], ...o });
@@ -70,7 +70,7 @@ test('executando com a máquina sem responder volta a aguardando, dizendo a máq
 test('confirmando: a leitura com todas as Changes valida; a que contradiz dá divergência', () => {
   assert.equal(para(acao('confirmando'), { tipo: 'leitura', confirmadas: [1185], contradiz: null }), 'validada');
   const r = aplicar(acao('confirmando'), { tipo: 'leitura', confirmadas: [], contradiz: 'o PR foi fechado' }, AGORA);
-  assert.deepEqual(r.campos, { estado: 'divergencia', motivo: 'o PR foi fechado' });
+  assert.deepEqual(r.campos, { estado: 'divergencia', motivo: 'o PR foi fechado', regra: 'leitura_contradiz' });
 });
 
 test('a leitura com parte das Changes segue confirmando e cita as que faltam', () => {
@@ -84,7 +84,7 @@ test('a leitura com parte das Changes segue confirmando e cita as que faltam', (
 test('a falha ao abrir vira divergência com o texto', () => {
   for (const de of ['registrada', 'aguardando', 'executando']) {
     const r = aplicar(acao(de), { tipo: 'falhou', texto: 'a pasta não existe' }, AGORA);
-    assert.deepEqual(r.campos, { estado: 'divergencia', motivo: 'a pasta não existe' });
+    assert.deepEqual(r.campos, { estado: 'divergencia', motivo: 'a pasta não existe', regra: 'falhou' });
   }
 });
 
@@ -182,4 +182,31 @@ test('o script começou (executando, com a máquina); a decisão entregue à ses
   assert.deepEqual([r.campos.estado, r.campos.maquina, r.evento.porQue], ['executando', 'vps-dev', 'o script começou na máquina vps-dev']);
   assert.equal(aplicar(acao('registrada'), { tipo: 'comecou', maquina: 'mac', porQue: 'a decisão foi à sessão do review' }, 5).evento.porQue, 'a decisão foi à sessão do review');
   assert.equal(aplicar(acao('executando'), { tipo: 'saiu', codigo: 0, porQue: 'a sessão recebeu a decisão' }, 5).evento.porQue, 'a sessão recebeu a decisão');
+});
+
+test('cada regra que produz Divergência grava a sua chave na Ação e no evento (spec-investigar-divergencia, 1)', () => {
+  const sumida = acao('aguardando', { maquina: 'vps-dev', motivo: 'a máquina vps-dev não responde' });
+  const casos = [
+    [acao('executando', { prazoAte: AGORA }), { tipo: 'prazo' }, 'prazo_executando'],
+    [acao('confirmando', { prazoAte: AGORA }), { tipo: 'prazo' }, 'prazo_confirmando'],
+    [acao('confirmando'), { tipo: 'leitura', confirmadas: [], contradiz: 'o Pipeline ficou vermelho' }, 'leitura_contradiz'],
+    [acao('executando'), { tipo: 'saiu', codigo: 1, texto: 'o Pipeline ainda roda' }, 'saiu_recusado'],
+    [acao('registrada'), { tipo: 'falhou', texto: 'a pasta não existe' }, 'falhou'],
+    [sumida, { tipo: 'maquinaSumiu', desde: AGORA - 15 * 60_000 }, 'maquina_sumiu'],
+    [acao('executando'), { tipo: 'semRascunho' }, 'sem_rascunho'],
+  ];
+  for (const [a, fato, regra] of casos) {
+    const r = aplicar(a, fato, AGORA);
+    assert.equal(r.campos.estado, 'divergencia', regra);
+    assert.equal(r.campos.regra, regra);
+    assert.equal(r.evento.regra, regra);
+  }
+  assert.deepEqual([...REGRAS_DE_DIVERGENCIA].sort(), casos.map(([, , regra]) => regra).sort(), 'a lista exportada é a das sete regras');
+});
+
+test('a transição que não vai a Divergência não leva regra', () => {
+  const r = aplicar(acao('executando'), { tipo: 'sessaoFim' }, AGORA);
+  assert.equal(r.campos.regra, undefined);
+  assert.equal(r.evento.regra, undefined);
+  assert.equal(aplicar(acao('divergencia', { regra: 'falhou' }), { tipo: 'refazer' }, AGORA).campos.regra, undefined, 'sair dela não apaga a regra');
 });

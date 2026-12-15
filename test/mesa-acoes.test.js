@@ -612,6 +612,10 @@ test('verAcao: o esperado ao lado do que o Dev-flow mostra, o comando, o context
   assert.equal(v.contexto.prod, 1016);
   assert.equal(v.raia, 'BETA');
   assert.deepEqual(v.historico.map((e) => e.para), ['registrada', 'executando', 'divergencia']);
+  // A regra que produziu a Divergência (spec-investigar-divergencia, 1): na Ação, no Andamento e no histórico.
+  assert.equal(v.regra, 'sem_rascunho');
+  assert.equal(app.acoes.andamentoDaRaia(RAIA)[0].regra, 'sem_rascunho');
+  assert.deepEqual(v.historico.map((e) => e.regra), [null, null, 'sem_rascunho']);
 });
 
 test('refazer: a Ação nova que também não abre volta na resposta, em Divergência, ligada à velha', async () => {

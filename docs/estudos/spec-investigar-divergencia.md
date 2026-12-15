@@ -29,18 +29,19 @@ precisou de uma investigação à mão: histórico, log, transcript na máquina,
 Hoje a Ação guarda só o texto do motivo. A skill e o registro precisam saber **qual regra** produziu a Divergência,
 uma chave estável:
 
-| Regra (`src/acoes.js`) | Motivo na tela |
-|---|---|
-| `prazo` em executando | parou de dar sinal há N min: … |
-| `prazo` em confirmando | N min sem o Dev-flow confirmar: … |
-| `leitura` com `contradiz` | o que a leitura contradisse (o Pipeline vermelho, a execução não guardada) |
-| `saiu` com código ≠ 0 | o Dev-flow recusou: … |
-| `falhou` | não abriu, a sessão encerrada sem máquina, fora do plano |
-| `maquinaSumiu` | a máquina da Ação sumiu |
-| `semRascunho` | a sessão acabou sem rascunho do review |
+| Regra (`src/acoes.js`) | Chave | Motivo na tela |
+|---|---|---|
+| `prazo` em executando | `prazo_executando` | parou de dar sinal há N min: … |
+| `prazo` em confirmando | `prazo_confirmando` | N min sem o Dev-flow confirmar: … |
+| `leitura` com `contradiz` | `leitura_contradiz` | o que a leitura contradisse (o Pipeline vermelho, a execução não guardada) |
+| `saiu` com código ≠ 0 | `saiu_recusado` | o Dev-flow recusou: … |
+| `falhou` | `falhou` | não abriu, a sessão encerrada sem máquina, fora do plano |
+| `maquinaSumiu` | `maquina_sumiu` | a máquina da Ação sumiu |
+| `semRascunho` | `sem_rascunho` | a sessão acabou sem rascunho do review |
 
-A transição para Divergência grava a regra (no `acao_evento` e na Ação). Uma regra nova que produza Divergência
-entra nesta tabela, na skill e no teste.
+A transição para Divergência grava a chave (no `acao_evento` e na Ação), e a API da Mesa a devolve como `regra`. As
+Divergências de antes não têm regra (`null`). A lista das chaves é `REGRAS_DE_DIVERGENCIA`, em `src/acoes.js`. Uma
+regra nova que produza Divergência entra nessa lista, nesta tabela, na skill e no teste.
 
 ## 2. O pedido e a sessão
 
