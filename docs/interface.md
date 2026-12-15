@@ -57,11 +57,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - **Pipeline cancelado** (um push mais novo ou alguém no Woodpecker parou a execução) não é erro: marca ↷, texto
   "cancelado", cor neutra, sem a cor da falha e sem contar como sua vez. Só vira sua vez quando a Mesa relê a Change,
   15 min ou mais depois do cancelamento, e nada publicou.
-- **Reviews de fora sem linha** (sem quadro): a Sessão de review de fora cujo PR já saiu de Revisar, com o registro
+- **Em review fora da Mesa** (sem quadro): a Sessão de review de fora cujo PR já saiu de Revisar, com o registro
   ainda aberto no Dev-flow, entra no cartão em "N em review". Na gaveta de Revisar ela aparece num bloco igual ao
-  "Rascunhos sem uso" (neutro, tracejado), mas já aberto, para quem abriu pela contagem do cartão achar o que foi
-  contado: `#PR`, quem, máquina, há quanto tempo e "sem sinal", e o Descartar o registro. Com o descarte pedido, a
-  linha diz "descartando o registro" e fica sem botão. Na linha do bloco, o botão desce para a linha de baixo no estreito.
+  "Rascunhos sem uso" (neutro, tracejado), mas já aberto e antes das linhas, com o título nas palavras do cartão, para
+  quem abriu pela contagem achar o que foi contado: `#PR`, quem, máquina, há quanto tempo e "sem sinal", e o Descartar
+  o registro (nome acessível com o PR). Com o descarte pedido, a linha diz "descartando o registro" e fica sem botão.
+  Na linha do bloco, o texto quebra até no meio de um login longo, e o botão desce para a linha de baixo no estreito.
 - **Validação** (#124, Web-Mesa-Acao-Estados): Reprovar (leve) e Validar (cheio) à direita da linha. O quadro mostra
   o campo do motivo embaixo da linha; a tela o põe na confirmação, como a nota obrigatória, com o rótulo "Por que
   reprova?", "Manter" e "Reprovar #N". O Validar também confirma antes ("Validar #N"), porque grava no Dev-flow e não

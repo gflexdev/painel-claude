@@ -326,6 +326,8 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       return no;
     }
     const no = botao(b.t, `mesa-bt ${b.classe ?? ''}`.trim(), () => agir(raia, b, no));
+    // Botões iguais em várias linhas: o nome acessível começa pelo texto visível e diz de qual PR é.
+    if (b.nomeAcessivel) no.setAttribute('aria-label', b.nomeAcessivel);
     return no;
   }
 
@@ -1134,6 +1136,20 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (g.train.botoes.length) train.append(botoesNo(raia, g.train.botoes));
       lista.append(train);
     }
+    // O review de fora cujo PR já andou: aberto e antes das linhas, porque é ele que o cartão conta em "em review".
+    if (g.reviewsSemLinha.length) {
+      const bloco = el('details', 'mesa-sobras');
+      bloco.open = true;
+      const titulo = el('summary', 'mesa-bloco-titulo');
+      titulo.append(el('b', '', `Em review fora da Mesa · ${g.reviewsSemLinha.length}`), el('span', 'mesa-nota', 'o PR já saiu de Revisar e o registro ficou aberto'));
+      bloco.append(titulo, ...g.reviewsSemLinha.map((s) => {
+        const linha = el('div', 'mesa-sobra');
+        linha.append(el('span', 'mesa-linha-pr', `#${s.pr}`), el('span', '', s.texto));
+        if (s.botoes.length) linha.append(botoesNo(raia, s.botoes));
+        return linha;
+      }));
+      lista.append(bloco);
+    }
     // Com a Train viva, o cartão da Ação dela vira a cabeça da Esteira.
     const daTrain = g.esteira ? g.daEsteira : null;
     const deFora = g.esteira && g.train && !daTrain ? { titulo: g.train.titulo, onde: g.train.sub, botoes: g.train.botoes } : null;
@@ -1165,20 +1181,6 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       lista.append(bloco);
     }
     if (!g.linhas.length && !g.espera.length && !g.esteira) lista.append(el('p', 'mesa-nota', caixa.vazia));
-    // O review de fora cujo PR já andou: aberto, porque é ele que o cartão conta em "em review".
-    if (g.reviewsSemLinha.length) {
-      const bloco = el('details', 'mesa-sobras');
-      bloco.open = true;
-      const titulo = el('summary', 'mesa-bloco-titulo');
-      titulo.append(el('b', '', `Reviews de fora sem linha · ${g.reviewsSemLinha.length}`), el('span', 'mesa-nota', 'o PR saiu de Revisar e o registro ficou aberto'));
-      bloco.append(titulo, ...g.reviewsSemLinha.map((s) => {
-        const linha = el('div', 'mesa-sobra');
-        linha.append(el('span', 'mesa-linha-pr', `#${s.pr}`), el('span', '', s.texto));
-        if (s.botoes.length) linha.append(botoesNo(raia, s.botoes));
-        return linha;
-      }));
-      lista.append(bloco);
-    }
     if (g.sobras.length) {
       const sobras = el('details', 'mesa-sobras');
       const titulo = el('summary', 'mesa-bloco-titulo');

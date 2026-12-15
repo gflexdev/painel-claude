@@ -283,7 +283,7 @@ test('o review de fora cujo PR saiu de Revisar: o cartão conta, e a gaveta most
   const [s] = g.reviewsSemLinha;
   assert.equal(s.pr, 1090);
   assert.match(s.texto, /^@gui · vps-dev · aberto .+ · sem sinal$/);
-  assert.deepEqual(s.botoes.map((b) => [b.acao, b.alvo]), [['descartar_registro', 'p9']]);
+  assert.deepEqual(s.botoes.map((b) => [b.acao, b.alvo, b.t, b.nomeAcessivel]), [['descartar_registro', 'p9', 'Descartar o registro', 'Descartar o registro do #1090']]);
   // Com o descarte já pedido, a linha diz e o botão sai; sem poder agir, nenhum botão.
   const pedido = nova({ id: 'd1', tipo: 'descartar_registro', caixa: 'revisar', changes: [{ change: 1090, pr: 1090 }], change: 1090, pr: 1090, situacao: null });
   const [d] = gaveta(raia({ passos: [velho], andamento: [pedido] }), 'revisar', MAQUINAS, AGORA, { podeAgir: true }).reviewsSemLinha;

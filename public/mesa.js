@@ -314,7 +314,7 @@ function reviewsSemLinha(raia, maquinas, agora, agir) {
   return movimentosDeFora(raia).filter((p) => p.passo === 'review' && !revisar.some((l) => daLinha(l, p.pr))).map((p) => {
     const descartando = (raia.andamento ?? []).some((a) => a.tipo === 'descartar_registro' && a.pr === p.pr);
     const partes = [`@${p.login}`, nomeDa(maquinas, p.maquina), `aberto ${quandoFoi(p.desde, agora)}`, p.semSinal && 'sem sinal', descartando && 'descartando o registro'];
-    return { pr: p.pr, texto: partes.filter(Boolean).join(' · '), botoes: agir && !descartando ? [descartarRegistro(p, maquinas)] : [] };
+    return { pr: p.pr, texto: partes.filter(Boolean).join(' · '), botoes: agir && !descartando ? [{ ...descartarRegistro(p, maquinas), nomeAcessivel: `Descartar o registro do #${p.pr}` }] : [] };
   });
 }
 

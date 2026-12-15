@@ -338,7 +338,7 @@
 .mesa-espera-titulo b { color: var(--cb-rodando); }
 .mesa-sobra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2-5); font-size: var(--cb-letra); color: var(--cb-tinta-dim); }
 /* O texto cresce e quebra; no estreito o botão desce para a linha de baixo em vez de passar da borda. */
-.mesa-sobra > span:not(.mesa-linha-pr) { flex: 1 1 8rem; min-width: 0; }
+.mesa-sobra > span:not(.mesa-linha-pr) { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- as ações (PR 9): o ▶, os botões da gaveta, o fim do passo ---------- */
 /* A sessão da Mesa: o Clawd cheio, com a borda do modo (Revisão verde, Publicação laranja). */
