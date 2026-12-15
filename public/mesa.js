@@ -1075,6 +1075,12 @@ function guiaDaInvestigacao(guia, r) {
   };
 }
 
+/**
+ * O campo da nota quando chega uma recomendação nova da Investigação: a nota dela (ou nada, se ela não recomenda
+ * resolver) substitui o campo vazio ou a nota que ela mesma escreveu antes; o que o dono escreveu fica.
+ */
+export const notaDoCampo = (campo, escritaAntes, nova) => (!campo.trim() || campo === escritaAntes ? nova ?? '' : campo);
+
 const nomes = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(', ')} e ${ns.at(-1)}` : ns[0]);
 /**
  * O que o painel já vê do Efeito de uma Ação, agora, numa frase, ou null: o rascunho do review pronto; da release e da

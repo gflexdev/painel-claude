@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, acaoAberta, andamento, efeitoVisto, saidaRecomendada, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
+  CAIXAS, acaoAberta, notaDoCampo, andamento, efeitoVisto, saidaRecomendada, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -796,6 +796,14 @@ test('a recomendação da Investigação manda na saída do cartão: resolver co
   assert.equal(acaoAberta(div(null), MAQUINAS, AGORA).guia.investigacao, undefined, 'sem recomendação, o guia de sempre');
   assert.equal(acaoAberta(div(null), MAQUINAS, AGORA).guia.saida, 'refazer');
   assert.equal(acaoAberta({ ...div({ ...rec, saida: 'resolver', nota: 'x' }), estado: 'resolvida' }, MAQUINAS, AGORA).guia, null, 'fora da Divergência, nada');
+});
+
+test('a nota da Investigação entra no campo sem apagar o que o dono escreveu; a recomendação nova sem nota limpa a antiga', () => {
+  assert.equal(notaDoCampo('', '', 'publicado'), 'publicado', 'campo vazio: a nota dela');
+  assert.equal(notaDoCampo('publicado', 'publicado', 'o Mac dormiu'), 'o Mac dormiu', 'a nota dela, intocada: segue a nova');
+  assert.equal(notaDoCampo('publiquei à mão', 'publicado', 'o Mac dormiu'), 'publiquei à mão', 'o que o dono escreveu fica');
+  assert.equal(notaDoCampo('publicado', 'publicado', null), '', 'a nova recomendação (refazer) não deixa a nota velha para o resolver');
+  assert.equal(notaDoCampo('minha nota', '', null), 'minha nota');
 });
 
 test('Validação (#124, Web-Mesa-Acao-Estados): Reprovar e Validar na linha; Reprovar pede o motivo; a coluna diz "validar ou reprovar"', () => {

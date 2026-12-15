@@ -271,10 +271,10 @@ export function createMesaAcoes(deps) {
   const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).findLast((s) => !investiga(s)) ?? null;
   /** A Investigação aberta da Divergência, ou null (uma por Divergência; encerrada, o Investigar abre outra). */
   const investigacaoDa = (id) => banco.sessoesDaAcao(id).findLast((s) => investiga(s) && !s.encerradaEm) ?? null;
-  /** A recomendação da Investigação (o último propor_saida) para o cartão, ou null; o #id muda a cada chamada. */
+  /** A recomendação da Investigação (o último propor_saida) para o cartão, ou null; o id muda a cada chamada. */
   const recomendacaoDa = (id) => {
-    const r = banco.recomendacaoDa(id);
-    return r && { id: r.id, em: r.em, saida: r.saida, origem: r.origem, causa: r.causa, nota: r.nota, porque: r.porque, falta: r.falta };
+    const { acaoId, sessaoId, ...r } = banco.recomendacaoDa(id) ?? {};
+    return r.id ? r : null;
   };
   const rascunhoDaAcao = (a) => {
     const raia = raiaDa(a);

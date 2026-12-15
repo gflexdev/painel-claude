@@ -8,7 +8,7 @@ import { SITUACOES } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, historicoDaRaia, rotaDoHistorico, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
+  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, notaDoCampo, historicoDaRaia, rotaDoHistorico, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
   mapaOuEstado, ordemNova, pilulaDaVez, pipelineDaVista, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -1342,10 +1342,10 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
    * não escreveu outra coisa nele: o que vai no resolver é sempre o que está no campo.
    */
   function notaDaInvestigacao(r) {
-    if (!r?.nota || acao.recomendacaoVista === r.id) return;
-    if (!notaNo.value.trim() || notaNo.value === acao.notaDaInvestigacao) notaNo.value = r.nota;
+    if (!r || acao.recomendacaoVista === r.id) return;
+    notaNo.value = notaDoCampo(notaNo.value, acao.notaDaInvestigacao ?? '', r.nota);
     acao.recomendacaoVista = r.id;
-    acao.notaDaInvestigacao = r.nota;
+    acao.notaDaInvestigacao = r.nota ?? '';
   }
 
   /** O nó que o redesenho da Ação devolve ao foco, pela chave. */

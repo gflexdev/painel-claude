@@ -884,13 +884,13 @@ test('propor_saida na Investigação vira uma linha na conversa e avisa a Mesa, 
   registrarAcao(banco);
   banco.transitarAcao('a1', { estado: 'divergencia', motivo: 'parou de dar sinal' }, { em: 2, de: 'registrada', para: 'divergencia', porQue: 'x' });
   const avisos = [];
-  const { motor, ferramentas } = montar({ banco, aoRecomendar: (acaoId) => avisos.push(acaoId) });
+  const { motor, ferramentas } = montar({ banco, aoRecomendar: () => avisos.push('relê') });
   const id = await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Investigue', modo: 'investigacao' });
   await assentar();
   await ferramentas.registradas.propor_saida({ saida: 'resolver', origem: 'painel', causa: 'o Mac dormiu', nota: 'publicado', porque: 'o rascunho existe' });
   assert.equal(banco.recomendacaoDa('a1').saida, 'resolver');
   assert.equal((await motor.conversa(id)).at(-1).texto, 'Recomendou dar por resolvida');
-  assert.deepEqual(avisos, ['a1']);
+  assert.deepEqual(avisos, ['relê']);
 });
 
 test('a Investigação de uma Ação fica nela: a instrução da Divergência, e nem troca de modo nem passa para Livre', async () => {

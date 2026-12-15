@@ -319,7 +319,6 @@ export function createBanco({ arquivo }) {
       return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES (?, ?, ?, ?, ?, ?)')
         .run(demandaId, sessaoId, modo, tipo, texto, criadaEm).lastInsertRowid);
     },
-    /** A entrega mais nova da demanda, ou null. */
     /** Grava a recomendação de um propor_saida (a tabela investigacao só recebe INSERT). */
     gravarRecomendacao({ acaoId, sessaoId, em, saida, origem, causa, nota = null, porque, falta = null }) {
       db.prepare('INSERT INTO investigacao (acao_id, sessao_id, em, saida, origem, causa, nota, porque, falta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -328,6 +327,7 @@ export function createBanco({ arquivo }) {
     /** A recomendação que vale para a Ação: a do último propor_saida, ou null. */
     recomendacaoDa: (acaoId) => plano(db.prepare(`SELECT id, acao_id AS acaoId, sessao_id AS sessaoId, em, saida, origem, causa, nota, porque, falta
       FROM investigacao WHERE acao_id = ? ORDER BY id DESC LIMIT 1`).get(acaoId)),
+    /** A entrega mais nova da demanda, ou null. */
     ultimaEntrega: (demandaId) => plano(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
     contarEntregas: (demandaId) => db.prepare('SELECT COUNT(*) AS n FROM entrega WHERE demanda_id = ?').get(demandaId).n,
     /** Marca a entrega mais nova como respondida (Concluir ou Continuar); true se mudou. */

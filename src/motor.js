@@ -38,8 +38,9 @@ const INTERROMPIDO = 'Turno interrompido pelo painel.';
 const HISTORICO_INDISPONIVEL = 'histórico indisponível';
 /** Leituras pelo runner da Carga (ssh com ControlMaster): o fim do transcript, o histórico e o pkill. */
 const LEITURA_MS = 20_000;
-/** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
+/** "Recomendou dar por resolvida": a linha da conversa quando a `propor_saida` guarda a recomendação. */
 const RECOMENDOU = Object.freeze({ resolver: 'dar por resolvida', refazer: 'tentar de novo', inconclusiva: 'nada: a Investigação ficou inconclusiva' });
+/** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
 const textoDaFila = (n) => (n === 1
   ? 'A mensagem que estava na fila vai no próximo turno.'
@@ -210,7 +211,7 @@ export function createMotor(deps) {
   function aoMudarPeloPainel(id, { entrega, proposta, saida }) {
     const texto = saida ? `Recomendou ${RECOMENDOU[saida]}` : entrega ? `Entregou ${ENTREGOU[entrega]} à demanda` : `Propôs passar para ${nomeDoModo(proposta)}`;
     anotar(id, [{ tipo: 'nota', texto, em: agora() }]);
-    if (saida) aoRecomendar(banco.sessao(id)?.acaoId);
+    if (saida) aoRecomendar();
   }
 
   /**

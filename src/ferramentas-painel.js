@@ -20,6 +20,7 @@ export const MAX_CAUSA = 500;
 /** A nota vai ao "Dar por resolvida" como está: o mesmo limite da rota resolver (src/mesa-rotas.js). */
 export const MAX_NOTA = 1000;
 export const MAX_PORQUE = 2000;
+export const MAX_FALTA = 2000;
 export const SAIDA_PROPOSTA = 'recomendação no cartão da Divergência; quem sai dela é o dono. Se ler algo novo, chame de novo: vale a última';
 
 const textoValido = (valor, max) => typeof valor === 'string' && valor.trim().length > 0 && valor.length <= max;
@@ -61,14 +62,13 @@ export function acoesDoPainel({ id, banco, agora, aoMudar }) {
       if (!textoValido(causa, MAX_CAUSA)) throw new Error(`causa de 1 a ${MAX_CAUSA} caracteres`);
       if (!textoValido(porque, MAX_PORQUE)) throw new Error(`porque de 1 a ${MAX_PORQUE} caracteres`);
       if (saida === 'resolver' && !textoValido(nota, MAX_NOTA)) throw new Error(`nota de 1 a ${MAX_NOTA} caracteres: o resolver leva a nota que o dono confirma`);
-      if (saida === 'inconclusiva' && !textoValido(falta, MAX_PORQUE)) throw new Error(`falta de 1 a ${MAX_PORQUE} caracteres: diga o que faltou para concluir`);
+      if (saida === 'inconclusiva' && !textoValido(falta, MAX_FALTA)) throw new Error(`falta de 1 a ${MAX_FALTA} caracteres: diga o que faltou para concluir`);
       const sessao = sessaoViva();
       if (!sessao.acaoId || sessao.modo !== 'investigacao') throw new Error('propor_saida só na Investigação de uma Divergência');
       if (banco.lerAcao(sessao.acaoId)?.estado !== 'divergencia') throw new Error('a Ação já saiu da Divergência: o dono já decidiu');
-      const opcional = (texto) => (typeof texto === 'string' && texto.trim() ? texto.trim() : null);
       banco.gravarRecomendacao({
         acaoId: sessao.acaoId, sessaoId: id, em: agora(), saida, origem, causa: causa.trim(), porque: porque.trim(),
-        nota: saida === 'resolver' ? nota.trim() : null, falta: opcional(falta),
+        nota: saida === 'resolver' ? nota.trim() : null, falta: saida === 'inconclusiva' ? falta.trim() : null,
       });
       aoMudar({ saida });
       return SAIDA_PROPOSTA;
@@ -127,7 +127,7 @@ export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, leituras =
           causa: z.string().min(1).max(MAX_CAUSA).describe('a causa, curta'),
           nota: z.string().max(MAX_NOTA).optional().describe('para resolver: a nota do "Dar por resolvida", que o dono pode editar'),
           porque: z.string().min(1).max(MAX_PORQUE).describe('por que esta saída, com a evidência'),
-          falta: z.string().max(MAX_PORQUE).optional().describe('para inconclusiva: o que faltou para concluir'),
+          falta: z.string().max(MAX_FALTA).optional().describe('para inconclusiva: o que faltou para concluir'),
         },
         comoResultado(acoes.proporSaida),
       )] : []),
