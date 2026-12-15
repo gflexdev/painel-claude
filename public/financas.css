@@ -404,3 +404,25 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 /* A tabela equivalente em 260 px: as colunas medem pelos números, que não quebram; o nome quebra no que sobra. */
 .fin-gastos-cel .fin-tabela.gastos :is(th, td) { width: auto; }
 .fin-gastos-cel .fin-tabela.gastos :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); white-space: nowrap; overflow-wrap: normal; }
+
+/* ---------- Compromissos (gflexdev/financas#36): os números, os dados de cada Financiamento e as Contas fixas do mês ---------- */
+/* Três números: uma linha no largo; um embaixo do outro quando a visão estreita (seis dígitos não cabem em meia coluna). */
+.fin-numeros.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 800px) { .fin-numeros.tres { grid-template-columns: minmax(0, 1fr); } }
+.fin-contrato-dados { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--cb-esp-1-5) var(--cb-esp-4); margin: 0; font-size: var(--cb-letra-m); }
+.fin-contrato-dados dt { color: var(--cb-tinta-apagada); }
+.fin-contrato-dados dd { margin: 0; color: var(--cb-tinta-forte); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* A parcela atrasada: o erro, e o texto diz "Atrasada" (nunca só a cor). */
+.fin-contrato-dados dd.falta { color: var(--cb-erro-texto); }
+.fin-tabela.contas-fixas :is(th, td):nth-child(1) { width: 14%; }
+.fin-tabela.contas-fixas :is(th, td):nth-child(2) { width: 62%; padding-inline-end: var(--cb-esp-2); }
+.fin-tabela.contas-fixas :is(th, td):nth-child(3) { width: 24%; }
+.fin-tabela.contas-fixas .fin-nota-curta { display: block; font-weight: 400; }
+@media (max-width: 720px) {
+  .fin-contrato-dados { font-size: var(--cb-letra); }
+  .fin-tabela.contas-fixas { table-layout: auto; }
+  .fin-tabela.contas-fixas :is(th, td) { width: auto; }
+  .fin-tabela.contas-fixas :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+  /* O dia e o valor nunca quebram no meio; o nome e as notas quebram. */
+  .fin-tabela.contas-fixas td.fin-num { white-space: nowrap; overflow-wrap: normal; }
+}
