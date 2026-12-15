@@ -114,12 +114,10 @@ main { padding: clamp(var(--cb-esp-3-5), 2vw, var(--cb-esp-6)); }
 .token-form button { background: var(--cb-rodando); color: var(--cb-tinta-sobre-claro); border: 0; }
 
 /* ---------- detalhe ---------- */
-/* A caixa do detalhe; a moldura (vidro, cantos, lugar) é do detail.css e a folha de baixo, do folhas.css. */
-:root { --sheet: min(var(--sheet-w, 460px), 100vw); }
+/* A caixa do detalhe; a moldura (vidro, cantos, lugar) é do detail.css. */
 .detail {
   position: fixed;
   z-index: 5;
-  width: var(--sheet);
   height: auto;
   max-width: none;
   max-height: none;

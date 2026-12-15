@@ -1,23 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alturasDaFolha, soltarFolha } from '../public/sheet-resize.js';
-import { rotuloDoResponder, tipoDaFolha } from '../public/detalhe-topo.js';
+import { rotuloDoResponder } from '../public/detalhe-topo.js';
 
-// Celular (#58): detalhe, pedido, pergunta, família e Carga abrem em folhas de baixo que se arrastam.
+// Celular (#58): a família e a Carga abrem em folhas de baixo que se arrastam.
 
-test('a folha do pedido e a da pergunta abrem quase inteiras; o detalhe e a família pela metade', () => {
-  // Quadros Cel-Pedido (folha a 92 px do alto) e Cel-Maquinas (a 120 px), num celular de 844 px.
-  assert.deepEqual(alturasDaFolha({ tipo: 'pedido', tela: 844 }), { meia: 506, cheia: 752, inicial: 'cheia' });
-  assert.deepEqual(alturasDaFolha({ tipo: 'pergunta', tela: 844 }), { meia: 506, cheia: 752, inicial: 'cheia' });
+test('a folha da Carga abre quase inteira; a da família pela metade', () => {
+  // Quadro Cel-Maquinas (a folha a 120 px do alto), num celular de 844 px.
   assert.deepEqual(alturasDaFolha({ tipo: 'carga', tela: 844 }), { meia: 506, cheia: 724, inicial: 'cheia' });
-  // A lista fica à vista em cima: o detalhe e a família começam em 60% da tela.
-  assert.deepEqual(alturasDaFolha({ tipo: 'detalhe', tela: 844 }), { meia: 506, cheia: 788, inicial: 'meia' });
-  assert.deepEqual(alturasDaFolha({ tipo: 'familia', tela: 844 }), { meia: 506, cheia: 788, inicial: 'meia' });  // Tela baixa (320×640): pela metade o corpo da folha não aparece, então ela abre inteira.
-  assert.equal(alturasDaFolha({ tipo: 'detalhe', tela: 640 }).inicial, 'cheia');
+  // A lista fica à vista em cima: a família começa em 60% da tela.
+  assert.deepEqual(alturasDaFolha({ tipo: 'familia', tela: 844 }), { meia: 506, cheia: 788, inicial: 'meia' });
+  // Tela baixa (320×640): pela metade o corpo da folha não aparece, então ela abre inteira.
+  assert.equal(alturasDaFolha({ tipo: 'familia', tela: 640 }).inicial, 'cheia');
 });
 
-test('folha de tipo desconhecido abre como o detalhe', () => {
-  assert.deepEqual(alturasDaFolha({ tipo: 'outra', tela: 700 }), alturasDaFolha({ tipo: 'detalhe', tela: 700 }));
+test('folha de tipo desconhecido abre como a da família', () => {
+  assert.deepEqual(alturasDaFolha({ tipo: 'outra', tela: 700 }), alturasDaFolha({ tipo: 'familia', tela: 700 }));
 });
 
 test('soltar a folha devagar: vai para a altura mais perto (fechada, metade ou inteira)', () => {
@@ -44,13 +42,6 @@ test('folha curta (o conteúdo cabe na metade): só abre ou fecha', () => {
   assert.equal(soltarFolha({ meia: 506, cheia: 420, visivel: 380, velocidade: 0 }), 'cheia');
   assert.equal(soltarFolha({ meia: 506, cheia: 420, visivel: 400, velocidade: 1.2 }), 'fechar');
   assert.equal(soltarFolha({ meia: 506, cheia: 420, visivel: 150, velocidade: 0 }), 'fechar');
-});
-
-test('o pedido em aberto diz que folha o detalhe abre no celular', () => {
-  assert.equal(tipoDaFolha(null), 'detalhe');
-  assert.equal(tipoDaFolha({ kind: 'permission' }), 'pedido');
-  assert.equal(tipoDaFolha({ kind: 'plan' }), 'pedido');
-  assert.equal(tipoDaFolha({ kind: 'question' }), 'pergunta');
 });
 
 test('o botão da pergunta diz com o que vai responder (quadro Cel-Pergunta)', () => {

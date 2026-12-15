@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   contagensDoQuadro, groupItems, groupKeyOf, pinnedFirst, totalDoQuadro, visibleSessions,
 } from '../public/groups.js';
-import { clampWidth, MIN_WIDTH, KEEP_FOR_GRID } from '../public/sheet-resize.js';
 
 const s = (id, project, status, extra = {}) => ({ id, name: id, project, status, machine: '', unseen: false, ...extra });
 const item = (session, sessions = [session]) => ({ session, sessions });
@@ -69,11 +68,4 @@ test('visibleSessions: arquivadas somem, menos quem espera você; agendadas fica
     s('normal', 'p', 'working'),
   ];
   assert.deepEqual(visibleSessions(list).map((x) => x.id), ['arq-esperando', 'agendada', 'agendada-esperando', 'normal']);
-});
-
-test('clampWidth: o painel lateral respeita o mínimo e deixa espaço para a grade', () => {
-  assert.equal(clampWidth(100, 1440), MIN_WIDTH);
-  assert.equal(clampWidth(600, 1440), 600);
-  assert.equal(clampWidth(5000, 1440), 1440 - KEEP_FOR_GRID);
-  assert.equal(clampWidth(500, 500), MIN_WIDTH, 'tela pequena: fica no mínimo');
 });
