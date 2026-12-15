@@ -185,6 +185,13 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   ficaram fora dos Gastos. Nos Gastos, a Categoria aberta termina com "Ver no Extrato" (a Categoria e o mês). No
   celular: linhas de duas alturas (descrição e valor; conta e Categoria; a decisão sai), o botão "Filtrar (N)" abre os
   filtros numa folha embaixo (`#fin-filtros`), sem Corrigir nem Classificar.
+- **Regras** (gflexdev/financas#43, sem quadro): no painel largo, o botão neutro **Regras (N)** no topo do Extrato abre
+  a lista das Regras numa janela (`#fin-regras`, `<dialog class="picker">`): cada Regra com o trecho entre aspas, o que
+  decide (a Categoria do Gasto ou a natureza), os filtros (lado, sinal, conta) e quantas Transações ela decide hoje. Editar
+  troca a lista pelo formulário na mesma janela (trecho, lado, sinal, o que decide e a Categoria do lado); Cancelar volta à
+  lista. Apagar pergunta com `confirmar()` ("Apagar a Regra “…”?", o que acontece com as Transações, "Manter" e "Apagar a
+  Regra"). Salva ou apagada, o resultado fica no alto da lista e o Extrato é relido. Criar Regra continua na janela de
+  Corrigir e pelo agente. No celular, como Corrigir e Classificar, as Regras não aparecem.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não

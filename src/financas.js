@@ -23,6 +23,11 @@ const ROTA_DA_PREVIA = '/api/financas/regras/previa';
 /** O Extrato (gflexdev/financas#42): POST, para a busca pela descrição não ir na URL. Só estes campos chegam ao serviço. */
 const ROTA_DA_BUSCA = '/api/financas/extrato';
 const CAMPOS_DA_BUSCA = new Set(['side', 'accountRef', 'from', 'to', 'nature', 'categoryId', 'open', 'search', 'cursor', 'limit']);
+/** As Regras pela tela (gflexdev/financas#43): a lista (GET) e cada Regra pelo id (PUT edita, DELETE apaga). */
+const ROTA_DAS_REGRAS = '/api/financas/regras';
+const ROTA_DA_REGRA = /^\/api\/financas\/regras\/([^/]+)$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CAMPOS_DA_REGRA = new Set(['match', 'side', 'accountRef', 'sign', 'categoryId', 'nature']);
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
 /** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão, as Contas fixas do mês e os Lançamentos previstos (#38). */
 const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
@@ -215,6 +220,8 @@ const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categor
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
 const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas', 'lancamentos'].every((k) => Array.isArray(r[k]));
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
+const ehRegra = (r) => ehObjeto(r) && typeof r.id === 'string' && typeof r.match === 'string' && Number.isInteger(r.decides);
+const ehListaDeRegras = (r) => Array.isArray(r) && r.every(ehRegra);
 const ehPagina = (r) => ehObjeto(r) && Array.isArray(r.transactions) && Array.isArray(r.accounts) && (r.nextCursor === null || typeof r.nextCursor === 'string');
 
 /** O corpo JSON de um pedido do navegador: só objeto, até 4 KB; senão null. */
@@ -259,6 +266,17 @@ async function pedidoDosGastos(req, url) {
     const conhecido = corpo && Object.keys(corpo).every((k) => CAMPOS_DA_BUSCA.has(k));
     return conhecido ? { metodo: 'POST', caminho: '/api/extrato', corpo, ehValido: ehPagina } : { erro: 'o pedido do Extrato não é um objeto JSON de até 4 KB com os campos da busca' };
   }
+  if (url.pathname === ROTA_DAS_REGRAS) return daLista('/api/regras', ehListaDeRegras);
+  const regra = url.pathname.match(ROTA_DA_REGRA);
+  if (regra) {
+    if (req.method !== 'PUT' && req.method !== 'DELETE') return { metodo: 405 };
+    if (!UUID.test(regra[1])) return { erro: 'Regra inválida' };
+    const caminho = `/api/regras/${regra[1].toLowerCase()}`;
+    if (req.method === 'DELETE') return { metodo: 'DELETE', caminho, ehValido: (r) => ehObjeto(r) && r.apagada === true };
+    const corpo = await lerObjeto(req);
+    const conhecido = corpo && Object.keys(corpo).every((k) => CAMPOS_DA_REGRA.has(k));
+    return conhecido ? { metodo: 'PUT', caminho, corpo, ehValido: ehRegra } : { erro: 'a edição da Regra não é um objeto JSON de até 4 KB com os campos da Regra' };
+  }
   const categoria = url.pathname.match(ROTA_DA_CATEGORIA);
   if (categoria) {
     if (!MES.test(mes ?? '')) return { erro: 'mês (AAAA-MM) inválido' };
@@ -284,7 +302,8 @@ async function pedidoDosGastos(req, url) {
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
  * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
  * GET /api/financas/investimentos (as Reservas), GET /api/financas/compromissos (a área Compromissos) e
- * POST /api/financas/extrato (uma página do Extrato, com os filtros e a busca no corpo). Todas só com o token das Telas.
+ * POST /api/financas/extrato (uma página do Extrato, com os filtros e a busca no corpo), e as Regras: GET
+ * /api/financas/regras, PUT e DELETE /api/financas/regras/<id>. Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -297,7 +316,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$|extrato$)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras(\/[^/]+)?$|conexoes$|investimentos$|compromissos$|extrato$)/.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);
