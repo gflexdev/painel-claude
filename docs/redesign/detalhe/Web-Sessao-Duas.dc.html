@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Detalhe da Sessão, duas colunas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+@keyframes cbtw{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes fantasma{0%,100%{opacity:.45}50%{opacity:.8}}
+.cbq{position:absolute;border-radius:18%;animation:cbtw 2.8s ease-in-out infinite}
+.arc{position:absolute;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.fantasma{animation:fantasma 1.4s ease-in-out infinite}
+.bt{height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none;box-sizing:border-box}
+.bt:hover{background:rgba(233,230,255,.14);color:#F4F2FF}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent}
+.bt.g{height:48px;padding:0 20px;border-radius:14px;font-size:15px}
+.ico{width:36px;height:36px;border-radius:12px;border:1px solid rgba(233,230,255,.14);background:rgba(233,230,255,.04);color:#C8C6E4;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;padding:0}
+.negar{height:48px;padding:0 22px;border-radius:14px;background:transparent;color:#FF8A96;border:1.5px solid rgba(255,107,122,.7);font:600 15px 'Instrument Sans',sans-serif;cursor:pointer}
+.permitir{height:48px;padding:0 28px;border-radius:14px;background:#5BD6A0;color:#08251A;border:0;font:600 15px 'Instrument Sans',sans-serif;cursor:pointer;box-shadow:0 10px 28px rgba(91,214,160,.25)}
+.bt:focus-visible,.ico:focus-visible,.negar:focus-visible,.permitir:focus-visible,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.rot{margin:0;font-size:12px;font-weight:600;letter-spacing:.02em;color:#9798BA}
+.bloco{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+.passo>summary{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px;color:#B9B7D6}
+.seta{flex:none;width:14px;color:#9C9BBC;transition:transform .15s}
+details[open]>summary .seta{transform:rotate(90deg)}
+.tile{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:rgba(233,230,255,.08);font:600 11px 'JetBrains Mono',monospace;color:#EDEBFA}
+.verbo{font-weight:600;color:#EDEBFA}
+.alvo{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px 'JetBrains Mono',monospace;color:#B9B7D6}
+.corpo{margin:6px 0 4px 34px;display:flex;flex-direction:column;gap:6px}
+.codigo{margin:0;padding:12px 14px;border-radius:14px;background:rgba(8,9,23,.7);font:13px/1.6 'JetBrains Mono',monospace;color:#EDEBFA;white-space:pre;overflow-x:auto}
+.codigo span{display:block}
+.menos{color:#D9A3A8;background:rgba(217,163,168,.08)}
+.mais{color:#A3D1B4;background:rgba(163,209,180,.08)}
+.nota{font-size:12px;color:#9C9BBC}
+.voce{align-self:flex-end;max-width:80%;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.voce>p{margin:0;padding:12px 16px;border-radius:18px 18px 6px 18px;background:rgba(237,235,250,.12);font-size:15px;line-height:1.45;color:#F4F2FF}
+.claude{margin:0;max-width:88%;padding:12px 16px;border-radius:18px 18px 18px 6px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1);font-size:15px;line-height:1.5;color:#E4E2F8}
+.pilula{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(224,112,255,.1);border:1px solid rgba(224,112,255,.3);font-size:13px;color:#E9C2FF}
+.pedido{border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(160deg,rgba(255,107,122,.2),rgba(255,107,122,.05));border:1px solid rgba(255,107,122,.6)}
+@media (max-width:1199px){.so-largo{display:none!important}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width:100%;min-height:900px;background:#0B0D1F"><dc-import name="Web-Sessao" hint-size="100%,900px"></dc-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1024,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
