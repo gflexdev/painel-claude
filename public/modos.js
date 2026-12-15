@@ -77,7 +77,7 @@ export const fraseDaFaixa = (entrega) => `A ${nomeDoModo(entrega.modo)} entregou
  * O bloco Modo (Trocar e Passar para Livre) aparece na sessão de leitura viva de uma demanda. A de uma Ação é a
  * Investigação de uma Divergência: fica no modo Investigação (ADR 0008), então ele some.
  */
-export const mostraBlocoDoModo = (data) => Array.isArray(data.conversa) && Boolean(data.motorInfo) && data.status !== 'ended'
+export const mostraBlocoDoModo = (data) => data.motor === true && Boolean(data.motorInfo) && data.status !== 'ended'
   && ehLeitura(data.motorInfo.modo) && Boolean(data.demanda);
 /** A faixa de concluir aparece com a entrega mais nova sem resposta, numa demanda ainda aberta. */
 export const mostraFaixa = ({ entrega, estado }) => Boolean(entrega && !entrega.respondidaEm && estado?.estado !== 'concluida');

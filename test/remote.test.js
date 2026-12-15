@@ -151,7 +151,7 @@ test('máquina não mexe em sessão de outra (409) nem em sessão do Mac', async
   assert.equal(transcript.status, 404);
 });
 
-test('transcript da VPS vira título, modelo, turnos e resumo', async (t) => {
+test('transcript da VPS vira título, modelo, turnos, resumo e a conversa', async (t) => {
   const remote = await startRemote();
   t.after(remote.close);
   await remote.post('/remote/hook', event('Stop'));
@@ -167,6 +167,7 @@ test('transcript da VPS vira título, modelo, turnos e resumo', async (t) => {
   assert.equal(view.model, 'sonnet 5.5');
   assert.equal(view.turns, 4);
   assert.equal(remote.store.remoteSummary('vps-s1').answer, 'Todos **passaram**.');
+  assert.deepEqual(remote.store.remoteConversa('vps-s1').itens.map((item) => item.texto), ['roda os testes', 'Todos **passaram**.']);
   const again = await (await remote.post('/remote/hook', event('PreToolUse', { tool_name: 'Bash', tool_input: {} }))).json();
   assert.equal(again.data.transcript, false, 'com resumo recente não pede de novo a cada ferramenta');
 });

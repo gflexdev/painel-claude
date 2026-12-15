@@ -43,12 +43,12 @@ test('bloco Modo e bloco Demanda', () => {
 });
 
 test('o bloco Modo (Trocar e Passar para Livre): só na sessão de leitura viva de uma demanda; a Investigação de uma Divergência fica no modo', () => {
-  const sessao = { status: 'idle', conversa: [], motorInfo: { modo: 'investigacao' }, demanda: { id: 'd1' } };
+  const sessao = { status: 'idle', motor: true, conversa: [], motorInfo: { modo: 'investigacao' }, demanda: { id: 'd1' } };
   assert.equal(mostraBlocoDoModo(sessao), true);
   assert.equal(mostraBlocoDoModo({ ...sessao, demanda: null }), false, 'a da Ação');
   assert.equal(mostraBlocoDoModo({ ...sessao, status: 'ended' }), false);
   assert.equal(mostraBlocoDoModo({ ...sessao, motorInfo: { modo: 'livre' } }), false);
-  assert.equal(mostraBlocoDoModo({ ...sessao, conversa: undefined }), false, 'sessão de fora');
+  assert.equal(mostraBlocoDoModo({ status: 'idle', conversa: [], cortada: false }), false, 'sessão de fora, que também traz a conversa');
 });
 
 test('entrega: cabeça do bloco, frase da faixa e quando a faixa aparece', () => {
