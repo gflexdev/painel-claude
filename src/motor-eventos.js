@@ -181,9 +181,11 @@ function textoDoPedido(mensagem) {
   return texto.trim();
 }
 
-/** Conversa guardada no transcript (getSessionMessages) → os mesmos itens, sem hora. */
-export function itensDoHistorico(mensagens) {
-  const passos = new Map();
+/**
+ * Conversa guardada no transcript (getSessionMessages) → os mesmos itens, sem hora. A leitura aos poucos (a Sessão de
+ * fora, src/conversa-de-fora.js) continua dos `jaLidos` com os `passos` que esperam resultado.
+ */
+export function itensDoHistorico(mensagens, passos = new Map(), jaLidos = []) {
   // isMeta: o corpo da skill que o CLI injeta depois do comando. O getSessionMessages e o remoto já tiram; fica por garantia.
   return (mensagens ?? []).filter((msg) => doTopo(msg) && msg.isMeta !== true).reduce((itens, msg) => {
     if (msg.type === 'assistant') return juntarItens(itens, itensDaMensagem(msg, null, passos));
@@ -193,5 +195,5 @@ export function itensDoHistorico(mensagens) {
     const texto = textoDoPedido(msg.message);
     // A instrução do modo, na frente do pedido ou na troca, vira um item próprio (src/modos.js).
     return texto ? [...itens, ...itensDoPedido(cortar(texto), null).itens] : itens;
-  }, []);
+  }, jaLidos);
 }

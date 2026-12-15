@@ -1,6 +1,6 @@
 // A conversa de uma sessão do motor no detalhe (src/motor.js): pedidos seus, respostas do Claude em markdown, passos
 // seguidos recolhidos numa linha e os avisos do painel; embaixo, a demanda com o modo e a medição. Sessão de fora
-// (sem `conversa` no detalhe) continua com o resumo de hoje. Todo texto vai por textContent (o markdown também).
+// (sem `motor` no detalhe) continua com o resumo de hoje. Todo texto vai por textContent (o markdown também).
 import { el } from './format.js';
 import { passoDaFerramenta } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
@@ -120,7 +120,8 @@ export function createConversa() {
   return {
     /** `data`: o detalhe (GET /api/sessions/:id). */
     fill(data) {
-      const doMotor = Array.isArray(data.conversa);
+      // A Sessão de fora também traz `conversa` (#191), mas até o Detalhe novo (#193) ela fica com o resumo de hoje.
+      const doMotor = data.motor === true;
       secao.hidden = !doMotor;
       demanda.hidden = !doMotor || !data.demanda; // a sessão de uma Ação não tem Demanda: sem o bloco
       resumo.hidden = doMotor;

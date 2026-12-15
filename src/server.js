@@ -49,6 +49,7 @@ import { createMesaRoutes } from './mesa-rotas.js';
 import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './woodpecker.js';
 import { createMesaAcoes } from './mesa-acoes.js';
 import { paginaDaConversa } from './motor-eventos.js';
+import { conversaDoTranscript } from './conversa-de-fora.js';
 import { createConferencia, TIQUE_DA_CONFERENCIA_MS } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
 import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
@@ -810,6 +811,20 @@ async function detalheDoMotor(id, pular) {
   };
 }
 
+/**
+ * A conversa da Sessão de fora (src/conversa-de-fora.js), na mesma página da do motor, com `cortada` quando o começo
+ * do transcript ficou de fora. Sem transcript legível, nada (o detalhe segue com o resumo).
+ */
+async function conversaDeFora(session, pular) {
+  let conversa = session.machine ? store.remoteConversa(session.id) : null;
+  try {
+    if (!session.machine) conversa = await conversaDoTranscript(session.transcriptPath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') logError('conversa de fora', error);
+  }
+  return conversa ? { ...paginaDaConversa(conversa.itens, pular), cortada: conversa.cortada } : {};
+}
+
 async function handleDetail(res, id, url) {
   const session = store.get(id);
   if (!session) return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
@@ -820,7 +835,8 @@ async function handleDetail(res, id, url) {
     if (error.code !== 'ENOENT') logError('resumo', error);
   }
   const [view] = toView({ [id]: session }, Date.now()).map(decorate);
-  const doMotor = session.motor ? await detalheDoMotor(id, url.searchParams.get('pular')) : {};
+  const pular = url.searchParams.get('pular');
+  const conversa = session.motor ? await detalheDoMotor(id, pular) : await conversaDeFora(session, pular);
   return sendJson(res, 200, {
     success: true,
     data: {
@@ -834,7 +850,7 @@ async function handleDetail(res, id, url) {
       permissions: permissions.forSession(id),
       subagentsRecent: recentSubagents(session).map(subagentView),
       summary,
-      ...doMotor,
+      ...conversa,
     },
   });
 }

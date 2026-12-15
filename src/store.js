@@ -94,6 +94,8 @@ export function createStore({
   const lastMetaRead = new Map();
   /** Resumo (último pedido, resposta, ferramentas) das sessões de outras máquinas; só em memória. */
   const remoteSummaries = new Map();
+  /** A conversa (src/conversa-de-fora.js) das sessões de outras máquinas, do mesmo transcript do resumo; só em memória. */
+  const remoteConversas = new Map();
 
   /** Vale reler o transcript? No começo e no fim do turno, sem título, sem resumo ou contexto velho. */
   const wantsMeta = (session, eventName) => META_EVENTS.has(eventName)
@@ -103,6 +105,7 @@ export function createStore({
 
   const forget = () => {
     [...remoteSummaries.keys()].filter((id) => !sessions[id]).forEach((id) => remoteSummaries.delete(id));
+    [...remoteConversas.keys()].filter((id) => !sessions[id]).forEach((id) => remoteConversas.delete(id));
     [...lastMetaRead.keys()].filter((id) => !sessions[id]).forEach((id) => lastMetaRead.delete(id));
   };
 
@@ -145,10 +148,11 @@ export function createStore({
       return { wantsTranscript: false };
     },
     /** Fim do transcript que uma máquina remota mandou, já interpretado. false = sessão não é dela. */
-    applyTranscript(id, machine, { meta, summary }) {
+    applyTranscript(id, machine, { meta, summary, conversa }) {
       const session = sessions[id];
       if (!session || !machine || machineOf(session) !== machine) return false;
       remoteSummaries.set(id, summary);
+      if (conversa) remoteConversas.set(id, conversa);
       const next = applyMeta(sessions, id, meta);
       if (next !== sessions) {
         sessions = next;
@@ -157,6 +161,7 @@ export function createStore({
       return true;
     },
     remoteSummary: (id) => remoteSummaries.get(id) ?? null,
+    remoteConversa: (id) => remoteConversas.get(id) ?? null,
     markSeen(id) {
       const next = markSeen(sessions, id);
       if (next === sessions) return false;

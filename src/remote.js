@@ -3,6 +3,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { SESSION_ID, readBody, readHookEvent, sendJson } from './http.js';
 import { hookOutput } from './permissions.js';
+import { conversaDoTexto } from './conversa-de-fora.js';
 import { extractMeta, extractSummary, parseLines } from './transcript.js';
 
 export const MACHINE_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -44,12 +45,13 @@ export function createRemoteGate(remotes = {}) {
   };
 }
 
-/** Título, modelo, contexto e resumo a partir do fim do transcript que a máquina mandou. */
+/** Título, modelo, contexto, resumo e a conversa (src/conversa-de-fora.js) a partir do fim do transcript que a máquina mandou. */
 export function summarizeTranscript(text, turns) {
   const entries = parseLines(text);
   return {
     meta: { ...extractMeta(entries), turns: Number.isInteger(turns) && turns > 0 ? turns : null },
     summary: extractSummary(entries),
+    conversa: conversaDoTexto(text),
   };
 }
 

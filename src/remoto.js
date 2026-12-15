@@ -99,13 +99,17 @@ export function scriptDoPkill(id) {
  * vem depois da última compactação, sem subagentes, sem linhas meta e sem o resumo da compactação.
  */
 export function mensagensDoJsonl(texto) {
-  const entradas = String(texto).split('\n').flatMap((linha) => {
+  return mensagensDasEntradas(String(texto).split('\n').flatMap((linha) => {
     try {
       return linha ? [JSON.parse(linha)] : [];
     } catch {
       return []; // a primeira linha do tail vem cortada
     }
-  });
+  }));
+}
+
+/** As linhas do transcript já lidas → as mensagens, como em mensagensDoJsonl (a conversa da Sessão de fora também usa). */
+export function mensagensDasEntradas(entradas) {
   const corte = entradas.findLastIndex((e) => e?.type === 'system' && e.subtype === 'compact_boundary');
   return entradas.slice(corte + 1)
     .filter((e) => (e?.type === 'user' || e?.type === 'assistant') && !e.isSidechain && !e.isCompactSummary && !e.isMeta)
