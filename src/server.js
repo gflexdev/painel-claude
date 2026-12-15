@@ -816,11 +816,14 @@ async function detalheDoMotor(id, pular) {
  * do transcript ficou de fora. Sem transcript legível, nada (o detalhe segue com o resumo).
  */
 async function conversaDeFora(session, pular) {
-  let conversa = session.machine ? store.remoteConversa(session.id) : null;
-  try {
-    if (!session.machine) conversa = await conversaDoTranscript(session.transcriptPath);
-  } catch (error) {
-    if (error.code !== 'ENOENT') logError('conversa de fora', error);
+  let conversa = null;
+  if (session.machine) conversa = store.remoteConversa(session.id);
+  else {
+    try {
+      conversa = await conversaDoTranscript(session.transcriptPath);
+    } catch (error) {
+      if (error.code !== 'ENOENT') logError('conversa de fora', error);
+    }
   }
   return conversa ? { ...paginaDaConversa(conversa.itens, pular), cortada: conversa.cortada } : {};
 }

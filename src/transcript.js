@@ -3,7 +3,8 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { clip, describeTool } from './tools.js';
 
-const TAIL_BYTES = 768 * 1024;
+/** O fim do transcript que o resumo e a conversa da Sessão de fora (src/conversa-de-fora.js) leem. */
+export const TAIL_BYTES = 768 * 1024;
 const HEAD_BYTES = 96 * 1024;
 const RECENT_TOOLS = 6;
 /** Respostas longas são cortadas numa quebra de linha, para não partir o markdown no meio. */

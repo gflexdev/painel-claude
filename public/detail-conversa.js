@@ -120,7 +120,7 @@ export function createConversa() {
   return {
     /** `data`: o detalhe (GET /api/sessions/:id). */
     fill(data) {
-      // A Sessão de fora também traz `conversa` (#191), mas até o Detalhe novo (#193) ela fica com o resumo de hoje.
+      // shortcut: a Sessão de fora também traz `conversa` (#191), mas fica com o resumo de hoje; a #193 a desenha.
       const doMotor = data.motor === true;
       secao.hidden = !doMotor;
       demanda.hidden = !doMotor || !data.demanda; // a sessão de uma Ação não tem Demanda: sem o bloco

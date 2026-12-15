@@ -51,7 +51,7 @@ export function summarizeTranscript(text, turns) {
   return {
     meta: { ...extractMeta(entries), turns: Number.isInteger(turns) && turns > 0 ? turns : null },
     summary: extractSummary(entries),
-    conversa: conversaDoTexto(text),
+    conversa: conversaDoTexto(text, entries),
   };
 }
 

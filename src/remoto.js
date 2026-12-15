@@ -108,9 +108,12 @@ export function mensagensDoJsonl(texto) {
   }));
 }
 
+/** A linha da compactação: a conversa recomeça depois dela. */
+export const ehCompactacao = (e) => e?.type === 'system' && e.subtype === 'compact_boundary';
+
 /** As linhas do transcript já lidas → as mensagens, como em mensagensDoJsonl (a conversa da Sessão de fora também usa). */
 export function mensagensDasEntradas(entradas) {
-  const corte = entradas.findLastIndex((e) => e?.type === 'system' && e.subtype === 'compact_boundary');
+  const corte = entradas.findLastIndex(ehCompactacao);
   return entradas.slice(corte + 1)
     .filter((e) => (e?.type === 'user' || e?.type === 'assistant') && !e.isSidechain && !e.isCompactSummary && !e.isMeta)
     .map((e) => ({ type: e.type, message: e.message, parent_tool_use_id: null }));

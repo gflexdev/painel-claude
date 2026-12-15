@@ -4,35 +4,43 @@
 // transcript chega inteiro por /remote/transcript.
 import { open } from 'node:fs/promises';
 import { itensDoHistorico } from './motor-eventos.js';
-import { mensagensDasEntradas } from './remoto.js';
-import { isAllowedTranscript, parseLines } from './transcript.js';
+import { ehCompactacao, mensagensDasEntradas } from './remoto.js';
+import { TAIL_BYTES, isAllowedTranscript, parseLines } from './transcript.js';
 
-/** O mesmo fim que o resumo lê (src/transcript.js). */
-const LIMITE = 768 * 1024;
 /** Itens guardados por Sessão: duas páginas do detalhe (src/motor-eventos.js#paginaDaConversa). */
 const MAX_ITENS = 300;
-/** Transcripts lembrados; o mais antigo sai. */
+/** Transcripts lembrados; o mais antigo sai, e a próxima leitura dele recomeça do fim. */
 const MAX_ARQUIVOS = 50;
 const NOVA_LINHA = 0x0a;
-const ehCompactacao = (entrada) => entrada?.type === 'system' && entrada.subtype === 'compact_boundary';
 
 /** As linhas novas entram na conversa; a compactação recomeça a conversa, e o começo fica de fora. */
 function juntar(estado, entradas) {
   const compactou = entradas.some(ehCompactacao);
-  const itens = itensDoHistorico(mensagensDasEntradas(entradas), estado.passos, compactou ? [] : estado.itens);
-  return { ...estado, itens: itens.slice(-MAX_ITENS), cortada: estado.cortada || compactou || itens.length > MAX_ITENS };
+  const passos = compactou ? new Map() : estado.passos;
+  const itens = itensDoHistorico(mensagensDasEntradas(entradas), passos, compactou ? [] : estado.itens);
+  return { ...estado, passos, itens: itens.slice(-MAX_ITENS), cortada: estado.cortada || compactou || itens.length > MAX_ITENS };
 }
 
-/** O fim do transcript de outra máquina → { itens, cortada }; a primeira linha cortada diz que o começo ficou de fora. */
-export function conversaDoTexto(texto) {
-  const primeira = String(texto).split('\n').find((linha) => linha.trim());
-  let cortada = false;
-  try {
-    if (primeira) JSON.parse(primeira);
-  } catch {
-    cortada = true;
-  }
-  const { itens, cortada: depois } = juntar({ itens: [], passos: new Map(), cortada }, parseLines(String(texto)));
+/** Uma linha que não é JSON antes da última: o `tail` cortou o começo. A última pode estar sendo escrita. */
+function partida(texto) {
+  const linhas = String(texto).split('\n').filter((linha) => linha.trim()).slice(0, -1);
+  return linhas.some((linha) => {
+    try {
+      JSON.parse(linha);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+}
+
+/**
+ * O fim do transcript de outra máquina → { itens, cortada }. As linhas de título vêm na frente do fim
+ * (hooks/remoto/transcript.sh); a linha partida do `tail`, logo depois delas, diz que o começo ficou de fora.
+ * `entradas`: as linhas já lidas, para quem já as tem (o resumo, src/remote.js).
+ */
+export function conversaDoTexto(texto, entradas = parseLines(String(texto))) {
+  const { itens, cortada: depois } = juntar({ itens: [], passos: new Map(), cortada: partida(texto) }, entradas);
   return { itens, cortada: depois };
 }
 
@@ -40,13 +48,24 @@ export function conversaDoTexto(texto) {
 const lidos = new Map();
 const filas = new Map();
 
+/** Guarda o estado como o mais novo; passou de MAX_ARQUIVOS, o mais antigo sai. */
+function lembrar(caminho, estado) {
+  lidos.delete(caminho);
+  lidos.set(caminho, estado);
+  if (lidos.size > MAX_ARQUIVOS) lidos.delete(lidos.keys().next().value);
+  return estado;
+}
+
 async function ler(caminho, limite) {
   const arquivo = await open(caminho, 'r');
   try {
     const { size } = await arquivo.stat();
-    // O arquivo só cresce; se encolheu (foi reescrito), lê de novo.
-    const antes = lidos.get(caminho)?.bytes <= size ? lidos.get(caminho) : null;
-    if (antes?.bytes === size) return antes;
+    // shortcut: o transcript só cresce; reescrito menor, lê de novo, mas do mesmo tamanho ou maior não; vale conferir o
+    // começo se o Claude Code passar a reescrever o arquivo. Cresceu mais que o limite (o Detalhe ficou fechado muito
+    // tempo): recomeça do fim, como na primeira leitura.
+    const guardado = lidos.get(caminho);
+    const antes = guardado && guardado.bytes <= size && size - guardado.bytes <= limite ? guardado : null;
+    if (antes?.bytes === size) return lembrar(caminho, antes);
     const inicio = antes ? antes.bytes : Math.max(0, size - limite);
     const buffer = Buffer.alloc(size - inicio);
     await arquivo.read(buffer, 0, buffer.length, inicio);
@@ -54,11 +73,7 @@ async function ler(caminho, limite) {
     const de = antes || inicio === 0 ? 0 : buffer.indexOf(NOVA_LINHA) + 1 || buffer.length;
     const ate = Math.max(de, buffer.lastIndexOf(NOVA_LINHA) + 1);
     const base = antes ?? { itens: [], passos: new Map(), cortada: inicio > 0 };
-    const estado = { ...juntar(base, parseLines(buffer.subarray(de, ate).toString('utf8'))), bytes: inicio + ate };
-    lidos.delete(caminho);
-    lidos.set(caminho, estado);
-    if (lidos.size > MAX_ARQUIVOS) lidos.delete(lidos.keys().next().value);
-    return estado;
+    return lembrar(caminho, { ...juntar(base, parseLines(buffer.subarray(de, ate).toString('utf8'))), bytes: inicio + ate });
   } finally {
     await arquivo.close();
   }
@@ -69,7 +84,7 @@ async function ler(caminho, limite) {
  * de cada vez, para duas não juntarem o mesmo trecho em dobro. Lança se o arquivo não abre.
  * @param {{ raiz?: string, limite?: number }} [opcoes] `raiz` e `limite` só para os testes
  */
-export function conversaDoTranscript(caminho, { raiz, limite = LIMITE } = {}) {
+export function conversaDoTranscript(caminho, { raiz, limite = TAIL_BYTES } = {}) {
   if (!isAllowedTranscript(caminho, raiz)) return Promise.resolve(null);
   const vez = (filas.get(caminho) ?? Promise.resolve()).catch(() => {}).then(() => ler(caminho, limite));
   filas.set(caminho, vez);

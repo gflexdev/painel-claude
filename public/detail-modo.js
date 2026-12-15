@@ -140,7 +140,7 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
   return {
     /** `data`: o detalhe (GET /api/sessions/:id). Sessão de fora (sem `motorInfo`) esconde o bloco Modo. */
     fill(data) {
-      const doMotor = Array.isArray(data.conversa) && Boolean(data.motorInfo);
+      const doMotor = data.motor === true && Boolean(data.motorInfo);
       atual = doMotor ? data : null;
       const modo = data.motorInfo?.modo;
       const viva = data.status !== 'ended';

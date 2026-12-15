@@ -86,3 +86,24 @@ test('o fim do transcript de outra máquina: a primeira linha cortada diz que o 
   assert.equal(cortado.cortada, true);
   assert.deepEqual(cortado.itens, inteiro.itens);
 });
+
+test('outra máquina com título: as linhas de título vêm na frente, e o corte do fim ainda conta', () => {
+  const titulo = linha({ type: 'custom-title', customTitle: 'Deploy' });
+  const { cortada, itens } = conversaDoTexto(`${titulo}\nssage":{"content":"pedaço"}}\n${EXEMPLO}`);
+  assert.equal(cortada, true);
+  assert.equal(itens.length, 4);
+  assert.equal(conversaDoTexto(`${titulo}\n${EXEMPLO}`).cortada, false);
+  assert.equal(conversaDoTexto(`${EXEMPLO}{"type":"assist`).cortada, false, 'a última linha ainda sendo escrita não é corte');
+});
+
+test('o arquivo cresceu mais que o limite desde a última leitura: recomeça do fim, e o começo fica de fora', async () => {
+  const { raiz, arquivo } = pasta();
+  writeFileSync(arquivo, pedido('primeiro'));
+  const limite = Buffer.byteLength(EXEMPLO) + 10;
+  assert.equal((await conversaDoTranscript(arquivo, { raiz, limite })).cortada, false);
+  appendFileSync(arquivo, `${pedido('x'.repeat(500))}${EXEMPLO}`);
+  const depois = await conversaDoTranscript(arquivo, { raiz, limite });
+  assert.equal(depois.cortada, true);
+  assert.deepEqual(depois.itens.map((item) => item.tipo), ['voce', 'ferramenta', 'ferramenta', 'claude']);
+  assert.equal(depois.itens[0].texto, 'Rode os testes');
+});
