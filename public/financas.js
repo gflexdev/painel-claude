@@ -6,8 +6,63 @@ import { quandoFoi } from './projetos.js';
 
 export const ENDERECO_DE_FINANCAS = '#/financas';
 
-/** O endereço é o de Finanças (#/financas, ou o link de cadastro da Chave: #/financas/chave/<código>)? */
-export const ehFinancas = (hash) => /^#\/financas(\/chave\/[\w-]+)?\/?$/.test(hash ?? '');
+/**
+ * As áreas da visão (gflexdev/financas#30), na ordem das abas, cada uma com a sua rota. `vazio` é o estado da área cujo
+ * conteúdo não veio; Extrato, Cartões e Divergências desenham o vazio delas (sem Transação, sem cartão, nada na fila).
+ */
+export const AREAS = Object.freeze([
+  { id: 'resumo', nome: 'Resumo' },
+  { id: 'contas', nome: 'Contas' },
+  { id: 'extrato', nome: 'Extrato' },
+  {
+    id: 'gastos', nome: 'Gastos',
+    // Só antes da primeira leitura: depois, o painel largo mostra os Gastos do mês e o celular a subtela de leitura (#35).
+    vazio: { titulo: 'Os Gastos ainda não foram lidos', texto: 'Eles aparecem aqui quando o serviço de Finanças responder; o painel tenta de novo a cada minuto.' },
+  },
+  { id: 'cartoes', nome: 'Cartões' },
+  {
+    id: 'compromissos', nome: 'Compromissos',
+    vazio: { titulo: 'Nenhum Compromisso ainda', texto: 'Os Compromissos com parcelas entram conversando com o agente de Finanças.' },
+  },
+  { id: 'divergencias', nome: 'Divergências' },
+].map((a) => Object.freeze({ ...a, rota: a.id === 'resumo' ? ENDERECO_DE_FINANCAS : `${ENDERECO_DE_FINANCAS}/${a.id}` })));
+
+// O filtro do Extrato vai depois do `?` (#/financas/extrato?conta=…).
+const ROTA_DE_AREA = new RegExp(`^#/financas(?:/(${AREAS.slice(1).map((a) => a.id).join('|')}))?/?(?:\\?[^#]*)?$`);
+
+/** O endereço é o de Finanças (uma das áreas, ou o link de cadastro da Chave: #/financas/chave/<código>)? */
+export const ehFinancas = (hash) => ROTA_DE_AREA.test(hash ?? '') || /^#\/financas\/chave\/[\w-]+\/?$/.test(hash ?? '');
+
+/** A área que o endereço abre; o Resumo, a casa da visão, para #/financas e o resto. */
+export const areaDoEndereco = (hash) => ROTA_DE_AREA.exec(hash ?? '')?.[1] ?? 'resumo';
+
+/** Os campos do endereço que levam a um item de cada área (o "ir até lá" de Para você e das Divergências, #45). */
+const ALVOS_DA_AREA = Object.freeze({ contas: ['conta', 'conexao'], compromissos: ['financiamento', 'contaFixa', 'compromisso'] });
+/** O item que o endereço pede (`conta:<ref>`, `conexao:<id>`, `financiamento:<id>`, `contaFixa:<id>`, `compromisso:<id>`), ou null. */
+export function alvoDoEndereco(hash) {
+  const campos = ALVOS_DA_AREA[areaDoEndereco(hash)];
+  if (!campos) return null;
+  const consulta = new URLSearchParams(String(hash).split('?')[1] ?? '');
+  const campo = campos.find((c) => consulta.get(c));
+  const valor = campo ? consulta.get(campo) : '';
+  return campo && valor.length <= 200 ? `${campo}:${valor}` : null;
+}
+
+/** "Todos" os cartões: a área Cartões sem o parâmetro. */
+export const TODOS_OS_CARTOES = 'todos';
+/** O endereço da área Cartões num cartão (`?cartao=<ref>`); sem cartão, ou Todos, a área. */
+export const enderecoDoCartao = (ref) => {
+  const rota = rotaDaArea('cartoes');
+  return !ref || ref === TODOS_OS_CARTOES ? rota : `${rota}?cartao=${encodeURIComponent(ref)}`;
+};
+/**
+ * O cartão de um evento de fatura da Projeção: o serviço põe o ref no id (`fatura:<ref do cartão>:<AAAA-MM>`, a fatura
+ * do Open Finance); a Fatura importada (`fatura:<id da Fatura>`) não o traz, e fica ''.
+ */
+export const cartaoDaFatura = (evento) => (evento?.kind === 'fatura' ? /^fatura:((?:pluggy|manual):.+):\d{4}-\d{2}$/.exec(evento.id ?? '')?.[1] ?? '' : '');
+
+/** A rota de uma área (`#/financas/<área>`). */
+export const rotaDaArea = (id) => AREAS.find((a) => a.id === id).rota;
 
 /** O código do link de cadastro da Chave, ou ''. */
 export const codigoDaChave = (hash) => /^#\/financas\/chave\/([\w-]+)\/?$/.exec(hash ?? '')?.[1] ?? '';
@@ -22,7 +77,12 @@ export const PARCELAS_LISTADAS = 6;
 const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const NUMERO = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const INTEIRO = new Intl.NumberFormat('pt-BR');
-const plural = (n, um, varios) => `${INTEIRO.format(n)}${NBSP}${n === 1 ? um : varios}`;
+/** A soma de valores em reais, feita em centavos (0,1 + 0,2 dá 0,3); o que não é número conta zero. */
+export const soma = (valores) => valores.reduce((total, v) => total + Math.round(Number(v ?? 0) * 100), 0) / 100;
+export const plural = (n, um, varios) => `${INTEIRO.format(n)}${NBSP}${n === 1 ? um : varios}`;
+
+/** O valor grande dos números do dia: só pode quebrar entre o "R$" e o número, nunca no meio dos dígitos. */
+export const quebraNoSimbolo = (valor) => String(valor).replace(NBSP, ' ');
 
 /** "R$ 4.712,00"; negativo com o sinal de menos de verdade: "−R$ 4.712,00". */
 export function dinheiro(valor) {
@@ -60,9 +120,9 @@ export function diasEntre(de, ate) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** O dia antes de uma data (yyyy-mm-dd), para "transfira até". */
-export function diaAntes(data) {
-  return new Date(meioDia(data) - 86_400_000).toISOString().slice(0, 10);
+/** Tantos dias antes de uma data (yyyy-mm-dd); sem `dias`, a véspera (o "transfira até"). */
+export function diaAntes(data, dias = 1) {
+  return new Date(meioDia(data) - dias * 86_400_000).toISOString().slice(0, 10);
 }
 
 /**
@@ -96,7 +156,7 @@ const SUFIXO_DO_TEXTO = /\s*Abra Finanças\.?\s*$/;
 export const tituloDoAviso = (aviso) => String(aviso.text ?? '').replace(SUFIXO_DO_TEXTO, '').replace(/[.\s]+$/, '');
 
 const todosOsEventos = (p) => [...p.accounts.flatMap((l) => l.events), ...(p.unassigned ?? [])];
-const nomeDaConta = (p, ref) => p.accounts.find((l) => l.account.ref === ref)?.account.name ?? '';
+export const nomeDaConta = (p, ref) => p.accounts.find((l) => l.account.ref === ref)?.account.name ?? '';
 
 /** A frase das parcelas de um grupo: o que sai de cada conta e o que ainda não tem conta. */
 function frasesDaParcela(p, chave) {
@@ -123,7 +183,8 @@ function frasesDaParcela(p, chave) {
  * @returns {{ id: string, tipo: string, falta: boolean, titulo: string, detalhe: string, valor: string, quando: string }}
  */
 export function linhaDoAviso(aviso, p) {
-  const valor = dinheiro(aviso.detail?.amount ?? 0);
+  // O Aviso de Conexão não tem valor (gflexdev/financas#45).
+  const valor = typeof aviso.detail?.amount === 'number' ? dinheiro(aviso.detail.amount) : '';
   const quando = aviso.from <= p.today ? `no celular desde ${dia(aviso.from)}` : `no celular em ${dia(aviso.from)}`;
   const base = { id: aviso.id, tipo: aviso.kind, falta: aviso.kind === 'falta_de_saldo', titulo: tituloDoAviso(aviso), valor, quando };
   if (aviso.kind === 'falta_de_saldo') {
@@ -141,14 +202,16 @@ export function linhaDoAviso(aviso, p) {
     const para = [evento ? `${evento.title}, de ${dia(aviso.date)}.` : `Até ${dia(aviso.date)}.`, de ? `Sai do ${de}.` : ''].filter(Boolean).join(' ');
     return { ...base, detalhe: `${para} O Aviso some quando você disser ao agente que já fez a transferência.` };
   }
+  if (aviso.kind === 'conexao') return { ...base, detalhe: 'Renove ou reconecte o banco no Meu Pluggy, pelo app do banco.' };
   return { ...base, detalhe: frasesDaParcela(p, String(aviso.id).replace(/^parcela:/, '')).join(' ') };
 }
 
 // ---------- Contas ----------
 
-/** O nome de um movimento: o título, com "estimada" e de onde vem o dinheiro como nota. */
+/** O nome de um movimento: o título, com "estimada" e de onde vem o dinheiro como nota; a fatura leva ao cartão dela. */
 export function movimento(evento, p) {
   const origem = evento.sourceRef ? nomeDaConta(p, evento.sourceRef) : '';
+  const cartao = cartaoDaFatura(evento);
   return {
     titulo: evento.title,
     nota: [evento.estimated ? 'estimada' : '', origem ? `vem do ${origem}` : ''].filter(Boolean).join(' · '),
@@ -156,6 +219,7 @@ export function movimento(evento, p) {
     valor: valorComSinal(evento.amount),
     saldo: saldoNaTabela(evento.balanceAfter),
     negativo: typeof evento.balanceAfter === 'number' && evento.balanceAfter < 0,
+    href: cartao ? enderecoDoCartao(cartao) : '',
   };
 }
 
@@ -330,7 +394,8 @@ function saldoDepoisDoExtrato({ balanceUpdated, period }, saldoEm) {
   return `O saldo continua o de ${dia(saldoEm)}${maisRecente ? ', que é mais recente que o arquivo' : ''}.`;
 }
 
-const semPonto = (texto) => String(texto ?? '').trim().replace(/[.\s]+$/, '');
+/** O texto sem o ponto (e o espaço) do fim, para entrar no meio de outra frase. */
+export const semPonto = (texto) => String(texto ?? '').trim().replace(/[.\s]+$/, '');
 
 /**
  * O resultado do envio como a conta o mostra até o próximo envio: importado é neutro (✓); recusa e falha são o erro (⚠)
@@ -420,7 +485,7 @@ export function linhasDosGastos(relatorio) {
 /** O lado não teve nada no mês: nenhum Gasto, nada em aberto, nada à parte. */
 export const mesSemGastos = (r) => !r.categories.some((c) => c.total) && !r.spouseTransfer?.total && !r.extraordinary.transactions.length && !r.openCount;
 
-const ORIGEM = Object.freeze({ regra: 'pela sua Regra', correcao: 'pela sua correção', pluggy: 'pela categoria da Pluggy', automatico: 'automática' });
+export const ORIGEM = Object.freeze({ regra: 'pela sua Regra', correcao: 'pela sua correção', pluggy: 'pela categoria da Pluggy', automatico: 'automática' });
 
 /**
  * Uma Transação das listas: o dia, a descrição, a conta (e se veio de Regra ou correção sua) e o valor com o sinal.
@@ -560,12 +625,15 @@ export function alcanceDaRegra({ matches, decides }) {
   return `${casa}; ${INTEIRO.format(decides)} ${decides === 1 ? 'passa' : 'passam'} a seguir esta Regra.`;
 }
 
-/** O mês sem nada num lado (Financas-Gastos-Estados, "Mês sem Gastos"). */
+/** O mês sem nada num lado (Financas-Gastos-Estados, "Mês sem Gastos"). Na GFLEX, o link para o Enviar extrato, em Contas. */
 export function semGastos(lado, mes) {
-  const proximo = lado === 'gflex'
-    ? `Envie o extrato de ${soOMes(mes)} em cada conta da GFLEX, mais acima nesta visão.`
-    : 'As Transações da Casa vêm do Open Finance, todo dia.';
-  return { titulo: `Nenhum Gasto da ${LADOS[lado]} em ${soOMes(mes)}`, texto: `Ainda não chegou nenhuma Transação deste mês. ${proximo}` };
+  const gflex = lado === 'gflex';
+  const proximo = gflex ? `Envie o extrato de ${soOMes(mes)} de cada conta da GFLEX em Contas.` : 'As Transações da Casa vêm do Open Finance, todo dia.';
+  return {
+    titulo: `Nenhum Gasto da ${LADOS[lado]} em ${soOMes(mes)}`,
+    texto: `Ainda não chegou nenhuma Transação deste mês. ${proximo}`,
+    link: gflex ? { href: rotaDaArea('contas'), texto: 'Abrir Contas' } : null,
+  };
 }
 
 /** Os Gastos não vieram (Financas-Gastos-Estados, "Serviço fora do ar"). Com dados de antes, eles ficam e o aviso vai em cima. */
@@ -646,7 +714,7 @@ export const TEXTOS_DA_CHAVE = Object.freeze({
 });
 
 /** O aviso de 1 minuto antes da trava, na faixa e na janela dos Gastos. */
-export const avisoDaTrava = (fimEm) => `Finanças trava às ${horaDe(fimEm)}. Se estiver corrigindo uma Transação, salve antes disso.`;
+export const avisoDaTrava = (fimEm) => `Finanças trava às ${horaDe(fimEm)}. Salve antes disso o que estiver editando.`;
 
 /** "aberta até 14:32": a sessão de 15 minutos, contada no relógio do aparelho (o do Mac pode estar diferente). */
 export const abertaAte = (restaMs, agora) => `aberta até ${horaDe(agora + restaMs)}`;

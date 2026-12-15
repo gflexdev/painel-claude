@@ -63,6 +63,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   final no selo (validada no parada, cancelada e resolvida neutras). Sem nada em curso, o Andamento fica só com o topo
   ("nada em curso") para o link não sumir. Na página do Projeto, o bloco "Ações da Mesa" usa os mesmos chips: a
   Divergência no erro, executando no rodando, confirmando no terminou e a validada com a borda do parada.
+- **Gráficos de Finanças** (gflexdev/financas#33, decidido com o dono em 14/12) são a outra exceção, só dentro de um
+  gráfico de Finanças: 6 cores de série (`--cb-fin-serie-1` a `-6`, o categórico da skill `dataviz` no tom escuro,
+  validado contra o céu) e o cinza de "Outras" (`--cb-fin-outras`), para o que passa de 6. A cor segue a coisa (a
+  Categoria, o contrato), nunca a posição, e não muda com o filtro; com mais de uma série há legenda, e a tabela
+  equivalente sempre. Fora delas, o gráfico usa as regras daqui: a linha de saldo na tinta suave, o abaixo de zero no
+  erro (a falta de saldo), entrada e saída só com o sinal.
 - **A Divergência orienta a saída** (Web-Mesa-Acao, sem quadro para isto): abaixo de "Esperado" e "O Dev-flow
   mostra", o bloco "O painel já vê" diz o Efeito que a Mesa já enxerga (o rascunho do review pronto, as Changes da
   Train que subiram) e "O que fazer" recomenda a saída pelo motivo (`saidaRecomendada` em `mesa.js`). O botão cheio é
@@ -106,6 +112,109 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   os movimentos, com a seta › (como a Carga) no lugar do marcador nativo, e as tabelas medem as colunas pelos números;
   os Avisos guardam o título e a frase inteiros da tela larga (o quadro Cel-Financas encurtava; aqui o texto diz o que
   fazer e até quando, e isso não cabe numa linha); os tamanhos do quadro caem nos tokens de letra mais próximos (24 px do saldo → `--cb-letra-titulo`).
+- **Áreas de Finanças** (gflexdev/financas#32, quadros Web-Fin-Resumo e Cel-Fin-Resumo): sete áreas, cada uma na sua
+  rota (`#/financas` é o Resumo; `#/financas/contas`, `/extrato`, `/gastos`, `/cartoes`, `/compromissos`,
+  `/divergencias`), e o voltar do Chrome volta de área. O topo (período e "lido há") e a faixa da Chave são os mesmos em
+  todas. No painel largo, abaixo do topo, uma fileira de abas que são links (`<nav>` com `aria-current="page"` na
+  aberta), neutras como os filtros. No celular não há abas (sete não cabem em 320 px): o Resumo termina na lista das
+  áreas, linhas com › (como a Carga), e cada área abre como subtela com o link "‹ Finanças" e o nome da área, que
+  recebe o foco; de volta ao Resumo, o foco vai à linha da área. Cada área desenha o vazio dela (por que está vazio e o
+  próximo passo); o que leva a outra área (o Nenhum Gasto da GFLEX leva a Contas, onde fica o Enviar extrato) é um
+  botão neutro na caixa. O Resumo tem Para você (os Avisos que já chegaram ao celular e as Divergências que não
+  batem, até 5, pelo prazo; cada item com um botão neutro que leva ao lugar onde se resolve: a conta ou a Conexão em
+  Contas, a parcela no Financiamento ou no Compromisso à mão, em Compromissos, a Divergência onde a área Divergências leva; o Aviso de Conexão sem valor; a
+  Divergência no erro, como a falta de saldo; quando não cabe, "Ver as N Divergências" abaixo da lista; sem nenhum,
+  "Nada precisa de você hoje", neutro), os quatro números do dia (o caixa de cada lado, só as contas correntes, com a
+  variação desde ontem pelos saldos para trás de cada conta, só com o sinal, sem cor, e sem ela enquanto lê ou se falta
+  o de alguma conta;
+  as faturas dos 30 dias; o gasto da Casa no mês contra a média até o dia, a diferença em negrito, sem cor), cada um
+  um link para a sua área, em 4 colunas ou 2 × 2 quando a visão estreita, e, só no painel largo, os próximos 7 dias.
+  O caixa negativo usa o erro com o sinal. Contas fica com as contas de cada lado e o Enviar extrato; Compromissos com
+  as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
+  abaixo). O "ir até lá" que
+  chega a Contas (`?conta=`, `?conexao=`) ou a Compromissos (`?financiamento=`, `?contaFixa=`, `?compromisso=`) leva o item à vista,
+  com o foco nele e a borda do foco (aberto, se é a linha da conta no celular), uma vez por endereço. A fatura de um cartão
+  abre Cartões nele (`?cartao=`): o número das faturas, quando são de um cartão só, e o título do evento de fatura nos
+  movimentos de Contas e nos próximos 7 dias, um link quando o serviço diz o cartão (a Fatura importada não diz).
+- **Gráficos de Finanças** (gflexdev/financas#33, `financas-graficos.js`): SVG feito à mão, sem biblioteca, com três
+  formas: linha em degraus, barras (empilhadas ou não, de pé ou deitadas) e bala. Cada gráfico é um `role="img"` com
+  uma frase que diz a conclusão ("O caixa da GFLEX fica negativo de 16/12 a 17/12; o menor saldo é …") e um "Ver como
+  tabela" logo abaixo; ao passar o mouse (ou tocar e arrastar), a mira no dia e a dica com o valor e o que houve. A
+  linha não anima: a figura entra com `marcaNova`, e com "Reduzir movimento" nada se move. O primeiro uso é o **caixa
+  projetado** do Resumo, depois dos números do dia: um gráfico por lado, a soma das contas correntes em degraus (a
+  Conta de passagem só com as saídas), a linha do zero mais forte, o trecho abaixo de zero no erro, o rótulo de hoje e
+  o do menor saldo, e um tique com o nome curto em cada fatura e parcela. O título diz que é projeção, por isso a linha
+  é contínua. No celular, um lado por vez, alternado pelos botões Casa e GFLEX acima do gráfico (`aria-pressed`), a
+  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela). Acima do gráfico, o seletor 30, 60 e 90 dias
+  (gflexdev/financas#46, os mesmos botões de alternar): só o gráfico muda de horizonte; os Avisos, as Faturas nos
+  próximos 30 dias e o resto da visão ficam nos 30. Nome de tique que encostaria no anterior some na tela (fica na
+  dica e na tabela). A **barra cortada** (#39): nas barras de pé,
+  a que passa do dobro da segunda maior é cortada por uma faixa inclinada da cor do fundo, com o valor escrito em cima,
+  e a escala vai até um quarto acima da segunda, para os outros meses não virarem um traço. As **linhas que descem até
+  zero** (#39): uma por série, na cor dela, parando no primeiro zero, com o nome no fim, cada nome um andar acima do
+  outro (todas acabam no zero) e numa linha só (cortado com reticências; inteiro na dica e na tabela), e com mais de
+  uma, a legenda, porque só a posição ligaria o nome à linha; mais de 4, só a soma, na tinta suave. A tabela de mais
+  de 3 colunas vira, onde não cabe (o "Ver como tabela" com até 720 px: o celular e o cartão de um lado no painel
+  largo), um bloco por linha com o nome da coluna em cada valor, para não passar da borda.
+- **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
+  "e mais N movimentos previstos nos 30 dias." e o link "Ver as Transações da conta no Extrato" (os movimentos são
+  eventos da Projeção, e o Extrato só tem o que já aconteceu; o texto não manda procurar lá o que não está). Na Conta manual, "extrato até dd/mm" (o dia da última linha
+  importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
+  **Conexões** (uma linha por banco: a última atualização, o consentimento e, a 15 dias de vencer ou vencido, "Renove no
+  app do banco", neutro como o "falta dado"; com a última atualização falhada, "Reconecte o banco no Meu Pluggy") e **Reservas** por tipo (o total geral e o de cada grupo, com a quantidade
+  de aplicações, e uma barra de uma cor só, a tinta suave, do tamanho da fração do maior grupo; a barra é só reforço e
+  fica fora do leitor de tela, porque o valor está escrito). As Reservas dizem que não entram no caixa dos 30 dias.
+- **Linha do saldo das Contas** (gflexdev/financas#47): no cartão de cada conta, abaixo da cabeça, a linha pequena dos
+  últimos 90 dias e dos próximos 30 (`linhaPequena` de `financas-graficos.js`): em degraus, o passado contínuo, o
+  futuro da projeção tracejado e a marca de hoje, na tinta suave. É a exceção ao "Ver como tabela": só a forma, sem
+  eixo, dica nem tabela, porque os números ficam no cartão; o leitor de tela ouve a frase (de quanto a quanto hoje e
+  quanto pela projeção). No celular fica embaixo do valor, à direita: ao lado dele o nome não caberia em 320 px. Sem
+  saldo, ou se a leitura falha, a conta fica sem linha. O "Ver as Transações da conta no Extrato" abre o Extrato filtrado pela conta.
+- **Área Compromissos** (gflexdev/financas#36, quadros Web-Fin-Compromissos e Cel-Fin-Compromissos): lê a sua rota
+  só aberta. Três números que não são links (falta pagar, quanto sai por mês, com os Compromissos à mão,
+  a parcela de vários meses dividida por eles, e quando acaba o último), em 3 colunas ou um
+  embaixo do outro quando a visão estreita (seis dígitos não cabem em meia coluna de 320 px). Depois, Financiamentos (um
+  cartão por contrato do banco: nome ou tipo com o final do número, credor e origem, "N de M pagas" numa barra só na
+  proporção, porque 120 segmentos não cabem, e os dados numa lista: parcela, próxima, atrasada no erro e com a palavra,
+  CET, término), Compromissos à mão (o cartão de antes, com "combinado à mão" e o débito automático) e as Contas fixas
+  do mês numa tabela (dia, nome com o lado, a conta e o estado, e a transferência da Conta de passagem; valor com sinal,
+  sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Depois dos números, **Por mês e
+  até o fim** (#39), dois gráficos lado a lado (um embaixo do outro no celular): quanto sai em cada um dos próximos 12
+  meses, em barras empilhadas por contrato (a parcela paga pelo valor do extrato) com as Contas fixas de saída juntas
+  em cinza, e a barra do mês pesado cortada; e quanto falta pagar até o fim, uma linha por contrato (as parcelas ainda
+  não pagas), um ponto por mês ou a cada tantos meses (no máximo 24) num contrato longo. Um contrato tem a mesma cor de
+  série nos dois; do 7º em diante, ele vai para o cinza das Contas fixas. No celular, os 12 meses levam um nome sim, um
+  não. Os Lançamentos previstos (#38) vêm depois das Contas fixas.
+- **Área Cartões** (gflexdev/financas#40, quadro Web-Fin-Cartoes): lê a sua rota só aberta. Um cartão por vez,
+  escolhido nos botões de alternar (`aria-pressed`; "Todos" soma, e só aparece com mais de um cartão), que quebram de
+  linha em 320 px; o endereço diz o cartão (`#/financas/cartoes?cartao=<ref>`, o link das Divergências), e trocar de
+  cartão troca o endereço sem nova entrada no histórico. Ao lado, de onde vem (Open Finance ou a Fatura em PDF). Dois
+  números: a Fatura aberta (fecha e vence) e o Limite (o disponível, a barra do usado na tinta suave e "X de Y usados";
+  a partir de 90%, a barra no erro e "limite quase todo usado" escrito). Depois, as Faturas: as fechadas, a aberta e as
+  próximas em barras na mesma escala, as fechadas em "outras", o já lançado na cor da série e a estimativa pela média
+  tracejada na mesma cor (no celular, só da aberta em diante); e as Compras parceladas numa tabela (compra, "N de M"
+  com a barra dos Compromissos, valor, o mês da última). No cartão da esposa, a frase de que a Fatura entra pelo agente,
+  em PDF. O módulo dos gráficos ganhou a série `tracejada` (o
+  previsto): só o contorno, tracejado, na cor da série, também na legenda; a cor das séries virou `currentColor`.
+  Depois das parcelas, a **análise do mês** (gflexdev/financas#41, sem quadro aprovado: segue o estudo), "Análise de
+  dezembro", em quatro blocos: Por Categoria (barras deitadas, cada Categoria na cor dela nos Gastos, pela série da
+  Casa, e neutra enquanto a série não chega; abaixo, o que ficou em aberto, escrito), Maiores compras (até 5) e
+  Assinaturas (a mesma compra, com o mesmo valor, todo mês, 3 meses seguidos), em tabelas de 3 colunas com o cartão
+  embaixo da compra em Todos, a das Assinaturas com o total por ano escrito, e Parcelado contra à vista (três números:
+  parcelas de meses anteriores, primeiras parcelas e à vista, com a parte do mês). Todos soma. Sem compra no mês (o
+  cartão da Fatura antes da Fatura do mês), uma caixa diz por quê. As barras ganharam a cor por grupo (`cor` no
+  grupo, numa série só), para a cor seguir a Categoria e não a série.
+- **Área Divergências** (gflexdev/financas#44, sem quadro no canvas): a fila do serviço em três grupos, na ordem
+  dele: **Não bate** (o cartão no erro e ⚠ no título, como a Divergência da Mesa), **Falta dado** e **Falta classificar**
+  (neutros). Cada item diz o que não bate, a descrição e os valores (com o esperado, quando há), o que fazer e o lado
+  com o dia (ou "até" o prazo), e tem dois botões neutros: o de ir até o lugar ("Ver no Extrato" com o filtro no
+  endereço; "Abrir Contas", "Abrir Compromissos" e "Abrir Cartões", com o item no endereço) e **Dar por conferida**, que
+  confirma ("Manter" ou "Dar por conferida") com uma nota opcional e tira o item da fila; o falta classificar não tem
+  esse botão, porque some ao classificar. Depois de dar por conferida, o foco vai à frase "Dada por conferida: …"
+  (`role="status"`). No celular, os botões ficam embaixo do texto, na largura toda, com 44 px. A aba mostra quantas
+  estão abertas sem contar o falta classificar, com ⚠ no erro quando alguma não bate; o nome do link diz isso em
+  palavras ("Divergências, 2 abertas, 1 não bate") e, no celular, a linha da área leva a mesma nota. A fila é lida em
+  qualquer área, a cada minuto, por causa da contagem.
 - **Chave de Finanças** (ADR 0009, sem quadro no canvas): travada, a visão mostra só uma caixa de estado com o porquê
   e um botão neutro: **Destravar com o 1Password** (ou **Cadastrar a chave no 1Password**, a primeira vez ou pelo link
   do celular). Enquanto o 1Password responde, o botão diz "Esperando o 1Password…" e fica `aria-disabled`. Em
@@ -121,7 +230,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   `disabled`, como no quadro), para o foco não sair dele (#152). O que o quadro não desenhou usa o mesmo erro: o arquivo
   de mais de 2 MB (recusado no aparelho, sem enviar), o serviço que recusa o painel e a recusa que o painel não conhece,
   esta com a frase do próprio serviço.
-- **Gastos do mês** (#153): seção depois dos Compromissos, com o mês próprio (‹ ›), só no painel largo. A Diferença
+- **Gastos do mês** (#153): seção depois dos Compromissos, com o mês próprio (‹ ›), no painel largo. A Diferença
   para a média dos 3 meses leva só o sinal; +25% ou mais fica em negrito, sem cor. Em aberto e tudo classificado são
   neutros (nada de Aviso). O Extraordinário fica à parte, de borda tracejada, fora do total e da média. Corrigir e
   Classificar abrem a mesma janela (`<dialog class="picker">`), que diz de onde veio a classificação atual; botões
@@ -136,6 +245,44 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   visão, não a maior do quadro. Depois de salvar, o foco volta a quem abriu a janela; se a Transação saiu da lista, ao
   botão da lista; se a lista sumiu junto (era a última), ao título do lado. As colunas da tabela seguem o quadro, mas
   um valor que não cabe alarga a coluna dele e a da Categoria quebra linha.
+- **Gastos no celular** (gflexdev/financas#35, quadro Cel-Fin-Gastos): muda a decisão da fatia 3 ("nada disso chega ao
+  celular"). A área Gastos abre no celular como subtela **só de leitura**: o mês próprio (‹ ›, alvos de 44 px), Casa ou
+  GFLEX um de cada vez (botões de alternar com `aria-pressed`, neutros como as abas), o gasto do lado no mês com a
+  diferença para a média dos 3 meses em negrito (sem cor), a frase das Transações em aberto, **Por Categoria** e o
+  Extraordinário à parte (borda tracejada, sem botões). Por Categoria: cada Categoria (e o Repasse à esposa) é uma barra
+  do mês, na cor da Categoria, com um tique na média dos 3 meses, na escala do maior valor do mês ou da média; cada barra é
+  `role="img"` com o valor e a média no nome, e o "Ver como tabela" abre a tabela equivalente (Categoria, mês, Média,
+  Diferença). As barras são de CSS. Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
+  "Fora dos Gastos". O mês sem nada num lado mostra só a caixa "Nenhum Gasto", sem o total zerado.
+- **Extrato** (gflexdev/financas#42, sem quadro): a área `#/financas/extrato` lista as Transações dos dois lados, a mais
+  nova primeiro, agrupadas por dia; com o filtro de uma conta, cada dia diz o saldo no fim dele (negativo no erro, com o
+  sinal). Cada linha: a descrição, a conta e a origem (Open Finance, extrato OFX, Fatura em PDF), a Categoria ou "em
+  aberto" (neutro, como nos Gastos), de onde veio a decisão e o valor só com o sinal. Os filtros (lado, conta, período,
+  natureza, Categoria, só em aberto) ficam no endereço (`?lado=&conta=&mes=&de=&ate=&natureza=&categoria=&aberto=1`),
+  para o voltar e para os links de outras áreas (`enderecoDoExtrato`); a busca pela descrição não: vai só no corpo do
+  POST e se perde ao sair da área. Lê 50 por vez ("Ver mais antigas"). Corrigir e Classificar abrem a janela dos Gastos,
+  e o "Correção salva" aparece acima da lista, que é relida. O rodapé diz quantas Movimentações internas e Retiradas
+  ficaram fora dos Gastos. Nos Gastos, a Categoria aberta termina com "Ver no Extrato" (a Categoria e o mês). No
+  celular: linhas de duas alturas (descrição e valor; conta e Categoria; a decisão sai), o botão "Filtrar (N)" abre os
+  filtros numa folha embaixo (`#fin-filtros`), sem Corrigir nem Classificar.
+- **Regras** (gflexdev/financas#43, sem quadro): no painel largo, o botão neutro **Regras (N)** no topo do Extrato abre
+  a lista das Regras numa janela (`#fin-regras`, `<dialog class="picker">`): cada Regra com o trecho entre aspas, o que
+  decide (a Categoria do Gasto ou a natureza), os filtros (lado, sinal, conta) e quantas Transações ela decide hoje. Editar
+  troca a lista pelo formulário na mesma janela (trecho, lado, sinal, o que decide e a Categoria do lado); Cancelar volta à
+  lista. Apagar pergunta com `confirmar()` ("Apagar a Regra “…”?", o que acontece com as Transações, "Manter" e "Apagar a
+  Regra"). Salva ou apagada, o resultado fica no alto da lista e o Extrato é relido. Criar Regra continua na janela de
+  Corrigir e pelo agente. No celular, como Corrigir e Classificar, as Regras não aparecem.
+- **Gastos em série** (gflexdev/financas#48): a cor de uma Categoria vem de uma função só (`coresDasCategorias`, em
+  `public/financas-gastos-serie.js`), sobre a série dos Gastos do lado até o mês de hoje: as 6 maiores do período (o
+  Repasse à esposa conta como uma), pela ordem, ganham `--cb-fin-serie-1` a `-6`; as outras, "Outras". Os Gastos dos
+  dois tamanhos e os Cartões usam essa função, e a cor não muda com o filtro nem com o mês que a seção mostra. Sem a
+  série (lendo, serviço fora), a barra fica neutra. No painel largo, cada lado dos Gastos ganha as balas do mês (a
+  barra na cor da Categoria, o tique na média) acima da tabela, e os últimos 12 meses em barras empilhadas (as 6 e
+  "Outras"; o Extraordinário ao lado da pilha, de borda tracejada, fora dela); os nomes dos meses são botões que levam a
+  seção ao mês (o mês mostrado em negrito e sublinhado, com `aria-current`), e o clique no gráfico faz o mesmo. No
+  Resumo, o ritmo do mês: um gráfico por lado, o gasto acumulado contínuo até hoje e a média acumulada dos 3 meses
+  anteriores tracejada até o fim do mês, as duas na tinta (sem cor de série). O número "Gasto da Casa" do Resumo é o
+  do ritmo: o gasto até hoje contra a média acumulada até o mesmo dia.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
@@ -152,6 +299,7 @@ Antes de criar, procure a peça que já existe e use do mesmo jeito.
 | Criar nó com classe e texto | `el()` em `format.js` |
 | Ícone em SVG (traço 2 a partir de 18 px), o ✕ de fechar | `icone()`, `FECHAR`, `ICONES_DAS_VISOES` em `icone.js` |
 | Janela com cabeçalho e ✕ | `<dialog class="picker">` + `.picker-head` com `<form method="dialog"><button class="close">` (Ajustes, Nova demanda) |
+| Botões de alternar de Finanças (`aria-pressed`, um de cada vez) | `grupoDeAlternar()` em `financas-pecas.js` |
 | Confirmar o que não tem volta | `confirmar()` em `confirmacao.js`: título com a pergunta, o porquê, "Manter" e o botão que repete o verbo |
 | Chave liga/desliga | `<input type="checkbox" class="setting-switch" role="switch">` (`ajustes.css`) |
 | Preferência deste aparelho | `preferencias-aparelho.js` (atalhos de uma tecla, Animações) |

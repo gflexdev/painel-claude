@@ -257,7 +257,7 @@ test('a tela: o link de cadastro, o que a trava mostra e a passkey em base64url 
   assert.equal(em127.link.href, 'http://localhost:7777/?t=tok%20en#/financas');
   assert.equal(telaDaTrava({ ...base, endereco: false }, { hostname: '192.168.0.9', porta: '7777' }).link, undefined);
   assert.match(abertaAte(15 * 60_000, new Date(2026, 11, 14, 14, 17).getTime()), /^aberta até 14:32$/);
-  assert.match(avisoDaTrava(new Date(2026, 11, 14, 14, 32).getTime()), /^Finanças trava às 14:32\. Se estiver corrigindo uma Transação, salve antes disso\.$/);
+  assert.match(avisoDaTrava(new Date(2026, 11, 14, 14, 32).getTime()), /^Finanças trava às 14:32\. Salve antes disso o que estiver editando\.$/);
   assert.match(erroDaChave(Object.assign(new Error('x'), { name: 'NotAllowedError' })), /1Password não confirmou/);
   assert.equal(erroDaChave(new Error('a chave não foi aceita. Tente de novo')), 'Não deu: a chave não foi aceita. Tente de novo.');
   // As opções do servidor viram bytes e a resposta volta em base64url, igual ao que o servidor lê.
@@ -277,9 +277,10 @@ test('a tela: o link de cadastro, o que a trava mostra e a passkey em base64url 
 
 test('a visão: o snapshot do app não repinta Finanças, e a falha da leitura da Chave aparece (revisão do #164)', () => {
   const visao = readFileSync(new URL('../public/financas-view.js', import.meta.url), 'utf8');
-  // desenhar() roda a cada snapshot: aberta, só o link de cadastro repinta (#149).
+  // desenhar() roda a cada snapshot: aberta, só a área nova (gflexdev/financas#32), o link de cadastro ou outro filtro do
+  // Extrato no endereço (gflexdev/financas#42, que não repinta quando o filtro é o mesmo) repintam (#149).
   assert.doesNotMatch(visao, /if \(aberta\) return mostrar\(true\)/);
-  assert.match(visao, /if \(aberta\) \{\s*\/\/[^\n]*\n\s*if \(doLink\) mostrar\(true\);\s*return;/);
+  assert.match(visao, /if \(aberta\) \{\s*\/\/[^\n]*\n\s*if \(areaDoEndereco\(location\.hash\) !== area\) trocarArea\([^\n]*\n\s*else if \(doLink\) mostrar\(true\);\s*\/\/[^\n]*\n\s*else if \(area === 'extrato'\) extrato\.seguir\(location\.hash\);\s*\/\/[^\n]*\n\s*else if \(area === 'cartoes' && cartoes\.seguir\(location\.hash\)\) mostrar\(true\);\s*return;/);
   // Sem estado da Chave e com falha: a caixa de erro, não o "Lendo" para sempre.
   assert.match(visao, /if \(!chave && falha\) \{\s*return raiz\.replaceChildren\(caixa\('Não consegui ler Finanças'/);
   // O erro da Chave entra no role="status" depois de ele existir.

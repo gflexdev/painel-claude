@@ -9,23 +9,81 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readBody, sendJson } from './http.js';
 
 export const ROTA_DE_FINANCAS = '/api/financas';
+/** Um uuid (o id de uma Conta manual, de uma Categoria, de uma Regra), para montar as expressões abaixo. */
+const UUID_TEXTO = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** O envio do extrato de uma Conta manual: o id é o uuid que vem depois de `manual:` (outro texto não chega ao serviço). */
-const ROTA_DO_EXTRATO = /^\/api\/financas\/contas-manuais\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/extrato$/i;
+const ROTA_DO_EXTRATO = new RegExp(`^/api/financas/contas-manuais/(${UUID_TEXTO})/extrato$`, 'i');
 /** O mesmo limite do serviço (2 MB): o painel não carrega o que ele recusaria. */
 export const LIMITE_DO_EXTRATO = 2 * 1024 * 1024;
 const TEMPO_DO_ENVIO_MS = 60_000;
 /** Os Gastos do mês: o painel repassa ao serviço, sem guardar. O caminho só leva o que passou por estes formatos. */
 const ROTA_DOS_GASTOS = '/api/financas/gastos';
 const ROTA_DO_EM_ABERTO = '/api/financas/gastos/em-aberto';
+/** Os Gastos em série (gflexdev/financas#48): os meses por Categoria até o mês e o ritmo dele. */
+const ROTA_DA_SERIE = '/api/financas/gastos/serie';
 const ROTA_DAS_CATEGORIAS = '/api/financas/categorias';
 /** POST, para o trecho da descrição não ir na URL (nem no log de acesso de quem estiver no caminho). */
 const ROTA_DA_PREVIA = '/api/financas/regras/previa';
-const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
+/** O Extrato (gflexdev/financas#42): POST, para a busca pela descrição não ir na URL. Só estes campos chegam ao serviço. */
+const ROTA_DA_BUSCA = '/api/financas/extrato';
+
+/** As Regras pela tela (gflexdev/financas#43): a lista (GET) e cada Regra pelo id (PUT edita, DELETE apaga). */
+const ROTA_DAS_REGRAS = '/api/financas/regras';
+const ROTA_DA_REGRA = /^\/api\/financas\/regras\/([^/]+)$/;
+const UUID = new RegExp(`^${UUID_TEXTO}$`, 'i');
+const ROTA_DA_CATEGORIA = new RegExp(`^/api/financas/gastos/categorias/(${UUID_TEXTO})/transacoes$`, 'i');
+/** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão, as Contas fixas do mês e os Lançamentos previstos (#38). */
+const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
+/** A área Cartões (gflexdev/financas#40): `mes` é opcional e vai como `month` (a análise do mês, #41). */
+const ROTA_DOS_CARTOES = '/api/financas/cartoes';
+/** O caixa do Resumo com outro horizonte (gflexdev/financas#46): a Projeção de 30, 60 ou 90 dias, só para o gráfico. */
+const ROTA_DO_CAIXA = '/api/financas/caixa';
+const HORIZONTES = new Set(['30', '60', '90']);
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
+/** A área Divergências (gflexdev/financas#44): a fila (GET) e o dar por conferida de uma (PUT, com a nota opcional). */
+const ROTA_DAS_DIVERGENCIAS = '/api/financas/divergencias';
+const ROTA_DA_CONFERIDA = /^\/api\/financas\/divergencias\/([^/]{1,3600})\/conferida$/;
+/**
+ * A chave estável do serviço (divergences/divergences.ts), como o PUT dele aceita: de 1 a 300 letras. A de um ref OFX
+ * traz o fitid livre (barra, espaço), por isso vai codificada no caminho, daqui e da tela.
+ */
+const ehChaveDaDivergencia = (chave) => chave.length >= 1 && chave.length <= 300;
+const NOTA_INVALIDA = 'o pedido não é { note } com a nota de até 200 letras';
+/** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
+const ROTAS_DAS_CONTAS = {
+  '/api/financas/conexoes': ['/api/conexoes', (r) => ehObjeto(r) && Array.isArray(r.connections)],
+  '/api/financas/investimentos': ['/api/investimentos', (r) => ehObjeto(r) && typeof r.total === 'number' && Array.isArray(r.groups)],
+};
+/** A linha do saldo de uma conta (gflexdev/financas#47): o `ref` da conta, como na Projeção, que o serviço valida de novo. */
+const ROTA_DOS_SALDOS = /^\/api\/financas\/contas\/([^/]{1,200})\/saldos$/;
+const REF_DA_CONTA = new RegExp(`^(?:pluggy:[\\w-]{1,100}|manual:${UUID_TEXTO})$`);
 /** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
-export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
+export const REF_DA_TRANSACAO = new RegExp(`^(?:pluggy:[\\w-]+|ofx:${UUID_TEXTO}:.+)$`, 'i');
 const LADOS = new Set(['casa', 'gflex']);
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// Cada campo da busca do Extrato e da edição da Regra, com o tipo e o tamanho que o serviço aceita (painel.controller.ts e
+// mcp/schemas.ts de gflexdev/financas): o que não passa é 400 aqui e não chega ao serviço.
+const umDe = (...valores) => (v) => valores.includes(v);
+const texto = (max) => (v) => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+const ehUuid = (v) => typeof v === 'string' && UUID.test(v);
+const ehRefDaConta = (v) => typeof v === 'string' && REF_DA_CONTA.test(v);
+const ehData = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const ouNulo = (ehValido) => (v) => v === null || ehValido(v);
+const LADO = umDe('casa', 'gflex');
+const CAMPOS_DA_BUSCA = {
+  side: LADO, accountRef: ehRefDaConta, from: ehData, to: ehData,
+  nature: umDe('gasto', 'movimentacao_interna', 'retirada', 'repasse_esposa', 'entrada'),
+  categoryId: ehUuid, open: (v) => typeof v === 'boolean', search: texto(200),
+  // O nextCursor do serviço (a data e o ref da última linha, em base64url): curto, mas o fitid do OFX é livre.
+  cursor: texto(1000), limit: (v) => Number.isInteger(v) && v >= 1 && v <= 200,
+};
+const CAMPOS_DA_REGRA = {
+  match: texto(200), side: ouNulo(LADO), accountRef: ouNulo(ehRefDaConta), sign: ouNulo(umDe('saida', 'entrada')),
+  categoryId: ouNulo(ehUuid), nature: ouNulo(umDe('movimentacao_interna', 'retirada', 'repasse_esposa')),
+};
+/** O corpo só com campos conhecidos, cada um no formato dele. */
+const conforme = (corpo, campos) => Boolean(corpo) && Object.entries(corpo).every(([k, v]) => Object.hasOwn(campos, k) && campos[k](v));
 /** A correção é um objeto pequeno (Categoria, natureza, Regra com o trecho). */
 const LIMITE_DA_CORRECAO = 4096;
 /** O serviço é lido no máximo uma vez por minuto, por mais Telas abertas que haja. */
@@ -203,7 +261,19 @@ export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoSe
 
 const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categories) && Array.isArray(r.extraordinary?.transactions) && Number.isInteger(r.openCount);
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
+const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas', 'lancamentos'].every((k) => Array.isArray(r[k]));
+const ehSerie = (r) => ehObjeto(r) && ['categories', 'months', 'pace'].every((k) => Array.isArray(r[k]));
+const ehAreaDosCartoes = (r) => ehObjeto(r) && Array.isArray(r.cartoes);
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
+const ehFila = (r) => ehObjeto(r) && Array.isArray(r.divergencias);
+const ehConferida = (r) => ehObjeto(r) && r.conferida === true;
+/** Só `note`, vazia (null ou ausente) ou um texto de até 200 letras, como o serviço aceita. */
+const ehPedidoDaConferida = (c) =>
+  ehObjeto(c) && Object.keys(c).every((k) => k === 'note') &&
+  (c.note === undefined || c.note === null || (typeof c.note === 'string' && c.note.trim() !== '' && c.note.length <= 200));
+const ehRegra = (r) => ehObjeto(r) && typeof r.id === 'string' && typeof r.match === 'string' && Number.isInteger(r.decides);
+const ehListaDeRegras = (r) => Array.isArray(r) && r.every(ehRegra);
+const ehPagina = (r) => ehObjeto(r) && Array.isArray(r.transactions) && Array.isArray(r.accounts) && (r.nextCursor === null || typeof r.nextCursor === 'string');
 
 /** O corpo JSON de um pedido do navegador: só objeto, até 4 KB; senão null. */
 async function lerObjeto(req) {
@@ -217,11 +287,12 @@ async function lerObjeto(req) {
 const CORPO_INVALIDO = 'o pedido não é um objeto JSON de até 4 KB';
 
 /**
- * O pedido dos Gastos que o navegador fez, como o serviço o recebe: { metodo, caminho, corpo?, ehValido } ou { erro } (400).
- * O que vai no caminho passou pelos formatos acima; o corpo da correção é relido (só JSON, só objeto).
- * @returns {Promise<object | null>} null quando o caminho não é dos Gastos
+ * O pedido de Finanças que o navegador fez (os Gastos, o Extrato, as Regras, as áreas), como o serviço o recebe:
+ * { metodo, caminho, corpo?, ehValido } ou { erro } (400). O que vai no caminho passou pelos formatos acima; o corpo é
+ * relido (só JSON, só objeto) e conferido campo a campo onde o serviço tem campos.
+ * @returns {Promise<object | null>} null quando o caminho não é repassado ao serviço
  */
-async function pedidoDosGastos(req, url) {
+async function pedidoDoRepasse(req, url) {
   const lado = url.searchParams.get('lado');
   const mes = url.searchParams.get('mes');
   const daLista = (caminho, ehValido) => (req.method !== 'GET' ? { metodo: 405 } : { metodo: 'GET', caminho, ehValido });
@@ -230,14 +301,62 @@ async function pedidoDosGastos(req, url) {
     const consulta = `side=${lado}&month=${mes}`;
     return url.pathname === ROTA_DOS_GASTOS ? daLista(`/api/gastos?${consulta}`, ehRelatorio) : daLista(`/api/gastos/em-aberto?${consulta}`, Array.isArray);
   }
+  if (url.pathname === ROTA_DA_SERIE) {
+    if (!LADOS.has(lado) || !MES.test(mes ?? '')) return { erro: 'lado (casa ou gflex) e mês (AAAA-MM) inválidos' };
+    return daLista(`/api/gastos/serie?side=${lado}&month=${mes}`, ehSerie);
+  }
+  if (ROTAS_DAS_CONTAS[url.pathname]) return daLista(...ROTAS_DAS_CONTAS[url.pathname]);
   if (url.pathname === ROTA_DAS_CATEGORIAS) {
     if (!LADOS.has(lado)) return { erro: 'lado (casa ou gflex) inválido' };
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
+  }
+  if (url.pathname === ROTA_DOS_COMPROMISSOS) return daLista('/api/compromissos', ehAreaDosCompromissos);
+  if (url.pathname === ROTA_DOS_CARTOES) {
+    if (mes !== null && !MES.test(mes)) return { erro: 'mês (AAAA-MM) inválido' };
+    return daLista(`/api/cartoes${mes ? `?month=${mes}` : ''}`, ehAreaDosCartoes);
+  }
+  if (url.pathname === ROTA_DAS_DIVERGENCIAS) return daLista('/api/divergencias', ehFila);
+  const conferida = url.pathname.match(ROTA_DA_CONFERIDA);
+  if (conferida) {
+    if (req.method !== 'PUT') return { metodo: 405 };
+    let chave;
+    try { chave = decodeURIComponent(conferida[1]); } catch { chave = ''; }
+    if (!ehChaveDaDivergencia(chave)) return { erro: 'Divergência inválida' };
+    const corpo = await lerObjeto(req);
+    if (!ehPedidoDaConferida(corpo)) return { erro: NOTA_INVALIDA };
+    return { metodo: 'PUT', caminho: `/api/divergencias/${encodeURIComponent(chave)}/conferida`, corpo, ehValido: ehConferida };
+  }
+  const saldos = url.pathname.match(ROTA_DOS_SALDOS);
+  if (saldos) {
+    let ref;
+    try { ref = decodeURIComponent(saldos[1]); } catch { ref = ''; }
+    if (!REF_DA_CONTA.test(ref)) return { erro: 'conta inválida: use o ref da conta (pluggy:<id> ou manual:<id>)' };
+    return daLista(`/api/contas/${encodeURIComponent(ref)}/saldos`, (r) => ehObjeto(r) && Array.isArray(r.balances));
+  }
+  if (url.pathname === ROTA_DO_CAIXA) {
+    const dias = url.searchParams.get('dias');
+    if (!HORIZONTES.has(dias)) return { erro: 'dias (30, 60 ou 90) inválido' };
+    return daLista(`/api/proximos-30-dias?days=${dias}`, ehProjecao);
   }
   if (url.pathname === ROTA_DA_PREVIA) {
     if (req.method !== 'POST') return { metodo: 405 };
     const corpo = await lerObjeto(req);
     return corpo ? { metodo: 'POST', caminho: '/api/regras/previa', corpo, ehValido: ehPrevia } : { erro: CORPO_INVALIDO };
+  }
+  if (url.pathname === ROTA_DA_BUSCA) {
+    if (req.method !== 'POST') return { metodo: 405 };
+    const corpo = await lerObjeto(req);
+    return conforme(corpo, CAMPOS_DA_BUSCA) ? { metodo: 'POST', caminho: '/api/extrato', corpo, ehValido: ehPagina } : { erro: 'o pedido do Extrato não é um objeto JSON de até 4 KB com os campos da busca, cada um no formato certo' };
+  }
+  if (url.pathname === ROTA_DAS_REGRAS) return daLista('/api/regras', ehListaDeRegras);
+  const regra = url.pathname.match(ROTA_DA_REGRA);
+  if (regra) {
+    if (req.method !== 'PUT' && req.method !== 'DELETE') return { metodo: 405 };
+    if (!UUID.test(regra[1])) return { erro: 'Regra inválida' };
+    const caminho = `/api/regras/${regra[1].toLowerCase()}`;
+    if (req.method === 'DELETE') return { metodo: 'DELETE', caminho, ehValido: (r) => ehObjeto(r) && r.apagada === true };
+    const corpo = await lerObjeto(req);
+    return conforme(corpo, CAMPOS_DA_REGRA) ? { metodo: 'PUT', caminho, corpo, ehValido: ehRegra } : { erro: 'a edição da Regra não é um objeto JSON de até 4 KB com os campos da Regra, cada um no formato certo' };
   }
   const categoria = url.pathname.match(ROTA_DA_CATEGORIA);
   if (categoria) {
@@ -260,9 +379,16 @@ async function pedidoDosGastos(req, url) {
  * POST /api/financas/contas-manuais/<id>/extrato (o OFX no corpo, até 2 MB) → { success, data: contagens } ou
  * { success: false, tipo, error }. E os Gastos do mês, repassados ao serviço (README de gflexdev/financas):
  * GET /api/financas/gastos?lado=&mes=, GET /api/financas/gastos/em-aberto?lado=&mes=,
- * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
+ * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, GET /api/financas/gastos/serie?lado=&mes=, PUT /api/financas/transacoes/<ref>/correcao e
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
- * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra). Todas só com o token das Telas.
+ * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
+ * GET /api/financas/investimentos (as Reservas), GET /api/financas/compromissos (a área Compromissos),
+ * POST /api/financas/extrato (uma página do Extrato, com os filtros e a busca no corpo),
+ * GET /api/financas/caixa?dias=30|60|90 (a Projeção com o horizonte, para o caixa do Resumo),
+ * GET /api/financas/contas/<ref>/saldos (a linha do saldo de cada conta), GET /api/financas/divergencias (a fila) e
+ * PUT /api/financas/divergencias/<chave>/conferida (`{ note? }`), e as Regras: GET /api/financas/regras, PUT e
+ * DELETE /api/financas/regras/<id>, e GET /api/financas/cartoes?mes= (a área Cartões; o mês é
+ * opcional). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -275,10 +401,10 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras(\/[^/]+)?$|conexoes$|investimentos$|compromissos$|cartoes$|extrato$|caixa$|divergencias(\/|$))/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
-        const pedido = await pedidoDosGastos(req, url);
+        const pedido = await pedidoDoRepasse(req, url);
         if (!pedido) return false;
         if (pedido.metodo === 405 || pedido.erro) {
           req.resume();

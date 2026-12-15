@@ -546,9 +546,10 @@ function abrirAuditoriaDoEndereco() {
   if (ehAuditoria(location.hash) && menu.atual() !== 'auditoria') escolherVisao('auditoria');
 }
 
-/** #/financas (o Aviso de finanças, um link guardado) abre Finanças. */
+/** #/financas (o Aviso de finanças, um link guardado) abre Finanças; já nela, #/financas/<área> troca de área. */
 function abrirFinancasDoEndereco() {
   if (ehFinancas(location.hash) && menu.atual() !== 'financas') escolherVisao('financas');
+  else if (ehFinancas(location.hash)) financas.desenhar();
 }
 
 /** Reconexão do SSE: começa em 1 s e dobra até 30 s; volta ao começo quando chega um snapshot. */
