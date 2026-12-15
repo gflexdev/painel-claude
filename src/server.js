@@ -48,6 +48,7 @@ import { raiasDaMesa } from './mesa-raias.js';
 import { createMesaRoutes } from './mesa-rotas.js';
 import { createWoodpecker, createWoodpeckerRoutes, hostDoWoodpecker } from './woodpecker.js';
 import { createMesaAcoes } from './mesa-acoes.js';
+import { paginaDaConversa } from './motor-eventos.js';
 import { createConferencia, TIQUE_DA_CONFERENCIA_MS } from './acoes-conferencia.js';
 import { createAlarmes, createAlarmesRoutes } from './alarmes.js';
 import { createAuditoriaRoutes, createIssuesDaAuditoria } from './auditoria.js';
@@ -788,16 +789,16 @@ function handleStream(req, res) {
 }
 
 /**
- * Detalhe de uma sessão do motor: a conversa, a demanda com o estado e a entrega mais nova, a proposta de modo, o
+ * Detalhe de uma sessão do motor: a conversa (uma página: `pular` itens do fim, e quantos há antes), a demanda com o estado e a entrega mais nova, a proposta de modo, o
  * modo e a medição (src/banco.js).
  */
-async function detalheDoMotor(id) {
+async function detalheDoMotor(id, pular) {
   const sessao = banco?.sessao(id);
   if (!sessao) return {};
   // A sessão de uma Ação não tem Demanda: o detalhe vem sem demanda, estado e entrega.
   const demanda = sessao.demandaId ? banco.demanda(sessao.demandaId) : null;
   return {
-    conversa: await motor.conversa(id),
+    ...paginaDaConversa(await motor.conversa(id), pular),
     demanda,
     estado: demanda && estadoDe(demanda.id),
     entrega: demanda && banco.ultimaEntrega(demanda.id),
@@ -809,7 +810,7 @@ async function detalheDoMotor(id) {
   };
 }
 
-async function handleDetail(res, id) {
+async function handleDetail(res, id, url) {
   const session = store.get(id);
   if (!session) return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
   let summary = session.machine ? store.remoteSummary(id) : null;
@@ -819,7 +820,7 @@ async function handleDetail(res, id) {
     if (error.code !== 'ENOENT') logError('resumo', error);
   }
   const [view] = toView({ [id]: session }, Date.now()).map(decorate);
-  const doMotor = session.motor ? await detalheDoMotor(id) : {};
+  const doMotor = session.motor ? await detalheDoMotor(id, url.searchParams.get('pular')) : {};
   return sendJson(res, 200, {
     success: true,
     data: {
@@ -893,7 +894,7 @@ async function route(req, res) {
     if (pathname === '/api/stream') return handleStream(req, res);
     if (pathname === '/api/sessions') return sendJson(res, 200, { success: true, data: store.view() });
     const match = pathname.match(/^\/api\/sessions\/([\w-]{1,80})$/);
-    if (match) return handleDetail(res, match[1]);
+    if (match) return handleDetail(res, match[1], url);
     return sendJson(res, 404, { success: false, error: 'rota não existe' });
   }
   if (await pesadosRoutes.handle(req, res, url)) return undefined;

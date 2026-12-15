@@ -5,13 +5,17 @@ const MODO = Object.freeze({ livre: 'Livre', investigacao: 'Investigação', ana
 const MODELO = Object.freeze({ opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' });
 const MAQUINA = Object.freeze({ mac: 'Mac' });
 
-/** Itens do servidor → linhas da tela. Passos seguidos viram { tipo: 'passos', passos: [...] }. */
+/**
+ * Itens do servidor → linhas da tela. Passos seguidos viram { tipo: 'passos', passos: [item, ...] }; o Passo com erro
+ * fica fora do grupo, em { tipo: 'passo-erro', passo }, para aparecer já aberto.
+ */
 export function linhasDaConversa(itens) {
   return (itens ?? []).reduce((linhas, item) => {
     const ultima = linhas.at(-1);
     if (item.tipo !== 'ferramenta') return [...linhas, item];
-    if (ultima?.tipo === 'passos') return [...linhas.slice(0, -1), { ...ultima, passos: [...ultima.passos, item.ferramenta] }];
-    return [...linhas, { tipo: 'passos', passos: [item.ferramenta], em: item.em }];
+    if (item.resultado?.tipo === 'erro') return [...linhas, { tipo: 'passo-erro', passo: item, em: item.em }];
+    if (ultima?.tipo === 'passos') return [...linhas.slice(0, -1), { ...ultima, passos: [...ultima.passos, item] }];
+    return [...linhas, { tipo: 'passos', passos: [item], em: item.em }];
   }, []);
 }
 

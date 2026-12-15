@@ -49,6 +49,9 @@
   --cb-terminou-claro: #BFD6FF;
   --cb-erro: #E070FF;
   --cb-erro-texto: #E9A0FF;
+  /* O diff do Passo no Detalhe (#190): só reforço, o sinal − e + vem sempre escrito. */
+  --cb-diff-menos: var(--cb-esperando-texto);
+  --cb-diff-mais: var(--cb-parada-texto);
   /* Alarme aberto (o ponto do item Auditoria no menu, #138): o erro, como a Divergência; pede atenção, não é "espera você". */
   --cb-alarme: var(--cb-erro);
   --cb-parada: #5BD6A0;
