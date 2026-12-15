@@ -161,6 +161,15 @@ Sessão do motor sem processo, porque o painel reiniciou ou o `claude` caiu. A c
 mensagem a retoma; o turno que rodava não volta.
 _Evitar_: parada (é outra Situação), morta
 
+**Detalhe**:
+A visão de uma **Sessão**, onde o dono a conduz: a conversa, o pedido que espera você, as ações e o que descreve a
+**Sessão**. Serve à **Sessão do motor** e à de fora.
+_Evitar_: modal, modal do agente, painel lateral
+
+**Passo**:
+Uma ferramenta que a **Sessão** usou num turno (leu, editou, rodou), com o que ela mudou ou devolveu.
+_Evitar_: tool, ação (é a da **Mesa**)
+
 **Fila**:
 Um recorte das sessões que o dono escolhe para ver só elas: esperando você, vigiadas, agendadas ou arquivadas.
 _Evitar_: filtro, aba, lista
@@ -320,6 +329,8 @@ valores no texto, porque aparece na tela bloqueada e no relógio; o valor fica e
   **Ação**, não uma **Demanda**; a **Ação** tem zero **Sessões** (script puro), uma, ou várias (tentar de novo).
   Uma **Change** pode ter várias **Ações**, e uma **Ação** de publicação em lote toca várias **Changes**
 - Na **Mesa** só aparece o estado da **Ação**; a **Situação** da **Sessão** dela é detalhe
+- O **Detalhe** nunca mostra o valor de um segredo, nem num **Passo** nem numa resposta; não há como revelar pelo
+  painel
 
 - Um **Aviso** sai sempre de algo vigiado: uma **Sessão vigiada** ou um **Repositório vigiado**; o que não é
   vigiado nunca gera **Aviso**
@@ -372,4 +383,6 @@ valores no texto, porque aparece na tela bloqueada e no relógio; o valor fica e
   **Vigiar**; o segundo continua sendo "ver" a sessão.
 - "notificação" é também o nome do evento `Notification` dos hooks do Claude Code: o que o painel manda ao
   celular é **Aviso**.
+- "passo" também aparece na **Mesa** (as **Caixas** são os passos de uma **Change**): sozinho, **Passo** é o de uma
+  **Sessão**; o da **Change** é a **Caixa**.
 - "acompanhar" já nomeia a parte do painel onde se lê o detalhe da sessão, por isso não serve para **Vigiar**.
