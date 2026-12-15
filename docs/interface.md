@@ -326,7 +326,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   diz "Nenhuma") e Subagentes. O loop ali diverge do Web-Detalhe, que o punha atrás do cabeçalho.
 - **Divergências dos quadros**, decididas no #192: o trilho tem 76 px (`--cb-trilho-largura`), não os 64 do spec, e a
   conversa fica com ~700 px a 1440; no bloco Demanda, o Modo tem um só link "Trocar…", que abre Trocar e Passar para
-  Livre (no máximo um ajuste por bloco; no largo o bloco Modo sai e o Trocar… mora na Demanda); a linha da Demanda separa com vírgulas, não com "·".
+  Livre (no máximo um ajuste por bloco; no largo o bloco Modo sai e o Trocar… mora na Demanda); a linha da Demanda
+  separa com vírgulas, não com "·".
 - **Estados** numa faixa acima do pé: Desligada e Encerrada neutras; a falha ao ler no erro, com Tentar de novo.
   Lendo: linhas-fantasma no lugar da conversa. A Sessão que não existe mais toma a conversa inteira ("Esta Sessão não
   existe mais no painel" e "‹ Voltar para <visão>") e nunca fecha sozinha.
