@@ -507,8 +507,9 @@ body[data-visao='mesa'] .vazio[data-estado='vazio'] { display: none; }
 .mesa-gaveta-lista > .mesa-grupo:not(:first-child) { margin-top: var(--cb-esp-2-5); }
 details.mesa-grupo > summary, details.mesa-sobras > summary { cursor: pointer; list-style: none; }
 details.mesa-grupo > summary::-webkit-details-marker, details.mesa-sobras > summary::-webkit-details-marker { display: none; }
-details.mesa-grupo > summary b::before, details.mesa-sobras > summary b::before { content: '▸ '; color: var(--cb-tinta-dim); }
-details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summary b::before { content: '▾ '; }
+/* A seta é só desenho: o texto alternativo vazio (/ '') a tira do leitor de tela, que já diz aberto ou fechado. */
+details.mesa-grupo > summary b::before, details.mesa-sobras > summary b::before { content: '▸ ' / ''; color: var(--cb-tinta-dim); }
+details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summary b::before { content: '▾ ' / ''; }
 .mesa-grupo[data-grupo='vez'] > .mesa-grupo-titulo b { color: var(--cb-esperando-texto); }
 .mesa-train-porque { margin: 0; padding-left: var(--cb-esp-2-5); border-left: 2px solid rgb(var(--cb-esperando-rgb) / .6); font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta); }
 .mesa-workflows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--cb-letra-p); }
