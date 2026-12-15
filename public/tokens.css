@@ -325,6 +325,8 @@
   /* O Detalhe (quadro Web-Sessao): a lista compacta à esquerda e a coluna da direita, só de leitura (detail.css). */
   --cb-lista-largura: 280px;
   --cb-coluna-largura: 300px;
+  /* Pouca janela (900 px com o menu aberto): a coluna estreita e o loop sai, para a conversa caber. */
+  --cb-coluna-largura-estreita: 232px;
   /* A mensagem cresce até 10 linhas (spec-detalhe, decisão 11). */
   --cb-mensagem-linhas: 10;
   /* O menu no trilho, só com os ícones (casca.css). */

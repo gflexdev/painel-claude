@@ -14,6 +14,8 @@ import { PALAVRA_DO_ESTADO, metaDaMensagem, naoChegou } from './detail-chat.js';
 
 const $ = (id) => document.getElementById(id);
 /** Perto do fim (px): a conversa acompanha o que chega; mais acima, você está lendo e ela não pula. */
+/** Quanto tempo depois de um gesto (roda, toque, tecla) a rolagem ainda é sua. */
+const GESTO_MS = 800;
 const PERTO_DO_FIM = 80;
 const hora = (at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -183,6 +185,28 @@ export function createConversa({ rolavel, aoNovas = () => {}, aoMaisAntigas = ()
     r.scrollTop = r.scrollHeight;
   };
 
+  /**
+   * Colado no fim: quem está no fim continua nele quando o tamanho muda (a visão que ganha altura ao abrir, o pedido que
+   * chega, a letra que carrega). Rolou para cima: fica onde está.
+   */
+  let colado = true;
+  // Só um gesto seu descola: a rolagem que o navegador faz sozinho (a janela que muda de tamanho) não conta.
+  let gestoAte = 0;
+  const rolos = [$('sessao-rolo'), lista];
+  const tamanho = new ResizeObserver(() => { if (colado) rolarAoFim(); });
+  for (const r of rolos) {
+    for (const tipo of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
+      r.addEventListener(tipo, () => { gestoAte = Date.now() + GESTO_MS; }, { passive: true });
+    }
+    r.addEventListener('scroll', () => {
+      if (r !== rolavel()) return;
+      if (Date.now() < gestoAte) colado = noFim();
+      else if (noFim()) colado = true;
+    }, { passive: true });
+    tamanho.observe(r);
+  }
+  for (const no of [lista, $('detail-request'), resumo]) tamanho.observe(no);
+
   anteriores.addEventListener('click', () => {
     paginas += 1;
     const r = rolavel();
@@ -271,6 +295,7 @@ export function createConversa({ rolavel, aoNovas = () => {}, aoMaisAntigas = ()
       enviadas.replaceChildren();
       nos = new Map();
       primeira = true;
+      colado = true;
       paginas = 1;
       manterDoFim = null;
       locais = [];

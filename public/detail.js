@@ -55,6 +55,8 @@ const LUGARES = Object.freeze([
   { id: 'motor-proposta-botoes', largo: 'sessao-pe-botoes', folha: 'motor-proposta' },
   { id: 'req-actions', largo: 'sessao-pe-botoes', folha: 'detail-pe', antes: { folha: 'req-feedback' } },
   { id: 'req-feedback', largo: 'sessao-pe', folha: 'detail-pe' },
+  // O Modo é uma linha da Demanda no largo, com o Trocar… (divergência 2 do #192); na folha, o bloco Modo de antes.
+  { id: 'motor-modo-trocar', largo: 'motor-demanda', folha: 'motor-modo', antes: { largo: 'motor-medicao' } },
 ]);
 
 /**
@@ -208,7 +210,8 @@ export function createDetail({
   /** O bloco Sessão da coluna da direita: máquina, modelo, pasta e há quanto tempo está aberta. */
   function fillInfo(data) {
     const dados = [
-      ['Máquina', data.machine ?? 'Mac'],
+      // A Sessão do próprio Mac vem com a máquina vazia.
+      ['Máquina', data.machine || 'Mac'],
       ['Modelo', data.model],
       ['Pasta', placeOf(data)],
       ['Aberta há', Number.isFinite(data.startedAt) ? tempoFalado(data.startedAt, serverNow()) : ''],
@@ -314,10 +317,10 @@ export function createDetail({
       if (no.parentElement === pai) return;
       const irmao = antes?.[modo] ? lugar(antes[modo]) : null;
       pai.insertBefore(no, irmao?.parentElement === pai ? irmao : null);
+      // No largo, o Trocar… guarda as duas saídas, fechado; na folha elas ficam à vista, como antes.
+      if (id === 'motor-modo-trocar') no.open = modo === 'folha';
     });
     $('detail-pe').hidden = largo.matches || $('detail-request').hidden;
-    // No largo, o Trocar… do Modo guarda as duas saídas; na folha elas ficam à vista, como antes.
-    if (!largo.matches) $('motor-modo-trocar').open = true;
     syncMensagem();
   }
 
@@ -707,6 +710,8 @@ export function createDetail({
   // Na folha do celular, tocar no fundo fecha. O rascunho fica guardado (detail-chat.js), então fechar não perde texto.
   fecharAoTocarFora(dialog, { fechar: close });
   dialog.addEventListener('close', () => {
+    // O evento chega depois: se outra Sessão abriu nesse meio-tempo (o endereço mudou logo após fechar), ela fica.
+    if (dialog.open) return;
     openId = null;
     delete dialog.dataset.escrevendo;
     delete dialog.dataset.sumiu;

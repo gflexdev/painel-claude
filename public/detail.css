@@ -579,27 +579,49 @@
 /* No celular (até a #194), as colunas não existem: os filhos voltam à folha, na ordem de antes. */
 @media (max-width: 899px) {
   .detail :is(.sessao-centro, .sessao-rolo, .sessao-coluna) { display: contents; }
-  .detail :is(.sessao-loop, #sessao-info, .sessao-pe, .sessao-novas, .modo-trocar > summary) { display: none; }
+  .detail :is(.sessao-loop, #sessao-info, .sessao-pe, .sessao-novas, .modo-trocar > summary, #detail-links[data-vazia]) { display: none; }
   .detail .detail-head { order: 0; }
   .detail .request { order: 1; }
   .detail :is(.sessao-sumiu, .sessao-fantasma, .sessao-anteriores, .sessao-cortada) { order: 2; }
   .detail .motor-conversa { order: 3; }
-  .detail :is(.motor-demanda, .motor-modo) { order: 4; }
-  .detail .detalhe-conversa { order: 5; }
-  .detail .sessao-estado { order: 6; }
-  .detail :is(#detail-agents, #detail-links) { order: 7; }
-  .detail .actions { order: 8; }
-  .detail .chat { order: 9; }
+  .detail .motor-modo { order: 4; }
+  .detail .motor-demanda { order: 5; }
+  .detail #ligada { order: 6; }
+  .detail .detalhe-conversa { order: 7; }
+  .detail .sessao-estado { order: 8; }
+  .detail #detail-agents { order: 9; }
+  .detail #detail-links { order: 10; }
+  .detail .actions { order: 11; }
+  .detail .chat { order: 12; }
 }
 
 @media (min-width: 900px) {
+  /* O vidro sai da caixa e fica só na conversa; a coluna da direita são blocos soltos sobre o céu (quadro Web-Sessao). */
+  .detail {
+    container: sessao / inline-size;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
   .detail article.sessao-corpo {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--cb-coluna-largura);
-    gap: 0;
+    gap: var(--cb-esp-4);
     height: 100%;
     min-height: 0;
     padding: 0;
+  }
+  .sessao-centro {
+    overflow: hidden;
+    border: var(--cb-vidro-borda);
+    border-radius: var(--detalhe-raio);
+    background: linear-gradient(170deg, rgb(var(--cb-vidro-rgb) / 0.12), rgb(var(--cb-vidro-rgb) / 0.035)), color-mix(in srgb, var(--cb-ceu) 78%, transparent);
+    box-shadow: var(--cb-vidro-brilho), 0 40px 80px rgb(var(--cb-sombra-rgb) / 0.45);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
   }
   .detail .actions { display: none; }
   .detail .detalhe-fechar { display: none; }
@@ -611,7 +633,9 @@
   .detail .detail-title { gap: 2px; }
   .detail .detail-title h2 { font-size: var(--cb-letra-titulo-p); }
   .detail :is(.detail-meta, .detalhe-contexto):not(.sessao-coluna *) { display: none; }
-  .detail .detail-status { display: block; font-size: var(--cb-letra-m); }
+  .detail[open] .detail-head .detail-status { display: block; font-size: var(--cb-letra-m); }
+  .detail .detail-title { min-width: 0; }
+  .detail .detail-title :is(h2, .detail-status) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .detail .detalhe-botoes { align-items: center; gap: var(--cb-esp-2); }
   .detail[data-contexto] .detail-bot .astro-anel { animation: none; }
 
@@ -641,6 +665,12 @@
     border-top: 1px solid var(--cb-linha);
   }
   .sessao-pe:not(:has(> :not([hidden]))) { display: none; }
+  /* Com um pedido aberto, o pé ganha a borda e o brilho coral do pedido (quadro Web-Sessao-Pedido). */
+  .sessao-pe:has(.req-actions:not([hidden])) {
+    --req: var(--cb-esperando);
+    border-top-color: color-mix(in srgb, var(--req) 35%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--req) 7%, transparent), transparent);
+  }
   .detail .sessao-pe .chat { position: static; margin: 0; padding: 0; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .detail[data-mensagem-guardada]:not([data-escrevendo]) .sessao-pe .chat { display: none; }
   .sessao-pe-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
@@ -649,6 +679,17 @@
   .sessao-pe-botoes .req-actions { display: flex; gap: var(--cb-esp-2); }
   .sessao-pe-botoes .req-btn { min-width: 112px; }
   .sessao-pe-botoes :is(.motor-faixa-botoes, .motor-proposta-botoes) { display: flex; gap: var(--cb-esp-2); }
+  /* Continuar e Concluir, Agora não e a Proposta: neutros, o de aceitar cheio (divergência 3 do #192). */
+  .detail .sessao-pe-botoes .act-btn { min-height: 48px; padding: 0 var(--cb-esp-5); border-radius: var(--cb-raio-m); font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto); }
+  .detail .sessao-pe-botoes #act-message { background: none; }
+  .detail .sessao-pe-botoes :is(.motor-concluir, .motor-proposta-sim) { border-color: transparent; background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); }
+  /* "Concluir a demanda?" espera você: o coral do pedido, como no quadro Web-Sessao-Pedido. */
+  .sessao-rolo .motor-faixa {
+    --req: var(--cb-esperando);
+    border-color: color-mix(in srgb, var(--req) 45%, transparent);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--req) 14%, transparent), color-mix(in srgb, var(--req) 3%, transparent));
+  }
+  .sessao-rolo .motor-faixa-titulo { font-size: var(--cb-letra-g); color: var(--cb-tinta-forte); }
   .sessao-pe .req-feedback { min-height: 0; font-size: var(--cb-letra-p); }
   .sessao-pe .req-feedback:empty { display: none; }
   .sessao-pe .act-retorno:not(:has(.act-note:not(:empty))) { display: none; }
@@ -659,11 +700,9 @@
     flex-direction: column;
     gap: var(--cb-esp-3);
     min-height: 0;
-    padding: var(--cb-esp-4);
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    border-left: 1px solid var(--cb-linha);
+    scrollbar-width: none;
   }
   .sessao-loop:empty { display: none; }
   .sessao-loop .detalhe-loop {
@@ -679,7 +718,7 @@
   .sessao-coluna .detail-block {
     display: flex;
     flex-direction: column;
-    gap: var(--cb-esp-1-5);
+    gap: var(--cb-esp-2-5);
     padding: var(--cb-esp-3-5) var(--cb-esp-4);
     border: var(--cb-fosco-borda);
     border-radius: var(--cb-raio-g);
@@ -687,21 +726,45 @@
   }
   .sessao-coluna .detail-block[hidden] { display: none; }
   .sessao-coluna .detail-meta { font-size: var(--cb-letra-p); }
+  /* Os títulos dos blocos, que a folha do celular só lê para o leitor de tela. */
+  .sessao-coluna .detail-block > h3.detalhe-rotulo,
+  .sessao-coluna .detail-block > h3 {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    font: 600 var(--cb-letra-p) / 1.3 var(--cb-fonte-texto);
+    letter-spacing: 0.02em;
+    color: var(--cb-tinta-apagada);
+  }
+  .sessao-coluna #detail-links .link-list { overflow: visible; border: 0; background: none; }
+  .sessao-coluna #detail-links .muted { padding: 0; font-size: var(--cb-letra-p); font-style: normal; color: var(--cb-tinta-apagada); }
   .sessao-coluna .act-btn { align-self: flex-start; }
   .sessao-coluna .detalhe-subagentes { flex-direction: row; flex-wrap: wrap; }
-  .sessao-coluna .motor-demanda:not([hidden]) + .motor-modo { margin-top: calc(-1 * var(--cb-esp-2)); }
+  /* O Modo mora na Demanda (o Trocar… vem para cá); o bloco Modo de antes não aparece no largo. */
+  .sessao-coluna .motor-modo { display: none; }
+  .detail:has(#motor-modo[hidden]) #motor-modo-trocar { display: none; }
+}
+
+@container sessao (max-width: 760px) {
+  .detail article.sessao-corpo { grid-template-columns: minmax(0, 1fr) var(--cb-coluna-largura-estreita); }
+  .sessao-loop { display: none; }
 }
 
 /* O bloco Sessão: os dados em duas colunas e o medidor do contexto, na cor do nível. */
-.sessao-dados { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--cb-esp-1) var(--cb-esp-3); margin: 0; font-size: var(--cb-letra-p); }
+.sessao-dados { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--cb-esp-1) var(--cb-esp-3); margin: 0; font-size: var(--cb-letra); }
 .sessao-dados dt { color: var(--cb-tinta-apagada); }
-.sessao-dados dd { margin: 0; color: var(--cb-tinta); overflow-wrap: anywhere; }
-.sessao-contexto { display: flex; flex-direction: column; gap: var(--cb-esp-1); margin-top: var(--cb-esp-2); }
+.sessao-dados dd { margin: 0; color: var(--cb-tinta-forte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sessao-dados dd[title] { font: var(--cb-letra-p) / 1.6 var(--cb-fonte-codigo); }
+.sessao-contexto { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
 .sessao-contexto[hidden] { display: none; }
-.sessao-contexto-linha { display: flex; justify-content: space-between; margin: 0; font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
-.sessao-contexto-linha b { color: var(--ctx); }
-.sessao-medidor { display: block; height: 4px; border-radius: var(--cb-raio-pilula); background: rgb(var(--cb-brilho-rgb) / 0.1); overflow: hidden; }
-.sessao-medidor > span { display: block; width: var(--ctx-pct, 0%); height: 100%; background: var(--ctx); }
+.sessao-contexto-linha { display: flex; justify-content: space-between; margin: 0; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
+.sessao-contexto-linha b { color: var(--cb-tinta-forte); }
+.sessao-medidor { display: block; height: 6px; border-radius: var(--cb-raio-pilula); background: rgb(var(--cb-brilho-rgb) / 0.1); overflow: hidden; }
+.sessao-medidor > span { display: block; width: var(--ctx-pct, 0%); height: 100%; border-radius: inherit; background: var(--cb-tinta-suave); }
+.detail:is([data-contexto='alto'], [data-contexto='critico']) .sessao-medidor > span { background: var(--ctx); }
 
 /* O Trocar… do Modo: um link que abre as duas saídas (no máximo um ajuste por bloco). */
 .modo-trocar > summary {

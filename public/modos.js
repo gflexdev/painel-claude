@@ -49,11 +49,11 @@ export function pilulaDoEstado(estado, entrega) {
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-/** A linha do bloco Demanda: "Sua vez · 1 sessão · 1 entrega" (sem entrega: "sem entrega ainda"). */
+/** A linha do bloco Demanda: "Sua vez, 1 sessão, 1 entrega" (sem entrega: "sem entrega ainda"). */
 export function linhaDaDemanda({ estado, sessoes, entregas }) {
   const palavra = PALAVRA_DO_ESTADO[estado?.estado] ?? '';
   return [palavra, contar(sessoes, 'sessão', 'sessões'), entregas ? contar(entregas, 'entrega', 'entregas') : 'sem entrega ainda']
-    .filter(Boolean).join(' · ');
+    .filter(Boolean).join(', ');
 }
 
 export const ROTULO_DA_ENTREGA = Object.freeze({ achados: 'Achados', proposta: 'Proposta', plano: 'Plano', spec: 'Spec', decisoes: 'Decisões' });

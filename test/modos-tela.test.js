@@ -38,8 +38,8 @@ test('bloco Modo e bloco Demanda', () => {
   assert.equal(outroModo('investigacao'), 'analise');
   assert.equal(outroModo('analise'), 'investigacao');
   assert.equal(outroModo('livre'), null);
-  assert.equal(linhaDaDemanda({ estado: { estado: 'sua-vez' }, sessoes: 1, entregas: 1 }), 'Sua vez · 1 sessão · 1 entrega');
-  assert.equal(linhaDaDemanda({ estado: { estado: 'parada' }, sessoes: 2, entregas: 0 }), 'Parada · 2 sessões · sem entrega ainda');
+  assert.equal(linhaDaDemanda({ estado: { estado: 'sua-vez' }, sessoes: 1, entregas: 1 }), 'Sua vez, 1 sessão, 1 entrega');
+  assert.equal(linhaDaDemanda({ estado: { estado: 'parada' }, sessoes: 2, entregas: 0 }), 'Parada, 2 sessões, sem entrega ainda');
 });
 
 test('o bloco Modo (Trocar e Passar para Livre): só na sessão de leitura viva de uma demanda; a Investigação de uma Divergência fica no modo', () => {
