@@ -648,6 +648,29 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-trilho-cheio.fin-serie-6 { background: var(--cb-fin-serie-6); }
 .fin-trilho-cheio.fin-serie-outras { background: var(--cb-fin-outras); }
 
+/* Compromissos, os gráficos (gflexdev/financas#39): a barra cortada (a marca da cor do fundo e o valor escrito em cima)
+   e as linhas de quanto falta, na cor do contrato. No celular, os 12 meses levam um nome sim, um não. */
+.fin-grafico-corte { fill: var(--cb-ceu); }
+.fin-grafico-rotulo.corte { right: auto; overflow: visible; translate: -50% -100%; color: var(--cb-tinta); font-variant-numeric: tabular-nums; }
+.fin-grafico-rotulo.corte.inicio { translate: 0 -100%; }
+.fin-grafico-rotulo.corte.fim { translate: -100% -100%; }
+.fin-grafico-linha.fin-serie-1 { fill: none; stroke: var(--cb-fin-serie-1); }
+.fin-grafico-linha.fin-serie-2 { fill: none; stroke: var(--cb-fin-serie-2); }
+.fin-grafico-linha.fin-serie-3 { fill: none; stroke: var(--cb-fin-serie-3); }
+.fin-grafico-linha.fin-serie-4 { fill: none; stroke: var(--cb-fin-serie-4); }
+/* O nome no fim de cada linha: todas acabam no zero, então cada nome sobe um andar e fica numa linha só. */
+.fin-grafico.linhas .fin-grafico-ponto > span { bottom: calc(var(--cb-esp-1-5) + var(--andar, 0) * 1.5em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) {
+  .fin-compromissos-grafico .fin-grafico.barras .fin-grafico-nomes span:nth-child(even) { display: none; }
+  /* A tabela de mais de 3 colunas (as barras empilhadas): cada linha um bloco, cada valor com o nome da coluna. */
+  .fin-grafico-tabela.larga thead { display: none; }
+  .fin-grafico-tabela.larga, .fin-grafico-tabela.larga :is(tbody, tr, th) { display: block; }
+  .fin-grafico-tabela.larga tr { padding-block: var(--cb-esp-2); }
+  .fin-grafico-tabela.larga tr + tr { border-top: 1px solid var(--cb-linha); }
+  .fin-grafico-tabela.larga td { display: flex; justify-content: space-between; gap: var(--cb-esp-3); padding-inline-start: 0; }
+  .fin-grafico-tabela.larga td::before { content: attr(data-coluna); overflow: hidden; color: var(--cb-tinta-suave); text-overflow: ellipsis; white-space: nowrap; }
+}
+
 /* ---------- Divergências (gflexdev/financas#44): a fila em três grupos; o não bate no erro com ⚠, o resto neutro ---------- */
 .fin-aba-contagem { margin-inline-start: var(--cb-esp-1); color: var(--cb-tinta-suave); font-variant-numeric: tabular-nums; }
 .fin-aba-contagem.alerta, .fin-area-alerta.alerta { color: var(--cb-erro-texto); font-weight: 600; }

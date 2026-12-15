@@ -1,13 +1,15 @@
 // A área Compromissos de Finanças (#/financas/compromissos, gflexdev/financas#36): os números (falta pagar, quanto sai
-// por mês, quando acaba o último), um cartão por Financiamento do banco, os Compromissos à mão, as Contas fixas do mês
+// por mês, quando acaba o último), os dois gráficos (quanto sai por mês e quanto falta até o fim, gflexdev/financas#39),
+// um cartão por Financiamento do banco, os Compromissos à mão, as Contas fixas do mês
 // e os Lançamentos previstos.
 // Lê GET /api/financas/compromissos só com a área aberta (ao abrir e a cada minuto); travada, esquece o que leu. Só
 // mostra: o cadastro é conversando com o agente, e o vazio de cada grupo diz isso. Camada de DOM sobre
 // financas-compromissos.js.
 import { el } from './format.js';
 import { linhaDoCompromisso } from './financas.js';
+import { barras, figura, linhas } from './financas-graficos.js';
 import {
-  cartaoDoFinanciamento, linhaDaContaFixa, linhaDoLancamento, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS as VAZIOS,
+  cartaoDoFinanciamento, graficosDosCompromissos, linhaDaContaFixa, linhaDoLancamento, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS as VAZIOS,
 } from './financas-compromissos.js';
 
 /**
@@ -27,6 +29,24 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
       bloco.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', 'fin-numero-valor', n.valor), el('span', 'fin-numero-nota', n.nota));
       return bloco;
     }));
+    return no;
+  }
+
+  /** Os dois gráficos lado a lado no painel largo (um embaixo do outro no celular), cada um num cartão com o título. */
+  function graficos(area, p) {
+    const { porMes, faltaPagar } = graficosDosCompromissos(area, p.today);
+    const cartoes = [[porMes, 'Quanto sai por mês, próximos 12 meses', barras], [faltaPagar, 'Falta pagar até o fim', linhas]]
+      .filter(([dados]) => dados)
+      .map(([dados, titulo, forma]) => {
+        const no = el('article', 'fin-conta fin-caixa-lado fin-compromissos-grafico');
+        no.append(el('h3', 'fin-conta-nome', titulo), figura(forma(dados)));
+        return no;
+      });
+    if (!cartoes.length) return null;
+    const { no } = secao('Por mês e até o fim');
+    const lados = el('div', 'fin-lados');
+    lados.append(...cartoes);
+    no.append(lados);
     return no;
   }
 
@@ -127,7 +147,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
     /** Travada: nada do que foi lido fica na memória da tela. */
     limpar() { leitura = null; },
     retrato: () => JSON.stringify(leitura),
-    /** As seções da área, na ordem do estudo; os gráficos (#39) entram depois dos números. */
+    /** As seções da área, na ordem do estudo: os números, os gráficos e os grupos. */
     secoes(p) {
       if (!leitura) {
         const lendo = el('div', 'fin-caixa');
@@ -140,6 +160,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
       return [
         erro ? caixa('Não consegui ler os Compromissos de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura.`, { erro: true, status: true }) : null,
         numeros(area),
+        graficos(area, p),
         grupo('Financiamentos', area.financiamentos, VAZIOS.financiamentos, (f) => cartaoDoContrato(f, p)),
         grupo('Compromissos à mão', area.compromissos, VAZIOS.compromissos, (c) => {
           const linha = linhaDoCompromisso(c, p);

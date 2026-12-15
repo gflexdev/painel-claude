@@ -13,24 +13,29 @@
 //     tracejada = { nome, pontos }: uma segunda linha em degraus, tracejada (a média), na mesma escala e com o nome no
 //     fim; a linha dos `pontos` acaba no `fim` dela e a escala vai até o fim da tracejada. Tabela: [rotuloX(x), valor
 //     da linha (— depois do fim dela), valor da tracejada], uma linha por ponto da tracejada.
-//   barras({ frase, legenda, rotulo, series, grupos, formatar, horizontal? }) → Figura
+//   barras({ frase, legenda, rotulo, series, grupos, formatar, horizontal?, aparte?, corte? }) → Figura
 //     series = [{ nome, cor, tracejada? }], cor de 1 a 6 ou 'outras' (a cor da coisa, nunca a da posição); `tracejada`
 //     é o previsto (só o contorno, tracejado), na mesma cor do real; grupos = [{ rotulo,
 //     valores }], um número ≥ 0 por série. Com mais de uma série, empilha e mostra a legenda. `horizontal` deita as
 //     barras (o rótulo do grupo fica em cima da barra). Tabela: [rotulo, ...as séries, 'Total' quando empilha].
 //     aparte = { nome } (só de pé): cada grupo traz `aparte`, um valor desenhado tracejado ao lado da pilha, fora dela
 //     (o Extraordinário), na mesma escala; entra na legenda e por último na tabela.
+//     `corte` (de pé): a barra que não cabe (mais que o dobro da segunda) é cortada com a marca e o valor escrito.
 //   bala({ frase, legenda, colunas, linhas, formatar }) → Figura
 //     linhas = [{ rotulo, valor, alvo, cor? }]: a barra do valor e o tique do alvo (a média), todas na mesma escala;
 //     `cor` (1 a 6 ou 'outras') é a da coisa, sem ela a barra fica neutra.
 //     Tabela: `colunas` (3) com [rotulo, formatar(valor), formatar(alvo)].
+//   linhas({ frase, legenda, colunas, rotulosX, series, formatar }) → Figura
+//     Uma linha por série que desce até zero (quanto falta pagar de cada contrato), cada uma parando no primeiro zero,
+//     com o nome no fim (cada nome num andar); mais de 4, só a soma, numa linha neutra. series = [{ nome, cor, valores, fim }], um valor por
+//     rotulosX (pontos igualmente espaçados); `fim` é o texto de quando a série acaba. Tabela: `colunas` (3) com
+//     [nome, formatar(primeiro valor), fim], uma linha por série e o 'Total'.
 //   figura(f, escolha?) → <figure>: o SVG com role="img" e a frase, a dica ao passar o mouse (ou tocar e arrastar) e o
 //     "Ver como tabela". escolha = { rotulo(i), foco(i), atual, escolher(i) } (barras de pé): cada nome embaixo vira um
 //     botão que escolhe o grupo (o mês), e o clique no gráfico escolhe o grupo sob o ponteiro.
 //
 // Cor por classe (financas.css, com os tokens --cb-fin-*), nunca hex aqui. A linha não anima: a figura entra com
 // marcaNova, e "Reduzir movimento" tira até isso (style.css).
-// shortcut: sem a linha pequena sem eixo nem a barra cortada; entram com quem os usa (gflexdev/financas#39, #47).
 import { el, marcaNova } from './format.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -154,18 +159,19 @@ function dicaPorFaixa(tabela) {
   };
 }
 
-export function barras({ frase, legenda, rotulo, series, grupos, formatar, horizontal = false, aparte }) {
+export function barras({ frase, legenda, rotulo, series, grupos, formatar, horizontal = false, aparte, corte = false }) {
   const empilha = series.length > 1;
   const total = (g) => g.valores.reduce((s, v) => s + v, 0);
-  const maximo = Math.max(0, ...grupos.map((g) => Math.max(total(g), aparte ? g.aparte : 0))) || 1;
+  const maximo = (corte && !horizontal && tetoDoCorte(grupos.map(total))) || Math.max(0, ...grupos.map((g) => Math.max(total(g), aparte ? g.aparte : 0))) || 1;
   const faixa = 100 / grupos.length;
   // Com o que fica à parte, a pilha estreita para a barra dele caber ao lado.
   const [inicio, largura] = aparte ? [0.12, 0.45] : [0.2, 0.6];
   const formas = grupos.flatMap((g, i) => {
     let base = 0;
     return g.valores.map((v, j) => {
-      const de = (base / maximo) * CHEIO;
-      const tamanho = (v / maximo) * CHEIO;
+      // Acima do teto (a barra cortada) não se desenha.
+      const de = (Math.min(base, maximo) / maximo) * CHEIO;
+      const tamanho = (Math.min(base + v, maximo) / maximo) * CHEIO - de;
       base += v;
       const caixa = horizontal
         ? { x: r(de), y: r(i * faixa + faixa * 0.5), width: r(tamanho), height: r(faixa * 0.4) }
@@ -173,9 +179,10 @@ export function barras({ frase, legenda, rotulo, series, grupos, formatar, horiz
       return ['rect', { ...caixa, class: `fin-grafico-barra fin-serie-${series[j].cor}${series[j].tracejada ? ' tracejada' : ''}` }];
     });
   });
+  const cortes = grupos.flatMap((g, i) => (total(g) > maximo ? [corteDaBarra(i, faixa, formatar(total(g)))] : []));
   if (aparte) {
     grupos.forEach((g, i) => {
-      const tamanho = (g.aparte / maximo) * CHEIO;
+      const tamanho = (Math.min(g.aparte, maximo) / maximo) * CHEIO;
       if (tamanho) formas.push(['rect', { x: r(i * faixa + faixa * 0.62), y: r(100 - tamanho), width: r(faixa * 0.26), height: r(tamanho), class: 'fin-grafico-barra fin-serie-aparte' }]);
     });
   }
@@ -188,10 +195,10 @@ export function barras({ frase, legenda, rotulo, series, grupos, formatar, horiz
     tipo: horizontal ? 'barras deitadas' : 'barras',
     frase,
     tabela,
-    formas,
+    formas: [...formas, ...cortes.map((c) => c.forma)],
     series: empilha || aparte ? [...series, ...(aparte ? [{ nome: aparte.nome, cor: 'aparte' }] : [])] : [],
-    // Deitada, o rótulo vai em cima da barra; de pé, embaixo, no lugar do eixo.
-    rotulos: horizontal ? grupos.map((g, i) => ({ x: 0, y: r(i * faixa), texto: g.rotulo })) : [],
+    // Deitada, o rótulo vai em cima da barra; de pé, embaixo, no lugar do eixo (e o valor da barra cortada em cima).
+    rotulos: horizontal ? grupos.map((g, i) => ({ x: 0, y: r(i * faixa), texto: g.rotulo })) : cortes.map((c) => c.rotulo),
     nomes: horizontal ? [] : grupos.map((g, i) => ({ x: r((i + 0.5) * faixa), texto: g.rotulo })),
     linhas: horizontal ? grupos.length : 0,
     eixoDaDica: horizontal ? 'y' : 'x',
@@ -245,9 +252,15 @@ function tabelaEquivalente({ legenda, colunas, linhas }, nota) {
     const tr = el('tr');
     const th = el('th', 'fin-quem', primeira);
     th.scope = 'row';
-    tr.append(th, ...resto.map((c, j) => el('td', j + 1 === nota ? 'fin-nota-curta' : 'fin-num fin-direita', c)));
+    tr.append(th, ...resto.map((c, j) => {
+      const td = el('td', j + 1 === nota ? 'fin-nota-curta' : 'fin-num fin-direita', c);
+      td.dataset.coluna = colunas[j + 1];
+      return td;
+    }));
     return tr;
   }));
+  // Mais de 3 colunas não cabem em 320 px: no celular cada linha vira um bloco, com o nome da coluna em cada valor.
+  if (colunas.length > 3) t.classList.add('larga');
   t.append(el('caption', 'fin-so-leitor', legenda), topo, corpo);
   return t;
 }
@@ -274,11 +287,12 @@ export function figura(f, escolha) {
     // O rótulo de um ponto é uma âncora sem tamanho no ponto (o círculo) e o texto ao lado, para dentro do gráfico.
     const span = rotulo.ponto
       ? el('span', ['fin-grafico-ponto', rotulo.x > 50 && 'direita', rotulo.y < 35 && 'baixo'].filter(Boolean).join(' '))
-      : el('span', 'fin-grafico-rotulo', rotulo.texto);
+      : el('span', ['fin-grafico-rotulo', rotulo.classe].filter(Boolean).join(' '), rotulo.texto);
     if (rotulo.ponto) span.append(el('span', '', rotulo.texto));
     span.setAttribute('aria-hidden', 'true');
     span.style.left = `${rotulo.x}%`;
     span.style.top = `${rotulo.y}%`;
+    if (rotulo.andar) span.style.setProperty('--andar', String(rotulo.andar));
     plot.append(span);
   }
   const mira = el('span', 'fin-grafico-mira');
@@ -384,4 +398,74 @@ export function linhaPequenaNo(f) {
   const svg = noSvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', role: 'img', 'aria-label': f.frase, class: 'fin-linha-pequena' });
   svg.append(...f.formas.map(([tag, atributos]) => noSvg(tag, atributos)));
   return svg;
+}
+
+// ---------- Compromissos (gflexdev/financas#39): a barra cortada e as linhas que descem até zero ----------
+
+/** O teto da escala quando a maior barra passa do dobro da segunda: um quarto acima da segunda; senão, 0 (sem corte). */
+function tetoDoCorte(totais) {
+  const [maior, segunda] = [...totais].sort((a, b) => b - a);
+  return segunda > 0 && maior > 2 * segunda ? segunda * 1.25 : 0;
+}
+
+/** A marca de corte (uma faixa inclinada da cor do fundo, perto do topo) e o valor escrito em cima da barra. */
+function corteDaBarra(i, faixa, texto) {
+  const x = i * faixa + faixa * 0.2;
+  const largura = faixa * 0.6;
+  const y = 100 - CHEIO + 12;
+  const pontos = [[x - 1, y + 3], [x + largura + 1, y], [x + largura + 1, y - 3], [x - 1, y]];
+  // Perto da borda o valor se alinha à barra, para dentro do gráfico.
+  const centro = x + largura / 2;
+  const lado = centro < 15 ? 'inicio' : centro > 85 ? 'fim' : '';
+  return {
+    forma: ['polygon', { points: pontos.map((p) => p.map(r).join(',')).join(' '), class: 'fin-grafico-corte' }],
+    rotulo: { x: r(lado === 'inicio' ? x : lado === 'fim' ? x + largura : centro), y: 100 - CHEIO, texto, classe: `corte ${lado}`.trim() },
+  };
+}
+
+/** Até tantas linhas, cada uma com o nome no fim; mais que isso, só a soma. */
+const LINHAS_COM_NOME = 4;
+
+export function linhas({ frase, legenda, colunas, rotulosX, series, formatar }) {
+  const n = rotulosX.length;
+  const somaEm = (i) => Math.round(series.reduce((s, x) => s + x.valores[i] * 100, 0)) / 100;
+  const soma = { nome: 'Todos os contratos', cor: null, valores: rotulosX.map((_, i) => somaEm(i)) };
+  const vistas = series.length > LINHAS_COM_NOME ? [soma] : series;
+  const alto = Math.max(0, ...vistas.flatMap((s) => s.valores)) || 1;
+  const px = (i) => r(n > 1 ? (i / (n - 1)) * 100 : 0);
+  const py = (v) => r(RESPIRO + ((alto - v) / alto) * (100 - 2 * RESPIRO));
+  // A linha para no primeiro zero: o contrato acabou ali.
+  const fimDe = (s) => {
+    const i = s.valores.findIndex((v) => Math.round(v * 100) <= 0);
+    return i < 0 ? n - 1 : i;
+  };
+  const caminho = (s) => s.valores.slice(0, fimDe(s) + 1).map((v, i) => `${i ? 'L' : 'M'}${px(i)} ${py(v)}`).join('');
+  // Todas acabam no zero: cada nome num andar, na ordem em que acabam, para não se cobrirem.
+  const ordem = vistas.map((s, i) => [fimDe(s), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+  const ultima = series.reduce((a, s) => (fimDe(s) > fimDe(a) ? s : a), series[0]);
+  return {
+    tipo: 'linhas',
+    frase,
+    tabela: {
+      legenda,
+      colunas,
+      linhas: [
+        ...series.map((s) => [s.nome, formatar(s.valores[0]), s.fim]),
+        ...(series.length > 1 ? [['Total', formatar(soma.valores[0]), ultima.fim]] : []),
+      ],
+    },
+    formas: [
+      ['line', { x1: 0, x2: 100, y1: py(0), y2: py(0), class: 'fin-grafico-zero' }],
+      ...vistas.map((s) => ['path', { d: caminho(s), class: s.cor ? `fin-grafico-linha fin-serie-${s.cor}` : 'fin-grafico-linha' }]),
+    ],
+    series: [],
+    rotulos: vistas.map((s, i) => ({ x: px(fimDe(s)), y: py(s.valores[fimDe(s)]), texto: s.nome, ponto: true, andar: ordem.indexOf(i) })),
+    nomes: [],
+    eixo: [rotulosX[0], rotulosX.at(-1)],
+    eixoDaDica: 'x',
+    dicaEm(fracao) {
+      const i = Math.round(fracao * (n - 1));
+      return { pos: px(i), linhas: [rotulosX[i], ...vistas.map((s) => `${s.nome}: ${formatar(s.valores[i])}`)] };
+    },
+  };
 }

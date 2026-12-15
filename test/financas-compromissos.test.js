@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import { createFinancas, createFinancasRoutes } from '../src/financas.js';
 import { createScreenTokenCheck } from '../src/tokens.js';
 import {
-  cartaoDoFinanciamento, linhaDaContaFixa, linhaDoLancamento, nomeDoTipo, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS,
+  cartaoDoFinanciamento, graficosDosCompromissos, linhaDaContaFixa, linhaDoLancamento, nomeDoTipo, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS,
 } from '../public/financas-compromissos.js';
 
 const NBSP = ' ';
@@ -204,4 +204,48 @@ test('o Lançamento previsto: a data, o nome, o valor só com o sinal, o lado e 
   assert.deepEqual(entrada, { id: 'e1', dia: '10/01/2027', titulo: 'Bônus de exemplo', valor: '+1.500,50', nota: 'GFLEX, Banco B' });
   assert.equal(linhaDoLancamento(lancamento({ amount: -700 }), PROJECAO).valor, '−700,00');
   assert.equal(linhaDoLancamento(lancamento({ accountRef: 'sumiu' }), PROJECAO).nota, 'conta que o painel não conhece');
+});
+
+test('os gráficos: quanto sai por mês nos 12 meses (um contrato por cor, as Contas fixas juntas em cinza) e a barra cortada', () => {
+  const { porMes } = graficosDosCompromissos(AREA, PROJECAO.today);
+  assert.deepEqual(porMes.series, [
+    { nome: 'Financiamento de bens final 7654', cor: 1 }, { nome: 'Terreno de exemplo', cor: 2 }, { nome: 'Contas fixas', cor: 'outras' },
+  ]);
+  assert.equal(porMes.grupos.length, 12);
+  assert.deepEqual(porMes.grupos.slice(0, 4), [
+    { rotulo: 'dez', valores: [1000, 200, 150] },
+    { rotulo: 'jan', valores: [1000, 0, 150] },
+    { rotulo: 'fev', valores: [1000, 0, 150] },
+    { rotulo: 'mar', valores: [0, 0, 150] },
+  ]);
+  assert.equal(porMes.grupos.at(-1).rotulo, 'nov');
+  assert.equal(porMes.corte, true);
+  assert.equal(porMes.frase, `Sai mais em dezembro de 2026: R$${NBSP}1.350,00; nos outros meses, de R$${NBSP}150,00 a R$${NBSP}1.150,00.`);
+  assert.equal(porMes.legenda, 'Quanto sai por mês, de dezembro de 2026 a novembro de 2027');
+  const anual = { ...COMPROMISSO, installments: COMPROMISSO.installments.map((i) => ({ ...i, amount: 5000 })), remainingAmount: 10000 };
+  const { porMes: so } = graficosDosCompromissos({ ...AREA, financiamentos: [], compromissos: [anual] }, PROJECAO.today);
+  assert.equal(so.frase, `Sai mais em dezembro de 2026: R$${NBSP}5.150,00; nos outros meses, R$${NBSP}150,00.`);
+});
+
+test('os gráficos: falta pagar até o fim, uma linha por contrato com as mesmas cores, do que ainda não foi pago', () => {
+  const { porMes, faltaPagar } = graficosDosCompromissos(AREA, PROJECAO.today);
+  assert.deepEqual(faltaPagar.series.map((s) => [s.nome, s.cor, s.fim]), [['Financiamento de bens final 7654', 1, 'fev/27'], ['Terreno de exemplo', 2, 'dez/27']]);
+  assert.deepEqual(faltaPagar.series.map((s) => s.cor), porMes.series.slice(0, 2).map((s) => s.cor), 'a mesma cor nos dois gráficos');
+  assert.deepEqual(faltaPagar.rotulosX.slice(0, 3), ['hoje', 'jan/27', 'fev/27']);
+  assert.equal(faltaPagar.rotulosX.at(-1), 'jan/28');
+  assert.deepEqual(faltaPagar.series[0].valores.slice(0, 5), [4000, 2000, 1000, 0, 0]);
+  assert.deepEqual(faltaPagar.series[1].valores.slice(0, 3), [400, 200, 200]);
+  assert.equal(faltaPagar.series[1].valores.at(-1), 0);
+  assert.equal(faltaPagar.frase, `Falta pagar R$${NBSP}4.400,00 em 2${NBSP}contratos; o último acaba em dezembro de 2027 (Terreno de exemplo).`);
+});
+
+test('os gráficos: um contrato de 30 anos vira no máximo 25 pontos; sem contrato nem Conta fixa, nada', () => {
+  const parcelas = Array.from({ length: 360 }, (_, i) => parcela(i + 1, new Date(Date.UTC(2027, i, 5)).toISOString().slice(0, 10)));
+  const longo = { ...FINANCIAMENTO, installments: parcelas, remainingAmount: 360000 };
+  const { faltaPagar } = graficosDosCompromissos({ ...AREA, financiamentos: [longo], compromissos: [] }, PROJECAO.today);
+  assert.ok(faltaPagar.rotulosX.length <= 26);
+  assert.equal(faltaPagar.series[0].valores.at(-1), 0);
+  assert.deepEqual(graficosDosCompromissos({ financiamentos: [], compromissos: [], contasFixas: [], lancamentos: [] }, PROJECAO.today), { porMes: null, faltaPagar: null });
+  const soContas = graficosDosCompromissos({ ...AREA, financiamentos: [], compromissos: [] }, PROJECAO.today);
+  assert.deepEqual([soContas.porMes.series, soContas.faltaPagar], [[{ nome: 'Contas fixas', cor: 'outras' }], null]);
 });

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bala, barras, degraus } from '../public/financas-graficos.js';
+import { bala, barras, degraus, linhas } from '../public/financas-graficos.js';
 
 const reais = (n) => `R$ ${n}`;
 const classes = (f) => f.formas.map(([, a]) => a.class);
@@ -117,6 +117,74 @@ test('as cores dos gráficos de Finanças: 6 séries e "Outras", só em tokens (
   assert.ok(cor('outras'));
   const css = readFileSync(new URL('../public/financas.css', import.meta.url), 'utf8');
   for (const s of [1, 2, 3, 4, 5, 6, 'outras']) assert.match(css, new RegExp(`\\.fin-serie-${s}\\b[^}]*var\\(--cb-fin-${s === 'outras' ? 'outras' : `serie-${s}`}\\)`));
+});
+
+// ---------- Compromissos (gflexdev/financas#39): a barra cortada e as linhas que descem até zero ----------
+
+const alturas = (f) => f.formas.filter(([tag]) => tag === 'rect').map(([, a]) => a.height);
+
+test('barras com corte: a barra mais que o dobro da segunda é cortada, com a marca e o valor escrito; a tabela não muda', () => {
+  const f = barras({
+    frase: 'Dezembro é o mês mais pesado.', legenda: 'Quanto sai por mês', rotulo: 'Mês',
+    series: [{ nome: 'Contrato A', cor: 1 }, { nome: 'Contas fixas', cor: 'outras' }],
+    grupos: [{ rotulo: 'nov', valores: [8, 2] }, { rotulo: 'dez', valores: [95, 5] }, { rotulo: 'jan', valores: [6, 2] }],
+    formatar: reais, corte: true,
+  });
+  assert.equal(f.formas.filter(([tag]) => tag === 'polygon').length, 1, 'uma marca de corte, só na barra que não cabe');
+  assert.ok(classes(f).includes('fin-grafico-corte'));
+  assert.deepEqual(f.rotulos.map((r) => r.texto), ['R$ 100'], 'o valor da barra cortada fica escrito em cima');
+  const [a, b, c, d] = alturas(f);
+  assert.ok(a + b > 50, 'a segunda maior não vira um traço');
+  assert.ok(c + d <= 90, 'a barra cortada não passa do topo');
+  assert.deepEqual(f.tabela.linhas[1], ['dez', 'R$ 95', 'R$ 5', 'R$ 100']);
+});
+
+test('barras com corte: sem barra fora da escala (ou sem segunda), nada é cortado', () => {
+  for (const valores of [[10, 15, 19], [0, 50, 0]]) {
+    const f = barras({
+      frase: 'x', legenda: 'x', rotulo: 'Mês', series: [{ nome: 'A', cor: 1 }], formatar: reais, corte: true,
+      grupos: valores.map((v, i) => ({ rotulo: String(i), valores: [v] })),
+    });
+    assert.equal(classes(f).includes('fin-grafico-corte'), false);
+    assert.deepEqual(f.rotulos, []);
+    assert.equal(Math.max(...alturas(f)), 90);
+  }
+});
+
+const SERIES = [
+  { nome: 'Contrato A', cor: 1, valores: [30, 20, 10, 0, 0], fim: 'mar' },
+  { nome: 'Contrato B', cor: 2, valores: [80, 60, 40, 20, 0], fim: 'abr' },
+];
+
+test('linhas: uma por série, na cor dela e parando no zero, com o nome no fim; a tabela diz quanto falta e quando acaba', () => {
+  const f = linhas({
+    frase: 'Falta pagar R$ 110; o último acaba em abr.', legenda: 'Falta pagar até o fim',
+    colunas: ['Contrato', 'Falta pagar', 'Acaba em'], rotulosX: ['hoje', 'jan', 'fev', 'mar', 'abr'], series: SERIES, formatar: reais,
+  });
+  assert.equal(f.frase, 'Falta pagar R$ 110; o último acaba em abr.');
+  assert.deepEqual(f.tabela, {
+    legenda: 'Falta pagar até o fim',
+    colunas: ['Contrato', 'Falta pagar', 'Acaba em'],
+    linhas: [['Contrato A', 'R$ 30', 'mar'], ['Contrato B', 'R$ 80', 'abr'], ['Total', 'R$ 110', 'abr']],
+  });
+  const caminhos = f.formas.filter(([tag]) => tag === 'path');
+  assert.deepEqual(caminhos.map(([, a]) => a.class), ['fin-grafico-linha fin-serie-1', 'fin-grafico-linha fin-serie-2']);
+  assert.equal(caminhos[0][1].d.split('L').length, 4, 'a linha do contrato A para no primeiro zero');
+  // Todas acabam no zero: cada nome num andar, na ordem em que acabam.
+  assert.deepEqual(f.rotulos.map((r) => [r.texto, r.x, r.andar]), [['Contrato A', 75, 0], ['Contrato B', 100, 1]]);
+  assert.deepEqual(f.series, [], 'o nome no fim faz a legenda');
+  assert.deepEqual(f.eixo, ['hoje', 'abr']);
+  assert.deepEqual(f.dicaEm(0.25).linhas, ['jan', 'Contrato A: R$ 20', 'Contrato B: R$ 60']);
+});
+
+test('linhas: mais de 4 séries, só a soma numa linha neutra; a tabela continua com todas', () => {
+  const cinco = [1, 2, 3, 4, 5].map((n) => ({ nome: `Contrato ${n}`, cor: n, valores: [n, 0], fim: 'jan' }));
+  const f = linhas({ frase: 'x', legenda: 'x', colunas: ['Contrato', 'Falta pagar', 'Acaba em'], rotulosX: ['hoje', 'jan'], series: cinco, formatar: reais });
+  assert.deepEqual(f.formas.filter(([tag]) => tag === 'path').map(([, a]) => a.class), ['fin-grafico-linha']);
+  assert.deepEqual(f.rotulos.map((r) => r.texto), ['Todos os contratos']);
+  assert.deepEqual(f.tabela.linhas.map((l) => l[0]), ['Contrato 1', 'Contrato 2', 'Contrato 3', 'Contrato 4', 'Contrato 5', 'Total']);
+  assert.deepEqual(f.tabela.linhas.at(-1), ['Total', 'R$ 15', 'jan']);
+  assert.deepEqual(f.dicaEm(0).linhas, ['hoje', 'Todos os contratos: R$ 15']);
 });
 
 test('bala com a cor de cada linha: a barra segue a coisa (a Categoria); sem cor, a neutra', () => {
