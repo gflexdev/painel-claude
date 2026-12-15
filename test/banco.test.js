@@ -424,8 +424,8 @@ test('a Ação nasce com o primeiro evento, e cada transição grava de, para, q
   assert.deepEqual(a.changes, [{ change: 1185, pr: 1184 }]);
   assert.deepEqual(a.contexto, { prod: 1185 });
   assert.deepEqual(banco.historicoDaAcao('a1'), [
-    { em: 5000, de: null, para: 'registrada', porQue: 'pedida por você no Mac' },
-    { em: 6000, de: 'registrada', para: 'executando', porQue: 'a sessão abriu' },
+    { em: 5000, de: null, para: 'registrada', porQue: 'pedida por você no Mac', regra: null },
+    { em: 6000, de: 'registrada', para: 'executando', porQue: 'a sessão abriu', regra: null },
   ]);
   assert.deepEqual(banco.acoesEmCurso().map((x) => x.id), ['a1']);
   banco.transitarAcao('a1', { estado: 'validada' }, { em: 7000, de: 'confirmando', para: 'validada', porQue: 'ok' });
@@ -472,6 +472,41 @@ test('a migração 10 arquiva a mesa_acao: a esperando e a rodando viram cancela
     assert.ok(linhas[0].fim > 1_700_000_000_000);
     assert.equal(linhas[2].fim, 4);
     db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a transição para Divergência grava a regra na Ação e no histórico; sair dela não apaga a regra', () => {
+  const banco = novo();
+  banco.registrarAcao(ACAO, 'pedida por você no Mac');
+  assert.equal(banco.lerAcao('a1').regra, null);
+  banco.transitarAcao('a1', { estado: 'divergencia', motivo: 'a pasta não existe', regra: 'falhou' },
+    { em: 6000, de: 'registrada', para: 'divergencia', porQue: 'não abriu: a pasta não existe', regra: 'falhou' });
+  assert.equal(banco.lerAcao('a1').regra, 'falhou');
+  assert.deepEqual(banco.historicoDaAcao('a1').map((e) => e.regra), [null, 'falhou']);
+  assert.equal(banco.eventosDeAcoesDesde(0, 10).at(-1).regra, 'falhou');
+  banco.transitarAcao('a1', { estado: 'resolvida', nota: 'x' }, { em: 7000, de: 'divergencia', para: 'resolvida', porQue: 'dada por resolvida: x' });
+  assert.equal(banco.lerAcao('a1').regra, 'falhou');
+  assert.equal(banco.historicoDaAcao('a1').at(-1).regra, null);
+});
+
+test('a migração 14 deixa a Divergência antiga sem regra, e ela sai normalmente', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v13-'));
+  const arquivo = join(dir, 'painel.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    MIGRACOES.slice(0, 13).forEach((sql) => antigo.exec(sql));
+    antigo.exec(`PRAGMA user_version = 13;
+      INSERT INTO acao (id, projeto, tipo, changes, titulo, estado, motivo, quem, pedida_em) VALUES ('v', 'BETA', 'review', '[]', 'Review', 'divergencia', 'a pasta não existe', 'mac', 1);
+      INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES ('v', 1, NULL, 'registrada', 'pedida'), ('v', 2, 'registrada', 'divergencia', 'não abriu');`);
+    antigo.close();
+    const banco = createBanco({ arquivo });
+    assert.equal(banco.lerAcao('v').regra, null);
+    assert.deepEqual(banco.historicoDaAcao('v').map((e) => e.regra), [null, null]);
+    banco.transitarAcao('v', { estado: 'resolvida', nota: 'x' }, { em: 3, de: 'divergencia', para: 'resolvida', porQue: 'dada por resolvida: x' });
+    assert.equal(banco.lerAcao('v').estado, 'resolvida');
+    banco.fechar();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

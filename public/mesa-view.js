@@ -8,7 +8,7 @@ import { SITUACOES } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, historicoDaRaia, rotaDoHistorico, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
+  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, notaDoCampo, historicoDaRaia, rotaDoHistorico, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
   mapaOuEstado, ordemNova, pilulaDaVez, pipelineDaVista, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -1202,9 +1202,13 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   notaNo.rows = 2;
   notaNo.placeholder = 'Ex.: publiquei o review à mão';
   notaNo.dataset.foco = 'nota';
-  let resolverBt = null;
+  // "Dar por resolvida" fica ligado e confere a nota no clique: desligado, o botão recomendado parecia indisponível.
+  const NOTA_VAZIA = 'Escreva o que aconteceu para dar por resolvida.';
   notaNo.addEventListener('input', () => {
-    if (resolverBt) resolverBt.disabled = !notaNo.value.trim() || Boolean(acao?.enviando);
+    if (acao?.erroSaida === NOTA_VAZIA && notaNo.value.trim()) {
+      acao.erroSaida = '';
+      pintarGaveta();
+    }
   });
 
   async function lerAcao() {
@@ -1242,6 +1246,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
   async function sair(saida) {
     const { id } = acao;
     const daqui = () => acao?.id === id;
+    if (saida === 'resolver' && !notaNo.value.trim()) {
+      acao.erroSaida = NOTA_VAZIA;
+      notaNo.focus();
+      pintarGaveta();
+      return;
+    }
     acao.enviando = true;
     acao.erroSaida = '';
     anuncio.textContent = 'enviando…';
@@ -1266,6 +1276,76 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       acao.enviando = false;
       pintarGaveta();
     }
+  }
+
+  /**
+   * O Investigar da Divergência (POST /api/mesa/acao/<id>/investigar): abre a sessão de Investigação no Mac, ou a que já
+   * existe, e mostra a conversa dela. Conferir a conta do Claude pode levar até 30 s: o botão diz que está abrindo.
+   */
+  async function investigar() {
+    const { id } = acao;
+    if (acao.investigando) return;
+    acao.investigando = true;
+    acao.erroInvestigar = '';
+    anuncio.textContent = 'abrindo a Investigação…';
+    pintarGaveta();
+    try {
+      const { sessionId } = await api.post(`/api/mesa/acao/${encodeURIComponent(id)}/investigar`, {});
+      if (acao?.id === id) location.hash = `#sessao=${encodeURIComponent(sessionId)}`;
+    } catch (error) {
+      if (acao?.id === id) acao.erroInvestigar = `Não deu para investigar: ${error.message}. Resolva isso e clique em Investigar de novo.`;
+    }
+    if (acao?.id === id) {
+      acao.investigando = false;
+      pintarGaveta();
+    }
+  }
+
+  /** A falha do Investigar, ou null. */
+  function erroInvestigarNo() {
+    if (!acao.erroInvestigar) return null;
+    const erro = el('p', 'mesa-gaveta-erro', acao.erroInvestigar);
+    erro.setAttribute('role', 'alert');
+    return erro;
+  }
+
+  /** O bloco "O que fazer" da Divergência: a saída recomendada e o Investigar (só com o Ajuste Abrir sessões). */
+  function oQueFazerNo(v) {
+    const no = blocoNo('O que fazer', el('span', 'mesa-acao-valor', v.guia.texto));
+    if (!v.investigar || !podeAgir()) {
+      // O Investigar do Aviso pede mesmo sem o botão aqui: a falha dele aparece assim mesmo.
+      no.append(...[erroInvestigarNo()].filter(Boolean));
+      return no;
+    }
+    const linha = el('div', 'mesa-acao-investigar');
+    const bt = comFoco(botao(acao.investigando ? 'Abrindo…' : 'Investigar', 'mesa-acao-bt', investigar), 'investigar');
+    // aria-disabled, não disabled: o foco fica no botão enquanto a sessão abre.
+    if (acao.investigando) bt.setAttribute('aria-disabled', 'true');
+    bt.setAttribute('aria-describedby', 'mesa-acao-investigar-dica');
+    const dica = el('span', 'mesa-acao-dica', v.investigar.dica);
+    dica.id = 'mesa-acao-investigar-dica';
+    linha.append(dica, bt);
+    no.append(linha, ...[erroInvestigarNo()].filter(Boolean));
+    return no;
+  }
+
+  /** O que a Investigação achou (o último propor_saida): a causa, o porquê ou o que faltou ver, e a Origem. */
+  function investigacaoNo(r) {
+    const no = blocoNo(`${r.rotulo}, pela Investigação`, el('span', 'mesa-acao-valor', r.causa), el('p', 'mesa-acao-detalhe', r.detalhe));
+    no.dataset.bloco = 'investigacao';
+    no.append(el('span', 'mesa-acao-lido', r.origem));
+    return no;
+  }
+
+  /**
+   * A nota que a Investigação escreveu entra no campo do "Dar por resolvida" uma vez por recomendação, e só se o dono
+   * não escreveu outra coisa nele: o que vai no resolver é sempre o que está no campo.
+   */
+  function notaDaInvestigacao(r) {
+    if (!r || acao.recomendacaoVista === r.id) return;
+    notaNo.value = notaDoCampo(notaNo.value, acao.notaDaInvestigacao ?? '', r.nota);
+    acao.recomendacaoVista = r.id;
+    acao.notaDaInvestigacao = r.nota ?? '';
   }
 
   /** O nó que o redesenho da Ação devolve ao foco, pela chave. */
@@ -1327,7 +1407,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     fechar.setAttribute('aria-label', 'Fechar');
     fechar.dataset.foco = 'fechar';
     fechar.append(icone(FECHAR, 16));
-    const v = acao?.dados ? acaoAberta(acao.dados, maquinas(), agora()) : null;
+    const v = acao?.dados ? acaoAberta(acao.dados, maquinas(), agora(), raias().find((r) => r.id === alvo.raia)) : null;
     gavetaNo.setAttribute('aria-label', v ? `Ação ${v.titulo}` : 'Ação');
     if (v && acao.estadoDito !== acao.dados.estado) {
       if (acao.estadoDito) anuncio.textContent = `${v.titulo}: ${v.selo.rotulo ?? v.selo.t}`;
@@ -1357,6 +1437,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       if (v.lido && !celular.matches) mostra.append(el('span', 'mesa-acao-lido', v.lido));
       lado.append(blocoNo('Esperado', el('span', 'mesa-acao-valor', v.esperado ?? '—')), mostra);
       lista.append(lado);
+      // A Divergência orienta a saída: o Efeito que o painel já vê e o que fazer.
+      if (v.guia?.efeito) lista.append(blocoNo('O painel já vê', el('span', 'mesa-acao-valor', v.guia.efeito)));
+      if (v.guia?.investigacao) lista.append(investigacaoNo(v.guia.investigacao));
+      if (v.guia) lista.append(oQueFazerNo(v));
+      // A Ação que já saiu da Divergência (o Aviso velho) não tem o bloco: a recusa do Investigar fica no topo da lista.
+      else if (acao.erroInvestigar) lista.prepend(erroInvestigarNo());
       // O Pipeline do Woodpecker: com token, os passos, o log e o Reexecutar; sem token, o status e o link.
       const raiaDaAcao = raias().find((r) => r.id === alvo.raia);
       const reexecutar = podeAgir() && raiaDaAcao ? (b) => botaoDaMesa(raiaDaAcao, b) : null;
@@ -1378,26 +1464,38 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       }
       partes.push(lista);
       if (v.saidas) {
+        notaDaInvestigacao(v.guia.investigacao);
         const pe = el('div', 'mesa-acao-pe');
         const rotulo = el('label', '', 'O que aconteceu? ');
         rotulo.htmlFor = notaNo.id;
         rotulo.append(el('span', '', celular.matches ? 'Para dar por resolvida.' : 'Obrigatório para dar por resolvida.'));
-        resolverBt = botao('Dar por resolvida', 'mesa-acao-bt', () => sair('resolver'));
+        const classe = (saida) => (v.guia.saida === saida ? 'cheio mesa-acao-bt' : 'mesa-acao-bt');
+        const resolverBt = botao('Dar por resolvida', classe('resolver'), () => sair('resolver'));
         resolverBt.dataset.foco = 'resolver';
-        resolverBt.disabled = !notaNo.value.trim() || Boolean(acao.enviando);
-        const refazerBt = botao('Tentar de novo', 'cheio mesa-acao-bt', () => sair('refazer'));
+        resolverBt.disabled = Boolean(acao.enviando);
+        const refazerBt = botao('Tentar de novo', classe('refazer'), () => sair('refazer'));
         refazerBt.dataset.foco = 'refazer';
         refazerBt.disabled = Boolean(acao.enviando);
         const botoes = el('div', 'mesa-acao-botoes');
         botoes.append(resolverBt, refazerBt);
         pe.append(rotulo, notaNo, botoes);
+        const notaFalta = acao.erroSaida === NOTA_VAZIA;
+        // O aria-invalid vazio vale false: o erro da nota precisa do "true".
+        if (notaFalta) {
+          notaNo.setAttribute('aria-invalid', 'true');
+          notaNo.setAttribute('aria-describedby', 'mesa-acao-erro');
+        } else {
+          notaNo.removeAttribute('aria-invalid');
+          notaNo.removeAttribute('aria-describedby');
+        }
         if (acao.erroSaida) {
           const erro = el('p', 'mesa-gaveta-erro', acao.erroSaida);
+          erro.id = 'mesa-acao-erro';
           erro.setAttribute('role', 'alert');
           pe.append(erro);
         }
         partes.push(pe);
-      } else resolverBt = null;
+      }
     }
     gavetaNo.replaceChildren(...partes);
     // O redesenho troca os nós: o foco volta ao mesmo controle; sem ele (o botão saiu), ao ✕.
@@ -1547,6 +1645,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         notaNo.value = '';
         lerAcao();
       } else if (!alvo.acao) acao = null;
+      // O Investigar do Aviso: o toque do dono pede a Investigação; o endereço volta ao da Ação, para recarregar não pedir de novo.
+      if (alvo.investigar) {
+        history.replaceState(null, '', rotaDaAcao(alvo.raia, alvo.acao));
+        alvo = { ...alvo, investigar: false };
+        investigar();
+      }
       if (alvo.historico && historico?.raia !== alvo.raia) {
         historico = { raia: alvo.raia, acoes: [], proximo: null, lendo: true, erro: '' };
         lerHistorico();

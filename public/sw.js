@@ -128,16 +128,18 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let aviso = {};
   try { aviso = event.data?.json() ?? {}; } catch { /* payload estranho: mostra um Aviso genérico */ }
-  const { title, body, tag, url, icon, badge, image } = avisoNotification(aviso);
+  const { title, body, tag, url, icon, badge, image, actions, investigar } = avisoNotification(aviso);
   // Uma etiqueta por sessão: o Aviso novo da mesma sessão substitui o anterior na bandeja e vibra de novo.
   event.waitUntil(self.registration.showNotification(title, {
-    body, tag, renotify: true, icon, badge, ...(image && { image }), data: { url },
+    body, tag, renotify: true, icon, badge, ...(image && { image }), ...(actions && { actions }), data: { url, investigar },
   }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url ?? '/', self.location.origin);
+  // O botão Investigar (Aviso da Divergência) vai ao endereço dele; o toque no corpo, ao do Aviso.
+  const destino = event.action === 'investigar' ? event.notification.data?.investigar : event.notification.data?.url;
+  const url = new URL(destino ?? '/', self.location.origin);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = windows.find((client) => new URL(client.url).origin === url.origin);

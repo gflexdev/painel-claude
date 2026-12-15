@@ -62,6 +62,9 @@ test('o service worker monta o Aviso pelo módulo e é registrado como módulo',
   const sw = ler('sw.js');
   assert.match(sw, /^import \{ avisoNotification \} from '\.\/aviso\.js';$/m);
   assert.doesNotMatch(sw, /badge: '\/icon-192\.png'/, 'o badge não é mais o ícone colorido do app');
+  // O botão do Aviso (o Investigar da Divergência) leva ao endereço dele; o toque no corpo, ao `url`.
+  assert.match(sw, /actions/);
+  assert.match(sw, /event\.action === 'investigar'/);
   assert.match(ler('app.js'), /navigator\.serviceWorker\.register\('\/sw\.js', \{ type: 'module' \}\)/);
 });
 
@@ -84,8 +87,11 @@ test('o Aviso da Ação em Divergência: o título da Ação, o Clawd de erro e 
   assert.equal(aviso.tag, 'acao-4f1c-9a');
   assert.equal(aviso.url, '/#/mesa/HER%20%C2%B7%20BETA/acao/4f1c-9a');
   assert.equal(aviso.icon, avisoNotification({ status: 'error' }).icon, 'o Clawd de erro');
+  // O botão Investigar do Aviso abre a Ação e pede a Investigação (só o toque do dono a começa).
+  assert.deepEqual(aviso.actions, [{ action: 'investigar', title: 'Investigar' }]);
+  assert.equal(aviso.investigar, '/#/mesa/HER%20%C2%B7%20BETA/acao/4f1c-9a/investigar');
   const torto = avisoNotification({ status: 'acao', raia: 'BETA', acaoId: '../x' });
-  assert.deepEqual([torto.title, torto.url], ['Divergência', '/#/mesa/BETA']);
+  assert.deepEqual([torto.title, torto.url, torto.actions, torto.investigar], ['Divergência', '/#/mesa/BETA', undefined, undefined]);
 });
 
 test('a visão Mesa está ligada: a raiz e o estilo no index.html, a tela no app.js e o toque no Aviso abre #/mesa/…', () => {

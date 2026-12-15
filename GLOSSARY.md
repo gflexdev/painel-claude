@@ -119,7 +119,15 @@ Implementação chega depois. Investigação e Análise trocam entre si na mesma
 O modo em que o dono conduz a sessão pelo painel, na pasta do projeto, sem worktree.
 
 **Investigação**:
-Modo de só leitura que procura a causa e entrega achados e uma proposta de correção ou de receita.
+Modo de só leitura que procura a causa e entrega achados e uma proposta de correção ou de receita. Também investiga
+uma **Divergência**, a pedido do dono: a sessão pertence à **Ação** e entrega a causa, a **Origem**, a saída que ela
+recomenda e a nota. Quem sai da **Divergência** continua sendo o dono.
+
+**Origem**:
+De onde veio a causa de uma **Divergência**, segundo a **Investigação**: o painel (ele errou), a máquina (ssh, VPS
+fora), o Dev-flow (o `jp` ou o Dev-flow não deram o sinal esperado) ou o trabalho (a **Divergência** é real: Pipeline
+vermelho, PR recusado).
+_Evitar_: categoria, tipo de erro
 
 **Análise**:
 Modo de só leitura que entrega plano, spec ou decisões.
@@ -140,7 +148,8 @@ _Evitar_: modo plan
 
 **Entrega**:
 O que uma sessão de leitura entrega à demanda pela ferramenta `entregar`: achados, proposta, plano, spec ou
-decisões. A mais nova sem resposta pede "Concluir a demanda?".
+decisões. A mais nova sem resposta pede "Concluir a demanda?". Na **Investigação** de uma **Divergência**, ela leva às
+duas saídas da **Divergência**.
 _Evitar_: relatório
 
 **Sessão do motor**:
@@ -157,13 +166,15 @@ Um recorte das sessões que o dono escolhe para ver só elas: esperando você, v
 _Evitar_: filtro, aba, lista
 
 **Checkup**:
-O agente que confere a **Mesa** enquanto há **Ação** ativa ou **Divergência**, e também na hora em que uma regra do
-painel acusa algo preso. Só lê e avisa: o diagnóstico vai num **Aviso**, e quem age é o dono.
+O agente que confere a **Mesa** enquanto há **Ação** em andamento, e também na hora em que uma regra do painel acusa
+algo preso. Só lê e avisa: o diagnóstico vai num **Aviso**, e quem age é o dono. Uma **Divergência** sozinha não o
+mantém rodando: ela já está na tela esperando o dono, e quem a explica é a **Investigação**.
 _Evitar_: monitor, vigia (é **Vigiar**), alarme
 
 **Auditoria**:
 O agente que olha de tempos em tempos o que se repetiu na **Mesa** e no painel e abre issues de melhoria, sem
-duplicar as que já existem. Não age na **Mesa** nem manda **Aviso**.
+duplicar as que já existem. Lê também as **Investigações** de **Divergência**: a mesma causa de **Origem** painel
+repetida vira issue. Não age na **Mesa** nem manda **Aviso**.
 _Evitar_: relatório, revisão (é **Revisão**)
 
 ### Avisos

@@ -391,6 +391,11 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   (saída 3) grava `prazo_parado_em` e, na volta, empurra o `prazo_ate` pelo tempo parado (`banco.ajustarPrazo`, sem
   evento: não é transição). A Divergência dá sempre um Aviso `{ status: 'acao', name, raia, acaoId }`, que abre
   `#/mesa/<raia>/acao/<id>`; a validada não avisa.
+- **A regra da Divergência** (#179, spec-investigar-divergencia 1): a transição para Divergência grava a chave da
+  regra que a produziu em `acao.regra` e `acao_evento.regra` (migração 14): `prazo_executando`, `prazo_confirmando`,
+  `leitura_contradiz`, `saiu_recusado`, `falhou`, `maquina_sumiu`, `sem_rascunho`. A lista é `REGRAS_DE_DIVERGENCIA`
+  (`src/acoes.js`). A Ação, no `GET /api/mesa` e no `GET /api/mesa/acao/<id>`, e cada item do `historico` levam
+  `regra` (`null` nas Divergências de antes e nas outras transições). Sair da Divergência não apaga a regra da Ação.
 - **Prazo em executando** (#137, spec-auditoria 2): entrar em executando liga `prazo_ate` pelo `SEM_SINAL_MS` do tipo
   (20 min review, release e Train; 10 min as demais). A cada leitura, a conferência empurra o prazo quando a sessão da
   Ação está trabalhando ou esperando você (`waiting`: só parada, encerrada ou com erro deixam o relógio correr) ou o passo dela no Dev-flow (`passoDaAcao`) trouxe heartbeat diferente do último visto; a
@@ -439,13 +444,20 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   semChave: true }` e as rotas de Finanças não pedem o cookie.
 - **Auditoria, o agente** (#140, `src/auditoria-agente.js`): roda como o Checkup (`query` sem sessão, `tools: []`,
   `dontAsk`, sem disco), no tique de 1 min, quando passou o intervalo dos Ajustes desde a anterior (a primeira, desde
-  que o painel ligou). Lê pelo MCP `auditoria` o log, os Checkups, os alarmes e o histórico das Ações desde a última
-  rodada e as issues abertas com o rótulo `auditoria`; escreve só por `criar_issue` e `comentar_issue`, que o servidor
+  que o painel ligou). Lê pelo MCP `auditoria` o log, os Checkups, os alarmes, o histórico das Ações e as Investigações
+  de Divergência (`investigacoes`, #178) desde a última rodada e as issues abertas com o rótulo `auditoria`; escreve só por `criar_issue` e `comentar_issue`, que o servidor
   roda com o `gh` (args fixos, `execFile`) em gflexdev/painel-claude, com os rótulos `auditoria` e `needs-triage`, no
   máximo 3 escritas por rodada (cobrado no servidor) e comentário só em issue aberta com o rótulo `auditoria`. Cada
   rodada é uma linha da tabela `auditoria` (migração 13) e uma `auditoria.rodou` no log. `GET /api/auditoria` leva
   `agente: { ultima, proxima, rodando }`; o intervalo (1–24 h, padrão 3) e o modelo (Haiku ou Sonnet) ficam em
   `config.json` → `auditoria`, pelo bloco Auditoria dos Ajustes (`GET/POST /api/ajustes/auditoria`; de fora, 403).
+- **O registro da Investigação** (#178, spec-investigar-divergencia, 6): cada `propor_saida` é uma linha da tabela
+  `investigacao` (migração 15, #176) com a regra da Ação e o custo da sessão até ali (migração 16). Quando o dono sai da
+  Divergência (`resolver`, ou `refazer` pela rota e pelo ▶), `banco.registrarSaidaDoDono` grava na linha mais recente
+  a saída escolhida, a nota dele, a hora e o custo fechado, e o log ganha `divergencia.investigada` (`acao`, `raia`,
+  `sessao`, `regra`, `origem`, `recomendada`, `escolhida`). Sem Investigação, nada. Falha no registro vai ao `onError`
+  e não segura a saída. A leitura `investigacoes` da Auditoria traz a última linha de cada Ação proposta ou encerrada
+  desde a rodada anterior, com `discordou` (a escolhida diferente da recomendada; a inconclusiva não conta).
 - **Sincronia da Raia** (#121, spec 3.4): o estado de cada raia no `GET /api/mesa` leva `sincronia { lidaEm, lendo,
   motivo }`. `lidaEm` é a leitura da Fila; `lendo` só na leitura dela (o tique dos passos não pisca). Com a última
   chamada ao Dev-flow da raia saindo com 3 (Fila, passos, `events`, `whoami`, seja da medição, da conferência ou do
@@ -468,7 +480,10 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
 - **Rotas da Ação**: `GET /api/mesa/acao/<id>` (o esperado, o que o Dev-flow mostra, quem, como, o contexto, o
   histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com
   `refeita_de`, que volta na resposta mesmo se não abrir) e `POST /api/mesa/acao/<id>/resolver {nota}` (só da
-  Divergência; a nota vazia dá 400, até 1000 letras). Ambas pedem o Ajuste Abrir sessões.
+  Divergência; a nota vazia dá 400, até 1000 letras). Ambas pedem o Ajuste Abrir sessões. As duas saídas encerram a
+  Investigação aberta da Divergência, mesmo no meio de um turno (#177); a sessão da Ação refeita recebe, logo depois
+  do comando, a causa e a evidência da última recomendação dela (`propor_saida`), numa mensagem à parte: depois do
+  comando do `jp`, o texto viraria argumento da skill.
 - **Histórico da Raia** (#127): `GET /api/mesa/acoes?raia=` devolve `{ andamento }`; com `ate` (a hora em ms, ou o
   `proximo` da página anterior, `<ms>:<id>`), também `{ historico, proximo }`: as Ações encerradas antes do cursor,
   20 por vez, cada uma com `encerradaEm` (o último evento). Raia fora da Mesa ou `ate` torto: 400. Pede o Ajuste

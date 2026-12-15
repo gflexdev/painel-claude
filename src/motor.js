@@ -15,8 +15,9 @@ import { dirname } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
 import { MAC_ID } from './config.js';
 import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
+import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
-import { ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
+import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico } from './motor-eventos.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
@@ -37,6 +38,10 @@ const INTERROMPIDO = 'Turno interrompido pelo painel.';
 const HISTORICO_INDISPONIVEL = 'histórico indisponível';
 /** Leituras pelo runner da Carga (ssh com ControlMaster): o fim do transcript, o histórico e o pkill. */
 const LEITURA_MS = 20_000;
+/** "Recomendou dar por resolvida": a linha da conversa quando a `propor_saida` guarda a recomendação. */
+const RECOMENDOU = Object.freeze({ resolver: 'dar por resolvida', refazer: 'tentar de novo', inconclusiva: 'nada: a Investigação ficou inconclusiva' });
+/** O Mac para o runner (src/carga-rotas.js): a Investigação lê o `pmset` dele. */
+const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
 const textoDaFila = (n) => (n === 1
@@ -100,6 +105,10 @@ export function createMotor(deps) {
   const { agora = Date.now, gerarId = randomUUID, onErro = () => {}, limiteConta = LIMITE_CONTA_MS } = deps;
   const { limiteContaVps = LIMITE_CONTA_VPS_MS, limiteComandos = LIMITE_COMANDOS_MS } = deps;
   const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir(), ferramentas = null } = deps;
+  // A Investigação de uma Divergência lê o log do painel (src/registro.js) e a Raia da Ação (para filtrar o log).
+  const { lerLog = () => [], raiaDe = () => null, medicao = null } = deps;
+  // A recomendação da Investigação (propor_saida) muda o cartão da Divergência: a Mesa relê.
+  const { aoRecomendar = () => {} } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
@@ -201,17 +210,29 @@ export function createMotor(deps) {
   }
 
   /** O que as ferramentas do painel mudaram vira uma linha na conversa (e o detalhe relê a entrega ou a proposta). */
-  function aoMudarPeloPainel(id, { entrega, proposta }) {
-    const texto = entrega ? `Entregou ${ENTREGOU[entrega]} à demanda` : `Propôs passar para ${nomeDoModo(proposta)}`;
+  function aoMudarPeloPainel(id, { entrega, proposta, saida }) {
+    const texto = saida ? `Recomendou ${RECOMENDOU[saida]}` : entrega ? `Entregou ${ENTREGOU[entrega]} à demanda` : `Propôs passar para ${nomeDoModo(proposta)}`;
     anotar(id, [{ tipo: 'nota', texto, em: agora() }]);
+    if (saida) aoRecomendar();
   }
 
-  /** Só nas sessões de leitura: a trava (hooks) e o servidor `painel` (entregar, propor_modo). */
-  const opcoesDeLeitura = (id) => ({
-    hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
-       aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
-    mcpServers: { painel: servidorDoPainel(ferramentas, acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue) })) },
-  });
+  /**
+   * Só nas sessões de leitura: a trava (hooks) e o servidor `painel` (entregar, propor_modo). A de leitura que pertence
+   * a uma Ação é a Investigação da Divergência dela: o servidor ganha as leituras travadas nessa Ação.
+   */
+  const opcoesDeLeitura = (id) => {
+    const acaoId = banco.sessao(id)?.acaoId;
+    const leituras = acaoId ? leiturasDaInvestigacao({
+      acaoId, banco, lerLog, raiaDe, agora, medicao,
+      lerMensagens: (sessao) => lerMensagens(sessao.id, sessao),
+      rodarNoMac: (script, opcoes) => run(MAQUINA_DO_MAC, script, opcoes),
+    }) : null;
+    return {
+      hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
+        aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
+      mcpServers: { painel: servidorDoPainel(ferramentas, acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue) }), leituras) },
+    };
+  };
 
   function fechar(viva) {
     viva.encerrando = true;
@@ -385,12 +406,15 @@ export function createMotor(deps) {
     return status;
   }
 
-  /** A conversa guardada → itens: no Mac pelo SDK; na VPS, o fim do transcript de lá pelo runner. Lança se falhar. */
-  async function lerHistorico(id, sessao) {
+  /** As mensagens guardadas: no Mac pelo SDK; na VPS, o fim do transcript de lá pelo runner. Lança se falhar. */
+  async function lerMensagens(id, sessao) {
     const maquina = maquinaDe(id);
-    if (!maquina) return itensDoHistorico(await getSessionMessages(id, { dir: sessao?.cwd }));
-    return itensDoHistorico(mensagensDoJsonl(await run(maquina, scriptDoHistorico(sessao.cwd, id), { timeout: LEITURA_MS })));
+    if (!maquina) return getSessionMessages(id, { dir: sessao?.cwd });
+    return mensagensDoJsonl(await run(maquina, scriptDoHistorico(sessao.cwd, id), { timeout: LEITURA_MS }));
   }
+
+  /** A conversa guardada → itens. Lança se falhar. */
+  const lerHistorico = async (id, sessao) => itensDoHistorico(await lerMensagens(id, sessao));
 
   /** id → leitura do histórico em andamento: quem pede a conversa nesse meio espera a mesma. */
   const lendoHistorico = new Map();
@@ -466,7 +490,8 @@ export function createMotor(deps) {
     const pronto = iniciar(id, { cwd: dono.pasta, modelo, retomar: false });
     abrindo.set(id, pronto);
     try {
-      mandar(id, await pronto, primeiroPedido(modo, pedido));
+      // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js).
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao' }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
@@ -529,6 +554,7 @@ export function createMotor(deps) {
      */
     async trocarModo(id, modo) {
       const sessao = sessaoAberta(id);
+      if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
       if (typeof modo !== 'string' || !ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
         throw modoInvalido('a troca na mesma sessão é só entre Investigação e Análise');
       }
@@ -551,16 +577,17 @@ export function createMotor(deps) {
     async passarParaLivre(id, { pedido, comEntrega }) {
       const sessao = sessaoAberta(id);
       if (!ehLeitura(sessao.modo)) throw modoInvalido('a sessão já é Livre');
+      // Uma Livre que escreve, dona da Ação, sairia da Divergência por fora do dono (ADR 0008).
+      if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
       if (passandoParaLivre.has(id)) throw Object.assign(new Error('já está passando para Livre'), { code: 'em-andamento' });
       passandoParaLivre.add(id);
       try {
-        // A Livre é do mesmo dono. A sessão da Ação não tem Demanda nem entrega; a pasta e o título vêm dela.
-        const demanda = sessao.demandaId ? banco.demanda(sessao.demandaId) : null;
-        const dono = demanda ? { tipo: 'demanda', ...demanda } : { tipo: 'acao', id: sessao.acaoId, titulo: titulos.get(id), pasta: sessao.cwd };
-        const entrega = comEntrega && demanda ? banco.ultimaEntrega(demanda.id) : null;
-        const nova = await abrir({ dono, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
+        // A Livre é da mesma demanda (a de leitura de uma Ação, a Investigação, foi recusada acima).
+        const demanda = banco.demanda(sessao.demandaId);
+        const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
+        const nova = await abrir({ dono: { tipo: 'demanda', ...demanda }, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
         // Concluída enquanto a Livre abria: a nova não fica órfã numa demanda concluída.
-        if (demanda && banco.demanda(demanda.id)?.concluidaEm) {
+        if (banco.demanda(demanda.id)?.concluidaEm) {
           encerrar(nova);
           throw Object.assign(new Error('demanda concluída'), { code: 'encerrada' });
         }

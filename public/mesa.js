@@ -279,7 +279,11 @@ export function mesaDoEndereco(hash) {
   }
   if (caixa === 'ficha' && /^\d+$/.test(pr ?? '')) return { raia, caixa: null, pr: Number(pr) };
   if (caixa === 'historico' && raia && !pr) return { raia, caixa: null, pr: null, historico: true };
-  if (caixa === 'acao' && raia && ID_DA_ACAO.test(pr ?? '') && h.split('/').length === 5) return { raia, caixa: null, pr: null, acao: pr };
+  // A Ação aberta e, com /investigar (o botão do Aviso da Divergência), o pedido da Investigação dela.
+  const resto = h.split('/').slice(5);
+  if (caixa === 'acao' && raia && ID_DA_ACAO.test(pr ?? '') && (!resto.length || (resto.length === 1 && resto[0] === 'investigar'))) {
+    return { raia, caixa: null, pr: null, acao: pr, ...(resto.length && { investigar: true }) };
+  }
   return { raia, caixa: CAIXAS.some((c) => c.id === caixa) ? caixa : null, pr: null };
 }
 
@@ -1017,7 +1021,7 @@ function contextoDa(a) {
  * esperado ao lado do que o Dev-flow mostra, quem, quando, como, por quê e o contexto, o histórico e as saídas (só da
  * Divergência). Os links ligam a Ação à que ela refez e à que a refez.
  */
-export function acaoAberta(a, maquinas, agora) {
+export function acaoAberta(a, maquinas, agora, raia = null) {
   const final = ['validada', 'cancelada', 'resolvida'].includes(a.estado);
   const onde = [a.maquina && noNa(maquinas, a.maquina), NOME_DO_MODELO[a.modelo]].filter(Boolean).join(' · ');
   return {
@@ -1036,8 +1040,95 @@ export function acaoAberta(a, maquinas, agora) {
     ].filter(Boolean),
     historico: (a.historico ?? []).map((h) => ({ hora: hora(h.em), estado: h.para, rotulo: ROTULO_DO_ESTADO[h.para] ?? h.para, porQue: h.porQue })),
     saidas: a.estado === 'divergencia',
+    guia: a.estado === 'divergencia' ? guiaDaInvestigacao(saidaRecomendada(a, efeitoVisto(a, raia)), a.recomendacao) : null,
+    investigar: a.estado === 'divergencia' ? investigarDa(a) : null,
     nota: a.nota ?? null,
     refeitaDe: a.refeitaDe && a.raia ? rotaDaAcao(a.raia, a.refeitaDe) : null,
     refeitaPor: a.refeitaPor && a.raia ? rotaDaAcao(a.raia, a.refeitaPor) : null,
   };
+}
+
+/** O Investigar da Divergência (spec-investigar-divergencia, 2): a dica diz o que ele faz, ou que a sessão já existe. */
+const investigarDa = (a) => (a.investigacao
+  ? { aberta: true, dica: 'A Investigação está aberta: Investigar volta para a sessão dela.' }
+  : { aberta: false, dica: 'Uma sessão no Mac lê o histórico e o log desta Ação e diz a causa. A saída continua sendo sua.' });
+
+const ORIGEM = { painel: 'o painel', maquina: 'a máquina', devflow: 'o Dev-flow', trabalho: 'o trabalho (a Divergência é real)' };
+const PELA_INVESTIGACAO = {
+  resolver: 'A Investigação recomenda dar por resolvida. A nota abaixo já vem escrita por ela: revise antes do clique.',
+  refazer: 'A Investigação recomenda tentar de novo.',
+  inconclusiva: 'A Investigação não concluiu. Escolha a saída pelo que faltou ver, ou peça a ela que leia de novo.',
+};
+/**
+ * A recomendação da Investigação (o último propor_saida, spec-investigar-divergencia, 4) vence o guia pelo motivo: a
+ * saída principal é a dela (nenhuma na inconclusiva), e o Efeito já visto fica. Quem clica continua sendo o dono.
+ */
+function guiaDaInvestigacao(guia, r) {
+  if (!r) return guia;
+  const inconclusiva = r.saida === 'inconclusiva';
+  return {
+    ...guia, saida: inconclusiva ? null : r.saida, texto: PELA_INVESTIGACAO[r.saida],
+    investigacao: {
+      id: r.id, rotulo: inconclusiva ? 'Causa provável' : 'Causa', causa: r.causa, origem: `Origem: ${ORIGEM[r.origem] ?? r.origem}`,
+      detalhe: inconclusiva && r.falta ? `Faltou ver: ${r.falta}` : r.porque, nota: r.saida === 'resolver' ? r.nota : null,
+    },
+  };
+}
+
+/**
+ * O campo da nota quando chega uma recomendação nova da Investigação: a nota dela (ou nada, se ela não recomenda
+ * resolver) substitui o campo vazio ou a nota que ela mesma escreveu antes; o que o dono escreveu fica.
+ */
+export const notaDoCampo = (campo, escritaAntes, nova) => (!campo.trim() || campo === escritaAntes ? nova ?? '' : campo);
+
+const nomes = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(', ')} e ${ns.at(-1)}` : ns[0]);
+/**
+ * O que o painel já vê do Efeito de uma Ação, agora, numa frase, ou null: o rascunho do review pronto; da release e da
+ * Train, as Changes que saíram da caixa do ambiente numa leitura depois do pedido (o mesmo critério da conferência).
+ */
+export function efeitoVisto(a, raia) {
+  const [c] = a.changes ?? [];
+  if (!raia || !c) return null;
+  if (a.tipo === 'review') {
+    const r = (raia.rascunhos ?? []).find((x) => x.pr === c.pr);
+    if (!r) return null;
+    return { texto: `o rascunho do review do #${c.change} está pronto: ${leituraDoRascunho(r).veredito}, ${contar(r.achados, 'achado', 'achados')}`, review: c.change };
+  }
+  if (a.tipo !== 'release' && a.tipo !== 'train') return null;
+  const caixa = CAIXAS.find((x) => x.id === a.caixa);
+  if (!caixa || !(raia.leitura?.em > a.pedidaEm)) return null;
+  const naCaixa = new Set(linhasDe(raia, caixa).map(numero));
+  const subiram = a.changes.filter((x) => !naCaixa.has(x.change)).map((x) => `#${x.change}`);
+  if (!subiram.length) return null;
+  const faltam = a.changes.filter((x) => naCaixa.has(x.change)).map((x) => `#${x.change}`);
+  const verbo = subiram.length > 1 ? 'subiram' : 'subiu';
+  return { texto: `${nomes(subiram)} já ${verbo} para ${AMBIENTE[a.caixa]}${faltam.length ? `; ${nomes(faltam)} ainda não` : ''}`, completo: !faltam.length };
+}
+
+const PERDEU_CONTATO = /parou de dar sinal|a máquina da Ação sumiu|a sessão foi encerrada enquanto a máquina não respondia/;
+const RECUSOU = /^o Dev-flow recusou/;
+const VER_O_QUE_FALTA = /sem o Dev-flow confirmar|a leitura contradiz/;
+/**
+ * A saída que cabe a uma Divergência: `saida` é o botão principal ('resolver', 'refazer' ou null, nenhum) e
+ * `texto` diz por quê. O Efeito já visto vence o motivo: o trabalho está feito, então tentar de novo não é o principal.
+ * O motivo vem da Ação e da linha do histórico que a levou à Divergência.
+ */
+export function saidaRecomendada(a, efeito = null) {
+  const porQue = `${a.motivo ?? ''}\n${(a.historico ?? []).findLast((h) => h.para === 'divergencia')?.porQue ?? ''}`;
+  const depois = efeito?.review ? ` Depois, a linha do #${efeito.review} em Revisar volta a mostrar o rascunho pronto, com ▶ Publicar review.` : '';
+  if (efeito && (efeito.review || efeito.completo)) return { efeito: efeito.texto, saida: 'resolver', texto: `O trabalho está feito. Dê por resolvida, com uma nota do que houve.${depois}` };
+  const r = porMotivo(porQue, Boolean(efeito));
+  // Parte do Efeito já aparece: tentar de novo pode ser a saída, mas não o principal.
+  return efeito ? { ...r, efeito: efeito.texto, saida: r.saida === 'refazer' ? null : r.saida } : r;
+}
+
+/** `parte`: parte do Efeito já aparece, então "nada indica trabalho feito" não vale; vale ver o que falta. */
+function porMotivo(porQue, parte = false) {
+  if (PERDEU_CONTATO.test(porQue)) {
+    return { saida: null, texto: 'O painel perdeu o contato, mas o trabalho pode ter terminado. Confira na conversa ou no Dev-flow: se terminou, dê por resolvida; se não, tente de novo.' };
+  }
+  if (RECUSOU.test(porQue)) return { saida: 'refazer', texto: 'O Dev-flow recusou o pedido. Corrija a causa acima e tente de novo.' };
+  if (parte || VER_O_QUE_FALTA.test(porQue)) return { saida: null, texto: 'Veja no Dev-flow o que falta do esperado. Se já está lá, dê por resolvida; se não, tente de novo.' };
+  if (/sem rascunho do review/.test(porQue)) return { saida: 'refazer', texto: 'A sessão acabou sem salvar o review: tente de novo.' };
+  return { saida: 'refazer', texto: 'Nada indica que o trabalho foi feito: tente de novo.' };
 }

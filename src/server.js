@@ -297,6 +297,13 @@ const { banco, motor, query, ferramentas } = await ligarMotor({
   run: cargaRun,
   // O cwd do query das sessões de VPS: uma pasta do Mac (a de lá vai no comando do ssh).
   pastaLocal: DATA_DIR,
+  // A Investigação de uma Divergência lê o log do painel na janela da Ação, filtrado pela Raia dela (src/investigacao.js).
+  lerLog: registro.lerLog,
+  raiaDe: (acao) => mesaAcoes?.raiaDe(acao) ?? null,
+  // E o Dev-flow da Ação pela medição da Mesa, criada mais abaixo: só é chamada depois de o painel subir.
+  medicao: { passosAgora: (id) => medicao.passosAgora(id), rodar: (...args) => medicao.rodar(...args) },
+  // A recomendação da Investigação (propor_saida) entra no cartão da Divergência: a página relê a Mesa.
+  aoRecomendar: () => medicao.mudou(),
   onErro: logError,
 });
 if (banco) {
@@ -558,7 +565,7 @@ const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
 let conferencia = null;
 /** As regras de alarme (src/alarmes.js): também com o banco, rodadas no tique das ações da Mesa. */
 let alarmes = null;
-/** O Checkup (src/checkup.js): com o banco e o SDK, roda quando um alarme abre e a cada 15 min com Ação ativa. */
+/** O Checkup (src/checkup.js): com o banco e o SDK, roda quando um alarme abre e a cada 15 min com Ação em andamento. */
 let checkup = null;
 /** A Auditoria (src/auditoria-agente.js): com o banco e o SDK, abre ou comenta issues de melhoria a cada intervalo dos Ajustes. */
 let auditoriaAgente = null;

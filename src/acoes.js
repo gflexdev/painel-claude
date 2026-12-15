@@ -132,7 +132,13 @@ export const semResposta = (a) => `a máquina ${a.maquina} não responde`;
 /** Quanto a Ação espera a máquina dela voltar antes de virar Divergência (fato `maquinaSumiu`). */
 export const SUMIDA_MS = 15 * MIN;
 
-/** [estados de origem, fato] → (acao, fato) → { estado, motivo?, ..., porQue } | null. */
+/**
+ * As regras que produzem Divergência, por chave estável (spec-investigar-divergencia, 1): a transição grava a chave na
+ * Ação e no evento. Uma regra nova entra aqui, na tabela da spec e na skill da Investigação.
+ */
+export const REGRAS_DE_DIVERGENCIA = Object.freeze(['prazo_executando', 'prazo_confirmando', 'leitura_contradiz', 'saiu_recusado', 'falhou', 'maquina_sumiu', 'sem_rascunho']);
+
+/** [estados de origem, fato] → (acao, fato) → { estado, motivo?, regra?, ..., porQue } | null. */
 const REGRAS = {
   espera: [['registrada', 'aguardando'], (a, f) => ({ estado: 'aguardando', motivo: f.motivo, porQue: f.motivo })],
   abriu: [['registrada', 'aguardando'], (a, f) => ({ estado: 'executando', motivo: null, maquina: f.maquina, porQue: `a sessão abriu na máquina ${f.maquina}` })],
@@ -147,19 +153,19 @@ const REGRAS = {
     : { estado: 'validada', motivo: null, porQue: `o rascunho ficou pronto e você decidiu: ${f.decisao}; a publicação segue como Ação própria` })],
   semRascunho: [['executando'], () => {
     const motivo = 'a sessão acabou sem rascunho do review';
-    return { estado: 'divergencia', motivo, porQue: motivo };
+    return { estado: 'divergencia', motivo, regra: 'sem_rascunho', porQue: motivo };
   }],
   // `desde`: quando ela passou a esperar a máquina. Antes dos 15 min, nada muda.
   maquinaSumiu: [['aguardando'], (a, f, agora) => (a.motivo !== semResposta(a) || agora - f.desde < SUMIDA_MS ? { estado: a.estado, motivo: a.motivo }
-    : { estado: 'divergencia', motivo: 'a máquina da Ação sumiu', porQue: `a máquina da Ação sumiu há ${SUMIDA_MS / MIN} min` })],
+    : { estado: 'divergencia', motivo: 'a máquina da Ação sumiu', regra: 'maquina_sumiu', porQue: `a máquina da Ação sumiu há ${SUMIDA_MS / MIN} min` })],
   sessaoFim: [['executando'], (a, f) => ({ estado: 'confirmando', motivo: null, porQue: f.porQue ?? 'a sessão terminou o passo' })],
   saiu: [['executando'], (a, f) => (f.codigo === 0
     ? { estado: 'confirmando', motivo: null, porQue: f.porQue ?? 'o script saiu com 0' }
-    : { estado: 'divergencia', motivo: `o Dev-flow recusou: ${f.texto}`, porQue: `o script saiu com ${f.codigo}` })],
+    : { estado: 'divergencia', motivo: `o Dev-flow recusou: ${f.texto}`, regra: 'saiu_recusado', porQue: `o script saiu com ${f.codigo}` })],
   maquinaNaoResponde: [['executando'], (a) => ({ estado: 'aguardando', motivo: semResposta(a), porQue: semResposta(a) })],
-  falhou: [['registrada', 'aguardando', 'executando'], (a, f) => ({ estado: 'divergencia', motivo: f.texto, porQue: f.porQue ?? `não abriu: ${f.texto}` })],
+  falhou: [['registrada', 'aguardando', 'executando'], (a, f) => ({ estado: 'divergencia', motivo: f.texto, regra: 'falhou', porQue: f.porQue ?? `não abriu: ${f.texto}` })],
   leitura: [['confirmando'], (a, f) => {
-    if (f.contradiz) return { estado: 'divergencia', motivo: f.contradiz, porQue: `a leitura contradiz: ${f.contradiz}` };
+    if (f.contradiz) return { estado: 'divergencia', motivo: f.contradiz, regra: 'leitura_contradiz', porQue: `a leitura contradiz: ${f.contradiz}` };
     if (a.changes.every((c) => f.confirmadas.includes(c.change))) return { estado: 'validada', motivo: null, porQue: 'o Dev-flow mostrou o Efeito esperado' };
     const motivo = faltam(a, f.confirmadas);
     return { estado: 'confirmando', motivo, porQue: motivo };
@@ -169,10 +175,10 @@ const REGRAS = {
     if (!vencido(a, agora)) return { estado: a.estado, motivo: a.motivo };
     if (a.estado === 'executando') {
       const motivo = `parou de dar sinal há ${Math.round(SEM_SINAL_MS[a.tipo] / MIN)} min${f.parou ? `: ${f.parou}` : ''}`;
-      return { estado: 'divergencia', motivo, porQue: motivo };
+      return { estado: 'divergencia', motivo, regra: 'prazo_executando', porQue: motivo };
     }
     const motivo = `${minutosDo(a)} min sem o Dev-flow confirmar${a.motivo ? `: ${a.motivo}` : ''}`;
-    return { estado: 'divergencia', motivo, porQue: `o prazo de ${minutosDo(a)} min venceu sem o Dev-flow confirmar` };
+    return { estado: 'divergencia', motivo, regra: 'prazo_confirmando', porQue: `o prazo de ${minutosDo(a)} min venceu sem o Dev-flow confirmar` };
   }],
   refazer: [['divergencia'], () => ({ estado: 'resolvida', porQue: 'tentar de novo: uma Ação nova foi pedida' })],
   resolver: [['divergencia'], (a, f, agora) => {
@@ -183,7 +189,7 @@ const REGRAS = {
 };
 
 /**
- * Um fato muda a Ação: { campos, evento: { em, de, para, porQue } }, ou null (fato sem efeito, repetido ou de um estado
+ * Um fato muda a Ação: { campos, evento: { em, de, para, porQue, regra? } }, ou null (fato sem efeito, repetido ou de um estado
  * final). `campos` vai ao banco junto com o evento, na mesma transação. Lança 400 em "resolver" sem nota.
  */
 export function aplicar(acao, fato, agora) {
@@ -198,5 +204,6 @@ export function aplicar(acao, fato, agora) {
     Object.assign(campos, { prazoAte: PRAZO_MS[acao.tipo] ? agora + PRAZO_MS[acao.tipo] : null, prazoParadoEm: null });
   }
   if (campos.estado === 'executando' && acao.estado !== 'executando') Object.assign(campos, { prazoAte: prazoSemSinal(acao.tipo, agora), prazoParadoEm: null });
-  return { campos, evento: { em: agora, de: acao.estado, para: campos.estado, porQue } };
+  const evento = { em: agora, de: acao.estado, para: campos.estado, porQue };
+  return { campos, evento: campos.regra ? { ...evento, regra: campos.regra } : evento };
 }

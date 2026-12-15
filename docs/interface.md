@@ -69,6 +69,25 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Categoria, o contrato), nunca a posição, e não muda com o filtro; com mais de uma série há legenda, e a tabela
   equivalente sempre. Fora delas, o gráfico usa as regras daqui: a linha de saldo na tinta suave, o abaixo de zero no
   erro (a falta de saldo), entrada e saída só com o sinal.
+- **A Divergência orienta a saída** (Web-Mesa-Acao, sem quadro para isto): abaixo de "Esperado" e "O Dev-flow
+  mostra", o bloco "O painel já vê" diz o Efeito que a Mesa já enxerga (o rascunho do review pronto, as Changes da
+  Train que subiram) e "O que fazer" recomenda a saída pelo motivo (`saidaRecomendada` em `mesa.js`). O botão cheio é
+  o recomendado: com o Efeito à vista, nunca "Tentar de novo"; perdido o contato, vencido o prazo ou com só parte do
+  Efeito à vista, nenhum dos dois é cheio, porque o dono confere antes (com parte à vista, o texto pede ver o que falta,
+  nunca "nada indica que o trabalho foi feito"). No review, o texto avisa que a linha volta a mostrar ▶ Publicar review.
+  "Dar por resolvida" nunca fica desligado pela nota vazia: o clique põe o foco na nota e diz o que falta.
+- **Investigar a Divergência** (#174, sem quadro): no pé do bloco "O que fazer", uma dica apagada à esquerda e o botão
+  neutro **Investigar** à direita (quebram em duas linhas no estreito). Só aparece com o Ajuste Abrir sessões. O clique
+  abre a Sessão de Investigação no Mac, ou a que já existe, e leva ao detalhe dela; com ela aberta, a dica diz que o
+  Investigar volta para a Sessão dela. Enquanto abre (a conta do Claude pode levar 30 s), o botão diz "Abrindo…" e fica
+  `aria-disabled`, para o foco não sair dele; a falha fica no bloco, no erro, em `role="alert"`. O Aviso da Divergência
+  tem o botão Investigar, que abre a Ação e pede a Investigação (`#/mesa/<raia>/acao/<id>/investigar`); o endereço volta
+  ao da Ação logo depois, para recarregar não pedir de novo.
+- **A recomendação da Investigação** (#176, sem quadro): o bloco "Causa, pela Investigação" ("Causa provável" na
+  inconclusiva) fica entre "O painel já vê" e "O que fazer": a causa como valor, o porquê (ou "Faltou ver: …") embaixo e
+  a Origem apagada. A saída dela vence a do motivo: resolver ou refazer é o botão cheio, a inconclusiva não deixa nenhum
+  cheio. No resolver, a nota dela entra no campo uma vez por recomendação, e só se o dono não escreveu outra coisa; o
+  que vai no "Dar por resolvida" é o que está no campo. Nada sai da Divergência sem o clique do dono.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.

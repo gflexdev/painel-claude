@@ -159,6 +159,26 @@ export const MIGRACOES = Object.freeze([
      resumo TEXT, ms INTEGER NOT NULL DEFAULT 0, entrada INTEGER NOT NULL DEFAULT 0, saida INTEGER NOT NULL DEFAULT 0,
      cache_lido INTEGER NOT NULL DEFAULT 0, cache_gravado INTEGER NOT NULL DEFAULT 0, custo_api_usd REAL NOT NULL DEFAULT 0, erro TEXT);
    CREATE INDEX auditoria_em ON auditoria (em);`,
+  // 14: a regra que produziu a Divergência (spec-investigar-divergencia, 1), na Ação e no evento da transição. As
+  // antigas ficam sem regra.
+  `ALTER TABLE acao ADD COLUMN regra TEXT;
+   ALTER TABLE acao_evento ADD COLUMN regra TEXT;`,
+  // 15: a recomendação da Investigação de uma Divergência (spec-investigar-divergencia, 4), uma linha por propor_saida:
+  // vale a última da Ação. O registro da Investigação (#178) acrescenta a regra, a evidência, o custo e a saída escolhida.
+  `CREATE TABLE investigacao (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, acao_id TEXT NOT NULL REFERENCES acao(id), sessao_id TEXT NOT NULL REFERENCES sessao(id), em INTEGER NOT NULL,
+     saida TEXT NOT NULL CHECK (saida IN ('resolver', 'refazer', 'inconclusiva')),
+     origem TEXT NOT NULL CHECK (origem IN ('painel', 'maquina', 'devflow', 'trabalho')),
+     causa TEXT NOT NULL, nota TEXT, porque TEXT NOT NULL, falta TEXT);
+   CREATE INDEX investigacao_acao ON investigacao (acao_id);`,
+  // 16: o registro da Investigação (spec-investigar-divergencia, 6; #178): a regra da Divergência e o custo da sessão;
+  // a saída que o dono escolheu, a nota dele e a hora, na linha mais recente da Ação (o custo fecha nela).
+  `ALTER TABLE investigacao ADD COLUMN regra TEXT;
+   ALTER TABLE investigacao ADD COLUMN custo_api_usd REAL NOT NULL DEFAULT 0;
+   ALTER TABLE investigacao ADD COLUMN escolhida TEXT CHECK (escolhida IN ('resolver', 'refazer'));
+   ALTER TABLE investigacao ADD COLUMN nota_do_dono TEXT;
+   ALTER TABLE investigacao ADD COLUMN saiu_em INTEGER;
+   CREATE INDEX investigacao_saiu ON investigacao (saiu_em);`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -183,12 +203,12 @@ const CHAVES = `SELECT projeto, repositorio, na_mesa AS naMesa, vigiado, auto, o
 /** A Ação (tabela acao, spec da Mesa com Ações 3.5): changes e contexto são JSON. */
 const ACAO_NOVA = `SELECT id, projeto, repositorio, tipo, caixa, changes, titulo, estado, motivo, por_que AS porQue, nota, quem, maquina,
   comando, modelo, contexto, pedida_em AS pedidaEm, prazo_ate AS prazoAte, prazo_parado_em AS prazoParadoEm, refeita_de AS refeitaDe,
-  resolvida_em AS resolvidaEm FROM acao`;
+  resolvida_em AS resolvidaEm, regra FROM acao`;
 const acaoNovaDaLinha = (l) => (l ? { ...l, changes: JSON.parse(l.changes), contexto: l.contexto ? JSON.parse(l.contexto) : null } : null);
 /** Os campos que uma transição muda e a coluna de cada um. */
 const COLUNA_DA_ACAO_NOVA = Object.freeze({
   estado: 'estado', motivo: 'motivo', nota: 'nota', maquina: 'maquina', modelo: 'modelo', comando: 'comando', prazoAte: 'prazo_ate',
-  prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em', changes: 'changes',
+  prazoParadoEm: 'prazo_parado_em', resolvidaEm: 'resolvida_em', changes: 'changes', regra: 'regra',
 });
 const ATIVAS = "('registrada', 'aguardando', 'executando', 'confirmando', 'divergencia')";
 const ALARME = `SELECT id, regra, alvo, rotulo, detalhe, aberto_em AS abertoEm, fechado_em AS fechadoEm, avisado FROM alarme`;
@@ -198,6 +218,8 @@ const CHECKUP = `SELECT id, em, gatilho, situacao, achados, ms, entrada, saida, 
 const checkupDaLinha = (l) => (l ? { ...l, achados: JSON.parse(l.achados) } : null);
 const AUDITORIA = `SELECT id, em, criadas, comentadas, resumo, ms, entrada, saida, cache_lido AS cacheLido, cache_gravado AS cacheGravado,
   custo_api_usd AS custo, erro FROM auditoria`;
+const INVESTIGACAO = `SELECT id, acao_id AS acaoId, sessao_id AS sessaoId, em, saida, origem, causa, nota, porque, falta, regra,
+  custo_api_usd AS custo, escolhida, nota_do_dono AS notaDoDono, saiu_em AS saiuEm FROM investigacao`;
 const auditoriaDaLinha = (l) => (l ? { ...l, criadas: JSON.parse(l.criadas), comentadas: JSON.parse(l.comentadas) } : null);
 const chavesDaLinha = (l) => ({ ...l, naMesa: l.naMesa === 1, vigiado: l.vigiado === 1, auto: l.auto === 1 });
 const bit = (valor) => (valor ? 1 : 0);
@@ -230,6 +252,8 @@ export function createBanco({ arquivo }) {
   if (arquivo !== ':memory:') chmodSync(arquivo, 0o600);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF;');
   migrar(db);
+  const custoDaSessao = (sessaoId) => arredondar(db.prepare('SELECT COALESCE(SUM(custo_api_usd_turno), 0) AS c FROM turno WHERE sessao_id = ?').get(sessaoId).c);
+  const recomendacaoDa = (acaoId) => plano(db.prepare(`${INVESTIGACAO} WHERE acao_id = ? ORDER BY id DESC LIMIT 1`).get(acaoId));
   db.exec('PRAGMA foreign_keys = ON;');
 
   const insereTurno = db.prepare(`INSERT INTO turno (sessao_id, fim, duracao_ms, resultado, modo, ${COLUNAS_GRAVADAS.join(', ')})
@@ -306,6 +330,28 @@ export function createBanco({ arquivo }) {
     gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm }) {
       return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES (?, ?, ?, ?, ?, ?)')
         .run(demandaId, sessaoId, modo, tipo, texto, criadaEm).lastInsertRowid);
+    },
+    /**
+     * Grava a recomendação de um propor_saida, com a regra da Divergência e o custo da sessão até ali (o registro da
+     * Investigação). Uma linha por chamada; só a saída do dono muda a mais recente depois.
+     */
+    gravarRecomendacao({ acaoId, sessaoId, em, saida, origem, causa, nota = null, porque, falta = null }) {
+      db.prepare(`INSERT INTO investigacao (acao_id, sessao_id, em, saida, origem, causa, nota, porque, falta, regra, custo_api_usd)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT regra FROM acao WHERE id = ?), ?)`)
+        .run(acaoId, sessaoId, em, saida, origem, causa, nota, porque, falta, acaoId, custoDaSessao(sessaoId));
+    },
+    /** A recomendação que vale para a Ação: a do último propor_saida, ou null. */
+    recomendacaoDa,
+    /**
+     * O dono saiu da Divergência: a saída e a nota dele vão na linha mais recente da Ação, e o custo fecha (o turno que
+     * chamou a propor_saida só é gravado quando termina). Devolve a linha, ou null se a Ação não teve Investigação.
+     */
+    registrarSaidaDoDono(acaoId, { escolhida, nota = null, em }) {
+      const ultima = recomendacaoDa(acaoId);
+      if (!ultima || ultima.saiuEm != null) return null;
+      db.prepare('UPDATE investigacao SET escolhida = ?, nota_do_dono = ?, saiu_em = ?, custo_api_usd = ? WHERE id = ?')
+        .run(escolhida, nota, em, custoDaSessao(ultima.sessaoId), ultima.id);
+      return recomendacaoDa(acaoId);
     },
     /** A entrega mais nova da demanda, ou null. */
     ultimaEntrega: (demandaId) => plano(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
@@ -441,7 +487,8 @@ export function createBanco({ arquivo }) {
         if (pares.length) {
           db.prepare(`UPDATE acao SET ${pares.map(([k]) => `${COLUNA_DA_ACAO_NOVA[k]} = ?`).join(', ')} WHERE id = ?`).run(...pares.map(([k, v]) => (k === 'changes' ? JSON.stringify(v) : v)), id);
         }
-        db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que) VALUES (?, ?, ?, ?, ?)').run(id, evento.em, evento.de ?? null, evento.para, evento.porQue);
+        db.prepare('INSERT INTO acao_evento (acao_id, em, de, para, por_que, regra) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(id, evento.em, evento.de ?? null, evento.para, evento.porQue, evento.regra ?? null);
       });
     },
     /** O relógio do prazo (Dev-flow fora e de volta): só prazoAte e prazoParadoEm, sem evento, porque não é transição. */
@@ -474,7 +521,7 @@ export function createBanco({ arquivo }) {
     /** As Ações ativas (com a Divergência aberta), da mais antiga para a mais nova. */
     acoesEmCurso: () => db.prepare(`${ACAO_NOVA} WHERE estado IN ${ATIVAS} ORDER BY pedida_em, rowid`).all().map(acaoNovaDaLinha),
     /** O histórico da Ação, na ordem em que aconteceu. Só recebe INSERT: nenhuma função apaga linha daqui. */
-    historicoDaAcao: (id) => db.prepare('SELECT em, de, para, por_que AS porQue FROM acao_evento WHERE acao_id = ? ORDER BY id').all(id).map(plano),
+    historicoDaAcao: (id) => db.prepare('SELECT em, de, para, por_que AS porQue, regra FROM acao_evento WHERE acao_id = ? ORDER BY id').all(id).map(plano),
     /** Abre um alarme (spec-auditoria, 2) e devolve-o; o índice recusa o segundo aberto na mesma regra e alvo. */
     abrirAlarme({ regra, alvo, rotulo, detalhe, abertoEm, avisado }) {
       const { lastInsertRowid } = db.prepare('INSERT INTO alarme (regra, alvo, rotulo, detalhe, aberto_em, avisado) VALUES (?, ?, ?, ?, ?, ?)')
@@ -501,8 +548,15 @@ export function createBanco({ arquivo }) {
       ORDER BY aberto_em DESC, id DESC LIMIT ?`).all(desde, desde, limite).map(alarmeDaLinha),
     /** As mudanças de estado das Ações desde `desde`, com o título e o tipo da Ação, da mais antiga à mais nova (as últimas `limite`). */
     eventosDeAcoesDesde: (desde, limite) => db.prepare(`SELECT * FROM (SELECT e.id, e.acao_id AS acaoId, a.titulo, a.tipo, e.em, e.de, e.para,
-      e.por_que AS porQue FROM acao_evento e JOIN acao a ON a.id = e.acao_id WHERE e.em >= ? ORDER BY e.id DESC LIMIT ?) ORDER BY id`)
+      e.por_que AS porQue, e.regra FROM acao_evento e JOIN acao a ON a.id = e.acao_id WHERE e.em >= ? ORDER BY e.id DESC LIMIT ?) ORDER BY id`)
       .all(desde, limite).map(({ id: _id, ...e }) => e),
+    /**
+     * As Investigações propostas ou encerradas desde `desde`, a última linha de cada Ação, com o título e o tipo dela,
+     * na ordem em que foram propostas (as últimas `limite`). A leitura `investigacoes` da Auditoria.
+     */
+    investigacoesDesde: (desde, limite) => db.prepare(`SELECT * FROM (SELECT i.*, a.titulo, a.tipo FROM (${INVESTIGACAO}) i JOIN acao a ON a.id = i.acaoId
+      WHERE i.id IN (SELECT MAX(id) FROM investigacao GROUP BY acao_id) AND (i.em >= ? OR i.saiuEm >= ?) ORDER BY i.id DESC LIMIT ?) ORDER BY id`)
+      .all(desde, desde, limite).map(plano),
     /** Grava uma rodada da Auditoria e devolve-a. */
     gravarAuditoria({ em, criadas = [], comentadas = [], resumo = null, ms = 0, entrada = 0, saida = 0, cacheLido = 0, cacheGravado = 0, custo = 0, erro = null }) {
       const { lastInsertRowid } = db.prepare(`INSERT INTO auditoria (em, criadas, comentadas, resumo, ms, entrada, saida, cache_lido, cache_gravado, custo_api_usd, erro)
