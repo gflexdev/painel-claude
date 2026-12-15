@@ -92,7 +92,7 @@ export function contagemDaAba(divergencias) {
 /** A confirmação do dar por conferida (`confirmar()`), com a nota opcional. */
 export function confirmacaoDaConferida(item) {
   return {
-    titulo: 'Dar por conferida?',
+    titulo: 'Dar esta Divergência por conferida?',
     texto: `${item.titulo} Ela sai da fila e não volta enquanto for a mesma coisa.`,
     manter: 'Manter',
     botao: 'Dar por conferida',

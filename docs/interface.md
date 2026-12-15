@@ -152,14 +152,16 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   a que passa do dobro da segunda maior é cortada por uma faixa inclinada da cor do fundo, com o valor escrito em cima,
   e a escala vai até um quarto acima da segunda, para os outros meses não virarem um traço. As **linhas que descem até
   zero** (#39): uma por série, na cor dela, parando no primeiro zero, com o nome no fim, cada nome um andar acima do
-  outro (todas acabam no zero) e numa linha só (cortado com reticências; inteiro na dica e na tabela); mais de 4, só a
-  soma, na tinta suave. A tabela de mais de 3 colunas vira, no celular, um bloco por linha com o nome da coluna em
-  cada valor, para não passar da borda.
+  outro (todas acabam no zero) e numa linha só (cortado com reticências; inteiro na dica e na tabela), e com mais de
+  uma, a legenda, porque só a posição ligaria o nome à linha; mais de 4, só a soma, na tinta suave. A tabela de mais
+  de 3 colunas vira, onde não cabe (o "Ver como tabela" com até 720 px: o celular e o cartão de um lado no painel
+  largo), um bloco por linha com o nome da coluna em cada valor, para não passar da borda.
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
-  "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
+  "e mais N movimentos previstos nos 30 dias." e o link "Ver as Transações da conta no Extrato" (os movimentos são
+  eventos da Projeção, e o Extrato só tem o que já aconteceu; o texto não manda procurar lá o que não está). Na Conta manual, "extrato até dd/mm" (o dia da última linha
   importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
   **Conexões** (uma linha por banco: a última atualização, o consentimento e, a 15 dias de vencer ou vencido, "Renove no
-  app do banco", neutro como o "falta dado") e **Reservas** por tipo (o total geral e o de cada grupo, com a quantidade
+  app do banco", neutro como o "falta dado"; com a última atualização falhada, "Reconecte o banco no Meu Pluggy") e **Reservas** por tipo (o total geral e o de cada grupo, com a quantidade
   de aplicações, e uma barra de uma cor só, a tinta suave, do tamanho da fração do maior grupo; a barra é só reforço e
   fica fora do leitor de tela, porque o valor está escrito). As Reservas dizem que não entram no caixa dos 30 dias.
 - **Linha do saldo das Contas** (gflexdev/financas#47): no cartão de cada conta, abaixo da cabeça, a linha pequena dos
@@ -167,7 +169,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   futuro da projeção tracejado e a marca de hoje, na tinta suave. É a exceção ao "Ver como tabela": só a forma, sem
   eixo, dica nem tabela, porque os números ficam no cartão; o leitor de tela ouve a frase (de quanto a quanto hoje e
   quanto pela projeção). No celular fica embaixo do valor, à direita: ao lado dele o nome não caberia em 320 px. Sem
-  saldo, ou se a leitura falha, a conta fica sem linha. O "ver no Extrato" do cartão abre o Extrato filtrado pela conta.
+  saldo, ou se a leitura falha, a conta fica sem linha. O "Ver as Transações da conta no Extrato" abre o Extrato filtrado pela conta.
 - **Área Compromissos** (gflexdev/financas#36, quadros Web-Fin-Compromissos e Cel-Fin-Compromissos): lê a sua rota
   só aberta. Três números que não são links (falta pagar, quanto sai por mês, com os Compromissos à mão,
   a parcela de vários meses dividida por eles, e quando acaba o último), em 3 colunas ou um

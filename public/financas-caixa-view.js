@@ -97,7 +97,7 @@ export function createCaixa({ api, repintar, secao, caixa }) {
       const p = dias === 30 ? projecao30 : leitura?.p;
       if (dias !== 30 && leitura?.erro) {
         const titulo = p ? `Não consegui ler o caixa de ${dias} dias de novo` : `Não consegui ler o caixa de ${dias} dias`;
-        const resto = p ? 'O que se vê é da última leitura.' : 'O painel tenta de novo a cada minuto.';
+        const resto = p ? 'O que se vê é da última leitura; o painel tenta de novo a cada minuto.' : 'O painel tenta de novo a cada minuto.';
         no.append(caixa(titulo, `A leitura falhou (${semPonto(leitura.erro)}). ${resto}`, { erro: true, status: true }));
       }
       if (!p) {

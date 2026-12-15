@@ -183,7 +183,7 @@ test('no celular, a linha da área Divergências leva a contagem', () => {
 
 test('a confirmação do dar por conferida: a pergunta, o que acontece e a nota opcional', () => {
   const c = confirmacaoDaConferida(itemDaDivergencia(CONEXAO));
-  assert.equal(c.titulo, 'Dar por conferida?');
+  assert.equal(c.titulo, 'Dar esta Divergência por conferida?');
   assert.equal(c.texto, 'A Conexão do Banco Exemplo vence em 29/12. Ela sai da fila e não volta enquanto for a mesma coisa.');
   assert.deepEqual([c.manter, c.botao], ['Manter', 'Dar por conferida']);
   assert.match(c.nota.rotulo, /Nota/);

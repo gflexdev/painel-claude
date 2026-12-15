@@ -81,6 +81,9 @@ const INTEIRO = new Intl.NumberFormat('pt-BR');
 export const soma = (valores) => valores.reduce((total, v) => total + Math.round(Number(v ?? 0) * 100), 0) / 100;
 export const plural = (n, um, varios) => `${INTEIRO.format(n)}${NBSP}${n === 1 ? um : varios}`;
 
+/** O valor grande dos números do dia: só pode quebrar entre o "R$" e o número, nunca no meio dos dígitos. */
+export const quebraNoSimbolo = (valor) => String(valor).replace(NBSP, ' ');
+
 /** "R$ 4.712,00"; negativo com o sinal de menos de verdade: "−R$ 4.712,00". */
 export function dinheiro(valor) {
   const texto = REAIS.format(Math.abs(valor)).replace(/\s/g, NBSP);
@@ -711,7 +714,7 @@ export const TEXTOS_DA_CHAVE = Object.freeze({
 });
 
 /** O aviso de 1 minuto antes da trava, na faixa e na janela dos Gastos. */
-export const avisoDaTrava = (fimEm) => `Finanças trava às ${horaDe(fimEm)}. Se estiver corrigindo uma Transação, salve antes disso.`;
+export const avisoDaTrava = (fimEm) => `Finanças trava às ${horaDe(fimEm)}. Salve antes disso o que estiver editando.`;
 
 /** "aberta até 14:32": a sessão de 15 minutos, contada no relógio do aparelho (o do Mac pode estar diferente). */
 export const abertaAte = (restaMs, agora) => `aberta até ${horaDe(agora + restaMs)}`;

@@ -139,7 +139,7 @@ test('um cartão do banco: a fatura aberta, o limite, as faturas por mês e as p
   assert.equal(v.fonte, 'do Open Finance, todo dia');
   assert.deepEqual(v.aberta, { rotulo: 'Fatura aberta', valor: reais('200,00'), nota: 'fecha 20/12 e vence 27/12' });
   assert.deepEqual(v.limite, {
-    rotulo: 'Limite', valor: reais('3.800,00'), nota: `${reais('1.200,00')} de ${reais('5.000,00')} usados`, fracao: 0.24,
+    rotulo: 'Limite disponível', valor: reais('3.800,00'), nota: `${reais('1.200,00')} de ${reais('5.000,00')} usados`, fracao: 0.24,
     rotuloDaBarra: '24% do limite usado', aviso: '',
   });
   assert.equal(v.explicacao, null);

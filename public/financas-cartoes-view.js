@@ -5,7 +5,7 @@
 // cores dos Gastos, as maiores compras, as Assinaturas com o total anual e o parcelado contra à vista. O endereço diz o cartão (`?cartao=<ref>`, o link das Divergências). Lê GET /api/financas/cartoes só com a área aberta (ao abrir e a cada minuto);
 // travada, esquece o que leu. Só mostra. Camada de DOM sobre financas-cartoes.js.
 import { el } from './format.js';
-import { semPonto } from './financas.js';
+import { quebraNoSimbolo, semPonto } from './financas.js';
 import { grupoDeAlternar } from './financas-pecas.js';
 import { barras, figura } from './financas-graficos.js';
 import { coresDasCategorias } from './financas-gastos-serie.js';
@@ -51,7 +51,7 @@ export function createCartoes({ api, caixa, secao, tabela, repintar, serie }) {
 
   function numero(n, extra = []) {
     const bloco = el('div', 'fin-numero');
-    bloco.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', 'fin-numero-valor', n.valor), ...extra, el('span', 'fin-numero-nota', n.nota));
+    bloco.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', 'fin-numero-valor', quebraNoSimbolo(n.valor)), ...extra, el('span', 'fin-numero-nota', n.nota));
     return bloco;
   }
 
@@ -191,7 +191,7 @@ export function createCartoes({ api, caixa, secao, tabela, repintar, serie }) {
       }
       const { area, erro } = leitura;
       if (!area) return [caixa('Não consegui ler os Cartões', `A leitura falhou (${semPonto(erro)}). O painel tenta de novo a cada minuto.`, { erro: true, status: true })];
-      const falha = erro ? caixa('Não consegui ler os Cartões de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura.`, { erro: true, status: true }) : null;
+      const falha = erro ? caixa('Não consegui ler os Cartões de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura; o painel tenta de novo a cada minuto.`, { erro: true, status: true }) : null;
       if (!area.cartoes.length) return [falha, caixa(VAZIOS.cartoes.titulo, VAZIOS.cartoes.texto)];
       const v = vistaDosCartoes(area.cartoes, escolhida, coresDasCategorias(serie('casa')));
       escolhida = v.id;

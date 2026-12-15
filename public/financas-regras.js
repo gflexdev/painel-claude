@@ -81,5 +81,6 @@ export const TEXTOS_DAS_REGRAS = Object.freeze({
   salva: 'Regra salva.',
   apagada: 'Regra apagada.',
   valeJa: 'O Extrato e os Gastos já seguem a mudança.',
-  naoSalvou: 'Não salvei a Regra:',
+  naoSalvou: 'Não salvei a Regra',
+  confiraESalve: 'Confira os campos e salve de novo.',
 });

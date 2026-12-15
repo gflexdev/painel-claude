@@ -133,8 +133,8 @@ function faturas(p) {
   const lista = todosOsEventos(p).filter((e) => e.kind === 'fatura');
   const cartoes = new Set(lista.map(cartaoDaFatura));
   const dias = [...new Set(lista.map((e) => e.date).sort())].map(dia);
-  let nota = `nenhuma fatura até ${dia(p.until)}`;
-  if (lista.length) nota = `${plural(lista.length, 'fatura', 'faturas')}, ${dias.length === 1 ? 'vence' : 'vencem'} ${dias.length > 3 ? `a partir de ${dias[0]}` : LISTA.format(dias)}`;
+  let nota = `nenhuma Fatura até ${dia(p.until)}`;
+  if (lista.length) nota = `${plural(lista.length, 'Fatura', 'Faturas')}, ${dias.length === 1 ? 'vence' : 'vencem'} ${dias.length > 3 ? `a partir de ${dias[0]}` : LISTA.format(dias)}`;
   return {
     id: 'faturas', rotulo: 'Faturas nos próximos 30 dias', valor: dinheiro(lista.reduce((s, e) => s - e.amount, 0)), destaque: '', nota,
     negativo: false, href: enderecoDoCartao(cartoes.size === 1 ? [...cartoes][0] : ''),

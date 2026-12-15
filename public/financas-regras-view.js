@@ -55,7 +55,11 @@ export function createRegras({ api, repintar, nomes, aoMudar }) {
     }
     lendo = false;
     repintar();
-    if (janela.open && !editando) lista();
+    if (janela.open && !editando) {
+      lista();
+      // A lista refeita leva junto o que tinha o foco: ele volta ao ✕, não ao body com a janela aberta.
+      if (!janela.contains(document.activeElement)) janela.querySelector('.close')?.focus();
+    }
   }
 
   const mapas = () => {
@@ -118,7 +122,12 @@ export function createRegras({ api, repintar, nomes, aoMudar }) {
         corpo.append(caixaDoResultado({ titulo: T.naoLi, texto: `(${erro}).`, erro: true }));
         const tentar = el('button', 'fin-botao', T.tentarDeNovo);
         tentar.type = 'button';
-        tentar.addEventListener('click', () => { lista(); ler(); });
+        tentar.addEventListener('click', () => {
+          erro = null;
+          lista();
+          janela.querySelector('.close')?.focus();
+          ler();
+        });
         corpo.append(tentar);
       } else corpo.append(el('p', 'fin-dica', T.lendo));
     } else if (!regras.length) {
@@ -276,7 +285,7 @@ export function createRegras({ api, repintar, nomes, aoMudar }) {
         salvando = false;
         salvar.removeAttribute('aria-disabled');
         salvar.textContent = T.salvar;
-        status.replaceChildren(caixaDoResultado({ titulo: T.naoSalvou, texto: error.message, erro: true }));
+        status.replaceChildren(caixaDoResultado({ titulo: T.naoSalvou, texto: `${String(error.message).trim().replace(/[.\s]+$/, '')}. ${T.confiraESalve}`, erro: true }));
         return;
       }
       resultado = { titulo: T.salva, texto: T.valeJa };

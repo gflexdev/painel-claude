@@ -63,7 +63,7 @@ export function dozeMeses(serie, cor) {
     aparte: { nome: T.extraordinario },
     formatar: dinheiro,
     meses: serie.months.map((m) => m.month),
-    rotuloDoMes: (i) => `Ver os Gastos de ${nomeDoMes(serie.months[i].month)}`,
+    rotuloDoMes: (i) => `ver os Gastos de ${nomeDoMes(serie.months[i].month)}`,
   };
 }
 

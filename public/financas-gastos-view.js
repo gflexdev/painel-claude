@@ -461,7 +461,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao, se
         nome.querySelector('button').setAttribute('aria-controls', id);
         const noExtrato = el('a', 'fin-botao fin-botao-linha fin-ver-no-extrato', T_EXTRATO.verNoExtrato);
         noExtrato.href = enderecoDoExtrato({ categoria: l.id, mes });
-        noExtrato.setAttribute('aria-label', `Ver ${l.nome} de ${soOMes(mes)} no Extrato`);
+        noExtrato.setAttribute('aria-label', `${T_EXTRATO.verNoExtrato}: ${l.nome} de ${soOMes(mes)}`);
         caixaDaLista.append(conteudoDaLista(chave, `Transações de ${l.nome} em ${soOMes(mes)}`, (t, linha) => botaoDeAcao(T.corrigir, `${T.corrigir} ${linha.titulo} de ${linha.dia}`, `corrigir:${t.ref}`,
           () => abrir(t, lado, { natureza: 'gasto', categoriaId: l.id, categoria: l.nome, source: t.source, extraordinario: false, emAberto: false }, { foco: `corrigir:${t.ref}`, reserva: chave }))));
         caixaDaLista.append(noExtrato);

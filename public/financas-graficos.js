@@ -34,9 +34,9 @@
 //     "Ver como tabela". escolha = { rotulo(i), foco(i), atual, escolher(i) } (barras de pé): cada nome embaixo vira um
 //     botão que escolhe o grupo (o mês), e o clique no gráfico escolhe o grupo sob o ponteiro.
 //
-// Cor por classe (financas.css, com os tokens --cb-fin-*), nunca hex aqui. A linha não anima: a figura entra com
-// marcaNova, e "Reduzir movimento" tira até isso (style.css).
-import { el, marcaNova } from './format.js';
+// Cor por classe (financas.css, com os tokens --cb-fin-*), nunca hex aqui. Nada anima: a visão repinta a cada troca
+// (30/60/90, lado, mês), e o gráfico que entrasse de novo a cada clique piscaria.
+import { el } from './format.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** O respiro (em % da altura) acima e abaixo da linha em degraus. */
@@ -348,7 +348,8 @@ export function figura(f, escolha) {
       botao.type = 'button';
       botao.style.left = `${n.x}%`;
       botao.dataset.foco = escolha.foco(i);
-      botao.setAttribute('aria-label', escolha.rotulo(i));
+      // O nome começa pelo texto que se vê ("nov"), para o comando de voz achar o botão (WCAG 2.5.3).
+      botao.setAttribute('aria-label', `${n.texto}, ${escolha.rotulo(i)}`);
       if (i === escolha.atual) botao.setAttribute('aria-current', 'true');
       botao.addEventListener('click', () => escolha.escolher(i));
       return botao;
@@ -365,7 +366,7 @@ export function figura(f, escolha) {
   const detalhes = el('details', 'fin-grafico-detalhes');
   detalhes.append(el('summary', 'fin-grafico-ver', 'Ver como tabela'), tabelaEquivalente(f.tabela, f.colunaDeNota ?? -1));
   no.append(detalhes);
-  return marcaNova(no);
+  return no;
 }
 
 // ---------- A linha pequena (gflexdev/financas#47) ----------
@@ -460,7 +461,8 @@ export function linhas({ frase, legenda, colunas, rotulosX, series, formatar }) 
       ['line', { x1: 0, x2: 100, y1: py(0), y2: py(0), class: 'fin-grafico-zero' }],
       ...vistas.map((s) => ['path', { d: caminho(s), class: s.cor ? `fin-grafico-linha fin-serie-${s.cor}` : 'fin-grafico-linha' }]),
     ],
-    series: [],
+    // Mais de uma linha: a legenda liga a cor ao nome (docs/interface.md), além do nome no fim de cada uma.
+    series: vistas.length > 1 ? vistas : [],
     rotulos: vistas.map((s, i) => ({ x: px(fimDe(s)), y: py(s.valores[fimDe(s)]), texto: s.nome, ponto: true, andar: ordem.indexOf(i) })),
     nomes: [],
     eixo: [rotulosX[0], rotulosX.at(-1)],

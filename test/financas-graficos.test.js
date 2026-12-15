@@ -181,7 +181,7 @@ test('linhas: uma por série, na cor dela e parando no zero, com o nome no fim; 
   assert.equal(caminhos[0][1].d.split('L').length, 4, 'a linha do contrato A para no primeiro zero');
   // Todas acabam no zero: cada nome num andar, na ordem em que acabam.
   assert.deepEqual(f.rotulos.map((r) => [r.texto, r.x, r.andar]), [['Contrato A', 75, 0], ['Contrato B', 100, 1]]);
-  assert.deepEqual(f.series, [], 'o nome no fim faz a legenda');
+  assert.deepEqual(f.series.map((s) => s.nome), SERIES.map((s) => s.nome), 'mais de uma linha: a legenda liga a cor ao nome');
   assert.deepEqual(f.eixo, ['hoje', 'abr']);
   assert.deepEqual(f.dicaEm(0.25).linhas, ['jan', 'Contrato A: R$ 20', 'Contrato B: R$ 60']);
 });

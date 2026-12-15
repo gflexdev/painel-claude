@@ -117,7 +117,7 @@ test('os 12 meses: empilhados pelas 6 maiores e "Outras", o Extraordinário à p
   assert.deepEqual(d.aparte, { nome: 'Extraordinário' });
   assert.deepEqual(d.meses, ['2026-11', '2026-12']);
   assert.equal(d.frase, `Nos últimos 2 meses, o mês mais pesado da Casa foi dezembro de 2026, com ${reais('2.170,00')}, fora o Extraordinário.`);
-  assert.equal(d.rotuloDoMes(0), 'Ver os Gastos de novembro de 2026');
+  assert.equal(d.rotuloDoMes(0), 'ver os Gastos de novembro de 2026');
   // Poucas Categorias: sem "Outras"; nada gasto, a frase diz.
   const vazia = { ...SERIE, side: 'gflex', categories: [], months: SERIE.months.map((m) => ({ ...m, categories: {}, spouseTransfer: null, total: 0, extraordinary: 0 })) };
   const v = dozeMeses(vazia, coresDasCategorias(vazia));

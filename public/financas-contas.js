@@ -6,7 +6,7 @@ import { enderecoDoExtrato } from './financas-extrato.js';
 
 /** Os movimentos que o cartão de uma conta lista; o resto fica no Extrato. */
 export const MOVIMENTOS_NA_CONTA = 5;
-export const VER_NO_EXTRATO = 'ver no Extrato';
+export const VER_NO_EXTRATO = 'Ver as Transações da conta no Extrato';
 /** A Conexão a tantos dias de vencer pede a renovação (a mesma conta da Divergência de Conexão). */
 const DIAS_PARA_RENOVAR = 15;
 /** O Meu Pluggy atualizou (ou está atualizando); outro status é falha que o banco ou o dono precisam resolver. */
@@ -28,9 +28,10 @@ export function contasDaArea(p, lado) {
     return {
       ...conta,
       linhas: conta.linhas.slice(0, MOVIMENTOS_NA_CONTA),
-      mais: fora > 0 ? `e mais ${plural(fora, 'movimento', 'movimentos')} nos 30 dias` : '',
+      // Os movimentos são eventos previstos da Projeção; o Extrato tem as Transações que já aconteceram.
+      mais: fora > 0 ? `e mais ${plural(fora, 'movimento previsto', 'movimentos previstos')} nos 30 dias.` : '',
       extratoAte,
-      // O "ver no Extrato" leva ao Extrato filtrado pela conta (história 8 da spec).
+      // O "Ver as Transações da conta no Extrato" leva ao Extrato filtrado pela conta (história 8 da spec).
       noExtrato: enderecoDoExtrato({ conta: conta.ref }),
     };
   });
@@ -59,7 +60,7 @@ export function linhasDasConexoes(r, agora) {
       atualizada: c.lastUpdatedAt ? `atualizada ${quandoFoi(c.lastUpdatedAt, agora)}` : 'ainda não atualizou',
       consentimento: texto,
       renovar,
-      falha: c.status && !STATUS_BONS.has(c.status) ? 'a última atualização falhou' : '',
+      falha: c.status && !STATUS_BONS.has(c.status) ? 'a última atualização falhou. Reconecte o banco no Meu Pluggy' : '',
     };
   });
 }

@@ -175,5 +175,5 @@ test('o rodapé, o vazio e o erro do Extrato', () => {
   assert.equal(semTransacoes({ lado: 'casa' }).titulo, 'Nenhuma Transação com estes filtros');
   assert.equal(semTransacoes({}, 'padaria').titulo, 'Nenhuma Transação com estes filtros');
   assert.equal(semTransacoes({}).titulo, 'Nenhuma Transação ainda');
-  assert.equal(erroDoExtrato('o serviço respondeu 500.'), 'Não consegui ler as Transações (o serviço respondeu 500). Tente de novo daqui a pouco.');
+  assert.equal(erroDoExtrato('o serviço respondeu 500.'), 'A leitura falhou (o serviço respondeu 500).');
 });

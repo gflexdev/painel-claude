@@ -7,7 +7,7 @@
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { FECHAR, icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS } from './icone.js';
-import { NOMES_DOS_LADOS } from './financas.js';
+import { NOMES_DOS_LADOS, plural } from './financas.js';
 import {
   comLado, comPeriodo, corpoDaBusca, diasDoExtrato, enderecoDoExtrato, erroDoExtrato, filtroDoEndereco, NATUREZAS_DO_EXTRATO, opcoesDoPeriodo, PAGINA_DO_EXTRATO,
   quantosFiltros, rodapeDoExtrato, semTransacoes, TEXTOS_DO_EXTRATO as T,
@@ -39,6 +39,8 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
   let contas = [];
   /** O resultado da última correção feita daqui, até a próxima busca. */
   let resultado = null;
+  /** Depois de um filtro escolhido aqui: { anunciar } até o leitor de tela ouvir quantas Transações vieram. */
+  let achadas = null;
 
   // ---------- Leitura ----------
 
@@ -103,6 +105,7 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
     history.replaceState(null, '', location.pathname + location.search + enderecoDoExtrato(novo));
     filtro = filtroDoEndereco(location.hash);
     chave = JSON.stringify(filtro);
+    achadas = { anunciar: true };
     recomecar(true);
   }
 
@@ -192,11 +195,13 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
     de.type = 'date';
     de.id = id('de');
     de.name = 'de';
+    de.dataset.foco = `ext:${id('de')}`;
     de.value = periodo.valor === 'escolher' ? filtro.de ?? '' : '';
     const ate = el('input', 'launch-input');
     ate.type = 'date';
     ate.id = id('ate');
     ate.name = 'ate';
+    ate.dataset.foco = `ext:${id('ate')}`;
     ate.value = periodo.valor === 'escolher' ? filtro.ate ?? '' : '';
     const datas = el('div', 'fin-ext-datas');
     datas.append(campo(T.de, de), campo(T.ate, ate));
@@ -348,6 +353,17 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
   }
 
   /** O resultado da última correção: ✓ neutro ou ⚠ no erro, num role="status" que já existe. */
+  /** Quantas Transações o filtro achou, só para o leitor de tela (a lista troca sem aviso), uma vez por filtro. */
+  function statusDoFiltro() {
+    const p = el('p', 'fin-so-leitor');
+    p.setAttribute('role', 'status');
+    if (!lista || !achadas) return p;
+    const n = lista.transacoes.length;
+    const texto = n ? `${plural(n, 'Transação', 'Transações')}${lista.cursor ? ' ou mais' : ''}` : semTransacoes(filtro, busca).titulo;
+    preencher(p, [texto], achadas);
+    return p;
+  }
+
   function statusDaCorrecao() {
     const status = el('div', 'fin-envio-status');
     status.setAttribute('role', 'status');
@@ -400,6 +416,7 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
       categorias = null;
       contas = [];
       resultado = null;
+      achadas = null;
       regras.limpar();
       if (folha.open) folha.close();
     },
@@ -418,7 +435,7 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
         topo.append(regras.link());
         nos.push(topo, formulario('fileira', p.today, true));
       }
-      nos.push(statusDaCorrecao());
+      nos.push(statusDaCorrecao(), statusDoFiltro());
       if (!lista) {
         if (erro) {
           const falhou = caixa(T.naoLi, erroDoExtrato(erro), { erro: true, status: true });
@@ -433,7 +450,11 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
         }
         return nos;
       }
-      if (erro) nos.push(caixa(T.naoLi, `${erroDoExtrato(erro)} O que se vê é da última leitura.`, { erro: true, status: true }));
+      if (erro) {
+        const falhou = caixa(T.naoReli, `${erroDoExtrato(erro)} O que se vê é da última leitura.`, { erro: true, status: true });
+        falhou.append(botao(T.tentarDeNovo, 'ext:tentar', () => recomecar(true)));
+        nos.push(falhou);
+      }
       if (!lista.transacoes.length) {
         const vazio = semTransacoes(filtro, busca);
         nos.push(caixa(vazio.titulo, vazio.texto));

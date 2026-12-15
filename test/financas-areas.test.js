@@ -112,7 +112,7 @@ test('os quatro números do dia: o caixa de cada lado, as faturas dos 30 dias e 
   assert.equal(gflex.valor, `R$${NBSP}5.000,00`);
   assert.equal(gflex.nota, `1${NBSP}conta`);
   // As faturas são de um cartão só: o número abre Cartões nele.
-  assert.deepEqual([faturas.rotulo, faturas.valor, faturas.nota, faturas.href], ['Faturas nos próximos 30 dias', `R$${NBSP}1.000,00`, `2${NBSP}faturas, vencem 19/12 e 08/01`, '#/financas/cartoes?cartao=pluggy%3Acartao-a']);
+  assert.deepEqual([faturas.rotulo, faturas.valor, faturas.nota, faturas.href], ['Faturas nos próximos 30 dias', `R$${NBSP}1.000,00`, `2${NBSP}Faturas, vencem 19/12 e 08/01`, '#/financas/cartoes?cartao=pluggy%3Acartao-a']);
   assert.deepEqual([gasto.rotulo, gasto.valor, gasto.destaque, gasto.nota, gasto.href], ['Gasto da Casa em dezembro', `R$${NBSP}1.652,00`, '+18%', ' sobre a média até o dia 14', '#/financas/gastos']);
 
   // Sem o saldo de uma conta, o caixa diz qual falta; negativo, o sinal (e a tela pinta no erro).
@@ -123,7 +123,7 @@ test('os quatro números do dia: o caixa de cada lado, as faturas dos 30 dias e 
   const [casa2, gflex2, faturas2] = numerosDoDia(semSaldo, null);
   assert.deepEqual([casa2.valor, casa2.nota, casa2.negativo], [`−R$${NBSP}300,00`, 'sem o saldo da Conta B', true]);
   assert.deepEqual([gflex2.valor, gflex2.nota], ['—', 'nenhuma conta da GFLEX']);
-  assert.deepEqual([faturas2.valor, faturas2.nota], [`R$${NBSP}0,00`, 'nenhuma fatura até 13/01']);
+  assert.deepEqual([faturas2.valor, faturas2.nota], [`R$${NBSP}0,00`, 'nenhuma Fatura até 13/01']);
   assert.equal(faturas2.href, '#/financas/cartoes');
   // De dois cartões, ou com a Fatura importada (o id não traz o cartão): a área, em Todos.
   const comFatura = (...ids) => ({ ...PROJECAO, accounts: [{ ...PROJECAO.accounts[0], events: ids.map((id) => evento(id, '2026-12-19', 'a', -10, 'Fatura', { kind: 'fatura' })) }] });

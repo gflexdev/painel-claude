@@ -257,7 +257,7 @@ test('a tela: o link de cadastro, o que a trava mostra e a passkey em base64url 
   assert.equal(em127.link.href, 'http://localhost:7777/?t=tok%20en#/financas');
   assert.equal(telaDaTrava({ ...base, endereco: false }, { hostname: '192.168.0.9', porta: '7777' }).link, undefined);
   assert.match(abertaAte(15 * 60_000, new Date(2026, 11, 14, 14, 17).getTime()), /^aberta até 14:32$/);
-  assert.match(avisoDaTrava(new Date(2026, 11, 14, 14, 32).getTime()), /^Finanças trava às 14:32\. Se estiver corrigindo uma Transação, salve antes disso\.$/);
+  assert.match(avisoDaTrava(new Date(2026, 11, 14, 14, 32).getTime()), /^Finanças trava às 14:32\. Salve antes disso o que estiver editando\.$/);
   assert.match(erroDaChave(Object.assign(new Error('x'), { name: 'NotAllowedError' })), /1Password não confirmou/);
   assert.equal(erroDaChave(new Error('a chave não foi aceita. Tente de novo')), 'Não deu: a chave não foi aceita. Tente de novo.');
   // As opções do servidor viram bytes e a resposta volta em base64url, igual ao que o servidor lê.

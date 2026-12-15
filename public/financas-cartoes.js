@@ -24,8 +24,8 @@ export const VAZIOS_DOS_CARTOES = Object.freeze({
     texto: 'Os cartões do Open Finance aparecem aqui depois da sincronização; o cartão da esposa, quando o agente de Finanças importar a primeira Fatura em PDF.',
   },
   faturas: {
-    titulo: 'Nenhuma fatura ainda',
-    texto: 'As faturas fechadas e as próximas aparecem aqui depois da sincronização ou da primeira Fatura importada.',
+    titulo: 'Nenhuma Fatura ainda',
+    texto: 'As Faturas fechadas e as próximas aparecem aqui depois da sincronização ou da primeira Fatura importada.',
   },
   parcelas: {
     titulo: 'Nenhuma compra parcelada em curso',
@@ -77,7 +77,7 @@ function limite(escolhidos) {
   const usado = soma([total, -disponivel]);
   const fracao = total > 0 ? Math.min(1, Math.max(0, usado / total)) : 0;
   return {
-    rotulo: 'Limite',
+    rotulo: 'Limite disponível',
     valor: dinheiro(disponivel),
     nota: `${dinheiro(usado)} de ${dinheiro(total)} usados`,
     fracao: Math.round(fracao * 100) / 100,
@@ -203,7 +203,7 @@ function fraseDasFaturas(v) {
   if (proxima) {
     partes.push(`${soOMes(proxima.mes)} já tem ${dinheiro(proxima.lancada)} lançados${proxima.estimada > 0 ? `, e a média põe mais ${dinheiro(proxima.estimada)}` : ''}`);
   }
-  return `Faturas de ${v.nome}: ${partes.join('; ') || 'nenhuma fatura ainda'}.`;
+  return `Faturas de ${v.nome}: ${partes.join('; ') || 'nenhuma Fatura ainda'}.`;
 }
 
 /**

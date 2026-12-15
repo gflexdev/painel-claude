@@ -132,7 +132,7 @@ export function createDivergencias({ api, caixa, secao, preencher, repintar }) {
       if (feito) preencher(status, [feito.texto], feito);
       const grupos = gruposDasDivergencias(fila.divergencias);
       return [
-        erro ? caixa('Não consegui ler as Divergências de novo', `${erroDaFila(erro)} O que se vê é da última leitura.`, { erro: true, status: true }) : null,
+        erro ? caixa('Não consegui ler as Divergências de novo', `${erroDaFila(erro)} O que se vê é da última leitura; o painel tenta de novo a cada minuto.`, { erro: true, status: true }) : null,
         status,
         ...(grupos.length
           ? grupos.map((g) => {

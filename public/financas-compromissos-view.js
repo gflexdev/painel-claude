@@ -6,7 +6,7 @@
 // mostra: o cadastro é conversando com o agente, e o vazio de cada grupo diz isso. Camada de DOM sobre
 // financas-compromissos.js.
 import { el } from './format.js';
-import { linhaDoCompromisso, semPonto } from './financas.js';
+import { linhaDoCompromisso, quebraNoSimbolo, semPonto } from './financas.js';
 import { barras, figura, linhas } from './financas-graficos.js';
 import {
   cartaoDoFinanciamento, graficosDosCompromissos, linhaDaContaFixa, linhaDoLancamento, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS as VAZIOS,
@@ -25,7 +25,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
     no.setAttribute('aria-label', 'Os números dos Compromissos');
     no.append(...numerosDosCompromissos(area).map((n) => {
       const bloco = el('div', 'fin-numero');
-      bloco.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', 'fin-numero-valor', n.valor), el('span', 'fin-numero-nota', n.nota));
+      bloco.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', 'fin-numero-valor', quebraNoSimbolo(n.valor)), el('span', 'fin-numero-nota', n.nota));
       return bloco;
     }));
     return no;
@@ -159,7 +159,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
       const { area, erro } = leitura;
       if (!area) return [caixa('Não consegui ler os Compromissos', `A leitura falhou (${semPonto(erro)}). O painel tenta de novo a cada minuto.`, { erro: true, status: true })];
       return [
-        erro ? caixa('Não consegui ler os Compromissos de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura.`, { erro: true, status: true }) : null,
+        erro ? caixa('Não consegui ler os Compromissos de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura; o painel tenta de novo a cada minuto.`, { erro: true, status: true }) : null,
         numeros(area),
         graficos(area, p),
         grupo('Financiamentos', area.financiamentos, VAZIOS.financiamentos, (f) => cartaoDoContrato(f, p)),

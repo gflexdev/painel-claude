@@ -182,10 +182,10 @@ export function semTransacoes(filtro, busca = '') {
   return { titulo: 'Nenhuma Transação ainda', texto: 'As da Casa vêm do Open Finance, todo dia; as da GFLEX, do extrato que você envia em Contas.' };
 }
 
-/** A página que não veio: o motivo, sem prometer releitura (o Extrato só lê quando se pede). */
+/** A página que não veio: o motivo, sem prometer releitura (o Extrato só lê quando se pede; o botão Tentar de novo vem junto). */
 export function erroDoExtrato(erro) {
   const motivo = String(erro ?? '').trim().replace(/[.\s]+$/, '');
-  return `Não consegui ler as Transações (${motivo || 'o pedido falhou'}). Tente de novo daqui a pouco.`;
+  return `A leitura falhou (${motivo || 'o pedido falhou'}).`;
 }
 
 /** Os rótulos das listas de escolha: a conta e a Categoria com o lado quando os dois lados aparecem. */
@@ -219,4 +219,5 @@ export const TEXTOS_DO_EXTRATO = Object.freeze({
   verNoExtrato: 'Ver no Extrato',
   tentarDeNovo: 'Tentar de novo',
   naoLi: 'Não consegui ler o Extrato',
+  naoReli: 'Não consegui ler o Extrato de novo',
 });

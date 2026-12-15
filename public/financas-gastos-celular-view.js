@@ -78,7 +78,7 @@ export function createGastosDoCelular({ api, agora, repintar, caixa, serie }) {
   /** Casa ou GFLEX, um de cada vez: botões de alternar (aria-pressed). */
   function seletorDoLado() {
     return grupoDeAlternar({
-      classe: 'fin-seg', rotulo: 'Lado', opcoes: LADOS.map((id) => ({ id, nome: NOMES_DOS_LADOS[id] })), atual: lado, foco: 'lado',
+      classe: 'fin-alternar', rotulo: 'Lado', opcoes: LADOS.map((id) => ({ id, nome: NOMES_DOS_LADOS[id] })), atual: lado, foco: 'lado',
       escolher: (id) => {
         lado = id;
         repintar();

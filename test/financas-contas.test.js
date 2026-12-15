@@ -107,7 +107,7 @@ test('as Conexões: o banco, a última atualização e o consentimento; vencido 
     ['Banco Alfa', `atualizada há 3${NBSP}h`, 'consentimento venceu em 11/12/2026. Renove no app do banco', true, ''],
     ['Banco Beta', 'atualizada ontem', `consentimento vence em 24/12/2026, em 10${NBSP}dias. Renove no app do banco`, true, ''],
     ['Banco Gama', `atualizada há 30${NBSP}min`, 'consentimento até 01/03/2027', false, ''],
-    ['Banco sem nome', 'ainda não atualizou', 'o banco não diz quando o consentimento vence', false, 'a última atualização falhou'],
+    ['Banco sem nome', 'ainda não atualizou', 'o banco não diz quando o consentimento vence', false, 'a última atualização falhou. Reconecte o banco no Meu Pluggy'],
   ]);
   const hoje = linhasDasConexoes({ connections: [{ ...CONEXOES.connections[1], consentDaysLeft: 0 }] }, AGORA)[0];
   assert.equal(hoje.consentimento, 'consentimento vence hoje. Renove no app do banco');
@@ -141,10 +141,10 @@ test('o cartão da conta: até 5 movimentos e o resto no Extrato; na Conta manua
   const [a] = contasDaArea(PROJECAO, 'casa');
   assert.equal(MOVIMENTOS_NA_CONTA, 5);
   assert.deepEqual(a.linhas.map((l) => l.titulo), ['Conta 1', 'Conta 2', 'Conta 3', 'Conta 4', 'Conta 5']);
-  assert.equal(a.mais, `e mais 2${NBSP}movimentos nos 30 dias`);
+  assert.equal(a.mais, `e mais 2${NBSP}movimentos previstos nos 30 dias.`);
   assert.match(a.resumo, /^7 movimentos/, 'o resumo do celular conta todos');
   assert.equal(a.extratoAte, '', 'a do Open Finance não tem extrato');
-  assert.equal(VER_NO_EXTRATO, 'ver no Extrato');
+  assert.equal(VER_NO_EXTRATO, 'Ver as Transações da conta no Extrato');
   assert.equal(a.noExtrato, '#/financas/extrato?conta=pluggy%3Aa', 'o Extrato filtrado pela conta');
   const [pj, pj2] = contasDaArea(PROJECAO, 'gflex');
   assert.deepEqual([pj.mais, pj.extratoAte, pj2.extratoAte], ['', 'extrato até 10/12', 'nenhum extrato enviado ainda']);

@@ -33,7 +33,7 @@ import { areasDoCelular, maisNoParaVoce, nadaParaVoce, numerosDoDia, paraVoce, p
 import {
   AREAS, alvoDoEndereco, areaDoEndereco, mesDeHoje, TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
   avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, dia, foraDoAr, importando, linhaDoAviso, lidoQuando,
-  periodo, resultadoDoEnvio, rotuloDoEnvio, semConta,
+  periodo, quebraNoSimbolo, resultadoDoEnvio, rotuloDoEnvio, semConta,
 } from './financas.js';
 
 const RELER_MS = 60_000;
@@ -144,7 +144,7 @@ function maisNoExtrato(conta) {
   // No celular, dentro da linha da conta: o alvo de 44 px do toque.
   const link = el('a', 'fin-link fin-link-toque', VER_NO_EXTRATO);
   link.href = conta.noExtrato;
-  const no = el('p', 'fin-aviso-conta', `${conta.mais}, `);
+  const no = el('p', 'fin-aviso-conta', `${conta.mais} `);
   no.append(link);
   return no;
 }
@@ -329,10 +329,16 @@ export function createFinancasView({ raiz, api, agora }) {
 
   const destravada = () => Boolean(chave?.destravada);
 
-  /** Trava na tela: some com os valores e fecha a janela dos Gastos, se estiver aberta. */
+  /** A janela de Finanças aberta por cima (Corrigir, Regras, Filtros, confirmações): a que tem o foco, ou a última. */
+  function janelaDeCima() {
+    const abertas = [...document.querySelectorAll('dialog[id^="fin-"]')].filter((d) => d.open);
+    return abertas.find((d) => d.contains(document.activeElement)) ?? abertas.at(-1) ?? null;
+  }
+
+  /** Trava na tela: some com os valores e fecha as janelas de Finanças que estiverem abertas. */
   function travarNaTela() {
-    // Estava aberta e o foco estava nela (ou na janela dos Gastos): ele vai ao Destravar, não ao body.
-    if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open || divs.janela.open)) focarDepois = 'chave';
+    // Estava aberta e o foco estava nela (ou numa janela dela): ele vai ao Destravar, não ao body.
+    if (destravada() && (raiz.contains(document.activeElement) || janelaDeCima())) focarDepois = 'chave';
     clearTimeout(fim);
     clearTimeout(fimDoAviso);
     aviso = null;
@@ -366,16 +372,17 @@ export function createFinancasView({ raiz, api, agora }) {
   }
 
   /**
-   * 1 minuto antes: o aviso em role="alert" na faixa e, com a janela dos Gastos aberta, também nela (a modal deixa o
-   * resto da tela inerte, e o leitor de tela não anunciaria o da faixa).
+   * 1 minuto antes: o aviso em role="alert" na faixa e, com uma janela de Finanças aberta, também nela (a modal deixa
+   * o resto da tela inerte, e o leitor de tela não anunciaria o da faixa).
    */
   function avisarDaTrava(fimEm) {
     aviso = { texto: avisoDaTrava(fimEm), anunciar: true };
-    if (gastos.janela.open) {
+    const janela = janelaDeCima();
+    if (janela) {
       const p = avisoNo();
-      const status = gastos.janela.querySelector('.fin-janela-status');
+      const status = janela.querySelector('.fin-janela-status, .carga-confirm-status');
       if (status) status.before(p);
-      else gastos.janela.append(p);
+      else (janela.querySelector('.picker-card') ?? janela).append(p);
       aviso.anunciar = false;
     }
     if (aberta) mostrar(true);
@@ -874,7 +881,7 @@ export function createFinancasView({ raiz, api, agora }) {
       const nota = el('span', 'fin-numero-nota');
       if (n.destaque) nota.append(el('strong', '', n.destaque));
       nota.append(n.nota);
-      link.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', `fin-numero-valor${n.negativo ? ' falta' : ''}`, n.valor), nota);
+      link.append(el('span', 'fin-numero-rotulo', n.rotulo), el('span', `fin-numero-valor${n.negativo ? ' falta' : ''}`, quebraNoSimbolo(n.valor)), nota);
       return link;
     }));
     return no;
