@@ -143,6 +143,29 @@ test('o cartão do financiamento: o tipo com o final do número, credor, origem,
   assert.equal(comNome.dados[1][1], `05/01/2027, R$${NBSP}1.000,00, estimada`);
 });
 
+test('o cartão do financiamento ligado ao débito: o nome dado, a parcela paga com o valor do extrato e de onde sai', () => {
+  // Como o serviço manda depois de ligar_financiamento (gflexdev/financas#37): a parcela do mês com paidAt e paidAmount.
+  const ligado = {
+    ...FINANCIAMENTO, name: 'Carro de exemplo', match: 'EXEMPLO', accountRef: 'a', pastDue: 0, paid: 10, remainingAmount: 2000,
+    installments: [
+      parcela(10, '2026-12-05', { estimated: false, paidAt: '2026-12-04', paidAmount: 1012.5 }),
+      parcela(11, '2027-01-05'), parcela(12, '2027-02-05'),
+    ],
+  };
+  const c = cartaoDoFinanciamento(ligado, PROJECAO);
+  assert.equal(c.nome, 'Carro de exemplo');
+  assert.equal(c.resumo, '10 de 12 pagas');
+  assert.deepEqual(c.dados.slice(0, 4), [
+    ['Parcela', `R$${NBSP}1.000,00`],
+    ['Paga', `04/12/2026, R$${NBSP}1.012,50`],
+    ['Próxima', `05/01/2027, R$${NBSP}1.000,00, estimada`],
+    ['Sai de', 'Banco A'],
+  ]);
+  // A conta que o painel não conhece não vira linha; sem accountRef também não.
+  assert.ok(!cartaoDoFinanciamento({ ...ligado, accountRef: 'sumiu' }, PROJECAO).dados.some(([r]) => r === 'Sai de'));
+  assert.ok(!cartaoDoFinanciamento(FINANCIAMENTO, PROJECAO).dados.some(([r]) => r === 'Paga' || r === 'Sai de'));
+});
+
 test('o nome do tipo: os do Open Finance em palavras; o desconhecido vira "Contrato"', () => {
   assert.equal(nomeDoTipo('AQUISICAO_BENS_VEICULOS_AUTOMOTORES'), 'Financiamento de veículo');
   assert.equal(nomeDoTipo('CREDITO_PESSOAL_SEM_CONSIGNACAO'), 'Crédito pessoal');

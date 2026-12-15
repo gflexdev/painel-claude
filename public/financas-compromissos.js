@@ -68,15 +68,20 @@ export function numerosDosCompromissos({ financiamentos, compromissos, contasFix
 
 /**
  * Um Financiamento no cartão: nome, quem (credor, tipo quando há nome, origem), "N de M pagas", quanto falta e os dados
- * (parcela, próxima, atrasadas, CET, término). Só a próxima parcela tem o valor que o banco informa.
+ * (parcela, a paga do mês com o valor do extrato, próxima, de onde sai, atrasadas, CET, término). Só a próxima parcela
+ * tem o valor que o banco informa; a paga vem do débito ligado ao contrato (gflexdev/financas#37).
  */
-export function cartaoDoFinanciamento(f) {
+export function cartaoDoFinanciamento(f, p) {
   const atrasadas = f.installments.filter((i) => i.pastDue);
-  const proxima = f.installments.find((i) => !i.pastDue);
-  const estimado = f.installments.some((i) => i.estimated);
+  const paga = f.installments.find((i) => i.paidAt);
+  const proxima = f.installments.find((i) => !i.pastDue && !i.paidAt);
+  const estimado = f.installments.some((i) => i.estimated && !i.paidAt);
+  const sai = p && f.accountRef ? nomeDaConta(p, f.accountRef) : '';
   const dados = [];
   if (f.installmentAmount != null) dados.push(['Parcela', dinheiro(f.installmentAmount)]);
+  if (paga) dados.push(['Paga', `${diaCompleto(paga.paidAt)}, ${dinheiro(paga.paidAmount)}`]);
   if (proxima) dados.push(['Próxima', `${diaCompleto(proxima.due)}, ${dinheiro(proxima.amount)}${proxima.estimated ? ', estimada' : ''}`]);
+  if (sai) dados.push(['Sai de', sai]);
   if (atrasadas.length) {
     dados.push([atrasadas.length === 1 ? 'Atrasada' : 'Atrasadas', `${plural(atrasadas.length, 'parcela', 'parcelas')}, desde ${diaCompleto(atrasadas[0].due)}`]);
   }

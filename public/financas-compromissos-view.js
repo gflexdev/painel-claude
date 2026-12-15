@@ -43,8 +43,8 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
     return no;
   }
 
-  function cartaoDoContrato(f) {
-    const c = cartaoDoFinanciamento(f);
+  function cartaoDoContrato(f, p) {
+    const c = cartaoDoFinanciamento(f, p);
     const no = el('article', 'fin-conta');
     const cabeca = el('div', 'fin-conta-cabeca');
     cabeca.append(el('h3', 'fin-conta-nome', c.nome), el('span', 'fin-quando', c.quem));
@@ -117,7 +117,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
       return [
         erro ? caixa('Não consegui ler os Compromissos de novo', `A leitura falhou (${semPonto(erro)}). O que se vê é da última leitura.`, { erro: true, status: true }) : null,
         numeros(area),
-        grupo('Financiamentos', area.financiamentos, VAZIOS.financiamentos, cartaoDoContrato),
+        grupo('Financiamentos', area.financiamentos, VAZIOS.financiamentos, (f) => cartaoDoContrato(f, p)),
         grupo('Compromissos à mão', area.compromissos, VAZIOS.compromissos, (c) => {
           const linha = linhaDoCompromisso(c, p);
           return cartaoDoCompromisso({ ...linha, quem: origemDoCompromisso(c, linha.quem) });
