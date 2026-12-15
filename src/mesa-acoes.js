@@ -194,6 +194,7 @@ export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null
  *   ({ get }), avisarDivergencia(aviso) (o Aviso da Ação que vira Divergência: { status: 'acao', name, raia,
  *   acaoId }), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
  *   pedidos(sessionId) → os pedidos pendentes da sessão (permissions.forSession), para a pergunta com opções,
+ *   responder(id, respostas) → true se respondeu a pergunta pendente (permissions.decide com 'allow'),
  *   agora(), log(linha), onError(contexto, erro), registrar(linha) (o log de src/registro.js: cada transição de Ação),
  *   dormidoDesde(ms) (o sono do Mac depois de ms, src/sono.js: a máquina sumida não conta), skill (o texto da skill
  *   investigar-divergencia, lido na partida; src/investigacao.js)
@@ -202,6 +203,7 @@ export function createMesaAcoes(deps) {
   const {
     banco, medicao, raias, maquinas, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisarDivergencia = () => {}, prompts, modelo = null, pedidos = () => [],
     woodpecker = null, agora = Date.now, log = () => {}, onError = () => {}, registrar = () => {}, dormidoDesde = () => 0, skill = lerSkill(),
+    responder = () => false,
   } = deps;
   /** Ação → a abertura da Investigação em curso: o segundo clique espera a mesma, não abre outra. */
   const investigando = new Map();
@@ -761,13 +763,21 @@ export function createMesaAcoes(deps) {
       aplicarNaAcao(acaoId, { tipo: 'comecou', maquina: a.maquina, porQue: `a decisão foi à sessão do review na máquina ${a.maquina}` });
       let entrega;
       try {
-        entrega = await motor.enviar(sessao.id, texto);
+        // A sessão parada numa pergunta (o "Publico?" do review) não lê mensagem nova, que fica na fila até alguém
+        // responder: o OK vai como a resposta, em texto livre, a todas as perguntas dela.
+        const pergunta = perguntaDe(sessao.id);
+        const respostas = pergunta && Object.fromEntries(pergunta.questions.map((q) => [q.question, texto]));
+        entrega = respostas && responder(pergunta.id, respostas) ? 'respondida' : await motor.enviar(sessao.id, texto);
       } catch (error) {
         aplicarNaAcao(acaoId, { tipo: 'falhou', texto: error.message });
         throw falha(502, error.message);
       }
-      log(`mesa: decisão ${decisao} do review #${prDoReview} enviada (sessão ${sessao.id.slice(0, 8)})`);
-      aplicarNaAcao(acaoId, { tipo: 'saiu', codigo: 0, porQue: 'a sessão do review recebeu a decisão; esperando o Dev-flow' });
+      log(`mesa: decisão ${decisao} do review #${prDoReview} ${entrega} (sessão ${sessao.id.slice(0, 8)})`);
+      const comoChegou = {
+        respondida: 'a decisão respondeu a pergunta da sessão do review',
+        queued: 'a decisão entrou na fila da sessão do review, no meio de um turno',
+      }[entrega] ?? 'a sessão do review recebeu a decisão';
+      aplicarNaAcao(acaoId, { tipo: 'saiu', codigo: 0, porQue: `${comoChegou}; esperando o Dev-flow` });
       aplicarNaAcao(a.id, { tipo: 'decidiu', decisao });
       return { sessionId: sessao.id, entrega, acoes: [vista(banco.lerAcao(acaoId))] };
     },

@@ -31,6 +31,7 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const pedidas = [];
   const registradas = [];
   const pedidosDe = {};
+  const respondidas = [];
   const rodadas = [];
   const enviadas = [];
   const religadas = [];
@@ -101,9 +102,15 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
   const acoes = createMesaAcoes({
     banco, medicao, raias: () => raias, maquinas: () => MAQUINAS, abrirSessaoDaAcao, skill: '# Investigar uma Divergência', conferir: (id) => conferidas.push(id), escolher, motor, store,
     avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
-    pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker, registrar: (l) => registradas.push(l), dormidoDesde,
+    pedidos: (sessionId) => pedidosDe[sessionId] ?? [],
+    responder: (id, respostas) => {
+      respondidas.push([id, respostas]);
+      for (const lista of Object.values(pedidosDe)) lista.splice(lista.findIndex((p) => p.id === id) >>> 0, 1);
+      return true;
+    },
+    woodpecker, registrar: (l) => registradas.push(l), dormidoDesde,
   });
-  return { registradas, woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, rodadas, enviadas, religadas, encerradas, motor, store, medicao, estado, relogio };
+  return { registradas, woodpecker, reexecutadas, divergencias, conferidas, banco, acoes, abertas, pedidas, pedidosDe, respondidas, rodadas, enviadas, religadas, encerradas, motor, store, medicao, estado, relogio };
 }
 
 const erroDe = (p) => p.then(() => null, (e) => e);
@@ -465,6 +472,31 @@ test('decidirReview: o texto vai à sessão do review da Mesa; sem review, sem r
   outro.estado.rascunhos = [{ pr: 1015, veredito: 'approved', achados: 0, maquina: 'mac' }];
   outro.banco.encerrarSessao('s1', 2_000);
   assert.match((await erroDe(outro.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'descartar' }))).message, /Publicar review/);
+});
+
+test('decidirReview: com a sessão parada numa pergunta, o OK vai como a resposta dela, não como mensagem na fila', async () => {
+  const app = montar();
+  await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.estado.rascunhos = [{ pr: 1015, veredito: 'approved', achados: 0, maquina: 'mac' }];
+  // O #1250: o review terminou perguntando "Publico?", e a mensagem da Mesa ficou na fila sem ninguém ler.
+  const pergunta = { question: 'Review do #1015 pronta: veredito APROVADO. Publico no #1015?', kind: 'choice', multiSelect: false, options: [{ label: 'Publicar (Recommended)' }, { label: 'Não publicar agora' }] };
+  app.pedidosDe.s1 = [{ id: 'q1', kind: 'question', questions: [pergunta] }];
+  const r = await app.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'publicar' });
+  const texto = textoDaDecisao('publicar', { pr: 1015, veredito: 'approved' });
+  assert.equal(r.entrega, 'respondida');
+  assert.deepEqual(app.respondidas, [['q1', { [pergunta.question]: texto }]]);
+  assert.deepEqual(app.enviadas, [], 'nada na fila');
+  const [a] = app.banco.acoesEmCurso();
+  assert.equal(app.banco.historicoDaAcao(a.id).at(-1).porQue, 'a decisão respondeu a pergunta da sessão do review; esperando o Dev-flow');
+
+  // No meio de um turno, a mensagem entra na fila, e a Ação diz isso em vez de "recebeu".
+  const ocupada = montar();
+  await ocupada.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  ocupada.estado.rascunhos = [{ pr: 1015, veredito: 'approved', achados: 0, maquina: 'mac' }];
+  ocupada.motor.enviar = async (id, t) => { ocupada.enviadas.push([id, t]); return 'queued'; };
+  await ocupada.acoes.decidirReview({ raia: 'BETA', pr: 1016, decisao: 'publicar' });
+  const [b] = ocupada.banco.acoesEmCurso();
+  assert.equal(ocupada.banco.historicoDaAcao(b.id).at(-1).porQue, 'a decisão entrou na fila da sessão do review, no meio de um turno; esperando o Dev-flow');
 });
 
 test('o review: descartar pela Mesa vira descartar_rascunho e cancela o review; trocar publica com o outro veredito', async () => {
