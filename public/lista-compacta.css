@@ -1,5 +1,5 @@
 /*
- * Lista compacta (#70, quadro Web-Detalhe): com o detalhe aberto em Quadros ou Agora, uma coluna de linhas ao lado
+ * Lista compacta (#70, quadro Web-Sessao): com o Detalhe aberto no painel largo, venha de que visão vier, uma coluna de linhas ao lado
  * dele, uma por Sessão na ordem da Agora: o Clawd, o nome e a ação na cor da Situação. Só esperando você ganha o
  * tom da cor; a Sessão aberta tem a borda clara. A lista fica apagada enquanto o detalhe é o foco e volta inteira
  * sob o ponteiro ou com o foco do teclado dentro. Onde ela aparece (e a largura do detalhe) é do detail.css.
@@ -71,3 +71,22 @@
 @media (prefers-reduced-motion: reduce) {
   .lista-compacta, .compacta-linha { transition: none; }
 }
+
+/* "‹ <visão de origem>" no alto (quadro Web-Sessao) e a dica de J, K e Esc embaixo, com os atalhos ligados. */
+.compacta-voltar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: var(--cb-esp-2);
+  padding: 0 var(--cb-esp-2);
+  border: 0;
+  border-radius: var(--cb-raio-m);
+  background: none;
+  color: var(--cb-tinta-suave);
+  font: 600 var(--cb-letra-m) / 1 var(--cb-fonte-texto);
+  cursor: pointer;
+}
+@media (hover: hover) { .compacta-voltar:hover { color: var(--cb-tinta-forte); } }
+.compacta-voltar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.compacta-dica { margin: var(--cb-esp-4) 0 0; font-size: var(--cb-letra-p); line-height: 1.45; color: var(--cb-tinta-apagada); }
+.compacta-dica[hidden] { display: none; }

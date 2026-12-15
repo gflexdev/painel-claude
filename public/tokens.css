@@ -322,8 +322,11 @@
 
 /* ---------- #70 Lista compacta ao lado do detalhe (quadro Web-Detalhe) ---------- */
 :root {
-  /* O detalhe com a lista ao lado. */
-  --cb-detalhe-largura: 600px;
+  /* O Detalhe (quadro Web-Sessao): a lista compacta à esquerda e a coluna da direita, só de leitura (detail.css). */
+  --cb-lista-largura: 280px;
+  --cb-coluna-largura: 300px;
+  /* A mensagem cresce até 10 linhas (spec-detalhe, decisão 11). */
+  --cb-mensagem-linhas: 10;
   /* O menu no trilho, só com os ícones (casca.css). */
   --cb-trilho-largura: 76px;
   /* A linha quieta (rodando, terminou, parada…) e a borda clara da Sessão aberta. */
