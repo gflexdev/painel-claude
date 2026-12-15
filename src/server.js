@@ -602,6 +602,7 @@ if (banco) {
     },
     modelo: modeloDaMesa,
     pedidos: (sessionId) => permissions.forSession(sessionId),
+    responder: (id, respostas) => permissions.decide(id, 'allow', respostas),
     woodpecker,
     log,
     onError: logError,
