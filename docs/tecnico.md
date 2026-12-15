@@ -473,7 +473,10 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
 - **Rotas da Ação**: `GET /api/mesa/acao/<id>` (o esperado, o que o Dev-flow mostra, quem, como, o contexto, o
   histórico e as Ações ligadas), `POST /api/mesa/acao/<id>/refazer {aparelho?}` (só da Divergência: a Ação nova com
   `refeita_de`, que volta na resposta mesmo se não abrir) e `POST /api/mesa/acao/<id>/resolver {nota}` (só da
-  Divergência; a nota vazia dá 400, até 1000 letras). Ambas pedem o Ajuste Abrir sessões.
+  Divergência; a nota vazia dá 400, até 1000 letras). Ambas pedem o Ajuste Abrir sessões. As duas saídas encerram a
+  Investigação aberta da Divergência, mesmo no meio de um turno (#177); a sessão da Ação refeita recebe, logo depois
+  do comando, a causa e a evidência da última recomendação dela (`propor_saida`), numa mensagem à parte: depois do
+  comando do `jp`, o texto viraria argumento da skill.
 - **Histórico da Raia** (#127): `GET /api/mesa/acoes?raia=` devolve `{ andamento }`; com `ate` (a hora em ms, ou o
   `proximo` da página anterior, `<ms>:<id>`), também `{ historico, proximo }`: as Ações encerradas antes do cursor,
   20 por vez, cada uma com `encerradaEm` (o último evento). Raia fora da Mesa ou `ate` torto: 400. Pede o Ajuste

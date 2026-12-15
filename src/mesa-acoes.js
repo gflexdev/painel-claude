@@ -78,6 +78,12 @@ export function pedidoDaAcao(acao, { pr, caixa, n, raia, prompt, maquinaNome }) 
   return { modo: MODO[acao], pedido, titulo };
 }
 
+/** O que a Investigação achou, para a sessão do Tentar de novo (spec-investigar-divergencia, 5); null sem recomendação. */
+export function textoDoDiagnostico(r) {
+  if (!r) return null;
+  return `O que a Investigação da Divergência anterior achou:\n\n- Causa: ${r.causa}\n- Evidência: ${r.porque}`;
+}
+
 /** A caixa que a ação usa: a fixa (Revisar) ou a do corpo, conferida. Lança 400. */
 function caixaDoPedido(acao, caixa) {
   if (acao === 'review' || acao === 'publicar_review') return 'revisar';
@@ -271,6 +277,16 @@ export function createMesaAcoes(deps) {
   const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).findLast((s) => !investiga(s)) ?? null;
   /** A Investigação aberta da Divergência, ou null (uma por Divergência; encerrada, o Investigar abre outra). */
   const investigacaoDa = (id) => banco.sessoesDaAcao(id).findLast((s) => investiga(s) && !s.encerradaEm) ?? null;
+  /** Sair da Divergência encerra a Investigação dela, mesmo no meio de um turno (spec-investigar-divergencia, 5). */
+  const encerrarInvestigacao = (id) => {
+    const aberta = investigacaoDa(id);
+    if (!aberta) return;
+    try {
+      motor.encerrar(aberta.id);
+    } catch (error) {
+      onError(`encerrar a Investigação da ação ${id.slice(0, 8)}`, error);
+    }
+  };
   /** A recomendação da Investigação (o último propor_saida) para o cartão, ou null; o id muda a cada chamada. */
   const recomendacaoDa = (id) => {
     const { acaoId, sessaoId, ...r } = banco.recomendacaoDa(id) ?? {};
@@ -428,13 +444,19 @@ export function createMesaAcoes(deps) {
     }
     const { modo } = CATALOGO[a.tipo];
     const modeloDaAcao = modelo ?? MODOS[modo].modelo ?? 'sonnet';
+    let sessionId;
     try {
-      await abrirSessaoDaAcao({ acao: a, pasta: raia.clones[m], maquina: m, modelo: modeloDaAcao, modo, pedido: a.comando });
+      sessionId = await abrirSessaoDaAcao({ acao: a, pasta: raia.clones[m], maquina: m, modelo: modeloDaAcao, modo, pedido: a.comando });
       aplicarNaAcao(a.id, { tipo: 'abriu', maquina: m }, { modelo: modeloDaAcao });
     } catch (error) {
       aplicarNaAcao(a.id, { tipo: 'falhou', texto: error.message });
       onError(`a Ação ${a.tipo} da Mesa não abriu`, error);
+      return;
     }
+    // O Tentar de novo leva o diagnóstico numa mensagem própria: depois do comando do jp, viraria argumento da skill.
+    // shortcut: se o enviar falhar, a sessão segue sem o diagnóstico e só o log diz; marcar na Ação se isso acontecer.
+    const diagnostico = a.refeitaDe ? textoDoDiagnostico(banco.recomendacaoDa(a.refeitaDe)) : null;
+    if (diagnostico) await motor.enviar(sessionId, diagnostico).catch((error) => onError(`o diagnóstico da ação ${a.id.slice(0, 8)} não foi à sessão`, error));
   }
 
   /**
@@ -516,7 +538,10 @@ export function createMesaAcoes(deps) {
       const id = gravar(raia, {
         ...nova, titulo, comando: pedido, maquina, quem, nota, refeitaDe: refeita?.id ?? null, contexto: rascunho ? { ...linha, veredito: rascunho.veredito } : linha,
       });
-      if (refeita) aplicarNaAcao(refeita.id, { tipo: 'refazer' });
+      if (refeita) {
+        aplicarNaAcao(refeita.id, { tipo: 'refazer' });
+        encerrarInvestigacao(refeita.id);
+      }
       criadas.push(id);
     }
     for (const id of criadas) {
@@ -807,6 +832,7 @@ export function createMesaAcoes(deps) {
     resolver(id, nota) {
       emDivergencia(id, 'dada por resolvida');
       aplicarNaAcao(id, { tipo: 'resolver', nota });
+      encerrarInvestigacao(id);
       const resolvida = banco.lerAcao(id);
       return { ...vista(resolvida), nota: resolvida.nota };
     },
