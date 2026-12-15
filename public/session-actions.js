@@ -331,6 +331,7 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
 /** Linha de ações do detalhe. `features()` são os Ajustes do último snapshot. */
 export function createDetailActions({ api, sessionId, launcher, features, onDone }) {
   const watch = $('act-watch');
+  const rotuloDoVigiar = watch.querySelector('.act-rotulo');
   const child = $('act-child');
   const archive = $('act-archive');
   const close = $('act-close');
@@ -400,8 +401,8 @@ export function createDetailActions({ api, sessionId, launcher, features, onDone
       const local = !current.machine || current.motor;
       const alive = current.status !== 'ended';
       watch.hidden = !alive;
-      // Quadro Web-Detalhe: "◉ Vigiada" apertado; tocar de novo para de vigiar.
-      watch.textContent = current.watched ? '◉ Vigiada' : 'Vigiar';
+      // Apertado, "Vigiada" (o olho do quadro Web-Sessao fica no lugar do ◉ do Web-Detalhe); tocar de novo para de vigiar.
+      rotuloDoVigiar.textContent = current.watched ? 'Vigiada' : 'Vigiar';
       watch.setAttribute('aria-pressed', String(current.watched));
       watch.setAttribute('aria-label', current.watched ? 'Sessão vigiada. Parar de vigiar' : 'Vigiar esta sessão');
       watch.title = current.watched

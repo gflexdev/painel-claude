@@ -408,6 +408,12 @@
   font-weight: 600;
 }
 .detail .act-btn:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+/* Vigiar, Interromper e Mensagem: o ícone do quadro Web-Sessao antes do rótulo (#204). */
+.detail .act-com-icone { display: inline-flex; align-items: center; justify-content: center; gap: var(--cb-esp-1-5); }
+.detail .act-com-icone[hidden] { display: none; }
+.detail .act-com-icone > svg { flex: none; }
+/* No ⋯ do celular (sem quadro), o texto alinha com Arquivar e os outros, que não têm ícone. */
+.detail .sessao-mais-menu .act-com-icone > svg { display: none; }
 .detail .act-note { margin: var(--cb-esp-2) 0 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-dim); overflow-wrap: anywhere; }
 .detail .act-note:empty { margin: 0; }
 /* O retorno de Arquivar traz o Desfazer na mesma linha (quadro Textos). */
@@ -692,8 +698,13 @@
 .sessao-coluna .motor-modo { display: none; }
 .detail:has(#motor-modo[hidden]) #motor-modo-trocar { display: none; }
 
-/* O largo apertado (900 px com o menu aberto): a coluna estreita, sem o loop. */
+/* No largo, sem largura para o nome (menos de --cb-detalhe-nome-minimo: 900 px com o menu aberto e Interromper à
+   vista), Vigiar, Interromper e o ⋯ descem para a linha de baixo, à direita. No largo apertado, a coluna estreita e
+   o loop sai. */
 @media (min-width: 900px) {
+  .detail .detail-head { flex-wrap: wrap; }
+  .detail .detail-title { flex: 1 1 var(--cb-detalhe-nome-minimo); }
+  .detail .detalhe-botoes { margin-inline-start: auto; }
   @container sessao (max-width: 760px) {
     .detail article.sessao-corpo { grid-template-columns: minmax(0, 1fr) var(--cb-coluna-largura-estreita); }
     .sessao-loop { display: none; }

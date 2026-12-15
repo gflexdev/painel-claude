@@ -327,6 +327,8 @@
   --cb-coluna-largura: 300px;
   /* Pouca janela (900 px com o menu aberto): a coluna estreita e o loop sai, para a conversa caber. */
   --cb-coluna-largura-estreita: 232px;
+  /* O nome no cabeçalho do Detalhe não fica mais estreito que isto: antes, Vigiar e Interromper descem de linha. */
+  --cb-detalhe-nome-minimo: 10rem;
   /* A mensagem cresce até 10 linhas (spec-detalhe, decisão 11). */
   --cb-mensagem-linhas: 10;
   /* O menu no trilho, só com os ícones (casca.css). */

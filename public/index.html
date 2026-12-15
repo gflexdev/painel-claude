@@ -178,11 +178,12 @@
             <p id="detail-status" class="detail-status"></p>
             <p id="detail-marcas" class="detalhe-marcas"></p>
           </div>
-          <!-- No painel largo: Vigiar, Interromper e o ⋯; no celular, o ⓘ e o ⋯, com Vigiar e Interromper dentro dele
+          <!-- Vigiar, Interromper e Mensagem levam o ícone do quadro; o código troca só o .act-rotulo (#204).
+               No painel largo: Vigiar, Interromper e o ⋯; no celular, o ⓘ e o ⋯, com Vigiar e Interromper dentro dele
                (detail.js#LUGARES). -->
           <div id="detail-botoes" class="detalhe-botoes">
-            <button id="act-watch" class="act-btn watch" type="button" aria-pressed="false">Vigiar</button>
-            <button id="act-interrupt" class="act-btn" type="button" hidden>Interromper</button>
+            <button id="act-watch" class="act-btn act-com-icone watch" type="button" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="act-rotulo">Vigiar</span></button>
+            <button id="act-interrupt" class="act-btn act-com-icone" type="button" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Interromper</button>
             <button id="sessao-sobre-abrir" class="sessao-icone sessao-so-celular" type="button" aria-label="Sobre a Sessão" aria-haspopup="dialog" aria-controls="sessao-sobre">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
             </button>
@@ -280,7 +281,7 @@
           </section>
           <!-- O que pede decisão: "Mensagem" (com ela guardada) e os botões do pedido, da faixa ou da Proposta. -->
           <div id="sessao-pe-botoes" class="sessao-pe-botoes">
-            <button id="act-message" class="act-btn" type="button" aria-controls="detail-chat" hidden>Mensagem</button>
+            <button id="act-message" class="act-btn act-com-icone" type="button" aria-controls="detail-chat" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Mensagem</button>
             <div id="motor-faixa-botoes" class="motor-faixa-botoes">
               <button id="motor-continuar" class="act-btn" type="button">Continuar</button>
               <button id="motor-concluir" class="act-btn motor-concluir" type="button">Concluir</button>

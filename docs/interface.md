@@ -321,7 +321,11 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   painel" e o "Vigiar também". O rascunho fica guardado por Sessão neste aparelho, então fechar com texto não perde nada
   e não é mais bloqueado.
 - **Cabeçalho:** Clawd de 32 px, nome e a linha da Situação, Vigiar e Interromper à vista, e o ⋯ com Demanda filha,
-  Arquivar, Fechar e Apagar. A linha da Sessão e o contexto saem do cabeçalho e vão para o bloco Sessão da coluna. O
+  Arquivar, Fechar e Apagar. Vigiar, Interromper e Mensagem levam o ícone do quadro (o olho, o quadrado e o balão,
+  #204), fora do nome acessível; apertado, o Vigiar diz "Vigiada" com o olho, sem o ◉ do Web-Detalhe. Dentro do ⋯
+  do celular (sem quadro) eles saem sem o ícone, para o texto alinhar com os outros itens. Sem largura para o nome
+  (menos de 10rem, `--cb-detalhe-nome-minimo`: 900 px com o menu aberto e Interromper à vista), os botões descem para
+  a linha de baixo, à direita, em vez de passar da borda. A linha da Sessão e o contexto saem do cabeçalho e vão para o bloco Sessão da coluna. O
   nome corta numa linha (o inteiro no title e no título da aba, "<nome> · Clawdboard"); a Situação quebra, para o
   tempo de espera nunca sumir.
 - **Coluna da direita, só de leitura:** o loop 16:9 no alto (com movimento reduzido, a arte parada), Sessão (com o
@@ -345,7 +349,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   folha de três tipos (detalhe, pedido, pergunta), a alça de arrastar e a borda de largura do painel antigo. Passar de
   900 px com o Detalhe aberto troca de um modo para o outro sem fechar. Divergências do Cel-Sessao: a Situação no topo
   é a mesma do largo ("Esperando você há 32 s", não "Esperando você: quer rodar um comando", que o cartão já diz); o
-  botão Mensagem tem a palavra, não o ícone; o nome quebra em vez de cortar (no toque não há title); as marcas raras (agendada, arquivada, --bg) ficam sob o nome; a alça da
+  botão Mensagem tem o balão e a palavra, não só o ícone; o nome quebra em vez de cortar (no toque não há title); as marcas raras (agendada, arquivada, --bg) ficam sob o nome; a alça da
   folha ⓘ só desenha (fecha pelo ✕, pelo fundo ou pelo voltar).
 - **Teclado** (só no largo, com o Detalhe aberto): Esc fecha o ⋯, sai do campo e, fora dele, volta à visão. Com os
   atalhos de uma tecla ligados e fora de campo, J e K trocam de Sessão na ordem da lista e M vai à mensagem (o M logo
