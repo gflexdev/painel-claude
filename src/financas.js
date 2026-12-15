@@ -21,7 +21,7 @@ const ROTA_DAS_CATEGORIAS = '/api/financas/categorias';
 /** POST, para o trecho da descrição não ir na URL (nem no log de acesso de quem estiver no caminho). */
 const ROTA_DA_PREVIA = '/api/financas/regras/previa';
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
-/** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão e as Contas fixas do mês. */
+/** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão, as Contas fixas do mês e os Lançamentos previstos (#38). */
 const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
 /** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
@@ -210,7 +210,7 @@ export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoSe
 
 const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categories) && Array.isArray(r.extraordinary?.transactions) && Number.isInteger(r.openCount);
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
-const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas'].every((k) => Array.isArray(r[k]));
+const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas', 'lancamentos'].every((k) => Array.isArray(r[k]));
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
 
 /** O corpo JSON de um pedido do navegador: só objeto, até 4 KB; senão null. */

@@ -1,7 +1,7 @@
 // A área Compromissos de Finanças (#/financas/compromissos, gflexdev/financas#36): os números da área, um cartão por
 // Financiamento (o contrato que o banco informa pelo Open Finance), os Compromissos à mão e as Contas fixas do mês.
 // Puro, sem DOM: diz os textos sobre o que GET /api/financas/compromissos devolve; o financas-compromissos-view.js
-// desenha. Os gráficos (gflexdev/financas#39) e os Lançamentos previstos (#38) entram com os tickets deles.
+// desenha. Os gráficos (gflexdev/financas#39) entram com o ticket deles.
 import { diaAntes, diaCompleto, dia, dinheiro, nomeDaConta, NOMES_DOS_LADOS, nomeDoMes, plural, valorComSinal } from './financas.js';
 
 const PORCENTO = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
@@ -31,6 +31,10 @@ export const VAZIOS_DOS_COMPROMISSOS = Object.freeze({
   contasFixas: {
     titulo: 'Nenhuma Conta fixa ainda',
     texto: 'O que se repete todo mês entra conversando com o agente de Finanças.',
+  },
+  lancamentos: {
+    titulo: 'Nenhum Lançamento previsto',
+    texto: 'Uma entrada ou saída única com data (um bônus, um imposto anual) entra conversando com o agente de Finanças.',
   },
 });
 
@@ -122,5 +126,17 @@ export function linhaDaContaFixa(b, p) {
     valor: valorComSinal(entrada ? b.amount : -b.amount),
     nota: [NOMES_DOS_LADOS[b.side], conta, estado].join(', '),
     transferencia,
+  };
+}
+
+/** Um Lançamento previsto (gflexdev/financas#38): a data, o nome, o valor só com o sinal, o lado e a conta. */
+export function linhaDoLancamento(l, p) {
+  const conta = p.accounts.find((a) => a.account.ref === l.accountRef)?.account;
+  return {
+    id: l.id,
+    dia: diaCompleto(l.date),
+    titulo: l.name,
+    valor: valorComSinal(l.amount),
+    nota: conta ? [NOMES_DOS_LADOS[conta.side], conta.name].filter(Boolean).join(', ') : 'conta que o painel não conhece',
   };
 }

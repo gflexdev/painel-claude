@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import { createFinancas, createFinancasRoutes } from '../src/financas.js';
 import { createScreenTokenCheck } from '../src/tokens.js';
 import {
-  cartaoDoFinanciamento, linhaDaContaFixa, nomeDoTipo, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS,
+  cartaoDoFinanciamento, linhaDaContaFixa, linhaDoLancamento, nomeDoTipo, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS,
 } from '../public/financas-compromissos.js';
 
 const NBSP = ' ';
@@ -99,7 +99,7 @@ test('a rota dos Compromissos: fora do ar, credenciais e resposta torta viram 50
   const fora = await pedir(new Error(`fetch ${AJUSTE.url} falhou`));
   assert.deepEqual([fora.status, fora.corpo.tipo], [502, 'fora']);
   assert.ok(!fora.corpo.error.includes(AJUSTE.url));
-  for (const torto of [{ financiamentos: [] }, [], { financiamentos: [], compromissos: 'x', contasFixas: [] }]) {
+  for (const torto of [{ financiamentos: [] }, [], { financiamentos: [], compromissos: 'x', contasFixas: [], lancamentos: [] }, { ...AREA, lancamentos: null }]) {
     assert.equal((await pedir({ status: 200, corpo: torto })).status, 502, JSON.stringify(torto));
   }
   const semConfig = createFinancas({ config: () => null, pedir: async () => assert.fail('sem config não vai à rede') });
@@ -195,5 +195,13 @@ test('a Conta fixa no mês: o dia, a conta, o estado e a transferência da Conta
 });
 
 test('o vazio de cada grupo diz que o cadastro é pelo agente', () => {
-  for (const grupo of ['financiamentos', 'compromissos', 'contasFixas']) assert.match(VAZIOS_DOS_COMPROMISSOS[grupo].texto, /agente de Finanças/);
+  for (const grupo of ['financiamentos', 'compromissos', 'contasFixas', 'lancamentos']) assert.match(VAZIOS_DOS_COMPROMISSOS[grupo].texto, /agente de Finanças/);
+});
+
+test('o Lançamento previsto: a data, o nome, o valor só com o sinal, o lado e a conta', () => {
+  const lancamento = (extra) => ({ id: 'e1', name: 'Bônus de exemplo', date: '2027-01-10', amount: 1500.5, accountRef: 'b', ...extra });
+  const entrada = linhaDoLancamento(lancamento(), PROJECAO);
+  assert.deepEqual(entrada, { id: 'e1', dia: '10/01/2027', titulo: 'Bônus de exemplo', valor: '+1.500,50', nota: 'GFLEX, Banco B' });
+  assert.equal(linhaDoLancamento(lancamento({ amount: -700 }), PROJECAO).valor, '−700,00');
+  assert.equal(linhaDoLancamento(lancamento({ accountRef: 'sumiu' }), PROJECAO).nota, 'conta que o painel não conhece');
 });

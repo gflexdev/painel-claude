@@ -506,3 +506,16 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   /* O dia e o valor nunca quebram no meio; o nome e as notas quebram. */
   .fin-tabela.contas-fixas td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* ---------- Lançamentos previstos (gflexdev/financas#38): a lista da área Compromissos, com a data completa ---------- */
+.fin-tabela.lancamentos :is(th, td):nth-child(1) { width: 18%; }
+.fin-tabela.lancamentos :is(th, td):nth-child(2) { width: 58%; padding-inline-end: var(--cb-esp-2); }
+.fin-tabela.lancamentos :is(th, td):nth-child(3) { width: 24%; }
+.fin-tabela.lancamentos .fin-nota-curta { display: block; font-weight: 400; }
+@media (max-width: 720px) {
+  .fin-tabela.lancamentos { table-layout: auto; }
+  .fin-tabela.lancamentos :is(th, td) { width: auto; }
+  .fin-tabela.lancamentos :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+  /* A data e o valor nunca quebram no meio; o nome e a conta quebram. */
+  .fin-tabela.lancamentos td.fin-num { white-space: nowrap; overflow-wrap: normal; }
+}
