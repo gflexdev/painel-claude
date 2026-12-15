@@ -656,7 +656,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
+  /* A barra fina diz que a coluna rola (#203): numa janela baixa, um bloco inteiro pode ficar fora da vista. */
+  scrollbar-width: thin;
 }
 .sessao-loop:not(:has(video, img)) { display: none; }
 .sessao-coluna .detail-block {
@@ -707,7 +708,7 @@
 .sessao-contexto { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
 .sessao-contexto[hidden] { display: none; }
 .sessao-contexto-linha { display: flex; justify-content: space-between; margin: 0; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
-.sessao-contexto-linha b { color: var(--cb-tinta-forte); }
+.sessao-contexto-linha b { color: var(--cb-tinta-forte); font-variant-numeric: tabular-nums; }
 .sessao-medidor { display: block; height: 6px; border-radius: var(--cb-raio-pilula); background: rgb(var(--cb-brilho-rgb) / 0.1); overflow: hidden; }
 .sessao-medidor > span { display: block; width: var(--ctx-pct, 0%); height: 100%; border-radius: inherit; background: var(--cb-tinta-suave); }
 .detail:is([data-contexto='alto'], [data-contexto='critico']) .sessao-medidor > span { background: var(--ctx); }
