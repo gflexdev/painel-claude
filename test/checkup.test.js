@@ -147,7 +147,7 @@ test('as leituras: o log desde a rodada anterior, as Ações com o histórico, a
   m.limpar();
 });
 
-test('gatilhos: sem Ação ativa e sem alarme não roda; com Ação, a cada 15 min no tique', async () => {
+test('gatilhos: sem Ação em andamento e sem alarme não roda; com ela, a cada 15 min no tique', async () => {
   const parada = montar({ comAcao: false });
   assert.equal(await parada.checkup.pedir('intervalo'), null);
   parada.checkup.tique();
@@ -167,20 +167,41 @@ test('gatilhos: sem Ação ativa e sem alarme não roda; com Ação, a cada 15 m
   };
   m.checkup.tique();
   await tiques(14);
-  assert.equal(m.sdk.chamadas.length, 0, 'antes de 15 min desde que ficou ativa, não');
+  assert.equal(m.sdk.chamadas.length, 0, 'antes de 15 min desde que ficou em andamento, não');
   await tiques(1);
   assert.equal(m.sdk.chamadas.length, 1);
   await tiques(14);
   assert.equal(m.sdk.chamadas.length, 1);
   await tiques(1);
   assert.equal(m.sdk.chamadas.length, 2, '15 min depois da anterior');
-  // A Divergência também conta como ativa.
-  m.banco.transitarAcao('a1', { estado: 'divergencia' }, { em: m.relogio.agora, de: 'executando', para: 'divergencia', porQue: 'parou' });
-  await tiques(15);
-  assert.equal(m.sdk.chamadas.length, 3);
-  m.banco.transitarAcao('a1', { estado: 'resolvida' }, { em: m.relogio.agora, de: 'divergencia', para: 'resolvida', porQue: 'ok' });
+  m.banco.transitarAcao('a1', { estado: 'resolvida' }, { em: m.relogio.agora, de: 'executando', para: 'resolvida', porQue: 'ok' });
   await tiques(30);
-  assert.equal(m.sdk.chamadas.length, 3, 'sem Ação ativa, o tique não pede');
+  assert.equal(m.sdk.chamadas.length, 2, 'sem Ação em andamento, o tique não pede');
+  m.limpar();
+});
+
+test('uma Divergência sozinha não mantém o Checkup; com Ação em andamento, ela segue na leitura para dar contexto', async () => {
+  const m = montar();
+  const tiques = async (minutos) => {
+    for (let i = 0; i < minutos; i += 1) {
+      m.relogio.agora += MIN;
+      m.checkup.tique();
+      await m.checkup.ocioso();
+    }
+  };
+  m.banco.transitarAcao('a1', { estado: 'divergencia' }, { em: m.relogio.agora, de: 'executando', para: 'divergencia', porQue: 'parou' });
+  m.checkup.tique();
+  await tiques(9 * 60);
+  assert.equal(m.sdk.chamadas.length, 0, 'a noite de 13/12: 9 h de Divergência parada, nenhum Checkup');
+  assert.equal(await m.checkup.pedir('intervalo'), null);
+
+  m.banco.registrarAcao(acao('a2'), 'pedida no Mac');
+  m.checkup.tique();
+  await tiques(15);
+  assert.equal(m.sdk.chamadas.length, 1, 'a Ação em andamento volta a rodar o Checkup');
+  const { tools } = m.sdk.chamadas[0].options.mcpServers.checkup;
+  const acoes = JSON.parse((await tools.find((t) => t.name === 'acoes').handler()).content[0].text);
+  assert.deepEqual(acoes.map((a) => [a.id, a.estado]), [['a1', 'divergencia'], ['a2', 'registrada']]);
   m.limpar();
 });
 
@@ -270,8 +291,16 @@ test('o Aviso: achado novo em alerta avisa; o mesmo achado na rodada seguinte n�
   parada.sdk.respostas.push(() => [resultado({ situacao: 'alerta', achados: [achado('A vps-dev não responde.', 'vps-dev')] })]);
   const c = await parada.checkup.pedir('alarme', parada.banco.alarmesAbertos()[0]);
   assert.equal(c.situacao, 'alerta', 'com alarme aberto roda');
-  assert.equal(parada.avisos.length, 0, 'sem Ação ativa, a trava dos alarmes: sem Aviso');
+  assert.equal(parada.avisos.length, 0, 'sem Ação em andamento, a trava dos alarmes: sem Aviso');
   parada.limpar();
+
+  const soDivergencia = montar();
+  soDivergencia.banco.transitarAcao('a1', { estado: 'divergencia' }, { em: INICIO, de: 'executando', para: 'divergencia', porQue: 'parou' });
+  soDivergencia.banco.abrirAlarme({ regra: 'maquina_muda', alvo: 'vps-dev', rotulo: 'vps-dev', detalhe: 'sem responder', abertoEm: INICIO, avisado: false });
+  soDivergencia.sdk.respostas.push(() => [resultado({ situacao: 'alerta', achados: [achado('A vps-dev não responde.', 'vps-dev')] })]);
+  await soDivergencia.checkup.pedir('alarme', soDivergencia.banco.alarmesAbertos()[0]);
+  assert.equal(soDivergencia.avisos.length, 0, 'só uma Divergência: o alerta fica no registro');
+  soDivergencia.limpar();
 });
 
 test('o Aviso do Checkup abre a Auditoria, com o alvo no título e o diagnóstico no corpo', () => {
