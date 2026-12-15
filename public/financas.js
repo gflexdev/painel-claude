@@ -57,6 +57,19 @@ export function alvoDoEndereco(hash) {
   return campo && valor.length <= 200 ? `${campo}:${valor}` : null;
 }
 
+/** "Todos" os cartões: a área Cartões sem o parâmetro. */
+export const TODOS_OS_CARTOES = 'todos';
+/** O endereço da área Cartões num cartão (`?cartao=<ref>`); sem cartão, ou Todos, a área. */
+export const enderecoDoCartao = (ref) => {
+  const rota = AREAS.find((a) => a.id === 'cartoes').rota;
+  return !ref || ref === TODOS_OS_CARTOES ? rota : `${rota}?cartao=${encodeURIComponent(ref)}`;
+};
+/**
+ * O cartão de um evento de fatura da Projeção: o serviço põe o ref no id (`fatura:<ref do cartão>:<AAAA-MM>`, a fatura
+ * do Open Finance); a Fatura importada (`fatura:<id da Fatura>`) não o traz, e fica ''.
+ */
+export const cartaoDaFatura = (evento) => (evento?.kind === 'fatura' ? /^fatura:((?:pluggy|manual):.+):\d{4}-\d{2}$/.exec(evento.id ?? '')?.[1] ?? '' : '');
+
 /** O código do link de cadastro da Chave, ou ''. */
 export const codigoDaChave = (hash) => /^#\/financas\/chave\/([\w-]+)\/?$/.exec(hash ?? '')?.[1] ?? '';
 
@@ -196,9 +209,10 @@ export function linhaDoAviso(aviso, p) {
 
 // ---------- Contas ----------
 
-/** O nome de um movimento: o título, com "estimada" e de onde vem o dinheiro como nota. */
+/** O nome de um movimento: o título, com "estimada" e de onde vem o dinheiro como nota; a fatura leva ao cartão dela. */
 export function movimento(evento, p) {
   const origem = evento.sourceRef ? nomeDaConta(p, evento.sourceRef) : '';
+  const cartao = cartaoDaFatura(evento);
   return {
     titulo: evento.title,
     nota: [evento.estimated ? 'estimada' : '', origem ? `vem do ${origem}` : ''].filter(Boolean).join(' · '),
@@ -206,6 +220,7 @@ export function movimento(evento, p) {
     valor: valorComSinal(evento.amount),
     saldo: saldoNaTabela(evento.balanceAfter),
     negativo: typeof evento.balanceAfter === 'number' && evento.balanceAfter < 0,
+    href: cartao ? enderecoDoCartao(cartao) : '',
   };
 }
 

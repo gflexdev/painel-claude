@@ -113,7 +113,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
   abaixo). O "ir até lá" que
   chega a Contas (`?conta=`, `?conexao=`) ou a Compromissos (`?financiamento=`, `?contaFixa=`) leva o item à vista,
-  com o foco nele e a borda do foco (aberto, se é a linha da conta no celular), uma vez por endereço.
+  com o foco nele e a borda do foco (aberto, se é a linha da conta no celular), uma vez por endereço. A fatura de um cartão
+  abre Cartões nele (`?cartao=`): o número das faturas, quando são de um cartão só, e o título do evento de fatura nos
+  movimentos de Contas e nos próximos 7 dias, um link quando o serviço diz o cartão (a Fatura importada não diz).
 - **Gráficos de Finanças** (gflexdev/financas#33, `financas-graficos.js`): SVG feito à mão, sem biblioteca, com três
   formas: linha em degraus, barras (empilhadas ou não, de pé ou deitadas) e bala. Cada gráfico é um `role="img"` com
   uma frase que diz a conclusão ("O caixa da GFLEX fica negativo de 16/12 a 17/12; o menor saldo é …") e um "Ver como

@@ -4,9 +4,9 @@
 // entra pelo agente, em PDF. Puro, sem DOM: diz os textos sobre o que GET /api/financas/cartoes devolve; o
 // financas-cartoes-view.js desenha. A análise do mês (gflexdev/financas#41): as Categorias do cartão nas cores dos
 // Gastos, as maiores compras, as Assinaturas com o total anual e o parcelado contra à vista.
-import { dia, dinheiro, nomeDoMes, plural, soOMes } from './financas.js';
+import { dia, dinheiro, enderecoDoCartao, nomeDoMes, plural, soOMes, TODOS_OS_CARTOES as TODOS } from './financas.js';
 
-export const TODOS = 'todos';
+export { enderecoDoCartao, TODOS };
 /** A partir daqui o limite está quase todo usado (o erro, com a palavra). */
 const QUASE_TODO = 0.9;
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -41,11 +41,8 @@ export const VAZIOS_DOS_CARTOES = Object.freeze({
 
 export const EXPLICACAO_DA_FATURA = 'Este cartão não está no Open Finance: a Fatura dele entra pelo agente de Finanças, em PDF. Mande o PDF na conversa quando ela fechar.';
 
-const ROTA_DOS_CARTOES = '#/financas/cartoes';
 /** O cartão pedido no endereço (#/financas/cartoes?cartao=<ref>, o link das Divergências); '' sem ele. */
 export const cartaoDoEndereco = (hash) => new URLSearchParams(String(hash ?? '').split('?')[1] ?? '').get('cartao') ?? '';
-/** O endereço da área num cartão; Todos é a área sem o parâmetro. */
-export const enderecoDoCartao = (id) => (!id || id === TODOS ? ROTA_DOS_CARTOES : `${ROTA_DOS_CARTOES}?cartao=${encodeURIComponent(id)}`);
 
 /** As abas: "Todos" só com mais de um cartão, e uma por cartão. */
 export const abasDosCartoes = (cartoes) => [

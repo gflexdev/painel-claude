@@ -69,6 +69,19 @@ function celulaDeNumero(texto, classe = '') {
   return el('td', `fin-num ${classe}`.trim(), texto);
 }
 
+/** O título de um movimento numa linha de tabela; a fatura de um cartão vira o link para Cartões nele. */
+function tituloDoMovimento(m) {
+  const th = el('th', 'fin-quem');
+  th.scope = 'row';
+  if (!m.href) th.append(m.titulo);
+  else {
+    const link = el('a', 'fin-link fin-link-celula', m.titulo);
+    link.href = m.href;
+    th.append(link);
+  }
+  return th;
+}
+
 /** Uma tabela real, com th scope: `colunas` = [{ nome, direita? }]; `linhas` = células prontas. A largura das colunas é do CSS. */
 function tabela(legenda, classe, colunas, linhas) {
   const t = el('table', `fin-tabela ${classe}`);
@@ -90,8 +103,7 @@ function tabela(legenda, classe, colunas, linhas) {
 function tabelaDaConta(conta) {
   const linhas = conta.linhas.map((m) => {
     const tr = el('tr');
-    const titulo = el('th', 'fin-quem', m.titulo);
-    titulo.scope = 'row';
+    const titulo = tituloDoMovimento(m);
     if (m.nota) titulo.append(' ', el('span', 'fin-nota-curta', m.nota));
     const saldo = celulaDeNumero(m.saldo, `fin-direita${m.negativo ? ' falta' : ''}`);
     tr.append(celulaDeNumero(m.dia, 'fin-dia'), titulo, celulaDeNumero(m.valor, 'fin-direita'), saldo);
@@ -869,9 +881,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const cartao = el('div', 'fin-conta');
     cartao.append(tabela('Próximos 7 dias', 'proximos', [{ nome: 'Dia' }, { nome: 'O quê' }, { nome: 'Conta' }, { nome: 'Valor', direita: true }], linhas.map((m) => {
       const tr = el('tr');
-      const titulo = el('th', 'fin-quem', m.titulo);
-      titulo.scope = 'row';
-      tr.append(celulaDeNumero(m.dia, 'fin-dia'), titulo, el('td', 'fin-dia', m.conta), celulaDeNumero(m.valor, 'fin-direita'));
+      tr.append(celulaDeNumero(m.dia, 'fin-dia'), tituloDoMovimento(m), el('td', 'fin-dia', m.conta), celulaDeNumero(m.valor, 'fin-direita'));
       return tr;
     })));
     no.append(cartao);

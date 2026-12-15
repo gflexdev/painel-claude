@@ -310,8 +310,12 @@ test('os Avisos da tela: título do serviço, frase de apoio, valor, quando cheg
 test('as contas da tela: saldo, movimentos só com sinal, saldo negativo marcado, passagem, sem movimento e a nota de cada caso', () => {
   const [sicredi, picpay, nubank, passagem] = PROJECAO.accounts.map((l) => linhaDaConta(l, PROJECAO));
   assert.deepEqual([sicredi.saldo.valor, sicredi.falta], [`R$${NBSP}963,00`, true]);
-  assert.deepEqual(sicredi.linhas[0], { titulo: 'O empréstimo', nota: '', dia: '20/12', valor: '−5.230,00', saldo: '−4.267,00', negativo: true });
+  assert.deepEqual(sicredi.linhas[0], { titulo: 'O empréstimo', nota: '', dia: '20/12', valor: '−5.230,00', saldo: '−4.267,00', negativo: true, href: '' });
   assert.equal(sicredi.linhas[1].nota, 'estimada');
+  // A fatura do cartão abre Cartões nele quando o id traz o ref do cartão; a Fatura importada (sem ele), não.
+  assert.equal(sicredi.linhas[1].href, '');
+  const comCartao = { ...PROJECAO.accounts[0], events: [{ ...PROJECAO.accounts[0].events[1], id: 'fatura:pluggy:cartao-sicredi:2026-12' }] };
+  assert.equal(linhaDaConta(comCartao, PROJECAO).linhas[0].href, '#/financas/cartoes?cartao=pluggy%3Acartao-sicredi');
   assert.equal(sicredi.resumo, `chega a −R$${NBSP}4.712,00 em 26/12`);
   assert.equal(sicredi.aviso, '');
   assert.deepEqual([picpay.linhas.length, picpay.resumo], [0, 'nada nos 30 dias']);

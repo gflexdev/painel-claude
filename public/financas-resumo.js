@@ -2,7 +2,7 @@
 // quatro números do dia, o caixa projetado, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
 // contas sobre a Projeção (e o relatório dos Gastos da Casa no mês); o financas-view.js desenha.
 import { comFiltro, contagemDaAba, destinoDaDivergencia, itemDaDivergencia } from './financas-divergencias.js';
-import { AREAS, dia, diaAntes, diasEntre, dinheiro, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
+import { AREAS, cartaoDaFatura, dia, diaAntes, diasEntre, dinheiro, enderecoDoCartao, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
 import { porcentoSobreAMedia, RITMO_IGUAL, ritmoAteHoje } from './financas-gastos-serie.js';
 
 /** Para você mostra no máximo tantos itens. */
@@ -116,15 +116,16 @@ function caixaDoLado(p, lado, saldos) {
 const rotaDa = (id) => AREAS.find((a) => a.id === id).rota;
 const todosOsEventos = (p) => [...p.accounts.flatMap((l) => l.events), ...(p.unassigned ?? [])];
 
-/** As faturas que vencem nos 30 dias da Projeção, de todas as contas. */
+/** As faturas que vencem nos 30 dias da Projeção, de todas as contas; de um cartão só, o número abre Cartões nele. */
 function faturas(p) {
   const lista = todosOsEventos(p).filter((e) => e.kind === 'fatura');
+  const cartoes = new Set(lista.map(cartaoDaFatura));
   const dias = [...new Set(lista.map((e) => e.date).sort())].map(dia);
   let nota = `nenhuma fatura até ${dia(p.until)}`;
   if (lista.length) nota = `${plural(lista.length, 'fatura', 'faturas')}, ${dias.length === 1 ? 'vence' : 'vencem'} ${dias.length > 3 ? `a partir de ${dias[0]}` : LISTA.format(dias)}`;
   return {
     id: 'faturas', rotulo: 'Faturas nos próximos 30 dias', valor: dinheiro(lista.reduce((s, e) => s - e.amount, 0)), destaque: '', nota,
-    negativo: false, href: rotaDa('cartoes'),
+    negativo: false, href: enderecoDoCartao(cartoes.size === 1 ? [...cartoes][0] : ''),
   };
 }
 
@@ -143,14 +144,17 @@ function gastoDoMes(p, gasto) {
  */
 export const numerosDoDia = (p, gasto, saldos = null) => [caixaDoLado(p, 'casa', saldos), caixaDoLado(p, 'gflex', saldos), faturas(p), gastoDoMes(p, gasto)];
 
-/** O que entra e sai nos próximos 7 dias, de todas as contas, pela data; e o total ("−R$ 439,90 no total"). */
+/** O que entra e sai nos próximos 7 dias, de todas as contas, pela data (a fatura leva ao cartão); e o total ("−R$ 439,90 no total"). */
 export function proximos7Dias(p) {
   const nomes = new Map(p.accounts.map((l) => [l.account.ref, l.account.name]));
   const eventos = todosOsEventos(p)
     .filter((e) => diasEntre(p.today, e.date) <= DIAS_DA_LISTA)
     .sort((a, b) => a.date.localeCompare(b.date));
   return {
-    linhas: eventos.map((e) => ({ dia: dia(e.date), titulo: e.title, conta: nomes.get(e.accountRef) ?? 'sem conta', valor: valorComSinal(e.amount) })),
+    linhas: eventos.map((e) => {
+      const cartao = cartaoDaFatura(e);
+      return { dia: dia(e.date), titulo: e.title, conta: nomes.get(e.accountRef) ?? 'sem conta', valor: valorComSinal(e.amount), href: cartao ? enderecoDoCartao(cartao) : '' };
+    }),
     total: eventos.length ? `${dinheiro(eventos.reduce((s, e) => s + e.amount, 0))} no total` : '',
   };
 }

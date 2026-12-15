@@ -26,8 +26,9 @@ const PROJECAO = {
       account: { ref: 'a', name: 'Conta A', side: 'casa', balance: 1000, balanceAt: '2026-12-14', passThrough: false },
       events: [
         evento('e1', '2026-12-15', 'a', -59.9, 'Assinatura'),
-        evento('f1', '2026-12-19', 'a', -680, 'Fatura do cartão A', { kind: 'fatura' }),
-        evento('f2', '2027-01-08', 'a', -320, 'Fatura do cartão A', { kind: 'fatura', estimated: true }),
+        // O id da fatura do cartão do Open Finance traz o ref do cartão (fatura:<ref>:<mês>).
+        evento('fatura:pluggy:cartao-a:2026-12', '2026-12-19', 'a', -680, 'Fatura do cartão A', { kind: 'fatura' }),
+        evento('fatura:pluggy:cartao-a:2027-01', '2027-01-08', 'a', -320, 'Fatura do cartão A', { kind: 'fatura', estimated: true }),
       ],
       lowest: 260,
     },
@@ -112,7 +113,8 @@ test('os quatro números do dia: o caixa de cada lado, as faturas dos 30 dias e 
   // A Conta de passagem fica fora do caixa.
   assert.equal(gflex.valor, `R$${NBSP}5.000,00`);
   assert.equal(gflex.nota, `1${NBSP}conta`);
-  assert.deepEqual([faturas.rotulo, faturas.valor, faturas.nota, faturas.href], ['Faturas nos próximos 30 dias', `R$${NBSP}1.000,00`, `2${NBSP}faturas, vencem 19/12 e 08/01`, '#/financas/cartoes']);
+  // As faturas são de um cartão só: o número abre Cartões nele.
+  assert.deepEqual([faturas.rotulo, faturas.valor, faturas.nota, faturas.href], ['Faturas nos próximos 30 dias', `R$${NBSP}1.000,00`, `2${NBSP}faturas, vencem 19/12 e 08/01`, '#/financas/cartoes?cartao=pluggy%3Acartao-a']);
   assert.deepEqual([gasto.rotulo, gasto.valor, gasto.destaque, gasto.nota, gasto.href], ['Gasto da Casa em dezembro', `R$${NBSP}1.652,00`, '+18%', ' sobre a média até o dia 14', '#/financas/gastos']);
 
   // Sem o saldo de uma conta, o caixa diz qual falta; negativo, o sinal (e a tela pinta no erro).
@@ -124,6 +126,11 @@ test('os quatro números do dia: o caixa de cada lado, as faturas dos 30 dias e 
   assert.deepEqual([casa2.valor, casa2.nota, casa2.negativo], [`−R$${NBSP}300,00`, 'sem o saldo da Conta B', true]);
   assert.deepEqual([gflex2.valor, gflex2.nota], ['—', 'nenhuma conta da GFLEX']);
   assert.deepEqual([faturas2.valor, faturas2.nota], [`R$${NBSP}0,00`, 'nenhuma fatura até 13/01']);
+  assert.equal(faturas2.href, '#/financas/cartoes');
+  // De dois cartões, ou com a Fatura importada (o id não traz o cartão): a área, em Todos.
+  const comFatura = (...ids) => ({ ...PROJECAO, accounts: [{ ...PROJECAO.accounts[0], events: ids.map((id) => evento(id, '2026-12-19', 'a', -10, 'Fatura', { kind: 'fatura' })) }] });
+  assert.equal(numerosDoDia(comFatura('fatura:pluggy:cartao-a:2026-12', 'fatura:pluggy:cartao-b:2026-12'), null)[2].href, '#/financas/cartoes');
+  assert.equal(numerosDoDia(comFatura('fatura:pluggy:cartao-a:2026-12', 'fatura:0b8f3c1e-2222-4a2b-9c3d-000000000002'), null)[2].href, '#/financas/cartoes');
   // O gasto: lendo, e sem resposta do serviço.
   assert.deepEqual([numerosDoDia(PROJECAO, null)[3].valor, numerosDoDia(PROJECAO, null)[3].nota], ['—', 'lendo os Gastos…']);
   assert.deepEqual([numerosDoDia(PROJECAO, { erro: 'x' })[3].valor, numerosDoDia(PROJECAO, { erro: 'x' })[3].nota], ['—', 'não consegui ler os Gastos']);
@@ -146,10 +153,11 @@ test('o caixa de cada lado com a variação desde ontem, dos saldos para trás d
 test('os próximos 7 dias: o que entra e sai em todas as contas, pela data, e o total', () => {
   const { linhas, total } = proximos7Dias(PROJECAO);
   assert.deepEqual(linhas, [
-    { dia: '15/12', titulo: 'Assinatura', conta: 'Conta A', valor: '−59,90' },
-    { dia: '16/12', titulo: 'Cliente A, nota 1', conta: 'Conta C', valor: '+500,00' },
-    { dia: '19/12', titulo: 'Fatura do cartão A', conta: 'Conta A', valor: '−680,00' },
-    { dia: '20/12', titulo: 'Compromisso X: 2ª parcela', conta: 'sem conta', valor: '−200,00' },
+    { dia: '15/12', titulo: 'Assinatura', conta: 'Conta A', valor: '−59,90', href: '' },
+    { dia: '16/12', titulo: 'Cliente A, nota 1', conta: 'Conta C', valor: '+500,00', href: '' },
+    // A fatura abre Cartões no cartão dela.
+    { dia: '19/12', titulo: 'Fatura do cartão A', conta: 'Conta A', valor: '−680,00', href: '#/financas/cartoes?cartao=pluggy%3Acartao-a' },
+    { dia: '20/12', titulo: 'Compromisso X: 2ª parcela', conta: 'sem conta', valor: '−200,00', href: '' },
   ]);
   assert.equal(total, `−R$${NBSP}439,90 no total`);
   assert.deepEqual(proximos7Dias({ ...PROJECAO, accounts: [], unassigned: [] }), { linhas: [], total: '' });
