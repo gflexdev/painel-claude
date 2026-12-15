@@ -70,8 +70,8 @@ test('as rotas das Divergências: só o token das Telas e destravada; a lista s�
   const travada = createFinancasRoutes({ financas, hasToken: () => true, destravada: () => false });
   const r = await pedirPelaRota(travada, { caminho: conferida(CONEXAO.key), method: 'PUT', corpo: {} });
   assert.deepEqual([r.status, r.corpo.tipo], [403, 'travada']);
-  // A chave e a nota conferidas antes de ir ao serviço.
-  for (const chave of ['sem-tipo', 'Conexao:x', `conexao_vencendo:${'x'.repeat(400)}`, '%E0%A4%A']) {
+  // A chave e a nota conferidas antes de ir ao serviço: a chave como o serviço aceita (de 1 a 300 letras).
+  for (const chave of [`conexao_vencendo:${'x'.repeat(284)}`, '%E0%A4%A']) {
     const caminho = chave.startsWith('%') ? `/api/financas/divergencias/${chave}/conferida` : conferida(chave);
     assert.equal((await pedirPelaRota(rotas, { token: t, caminho, method: 'PUT', corpo: {} })).status, 400, chave);
   }
@@ -88,10 +88,14 @@ test('as rotas das Divergências: repassam ao serviço com as credenciais e devo
   assert.deepEqual([lista.status, lista.corpo], [200, { success: true, data: FILA }]);
   await pedirPelaRota(rotas, { caminho: conferida(divergencia().key), method: 'PUT', corpo: { note: 'Seguro de exemplo, conferido' } });
   await pedirPelaRota(rotas, { caminho: conferida(CONEXAO.key), method: 'PUT', corpo: {} });
+  // A chave que o serviço gera de um ref OFX traz o fitid livre (barra, espaço): codificada nos dois lados.
+  const OFX = 'debito_nao_previsto:ofx:0b8f3c1e-2222-4a2b-9c3d-000000000002:FIT/2026 12#1?x';
+  assert.equal((await pedirPelaRota(rotas, { caminho: conferida(OFX), method: 'PUT', corpo: {} })).status, 200);
   assert.deepEqual(pedidos.map((p) => [p.metodo, p.caminho, p.corpo]), [
     ['GET', '/api/divergencias', undefined],
     ['PUT', `/api/divergencias/${encodeURIComponent('debito_nao_previsto:pluggy:t1')}/conferida`, { note: 'Seguro de exemplo, conferido' }],
     ['PUT', `/api/divergencias/${encodeURIComponent('conexao_vencendo:item:2026-12-29')}/conferida`, {}],
+    ['PUT', `/api/divergencias/${encodeURIComponent(OFX)}/conferida`, {}],
   ]);
   assert.ok(pedidos.every((p) => p.ajuste === AJUSTE));
   for (const segredo of Object.values(AJUSTE)) assert.ok(!JSON.stringify(lista.corpo).includes(segredo));

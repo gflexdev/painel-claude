@@ -41,9 +41,12 @@ const HORIZONTES = new Set(['30', '60', '90']);
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
 /** A área Divergências (gflexdev/financas#44): a fila (GET) e o dar por conferida de uma (PUT, com a nota opcional). */
 const ROTA_DAS_DIVERGENCIAS = '/api/financas/divergencias';
-const ROTA_DA_CONFERIDA = /^\/api\/financas\/divergencias\/([^/]{1,600})\/conferida$/;
-/** A chave estável do serviço (divergences/divergences.ts): `<tipo>:<ids>`. */
-const CHAVE_DA_DIVERGENCIA = /^[a-z_]+:[^\s/]{1,300}$/;
+const ROTA_DA_CONFERIDA = /^\/api\/financas\/divergencias\/([^/]{1,3600})\/conferida$/;
+/**
+ * A chave estável do serviço (divergences/divergences.ts), como o PUT dele aceita: de 1 a 300 letras. A de um ref OFX
+ * traz o fitid livre (barra, espaço), por isso vai codificada no caminho, daqui e da tela.
+ */
+const ehChaveDaDivergencia = (chave) => chave.length >= 1 && chave.length <= 300;
 const NOTA_INVALIDA = 'o pedido não é { note } com a nota de até 200 letras';
 /** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
 const ROTAS_DAS_CONTAS = {
@@ -293,7 +296,7 @@ async function pedidoDosGastos(req, url) {
     if (req.method !== 'PUT') return { metodo: 405 };
     let chave;
     try { chave = decodeURIComponent(conferida[1]); } catch { chave = ''; }
-    if (!CHAVE_DA_DIVERGENCIA.test(chave)) return { erro: 'Divergência inválida' };
+    if (!ehChaveDaDivergencia(chave)) return { erro: 'Divergência inválida' };
     const corpo = await lerObjeto(req);
     if (!ehPedidoDaConferida(corpo)) return { erro: NOTA_INVALIDA };
     return { metodo: 'PUT', caminho: `/api/divergencias/${encodeURIComponent(chave)}/conferida`, corpo, ehValido: ehConferida };
