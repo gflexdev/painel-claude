@@ -171,8 +171,8 @@ export const MIGRACOES = Object.freeze([
      origem TEXT NOT NULL CHECK (origem IN ('painel', 'maquina', 'devflow', 'trabalho')),
      causa TEXT NOT NULL, nota TEXT, porque TEXT NOT NULL, falta TEXT);
    CREATE INDEX investigacao_acao ON investigacao (acao_id);`,
-  // 16: o registro da Investigação (spec-investigar-divergencia, 6; #178): a regra da Divergência e o custo da sessão na
-  // hora do propor_saida; a saída que o dono escolheu, a nota dele e a hora, na linha mais recente da Ação.
+  // 16: o registro da Investigação (spec-investigar-divergencia, 6; #178): a regra da Divergência e o custo da sessão;
+  // a saída que o dono escolheu, a nota dele e a hora, na linha mais recente da Ação (o custo fecha nela).
   `ALTER TABLE investigacao ADD COLUMN regra TEXT;
    ALTER TABLE investigacao ADD COLUMN custo_api_usd REAL NOT NULL DEFAULT 0;
    ALTER TABLE investigacao ADD COLUMN escolhida TEXT CHECK (escolhida IN ('resolver', 'refazer'));
@@ -252,6 +252,8 @@ export function createBanco({ arquivo }) {
   if (arquivo !== ':memory:') chmodSync(arquivo, 0o600);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = OFF;');
   migrar(db);
+  const custoDaSessao = (sessaoId) => arredondar(db.prepare('SELECT COALESCE(SUM(custo_api_usd_turno), 0) AS c FROM turno WHERE sessao_id = ?').get(sessaoId).c);
+  const recomendacaoDa = (acaoId) => plano(db.prepare(`${INVESTIGACAO} WHERE acao_id = ? ORDER BY id DESC LIMIT 1`).get(acaoId));
   db.exec('PRAGMA foreign_keys = ON;');
 
   const insereTurno = db.prepare(`INSERT INTO turno (sessao_id, fim, duracao_ms, resultado, modo, ${COLUNAS_GRAVADAS.join(', ')})
@@ -334,18 +336,22 @@ export function createBanco({ arquivo }) {
      * Investigação). Uma linha por chamada; só a saída do dono muda a mais recente depois.
      */
     gravarRecomendacao({ acaoId, sessaoId, em, saida, origem, causa, nota = null, porque, falta = null }) {
-      const custo = arredondar(db.prepare('SELECT COALESCE(SUM(custo_api_usd_turno), 0) AS c FROM turno WHERE sessao_id = ?').get(sessaoId).c);
       db.prepare(`INSERT INTO investigacao (acao_id, sessao_id, em, saida, origem, causa, nota, porque, falta, regra, custo_api_usd)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT regra FROM acao WHERE id = ?), ?)`)
-        .run(acaoId, sessaoId, em, saida, origem, causa, nota, porque, falta, acaoId, custo);
+        .run(acaoId, sessaoId, em, saida, origem, causa, nota, porque, falta, acaoId, custoDaSessao(sessaoId));
     },
     /** A recomendação que vale para a Ação: a do último propor_saida, ou null. */
-    recomendacaoDa: (acaoId) => plano(db.prepare(`${INVESTIGACAO} WHERE acao_id = ? ORDER BY id DESC LIMIT 1`).get(acaoId)),
-    /** O dono saiu da Divergência: a saída e a nota dele vão na linha mais recente da Ação. Devolve-a, ou null sem Investigação. */
-    registrarSaida(acaoId, { escolhida, nota = null, em }) {
-      const mudou = db.prepare(`UPDATE investigacao SET escolhida = ?, nota_do_dono = ?, saiu_em = ?
-        WHERE id = (SELECT MAX(id) FROM investigacao WHERE acao_id = ?) AND saiu_em IS NULL`).run(escolhida, nota, em, acaoId).changes;
-      return mudou ? plano(db.prepare(`${INVESTIGACAO} WHERE acao_id = ? ORDER BY id DESC LIMIT 1`).get(acaoId)) : null;
+    recomendacaoDa,
+    /**
+     * O dono saiu da Divergência: a saída e a nota dele vão na linha mais recente da Ação, e o custo fecha (o turno que
+     * chamou a propor_saida só é gravado quando termina). Devolve a linha, ou null se a Ação não teve Investigação.
+     */
+    registrarSaidaDoDono(acaoId, { escolhida, nota = null, em }) {
+      const ultima = recomendacaoDa(acaoId);
+      if (!ultima || ultima.saiuEm != null) return null;
+      db.prepare('UPDATE investigacao SET escolhida = ?, nota_do_dono = ?, saiu_em = ?, custo_api_usd = ? WHERE id = ?')
+        .run(escolhida, nota, em, custoDaSessao(ultima.sessaoId), ultima.id);
+      return recomendacaoDa(acaoId);
     },
     /** A entrega mais nova da demanda, ou null. */
     ultimaEntrega: (demandaId) => plano(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),

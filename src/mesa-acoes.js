@@ -289,9 +289,9 @@ export function createMesaAcoes(deps) {
   };
   /** A recomendação da Investigação (o último propor_saida) para o cartão, ou null; o id muda a cada chamada. */
   const recomendacaoDa = (id) => {
-    // O registro da Investigação (regra, custo, a saída do dono) é da Auditoria, não do cartão.
-    const { acaoId, sessaoId, regra, custo, escolhida, notaDoDono, saiuEm, ...r } = banco.recomendacaoDa(id) ?? {};
-    return r.id ? r : null;
+    // Só o que o cartão mostra: o resto do registro da Investigação (regra, custo, a saída do dono) é da Auditoria.
+    const r = banco.recomendacaoDa(id);
+    return r && { id: r.id, em: r.em, saida: r.saida, origem: r.origem, causa: r.causa, nota: r.nota, porque: r.porque, falta: r.falta };
   };
   const rascunhoDaAcao = (a) => {
     const raia = raiaDa(a);
@@ -369,7 +369,7 @@ export function createMesaAcoes(deps) {
       sessao: sessaoDaAcao(id)?.id, maquina: r.campos.maquina ?? a.maquina, msg: `${a.tipo}: ${r.evento.de} → ${r.evento.para}`, porque: r.evento.porQue,
     });
     // Sair da Divergência fecha o registro da Investigação (spec-investigar-divergencia, 6), se houve uma.
-    if (fato.tipo === 'resolver' || fato.tipo === 'refazer') registrarInvestigada(a, fato.tipo, r);
+    if (fato.tipo === 'resolver' || fato.tipo === 'refazer') registrarInvestigada(a, fato, r);
     medicao.mudou();
     // A Divergência avisa sempre e o Aviso abre a Ação (spec 3.10); a validada não avisa: só sai do Andamento.
     if (r.campos.estado === 'divergencia') avisarDivergencia({ status: 'acao', name: a.titulo, raia: raiaDa(a)?.id ?? null, acaoId: id });
@@ -379,13 +379,19 @@ export function createMesaAcoes(deps) {
     return r;
   }
 
-  function registrarInvestigada(a, escolhida, r) {
-    const inv = banco.registrarSaida(a.id, { escolhida, nota: r.campos.nota ?? null, em: r.evento.em });
-    if (!inv) return;
-    registrar({
-      evento: 'divergencia.investigada', raia: raiaDa(a)?.id, acao: a.id, sessao: inv.sessaoId, regra: inv.regra, origem: inv.origem,
-      recomendada: inv.saida, escolhida, msg: `${a.tipo}: a Investigação recomendou ${inv.saida}, o dono escolheu ${escolhida}`, porque: inv.causa,
-    });
+  /** O registro da Investigação ganha a saída do dono, e o log a linha dela; sair da Divergência não falha por isso. */
+  function registrarInvestigada(a, fato, r) {
+    const escolhida = fato.tipo;
+    try {
+      const inv = banco.registrarSaidaDoDono(a.id, { escolhida, nota: r.campos.nota ?? (String(fato.nota ?? '').trim() || null), em: r.evento.em });
+      if (!inv) return;
+      registrar({
+        evento: 'divergencia.investigada', raia: raiaDa(a)?.id, acao: a.id, sessao: inv.sessaoId, regra: inv.regra, origem: inv.origem,
+        recomendada: inv.saida, escolhida, msg: `${a.tipo}: a Investigação recomendou ${inv.saida}, o dono escolheu ${escolhida}`, porque: inv.causa,
+      });
+    } catch (error) {
+      onError(`o registro da Investigação de ${a.id.slice(0, 8)}`, error);
+    }
   }
 
   /** A Ação em Divergência, para as duas saídas dela; 404 se não existe, 409 em outro estado. */
@@ -551,7 +557,7 @@ export function createMesaAcoes(deps) {
         ...nova, titulo, comando: pedido, maquina, quem, nota, refeitaDe: refeita?.id ?? null, contexto: rascunho ? { ...linha, veredito: rascunho.veredito } : linha,
       });
       if (refeita) {
-        aplicarNaAcao(refeita.id, { tipo: 'refazer' });
+        aplicarNaAcao(refeita.id, { tipo: 'refazer', nota });
         encerrarInvestigacao(refeita.id);
       }
       criadas.push(id);

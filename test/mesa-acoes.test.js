@@ -690,11 +690,14 @@ test('sair da Divergência fecha o registro da Investigação e loga divergencia
   app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
   const { sessionId } = await app.acoes.investigar(a.id);
   app.banco.gravarRecomendacao({ acaoId: a.id, sessaoId: sessionId, em: 10, saida: 'refazer', origem: 'painel', causa: 'o Mac dormiu', porque: 'o rascunho existe' });
+  // O turno que chamou a propor_saida só é gravado quando termina: o custo fecha na saída.
+  const gasto = { custo: 0.3, entrada: 100, cacheLido: 0, cacheGravado: 0, saida: 20, porModelo: {} };
+  app.banco.gravarTurno({ sessaoId: sessionId, fim: 20, duracaoMs: 900, resultado: 'success', modo: 'investigacao', retrato: gasto });
   app.relogio.agora = 9_000;
   app.acoes.resolver(a.id, 'publiquei à mão');
   assert.deepEqual(
-    (({ escolhida, notaDoDono, saiuEm }) => ({ escolhida, notaDoDono, saiuEm }))(app.banco.recomendacaoDa(a.id)),
-    { escolhida: 'resolver', notaDoDono: 'publiquei à mão', saiuEm: 9_000 },
+    (({ escolhida, notaDoDono, saiuEm, custo }) => ({ escolhida, notaDoDono, saiuEm, custo }))(app.banco.recomendacaoDa(a.id)),
+    { escolhida: 'resolver', notaDoDono: 'publiquei à mão', saiuEm: 9_000, custo: 0.3 },
   );
   const linha = app.registradas.find((l) => l.evento === 'divergencia.investigada');
   assert.deepEqual(
@@ -703,7 +706,7 @@ test('sair da Divergência fecha o registro da Investigação e loga divergencia
   );
 });
 
-test('o Tentar de novo também fecha o registro; sem Investigação, sair da Divergência não loga divergencia.investigada', async () => {
+test('o Tentar de novo pelo ▶ também fecha o registro, com a nota; sem Investigação, sair da Divergência não loga divergencia.investigada', async () => {
   const app = montar();
   const { acoes: [a, b] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016, 1018] });
   app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
@@ -711,8 +714,8 @@ test('o Tentar de novo também fecha o registro; sem Investigação, sair da Div
   const { sessionId } = await app.acoes.investigar(a.id);
   app.banco.gravarRecomendacao({ acaoId: a.id, sessaoId: sessionId, em: 10, saida: 'refazer', origem: 'maquina', causa: 'a vps caiu', porque: 'ssh' });
   app.store.sessoes.s1.status = 'ended';
-  await app.acoes.refazer(a.id, 'mac');
-  assert.deepEqual([app.banco.recomendacaoDa(a.id).escolhida, app.banco.recomendacaoDa(a.id).notaDoDono], ['refazer', null]);
+  await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016], nota: ' a vps voltou ' });
+  assert.deepEqual([app.banco.recomendacaoDa(a.id).escolhida, app.banco.recomendacaoDa(a.id).notaDoDono], ['refazer', 'a vps voltou']);
   app.acoes.resolver(b.id, 'publiquei à mão');
   assert.deepEqual(app.registradas.filter((l) => l.evento === 'divergencia.investigada').map((l) => [l.acao, l.escolhida]), [[a.id, 'refazer']]);
 });

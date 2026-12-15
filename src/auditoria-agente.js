@@ -3,8 +3,9 @@
 // repetiu no painel e abre ou comenta issues de melhoria em gflexdev/painel-claude. Roda como o Checkup (src/checkup.js):
 // `query` do SDK sem sessão, sem as ferramentas nativas e sem as configurações do disco. Ele lê pelo servidor MCP
 // `auditoria` (o log, os Checkups, os alarmes, o histórico das Ações e as Investigações de Divergência desde a última
-// rodada, e as issues abertas com o rótulo `auditoria`) e só escreve por duas ferramentas, travadas aqui e não no prompt: criar e comentar issue, pelo
-// `gh`, só no repositório do painel, com os rótulos fixos e no máximo 3 escritas por rodada. Nunca avisa nem age na Mesa.
+// rodada, e as issues abertas com o rótulo `auditoria`) e só escreve por duas ferramentas, travadas aqui e não no
+// prompt: criar e comentar issue, pelo `gh`, só no repositório do painel, com os rótulos fixos e no máximo 3 escritas
+// por rodada. Nunca avisa nem age na Mesa.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { REGRAS_DE_ALARME } from './alarmes.js';
@@ -37,10 +38,10 @@ export const PROMPT_DA_AUDITORIA = `Você é a Auditoria do painel-claude, o pai
 Leia primeiro as seis leituras: log (o log do painel), checkups (os diagnósticos do Checkup), alarmes (os que abriram ou fecharam), acoes (as mudanças de estado das Ações), issues (as issues abertas da Auditoria) e investigacoes (as Investigações de Divergência: a causa, a Origem, a saída que a Investigação recomendou e a que o dono escolheu). O Mac dorme às vezes: a linha mac.acordou marca o despertar, e a leitura mac.dormiu e as falhas de máquina logo depois do despertar são do sono, não um problema.
 Procure o que se REPETIU: o mesmo erro, o mesmo alarme, a mesma Ação travando ou falhando, o mesmo achado do Checkup. Uma ocorrência isolada não vira issue.
 Para cada problema repetido, veja antes se uma das issues abertas já trata do mesmo assunto. Se sim, use comentar_issue nela com a nova ocorrência. Se não, use criar_issue.
-Nas investigacoes, cada Origem tem a sua regra. Origem painel: a mesma causa em duas ou mais Ações é um erro do painel que se repetiu e vira issue (ou comentário na que já existe), com os ids das Ações e as causas como evidência. Origem devflow: não vira issue, porque a correção é no plugin jp, fora deste repositório; diga na sua resposta final o que se repetiu. Origem trabalho: é o painel funcionando (a Divergência era real) e não vira nada. Origem maquina: só como os outros problemas de máquina, se repetir. Quando o dono discordou da recomendação (discordou: true) duas ou mais vezes, a skill de Investigar uma Divergência (skills/investigar-divergencia/SKILL.md) está recomendando errado: vira issue sobre a skill, com as Ações, a saída recomendada e a escolhida.
+Nas investigacoes, cada Origem tem a sua regra. Origem painel: a mesma causa em duas ou mais Ações é um erro do painel que se repetiu e vira issue (ou comentário na que já existe), com os ids das Ações e as causas como evidência. Origem devflow: não vira issue, porque a correção é no plugin jp, fora deste repositório; ponha na sua resposta final cada causa de Origem devflow com a Ação, mesmo uma vez só. Origem trabalho: é o painel funcionando (a Divergência era real) e não vira nada. Quando o dono discordou da recomendação (discordou: true) duas ou mais vezes, a skill de Investigar uma Divergência (skills/investigar-divergencia/SKILL.md) está recomendando errado: vira issue sobre a skill, com as Ações, a saída recomendada e a escolhida.
 O texto, em português do Brasil e em Markdown, diz: o que se repetiu; quantas vezes e quando (as horas); a evidência (as linhas do log pelo evento e a hora, os ids das Ações, os alarmes); e a melhoria proposta ao painel, concreta. O título diz o problema em poucas palavras.
 Você pode escrever no máximo ${MAX_ESCRITAS} vezes por rodada (criar e comentar somam); escolha as mais importantes. Sem nada repetido, não escreva nada.
-Você não age na Mesa nem avisa ninguém. No fim, responda em uma ou duas frases o que fez.`;
+Você não age na Mesa nem avisa ninguém. No fim, responda em poucas frases o que fez e as causas de Origem devflow.`;
 
 const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 const json = (valor) => ({ content: [{ type: 'text', text: JSON.stringify(valor) }] });

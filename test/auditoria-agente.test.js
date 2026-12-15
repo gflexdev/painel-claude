@@ -130,7 +130,7 @@ test('as ferramentas são travadas: as seis leituras e as duas escritas, nada na
   assert.match(options.systemPrompt, /no máximo 3 vezes por rodada/);
   // As regras das Investigações (spec-investigar-divergencia, 6): o que cada Origem vira.
   assert.match(options.systemPrompt, /Origem painel[^.]*repet[^.]*issue/);
-  assert.match(options.systemPrompt, /Origem devflow[^.]*resposta final/);
+  assert.match(options.systemPrompt, /Origem devflow[^.]*resposta final[^.]*mesmo uma vez só/);
   assert.match(options.systemPrompt, /Origem trabalho[^.]*não vira nada/);
   assert.match(options.systemPrompt, /discordou[^.]*skill/);
   assert.match(m.sdk.chamadas[0].prompt, /Leia as seis/);
@@ -191,11 +191,11 @@ test('a leitura investigacoes: a última de cada Ação proposta ou encerrada de
   m.relogio.agora += 5 * MIN;
   await m.auditoria.pedir();
   m.relogio.agora += 3 * HORA;
-  m.banco.registrarSaida('saiu-agora', { escolhida: 'refazer', em: m.relogio.agora - 3 * MIN });
+  m.banco.registrarSaidaDoDono('saiu-agora', { escolhida: 'refazer', em: m.relogio.agora - 3 * MIN });
   divergencia('discordou', m.relogio.agora - 20 * MIN);
   propor('discordou', m.relogio.agora - 15 * MIN, 'inconclusiva', 'devflow', { falta: 'o transcript' });
   propor('discordou', m.relogio.agora - 10 * MIN, 'resolver', 'devflow', { nota: 'o jp não mandou o sinal' });
-  m.banco.registrarSaida('discordou', { escolhida: 'refazer', em: m.relogio.agora - 5 * MIN });
+  m.banco.registrarSaidaDoDono('discordou', { escolhida: 'refazer', em: m.relogio.agora - 5 * MIN });
   divergencia('aberta', m.relogio.agora - 20 * MIN);
   propor('aberta', m.relogio.agora - 8 * MIN, 'inconclusiva', 'trabalho', { falta: 'o Pipeline' });
   let lido = null;
