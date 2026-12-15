@@ -21,6 +21,8 @@ import { contasDaArea, VER_NO_EXTRATO } from './financas-contas.js';
 import { createGastosDoCelular } from './financas-gastos-celular-view.js';
 import { createCompromissos } from './financas-compromissos-view.js';
 import { ritmoSecao } from './financas-ritmo-view.js';
+import { createDivergencias } from './financas-divergencias-view.js';
+import { contagemDaAba } from './financas-divergencias.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -264,6 +266,9 @@ export function createFinancasView({ raiz, api, agora }) {
   const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa, serie: serieDo });
   const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
   const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
+  /** As Divergências (gflexdev/financas#44): lidas em qualquer área, porque a aba mostra a contagem. */
+  const divs = createDivergencias({ api, caixa, secao, preencher, repintar: () => aberta && mostrar(true) });
+  raiz.after(divs.janela);
   const caixaProjetado = createCaixa({ api, repintar: () => aberta && mostrar(true), secao, caixa });
 
   /** O estado da Chave (GET /api/financas/chave); null até a primeira leitura. */
@@ -286,7 +291,7 @@ export function createFinancasView({ raiz, api, agora }) {
   /** Trava na tela: some com os valores e fecha a janela dos Gastos, se estiver aberta. */
   function travarNaTela() {
     // Estava aberta e o foco estava nela (ou na janela dos Gastos): ele vai ao Destravar, não ao body.
-    if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open)) focarDepois = 'chave';
+    if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open || divs.janela.open)) focarDepois = 'chave';
     clearTimeout(fim);
     clearTimeout(fimDoAviso);
     aviso = null;
@@ -298,8 +303,10 @@ export function createFinancasView({ raiz, api, agora }) {
     extrato.limpar();
     gastosDoCelular.usar(null);
     comp.limpar();
+    divs.limpar();
     caixaProjetado.limpar();
     if (gastos.janela.open) gastos.janela.close();
+    if (divs.janela.open) divs.janela.close();
   }
 
   /** A sessão acaba em `restaMs`: a tela trava na hora, sem esperar a releitura de um minuto. */
@@ -371,7 +378,7 @@ export function createFinancasView({ raiz, api, agora }) {
     lendo = true;
     await ler();
     // A área Compromissos lê a sua rota só aberta.
-    if (destravada()) await Promise.all([lerGastos(), lerSeries(), area === 'compromissos' ? comp.ler() : null, area === 'resumo' ? caixaProjetado.ler() : null]);
+    if (destravada()) await Promise.all([lerGastos(), lerSeries(), area === 'compromissos' ? comp.ler() : null, area === 'resumo' ? caixaProjetado.ler() : null, divs.ler()]);
     lendo = false;
     if (aberta) mostrar();
   }
@@ -425,7 +432,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, !destravada() ? null : celular.matches ? gastosDoCelular.retrato() : gastos.retrato(),
-      area, series, area === 'compromissos' ? comp.retrato() : null, area === 'resumo' ? caixaProjetado.retrato() : null,
+      area, series, area === 'compromissos' ? comp.retrato() : null, area === 'resumo' ? caixaProjetado.retrato() : null, divs.retrato(),
     ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
@@ -683,6 +690,7 @@ export function createFinancasView({ raiz, api, agora }) {
     gastos: () => [celular.matches ? gastosDoCelular.secao() : gastos.secao()],
     extrato: (p) => extrato.secao(p),
     compromissos: (p) => [semContaSecao(p), ...comp.secoes(p)],
+    divergencias: () => divs.secoes(),
   };
 
   /** Painel largo: as abas, links com aria-current na área aberta; o data-foco devolve o foco à aba depois da troca. */
@@ -692,6 +700,7 @@ export function createFinancasView({ raiz, api, agora }) {
     nav.append(...AREAS.map((a) => {
       const link = el('a', 'fin-aba', a.nome);
       link.href = a.rota;
+      if (a.id === 'divergencias') contarNa(link, 'fin-aba-contagem', (c) => (c.alerta ? `⚠ ${c.n}` : String(c.n)));
       link.dataset.foco = `aba:${a.id}`;
       if (a.id === area) link.setAttribute('aria-current', 'page');
       return link;
@@ -716,16 +725,32 @@ export function createFinancasView({ raiz, api, agora }) {
   function listaDasAreas(p) {
     const nav = el('nav', 'fin-areas');
     nav.setAttribute('aria-label', 'Áreas de Finanças');
-    nav.append(...areasDoCelular(p).map((a) => {
+    nav.append(...areasDoCelular(p, divs.lista()).map((a) => {
       const link = el('a', 'fin-area-linha');
       link.href = a.rota;
       link.dataset.foco = `area:${a.id}`;
       const seta = el('span', 'fin-linha-seta', '›');
       seta.setAttribute('aria-hidden', 'true');
       link.append(el('span', 'fin-area-nome', a.nome), a.nota ? el('span', 'fin-area-nota', a.nota) : '', seta);
+      if (a.id === 'divergencias') contarNa(link, 'fin-area-alerta', (c) => (c.alerta ? '⚠' : ''), link.firstChild);
       return link;
     }));
     return nav;
+  }
+
+  /**
+   * A contagem das Divergências no link da área (gflexdev/financas#44), sem o falta classificar; o ⚠ no erro quando
+   * alguma não bate. O nome do link diz tudo em palavras: a marca é só reforço.
+   */
+  function contarNa(link, classe, marca, depoisDe = null) {
+    const c = contagemDaAba(divs.lista());
+    const texto = c.n ? marca(c) : '';
+    if (!texto) return;
+    link.setAttribute('aria-label', c.rotulo);
+    const no = el('span', `${classe}${c.alerta ? ' alerta' : ''}`, texto);
+    no.setAttribute('aria-hidden', 'true');
+    if (depoisDe) depoisDe.after(no);
+    else link.append(' ', no);
   }
 
   /** A troca de área pelo endereço. No celular o foco vai ao nome da subtela, e de volta ao Resumo, à linha da área. */

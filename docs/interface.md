@@ -106,8 +106,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   um link para a sua área, em 4 colunas ou 2 × 2 quando a visão estreita, e, só no painel largo, os próximos 7 dias.
   O caixa negativo usa o erro com o sinal. Contas fica com as contas de cada lado e o Enviar extrato; Compromissos com
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
-  abaixo). Ainda fora: a variação do caixa desde ontem, a contagem da aba Divergências e os links de
-  cada item de Para você (entram com as suas fatias).
+  abaixo). Ainda fora: a variação do caixa desde ontem e os links de cada item de Para você (entram com
+  as suas fatias).
 - **Gráficos de Finanças** (gflexdev/financas#33, `financas-graficos.js`): SVG feito à mão, sem biblioteca, com três
   formas: linha em degraus, barras (empilhadas ou não, de pé ou deitadas) e bala. Cada gráfico é um `role="img"` com
   uma frase que diz a conclusão ("O caixa da GFLEX fica negativo de 16/12 a 17/12; o menor saldo é …") e um "Ver como
@@ -143,6 +143,17 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   do mês numa tabela (dia, nome com o lado, a conta e o estado, e a transferência da Conta de passagem; valor com sinal,
   sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Os gráficos (#39) entram depois dos
   números e os Lançamentos previstos (#38) depois das Contas fixas.
+- **Área Divergências** (gflexdev/financas#44, sem quadro no canvas): a fila do serviço em três grupos, na ordem
+  dele: **Não bate** (o cartão no erro e ⚠ no título, como a Divergência da Mesa), **Falta dado** e **Falta classificar**
+  (neutros). Cada item diz o que não bate, a descrição e os valores (com o esperado, quando há), o que fazer e o lado
+  com o dia (ou "até" o prazo), e tem dois botões neutros: o de ir até o lugar ("Ver no Extrato" com o filtro no
+  endereço; "Abrir Contas", "Abrir Compromissos" e "Abrir Cartões", este com `?cartao=`) e **Dar por conferida**, que
+  confirma ("Manter" ou "Dar por conferida") com uma nota opcional e tira o item da fila; o falta classificar não tem
+  esse botão, porque some ao classificar. Depois de dar por conferida, o foco vai à frase "Dada por conferida: …"
+  (`role="status"`). No celular, os botões ficam embaixo do texto, na largura toda, com 44 px. A aba mostra quantas
+  estão abertas sem contar o falta classificar, com ⚠ no erro quando alguma não bate; o nome do link diz isso em
+  palavras ("Divergências, 2 abertas, 1 não bate") e, no celular, a linha da área leva a mesma nota. A fila é lida em
+  qualquer área, a cada minuto, por causa da contagem.
 - **Chave de Finanças** (ADR 0009, sem quadro no canvas): travada, a visão mostra só uma caixa de estado com o porquê
   e um botão neutro: **Destravar com o 1Password** (ou **Cadastrar a chave no 1Password**, a primeira vez ou pelo link
   do celular). Enquanto o 1Password responde, o botão diz "Esperando o 1Password…" e fica `aria-disabled`. Em

@@ -32,6 +32,12 @@ const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
 const ROTA_DO_CAIXA = '/api/financas/caixa';
 const HORIZONTES = new Set(['30', '60', '90']);
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
+/** A área Divergências (gflexdev/financas#44): a fila (GET) e o dar por conferida de uma (PUT, com a nota opcional). */
+const ROTA_DAS_DIVERGENCIAS = '/api/financas/divergencias';
+const ROTA_DA_CONFERIDA = /^\/api\/financas\/divergencias\/([^/]{1,600})\/conferida$/;
+/** A chave estável do serviço (divergences/divergences.ts): `<tipo>:<ids>`. */
+const CHAVE_DA_DIVERGENCIA = /^[a-z_]+:[^\s/]{1,300}$/;
+const NOTA_INVALIDA = 'o pedido não é { note } com a nota de até 200 letras';
 /** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
 const ROTAS_DAS_CONTAS = {
   '/api/financas/conexoes': ['/api/conexoes', (r) => ehObjeto(r) && Array.isArray(r.connections)],
@@ -224,6 +230,12 @@ const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
 const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas', 'lancamentos'].every((k) => Array.isArray(r[k]));
 const ehSerie = (r) => ehObjeto(r) && ['categories', 'months', 'pace'].every((k) => Array.isArray(r[k]));
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
+const ehFila = (r) => ehObjeto(r) && Array.isArray(r.divergencias);
+const ehConferida = (r) => ehObjeto(r) && r.conferida === true;
+/** Só `note`, vazia (null ou ausente) ou um texto de até 200 letras, como o serviço aceita. */
+const ehPedidoDaConferida = (c) =>
+  ehObjeto(c) && Object.keys(c).every((k) => k === 'note') &&
+  (c.note === undefined || c.note === null || (typeof c.note === 'string' && c.note.trim() !== '' && c.note.length <= 200));
 const ehPagina = (r) => ehObjeto(r) && Array.isArray(r.transactions) && Array.isArray(r.accounts) && (r.nextCursor === null || typeof r.nextCursor === 'string');
 
 /** O corpo JSON de um pedido do navegador: só objeto, até 4 KB; senão null. */
@@ -261,6 +273,17 @@ async function pedidoDosGastos(req, url) {
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
   }
   if (url.pathname === ROTA_DOS_COMPROMISSOS) return daLista('/api/compromissos', ehAreaDosCompromissos);
+  if (url.pathname === ROTA_DAS_DIVERGENCIAS) return daLista('/api/divergencias', ehFila);
+  const conferida = url.pathname.match(ROTA_DA_CONFERIDA);
+  if (conferida) {
+    if (req.method !== 'PUT') return { metodo: 405 };
+    let chave;
+    try { chave = decodeURIComponent(conferida[1]); } catch { chave = ''; }
+    if (!CHAVE_DA_DIVERGENCIA.test(chave)) return { erro: 'Divergência inválida' };
+    const corpo = await lerObjeto(req);
+    if (!ehPedidoDaConferida(corpo)) return { erro: NOTA_INVALIDA };
+    return { metodo: 'PUT', caminho: `/api/divergencias/${encodeURIComponent(chave)}/conferida`, corpo, ehValido: ehConferida };
+  }
   const saldos = url.pathname.match(ROTA_DOS_SALDOS);
   if (saldos) {
     let ref;
@@ -310,8 +333,9 @@ async function pedidoDosGastos(req, url) {
  * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
  * GET /api/financas/investimentos (as Reservas), GET /api/financas/compromissos (a área Compromissos),
  * POST /api/financas/extrato (uma página do Extrato, com os filtros e a busca no corpo),
- * GET /api/financas/caixa?dias=30|60|90 (a Projeção com o horizonte, para o caixa do Resumo) e
- * GET /api/financas/contas/<ref>/saldos (a linha do saldo de cada conta). Todas só com o token das Telas.
+ * GET /api/financas/caixa?dias=30|60|90 (a Projeção com o horizonte, para o caixa do Resumo),
+ * GET /api/financas/contas/<ref>/saldos (a linha do saldo de cada conta), GET /api/financas/divergencias (a fila) e
+ * PUT /api/financas/divergencias/<chave>/conferida (`{ note? }`). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -324,7 +348,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$|extrato$|caixa$)/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$|extrato$|caixa$|divergencias(\/|$))/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);
