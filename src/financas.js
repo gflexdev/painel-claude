@@ -22,6 +22,11 @@ const ROTA_DAS_CATEGORIAS = '/api/financas/categorias';
 const ROTA_DA_PREVIA = '/api/financas/regras/previa';
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
+/** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
+const ROTAS_DAS_CONTAS = {
+  '/api/financas/conexoes': ['/api/conexoes', (r) => ehObjeto(r) && Array.isArray(r.connections)],
+  '/api/financas/investimentos': ['/api/investimentos', (r) => ehObjeto(r) && typeof r.total === 'number' && Array.isArray(r.groups)],
+};
 /** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
 export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
 const LADOS = new Set(['casa', 'gflex']);
@@ -230,6 +235,7 @@ async function pedidoDosGastos(req, url) {
     const consulta = `side=${lado}&month=${mes}`;
     return url.pathname === ROTA_DOS_GASTOS ? daLista(`/api/gastos?${consulta}`, ehRelatorio) : daLista(`/api/gastos/em-aberto?${consulta}`, Array.isArray);
   }
+  if (ROTAS_DAS_CONTAS[url.pathname]) return daLista(...ROTAS_DAS_CONTAS[url.pathname]);
   if (url.pathname === ROTA_DAS_CATEGORIAS) {
     if (!LADOS.has(lado)) return { erro: 'lado (casa ou gflex) inválido' };
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
@@ -262,7 +268,8 @@ async function pedidoDosGastos(req, url) {
  * GET /api/financas/gastos?lado=&mes=, GET /api/financas/gastos/em-aberto?lado=&mes=,
  * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
- * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra). Todas só com o token das Telas.
+ * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), e da área Contas GET /api/financas/conexoes e
+ * GET /api/financas/investimentos (as Reservas). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -275,7 +282,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$)/.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);

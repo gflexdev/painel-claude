@@ -1,0 +1,94 @@
+// A área Contas de Finanças (gflexdev/financas#34, quadro Web-Fin-Contas): as seções das Conexões e das Reservas,
+// abaixo das contas de cada lado (que o financas-view.js desenha). Lê GET /api/financas/conexoes e
+// GET /api/financas/investimentos a cada Projeção nova (a sincronização que muda uma muda a outra) e repinta.
+// Só mostra; nada vai ao log.
+import { el } from './format.js';
+import { linhasDasConexoes, reservasPorTipo } from './financas-contas.js';
+
+/**
+ * @param {{ api: object, agora: () => number, repintar: () => void, caixa: Function, secao: Function }} deps
+ * @returns {{ secoes: (p: object) => HTMLElement[] }}
+ */
+export function createContas({ api, agora, repintar, caixa, secao }) {
+  /** A Projeção da última leitura: outra (a releitura do minuto que mudou algo, ou depois de destravar) lê de novo. */
+  let lidaPara = null;
+  /** Por seção: null (lendo), { data } ou { erro } (com o dado de antes, se havia). */
+  const lidas = { conexoes: null, reservas: null };
+
+  async function ler() {
+    const [conexoes, reservas] = await Promise.allSettled([api.get('/api/financas/conexoes'), api.get('/api/financas/investimentos')]);
+    for (const [chave, r] of [['conexoes', conexoes], ['reservas', reservas]]) {
+      lidas[chave] = r.status === 'fulfilled' ? { data: r.value } : { data: lidas[chave]?.data, erro: r.reason?.message ?? 'sem resposta' };
+    }
+    repintar();
+  }
+
+  /** O estado de uma seção sem dado: lendo, ou o erro que diz o que fazer. */
+  function semDado(lida, oQue) {
+    if (lida?.erro) return caixa(`Não consegui ler ${oQue}`, `${lida.erro}. O painel tenta de novo na próxima leitura.`, { erro: true });
+    const lendo = el('div', 'fin-caixa');
+    lendo.setAttribute('aria-busy', 'true');
+    lendo.append(el('p', 'fin-caixa-texto', `Lendo ${oQue}…`));
+    return lendo;
+  }
+
+  function conexoes() {
+    const { no } = secao('Conexões');
+    const data = lidas.conexoes?.data;
+    const linhas = data ? linhasDasConexoes(data, agora()) : [];
+    if (!linhas.length) {
+      no.append(data ? caixa('Nenhuma Conexão ainda', 'Os bancos entram ligando o consentimento do Open Finance no Meu Pluggy.') : semDado(lidas.conexoes, 'as Conexões'));
+      return no;
+    }
+    const lista = el('ul', 'fin-conta fin-conexoes');
+    lista.append(...linhas.map((c) => {
+      const li = el('li', 'fin-conexao');
+      const cabeca = el('div', 'fin-conta-cabeca');
+      cabeca.append(el('p', 'fin-conta-nome', c.banco), el('span', 'fin-folga'), el('span', 'fin-quando', c.atualizada));
+      li.append(cabeca, el('p', 'fin-aviso-conta', [c.consentimento, c.falha].filter(Boolean).join('; ')));
+      return li;
+    }));
+    no.append(lista);
+    return no;
+  }
+
+  function reservas() {
+    const { no } = secao('Reservas');
+    const data = lidas.reservas?.data;
+    const r = data ? reservasPorTipo(data, agora()) : null;
+    if (!r) {
+      no.append(data ? caixa('Nenhuma Reserva', 'Os investimentos das Conexões aparecem aqui depois da sincronização.') : semDado(lidas.reservas, 'as Reservas'));
+      return no;
+    }
+    const cartao = el('div', 'fin-conta');
+    const cabeca = el('div', 'fin-conta-cabeca');
+    cabeca.append(el('p', 'fin-conta-nome', 'No total'), el('span', 'fin-quando', r.lidas), el('span', 'fin-folga'), el('span', 'fin-saldo', r.total));
+    // As barras só repetem a proporção dos valores escritos: ficam fora do leitor de tela.
+    const lista = el('ul', 'fin-reservas');
+    lista.append(...r.grupos.map((g) => {
+      const li = el('li', 'fin-reserva');
+      const linha = el('div', 'fin-conta-cabeca');
+      linha.append(el('span', 'fin-reserva-nome', g.nome), el('span', 'fin-quando', g.quantas), el('span', 'fin-folga'), el('span', 'fin-num', g.valor));
+      const barra = el('span', 'fin-reserva-barra');
+      barra.setAttribute('aria-hidden', 'true');
+      const cheio = el('span');
+      cheio.style.setProperty('--fracao', String(g.fracao));
+      barra.append(cheio);
+      li.append(linha, barra);
+      return li;
+    }));
+    cartao.append(cabeca, lista, el('p', 'fin-aviso-conta', 'As Reservas não entram no caixa dos próximos 30 dias.'));
+    no.append(cartao);
+    return no;
+  }
+
+  return {
+    secoes(p) {
+      if (p !== lidaPara) {
+        lidaPara = p;
+        ler();
+      }
+      return [conexoes(), reservas()];
+    },
+  };
+}

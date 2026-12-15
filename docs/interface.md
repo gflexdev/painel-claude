@@ -102,6 +102,13 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles, e no celular a área mostra o vazio
   até a subtela de leitura. Ainda fora: a variação do caixa desde ontem, a contagem da aba Divergências e os links de
   cada item de Para você (entram com as suas fatias).
+- **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
+  "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
+  importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
+  **Conexões** (uma linha por banco: a última atualização, o consentimento e, a 15 dias de vencer ou vencido, "Renove no
+  app do banco", neutro como o "falta dado") e **Reservas** por tipo (o total geral e o de cada grupo, com a quantidade
+  de aplicações, e uma barra de uma cor só, a tinta suave, do tamanho da fração do maior grupo; a barra é só reforço e
+  fica fora do leitor de tela, porque o valor está escrito). As Reservas dizem que não entram no caixa dos 30 dias.
 - **Chave de Finanças** (ADR 0009, sem quadro no canvas): travada, a visão mostra só uma caixa de estado com o porquê
   e um botão neutro: **Destravar com o 1Password** (ou **Cadastrar a chave no 1Password**, a primeira vez ou pelo link
   do celular). Enquanto o 1Password responde, o botão diz "Esperando o 1Password…" e fica `aria-disabled`. Em
