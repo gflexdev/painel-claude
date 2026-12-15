@@ -562,6 +562,8 @@ let alarmes = null;
 let checkup = null;
 /** A Auditoria (src/auditoria-agente.js): com o banco e o SDK, abre ou comenta issues de melhoria a cada intervalo dos Ajustes. */
 let auditoriaAgente = null;
+/** O sono do Mac visto pelo tique de 1 min (src/sono.js); criado com o tique, para a partida lenta não parecer sono. */
+let sonoDoTique = null;
 /** A situação da sessão para a Mesa: o turno acabou e só o segundo plano roda (`awaiting`) é sessão parada. */
 const situacaoDaSessao = (id) => {
   const s = store.get(id);
@@ -595,6 +597,7 @@ if (banco) {
     log,
     onError: logError,
     registrar,
+    dormidoDesde: (desde) => sonoDoTique?.dormidoDesde(desde) ?? 0,
   });
   conferencia = createConferencia({
     banco, medicao, raias: raiasDaMesaAgora, woodpecker, aplicarNaAcao: (id, fato) => mesaAcoes.aplicar(id, fato), onError: logError,
@@ -918,13 +921,14 @@ if (process.env.PAINEL_MESA !== '0') medicao.iniciar();
 // As ações da Mesa: a espera por vaga e o registro das que rodam, a cada minuto (mesmo sem a Medição automática).
 // As regras de alarme vão no mesmo tique (spec-auditoria, 2), sem timer próprio, e o Checkup confere ali se já deu 15 min.
 if (mesaAcoes) {
-  const sonoDesde = createDespertar({ intervaloMs: 60_000 });
+  sonoDoTique = createDespertar({ intervaloMs: 60_000 });
   setInterval(() => {
+    // Antes das Ações: a espera pela máquina desconta o sono que este tique acabou de ver.
+    const dormiuMs = sonoDoTique();
     mesaAcoes.tique().catch((e) => logError('o tique das ações da Mesa', e));
     // O tique atrasado é o do Mac que acabou de despertar (às vezes só ~45 s, na manutenção, e volta a dormir): as
     // máquinas ainda não responderam, e a rodada que começasse agora pararia com o Mac. Alarmes, Checkup e Auditoria
     // esperam o tique seguinte.
-    const dormiuMs = sonoDesde();
     if (dormiuMs) {
       registrar({ evento: 'mac.acordou', msg: `o Mac acordou depois de ${Math.round(dormiuMs / 60_000)} min dormindo`, ms: dormiuMs });
       return;
