@@ -131,7 +131,7 @@ const SUFIXO_DO_TEXTO = /\s*Abra Finanças\.?\s*$/;
 export const tituloDoAviso = (aviso) => String(aviso.text ?? '').replace(SUFIXO_DO_TEXTO, '').replace(/[.\s]+$/, '');
 
 const todosOsEventos = (p) => [...p.accounts.flatMap((l) => l.events), ...(p.unassigned ?? [])];
-const nomeDaConta = (p, ref) => p.accounts.find((l) => l.account.ref === ref)?.account.name ?? '';
+export const nomeDaConta = (p, ref) => p.accounts.find((l) => l.account.ref === ref)?.account.name ?? '';
 
 /** A frase das parcelas de um grupo: o que sai de cada conta e o que ainda não tem conta. */
 function frasesDaParcela(p, chave) {

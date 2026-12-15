@@ -13,6 +13,7 @@
 // da passkey); destravada, a faixa "aberta até" com o Travar agora, e a tela trava sozinha quando os 15 minutos acabam.
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
+import { createCompromissos } from './financas-compromissos-view.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -20,7 +21,7 @@ import { qrSvg } from './pair-settings.js';
 import { areasDoCelular, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, TITULO_PARA_VOCE } from './financas-resumo.js';
 import {
   AREAS, areaDoEndereco, mesDeHoje, TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
-  avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
+  avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, lidoQuando,
   periodo, resultadoDoEnvio, rotuloDoEnvio, semConta,
 } from './financas.js';
 
@@ -229,6 +230,7 @@ export function createFinancasView({ raiz, api, agora }) {
   raiz.after(seletor);
   const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
   raiz.after(gastos.janela);
+  const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
   /** Os Gastos só existem no painel largo: no celular nem vão ao serviço. */
   const lerGastos = () => (celular.matches ? Promise.resolve() : gastos.ler());
 
@@ -261,6 +263,7 @@ export function createFinancasView({ raiz, api, agora }) {
     gastoDoMes = null;
     qr = null;
     gastos.usar(null);
+    comp.limpar();
     if (gastos.janela.open) gastos.janela.close();
   }
 
@@ -333,7 +336,8 @@ export function createFinancasView({ raiz, api, agora }) {
     if (lendo) return;
     lendo = true;
     await ler();
-    if (destravada()) await Promise.all([lerGastos(), lerGastoDoMes()]);
+    // A área Compromissos lê a sua rota só aberta.
+    if (destravada()) await Promise.all([lerGastos(), lerGastoDoMes(), area === 'compromissos' ? comp.ler() : null]);
     lendo = false;
     if (aberta) mostrar();
   }
@@ -387,7 +391,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, celular.matches || !destravada() ? null : gastos.retrato(),
-      area, gastoDoMes,
+      area, gastoDoMes, area === 'compromissos' ? comp.retrato() : null,
     ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
@@ -512,19 +516,6 @@ export function createFinancasView({ raiz, api, agora }) {
       linha.append(cabeca, el('p', 'fin-caixa-texto', TEXTOS.semContaTexto));
       no.append(linha);
     }
-    return no;
-  }
-
-  function compromissos(p) {
-    if (!Array.isArray(p.commitments)) return null;
-    const { no } = secao(TEXTOS.compromissos);
-    if (!p.commitments.length) {
-      no.append(caixa('Nenhum Compromisso ainda', 'Os Compromissos com parcelas entram conversando com o agente de Finanças.'));
-      return no;
-    }
-    const grade = el('div', 'fin-compromissos');
-    grade.append(...p.commitments.map((c) => cartaoDoCompromisso(linhaDoCompromisso(c, p))));
-    no.append(grade);
     return no;
   }
 
@@ -655,7 +646,7 @@ export function createFinancasView({ raiz, api, agora }) {
     },
     // No celular, o vazio dos Gastos até a subtela de leitura (gflexdev/financas#35).
     gastos: () => (celular.matches ? [] : [gastos.secao()]),
-    compromissos: (p) => [semContaSecao(p), compromissos(p)],
+    compromissos: (p) => [semContaSecao(p), ...comp.secoes(p)],
   };
 
   /** Painel largo: as abas, links com aria-current na área aberta; o data-foco devolve o foco à aba depois da troca. */
@@ -707,6 +698,8 @@ export function createFinancasView({ raiz, api, agora }) {
     area = nova;
     if (celular.matches) focarDepois = nova === 'resumo' ? `area:${antes}` : 'subtela';
     mostrar(true);
+    // Travou enquanto lia: o que chegou não fica na memória.
+    if (nova === 'compromissos' && destravada()) comp.ler().then(() => (destravada() ? aberta && mostrar() : comp.limpar()));
     if (celular.matches && nova !== 'resumo') raiz.scrollIntoView?.({ block: 'start' });
   }
 

@@ -102,6 +102,15 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles, e no celular a área mostra o vazio
   até a subtela de leitura. Ainda fora: a variação do caixa desde ontem, a contagem da aba Divergências e os links de
   cada item de Para você (entram com as suas fatias).
+- **Área Compromissos** (gflexdev/financas#36, quadros Web-Fin-Compromissos e Cel-Fin-Compromissos): lê a sua rota
+  só aberta. Três números que não são links (falta pagar, quanto sai por mês, quando acaba o último), em 3 colunas ou um
+  embaixo do outro quando a visão estreita (seis dígitos não cabem em meia coluna de 320 px). Depois, Financiamentos (um
+  cartão por contrato do banco: nome ou tipo com o final do número, credor e origem, "N de M pagas" numa barra só na
+  proporção, porque 120 segmentos não cabem, e os dados numa lista: parcela, próxima, atrasada no erro e com a palavra,
+  CET, término), Compromissos à mão (o cartão de antes, com "combinado à mão" e o débito automático) e as Contas fixas
+  do mês numa tabela (dia, nome com o lado, a conta e o estado, e a transferência da Conta de passagem; valor com sinal,
+  sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Os gráficos (#39) entram depois dos
+  números e os Lançamentos previstos (#38) depois das Contas fixas.
 - **Chave de Finanças** (ADR 0009, sem quadro no canvas): travada, a visão mostra só uma caixa de estado com o porquê
   e um botão neutro: **Destravar com o 1Password** (ou **Cadastrar a chave no 1Password**, a primeira vez ou pelo link
   do celular). Enquanto o 1Password responde, o botão diz "Esperando o 1Password…" e fica `aria-disabled`. Em
