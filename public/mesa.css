@@ -669,6 +669,11 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-acao-bt { height: 36px; padding: 0 var(--cb-esp-3-5); border-radius: var(--cb-raio-item); }
 .mesa-acao-bt.cheio { background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); border-color: var(--cb-tinta); }
 @media (hover: hover) { .mesa-acao-bt.cheio:hover:not(:disabled) { background: var(--cb-tinta-forte); } }
+/* O Investigar da Divergência, no pé do "O que fazer": a dica à esquerda e o botão neutro à direita; quebra no estreito. */
+.mesa-acao-investigar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-2) var(--cb-esp-3); padding-top: var(--cb-esp-1); }
+.mesa-acao-dica { flex: 1 1 220px; min-width: 0; font-size: var(--cb-letra); line-height: 1.4; color: var(--cb-tinta-apagada); }
+.mesa-acao-investigar .mesa-acao-bt { flex: none; }
+.mesa-acao-bt[aria-disabled='true'] { opacity: .6; cursor: progress; }
 .mesa-acao-bloco.mesa-acao-mais { padding: 0 var(--cb-esp-3); gap: 0; }
 .mesa-acao-mais summary { list-style: none; cursor: pointer; display: flex; align-items: center; min-height: 44px; font-size: var(--cb-letra-m); font-weight: 600; color: var(--cb-tinta-suave); }
 .mesa-acao-mais summary::-webkit-details-marker { display: none; }

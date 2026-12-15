@@ -62,7 +62,8 @@ function textoDaMesa(aviso) {
 
 /**
  * O Aviso da Ação que virou Divergência (spec da Mesa com Ações, 3.10): o título da Ação e o link que a abre. O motivo
- * não vai: pode trazer texto do Dev-flow, e o Aviso aparece na tela bloqueada.
+ * não vai: pode trazer texto do Dev-flow, e o Aviso aparece na tela bloqueada. O botão Investigar leva ao endereço que
+ * abre a Ação e pede a Investigação dela (spec-investigar-divergencia, 2): só o toque do dono a começa.
  */
 function textoDaAcao(aviso) {
   const raia = typeof aviso.raia === 'string' && aviso.raia ? aviso.raia.slice(0, 80) : null;
@@ -74,6 +75,7 @@ function textoDaAcao(aviso) {
     body: 'o Dev-flow não confirmou; tente de novo ou dê por resolvida',
     tag: id ? `acao-${id}` : 'acao',
     url: raia && id ? `${mesa}/acao/${id}` : mesa,
+    ...(raia && id && { actions: [{ action: 'investigar', title: 'Investigar' }], investigar: `${mesa}/acao/${id}/investigar` }),
   };
 }
 

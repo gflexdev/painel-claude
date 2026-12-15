@@ -76,3 +76,15 @@ test('passar para Livre: o pedido e, se pedida, a entrega anexada ao fim', () =>
     'Siga a entrega abaixo.\n\nEntrega da Investigação:\n\n## Causa\nA trava.',
   );
 });
+
+test('a Investigação de uma Divergência: a instrução própria, sem entregar, sem propor modo e sem ssh solto', () => {
+  const texto = instrucaoDoModo('investigacao', { divergencia: true });
+  assert.match(texto, /investigando uma Divergência da Mesa/);
+  assert.match(texto, /achados na conversa/);
+  assert.match(texto, /quem sai da Divergência é o dono/);
+  assert.doesNotMatch(texto, /mcp__painel__entregar|propor_modo|ssh com/);
+  const pedido = primeiroPedido('investigacao', 'o retrato', { divergencia: true });
+  // O detalhe a separa do pedido como a instrução de sempre.
+  assert.deepEqual(itensDoPedido(pedido, 1).itens.map((i) => i.tipo), ['instrucao', 'voce']);
+  assert.equal(itensDoPedido(pedido, 1).visivel, 'o retrato');
+});

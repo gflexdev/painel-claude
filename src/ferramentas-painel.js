@@ -4,7 +4,8 @@
 // (createSdkMcpServer do Agent SDK, que chega pelo src/ligar-motor.js). As ações são funções comuns, testáveis sem o
 // SDK; o esquema zod é a primeira validação e as ações conferem de novo.
 import { z } from 'zod';
-import { MODOS, nomeDoModo } from './modos.js';
+import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
+import { FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
 
 export const TIPOS_DE_ENTREGA = Object.freeze(['achados', 'proposta', 'plano', 'spec', 'decisoes']);
 export const MAX_ENTREGA = 100_000;
@@ -40,6 +41,7 @@ export function acoesDoPainel({ id, banco, agora, aoMudar }) {
       if (!MODOS_PROPOSTOS.includes(modo)) throw new Error(`modo deve ser ${MODOS_PROPOSTOS.join(', ')}`);
       if (!textoValido(motivo, MAX_MOTIVO)) throw new Error(`motivo de 1 a ${MAX_MOTIVO} caracteres`);
       const sessao = sessaoViva();
+      if (sessao.acaoId) throw new Error(FICA_NA_INVESTIGACAO);
       if (sessao.modo === modo) throw new Error(`a sessão já está no modo ${nomeDoModo(modo)}`);
       banco.proporModo(id, { modo, motivo: motivo.trim() });
       aoMudar({ proposta: modo });
@@ -57,12 +59,23 @@ const comoResultado = (acao) => async (args) => {
   }
 };
 
+/** Leitura → handler do SDK: o JSON da leitura, ou o erro como resultado (a leitura que falha já é um achado). */
+const comoLeitura = (ler) => async () => {
+  try {
+    return { content: [{ type: 'text', text: JSON.stringify(ler()) }] };
+  } catch (erro) {
+    return { content: [{ type: 'text', text: `não consegui ler: ${erro.message}` }], isError: true };
+  }
+};
+
 /**
- * O servidor `painel` de uma sessão de leitura, para `options.mcpServers`.
+ * O servidor `painel` de uma sessão de leitura, para `options.mcpServers`. Na Investigação de uma Divergência, `leituras`
+ * (src/investigacao.js) acrescenta as leituras da Ação, sem argumento; a `propor_saida` (#176) entra junto delas.
  * @param {{ createSdkMcpServer: Function, tool: Function }} sdk as duas funções do Agent SDK
  * @param {ReturnType<typeof acoesDoPainel>} acoes
+ * @param {Record<string, () => object> | null} [leituras]
  */
-export function servidorDoPainel({ createSdkMcpServer, tool }, acoes) {
+export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, leituras = null) {
   return createSdkMcpServer({
     name: 'painel',
     version: '1.0.0',
@@ -79,6 +92,7 @@ export function servidorDoPainel({ createSdkMcpServer, tool }, acoes) {
         { modo: z.enum(MODOS_PROPOSTOS), motivo: z.string().min(1).max(MAX_MOTIVO) },
         comoResultado(acoes.proporModo),
       ),
+      ...(leituras ? LEITURAS_DA_INVESTIGACAO.map(({ nome, descricao }) => tool(nome, descricao, {}, comoLeitura(leituras[nome]))) : []),
     ],
   });
 }

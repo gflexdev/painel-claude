@@ -279,7 +279,11 @@ export function mesaDoEndereco(hash) {
   }
   if (caixa === 'ficha' && /^\d+$/.test(pr ?? '')) return { raia, caixa: null, pr: Number(pr) };
   if (caixa === 'historico' && raia && !pr) return { raia, caixa: null, pr: null, historico: true };
-  if (caixa === 'acao' && raia && ID_DA_ACAO.test(pr ?? '') && h.split('/').length === 5) return { raia, caixa: null, pr: null, acao: pr };
+  // A Ação aberta e, com /investigar (o botão do Aviso da Divergência), o pedido da Investigação dela.
+  const resto = h.split('/').slice(5);
+  if (caixa === 'acao' && raia && ID_DA_ACAO.test(pr ?? '') && (!resto.length || (resto.length === 1 && resto[0] === 'investigar'))) {
+    return { raia, caixa: null, pr: null, acao: pr, ...(resto.length && { investigar: true }) };
+  }
   return { raia, caixa: CAIXAS.some((c) => c.id === caixa) ? caixa : null, pr: null };
 }
 
@@ -1037,11 +1041,17 @@ export function acaoAberta(a, maquinas, agora, raia = null) {
     historico: (a.historico ?? []).map((h) => ({ hora: hora(h.em), estado: h.para, rotulo: ROTULO_DO_ESTADO[h.para] ?? h.para, porQue: h.porQue })),
     saidas: a.estado === 'divergencia',
     guia: a.estado === 'divergencia' ? saidaRecomendada(a, efeitoVisto(a, raia)) : null,
+    investigar: a.estado === 'divergencia' ? investigarDa(a) : null,
     nota: a.nota ?? null,
     refeitaDe: a.refeitaDe && a.raia ? rotaDaAcao(a.raia, a.refeitaDe) : null,
     refeitaPor: a.refeitaPor && a.raia ? rotaDaAcao(a.raia, a.refeitaPor) : null,
   };
 }
+
+/** O Investigar da Divergência (spec-investigar-divergencia, 2): a dica diz o que ele faz, ou que a sessão já existe. */
+const investigarDa = (a) => (a.investigacao
+  ? { aberta: true, dica: 'A Investigação está aberta: Investigar volta para a sessão dela.' }
+  : { aberta: false, dica: 'Uma sessão no Mac lê o histórico e o log desta Ação e diz a causa. A saída continua sendo sua.' });
 
 const nomes = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(', ')} e ${ns.at(-1)}` : ns[0]);
 /**

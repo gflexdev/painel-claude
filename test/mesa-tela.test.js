@@ -49,6 +49,9 @@ test('o endereço da Mesa: #/mesa, a raia, a caixa e a ficha, codificados, e de 
   assert.equal(mesaDoEndereco('#/projeto/x'), null);
   assert.deepEqual(mesaDoEndereco(rotaDaAcao('HER · BETA', '4f1c-9a')), { raia: 'HER · BETA', caixa: null, pr: null, acao: '4f1c-9a' });
   assert.deepEqual(mesaDoEndereco('#/mesa/BETA/acao/../x'), { raia: 'BETA', caixa: null, pr: null }, 'id torto abre a raia');
+  // O Investigar do Aviso da Divergência: abre a Ação e pede a Investigação dela.
+  assert.deepEqual(mesaDoEndereco('#/mesa/HER%20%C2%B7%20BETA/acao/4f1c-9a/investigar'), { raia: 'HER · BETA', caixa: null, pr: null, acao: '4f1c-9a', investigar: true });
+  assert.deepEqual(mesaDoEndereco('#/mesa/BETA/acao/4f1c-9a/outra'), { raia: 'BETA', caixa: null, pr: null }, 'outro pedaço abre a raia');
   assert.equal(mesaDoEndereco('#sessao=abc'), null);
   assert.deepEqual(CAIXAS.map((c) => c.id), ['revisar', 'staging', 'validacao', 'production']);
 });
@@ -714,9 +717,13 @@ test('a Ação aberta: esperado × o que o Dev-flow mostra, quem, quando, como, 
   assert.equal(v.ficha[2].sessao, '#sessao=s1');
   assert.deepEqual(v.historico.map((h) => [h.estado, h.rotulo, h.porQue]), [['registrada', 'Registrada', 'pedida por você no Mac'], ['divergencia', 'Divergência', 'sem rascunho']]);
   assert.deepEqual([v.saidas, v.refeitaDe, v.refeitaPor], [true, rotaDaAcao('BETA', 'n0'), null]);
+  // A Divergência pode ser investigada; a Investigação aberta muda só a dica (o Investigar volta a ela).
+  assert.deepEqual(v.investigar, { aberta: false, dica: 'Uma sessão no Mac lê o histórico e o log desta Ação e diz a causa. A saída continua sendo sua.' });
+  assert.deepEqual(acaoAberta({ ...a, investigacao: 's9' }, MAQUINAS, AGORA).investigar, { aberta: true, dica: 'A Investigação está aberta: Investigar volta para a sessão dela.' });
   const resolvida = acaoAberta({ ...a, estado: 'resolvida', nota: 'subi à mão', refeitaPor: 'n9', lidaEm: null }, MAQUINAS, AGORA);
   assert.deepEqual([resolvida.saidas, resolvida.nota, resolvida.refeitaPor, resolvida.lido], [false, 'subi à mão', rotaDaAcao('BETA', 'n9'), null]);
   assert.equal(resolvida.selo.t, 'Resolvida');
+  assert.equal(resolvida.investigar, null, 'só a Divergência se investiga');
 });
 
 test('a Divergência recomenda a saída pelo motivo: perdeu o contato, recusou, falta confirmar, sem rascunho', () => {

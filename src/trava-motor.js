@@ -4,7 +4,7 @@
 // (nada decidido, o resto segue como hoje), recusa → deny com o motivo, pergunta → o cartão Permitir/Negar. O
 // `PreSkillShellCommand` (os comandos !`…` das skills) não tem cartão: o que não passa é recusado. Com
 // `onFailure: 'block'`, um hook que falha recusa a ação em vez de deixá-la passar.
-import { classificar } from './trava-leitura.js';
+import { FERRAMENTAS_DO_PAINEL, classificar } from './trava-leitura.js';
 import { ehLeitura, nomeDoModo } from './modos.js';
 
 /**
@@ -13,7 +13,7 @@ import { ehLeitura, nomeDoModo } from './modos.js';
  */
 export const TEMPO_DO_GANCHO_S = 60;
 /** As ferramentas do próprio painel: nunca pedem cartão (o settings poderia pedir para todo MCP). */
-const DO_PAINEL = new Set(['mcp__painel__entregar', 'mcp__painel__propor_modo']);
+const DO_PAINEL = new Set(FERRAMENTAS_DO_PAINEL);
 
 const MODO_DESCONHECIDO = 'modo da sessão desconhecido; a trava recusa';
 

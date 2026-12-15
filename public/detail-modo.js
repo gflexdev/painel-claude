@@ -7,7 +7,7 @@ import { el } from './format.js';
 import { rotaDaSessao } from './acoes.js';
 import { renderMarkdown } from './markdown.js';
 import {
-  DESCRICAO_DO_MODO, PEDIDO_DE_PARTIDA, cabecaDaEntrega, ehLeitura, erroDoLivre, fraseDaFaixa, linhaDaDemanda, mostraFaixa,
+  DESCRICAO_DO_MODO, PEDIDO_DE_PARTIDA, cabecaDaEntrega, erroDoLivre, fraseDaFaixa, linhaDaDemanda, mostraBlocoDoModo, mostraFaixa,
   nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, rotaDaDemanda, textoDaProposta, textoDoLivre,
 } from './modos.js';
 
@@ -145,7 +145,7 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
       const modo = data.motorInfo?.modo;
       const viva = data.status !== 'ended';
       const larga = window.matchMedia(LARGA).matches;
-      const leitura = doMotor && viva && ehLeitura(modo);
+      const leitura = mostraBlocoDoModo(data);
       $('motor-modo').hidden = !leitura;
       if (!doMotor) return;
 
