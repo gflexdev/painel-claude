@@ -445,6 +445,8 @@ test('gaveta com podeAgir: os botões de cada linha, a cabeça e a Ação aguard
   assert.deepEqual(pronto.botoes[1].acao, 'descartar_rascunho');
   assert.deepEqual(pronto.botoes[1].prs, [1164], 'o descarte da linha vai pela Change');
   assert.deepEqual(g.sobras[0].botoes.map((b) => [b.acao, b.prs]), [['descartar_rascunho', [525]]], 'o da sobra, pelo PR do rascunho');
+  // Os "Descartar" repetem de linha em linha: para o leitor de tela, cada um diz de qual rascunho é.
+  assert.deepEqual([pronto.botoes[1].nomeAcessivel, g.sobras[0].botoes[0].nomeAcessivel], ['Descartar o rascunho do #1163', 'Descartar o rascunho do #525']);
   assert.equal(g.cabeca, null, 'uma só livre: o ▶ fica na linha');
   const fora = gaveta(raia({ rascunhos: [] }), 'revisar', MAQUINAS, AGORA, AGIR).linhas[0];
   assert.equal(fora.status, 'em review por @batista · vps-dev · há 12 min');

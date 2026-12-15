@@ -181,7 +181,7 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
   border-radius: var(--cb-raio-xg); cursor: pointer; list-style: none;
 }
 .gaveta summary::-webkit-details-marker { display: none; }
-.gaveta summary::before { content: '›'; color: var(--cb-tinta-suave); transition: transform var(--cb-rapido); }
+.gaveta summary::before { content: '›' / ''; color: var(--cb-tinta-suave); transition: transform var(--cb-rapido); }
 .gaveta[open] summary::before { transform: rotate(90deg); }
 .gaveta summary:focus-visible { outline: 2px solid var(--cb-marca); outline-offset: 2px; }
 .gaveta-titulo { font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cb-tinta-rotulo); }

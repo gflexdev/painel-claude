@@ -524,7 +524,7 @@ const descartarRegistro = (p, maquinas) => ({
 });
 /** `n` é a Change da linha (ou, na sobra que saiu de Revisar, o próprio PR); `pr`, o PR do rascunho. */
 const descartarRascunho = (n, pr, maquina, maquinas) => ({
-  t: 'Descartar', acao: 'descartar_rascunho', prs: [n], classe: 'leve',
+  t: 'Descartar', nomeAcessivel: `Descartar o rascunho do #${pr}`, acao: 'descartar_rascunho', prs: [n], classe: 'leve',
   confirma: `Descartar o rascunho do review do #${pr} ${noNa(maquinas, maquina)}? Ele não volta.`,
 });
 
