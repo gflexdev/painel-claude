@@ -99,8 +99,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   todas. No painel largo, abaixo do topo, uma fileira de abas que são links (`<nav>` com `aria-current="page"` na
   aberta), neutras como os filtros. No celular não há abas (sete não cabem em 320 px): o Resumo termina na lista das
   áreas, linhas com › (como a Carga), e cada área abre como subtela com o link "‹ Finanças" e o nome da área, que
-  recebe o foco; de volta ao Resumo, o foco vai à linha da área. A área sem conteúdo mostra uma caixa que diz o que vem
-  ali e onde ver por enquanto. O Resumo tem Para você (os Avisos que já chegaram ao celular e as Divergências que não
+  recebe o foco; de volta ao Resumo, o foco vai à linha da área. Cada área desenha o vazio dela (por que está vazio e o
+  próximo passo); o que leva a outra área (o Nenhum Gasto da GFLEX leva a Contas, onde fica o Enviar extrato) é um
+  botão neutro na caixa. O Resumo tem Para você (os Avisos que já chegaram ao celular e as Divergências que não
   batem, até 5, pelo prazo; cada item com um botão neutro que leva ao lugar onde se resolve: a conta ou a Conexão em
   Contas, a parcela no Financiamento ou no Compromisso à mão, em Compromissos, a Divergência onde a área Divergências leva; o Aviso de Conexão sem valor; a
   Divergência no erro, como a falta de saldo; quando não cabe, "Ver as N Divergências" abaixo da lista; sem nenhum,

@@ -579,7 +579,7 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao, se
     const naoGastos = foraDosGastos(id, relatorio.outsideSpending);
     if (mesSemGastos(relatorio)) {
       const vazio = semGastos(id, mes);
-      no.append(caixa(vazio.titulo, vazio.texto));
+      no.append(caixa(vazio.titulo, vazio.texto, { link: vazio.link }));
     } else {
       no.append(emAbertoDoLado(id, relatorio.openCount));
       if (linhasDosGastos(relatorio).length) no.append(figura(bala(balasDoMes(relatorio, id, mes, coresDasCategorias(serie(id))))), tabelaDoLado(id, relatorio));

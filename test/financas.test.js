@@ -655,9 +655,12 @@ test('os textos dos Gastos (Web-Financas-Gastos): o mês, a média, a Diferença
   assert.equal(mesSemGastos({ ...vazio, openCount: 2 }), false, 'com Transação em aberto, o mês não está vazio');
   assert.deepEqual(semGastos('gflex', '2026-12'), {
     titulo: 'Nenhum Gasto da GFLEX em dezembro',
-    texto: 'Ainda não chegou nenhuma Transação deste mês. Envie o extrato de dezembro em cada conta da GFLEX, mais acima nesta visão.',
+    texto: 'Ainda não chegou nenhuma Transação deste mês. Envie o extrato de dezembro de cada conta da GFLEX em Contas.',
+    // O Enviar extrato fica em Contas: o vazio leva até lá.
+    link: { href: '#/financas/contas', texto: 'Abrir Contas' },
   });
   assert.match(semGastos('casa', '2026-12').texto, /Open Finance/);
+  assert.equal(semGastos('casa', '2026-12').link, null);
   assert.deepEqual(emAberto(5, 'casa'), {
     titulo: `5${NBSP}Transações em aberto`, ver: 'Ver as 5',
     rotuloVer: 'Ver as 5 Transações em aberto da Casa', rotuloEsconder: 'Esconder as Transações em aberto da Casa',

@@ -750,6 +750,8 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-alvo { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- A revisão de Finanças (gflexdev/financas#30): o link da fatura nas tabelas, com os 44 px do toque ---------- */
+/* O próximo passo de um vazio (Abrir Contas, Tentar de novo): do tamanho do texto, não da caixa. */
+.fin-caixa > .fin-botao { align-self: flex-start; }
 @media (max-width: 720px) {
   .fin-link-celula { display: inline-flex; align-items: center; min-height: 44px; }
 }

@@ -57,11 +57,19 @@ function secao(titulo, ...extra) {
   return { no, h2 };
 }
 
-/** Uma caixa de estado do quadro Financas-Estados: título e texto. `erro` borda no erro (não é o coral). */
-function caixa(titulo, texto, { erro = false, status = false } = {}) {
+/**
+ * Uma caixa de estado do quadro Financas-Estados: título e texto. `erro` borda no erro (não é o coral); `link`
+ * ({ href, texto }) é o próximo passo em outra área, um botão neutro.
+ */
+function caixa(titulo, texto, { erro = false, status = false, link = null } = {}) {
   const no = el('div', `fin-caixa${erro ? ' erro' : ''}`);
   if (status) no.setAttribute('role', 'status');
   no.append(el('p', 'fin-caixa-titulo', titulo), el('p', 'fin-caixa-texto', texto));
+  if (link) {
+    const a = el('a', 'fin-botao fin-botao-linha', link.texto);
+    a.href = link.href;
+    no.append(a);
+  }
   return no;
 }
 
@@ -727,7 +735,7 @@ export function createFinancasView({ raiz, api, agora }) {
     else if (area !== 'resumo') naArea.push(...topoDaSubtela());
     const conteudo = (CONTEUDO[area]?.(p) ?? []).filter(Boolean);
     const { vazio } = AREAS.find((a) => a.id === area);
-    naArea.push(...(conteudo.length ? conteudo : [caixa(vazio.titulo, vazio.texto)]));
+    naArea.push(...(conteudo.length || !vazio ? conteudo : [caixa(vazio.titulo, vazio.texto)]));
     if (doCelular && area === 'resumo') naArea.push(listaDasAreas(p));
     return raiz.replaceChildren(cabeca, ...faixaDaChave(), ...alerta, ...naArea);
   }

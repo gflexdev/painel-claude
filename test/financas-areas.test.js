@@ -66,11 +66,9 @@ test('as sete áreas, cada uma com a sua rota; o endereço diz a área e o resto
   assert.equal(ehFinancas('#/financas/outra'), false);
   assert.equal(ehFinancas('#/financas/contas/x'), false);
   assert.equal(codigoDaChave('#/financas/contas'), '');
-  // As áreas ainda sem conteúdo dizem o que vem ali (estado vazio: por que está vazio e o próximo passo).
-  for (const id of ['extrato', 'cartoes', 'divergencias']) {
-    const { vazio } = AREAS.find((a) => a.id === id);
-    assert.ok(vazio.titulo && vazio.texto, id);
-  }
+  // Extrato, Cartões e Divergências desenham o vazio delas (sem Transação, sem cartão, nada na fila): nada de "ainda não chegou".
+  for (const id of ['extrato', 'cartoes', 'divergencias']) assert.equal(AREAS.find((a) => a.id === id).vazio, undefined, id);
+  assert.ok(!JSON.stringify(AREAS).includes('Por enquanto'));
 });
 
 test('o app troca de área pelo endereço sem sair de Finanças (o voltar do Chrome volta de área)', () => {

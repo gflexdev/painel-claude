@@ -208,7 +208,7 @@ export function createGastosDoCelular({ api, agora, repintar, caixa, serie }) {
     const nos = fora ? [caixa(fora.titulo, fora.texto, { erro: true, status: true })] : [];
     if (mesSemGastos(relatorio)) {
       const vazio = semGastos(lado, mes);
-      nos.push(caixa(vazio.titulo, vazio.texto));
+      nos.push(caixa(vazio.titulo, vazio.texto, { link: vazio.link }));
     } else {
       nos.push(gastoDoMes(relatorio));
       const aberto = emAbertoNoCelular(relatorio.openCount);

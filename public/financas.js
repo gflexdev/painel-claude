@@ -7,33 +7,24 @@ import { quandoFoi } from './projetos.js';
 export const ENDERECO_DE_FINANCAS = '#/financas';
 
 /**
- * As áreas da visão (gflexdev/financas#30), na ordem das abas, cada uma com a sua rota. `vazio` é o estado da área que
- * ainda não tem conteúdo (ou cujo conteúdo não veio): o que vem ali e onde ver por enquanto.
+ * As áreas da visão (gflexdev/financas#30), na ordem das abas, cada uma com a sua rota. `vazio` é o estado da área cujo
+ * conteúdo não veio; Extrato, Cartões e Divergências desenham o vazio delas (sem Transação, sem cartão, nada na fila).
  */
 export const AREAS = Object.freeze([
   { id: 'resumo', nome: 'Resumo' },
   { id: 'contas', nome: 'Contas' },
-  {
-    id: 'extrato', nome: 'Extrato',
-    vazio: { titulo: 'O Extrato ainda não chegou', texto: 'Aqui vão ficar todas as Transações da Casa e da GFLEX numa lista só, com filtros, o Corrigir, o Classificar e as Regras. Por enquanto, as Transações de cada Categoria abrem nos Gastos.' },
-  },
+  { id: 'extrato', nome: 'Extrato' },
   {
     id: 'gastos', nome: 'Gastos',
     // Só antes da primeira leitura: depois, o painel largo mostra os Gastos do mês e o celular a subtela de leitura (#35).
     vazio: { titulo: 'Os Gastos ainda não foram lidos', texto: 'Eles aparecem aqui quando o serviço de Finanças responder; o painel tenta de novo a cada minuto.' },
   },
-  {
-    id: 'cartoes', nome: 'Cartões',
-    vazio: { titulo: 'Os Cartões ainda não chegaram', texto: 'Aqui vão ficar, por cartão, a fatura aberta, o limite, as próximas faturas e as parcelas em curso. Por enquanto, as faturas aparecem nos movimentos de cada conta, em Contas.' },
-  },
+  { id: 'cartoes', nome: 'Cartões' },
   {
     id: 'compromissos', nome: 'Compromissos',
     vazio: { titulo: 'Nenhum Compromisso ainda', texto: 'Os Compromissos com parcelas entram conversando com o agente de Finanças.' },
   },
-  {
-    id: 'divergencias', nome: 'Divergências',
-    vazio: { titulo: 'As Divergências ainda não chegaram', texto: 'Aqui vai ficar a fila do que o serviço não conseguiu conferir sozinho: o que não bate, o que falta e o que falta classificar. Por enquanto, o que precisa de você fica no Para você do Resumo.' },
-  },
+  { id: 'divergencias', nome: 'Divergências' },
 ].map((a) => Object.freeze({ ...a, rota: a.id === 'resumo' ? ENDERECO_DE_FINANCAS : `${ENDERECO_DE_FINANCAS}/${a.id}` })));
 
 // O filtro do Extrato vai depois do `?` (#/financas/extrato?conta=…).
@@ -625,12 +616,15 @@ export function alcanceDaRegra({ matches, decides }) {
   return `${casa}; ${INTEIRO.format(decides)} ${decides === 1 ? 'passa' : 'passam'} a seguir esta Regra.`;
 }
 
-/** O mês sem nada num lado (Financas-Gastos-Estados, "Mês sem Gastos"). */
+/** O mês sem nada num lado (Financas-Gastos-Estados, "Mês sem Gastos"). Na GFLEX, o link para o Enviar extrato, em Contas. */
 export function semGastos(lado, mes) {
-  const proximo = lado === 'gflex'
-    ? `Envie o extrato de ${soOMes(mes)} em cada conta da GFLEX, mais acima nesta visão.`
-    : 'As Transações da Casa vêm do Open Finance, todo dia.';
-  return { titulo: `Nenhum Gasto da ${LADOS[lado]} em ${soOMes(mes)}`, texto: `Ainda não chegou nenhuma Transação deste mês. ${proximo}` };
+  const gflex = lado === 'gflex';
+  const proximo = gflex ? `Envie o extrato de ${soOMes(mes)} de cada conta da GFLEX em Contas.` : 'As Transações da Casa vêm do Open Finance, todo dia.';
+  return {
+    titulo: `Nenhum Gasto da ${LADOS[lado]} em ${soOMes(mes)}`,
+    texto: `Ainda não chegou nenhuma Transação deste mês. ${proximo}`,
+    link: gflex ? { href: AREAS.find((a) => a.id === 'contas').rota, texto: 'Abrir Contas' } : null,
+  };
 }
 
 /** Os Gastos não vieram (Financas-Gastos-Estados, "Serviço fora do ar"). Com dados de antes, eles ficam e o aviso vai em cima. */
