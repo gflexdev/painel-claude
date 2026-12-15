@@ -1,5 +1,6 @@
 // Tradução do stream do Agent SDK (src/motor.js) para o que o painel já entende: eventos de hook para o store
-// (src/state.js) e itens da conversa do detalhe. Mensagens de dentro de subagentes (com parent_tool_use_id) ficam
+// (src/state.js) e itens da conversa do detalhe, com o resultado de cada Passo cortado e mascarado, e a página da
+// conversa que o detalhe devolve. Mensagens de dentro de subagentes (com parent_tool_use_id) ficam
 // de fora dos dois. Puro. Cada mensagem `assistant` do stream costuma trazer um bloco só (texto ou tool_use).
 import { arquivoDeSegredo, mascarar } from './mascara.js';
 import { itensDoPedido } from './modos.js';
@@ -75,9 +76,10 @@ function contagem(nome, texto) {
   return nome === 'Glob' ? plural(linhas.length, 'arquivo', 'arquivos') : plural(linhas.length, 'linha', 'linhas');
 }
 
+// Cada lado mascarado antes do sinal: com o "- " na frente, a linha `API_KEY = x` já não começa pelo nome.
 const diffDe = (edicoes) => edicoes.flatMap((edicao) => [
-  ...linhasDe(String(edicao?.old_string ?? '')).map((linha) => `- ${linha}`),
-  ...linhasDe(String(edicao?.new_string ?? '')).map((linha) => `+ ${linha}`),
+  ...linhasDe(mascarar(edicao?.old_string)).map((linha) => `- ${linha}`),
+  ...linhasDe(mascarar(edicao?.new_string)).map((linha) => `+ ${linha}`),
 ]);
 
 /**
@@ -88,9 +90,11 @@ export function resultadoDoPasso({ name, input }, bloco) {
   const args = input && typeof input === 'object' ? input : {};
   if (['Edit', 'MultiEdit', 'Write'].includes(name) && arquivoDeSegredo(args.file_path)) return SEGREDO;
   const texto = mascarar(textoDoResultado(bloco?.content));
+  // O erro do Bash é o fim da saída (o resumo do teste que falhou), com o comando; o das outras, o começo.
+  if (bloco?.is_error && name === 'Bash') return { tipo: 'erro', comando: mascarar(String(args.command ?? '')), texto: texto.slice(-MAX_BYTES) };
   if (bloco?.is_error) return { tipo: 'erro', texto: texto.slice(0, MAX_BYTES) };
   if (name === 'Edit' || name === 'MultiEdit') {
-    return { tipo: 'diff', ...doComeco(linhasDe(mascarar(diffDe(name === 'Edit' ? [args] : args.edits ?? []).join('\n'))), MAX_DIFF) };
+    return { tipo: 'diff', ...doComeco(diffDe(name === 'Edit' ? [args] : args.edits ?? []), MAX_DIFF) };
   }
   if (name === 'Write') {
     const titulo = /created/i.test(texto) ? 'arquivo novo' : 'reescrito';
@@ -136,7 +140,7 @@ export function juntarItens(itens, novos) {
 }
 
 /** Itens por página do detalhe (spec-detalhe, decisão 10). */
-export const PAGINA_DA_CONVERSA = 150;
+const PAGINA_DA_CONVERSA = 150;
 
 /**
  * Uma página da conversa: as `PAGINA_DA_CONVERSA` antes das últimas `pular` (0: as mais novas) e quantas ainda há

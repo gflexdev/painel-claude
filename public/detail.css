@@ -347,7 +347,8 @@
 .passo-resumo { display: flex; align-items: center; gap: var(--cb-esp-2-5); min-width: 0; cursor: pointer; list-style: none; }
 .passo-resumo::-webkit-details-marker { display: none; }
 .passo-resumo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-mini); }
-.passo-corpo { display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: var(--cb-esp-2) 0 0 calc(22px + var(--cb-esp-2-5)); min-width: 0; }
+/* O recuo é o ícone (22 px) mais o vão do passo: o resultado alinha com o verbo. */
+.passo-corpo { display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: var(--cb-esp-2) 0 0 var(--cb-esp-8); min-width: 0; }
 .passo-bloco {
   margin: 0; padding: var(--cb-esp-2) var(--cb-esp-3);
   border: 1px solid var(--cb-linha); border-radius: var(--cb-raio-item);

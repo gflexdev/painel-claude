@@ -21,19 +21,22 @@ function blocoDeCodigo(linhas, classe = '') {
 }
 
 const nota = (texto) => el('p', 'passo-nota', texto);
-const ePlural = (n) => (n === 1 ? '1 linha' : `${n} linhas`);
+const nLinhas = (n) => (n === 1 ? '1 linha' : `${n} linhas`);
 
 /** O resultado de um Passo (src/motor-eventos.js#resultadoDoPasso), já cortado e mascarado no servidor. */
 function blocoDoResultado(resultado) {
   const corpo = el('div', 'passo-corpo');
-  const mais = resultado.mais ? [nota(`e mais ${ePlural(resultado.mais)}`)] : [];
+  const mais = resultado.mais ? [nota(`e mais ${nLinhas(resultado.mais)}`)] : [];
   if (resultado.tipo === 'diff') corpo.append(blocoDeCodigo(resultado.linhas, 'passo-diff'), ...mais);
   else if (resultado.tipo === 'arquivo') corpo.append(nota(resultado.titulo), blocoDeCodigo(resultado.linhas), ...mais);
   else if (resultado.tipo === 'texto') corpo.append(blocoDeCodigo(resultado.linhas), ...mais);
   else if (resultado.tipo === 'saida') {
-    const antes = resultado.antes ? [nota(`${ePlural(resultado.antes)} antes`)] : [];
+    const antes = resultado.antes ? [nota(`${nLinhas(resultado.antes)} antes`)] : [];
     corpo.append(blocoDeCodigo([`$ ${resultado.comando}`], 'passo-comando'), ...antes, blocoDeCodigo(resultado.linhas));
-  } else if (resultado.tipo === 'erro') corpo.append(blocoDeCodigo(resultado.texto.split('\n'), 'passo-erro-texto'));
+  } else if (resultado.tipo === 'erro') {
+    const comando = resultado.comando ? [blocoDeCodigo([`$ ${resultado.comando}`], 'passo-comando')] : [];
+    corpo.append(...comando, blocoDeCodigo(resultado.texto.split('\n'), 'passo-erro-texto'));
+  }
   else corpo.append(nota(resultado.texto));
   return corpo;
 }
@@ -128,10 +131,13 @@ export function createConversa() {
       const abertos = [...lista.querySelectorAll('.motor-passos')].map((detalhes) => detalhes.open);
       // Cada resultado, pelo id do passo: o que você abriu (ou fechou, o do erro) fica como estava.
       const resultados = new Map([...lista.querySelectorAll('.passo-resultado[data-id]')].map((detalhes) => [detalhes.dataset.id, detalhes.open]));
+      const comFoco = lista.contains(document.activeElement) ? document.activeElement.closest('.passo-resultado[data-id]')?.dataset.id : null;
       lista.replaceChildren(...linhasDaConversa(data.conversa).map(itemDaLinha));
       lista.querySelectorAll('.motor-passos').forEach((detalhes, i) => { if (abertos[i]) detalhes.open = true; });
       lista.querySelectorAll('.passo-resultado[data-id]').forEach((detalhes) => {
         if (resultados.has(detalhes.dataset.id)) detalhes.open = resultados.get(detalhes.dataset.id);
+        // O foco volta ao mesmo passo depois de redesenhar (docs/interface.md, Visão que relê sozinha).
+        if (detalhes.dataset.id === comFoco) detalhes.querySelector('summary').focus({ preventScroll: true });
       });
       if (acompanhar) lista.scrollTop = lista.scrollHeight;
       $('motor-demanda-nome').textContent = data.demanda?.titulo ?? '';

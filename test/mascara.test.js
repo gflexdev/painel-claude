@@ -11,6 +11,8 @@ test('formatos conhecidos de segredo viram ••••', () => {
   assert.equal(mascarar('slack xoxb-123-456-abcDEF'), 'slack ••••');
   assert.equal(mascarar('curl -H "Authorization: Bearer eyJhbGc.iOiJ.IUzI1"'), 'curl -H "Authorization: Bearer ••••"');
   assert.equal(mascarar('url postgres://app:s3nh4@db.local:5432/x'), 'url postgres://app:••••@db.local:5432/x');
+  assert.equal(mascarar('redis://:pw123@h:6379'), 'redis://:••••@h:6379');
+  assert.equal(mascarar('auth: bearer abc.def'), 'auth: bearer ••••');
   const pem = 'antes\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow\nIBAAKC\n-----END RSA PRIVATE KEY-----\ndepois';
   assert.equal(mascarar(pem), 'antes\n••••\ndepois');
   assert.equal(mascarar('-----BEGIN OPENSSH PRIVATE KEY-----\nb3Blbn'), '••••', 'PEM cortado no meio');
@@ -22,7 +24,13 @@ test('NOME=valor com nome de segredo: o nome fica e o valor some', () => {
   assert.equal(mascarar('PGPASSWORD=s3nh4 psql -h db'), 'PGPASSWORD=•••• psql -h db');
   assert.equal(mascarar('DB_SENHA=abc'), 'DB_SENHA=••••');
   assert.equal(mascarar('db_pass=abc'), 'db_pass=••••');
+  assert.equal(mascarar('apiKey=abc'), 'apiKey=••••');
+  assert.equal(mascarar('authtoken=abc'), 'authtoken=••••');
+  assert.equal(mascarar('spring.datasource.password=s3cr3t'), 'spring.datasource.password=••••');
+  assert.equal(mascarar('  PASSWORD = abc'), '  PASSWORD = ••••');
   assert.equal(mascarar('PORT=3000\nNODE_ENV=dev'), 'PORT=3000\nNODE_ENV=dev');
+  // Código de um diff: a comparação e a atribuição no meio da linha ficam.
+  assert.equal(mascarar('if (a.key === b) { const passos = lista; }'), 'if (a.key === b) { const passos = lista; }');
 });
 
 test('falso positivo aceito: KEY= que não era segredo fica escondido', () => {

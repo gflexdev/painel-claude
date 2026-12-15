@@ -142,11 +142,14 @@ test('Read, Grep, Glob e WebFetch guardam só a contagem', () => {
   assert.deepEqual(resultadoDe([usar('t5', 'WebFetch', { url: 'https://x.dev' }), resultado('t5', [{ type: 'text', text: 'um\ndois' }])]), { tipo: 'contagem', texto: '2 linhas' });
 });
 
-test('o Passo com erro guarda a mensagem, marcada como erro e cortada em 4 KB', () => {
-  const erro = resultadoDe([usar('t1', 'Bash', { command: 'false' }), resultado('t1', `Exit code 1\n${'e'.repeat(5000)}`, { is_error: true })]);
+test('o Passo com erro guarda a mensagem, marcada como erro e cortada em 4 KB; o do Bash, o comando e o fim', () => {
+  const erro = resultadoDe([usar('t1', 'Edit', { file_path: '/p/a.js' }), resultado('t1', `String not found\n${'e'.repeat(5000)}`, { is_error: true })]);
   assert.equal(erro.tipo, 'erro');
-  assert.ok(erro.texto.startsWith('Exit code 1'));
+  assert.ok(erro.texto.startsWith('String not found'));
   assert.equal(erro.texto.length, 4096);
+  const bash = resultadoDe([usar('t2', 'Bash', { command: 'npm test' }), resultado('t2', `Exit code 1\n${'e'.repeat(5000)}\n# fail 2`, { is_error: true })]);
+  assert.deepEqual([bash.tipo, bash.comando, bash.texto.length], ['erro', 'npm test', 4096]);
+  assert.ok(bash.texto.endsWith('# fail 2'));
 });
 
 test('outras ferramentas (MCP, Task) guardam o começo do resultado em 20 linhas', () => {
