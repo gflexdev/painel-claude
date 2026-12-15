@@ -19,7 +19,10 @@ export function createContas({ api, agora, repintar, caixa, secao }) {
   const lidas = { conexoes: null, reservas: null };
 
   async function ler() {
+    const para = lidaPara;
     const [conexoes, reservas] = await Promise.allSettled([api.get('/api/financas/conexoes'), api.get('/api/financas/investimentos')]);
+    // Travou (ou leu outra Projeção) enquanto lia: o que chegou não fica.
+    if (para !== lidaPara) return;
     for (const [chave, r] of [['conexoes', conexoes], ['reservas', reservas]]) {
       lidas[chave] = r.status === 'fulfilled' ? { data: r.value } : { data: lidas[chave]?.data, erro: r.reason?.message ?? 'sem resposta' };
     }
@@ -111,6 +114,14 @@ export function createContas({ api, agora, repintar, caixa, secao }) {
   }
 
   return {
+    /** Ao travar a Chave: esquece as Conexões, as Reservas e os saldos (ADR 0009); a leitura em curso é descartada. */
+    limpar() {
+      lidaPara = null;
+      lidas.conexoes = null;
+      lidas.reservas = null;
+      saldosPara = null;
+      saldos = new Map();
+    },
     /** Para a variação do caixa desde ontem, no Resumo (gflexdev/financas#30). */
     saldos: saldosDe,
     /** (conta) => a linha pequena do saldo, ou null enquanto lê, sem saldo ou se a leitura falhou: só reforço. */

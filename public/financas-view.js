@@ -344,6 +344,7 @@ export function createFinancasView({ raiz, api, agora }) {
     extrato.limpar();
     gastosDoCelular.usar(null);
     comp.limpar();
+    contas.limpar();
     cartoes.limpar();
     divs.limpar();
     caixaProjetado.limpar();
