@@ -19,8 +19,8 @@ export const AREAS = Object.freeze([
   },
   {
     id: 'gastos', nome: 'Gastos',
-    // Só o celular chega aqui: os Gastos do mês ficam no painel largo até a subtela de leitura (gflexdev/financas#35).
-    vazio: { titulo: 'Os Gastos ficam no painel largo por enquanto', texto: 'No celular eles vão chegar só para leitura, com cada Categoria contra a média dos 3 meses. Para ver ou corrigir agora, abra Finanças no computador.' },
+    // Só antes da primeira leitura: depois, o painel largo mostra os Gastos do mês e o celular a subtela de leitura (#35).
+    vazio: { titulo: 'Os Gastos ainda não foram lidos', texto: 'Eles aparecem aqui quando o serviço de Finanças responder; o painel tenta de novo a cada minuto.' },
   },
   {
     id: 'cartoes', nome: 'Cartões',

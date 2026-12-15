@@ -99,8 +99,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   as faturas dos 30 dias; o gasto da Casa no mês contra a média até o dia, a diferença em negrito, sem cor), cada um
   um link para a sua área, em 4 colunas ou 2 × 2 quando a visão estreita, e, só no painel largo, os próximos 7 dias.
   O caixa negativo usa o erro com o sinal. Contas fica com as contas de cada lado e o Enviar extrato; Compromissos com
-  as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles, e no celular a área mostra o vazio
-  até a subtela de leitura. Ainda fora: a variação do caixa desde ontem, a contagem da aba Divergências e os links de
+  as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
+  abaixo). Ainda fora: a variação do caixa desde ontem, a contagem da aba Divergências e os links de
   cada item de Para você (entram com as suas fatias).
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
   "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
@@ -124,7 +124,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   `disabled`, como no quadro), para o foco não sair dele (#152). O que o quadro não desenhou usa o mesmo erro: o arquivo
   de mais de 2 MB (recusado no aparelho, sem enviar), o serviço que recusa o painel e a recusa que o painel não conhece,
   esta com a frase do próprio serviço.
-- **Gastos do mês** (#153): seção depois dos Compromissos, com o mês próprio (‹ ›), só no painel largo. A Diferença
+- **Gastos do mês** (#153): seção depois dos Compromissos, com o mês próprio (‹ ›), no painel largo. A Diferença
   para a média dos 3 meses leva só o sinal; +25% ou mais fica em negrito, sem cor. Em aberto e tudo classificado são
   neutros (nada de Aviso). O Extraordinário fica à parte, de borda tracejada, fora do total e da média. Corrigir e
   Classificar abrem a mesma janela (`<dialog class="picker">`), que diz de onde veio a classificação atual; botões
@@ -139,6 +139,16 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   visão, não a maior do quadro. Depois de salvar, o foco volta a quem abriu a janela; se a Transação saiu da lista, ao
   botão da lista; se a lista sumiu junto (era a última), ao título do lado. As colunas da tabela seguem o quadro, mas
   um valor que não cabe alarga a coluna dele e a da Categoria quebra linha.
+- **Gastos no celular** (gflexdev/financas#35, quadro Cel-Fin-Gastos): muda a decisão da fatia 3 ("nada disso chega ao
+  celular"). A área Gastos abre no celular como subtela **só de leitura**: o mês próprio (‹ ›, alvos de 44 px), Casa ou
+  GFLEX um de cada vez (botões de alternar com `aria-pressed`, neutros como as abas), o gasto do lado no mês com a
+  diferença para a média dos 3 meses em negrito (sem cor), a frase das Transações em aberto, **Por Categoria** e o
+  Extraordinário à parte (borda tracejada, sem botões). Por Categoria: cada Categoria (e o Repasse à esposa) é uma barra
+  do mês, neutra, com um tique na média dos 3 meses, na escala do maior valor do mês ou da média; cada barra é
+  `role="img"` com o valor e a média no nome, e o "Ver como tabela" abre a tabela equivalente (Categoria, mês, Média,
+  Diferença). As barras são de CSS: a cor por Categoria e as formas comuns vêm com o módulo dos gráficos
+  (gflexdev/financas#33). Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
+  "Fora dos Gastos". O mês sem nada num lado mostra só a caixa "Nenhum Gasto", sem o total zerado.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
