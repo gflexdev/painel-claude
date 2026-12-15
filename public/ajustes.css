@@ -289,9 +289,10 @@
   :is(#launch, #settings, #projeto-janela) * { transition: none !important; }
 }
 
-/* Celular: a janela ocupa quase a tela toda e o texto do campo fica em 16 px (sem zoom do iOS). */
+/* Celular: a janela ocupa quase a tela toda e o texto do campo fica em 16 px (sem zoom do iOS). A folha dos filtros do
+   Extrato (#fin-filtros) não entra na primeira regra: ela é a folha de baixo, na largura toda (financas.css). */
 @media (max-width: 520px) {
-  :is(#launch, #settings, #projeto-janela, #fin-correcao, #fin-filtros).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: var(--cb-raio-cartao); }
+  :is(#launch, #settings, #projeto-janela, #fin-correcao).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: var(--cb-raio-cartao); }
   :is(#launch, #settings, #projeto-janela, #fin-correcao, #fin-filtros) .picker-card { padding: var(--cb-esp-5) var(--cb-esp-4-5) calc(var(--cb-esp-5) + env(safe-area-inset-bottom)); }
   :is(#launch, #projeto-janela, #fin-correcao, #fin-filtros, .fin-ext-filtros) .launch-input { font-size: var(--cb-letra-g); }
   #settings .push-btn { height: 44px; }
