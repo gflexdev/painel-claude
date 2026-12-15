@@ -18,10 +18,16 @@ export const VAZIO_DAS_DIVERGENCIAS = Object.freeze({
 });
 
 const rotaDe = (id) => AREAS.find((a) => a.id === id).rota;
+/** A rota da área com os campos de texto do filtro na consulta. */
+export function comFiltro(area, filtro = {}) {
+  const consulta = new URLSearchParams(Object.entries(filtro).filter(([, v]) => typeof v === 'string' && v)).toString();
+  return consulta ? `${rotaDe(area)}?${consulta}` : rotaDe(area);
+}
 
 /**
- * O endereço do painel para o `goTo` do serviço, com o texto do link. O Extrato leva o filtro no endereço; Contas e
- * Compromissos abrem a área (ela ainda não filtra pelo endereço); Cartões leva o cartão em `?cartao=`.
+ * O endereço do painel para o `goTo` do serviço, com o texto do link. O Extrato leva o filtro dele no endereço; Contas,
+ * Compromissos e Cartões levam o filtro do serviço como veio (`?conexao=`, `?conta=`, `?financiamento=`, `?contaFixa=`,
+ * `?cartao=`), e a área leva ao item.
  */
 export function destinoDaDivergencia(goTo) {
   const f = goTo?.filter ?? {};
@@ -29,11 +35,11 @@ export function destinoDaDivergencia(goTo) {
     case 'extrato':
       return { href: enderecoDoExtrato({ lado: f.side, conta: f.accountRef, de: f.from, ate: f.to, aberto: f.open }), texto: 'Ver no Extrato' };
     case 'contas':
-      return { href: rotaDe('contas'), texto: 'Abrir Contas' };
+      return { href: comFiltro('contas', f), texto: 'Abrir Contas' };
     case 'compromissos':
-      return { href: rotaDe('compromissos'), texto: 'Abrir Compromissos' };
+      return { href: comFiltro('compromissos', f), texto: 'Abrir Compromissos' };
     case 'cartoes':
-      return { href: f.cartao ? `${rotaDe('cartoes')}?cartao=${encodeURIComponent(f.cartao)}` : rotaDe('cartoes'), texto: 'Abrir Cartões' };
+      return { href: comFiltro('cartoes', f), texto: 'Abrir Cartões' };
     default:
       return null;
   }

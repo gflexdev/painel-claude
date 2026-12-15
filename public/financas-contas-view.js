@@ -45,6 +45,7 @@ export function createContas({ api, agora, repintar, caixa, secao }) {
     const lista = el('ul', 'fin-conta fin-conexoes');
     lista.append(...linhas.map((c) => {
       const li = el('li', 'fin-conexao');
+      li.dataset.alvo = `conexao:${c.id}`;
       const cabeca = el('div', 'fin-conta-cabeca');
       cabeca.append(el('p', 'fin-conta-nome', c.banco), el('span', 'fin-folga'), el('span', 'fin-quando', c.atualizada));
       li.append(cabeca, el('p', 'fin-aviso-conta', [c.consentimento, c.falha].filter(Boolean).join('; ')));

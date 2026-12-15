@@ -45,6 +45,18 @@ export const ehFinancas = (hash) => ROTA_DE_AREA.test(hash ?? '') || /^#\/financ
 /** A área que o endereço abre; o Resumo, a casa da visão, para #/financas e o resto. */
 export const areaDoEndereco = (hash) => ROTA_DE_AREA.exec(hash ?? '')?.[1] ?? 'resumo';
 
+/** Os campos do endereço que levam a um item de cada área (o "ir até lá" de Para você e das Divergências, #45). */
+const ALVOS_DA_AREA = Object.freeze({ contas: ['conta', 'conexao'], compromissos: ['financiamento', 'contaFixa'] });
+/** O item que o endereço pede (`conta:<ref>`, `conexao:<id>`, `financiamento:<id>`, `contaFixa:<id>`), ou null. */
+export function alvoDoEndereco(hash) {
+  const campos = ALVOS_DA_AREA[areaDoEndereco(hash)];
+  if (!campos) return null;
+  const consulta = new URLSearchParams(String(hash).split('?')[1] ?? '');
+  const campo = campos.find((c) => consulta.get(c));
+  const valor = campo ? consulta.get(campo) : '';
+  return campo && valor.length <= 200 ? `${campo}:${valor}` : null;
+}
+
 /** O código do link de cadastro da Chave, ou ''. */
 export const codigoDaChave = (hash) => /^#\/financas\/chave\/([\w-]+)\/?$/.exec(hash ?? '')?.[1] ?? '';
 
@@ -159,7 +171,8 @@ function frasesDaParcela(p, chave) {
  * @returns {{ id: string, tipo: string, falta: boolean, titulo: string, detalhe: string, valor: string, quando: string }}
  */
 export function linhaDoAviso(aviso, p) {
-  const valor = dinheiro(aviso.detail?.amount ?? 0);
+  // O Aviso de Conexão não tem valor (gflexdev/financas#45).
+  const valor = typeof aviso.detail?.amount === 'number' ? dinheiro(aviso.detail.amount) : '';
   const quando = aviso.from <= p.today ? `no celular desde ${dia(aviso.from)}` : `no celular em ${dia(aviso.from)}`;
   const base = { id: aviso.id, tipo: aviso.kind, falta: aviso.kind === 'falta_de_saldo', titulo: tituloDoAviso(aviso), valor, quando };
   if (aviso.kind === 'falta_de_saldo') {
@@ -177,6 +190,7 @@ export function linhaDoAviso(aviso, p) {
     const para = [evento ? `${evento.title}, de ${dia(aviso.date)}.` : `Até ${dia(aviso.date)}.`, de ? `Sai do ${de}.` : ''].filter(Boolean).join(' ');
     return { ...base, detalhe: `${para} O Aviso some quando você disser ao agente que já fez a transferência.` };
   }
+  if (aviso.kind === 'conexao') return { ...base, detalhe: 'Renove ou reconecte o banco no Meu Pluggy, pelo app do banco.' };
   return { ...base, detalhe: frasesDaParcela(p, String(aviso.id).replace(/^parcela:/, '')).join(' ') };
 }
 

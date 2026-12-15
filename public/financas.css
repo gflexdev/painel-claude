@@ -738,3 +738,13 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
   .fin-tabela:is(.maiores-compras, .assinaturas) td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* ---------- Para você com as Divergências (gflexdev/financas#45): o ir até lá de cada item e o "Ver as N" ---------- */
+.fin-aviso-ir { align-self: flex-start; margin-top: var(--cb-esp-1); }
+.fin-para-voce-mais { align-self: flex-start; margin-top: var(--cb-esp-3); }
+@media (max-width: 720px) {
+  /* O texto vira contents no celular: o botão ocupa a linha toda, por último, com os 44 px do toque. */
+  .fin-aviso-ir { grid-column: 1 / -1; order: 1; }
+}
+/* O item que o "ir até lá" pediu (?conta=, ?conexao=, ?financiamento=, ?contaFixa=): a borda do foco, sem cor nova. */
+.fin-alvo { outline: 2px solid var(--cb-link); outline-offset: 2px; }

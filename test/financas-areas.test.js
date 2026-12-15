@@ -4,8 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AREAS, areaDoEndereco, codigoDaChave, ehFinancas } from '../public/financas.js';
-import { areasDoCelular, caixaProjetado, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, ritmoDoGasto, TITULO_PARA_VOCE } from '../public/financas-resumo.js';
+import { AREAS, alvoDoEndereco, areaDoEndereco, codigoDaChave, ehFinancas } from '../public/financas.js';
+import {
+  areasDoCelular, caixaProjetado, maisNoParaVoce, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, ritmoDoGasto, TITULO_PARA_VOCE,
+} from '../public/financas-resumo.js';
 
 const NBSP = ' ';
 
@@ -181,4 +183,75 @@ test('o caixa projetado da GFLEX: os trechos negativos e o menor saldo na frase;
   // Sem conta corrente com saldo, nada para projetar: diz o próximo passo.
   const semSaldo = caixaProjetado({ ...p, accounts: [{ ...p.accounts[0], account: { ...p.accounts[0].account, balance: null } }] }, 'gflex');
   assert.equal(semSaldo.vazio, 'Nenhuma conta da GFLEX tem saldo ainda: informe o saldo ao agente para ver o caixa.');
+});
+
+const divergencia = (key, type, date, extra = {}) => ({
+  key, type, kind: 'debito_nao_previsto', side: 'casa', date, deadline: null, text: 'Débito automático no Banco Exemplo que nenhuma Conta fixa prevê.',
+  action: 'Cadastre a Conta fixa pelo agente ou dê por conferida.',
+  goTo: { area: 'extrato', filter: { accountRef: 'pluggy:a', from: date, to: date } }, detail: { ref: 'pluggy:t', description: 'DEB AUT EXEMPLO', amount: 50 }, ...extra,
+});
+
+test('Para você junta os Avisos de hoje e as Divergências que não batem, pelo prazo, até 5, cada um com o lugar onde se resolve', () => {
+  const conexao = aviso('conexao_vencendo:item1:2026-12-29', '2026-12-29', '2026-12-14', {
+    kind: 'conexao', text: 'A Conexão do Banco Exemplo vence em 29/12. Abra Finanças.', accountRef: null, detail: {},
+    goTo: { area: 'contas', filter: { conexao: 'item1' } },
+  });
+  const avisos = [
+    aviso('falta_de_saldo:a:1', '2026-12-16', '2026-12-10'),
+    aviso('transferencia:e9', '2026-12-18', '2026-12-14', { kind: 'transferencia', text: 'Transfira para a Conta A: aluguel. Abra Finanças.' }),
+    aviso('parcela:c1', '2026-12-20', '2026-12-13', { kind: 'parcela', accountRef: null, text: 'Terreno de exemplo vence em 20/12. Abra Finanças.' }),
+    conexao,
+  ];
+  const divs = [
+    divergencia('debito_nao_previsto:pluggy:t', 'nao_bate', '2026-12-10'),
+    divergencia('conta_fixa_acima:f1:pluggy:t2', 'nao_bate', '2026-12-17', { kind: 'conta_fixa_acima', detail: { amount: 220, expected: 200 } }),
+    divergencia('conexao_vencendo:item1:2026-12-29', 'falta_dado', '2026-12-29', { deadline: '2026-12-29' }), // já está nos Avisos
+    divergencia('em_aberto:casa', 'falta_classificar', '2026-11-02'),
+  ];
+  const itens = paraVoce({ ...PROJECAO, avisos }, divs);
+  assert.deepEqual(itens.map((i) => [i.id, i.tipo, i.destino.href]), [
+    ['debito_nao_previsto:pluggy:t', 'divergencia', '#/financas/extrato?conta=pluggy%3Aa&de=2026-12-10&ate=2026-12-10'],
+    ['falta_de_saldo:a:1', 'falta_de_saldo', '#/financas/contas?conta=a'],
+    ['conta_fixa_acima:f1:pluggy:t2', 'divergencia', '#/financas/extrato?conta=pluggy%3Aa&de=2026-12-17&ate=2026-12-17'],
+    ['transferencia:e9', 'transferencia', '#/financas/contas?conta=a'],
+    ['parcela:c1', 'parcela', '#/financas/compromissos'],
+  ]);
+  const debito = itens[0];
+  assert.deepEqual(
+    [debito.falta, debito.titulo, debito.detalhe, debito.valor, debito.quando, debito.destino.texto],
+    [true, 'Débito automático no Banco Exemplo que nenhuma Conta fixa prevê', 'DEB AUT EXEMPLO. Cadastre a Conta fixa pelo agente ou dê por conferida.', `R$${NBSP}50,00`, 'Casa, 10/12', 'Ver no Extrato'],
+  );
+  assert.equal(itens[2].valor, `R$${NBSP}220,00`);
+  // A Conexão: sem valor, e o lugar é a Conexão nas Contas.
+  const soConexao = paraVoce({ ...PROJECAO, avisos: [conexao] }, []);
+  assert.deepEqual(
+    [soConexao[0].tipo, soConexao[0].titulo, soConexao[0].valor, soConexao[0].destino],
+    ['conexao', 'A Conexão do Banco Exemplo vence em 29/12', '', { href: '#/financas/contas?conexao=item1', texto: 'Abrir Contas' }],
+  );
+  // Sem as Divergências ainda lidas, só os Avisos.
+  assert.equal(paraVoce({ ...PROJECAO, avisos }).length, 4);
+});
+
+test('Para você: "Ver as N" abre Divergências quando há mais do que cabe', () => {
+  const avisos = [1, 2, 3, 4].map((n) => aviso(`falta_de_saldo:a:${n}`, `2026-12-2${n}`, '2026-12-12'));
+  const divs = [
+    divergencia('debito_nao_previsto:pluggy:t', 'nao_bate', '2026-12-10'),
+    divergencia('debito_nao_previsto:pluggy:u', 'nao_bate', '2026-12-11'),
+    divergencia('conexao_falhando:item2:2026-12-01', 'falta_dado', '2026-12-01'),
+    divergencia('em_aberto:casa', 'falta_classificar', '2026-11-02'),
+  ];
+  assert.deepEqual(maisNoParaVoce({ ...PROJECAO, avisos }, divs), { href: '#/financas/divergencias', texto: `Ver as 3${NBSP}Divergências` });
+  assert.equal(maisNoParaVoce({ ...PROJECAO, avisos: avisos.slice(0, 3) }, divs), null, 'cabe tudo');
+  assert.equal(maisNoParaVoce({ ...PROJECAO, avisos: [...avisos, ...avisos.map((a) => ({ ...a, id: `${a.id}x` }))] }, []), null, 'sem Divergência, nada a abrir');
+});
+
+test('o item que o endereço pede: a conta ou a Conexão nas Contas, o Financiamento ou a Conta fixa nos Compromissos', () => {
+  assert.equal(alvoDoEndereco('#/financas/contas?conta=pluggy%3Aa'), 'conta:pluggy:a');
+  assert.equal(alvoDoEndereco('#/financas/contas?conexao=item1'), 'conexao:item1');
+  assert.equal(alvoDoEndereco('#/financas/compromissos?financiamento=l1'), 'financiamento:l1');
+  assert.equal(alvoDoEndereco('#/financas/compromissos?contaFixa=f1'), 'contaFixa:f1');
+  assert.equal(alvoDoEndereco('#/financas/compromissos?conta=a'), null, 'a conta é das Contas');
+  assert.equal(alvoDoEndereco('#/financas/contas'), null);
+  assert.equal(alvoDoEndereco('#/financas/extrato?conta=a'), null, 'o Extrato filtra, não leva a um item');
+  assert.equal(alvoDoEndereco(`#/financas/contas?conta=${'x'.repeat(300)}`), null, 'nada comprido demais');
 });

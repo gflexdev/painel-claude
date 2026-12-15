@@ -67,6 +67,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
   function cartaoDoContrato(f, p) {
     const c = cartaoDoFinanciamento(f, p);
     const no = el('article', 'fin-conta');
+    no.dataset.alvo = `financiamento:${f.id}`;
     const cabeca = el('div', 'fin-conta-cabeca');
     cabeca.append(el('h3', 'fin-conta-nome', c.nome), el('span', 'fin-quando', c.quem));
     const progresso = el('div', 'fin-progresso');
@@ -101,6 +102,7 @@ export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromi
     const linhas = area.contasFixas.map((b) => {
       const l = linhaDaContaFixa(b, p);
       const tr = el('tr');
+      tr.dataset.alvo = `contaFixa:${b.id}`;
       const titulo = el('th', 'fin-quem', l.titulo);
       titulo.scope = 'row';
       titulo.append(el('span', 'fin-nota-curta', l.nota));

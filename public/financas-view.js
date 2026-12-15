@@ -28,9 +28,9 @@ import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } fro
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
 import { qrSvg } from './pair-settings.js';
-import { areasDoCelular, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, TITULO_PARA_VOCE } from './financas-resumo.js';
+import { areasDoCelular, maisNoParaVoce, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, TITULO_PARA_VOCE } from './financas-resumo.js';
 import {
-  AREAS, areaDoEndereco, mesDeHoje, TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
+  AREAS, alvoDoEndereco, areaDoEndereco, mesDeHoje, TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
   avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, dia, foraDoAr, importando, linhaDoAviso, lidoQuando,
   periodo, resultadoDoEnvio, rotuloDoEnvio, semConta,
 } from './financas.js';
@@ -40,7 +40,9 @@ const RELER_MS = 60_000;
 const ESPERA_DO_ANUNCIO_MS = 150;
 /** O aviso de que Finanças vai travar sai 1 minuto antes (WCAG 2.2.1: dá tempo de salvar a correção). */
 const AVISO_DA_TRAVA_MS = 60_000;
-const NOME_DO_AVISO = Object.freeze({ falta_de_saldo: 'Falta de saldo', parcela: 'Parcela de Compromisso', transferencia: 'Transferência' });
+const NOME_DO_AVISO = Object.freeze({
+  falta_de_saldo: 'Falta de saldo', parcela: 'Parcela de Compromisso', transferencia: 'Transferência', conexao: 'Conexão', divergencia: 'Divergência que não bate',
+});
 
 let contagem = 0;
 const novoId = (prefixo) => `${prefixo}-${++contagem}`;
@@ -130,6 +132,7 @@ function maisNoExtrato(conta) {
 /** Tela larga: o cartão da conta, com a linha do saldo, a tabela de movimentos e, na Conta manual, o envio do extrato. */
 function cartaoDaConta(conta, envio, linha = () => null) {
   const no = el('article', `fin-conta${conta.falta ? ' falta' : ''}`);
+  no.dataset.alvo = `conta:${conta.ref}`;
   no.append(cabecaDaConta(conta, 'h3'));
   const saldo = linha(conta);
   if (saldo) no.append(saldo);
@@ -144,6 +147,7 @@ function cartaoDaConta(conta, envio, linha = () => null) {
 function linhaDaConta(conta, abertas, envio, linha = () => null) {
   const no = el('details', `fin-conta-linha${conta.falta ? ' falta' : ''}`);
   no.dataset.ref = conta.ref;
+  no.dataset.alvo = `conta:${conta.ref}`;
   no.open = abertas.has(conta.ref);
   no.addEventListener('toggle', () => (no.open ? abertas.add(conta.ref) : abertas.delete(conta.ref)));
   const resumo = el('summary', 'fin-linha-resumo');
@@ -168,16 +172,25 @@ function linhaDaConta(conta, abertas, envio, linha = () => null) {
   return no;
 }
 
-/** Um Aviso: o ícone do tipo, o título, a frase de apoio, o valor e quando chega ao celular. Falta de saldo pinta no erro. */
+/**
+ * Um item de Para você (um Aviso ou uma Divergência que não bate): o ícone do tipo, o título, a frase de apoio, o botão
+ * de ir até o lugar, o valor e quando. Falta de saldo e a Divergência pintam no erro.
+ */
 function itemDoAviso(aviso) {
   const li = el('li', `fin-aviso${aviso.falta ? ' falta' : ''}`);
   const marca = el('span', 'fin-aviso-icone');
   marca.setAttribute('role', 'img');
   marca.setAttribute('aria-label', NOME_DO_AVISO[aviso.tipo] ?? 'Aviso');
-  marca.append(icone(ICONES[aviso.tipo] ?? ICONES.parcela, 22));
+  marca.append(icone(ICONES[aviso.tipo === 'divergencia' ? 'falta_de_saldo' : aviso.tipo] ?? ICONES.parcela, 22));
   const texto = el('div', 'fin-aviso-texto');
   texto.append(el('strong', 'fin-aviso-titulo', aviso.titulo));
   if (aviso.detalhe) texto.append(el('span', 'fin-aviso-detalhe', aviso.detalhe));
+  if (aviso.destino) {
+    const ir = el('a', 'fin-botao fin-botao-linha fin-aviso-ir', aviso.destino.texto);
+    ir.href = aviso.destino.href;
+    ir.dataset.foco = `para-voce:${aviso.id}`;
+    texto.append(ir);
+  }
   const lado = el('span', 'fin-aviso-lado');
   lado.append(el('span', 'fin-aviso-valor', aviso.valor), el('span', 'fin-aviso-quando', aviso.quando));
   li.append(marca, texto, lado);
@@ -289,6 +302,8 @@ export function createFinancasView({ raiz, api, agora }) {
   let aviso = null;
   let fimDoAviso = null;
   let focarDepois = null;
+  /** O endereço cujo item já veio para a vista: a releitura de um minuto não rola a tela de novo. */
+  let alvoLevado = null;
 
   const destravada = () => Boolean(chave?.destravada);
 
@@ -442,10 +457,35 @@ export function createFinancasView({ raiz, api, agora }) {
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
       if (lido && dados) lido.textContent = lidoQuando(dados.lidoEm, agora());
+      levarAoAlvo();
       return;
     }
     pintado = agoraMostra;
     repintar();
+    levarAoAlvo();
+  }
+
+  /**
+   * O "ir até lá" (gflexdev/financas#45): o item que o endereço pede (a conta, a Conexão, o Financiamento, a Conta
+   * fixa) fica marcado e, a primeira vez que aparece com aquele endereço, vem para a vista e recebe o foco (aberto, se
+   * é a linha da conta no celular). Antes de os dados chegarem, espera a próxima pintura.
+   */
+  function levarAoAlvo() {
+    const pedido = alvoDoEndereco(location.hash);
+    if (!pedido) {
+      alvoLevado = null;
+      return;
+    }
+    const no = raiz.querySelector(`[data-alvo="${CSS.escape(pedido)}"]`);
+    if (!no) return;
+    no.classList.add('fin-alvo');
+    if (alvoLevado === location.hash) return;
+    alvoLevado = location.hash;
+    if (no.tagName === 'DETAILS') no.open = true;
+    if (!no.matches('a, button, summary, [tabindex]')) no.tabIndex = -1;
+    (no.tagName === 'DETAILS' ? no.querySelector('summary') : no).focus({ preventScroll: true });
+    // Sem rolagem suave: a pintura seguinte (a área que termina de ler) a interromperia no meio.
+    no.scrollIntoView?.({ block: 'center' });
   }
 
   /** Pinta de novo e devolve o foco ao mesmo controle (o <summary> da conta, o Enviar extrato), pelo data-foco. */
@@ -766,17 +806,18 @@ export function createFinancasView({ raiz, api, agora }) {
     // Fora do Extrato ele esquece a lista: de volta, lê de novo (uma correção nos Gastos muda a classificação).
     if (antes === 'extrato') extrato.limpar();
     if (celular.matches) focarDepois = nova === 'resumo' ? `area:${antes}` : 'subtela';
+    // Antes de pintar: o item que o endereço pede (levarAoAlvo) rola depois, por cima deste.
+    if (celular.matches && nova !== 'resumo') raiz.scrollIntoView?.({ block: 'start' });
     mostrar(true);
     // Travou enquanto lia: o que chegou não fica na memória.
     const daNova = daArea[nova];
     if (daNova && destravada()) daNova.ler().then(() => (destravada() ? aberta && mostrar() : daNova.limpar()));
-    if (celular.matches && nova !== 'resumo') raiz.scrollIntoView?.({ block: 'start' });
   }
 
   // ---------- O Resumo ----------
 
   function paraVoceSecao(p) {
-    const itens = paraVoce(p);
+    const itens = paraVoce(p, divs.lista());
     const { no } = secao(TITULO_PARA_VOCE(itens.length));
     if (!itens.length) {
       const nada = nadaParaVoce(p);
@@ -786,6 +827,13 @@ export function createFinancasView({ raiz, api, agora }) {
     const lista = el('ul', 'fin-avisos');
     lista.append(...itens.map(itemDoAviso));
     no.append(lista);
+    const mais = maisNoParaVoce(p, divs.lista());
+    if (mais) {
+      const link = el('a', 'fin-botao fin-botao-linha fin-para-voce-mais', mais.texto);
+      link.href = mais.href;
+      link.dataset.foco = 'para-voce:mais';
+      no.append(link);
+    }
     return no;
   }
 
