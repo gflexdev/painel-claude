@@ -14,12 +14,16 @@
 // da passkey); destravada, a faixa "aberta até" com o Travar agora, e a tela trava sozinha quando os 15 minutos acabam.
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
+import { createExtrato } from './financas-extrato-view.js';
 import { createCaixa } from './financas-caixa-view.js';
 import { createContas } from './financas-contas-view.js';
 import { contasDaArea, VER_NO_EXTRATO } from './financas-contas.js';
 import { createGastosDoCelular } from './financas-gastos-celular-view.js';
 import { createCompromissos } from './financas-compromissos-view.js';
 import { createCartoes } from './financas-cartoes-view.js';
+import { ritmoSecao } from './financas-ritmo-view.js';
+import { createDivergencias } from './financas-divergencias-view.js';
+import { contagemDaAba } from './financas-divergencias.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -116,17 +120,19 @@ function cabecaDaConta(conta, tag) {
 
 /** Os movimentos que não cabem no cartão (gflexdev/financas#34): quantos e o link para o Extrato. */
 function maisNoExtrato(conta) {
-  const link = el('a', 'fin-link', VER_NO_EXTRATO.texto);
-  link.href = VER_NO_EXTRATO.href;
+  const link = el('a', 'fin-link', VER_NO_EXTRATO);
+  link.href = conta.noExtrato;
   const no = el('p', 'fin-aviso-conta', `${conta.mais}, `);
   no.append(link);
   return no;
 }
 
-/** Tela larga: o cartão da conta, com a tabela de movimentos e, na Conta manual, o envio do extrato. */
-function cartaoDaConta(conta, envio) {
+/** Tela larga: o cartão da conta, com a linha do saldo, a tabela de movimentos e, na Conta manual, o envio do extrato. */
+function cartaoDaConta(conta, envio, linha = () => null) {
   const no = el('article', `fin-conta${conta.falta ? ' falta' : ''}`);
   no.append(cabecaDaConta(conta, 'h3'));
+  const saldo = linha(conta);
+  if (saldo) no.append(saldo);
   if (conta.linhas.length) no.append(tabelaDaConta(conta));
   if (conta.mais) no.append(maisNoExtrato(conta));
   if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
@@ -135,7 +141,7 @@ function cartaoDaConta(conta, envio) {
 }
 
 /** Celular: a linha compacta (nome, saldo e uma frase) que abre os movimentos e, na Conta manual, o envio do extrato. */
-function linhaDaConta(conta, abertas, envio) {
+function linhaDaConta(conta, abertas, envio, linha = () => null) {
   const no = el('details', `fin-conta-linha${conta.falta ? ' falta' : ''}`);
   no.dataset.ref = conta.ref;
   no.open = abertas.has(conta.ref);
@@ -145,6 +151,9 @@ function linhaDaConta(conta, abertas, envio) {
   const nome = el('strong', 'fin-conta-nome', conta.nome);
   const sub = el('span', `fin-linha-sub${conta.falta ? ' falta' : ''}`, conta.resumoCelular);
   resumo.append(nome, saldoGrande(conta));
+  // A linha do saldo à direita do valor (gflexdev/financas#47).
+  const saldo = linha(conta);
+  if (saldo) resumo.append(saldo);
   if (conta.linhas.length || conta.aviso || conta.extrato) {
     const seta = el('span', 'fin-linha-seta', '›');
     seta.setAttribute('aria-hidden', 'true');
@@ -225,8 +234,12 @@ export function createFinancasView({ raiz, api, agora }) {
   let timer = null;
   /** A área aberta (AREAS), pelo endereço. */
   let area = 'resumo';
-  /** O gasto da Casa no mês de hoje, para o Resumo: null (lendo), { relatorio } ou { erro } (com o relatório de antes, se havia). */
-  let gastoDoMes = null;
+  /**
+   * A série dos Gastos de cada lado até o mês de hoje (gflexdev/financas#48): null (lendo), { serie } ou { erro } (com a
+   * série de antes, se havia). Dá o gasto do mês e o ritmo no Resumo e a cor de cada Categoria em todas as áreas.
+   */
+  let series = { casa: null, gflex: null };
+  const serieDo = (lado) => series[lado]?.serie ?? null;
   /** O que a última pintura mostrou: igual, a releitura só troca o "lido há" (o foco e o leitor de tela ficam onde estão). */
   let pintado = null;
   /** O envio do extrato por conta (ref): { arquivo } enquanto envia, { resultado } até o próximo envio; `anunciar` se é novo. */
@@ -245,17 +258,22 @@ export function createFinancasView({ raiz, api, agora }) {
     if (arquivo && pedindo) enviar(pedindo, arquivo);
   });
   raiz.after(seletor);
-  const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
+  const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao, serie: serieDo });
   const contas = createContas({ api, agora, repintar: () => aberta && mostrar(true), caixa, secao });
   raiz.after(gastos.janela);
+  const extrato = createExtrato({ api, celular, repintar: () => aberta && mostrar(true), preencher, caixa, corrigir: gastos.corrigir });
+  raiz.after(extrato.folha);
   /** No celular, os Gastos só de leitura (gflexdev/financas#35). */
-  const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa });
+  const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa, serie: serieDo });
   const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
   const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
   const cartoes = createCartoes({ api, caixa, secao, tabela, repintar: () => aberta && mostrar(true) });
   /** As áreas que leem a sua rota só abertas. */
   const daArea = { compromissos: comp, cartoes };
-  const caixaProjetado = createCaixa({ repintar: () => aberta && mostrar(true), secao, caixa });
+  /** As Divergências (gflexdev/financas#44): lidas em qualquer área, porque a aba mostra a contagem. */
+  const divs = createDivergencias({ api, caixa, secao, preencher, repintar: () => aberta && mostrar(true) });
+  raiz.after(divs.janela);
+  const caixaProjetado = createCaixa({ api, repintar: () => aberta && mostrar(true), secao, caixa });
 
   /** O estado da Chave (GET /api/financas/chave); null até a primeira leitura. */
   let chave = null;
@@ -277,19 +295,23 @@ export function createFinancasView({ raiz, api, agora }) {
   /** Trava na tela: some com os valores e fecha a janela dos Gastos, se estiver aberta. */
   function travarNaTela() {
     // Estava aberta e o foco estava nela (ou na janela dos Gastos): ele vai ao Destravar, não ao body.
-    if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open)) focarDepois = 'chave';
+    if (destravada() && (raiz.contains(document.activeElement) || gastos.janela.open || divs.janela.open)) focarDepois = 'chave';
     clearTimeout(fim);
     clearTimeout(fimDoAviso);
     aviso = null;
     chave = chave ? { ...chave, destravada: false, restaMs: 0 } : chave;
     dados = null;
-    gastoDoMes = null;
+    series = { casa: null, gflex: null };
     qr = null;
     gastos.usar(null);
+    extrato.limpar();
     gastosDoCelular.usar(null);
     comp.limpar();
     cartoes.limpar();
+    divs.limpar();
+    caixaProjetado.limpar();
     if (gastos.janela.open) gastos.janela.close();
+    if (divs.janela.open) divs.janela.close();
   }
 
   /** A sessão acaba em `restaMs`: a tela trava na hora, sem esperar a releitura de um minuto. */
@@ -347,15 +369,13 @@ export function createFinancasView({ raiz, api, agora }) {
     }
   }
 
-  /** O relatório dos Gastos da Casa no mês de hoje, nos dois tamanhos de tela (o número do Resumo). */
-  async function lerGastoDoMes() {
+  /** A série dos Gastos dos dois lados até o mês de hoje, nos dois tamanhos de tela. */
+  async function lerSeries() {
     const p = dados?.projecao;
     if (!p) return;
-    try {
-      gastoDoMes = { relatorio: await api.get(`/api/financas/gastos?lado=casa&mes=${mesDeHoje(p)}`) };
-    } catch (error) {
-      gastoDoMes = { ...gastoDoMes, erro: error.message };
-    }
+    const lidas = await Promise.all(['casa', 'gflex'].map((lado) => api.get(`/api/financas/gastos/serie?lado=${lado}&mes=${mesDeHoje(p)}`)
+      .then((serie) => ({ serie }), (error) => ({ ...series[lado], erro: error.message }))));
+    series = { casa: lidas[0], gflex: lidas[1] };
   }
 
   async function carregar() {
@@ -363,7 +383,7 @@ export function createFinancasView({ raiz, api, agora }) {
     lendo = true;
     await ler();
     // Compromissos e Cartões leem a sua rota só abertos.
-    if (destravada()) await Promise.all([lerGastos(), lerGastoDoMes(), daArea[area]?.ler()]);
+    if (destravada()) await Promise.all([lerGastos(), lerSeries(), area === 'resumo' ? caixaProjetado.ler() : null, daArea[area]?.ler(), divs.ler()]);
     lendo = false;
     if (aberta) mostrar();
   }
@@ -417,7 +437,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, !destravada() ? null : celular.matches ? gastosDoCelular.retrato() : gastos.retrato(),
-      area, gastoDoMes, daArea[area]?.retrato() ?? null,
+      area, series, daArea[area]?.retrato() ?? null, area === 'resumo' ? caixaProjetado.retrato() : null, divs.retrato(),
     ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
@@ -515,20 +535,20 @@ export function createFinancasView({ raiz, api, agora }) {
     if (resultado.contagens) {
       await ler();
       resultado.relido = !falha;
-      await Promise.all([lerGastos(), lerGastoDoMes()]);
+      await Promise.all([lerGastos(), lerSeries()]);
     }
     envios.set(conta.ref, { resultado, anunciar: true });
     if (aberta) mostrar(true);
   }
 
-  function lado(id, titulo, origem, contas) {
+  function lado(id, titulo, origem, contas, linha) {
     const { no, h2 } = secao(titulo);
     h2.append(' ', el('span', 'fin-origem', origem));
     if (!contas.length) {
       no.append(caixa(LADO_VAZIO[id].titulo, LADO_VAZIO[id].texto));
       return no;
     }
-    no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas, envioDaConta) : cartaoDaConta(c, envioDaConta))));
+    no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas, envioDaConta, linha) : cartaoDaConta(c, envioDaConta, linha))));
     return no;
   }
 
@@ -665,15 +685,18 @@ export function createFinancasView({ raiz, api, agora }) {
    * com o seu -view.js; a que não está aqui mostra o vazio.
    */
   const CONTEUDO = {
-    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), celular.matches ? null : proximosDiasSecao(p)],
+    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), ritmoSecao(series, { secao }), celular.matches ? null : proximosDiasSecao(p)],
     contas: (p) => {
       const lados = el('div', 'fin-lados');
-      lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDaArea(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDaArea(p, 'gflex')));
+      const linha = contas.linhaDoSaldo(p);
+      lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDaArea(p, 'casa'), linha), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDaArea(p, 'gflex'), linha));
       return [lados, ...contas.secoes(p), el('p', 'fin-rodape', TEXTOS.rodape)];
     },
     gastos: () => [celular.matches ? gastosDoCelular.secao() : gastos.secao()],
+    extrato: (p) => extrato.secao(p),
     compromissos: (p) => [semContaSecao(p), ...comp.secoes(p)],
     cartoes: () => cartoes.secoes(celular.matches),
+    divergencias: () => divs.secoes(),
   };
 
   /** Painel largo: as abas, links com aria-current na área aberta; o data-foco devolve o foco à aba depois da troca. */
@@ -683,6 +706,7 @@ export function createFinancasView({ raiz, api, agora }) {
     nav.append(...AREAS.map((a) => {
       const link = el('a', 'fin-aba', a.nome);
       link.href = a.rota;
+      if (a.id === 'divergencias') contarNa(link, 'fin-aba-contagem', (c) => (c.alerta ? `⚠ ${c.n}` : String(c.n)));
       link.dataset.foco = `aba:${a.id}`;
       if (a.id === area) link.setAttribute('aria-current', 'page');
       return link;
@@ -707,22 +731,40 @@ export function createFinancasView({ raiz, api, agora }) {
   function listaDasAreas(p) {
     const nav = el('nav', 'fin-areas');
     nav.setAttribute('aria-label', 'Áreas de Finanças');
-    nav.append(...areasDoCelular(p).map((a) => {
+    nav.append(...areasDoCelular(p, divs.lista()).map((a) => {
       const link = el('a', 'fin-area-linha');
       link.href = a.rota;
       link.dataset.foco = `area:${a.id}`;
       const seta = el('span', 'fin-linha-seta', '›');
       seta.setAttribute('aria-hidden', 'true');
       link.append(el('span', 'fin-area-nome', a.nome), a.nota ? el('span', 'fin-area-nota', a.nota) : '', seta);
+      if (a.id === 'divergencias') contarNa(link, 'fin-area-alerta', (c) => (c.alerta ? '⚠' : ''), link.firstChild);
       return link;
     }));
     return nav;
+  }
+
+  /**
+   * A contagem das Divergências no link da área (gflexdev/financas#44), sem o falta classificar; o ⚠ no erro quando
+   * alguma não bate. O nome do link diz tudo em palavras: a marca é só reforço.
+   */
+  function contarNa(link, classe, marca, depoisDe = null) {
+    const c = contagemDaAba(divs.lista());
+    const texto = c.n ? marca(c) : '';
+    if (!texto) return;
+    link.setAttribute('aria-label', c.rotulo);
+    const no = el('span', `${classe}${c.alerta ? ' alerta' : ''}`, texto);
+    no.setAttribute('aria-hidden', 'true');
+    if (depoisDe) depoisDe.after(no);
+    else link.append(' ', no);
   }
 
   /** A troca de área pelo endereço. No celular o foco vai ao nome da subtela, e de volta ao Resumo, à linha da área. */
   function trocarArea(nova) {
     const antes = area;
     area = nova;
+    // Fora do Extrato ele esquece a lista: de volta, lê de novo (uma correção nos Gastos muda a classificação).
+    if (antes === 'extrato') extrato.limpar();
     if (celular.matches) focarDepois = nova === 'resumo' ? `area:${antes}` : 'subtela';
     mostrar(true);
     // Travou enquanto lia: o que chegou não fica na memória.
@@ -751,7 +793,7 @@ export function createFinancasView({ raiz, api, agora }) {
   function numerosSecao(p) {
     const no = el('section', 'fin-numeros');
     no.setAttribute('aria-label', 'Os números do dia');
-    no.append(...numerosDoDia(p, gastoDoMes).map((n) => {
+    no.append(...numerosDoDia(p, series.casa).map((n) => {
       const link = el('a', 'fin-numero');
       link.href = n.href;
       link.dataset.foco = `numero:${n.id}`;
@@ -804,6 +846,8 @@ export function createFinancasView({ raiz, api, agora }) {
         // O render do app chama a cada snapshot: só o link novo ou a área nova repintam (a visão só redesenha quando muda, #149).
         if (areaDoEndereco(location.hash) !== area) trocarArea(areaDoEndereco(location.hash));
         else if (doLink) mostrar(true);
+        // O mesmo Extrato com outro filtro no endereço (um link de outra área, o voltar do Chrome).
+        else if (area === 'extrato') extrato.seguir(location.hash);
         return;
       }
       aberta = true;
@@ -818,6 +862,7 @@ export function createFinancasView({ raiz, api, agora }) {
       aberta = false;
       clearInterval(timer);
       qr = null;
+      extrato.limpar();
     },
   };
 }

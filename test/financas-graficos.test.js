@@ -118,3 +118,79 @@ test('as cores dos gráficos de Finanças: 6 séries e "Outras", só em tokens (
   const css = readFileSync(new URL('../public/financas.css', import.meta.url), 'utf8');
   for (const s of [1, 2, 3, 4, 5, 6, 'outras']) assert.match(css, new RegExp(`\\.fin-serie-${s}\\b[^}]*var\\(--cb-fin-${s === 'outras' ? 'outras' : `serie-${s}`}\\)`));
 });
+
+test('bala com a cor de cada linha: a barra segue a coisa (a Categoria); sem cor, a neutra', () => {
+  const f = bala({
+    frase: 'x', legenda: 'x', colunas: ['Categoria', 'Este mês', 'Média'], formatar: reais,
+    linhas: [{ rotulo: 'Mercado', valor: 120, alvo: 100, cor: 2 }, { rotulo: 'Lazer', valor: 10, alvo: 40, cor: 'outras' }, { rotulo: 'Escola', valor: 5, alvo: 0 }],
+  });
+  assert.deepEqual(classes(f).filter((c) => c.startsWith('fin-grafico-barra')), [
+    'fin-grafico-barra fin-serie-2', 'fin-grafico-barra fin-serie-outras', 'fin-grafico-barra fin-grafico-valor',
+  ]);
+});
+
+test('barras com o que fica à parte (o Extraordinário): fora da pilha, na mesma escala, na legenda e na tabela', () => {
+  const f = barras({
+    frase: 'x', legenda: 'Gastos por mês', rotulo: 'Mês', formatar: reais,
+    series: [{ nome: 'Mercado', cor: 1 }, { nome: 'Outras', cor: 'outras' }],
+    aparte: { nome: 'Extraordinário' },
+    grupos: [{ rotulo: 'nov', valores: [10, 5], aparte: 0 }, { rotulo: 'dez', valores: [20, 0], aparte: 40 }],
+  });
+  assert.deepEqual(f.tabela.colunas, ['Mês', 'Mercado', 'Outras', 'Total', 'Extraordinário']);
+  assert.deepEqual(f.tabela.linhas[1], ['dez', 'R$ 20', 'R$ 0', 'R$ 20', 'R$ 40']);
+  assert.deepEqual(f.series.map((s) => [s.nome, s.cor]), [['Mercado', 1], ['Outras', 'outras'], ['Extraordinário', 'aparte']]);
+  const aparte = f.formas.filter(([, a]) => a.class === 'fin-grafico-barra fin-serie-aparte');
+  // Zero não desenha nada.
+  assert.equal(aparte.length, 1);
+  // O maior valor é o que fica à parte: ele enche a altura, e a pilha do mês fica com metade.
+  const [dez] = aparte;
+  const pilha = f.formas.find(([, a]) => a.class === 'fin-grafico-barra fin-serie-1' && a.height > 30);
+  assert.equal(dez[1].height, 90);
+  assert.equal(pilha[1].height, 45);
+  assert.ok(dez[1].x > pilha[1].x, 'ao lado da pilha');
+  assert.deepEqual(f.dicaEm(0.9).linhas, ['dez', 'Mercado: R$ 20', 'Outras: R$ 0', 'Total: R$ 20', 'Extraordinário: R$ 40']);
+});
+
+test('degraus com a linha tracejada (a média): na escala, com o nome no fim, e a tabela com as duas', () => {
+  const f = degraus({
+    frase: 'x', legenda: 'Ritmo', colunas: ['Dia', 'Este mês', 'Média'], rotuloX: (x) => `dia ${x}`,
+    pontos: [{ x: 1, y: 0, valor: '0' }, { x: 2, y: 50, valor: '50' }],
+    tracejada: { nome: 'média', pontos: [{ x: 1, y: 10, valor: '10' }, { x: 2, y: 20, valor: '20' }, { x: 3, y: 100, valor: '100' }] },
+  });
+  assert.deepEqual(f.tabela.linhas, [['dia 1', '0', '10'], ['dia 2', '50', '20'], ['dia 3', '—', '100']]);
+  assert.ok(classes(f).includes('fin-grafico-linha tracejada'));
+  assert.deepEqual(f.eixo, ['dia 1', 'dia 3']);
+  // A linha do mês acaba no último ponto dela; a tracejada vai até o fim da escala, com o nome lá.
+  const linha = f.formas.find(([, a]) => a.class === 'fin-grafico-linha')[1].d;
+  assert.ok(!linha.includes('M100 ') && !/L100 /.test(linha), linha);
+  assert.deepEqual(f.rotulos.map((r) => [r.x, r.texto]), [[100, 'média']]);
+  assert.deepEqual(f.dicaEm(1).linhas, ['dia 3', 'Este mês: —', 'Média: 100']);
+  assert.deepEqual(f.dicaEm(0.5).linhas, ['dia 2', 'Este mês: 50', 'Média: 20']);
+});
+
+// ---------- A linha pequena (gflexdev/financas#47) ----------
+import { linhaPequena } from '../public/financas-graficos.js';
+
+test('linha pequena: só a forma, sem eixo; o passado contínuo, o futuro tracejado e a marca de hoje, com a frase', () => {
+  const f = linhaPequena({
+    frase: 'O saldo foi de R$ 10 a R$ 20 hoje; pela projeção, R$ 0 em 2 dias.',
+    passado: [{ x: -2, y: 10 }, { x: -1, y: 20 }, { x: 0, y: 20 }],
+    futuro: [{ x: 0, y: 20 }, { x: 2, y: 0 }],
+  });
+  assert.equal(f.frase, 'O saldo foi de R$ 10 a R$ 20 hoje; pela projeção, R$ 0 em 2 dias.');
+  // Em degraus, de -2 a 2 dias na largura toda; o mais alto e o mais baixo com o respiro.
+  assert.deepEqual(f.formas, [
+    ['line', { x1: 50, x2: 50, y1: 0, y2: 100, class: 'fin-grafico-hoje' }],
+    ['path', { d: 'M0 50H25V8H50V8', class: 'fin-grafico-linha' }],
+    ['path', { d: 'M50 8H100V92', class: 'fin-grafico-linha previsto' }],
+  ]);
+  assert.equal(f.eixo, undefined, 'sem eixo: os números ficam no cartão');
+});
+
+test('linha pequena: saldo que não muda fica no meio; sem futuro, só o passado', () => {
+  const f = linhaPequena({ frase: 'x', passado: [{ x: -1, y: 5 }, { x: 0, y: 5 }], futuro: [] });
+  assert.deepEqual(f.formas, [
+    ['line', { x1: 100, x2: 100, y1: 0, y2: 100, class: 'fin-grafico-hoje' }],
+    ['path', { d: 'M0 50H100V50', class: 'fin-grafico-linha' }],
+  ]);
+});

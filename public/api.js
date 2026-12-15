@@ -92,6 +92,7 @@ export function createApi(getToken) {
     get: (path) => request(path),
     post: (path, payload) => request(path, { method: 'POST', body: JSON.stringify(payload ?? {}) }),
     put: (path, payload) => request(path, { method: 'PUT', body: JSON.stringify(payload ?? {}) }),
+    delete: (path) => request(path, { method: 'DELETE' }),
     /** Um arquivo (File) como veio, no corpo: o extrato OFX de Finanças. */
     postArquivo: (path, arquivo) => request(path, { method: 'POST', body: arquivo, headers: { 'Content-Type': 'application/octet-stream' } }),
     /**

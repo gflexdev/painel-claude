@@ -1,14 +1,14 @@
 // O Resumo de Finanças (#/financas, quadros Web-Fin-Resumo e Cel-Fin-Resumo, gflexdev/financas#32 e #33): Para você, os
 // quatro números do dia, o caixa projetado, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
 // contas sobre a Projeção (e o relatório dos Gastos da Casa no mês); o financas-view.js desenha.
+import { contagemDaAba } from './financas-divergencias.js';
 import { AREAS, dia, diasEntre, dinheiro, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
+import { porcentoSobreAMedia, RITMO_IGUAL, ritmoAteHoje } from './financas-gastos-serie.js';
 
 /** Para você mostra no máximo tantos itens. */
 export const ITENS_DE_PARA_VOCE = 5;
 /** Os próximos dias da lista do Resumo. */
 const DIAS_DA_LISTA = 7;
-/** Até tantos por cento de diferença, o gasto está "no ritmo da média". */
-const RITMO_IGUAL = 5;
 
 export const TITULO_PARA_VOCE = (n) => (n ? `Para você, ${n}` : 'Para você');
 
@@ -34,15 +34,12 @@ const LISTA = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 const NOME_DO_LADO = { casa: 'Casa', gflex: 'GFLEX' };
 
 /**
- * O gasto do mês até hoje contra a média até o mesmo dia. `destaque` vai em negrito (sem cor, como a Diferença).
- * shortcut: a média até o dia é a do mês inteiro na proporção dos dias; troque pela média acumulada por dia quando o
- * serviço der a série dos Gastos (gflexdev/financas#48).
+ * O gasto do mês até o dia contra a média acumulada até o mesmo dia (o ritmo da série dos Gastos, gflexdev/financas#48).
+ * `destaque` vai em negrito (sem cor, como a Diferença).
  */
-export function ritmoDoGasto(total, media, hoje) {
-  if (!media) return { destaque: '', texto: 'sem média dos 3 meses anteriores' };
-  const [ano, mes, diaDoMes] = String(hoje).slice(0, 10).split('-').map(Number);
-  const diasDoMes = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
-  const porcento = Math.round((total / (media * diaDoMes / diasDoMes) - 1) * 100);
+export function ritmoDoGasto(total, media, diaDoMes) {
+  const porcento = porcentoSobreAMedia(total, media);
+  if (porcento === null) return { destaque: '', texto: 'sem média dos 3 meses anteriores' };
   const ate = `média até o dia ${diaDoMes}`;
   if (Math.abs(porcento) < RITMO_IGUAL) return { destaque: '', texto: `no ritmo da ${ate}` };
   return porcento > 0 ? { destaque: `+${porcento}%`, texto: ` sobre a ${ate}` } : { destaque: `${-porcento}%`, texto: ` abaixo da ${ate}` };
@@ -79,12 +76,13 @@ function faturas(p) {
   };
 }
 
-/** O gasto da Casa no mês. `gasto`: null (lendo), { erro } ou { relatorio } (GET /api/financas/gastos do mês de hoje). */
+/** O gasto da Casa no mês até hoje. `gasto`: null (lendo), { erro } ou { serie } (GET /api/financas/gastos/serie). */
 function gastoDoMes(p, gasto) {
   const base = { id: 'gasto', rotulo: `Gasto da Casa em ${soOMes(mesDeHoje(p))}`, negativo: false, href: rotaDa('gastos') };
-  if (!gasto?.relatorio) return { ...base, valor: '—', destaque: '', nota: gasto?.erro ? 'não consegui ler os Gastos' : 'lendo os Gastos…' };
-  const { destaque, texto } = ritmoDoGasto(gasto.relatorio.total, gasto.relatorio.average, p.today);
-  return { ...base, valor: dinheiro(gasto.relatorio.total), destaque, nota: texto };
+  const hoje = gasto?.serie && ritmoAteHoje(gasto.serie);
+  if (!hoje) return { ...base, valor: '—', destaque: '', nota: gasto?.erro ? 'não consegui ler os Gastos' : 'lendo os Gastos…' };
+  const { destaque, texto } = ritmoDoGasto(hoje.total, hoje.average, hoje.day);
+  return { ...base, valor: dinheiro(hoje.total), destaque, nota: texto };
 }
 
 /** Os quatro números do dia, na ordem do quadro; cada um leva à área de onde ele vem. */
@@ -103,8 +101,9 @@ export function proximos7Dias(p) {
 }
 
 /** No celular, o Resumo termina na lista das outras áreas, cada uma com uma nota curta quando a Projeção já diz algo. */
-export function areasDoCelular(p) {
+export function areasDoCelular(p, divergencias = null) {
   const notas = {
+    divergencias: contagemDaAba(divergencias).nota,
     contas: plural(p.accounts.length, 'conta', 'contas'),
     gastos: soOMes(mesDeHoje(p)),
     compromissos: Array.isArray(p.commitments) && p.commitments.length ? plural(p.commitments.length, 'Compromisso', 'Compromissos') : '',
