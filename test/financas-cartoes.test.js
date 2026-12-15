@@ -8,8 +8,10 @@ import { Readable } from 'node:stream';
 import { createFinancas, createFinancasRoutes } from '../src/financas.js';
 import { createScreenTokenCheck } from '../src/tokens.js';
 import {
-  abasDosCartoes, EXPLICACAO_DA_FATURA, graficoDasFaturas, mesCurto, TODOS, VAZIOS_DOS_CARTOES, vistaDosCartoes,
+  abasDosCartoes, cartaoDoEndereco, enderecoDoCartao, EXPLICACAO_DA_FATURA, graficoDasFaturas, mesCurto, TODOS, VAZIOS_DOS_CARTOES,
+  vistaDosCartoes,
 } from '../public/financas-cartoes.js';
+import { destinoDaDivergencia } from '../public/financas-divergencias.js';
 
 const NBSP = ' ';
 const reais = (texto) => `R$${NBSP}${texto}`;
@@ -176,6 +178,10 @@ test('Todos: soma as faturas por mês e lista as parcelas de todos, com o cartã
     { rotulo: 'jan/27', valores: [0, 160, 520] }, { rotulo: 'fev', valores: [0, 0, 680] },
   ]);
   assert.match(graficoDasFaturas(v, false).frase, /^Faturas de todos os cartões: /);
+  // No celular, da aberta em diante e sem a coluna da fechada (entra no já lançado): a tabela cabe em 320 px.
+  const celular = graficoDasFaturas(v, true);
+  assert.deepEqual(celular.series.map((s) => s.nome), ['Já lançado', 'Estimativa pela média']);
+  assert.deepEqual(celular.grupos.map((g) => g.valores), [[560, 0], [160, 520], [0, 680]]);
   assert.deepEqual(v.parcelas.map((p) => [p.compra, p.cartao, p.acaba]), [
     ['LOJA EXEMPLO', 'Exemplo A', 'jul/27'], ['LOJA EXEMPLO B', 'Cartão da esposa', 'fev/27'], ['CURSO EXEMPLO', 'Exemplo A', 'dez/26'],
   ]);
@@ -188,5 +194,14 @@ test('os vazios dizem por que e o próximo passo', () => {
   assert.match(VAZIOS_DOS_CARTOES.cartoes.texto, /agente de Finanças/);
   assert.ok(VAZIOS_DOS_CARTOES.parcelas.titulo);
   assert.ok(VAZIOS_DOS_CARTOES.faturas.titulo);
+});
+
+test('o endereço leva a um cartão: o link das Divergências abre a aba dele, e Todos é a área sem o parâmetro', () => {
+  const { href } = destinoDaDivergencia({ area: 'cartoes', filter: { cartao: 'pluggy:a' } });
+  assert.equal(cartaoDoEndereco(href), 'pluggy:a');
+  assert.equal(vistaDosCartoes(AREA.cartoes, cartaoDoEndereco(href)).id, 'pluggy:a');
+  assert.equal(cartaoDoEndereco('#/financas/cartoes'), '');
+  assert.equal(enderecoDoCartao('pluggy:a'), href);
+  assert.equal(enderecoDoCartao(TODOS), '#/financas/cartoes');
 });
 

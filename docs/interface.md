@@ -143,6 +143,17 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   do mês numa tabela (dia, nome com o lado, a conta e o estado, e a transferência da Conta de passagem; valor com sinal,
   sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Os gráficos (#39) entram depois dos
   números e os Lançamentos previstos (#38) depois das Contas fixas.
+- **Área Cartões** (gflexdev/financas#40, quadro Web-Fin-Cartoes): lê a sua rota só aberta. Um cartão por vez,
+  escolhido nos botões de alternar (`aria-pressed`; "Todos" soma, e só aparece com mais de um cartão), que quebram de
+  linha em 320 px; o endereço diz o cartão (`#/financas/cartoes?cartao=<ref>`, o link das Divergências), e trocar de
+  cartão troca o endereço sem nova entrada no histórico. Ao lado, de onde vem (Open Finance ou a Fatura em PDF). Dois
+  números: a Fatura aberta (fecha e vence) e o Limite (o disponível, a barra do usado na tinta suave e "X de Y usados";
+  a partir de 90%, a barra no erro e "limite quase todo usado" escrito). Depois, as Faturas: as fechadas, a aberta e as
+  próximas em barras na mesma escala, as fechadas em "outras", o já lançado na cor da série e a estimativa pela média
+  tracejada na mesma cor (no celular, só da aberta em diante); e as Compras parceladas numa tabela (compra, "N de M"
+  com a barra dos Compromissos, valor, o mês da última). No cartão da esposa, a frase de que a Fatura entra pelo agente,
+  em PDF. A análise do mês (#41) entra depois das parcelas. O módulo dos gráficos ganhou a série `tracejada` (o
+  previsto): só o contorno, tracejado, na cor da série, também na legenda; a cor das séries virou `currentColor`.
 - **Área Divergências** (gflexdev/financas#44, sem quadro no canvas): a fila do serviço em três grupos, na ordem
   dele: **Não bate** (o cartão no erro e ⚠ no título, como a Divergência da Mesa), **Falta dado** e **Falta classificar**
   (neutros). Cada item diz o que não bate, a descrição e os valores (com o esperado, quando há), o que fazer e o lado

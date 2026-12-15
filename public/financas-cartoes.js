@@ -36,6 +36,12 @@ export const VAZIOS_DOS_CARTOES = Object.freeze({
 
 export const EXPLICACAO_DA_FATURA = 'Este cartão não está no Open Finance: a Fatura dele entra pelo agente de Finanças, em PDF. Mande o PDF na conversa quando ela fechar.';
 
+const ROTA_DOS_CARTOES = '#/financas/cartoes';
+/** O cartão pedido no endereço (#/financas/cartoes?cartao=<ref>, o link das Divergências); '' sem ele. */
+export const cartaoDoEndereco = (hash) => new URLSearchParams(String(hash ?? '').split('?')[1] ?? '').get('cartao') ?? '';
+/** O endereço da área num cartão; Todos é a área sem o parâmetro. */
+export const enderecoDoCartao = (id) => (!id || id === TODOS ? ROTA_DOS_CARTOES : `${ROTA_DOS_CARTOES}?cartao=${encodeURIComponent(id)}`);
+
 /** As abas: "Todos" só com mais de um cartão, e uma por cartão. */
 export const abasDosCartoes = (cartoes) => [
   ...(cartoes.length > 1 ? [{ id: TODOS, nome: 'Todos' }] : []),
@@ -154,14 +160,15 @@ export function graficoDasFaturas(v, celular) {
     frase: fraseDasFaturas(v),
     legenda: `Faturas de ${v.nome}`,
     rotulo: 'Mês',
+    // No celular a fechada (a da esposa no mês da aberta) entra no já lançado: cinco colunas de dinheiro não cabem em 320 px.
     series: [
-      { nome: 'Fechada', cor: 'outras' },
+      ...(celular ? [] : [{ nome: 'Fechada', cor: 'outras' }]),
       { nome: 'Já lançado', cor: 1 },
       { nome: 'Estimativa pela média', cor: 1, tracejada: true },
     ],
     grupos: faturas.map((f, i) => ({
       rotulo: i === 0 || f.mes.endsWith('-01') ? mesCurto(f.mes) : MESES_CURTOS[Number(f.mes.slice(5, 7)) - 1],
-      valores: [f.fechada, f.lancada, f.estimada],
+      valores: celular ? [f.fechada + f.lancada, f.estimada] : [f.fechada, f.lancada, f.estimada],
     })),
     formatar: dinheiro,
   };

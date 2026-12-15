@@ -848,6 +848,8 @@ export function createFinancasView({ raiz, api, agora }) {
         else if (doLink) mostrar(true);
         // O mesmo Extrato com outro filtro no endereço (um link de outra área, o voltar do Chrome).
         else if (area === 'extrato') extrato.seguir(location.hash);
+        // Os Cartões em outro cartão (o link de uma Divergência com a área já aberta).
+        else if (area === 'cartoes' && cartoes.seguir(location.hash)) mostrar(true);
         return;
       }
       aberta = true;

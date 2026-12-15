@@ -1,11 +1,13 @@
 // A área Cartões de Finanças (#/financas/cartoes, gflexdev/financas#40, quadro Web-Fin-Cartoes): um cartão por vez,
 // escolhido nos botões de alternar (Todos soma), com a fatura aberta e a barra do limite, as faturas fechadas e as
 // próximas num gráfico de barras (o previsto tracejado; no celular, só da aberta em diante) e as compras parceladas
-// em curso com a barra dos Compromissos. Lê GET /api/financas/cartoes só com a área aberta (ao abrir e a cada minuto);
+// em curso com a barra dos Compromissos. O endereço diz o cartão (`?cartao=<ref>`, o link das Divergências). Lê GET /api/financas/cartoes só com a área aberta (ao abrir e a cada minuto);
 // travada, esquece o que leu. Só mostra. Camada de DOM sobre financas-cartoes.js.
 import { el } from './format.js';
 import { barras, figura } from './financas-graficos.js';
-import { abasDosCartoes, graficoDasFaturas, VAZIOS_DOS_CARTOES as VAZIOS, vistaDosCartoes } from './financas-cartoes.js';
+import {
+  abasDosCartoes, cartaoDoEndereco, enderecoDoCartao, graficoDasFaturas, VAZIOS_DOS_CARTOES as VAZIOS, vistaDosCartoes,
+} from './financas-cartoes.js';
 
 /**
  * @param {{ api: object, caixa: Function, secao: Function, tabela: Function, repintar: () => void }} deps
@@ -17,6 +19,17 @@ export function createCartoes({ api, caixa, secao, tabela, repintar }) {
   let leitura = null;
   /** A aba escolhida: sobrevive à releitura; a que sumiu cai na primeira. */
   let escolhida = null;
+  /** O `?cartao=` do endereço já seguido: só um endereço novo (o link das Divergências, o voltar) troca a aba. */
+  let doEndereco = null;
+
+  /** Segue o cartão do endereço, se ele mudou; devolve se mudou. */
+  function seguir(hash) {
+    const pedido = cartaoDoEndereco(hash);
+    if (pedido === doEndereco) return false;
+    doEndereco = pedido;
+    escolhida = pedido || null;
+    return true;
+  }
 
   /** Um cartão por vez: botões de alternar (aria-pressed), como os lados do caixa. */
   function alternar(cartoes, id) {
@@ -31,6 +44,9 @@ export function createCartoes({ api, caixa, secao, tabela, repintar }) {
       botao.addEventListener('click', () => {
         if (a.id === escolhida) return;
         escolhida = a.id;
+        // O endereço diz o cartão, sem nova entrada no histórico (o voltar sai da área), como os filtros do Extrato.
+        history.replaceState(null, '', location.pathname + location.search + enderecoDoCartao(a.id));
+        doEndereco = cartaoDoEndereco(location.hash);
         repintar();
       });
       return botao;
@@ -115,8 +131,10 @@ export function createCartoes({ api, caixa, secao, tabela, repintar }) {
     /** Travada: nada do que foi lido fica na memória da tela. */
     limpar() { leitura = null; },
     retrato: () => JSON.stringify([leitura, escolhida]),
+    seguir,
     /** As seções da área; a análise do mês (gflexdev/financas#41) entra depois das parcelas. */
     secoes(celular) {
+      seguir(location.hash);
       if (!leitura) {
         const lendo = el('div', 'fin-caixa');
         lendo.setAttribute('aria-busy', 'true');
