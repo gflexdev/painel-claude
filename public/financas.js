@@ -46,8 +46,8 @@ export const ehFinancas = (hash) => ROTA_DE_AREA.test(hash ?? '') || /^#\/financ
 export const areaDoEndereco = (hash) => ROTA_DE_AREA.exec(hash ?? '')?.[1] ?? 'resumo';
 
 /** Os campos do endereço que levam a um item de cada área (o "ir até lá" de Para você e das Divergências, #45). */
-const ALVOS_DA_AREA = Object.freeze({ contas: ['conta', 'conexao'], compromissos: ['financiamento', 'contaFixa'] });
-/** O item que o endereço pede (`conta:<ref>`, `conexao:<id>`, `financiamento:<id>`, `contaFixa:<id>`), ou null. */
+const ALVOS_DA_AREA = Object.freeze({ contas: ['conta', 'conexao'], compromissos: ['financiamento', 'contaFixa', 'compromisso'] });
+/** O item que o endereço pede (`conta:<ref>`, `conexao:<id>`, `financiamento:<id>`, `contaFixa:<id>`, `compromisso:<id>`), ou null. */
 export function alvoDoEndereco(hash) {
   const campos = ALVOS_DA_AREA[areaDoEndereco(hash)];
   if (!campos) return null;

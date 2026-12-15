@@ -254,6 +254,18 @@ test('Para você junta os Avisos de hoje e as Divergências que não batem, pelo
   assert.equal(paraVoce({ ...PROJECAO, avisos }).length, 4);
 });
 
+test('Para você: a parcela leva ao Financiamento (o id traz o contrato) ou ao Compromisso à mão (pela parcela)', () => {
+  const parcela = (id) => aviso(id, '2026-12-20', '2026-12-13', { kind: 'parcela', accountRef: null, text: 'Contrato de exemplo: 7ª parcela vence em 20/12. Abra Finanças.' });
+  const p = { ...PROJECAO, commitments: [{ id: 'c1', name: 'Terreno de exemplo', installments: [{ id: 'i1' }, { id: 'i2' }] }] };
+  const destinos = (ids) => paraVoce({ ...p, avisos: ids.map(parcela) }).map((i) => i.destino);
+  assert.deepEqual(destinos(['parcela:l1:7:0', 'parcela:l2:8', 'parcela:i2', 'parcela:outra']), [
+    { href: '#/financas/compromissos?financiamento=l1', texto: 'Abrir Compromissos' },
+    { href: '#/financas/compromissos?financiamento=l2', texto: 'Abrir Compromissos' },
+    { href: '#/financas/compromissos?compromisso=c1', texto: 'Abrir Compromissos' },
+    { href: '#/financas/compromissos', texto: 'Abrir Compromissos' },
+  ]);
+});
+
 test('Para você: "Ver as N" abre Divergências quando há mais do que cabe', () => {
   const avisos = [1, 2, 3, 4].map((n) => aviso(`falta_de_saldo:a:${n}`, `2026-12-2${n}`, '2026-12-12'));
   const divs = [
@@ -272,6 +284,7 @@ test('o item que o endereço pede: a conta ou a Conexão nas Contas, o Financiam
   assert.equal(alvoDoEndereco('#/financas/contas?conexao=item1'), 'conexao:item1');
   assert.equal(alvoDoEndereco('#/financas/compromissos?financiamento=l1'), 'financiamento:l1');
   assert.equal(alvoDoEndereco('#/financas/compromissos?contaFixa=f1'), 'contaFixa:f1');
+  assert.equal(alvoDoEndereco('#/financas/compromissos?compromisso=c1'), 'compromisso:c1');
   assert.equal(alvoDoEndereco('#/financas/compromissos?conta=a'), null, 'a conta é das Contas');
   assert.equal(alvoDoEndereco('#/financas/contas'), null);
   assert.equal(alvoDoEndereco('#/financas/extrato?conta=a'), null, 'o Extrato filtra, não leva a um item');

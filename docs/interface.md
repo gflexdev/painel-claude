@@ -102,7 +102,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   recebe o foco; de volta ao Resumo, o foco vai à linha da área. A área sem conteúdo mostra uma caixa que diz o que vem
   ali e onde ver por enquanto. O Resumo tem Para você (os Avisos que já chegaram ao celular e as Divergências que não
   batem, até 5, pelo prazo; cada item com um botão neutro que leva ao lugar onde se resolve: a conta ou a Conexão em
-  Contas, a parcela em Compromissos, a Divergência onde a área Divergências leva; o Aviso de Conexão sem valor; a
+  Contas, a parcela no Financiamento ou no Compromisso à mão, em Compromissos, a Divergência onde a área Divergências leva; o Aviso de Conexão sem valor; a
   Divergência no erro, como a falta de saldo; quando não cabe, "Ver as N Divergências" abaixo da lista; sem nenhum,
   "Nada precisa de você hoje", neutro), os quatro números do dia (o caixa de cada lado, só as contas correntes, com a
   variação desde ontem pelos saldos para trás de cada conta, só com o sinal, sem cor, e sem ela enquanto lê ou se falta
@@ -112,7 +112,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   O caixa negativo usa o erro com o sinal. Contas fica com as contas de cada lado e o Enviar extrato; Compromissos com
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
   abaixo). O "ir até lá" que
-  chega a Contas (`?conta=`, `?conexao=`) ou a Compromissos (`?financiamento=`, `?contaFixa=`) leva o item à vista,
+  chega a Contas (`?conta=`, `?conexao=`) ou a Compromissos (`?financiamento=`, `?contaFixa=`, `?compromisso=`) leva o item à vista,
   com o foco nele e a borda do foco (aberto, se é a linha da conta no celular), uma vez por endereço. A fatura de um cartão
   abre Cartões nele (`?cartao=`): o número das faturas, quando são de um cartão só, e o título do evento de fatura nos
   movimentos de Contas e nos próximos 7 dias, um link quando o serviço diz o cartão (a Fatura importada não diz).

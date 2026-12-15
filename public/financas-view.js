@@ -219,6 +219,8 @@ function barraDeParcelas(c) {
 
 function cartaoDoCompromisso(c) {
   const no = el('article', 'fin-conta');
+  // O "ir até lá" da parcela de um Compromisso à mão (?compromisso=, gflexdev/financas#30).
+  if (c.id) no.dataset.alvo = `compromisso:${c.id}`;
   const cabeca = el('div', 'fin-conta-cabeca');
   cabeca.append(el('h3', 'fin-conta-nome', c.nome));
   if (c.quem) cabeca.append(el('span', 'fin-quando', c.quem));

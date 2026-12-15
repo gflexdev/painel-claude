@@ -12,10 +12,23 @@ const DIAS_DA_LISTA = 7;
 
 export const TITULO_PARA_VOCE = (n) => (n ? `Para você, ${n}` : 'Para você');
 
-/** Onde se resolve um Aviso: a Conexão ou a conta nas Contas; a parcela nos Compromissos. */
-function destinoDoAviso(aviso) {
+/**
+ * O item da parcela de um Aviso nos Compromissos. O id é `parcela:<grupo>`: o do Financiamento traz o contrato
+ * (`<loanId>:<n>`, ou o id do evento, `<loanId>:<n>:0`); o do Compromisso à mão é o id da parcela, achado nos
+ * Compromissos da Projeção. Sem achar, a área.
+ */
+function alvoDaParcela(aviso, p) {
+  const grupo = String(aviso.id ?? '').replace(/^parcela:/, '');
+  const [primeiro, ...resto] = grupo.split(':');
+  if (resto.length) return { financiamento: primeiro };
+  const compromisso = (p.commitments ?? []).find((c) => c.installments?.some((i) => i.id === grupo));
+  return compromisso ? { compromisso: compromisso.id } : {};
+}
+
+/** Onde se resolve um Aviso: a Conexão ou a conta nas Contas; a parcela no Financiamento ou no Compromisso. */
+function destinoDoAviso(aviso, p) {
   if (aviso.goTo) return destinoDaDivergencia(aviso.goTo);
-  if (aviso.kind === 'parcela') return { href: comFiltro('compromissos'), texto: 'Abrir Compromissos' };
+  if (aviso.kind === 'parcela') return { href: comFiltro('compromissos', alvoDaParcela(aviso, p)), texto: 'Abrir Compromissos' };
   return { href: comFiltro('contas', { conta: aviso.accountRef ?? '' }), texto: 'Abrir Contas' };
 }
 
@@ -31,7 +44,7 @@ function linhaDaDivergencia(d) {
 
 /** Todos os itens de hoje, pelo prazo: os Avisos que já chegaram ao celular e as Divergências que não batem. */
 function itensDeHoje(p, divergencias) {
-  const avisos = p.avisos.filter((a) => a.from <= p.today).map((a) => ({ prazo: a.date, linha: () => ({ ...linhaDoAviso(a, p), destino: destinoDoAviso(a) }) }));
+  const avisos = p.avisos.filter((a) => a.from <= p.today).map((a) => ({ prazo: a.date, linha: () => ({ ...linhaDoAviso(a, p), destino: destinoDoAviso(a, p) }) }));
   const naoBatem = (divergencias ?? []).filter((d) => d.type === 'nao_bate').map((d) => ({ prazo: d.deadline ?? d.date, linha: () => linhaDaDivergencia(d) }));
   return [...avisos, ...naoBatem].sort((a, b) => a.prazo.localeCompare(b.prazo));
 }
