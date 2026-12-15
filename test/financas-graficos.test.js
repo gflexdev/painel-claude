@@ -157,3 +157,30 @@ test('degraus com a linha tracejada (a média): na escala, com o nome no fim, e 
   assert.deepEqual(f.dicaEm(1).linhas, ['dia 3', 'Este mês: —', 'Média: 100']);
   assert.deepEqual(f.dicaEm(0.5).linhas, ['dia 2', 'Este mês: 50', 'Média: 20']);
 });
+
+// ---------- A linha pequena (gflexdev/financas#47) ----------
+import { linhaPequena } from '../public/financas-graficos.js';
+
+test('linha pequena: só a forma, sem eixo; o passado contínuo, o futuro tracejado e a marca de hoje, com a frase', () => {
+  const f = linhaPequena({
+    frase: 'O saldo foi de R$ 10 a R$ 20 hoje; pela projeção, R$ 0 em 2 dias.',
+    passado: [{ x: -2, y: 10 }, { x: -1, y: 20 }, { x: 0, y: 20 }],
+    futuro: [{ x: 0, y: 20 }, { x: 2, y: 0 }],
+  });
+  assert.equal(f.frase, 'O saldo foi de R$ 10 a R$ 20 hoje; pela projeção, R$ 0 em 2 dias.');
+  // Em degraus, de -2 a 2 dias na largura toda; o mais alto e o mais baixo com o respiro.
+  assert.deepEqual(f.formas, [
+    ['line', { x1: 50, x2: 50, y1: 0, y2: 100, class: 'fin-grafico-hoje' }],
+    ['path', { d: 'M0 50H25V8H50V8', class: 'fin-grafico-linha' }],
+    ['path', { d: 'M50 8H100V92', class: 'fin-grafico-linha previsto' }],
+  ]);
+  assert.equal(f.eixo, undefined, 'sem eixo: os números ficam no cartão');
+});
+
+test('linha pequena: saldo que não muda fica no meio; sem futuro, só o passado', () => {
+  const f = linhaPequena({ frase: 'x', passado: [{ x: -1, y: 5 }, { x: 0, y: 5 }], futuro: [] });
+  assert.deepEqual(f.formas, [
+    ['line', { x1: 100, x2: 100, y1: 0, y2: 100, class: 'fin-grafico-hoje' }],
+    ['path', { d: 'M0 50H100V50', class: 'fin-grafico-linha' }],
+  ]);
+});

@@ -16,6 +16,7 @@ import {
   linhasDosGastos, mesDeHoje, mesSemGastos, mudarMes, naturezasDoLado, nomeDoMes, NOMES_DOS_LADOS, pedidoDaCorrecao, resultadoDaCorrecao,
   rotuloDaCategoria, rotuloDaMedia, rotuloDoMesAnterior, rotuloDoProximoMes, semExtraordinario, semGastos, soOMes, TEXTOS_DOS_GASTOS as T,
 } from './financas.js';
+import { enderecoDoExtrato, TEXTOS_DO_EXTRATO as T_EXTRATO } from './financas-extrato.js';
 
 const SETA_ANTERIOR = 'M15 6l-6 6 6 6';
 const SETA_PROXIMA = 'M9 6l6 6-6 6';
@@ -145,8 +146,9 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao, se
 
   /**
    * Abre a janela para uma Transação. `atual`: { natureza, categoriaId, categoria, source, extraordinario, emAberto }.
+   * `aoSalvar(resultado)`, de quem abriu de fora dos Gastos (o Extrato): o resultado vai para ele, não para o lado.
    */
-  async function abrir(transacao, lado, atual, foco) {
+  async function abrir(transacao, lado, atual, foco, aoSalvar = null) {
     if (janela.open || abrindo) return;
     abrindo = true;
     const categorias = await categoriasDaJanela(lado, atual).finally(() => { abrindo = false; });
@@ -367,7 +369,9 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao, se
       }
       terminar();
       const destino = pedido.correcao ? destinoDaCorrecao(pedido.correcao, categorias, lado) : '';
-      resultados.set(lado, { ...resultadoDaCorrecao({ pedido, destino, transacao: linha, lado, decididas, falhaDaMarca }), anunciar: true });
+      const resultado = { ...resultadoDaCorrecao({ pedido, destino, transacao: linha, lado, decididas, falhaDaMarca }), anunciar: true };
+      if (aoSalvar) aoSalvar(resultado);
+      else resultados.set(lado, resultado);
       janela.close();
       // Os totais recalculados: o serviço classifica na leitura (ADR 0005 do financas).
       await ler();
@@ -455,8 +459,12 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao, se
         const caixaDaLista = el('div', 'fin-lista');
         caixaDaLista.id = id;
         nome.querySelector('button').setAttribute('aria-controls', id);
+        const noExtrato = el('a', 'fin-botao fin-botao-linha fin-ver-no-extrato', T_EXTRATO.verNoExtrato);
+        noExtrato.href = enderecoDoExtrato({ categoria: l.id, mes });
+        noExtrato.setAttribute('aria-label', `Ver ${l.nome} de ${soOMes(mes)} no Extrato`);
         caixaDaLista.append(conteudoDaLista(chave, `Transações de ${l.nome} em ${soOMes(mes)}`, (t, linha) => botaoDeAcao(T.corrigir, `${T.corrigir} ${linha.titulo} de ${linha.dia}`, `corrigir:${t.ref}`,
           () => abrir(t, lado, { natureza: 'gasto', categoriaId: l.id, categoria: l.nome, source: t.source, extraordinario: false, emAberto: false }, { foco: `corrigir:${t.ref}`, reserva: chave }))));
+        caixaDaLista.append(noExtrato);
         td.append(caixaDaLista);
         linhaDaLista.append(td);
         corpo.append(linhaDaLista);
@@ -618,6 +626,8 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao, se
 
   return {
     janela,
+    /** A janela de correção, para o Extrato abrir com a mesma: (transacao, lado, atual, foco, aoSalvar). */
+    corrigir: abrir,
     /** A Projeção da última leitura: o mês de hoje e os nomes das contas vêm dela. */
     usar(p) { projecao = p; },
     ler,

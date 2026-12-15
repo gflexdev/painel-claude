@@ -117,7 +117,10 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Conta de passagem só com as saídas), a linha do zero mais forte, o trecho abaixo de zero no erro, o rótulo de hoje e
   o do menor saldo, e um tique com o nome curto em cada fatura e parcela. O título diz que é projeção, por isso a linha
   é contínua. No celular, um lado por vez, alternado pelos botões Casa e GFLEX acima do gráfico (`aria-pressed`), a
-  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela).
+  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela). Acima do gráfico, o seletor 30, 60 e 90 dias
+  (gflexdev/financas#46, os mesmos botões de alternar): só o gráfico muda de horizonte; os Avisos, as Faturas nos
+  próximos 30 dias e o resto da visão ficam nos 30. Nome de tique que encostaria no anterior some na tela (fica na
+  dica e na tabela).
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
   "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
   importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
@@ -125,6 +128,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   app do banco", neutro como o "falta dado") e **Reservas** por tipo (o total geral e o de cada grupo, com a quantidade
   de aplicações, e uma barra de uma cor só, a tinta suave, do tamanho da fração do maior grupo; a barra é só reforço e
   fica fora do leitor de tela, porque o valor está escrito). As Reservas dizem que não entram no caixa dos 30 dias.
+- **Linha do saldo das Contas** (gflexdev/financas#47): no cartão de cada conta, abaixo da cabeça, a linha pequena dos
+  últimos 90 dias e dos próximos 30 (`linhaPequena` de `financas-graficos.js`): em degraus, o passado contínuo, o
+  futuro da projeção tracejado e a marca de hoje, na tinta suave. É a exceção ao "Ver como tabela": só a forma, sem
+  eixo, dica nem tabela, porque os números ficam no cartão; o leitor de tela ouve a frase (de quanto a quanto hoje e
+  quanto pela projeção). No celular fica embaixo do valor, à direita: ao lado dele o nome não caberia em 320 px. Sem
+  saldo, ou se a leitura falha, a conta fica sem linha. O "ver no Extrato" do cartão abre o Extrato filtrado pela conta.
 - **Área Compromissos** (gflexdev/financas#36, quadros Web-Fin-Compromissos e Cel-Fin-Compromissos): lê a sua rota
   só aberta. Três números que não são links (falta pagar, quanto sai por mês, quando acaba o último), em 3 colunas ou um
   embaixo do outro quando a visão estreita (seis dígitos não cabem em meia coluna de 320 px). Depois, Financiamentos (um
@@ -173,6 +182,18 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   `role="img"` com o valor e a média no nome, e o "Ver como tabela" abre a tabela equivalente (Categoria, mês, Média,
   Diferença). As barras são de CSS. Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
   "Fora dos Gastos". O mês sem nada num lado mostra só a caixa "Nenhum Gasto", sem o total zerado.
+- **Extrato** (gflexdev/financas#42, sem quadro): a área `#/financas/extrato` lista as Transações dos dois lados, a mais
+  nova primeiro, agrupadas por dia; com o filtro de uma conta, cada dia diz o saldo no fim dele (negativo no erro, com o
+  sinal). Cada linha: a descrição, a conta e a origem (Open Finance, extrato OFX, Fatura em PDF), a Categoria ou "em
+  aberto" (neutro, como nos Gastos), de onde veio a decisão e o valor só com o sinal. Os filtros (lado, conta, período,
+  natureza, Categoria, só em aberto) ficam no endereço (`?lado=&conta=&mes=&de=&ate=&natureza=&categoria=&aberto=1`),
+  para o voltar e para os links de outras áreas (`enderecoDoExtrato`); a busca pela descrição não: vai só no corpo do
+  POST e se perde ao sair da área. Lê 50 por vez ("Ver mais antigas"). Corrigir e Classificar abrem a janela dos Gastos,
+  e o "Correção salva" aparece acima da lista, que é relida. O rodapé diz quantas Movimentações internas e Retiradas
+  ficaram fora dos Gastos. Nos Gastos, a Categoria aberta termina com "Ver no Extrato" (a Categoria e o mês). No
+  celular: linhas de duas alturas (descrição e valor; conta e Categoria; a decisão sai), o botão "Filtrar (N)" abre os
+  filtros numa folha embaixo (`#fin-filtros`), sem Corrigir nem Classificar.
+
 - **Gastos em série** (gflexdev/financas#48): a cor de uma Categoria vem de uma função só (`coresDasCategorias`, em
   `public/financas-gastos-serie.js`), sobre a série dos Gastos do lado até o mês de hoje: as 6 maiores do período (o
   Repasse à esposa conta como uma), pela ordem, ganham `--cb-fin-serie-1` a `-6`; as outras, "Outras". Os Gastos dos
