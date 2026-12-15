@@ -5,13 +5,12 @@
 // Travada, esquece o que leu. Camada de DOM sobre financas-divergencias.js.
 import { el } from './format.js';
 import { confirmar } from './confirmacao.js';
+import { novoId } from './financas-pecas.js';
 import {
   confirmacaoDaConferida, erroDaFila, gruposDasDivergencias, VAZIO_DAS_DIVERGENCIAS as VAZIO,
 } from './financas-divergencias.js';
 
 const ROTA = '/api/financas/divergencias';
-let contagem = 0;
-const novoId = () => `fin-div-${++contagem}`;
 
 /**
  * @param {{ api: object, caixa: Function, secao: Function, preencher: Function, repintar: Function }} deps
@@ -75,7 +74,7 @@ export function createDivergencias({ api, caixa, secao, preencher, repintar }) {
     const li = el('li', `fin-div${item.naoBate ? ' nao-bate' : ''}`);
     const texto = el('div', 'fin-div-texto');
     const titulo = el('strong', 'fin-div-titulo');
-    titulo.id = novoId();
+    titulo.id = novoId('fin-div');
     if (item.naoBate) {
       const marca = el('span', 'fin-div-marca', '⚠');
       marca.setAttribute('aria-hidden', 'true');

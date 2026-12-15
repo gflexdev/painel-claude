@@ -4,12 +4,13 @@
 // já tem; com 60 ou 90 (gflexdev/financas#46, o seletor acima) lê GET /api/financas/caixa?dias= ao escolher e a cada
 // minuto, só para o gráfico: os Avisos e o resto da visão ficam nos 30 dias. Travada, esquece o que leu.
 import { el } from './format.js';
+import { semPonto } from './financas.js';
+import { grupoDeAlternar } from './financas-pecas.js';
 import { degraus, figura } from './financas-graficos.js';
 import { caixaProjetado } from './financas-resumo.js';
 
 const LADOS = [['casa', 'Casa'], ['gflex', 'GFLEX']];
 const HORIZONTES = [30, 60, 90];
-const semPonto = (texto) => String(texto ?? '').replace(/\.$/, '');
 
 /** @param {{ api: object, repintar: () => void, secao: Function, caixa: Function }} opcoes as peças da visão (financas-view.js) */
 export function createCaixa({ api, repintar, secao, caixa }) {
@@ -57,45 +58,27 @@ export function createCaixa({ api, repintar, secao, caixa }) {
 
   /** O seletor de 30, 60 e 90 dias, acima do gráfico (os mesmos botões de alternar dos lados). */
   function horizonte() {
-    const grupo = el('div', 'fin-alternar');
-    grupo.setAttribute('role', 'group');
-    grupo.setAttribute('aria-label', 'Dias do caixa');
-    grupo.append(...HORIZONTES.map((n) => {
-      const botao = el('button', '', `${n} dias`);
-      botao.type = 'button';
-      botao.dataset.foco = `caixa:${n}`;
-      botao.setAttribute('aria-pressed', String(n === dias));
-      botao.addEventListener('click', async () => {
-        if (n === dias) return;
+    return grupoDeAlternar({
+      classe: 'fin-alternar', rotulo: 'Dias do caixa', opcoes: HORIZONTES.map((n) => ({ id: n, nome: `${n} dias` })), atual: dias, foco: 'caixa',
+      escolher: async (n) => {
         dias = n;
         if (leitura?.dias !== n) leitura = null;
         repintar();
         if (n === 30) return;
         await ler();
         repintar();
-      });
-      return botao;
-    }));
-    return grupo;
+      },
+    });
   }
 
   function alternar() {
-    const grupo = el('div', 'fin-alternar');
-    grupo.setAttribute('role', 'group');
-    grupo.setAttribute('aria-label', 'Lado do caixa');
-    grupo.append(...LADOS.map(([id, nome]) => {
-      const botao = el('button', '', nome);
-      botao.type = 'button';
-      botao.dataset.foco = `caixa:${id}`;
-      botao.setAttribute('aria-pressed', String(id === ladoDoCelular));
-      botao.addEventListener('click', () => {
-        if (id === ladoDoCelular) return;
+    return grupoDeAlternar({
+      classe: 'fin-alternar', rotulo: 'Lado do caixa', opcoes: LADOS.map(([id, nome]) => ({ id, nome })), atual: ladoDoCelular, foco: 'caixa',
+      escolher: (id) => {
         ladoDoCelular = id;
         repintar();
-      });
-      return botao;
-    }));
-    return grupo;
+      },
+    });
   }
 
   return {

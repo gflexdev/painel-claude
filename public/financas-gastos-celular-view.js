@@ -5,6 +5,7 @@
 // Lê GET /api/financas/gastos (os dois lados do mês), como o painel largo.
 import { el } from './format.js';
 import { icone } from './icone.js';
+import { grupoDeAlternar } from './financas-pecas.js';
 import {
   dinheiro, gastosForaDoAr, leituraDoLado, linhaDaTransacao, mesDeHoje, mesSemGastos, mudarMes, nomeDoMes, NOMES_DOS_LADOS, rotuloDoMesAnterior,
   rotuloDoProximoMes, semExtraordinario, semGastos, soOMes, colunaDoMes, TEXTOS_DOS_GASTOS as T,
@@ -76,22 +77,13 @@ export function createGastosDoCelular({ api, agora, repintar, caixa, serie }) {
 
   /** Casa ou GFLEX, um de cada vez: botões de alternar (aria-pressed). */
   function seletorDoLado() {
-    const grupo = el('div', 'fin-seg');
-    grupo.setAttribute('role', 'group');
-    grupo.setAttribute('aria-label', 'Lado');
-    grupo.append(...LADOS.map((id) => {
-      const b = el('button', '', NOMES_DOS_LADOS[id]);
-      b.type = 'button';
-      b.dataset.foco = `lado:${id}`;
-      b.setAttribute('aria-pressed', String(id === lado));
-      b.addEventListener('click', () => {
-        if (id === lado) return;
+    return grupoDeAlternar({
+      classe: 'fin-seg', rotulo: 'Lado', opcoes: LADOS.map((id) => ({ id, nome: NOMES_DOS_LADOS[id] })), atual: lado, foco: 'lado',
+      escolher: (id) => {
         lado = id;
         repintar();
-      });
-      return b;
-    }));
-    return grupo;
+      },
+    });
   }
 
   function gastoDoMes(relatorio) {

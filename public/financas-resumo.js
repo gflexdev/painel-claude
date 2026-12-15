@@ -2,7 +2,7 @@
 // quatro números do dia, o caixa projetado, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
 // contas sobre a Projeção (e o relatório dos Gastos da Casa no mês); o financas-view.js desenha.
 import { comFiltro, contagemDaAba, destinoDaDivergencia, itemDaDivergencia } from './financas-divergencias.js';
-import { AREAS, cartaoDaFatura, dia, diaAntes, diasEntre, dinheiro, enderecoDoCartao, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
+import { AREAS, cartaoDaFatura, dia, diaAntes, diasEntre, dinheiro, enderecoDoCartao, linhaDoAviso, mesDeHoje, plural, rotaDaArea, semAviso, soOMes, valorComSinal } from './financas.js';
 import { porcentoSobreAMedia, RITMO_IGUAL, ritmoAteHoje } from './financas-gastos-serie.js';
 
 /** Para você mostra no máximo tantos itens. */
@@ -122,11 +122,10 @@ function caixaDoLado(p, lado, saldos) {
   else if (semSaldo.length) nota = `sem o saldo da ${LISTA.format(semSaldo.map((c) => c.name))}`;
   return {
     id: lado, rotulo: `Caixa da ${NOME_DO_LADO[lado]} hoje`, valor: comSaldo.length ? dinheiro(soma) : '—', destaque: '', nota,
-    negativo: comSaldo.length > 0 && Math.round(soma * 100) < 0, href: rotaDa('contas'),
+    negativo: comSaldo.length > 0 && Math.round(soma * 100) < 0, href: rotaDaArea('contas'),
   };
 }
 
-const rotaDa = (id) => AREAS.find((a) => a.id === id).rota;
 const todosOsEventos = (p) => [...p.accounts.flatMap((l) => l.events), ...(p.unassigned ?? [])];
 
 /** As faturas que vencem nos 30 dias da Projeção, de todas as contas; de um cartão só, o número abre Cartões nele. */
@@ -144,7 +143,7 @@ function faturas(p) {
 
 /** O gasto da Casa no mês até hoje. `gasto`: null (lendo), { erro } ou { serie } (GET /api/financas/gastos/serie). */
 function gastoDoMes(p, gasto) {
-  const base = { id: 'gasto', rotulo: `Gasto da Casa em ${soOMes(mesDeHoje(p))}`, negativo: false, href: rotaDa('gastos') };
+  const base = { id: 'gasto', rotulo: `Gasto da Casa em ${soOMes(mesDeHoje(p))}`, negativo: false, href: rotaDaArea('gastos') };
   const hoje = gasto?.serie && ritmoAteHoje(gasto.serie);
   if (!hoje) return { ...base, valor: '—', destaque: '', nota: gasto?.erro ? 'não consegui ler os Gastos' : 'lendo os Gastos…' };
   const { destaque, texto } = ritmoDoGasto(hoje.total, hoje.average, hoje.day);

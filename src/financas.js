@@ -9,8 +9,10 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readBody, sendJson } from './http.js';
 
 export const ROTA_DE_FINANCAS = '/api/financas';
+/** Um uuid (o id de uma Conta manual, de uma Categoria, de uma Regra), para montar as expressões abaixo. */
+const UUID_TEXTO = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** O envio do extrato de uma Conta manual: o id é o uuid que vem depois de `manual:` (outro texto não chega ao serviço). */
-const ROTA_DO_EXTRATO = /^\/api\/financas\/contas-manuais\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/extrato$/i;
+const ROTA_DO_EXTRATO = new RegExp(`^/api/financas/contas-manuais/(${UUID_TEXTO})/extrato$`, 'i');
 /** O mesmo limite do serviço (2 MB): o painel não carrega o que ele recusaria. */
 export const LIMITE_DO_EXTRATO = 2 * 1024 * 1024;
 const TEMPO_DO_ENVIO_MS = 60_000;
@@ -28,8 +30,8 @@ const ROTA_DA_BUSCA = '/api/financas/extrato';
 /** As Regras pela tela (gflexdev/financas#43): a lista (GET) e cada Regra pelo id (PUT edita, DELETE apaga). */
 const ROTA_DAS_REGRAS = '/api/financas/regras';
 const ROTA_DA_REGRA = /^\/api\/financas\/regras\/([^/]+)$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
+const UUID = new RegExp(`^${UUID_TEXTO}$`, 'i');
+const ROTA_DA_CATEGORIA = new RegExp(`^/api/financas/gastos/categorias/(${UUID_TEXTO})/transacoes$`, 'i');
 /** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão, as Contas fixas do mês e os Lançamentos previstos (#38). */
 const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
 /** A área Cartões (gflexdev/financas#40): `mes` é opcional e vai como `month` (a análise do mês, #41). */
@@ -54,9 +56,9 @@ const ROTAS_DAS_CONTAS = {
 };
 /** A linha do saldo de uma conta (gflexdev/financas#47): o `ref` da conta, como na Projeção, que o serviço valida de novo. */
 const ROTA_DOS_SALDOS = /^\/api\/financas\/contas\/([^/]{1,200})\/saldos$/;
-const REF_DA_CONTA = /^(?:pluggy:[\w-]{1,100}|manual:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const REF_DA_CONTA = new RegExp(`^(?:pluggy:[\\w-]{1,100}|manual:${UUID_TEXTO})$`);
 /** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
-export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
+export const REF_DA_TRANSACAO = new RegExp(`^(?:pluggy:[\\w-]+|ofx:${UUID_TEXTO}:.+)$`, 'i');
 const LADOS = new Set(['casa', 'gflex']);
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -285,11 +287,12 @@ async function lerObjeto(req) {
 const CORPO_INVALIDO = 'o pedido não é um objeto JSON de até 4 KB';
 
 /**
- * O pedido dos Gastos que o navegador fez, como o serviço o recebe: { metodo, caminho, corpo?, ehValido } ou { erro } (400).
- * O que vai no caminho passou pelos formatos acima; o corpo da correção é relido (só JSON, só objeto).
- * @returns {Promise<object | null>} null quando o caminho não é dos Gastos
+ * O pedido de Finanças que o navegador fez (os Gastos, o Extrato, as Regras, as áreas), como o serviço o recebe:
+ * { metodo, caminho, corpo?, ehValido } ou { erro } (400). O que vai no caminho passou pelos formatos acima; o corpo é
+ * relido (só JSON, só objeto) e conferido campo a campo onde o serviço tem campos.
+ * @returns {Promise<object | null>} null quando o caminho não é repassado ao serviço
  */
-async function pedidoDosGastos(req, url) {
+async function pedidoDoRepasse(req, url) {
   const lado = url.searchParams.get('lado');
   const mes = url.searchParams.get('mes');
   const daLista = (caminho, ehValido) => (req.method !== 'GET' ? { metodo: 405 } : { metodo: 'GET', caminho, ehValido });
@@ -401,7 +404,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
       if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras(\/[^/]+)?$|conexoes$|investimentos$|compromissos$|cartoes$|extrato$|caixa$|divergencias(\/|$))/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
-        const pedido = await pedidoDosGastos(req, url);
+        const pedido = await pedidoDoRepasse(req, url);
         if (!pedido) return false;
         if (pedido.metodo === 405 || pedido.erro) {
           req.resume();

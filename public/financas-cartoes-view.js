@@ -5,6 +5,8 @@
 // cores dos Gastos, as maiores compras, as Assinaturas com o total anual e o parcelado contra à vista. O endereço diz o cartão (`?cartao=<ref>`, o link das Divergências). Lê GET /api/financas/cartoes só com a área aberta (ao abrir e a cada minuto);
 // travada, esquece o que leu. Só mostra. Camada de DOM sobre financas-cartoes.js.
 import { el } from './format.js';
+import { semPonto } from './financas.js';
+import { grupoDeAlternar } from './financas-pecas.js';
 import { barras, figura } from './financas-graficos.js';
 import { coresDasCategorias } from './financas-gastos-serie.js';
 import {
@@ -17,7 +19,6 @@ import {
  *   série dos Gastos do lado (a cor de cada Categoria), ou null.
  */
 export function createCartoes({ api, caixa, secao, tabela, repintar, serie }) {
-  const semPonto = (texto) => String(texto ?? '').replace(/\.$/, '');
   /** null (lendo), { area } ou { erro } (com a área de antes, se havia). */
   let leitura = null;
   /** A aba escolhida: sobrevive à releitura; a que sumiu cai na primeira. */
@@ -36,25 +37,16 @@ export function createCartoes({ api, caixa, secao, tabela, repintar, serie }) {
 
   /** Um cartão por vez: botões de alternar (aria-pressed), como os lados do caixa. */
   function alternar(cartoes, id) {
-    const grupo = el('div', 'fin-alternar fin-cartoes-abas');
-    grupo.setAttribute('role', 'group');
-    grupo.setAttribute('aria-label', 'Cartão');
-    grupo.append(...abasDosCartoes(cartoes).map((a) => {
-      const botao = el('button', '', a.nome);
-      botao.type = 'button';
-      botao.dataset.foco = `cartao:${a.id}`;
-      botao.setAttribute('aria-pressed', String(a.id === id));
-      botao.addEventListener('click', () => {
-        if (a.id === escolhida) return;
-        escolhida = a.id;
+    return grupoDeAlternar({
+      classe: 'fin-alternar fin-cartoes-abas', rotulo: 'Cartão', opcoes: abasDosCartoes(cartoes), atual: id, foco: 'cartao',
+      escolher: (novo) => {
+        escolhida = novo;
         // O endereço diz o cartão, sem nova entrada no histórico (o voltar sai da área), como os filtros do Extrato.
-        history.replaceState(null, '', location.pathname + location.search + enderecoDoCartao(a.id));
+        history.replaceState(null, '', location.pathname + location.search + enderecoDoCartao(novo));
         doEndereco = cartaoDoEndereco(location.hash);
         repintar();
-      });
-      return botao;
-    }));
-    return grupo;
+      },
+    });
   }
 
   function numero(n, extra = []) {

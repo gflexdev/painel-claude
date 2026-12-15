@@ -1,7 +1,7 @@
 // O Extrato (gflexdev/financas#42): todas as Transações da Casa e da GFLEX numa lista só, a mais nova primeiro,
 // agrupadas por dia. Puro, sem DOM: o filtro que vai no endereço (menos a busca, que vai só no corpo do POST), o pedido
 // ao serviço e os textos de cada linha; o financas-extrato-view.js desenha.
-import { diaCompleto, dinheiro, foraDosGastos, mudarMes, nomeDoMes, NOMES_DOS_LADOS, ORIGEM, valorComSinal } from './financas.js';
+import { diaAntes, diaCompleto, dinheiro, foraDosGastos, mudarMes, nomeDoMes, NOMES_DOS_LADOS, ORIGEM, valorComSinal } from './financas.js';
 
 export const ROTA_DO_EXTRATO = '#/financas/extrato';
 /** Uma página do serviço (o máximo dele é 200). */
@@ -82,7 +82,6 @@ export function corpoDaBusca(filtro, { busca = '', cursor = null, limite = PAGIN
   return Object.fromEntries(Object.entries(corpo).filter(([, v]) => v !== undefined));
 }
 
-const dataMenos = (data, dias) => new Date(Date.parse(`${data}T12:00:00Z`) - dias * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * As opções do período e a escolhida: todo o histórico, este mês, mês passado, os últimos 90 dias ou datas escolhidas.
@@ -91,7 +90,7 @@ const dataMenos = (data, dias) => new Date(Date.parse(`${data}T12:00:00Z`) - dia
 export function opcoesDoPeriodo(filtro, hoje) {
   const este = String(hoje).slice(0, 7);
   const passado = mudarMes(este, -1);
-  const noventa = `de:${dataMenos(hoje, 89)}`;
+  const noventa = `de:${diaAntes(hoje, 89)}`;
   const opcoes = [
     { valor: '', rotulo: 'Todo o histórico' },
     { valor: `mes:${este}`, rotulo: 'Este mês' },

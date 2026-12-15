@@ -52,7 +52,7 @@ export function alvoDoEndereco(hash) {
 export const TODOS_OS_CARTOES = 'todos';
 /** O endereço da área Cartões num cartão (`?cartao=<ref>`); sem cartão, ou Todos, a área. */
 export const enderecoDoCartao = (ref) => {
-  const rota = AREAS.find((a) => a.id === 'cartoes').rota;
+  const rota = rotaDaArea('cartoes');
   return !ref || ref === TODOS_OS_CARTOES ? rota : `${rota}?cartao=${encodeURIComponent(ref)}`;
 };
 /**
@@ -60,6 +60,9 @@ export const enderecoDoCartao = (ref) => {
  * do Open Finance); a Fatura importada (`fatura:<id da Fatura>`) não o traz, e fica ''.
  */
 export const cartaoDaFatura = (evento) => (evento?.kind === 'fatura' ? /^fatura:((?:pluggy|manual):.+):\d{4}-\d{2}$/.exec(evento.id ?? '')?.[1] ?? '' : '');
+
+/** A rota de uma área (`#/financas/<área>`). */
+export const rotaDaArea = (id) => AREAS.find((a) => a.id === id).rota;
 
 /** O código do link de cadastro da Chave, ou ''. */
 export const codigoDaChave = (hash) => /^#\/financas\/chave\/([\w-]+)\/?$/.exec(hash ?? '')?.[1] ?? '';
@@ -74,6 +77,8 @@ export const PARCELAS_LISTADAS = 6;
 const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const NUMERO = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const INTEIRO = new Intl.NumberFormat('pt-BR');
+/** A soma de valores em reais, feita em centavos (0,1 + 0,2 dá 0,3); o que não é número conta zero. */
+export const soma = (valores) => valores.reduce((total, v) => total + Math.round(Number(v ?? 0) * 100), 0) / 100;
 export const plural = (n, um, varios) => `${INTEIRO.format(n)}${NBSP}${n === 1 ? um : varios}`;
 
 /** "R$ 4.712,00"; negativo com o sinal de menos de verdade: "−R$ 4.712,00". */
@@ -112,9 +117,9 @@ export function diasEntre(de, ate) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** O dia antes de uma data (yyyy-mm-dd), para "transfira até". */
-export function diaAntes(data) {
-  return new Date(meioDia(data) - 86_400_000).toISOString().slice(0, 10);
+/** Tantos dias antes de uma data (yyyy-mm-dd); sem `dias`, a véspera (o "transfira até"). */
+export function diaAntes(data, dias = 1) {
+  return new Date(meioDia(data) - dias * 86_400_000).toISOString().slice(0, 10);
 }
 
 /**
@@ -386,7 +391,8 @@ function saldoDepoisDoExtrato({ balanceUpdated, period }, saldoEm) {
   return `O saldo continua o de ${dia(saldoEm)}${maisRecente ? ', que é mais recente que o arquivo' : ''}.`;
 }
 
-const semPonto = (texto) => String(texto ?? '').trim().replace(/[.\s]+$/, '');
+/** O texto sem o ponto (e o espaço) do fim, para entrar no meio de outra frase. */
+export const semPonto = (texto) => String(texto ?? '').trim().replace(/[.\s]+$/, '');
 
 /**
  * O resultado do envio como a conta o mostra até o próximo envio: importado é neutro (✓); recusa e falha são o erro (⚠)
@@ -623,7 +629,7 @@ export function semGastos(lado, mes) {
   return {
     titulo: `Nenhum Gasto da ${LADOS[lado]} em ${soOMes(mes)}`,
     texto: `Ainda não chegou nenhuma Transação deste mês. ${proximo}`,
-    link: gflex ? { href: AREAS.find((a) => a.id === 'contas').rota, texto: 'Abrir Contas' } : null,
+    link: gflex ? { href: rotaDaArea('contas'), texto: 'Abrir Contas' } : null,
   };
 }
 

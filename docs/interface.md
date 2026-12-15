@@ -278,6 +278,7 @@ Antes de criar, procure a peça que já existe e use do mesmo jeito.
 | Criar nó com classe e texto | `el()` em `format.js` |
 | Ícone em SVG (traço 2 a partir de 18 px), o ✕ de fechar | `icone()`, `FECHAR`, `ICONES_DAS_VISOES` em `icone.js` |
 | Janela com cabeçalho e ✕ | `<dialog class="picker">` + `.picker-head` com `<form method="dialog"><button class="close">` (Ajustes, Nova demanda) |
+| Botões de alternar de Finanças (`aria-pressed`, um de cada vez) | `grupoDeAlternar()` em `financas-pecas.js` |
 | Confirmar o que não tem volta | `confirmar()` em `confirmacao.js`: título com a pergunta, o porquê, "Manter" e o botão que repete o verbo |
 | Chave liga/desliga | `<input type="checkbox" class="setting-switch" role="switch">` (`ajustes.css`) |
 | Preferência deste aparelho | `preferencias-aparelho.js` (atalhos de uma tecla, Animações) |

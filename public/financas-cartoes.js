@@ -4,15 +4,13 @@
 // entra pelo agente, em PDF. Puro, sem DOM: diz os textos sobre o que GET /api/financas/cartoes devolve; o
 // financas-cartoes-view.js desenha. A análise do mês (gflexdev/financas#41): as Categorias do cartão nas cores dos
 // Gastos, as maiores compras, as Assinaturas com o total anual e o parcelado contra à vista.
-import { dia, dinheiro, enderecoDoCartao, nomeDoMes, plural, soOMes, TODOS_OS_CARTOES as TODOS } from './financas.js';
+import { dia, dinheiro, enderecoDoCartao, nomeDoMes, plural, soma, soOMes, TODOS_OS_CARTOES as TODOS } from './financas.js';
 
 export { enderecoDoCartao, TODOS };
 /** A partir daqui o limite está quase todo usado (o erro, com a palavra). */
 const QUASE_TODO = 0.9;
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-const centavos = (v) => Math.round(Number(v ?? 0) * 100);
-const soma = (valores) => valores.reduce((total, v) => total + centavos(v), 0) / 100;
 
 /** "2027-07-27" → "jul/27". */
 export const mesCurto = (data) => `${MESES_CURTOS[Number(String(data).slice(5, 7)) - 1]}/${String(data).slice(2, 4)}`;

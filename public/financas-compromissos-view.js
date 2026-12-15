@@ -6,7 +6,7 @@
 // mostra: o cadastro é conversando com o agente, e o vazio de cada grupo diz isso. Camada de DOM sobre
 // financas-compromissos.js.
 import { el } from './format.js';
-import { linhaDoCompromisso } from './financas.js';
+import { linhaDoCompromisso, semPonto } from './financas.js';
 import { barras, figura, linhas } from './financas-graficos.js';
 import {
   cartaoDoFinanciamento, graficosDosCompromissos, linhaDaContaFixa, linhaDoLancamento, numerosDosCompromissos, origemDoCompromisso, VAZIOS_DOS_COMPROMISSOS as VAZIOS,
@@ -17,7 +17,6 @@ import {
  *   as peças da visão (financas-view.js).
  */
 export function createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso }) {
-  const semPonto = (texto) => String(texto ?? '').replace(/\.$/, '');
   /** null (lendo), { area } ou { erro } (com a área de antes, se havia). */
   let leitura = null;
 

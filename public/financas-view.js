@@ -23,6 +23,7 @@ import { createCompromissos } from './financas-compromissos-view.js';
 import { createCartoes } from './financas-cartoes-view.js';
 import { ritmoSecao } from './financas-ritmo-view.js';
 import { createDivergencias } from './financas-divergencias-view.js';
+import { novoId } from './financas-pecas.js';
 import { contagemDaAba } from './financas-divergencias.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -44,8 +45,6 @@ const NOME_DO_AVISO = Object.freeze({
   falta_de_saldo: 'Falta de saldo', parcela: 'Parcela de Compromisso', transferencia: 'Transferência', conexao: 'Conexão', divergencia: 'Divergência que não bate',
 });
 
-let contagem = 0;
-const novoId = (prefixo) => `${prefixo}-${++contagem}`;
 
 /** Uma seção com título (h2) ligado por aria-labelledby. */
 function secao(titulo, ...extra) {

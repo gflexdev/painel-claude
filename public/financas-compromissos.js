@@ -2,10 +2,9 @@
 // Financiamento (o contrato que o banco informa pelo Open Finance), os Compromissos à mão e as Contas fixas do mês.
 // Puro, sem DOM: diz os textos sobre o que GET /api/financas/compromissos devolve; o financas-compromissos-view.js
 // desenha, com os gráficos (gflexdev/financas#39) de financas-graficos.js.
-import { diaAntes, diaCompleto, dia, dinheiro, mudarMes, nomeDaConta, NOMES_DOS_LADOS, nomeDoMes, plural, soOMes, valorComSinal } from './financas.js';
+import { diaAntes, diaCompleto, dia, dinheiro, mudarMes, nomeDaConta, NOMES_DOS_LADOS, nomeDoMes, plural, soma, soOMes, valorComSinal } from './financas.js';
 
 const PORCENTO = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
-const soma = (valores) => valores.reduce((total, v) => total + Math.round(Number(v ?? 0) * 100), 0) / 100;
 
 /** O tipo do Open Finance em palavras (o banco só manda o código); o que a tela não conhece vira "Contrato". */
 const TIPOS = [

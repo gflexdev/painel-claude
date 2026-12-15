@@ -2,7 +2,7 @@
 // conferir sozinho, em três grupos (não bate, falta dado, falta classificar), cada item com o que não bate, o que fazer,
 // o link até o lugar de resolver e o dar por conferida. Puro, sem DOM: diz os textos sobre o que
 // GET /api/financas/divergencias devolve; o financas-divergencias-view.js desenha.
-import { AREAS, dia, diaCompleto, dinheiro, NOMES_DOS_LADOS, plural } from './financas.js';
+import { dia, diaCompleto, dinheiro, NOMES_DOS_LADOS, plural, rotaDaArea } from './financas.js';
 import { enderecoDoExtrato } from './financas-extrato.js';
 
 /** Os grupos, na ordem da fila: o não bate pede atenção (o erro, com ⚠); os outros são neutros. */
@@ -17,11 +17,10 @@ export const VAZIO_DAS_DIVERGENCIAS = Object.freeze({
   texto: 'O serviço conferiu tudo sozinho: nada deixou de bater, nenhum dado faltou e não há Transação em aberto.',
 });
 
-const rotaDe = (id) => AREAS.find((a) => a.id === id).rota;
 /** A rota da área com os campos de texto do filtro na consulta. */
 export function comFiltro(area, filtro = {}) {
   const consulta = new URLSearchParams(Object.entries(filtro).filter(([, v]) => typeof v === 'string' && v)).toString();
-  return consulta ? `${rotaDe(area)}?${consulta}` : rotaDe(area);
+  return consulta ? `${rotaDaArea(area)}?${consulta}` : rotaDaArea(area);
 }
 
 /**
