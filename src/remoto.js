@@ -116,5 +116,5 @@ export function mensagensDasEntradas(entradas) {
   const corte = entradas.findLastIndex(ehCompactacao);
   return entradas.slice(corte + 1)
     .filter((e) => (e?.type === 'user' || e?.type === 'assistant') && !e.isSidechain && !e.isCompactSummary && !e.isMeta)
-    .map((e) => ({ type: e.type, message: e.message, parent_tool_use_id: null }));
+    .map((e) => ({ type: e.type, message: e.message, parent_tool_use_id: null, timestamp: e.timestamp }));
 }

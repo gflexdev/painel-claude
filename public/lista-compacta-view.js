@@ -1,4 +1,5 @@
-// Lista compacta (DOM, quadro Web-Detalhe): a coluna de Sessões ao lado do detalhe aberto em Quadros e Agora.
+// Lista compacta (DOM, quadro Web-Sessao): a coluna de Sessões ao lado do Detalhe, com "‹ <visão de origem>" no alto
+// e, com os atalhos ligados, a dica de J, K e Esc embaixo.
 // As linhas vêm de lista-compacta.js; o Clawd e a cor, do módulo de aparência. Tocar numa linha troca a Sessão do
 // detalhe sem fechá-lo. ↑ e ↓ andam entre as linhas (Home e End vão às pontas).
 import { aparenciaDe } from './aparencia.js';
@@ -35,12 +36,17 @@ function vizinha(botoes, atual, tecla) {
 }
 
 /**
- * @param {{ raiz: HTMLElement, aoAbrir: (id: string) => void }} opcoes
- * @returns {{ desenhar(sessoes: object[], aberta: string | null): void, marcar(id: string | null): void }}
+ * @param {{ raiz: HTMLElement, aoAbrir: (id: string) => void, aoVoltar: () => void }} opcoes
+ * @returns {{ desenhar(sessoes: object[], aberta: string | null, rotulos?: { origem: string, dica: string }): void,
+ *   marcar(id: string | null): void, ids(): string[] }}
  */
-export function createListaCompacta({ raiz, aoAbrir }) {
+export function createListaCompacta({ raiz, aoAbrir, aoVoltar = () => {} }) {
+  const voltar = el('button', 'compacta-voltar');
+  voltar.type = 'button';
+  voltar.addEventListener('click', aoVoltar);
   const lista = el('ul', 'compacta-lista');
-  raiz.replaceChildren(lista);
+  const dica = el('p', 'compacta-dica');
+  raiz.replaceChildren(voltar, lista, dica);
   const linhas = new Map();
   let ordem = null;
 
@@ -81,7 +87,10 @@ export function createListaCompacta({ raiz, aoAbrir }) {
   });
 
   return {
-    desenhar(sessoes, aberta) {
+    desenhar(sessoes, aberta, { origem = 'Agora', dica: textoDaDica = '' } = {}) {
+      voltar.textContent = `‹ ${origem}`;
+      dica.textContent = textoDaDica;
+      dica.hidden = !textoDaDica;
       const porId = new Map(sessoes.map((s) => [s.id, s]));
       const resultado = listaCompacta(sessoes, { aberta, anterior: ordem });
       ordem = resultado.ordem;
@@ -97,5 +106,7 @@ export function createListaCompacta({ raiz, aoAbrir }) {
     },
     /** Marca a linha da Sessão aberta no detalhe. */
     marcar,
+    /** Os ids na ordem da lista (J e K). */
+    ids: () => [...lista.querySelectorAll('.compacta-linha')].map((botao) => [...linhas].find(([, l]) => l.botao === botao)?.[0]).filter(Boolean),
   };
 }

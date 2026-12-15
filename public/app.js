@@ -9,7 +9,9 @@ import { createTiles } from './tiles.js';
 import { createGridView } from './grid-view.js';
 import { createAgora } from './agora-view.js';
 import { createListaCompacta } from './lista-compacta-view.js';
-import { FOLGA_DO_MENU_ABERTO, LARGURA_DA_LISTA, ladoDoDetalhe } from './lista-compacta.js';
+import { FOLGA_DO_MENU_ABERTO, LARGURA_DA_LISTA, ladoDoDetalhe, listaCompacta as linhasDaLista } from './lista-compacta.js';
+import { enderecoDaSessao, sessaoDaRota } from './sessao-rota.js';
+import { atalhosLigados } from './preferencias-aparelho.js';
 import { visibleSessions } from './groups.js';
 import { contarFilas, enderecoComFila, filaDoEndereco, naFila, vazioDaFila } from './filas.js';
 import { createFilas } from './filas-menu.js';
@@ -115,12 +117,23 @@ const launcher = createLauncher({
 const settings = createSettingsDialog({ api });
 /** Palco sem sessão (#56): abertura, vazio (com Nova demanda) e sem conexão, com os loops. */
 const palco = createPalcoVazio({ raiz: ui.empty, aoAgir: () => launcher.open() });
+/** O nome da visão com o artigo, para "Voltar para a Agora" (o Detalhe que sumiu). */
+const COM_ARTIGO = Object.freeze({
+  quadros: 'os Quadros', agora: 'a Agora', mapa: 'o Mapa', familias: 'as Famílias', projetos: 'os Projetos', mesa: 'a Mesa',
+  auditoria: 'a Auditoria', financas: 'Finanças',
+});
+/** O Detalhe é visão (#/sessao/<id>) do painel largo para cima; abaixo, a folha de baixo, sem endereço (até a #194). */
+const largo = window.matchMedia('(min-width: 900px)');
 const detail = createDetail({
   api,
   serverNow,
   sessions: () => snapshot.sessions,
   features: () => snapshot.features ?? {},
   launcher,
+  aoAbrir: (id) => openSession(id),
+  aoFechar: () => voltarDaSessao(),
+  idsDaLista: () => (lado === 'lista' ? listaCompacta.ids() : linhasDaLista(shown).linhas.map((linha) => linha.id)),
+  origem: () => COM_ARTIGO[menu.atual()] ?? 'a Agora',
   // Marca nos quadros, na Agora e no mapa a sessão aberta no painel lateral.
   onOpenChange: (id) => {
     // Fechando: a visão volta e o foco vai para a Sessão que estava aberta (a lista em que ele estava some).
@@ -130,9 +143,51 @@ const detail = createDetail({
     agora.marcar(id);
     orbit?.select(id);
     arrumarDetalhe(id, marcada);
+    renderCounters();
   },
 });
-const openSession = (id) => detail.open(id, snapshot.sessions.find((s) => s.id === id));
+/**
+ * Abrir uma Sessão: no largo, o endereço #/sessao/<id> (ADR 0010). Vindo de uma visão, entra no histórico (o voltar
+ * do Chrome volta a ela); já no Detalhe, trocar de Sessão (lista, J e K, Família) só troca o endereço.
+ */
+function openSession(id) {
+  const session = snapshot.sessions.find((s) => s.id === id);
+  if (largo.matches) {
+    const endereco = location.pathname + location.search + enderecoDaSessao(id);
+    if (sessaoDaRota(location.hash)) history.replaceState(history.state, '', endereco);
+    else history.pushState({ sessaoDe: menu.atual() }, '', endereco);
+  }
+  detail.open(id, session);
+}
+
+/** Sair do Detalhe: com a visão de origem no histórico, o voltar do Chrome; sem ela (link, Aviso), a visão aberta. */
+function voltarDaSessao() {
+  if (history.state?.sessaoDe) {
+    history.back();
+    return;
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+  detail.close();
+}
+
+/** O endereço #/sessao/<id> (link, Aviso, voltar e avançar do Chrome): abre a Sessão; outro endereço fecha o Detalhe. */
+let navegouAqui = false;
+function abrirSessaoDaRota() {
+  const id = sessaoDaRota(location.hash);
+  if (!id) {
+    if (detail.openId() && largo.matches) detail.close();
+    return;
+  }
+  if (id === detail.openId() || !lastContactAt) return;
+  // De um link ou Aviso, sem a visão de origem no histórico, a lista volta para a Agora (decisão 12).
+  if (!history.state?.sessaoDe) {
+    if (navegouAqui) history.replaceState({ sessaoDe: menu.atual() }, '', location.href);
+    else if (menu.atual() !== 'agora') menu.marcar('agora');
+  }
+  detail.open(id, snapshot.sessions.find((s) => s.id === id));
+  // A Sessão que não está no painel: a tela diz que ela sumiu, em vez de esperar o próximo snapshot.
+  detail.onSnapshot(snapshot);
+}
 const tiles = createTiles({
   serverNow,
   onClick: (tile) => {
@@ -224,6 +279,11 @@ $('menu').addEventListener('click', (event) => {
  * abre a lista; `projeto` (só o endereço #/projeto/<nome> passa) abre a página dele.
  */
 function escolherVisao(visao, projeto = null) {
+  // Escolher uma visão no menu sai do Detalhe (no lugar dele no histórico).
+  if (sessaoDaRota(location.hash)) {
+    history.replaceState(null, '', location.pathname + location.search);
+    detail.close();
+  }
   writePref(VISAO_KEY, visao);
   menu.marcar(visao);
   // A página de um projeto é endereço: sem ela pedida, o endereço sai (e o menu na página volta à lista).
@@ -316,11 +376,13 @@ function renderGrid() {
  * Quadros e Agora com o detalhe aberto (#70, quadro Web-Detalhe): a lista compacta ao lado dele, ou só o detalhe
  * abaixo de 1100 px. `lado` é o de lista-compacta.js#ladoDoDetalhe, guardado para desenhar de novo só quando muda.
  */
-const listaCompacta = createListaCompacta({ raiz: ui.listaCompacta, aoAbrir: openSession });
+const listaCompacta = createListaCompacta({ raiz: ui.listaCompacta, aoAbrir: openSession, aoVoltar: () => voltarDaSessao() });
 let lado = null;
 const ladoAgora = () => ladoDoDetalhe({
-  visao: menu.atual(), detalheAberto: detail.openId() != null, largura: window.innerWidth, menuAberto: menuAberto(),
+  detalheAberto: detail.openId() != null, largura: window.innerWidth, menuAberto: menuAberto(),
 });
+/** A dica embaixo da lista compacta (quadro Web-Sessao), só com os atalhos de uma tecla ligados. */
+const dicaDaLista = () => (atalhosLigados() ? `J e K trocam de Sessão. Esc volta para ${COM_ARTIGO[menu.atual()] ?? 'a Agora'}.` : '');
 /** O foco estava no que sumiu ao trocar a visão pela lista (ou o contrário, ou no detalhe que fechou). */
 function focoPerdido() {
   const foco = document.activeElement;
@@ -336,7 +398,7 @@ function arrumarDetalhe(id, marcada) {
   render();
   // Abrir já põe o foco no detalhe (dialog.show); isto cobre a lista que some ao estreitar e o detalhe que fecha.
   if (!focoPerdido()) return;
-  if (lado === 'cheio') $('detail-close').focus();
+  if (lado === 'cheio') $('detail-name').focus();
   else if (!lado) marcada?.focus();
 }
 // A janela passou do ponto em que a lista cabe (com o trilho ou com o menu aberto) ou de 900 px (folha de baixo).
@@ -410,7 +472,8 @@ function render() {
   menu.contar('mesa', snapshot.mesa?.suaVez ?? 0);
   menu.alarmar('auditoria', snapshot.auditoria?.alarmes ?? 0);
   Object.values(TELAS).forEach((t) => { if (t !== tela) t.sair?.(); });
-  if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId());
+  const nomeDaVisao = VISOES.find((v) => v.id === visao).nome;
+  if (lado === 'lista') listaCompacta.desenhar(shown, detail.openId(), { origem: nomeDaVisao, dica: dicaDaLista() });
   else if (!lado) tela.desenhar();
   familiaFolha.desenhar(shown);
   renderPalco();
@@ -460,7 +523,8 @@ function renderCounters() {
     item.firstChild.textContent = String(n);
     item.lastChild.textContent = celular.matches ? rotuloCurto : rotulo;
   });
-  document.title = tituloDaPagina(contadores.find((c) => c.situacao === 'esperando').n);
+  const aberta = detail.openId() ? snapshot.sessions.find((s) => s.id === detail.openId()) : null;
+  document.title = tituloDaPagina(contadores.find((c) => c.situacao === 'esperando').n, aberta?.name ?? null);
 }
 
 /** A entrada no Access venceu: a faixa do topo pede para entrar de novo (recarregar leva ao login da Cloudflare). */
@@ -515,13 +579,18 @@ function setOnline(value) {
   renderFooter();
 }
 
-/** Link de um Aviso (#sessao=<id>): abre o detalhe da sessão assim que ela estiver no snapshot. */
+/**
+ * Link antigo de um Aviso e o "Abrir a sessão" da Mesa (#sessao=<id>): abre o Detalhe assim que a Sessão estiver no
+ * snapshot. No largo o endereço vira #/sessao/<id>; vindo de dentro do painel, o voltar volta à visão.
+ */
 function openFromHash() {
   const id = sessionFromHash(location.hash);
   if (!id) return;
   const session = snapshot.sessions.find((s) => s.id === id);
   if (!session) return;
-  history.replaceState(null, '', location.pathname + location.search);
+  const endereco = location.pathname + location.search + (largo.matches ? enderecoDaSessao(id) : '');
+  history.replaceState(largo.matches && navegouAqui ? { sessaoDe: menu.atual() } : null, '', endereco);
+  if (largo.matches && !navegouAqui && menu.atual() !== 'agora') menu.marcar('agora');
   detail.open(id, session);
 }
 
@@ -572,6 +641,7 @@ function onSnapshot(data) {
   detail.onSnapshot(snapshot);
   comando.atualizar();
   openFromHash();
+  abrirSessaoDaRota();
 }
 
 async function onStreamError(error) {
@@ -632,7 +702,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   });
   // Toque num Aviso com o app já aberto: o service worker pede para abrir o detalhe da sessão ou a caixa da Mesa.
   navigator.serviceWorker.addEventListener('message', (event) => {
-    if (event.data?.type === 'open-hash' && (sessionFromHash(event.data.hash) || mesaDoEndereco(event.data.hash) || ehAuditoria(event.data.hash) || ehFinancas(event.data.hash))) location.hash = event.data.hash;
+    if (event.data?.type === 'open-hash' && (sessionFromHash(event.data.hash) || mesaDoEndereco(event.data.hash) || ehAuditoria(event.data.hash) || ehFinancas(event.data.hash) || sessaoDaRota(event.data.hash))) location.hash = event.data.hash;
   });
 }
 
@@ -649,7 +719,9 @@ const observaTopo = new ResizeObserver(medirTopo);
 observaTopo.observe(topbarEl);
 observaTopo.observe(document.documentElement);
 
+window.addEventListener('hashchange', () => { navegouAqui = true; });
 window.addEventListener('hashchange', openFromHash);
+window.addEventListener('hashchange', abrirSessaoDaRota);
 window.addEventListener('hashchange', abrirProjetoDoEndereco);
 window.addEventListener('hashchange', abrirMesaDoEndereco);
 window.addEventListener('hashchange', abrirAuditoriaDoEndereco);

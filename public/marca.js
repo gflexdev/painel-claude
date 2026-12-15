@@ -112,5 +112,11 @@ export function cbSvg({ animado = false, fundo = null } = {}) {
   ].join('');
 }
 
-/** Título da aba: o nome, com as sessões esperando você na frente quando há alguma. */
-export const tituloDaPagina = (esperando) => (esperando > 0 ? `(${esperando}) ${NOME}` : NOME);
+/**
+ * Título da aba: o nome, com as sessões esperando você na frente quando há alguma. Com uma Sessão aberta, o nome dela
+ * vem antes (o leitor de tela anuncia o título ao trocar de endereço, e com J e K).
+ */
+export function tituloDaPagina(esperando, sessao = null) {
+  const titulo = sessao ? `${sessao} · ${NOME}` : NOME;
+  return esperando > 0 ? `(${esperando}) ${titulo}` : titulo;
+}

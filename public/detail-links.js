@@ -42,6 +42,9 @@ export function fillLinks(section, list, session, sessions, onOpen) {
     ...(session.parentId && !parent ? [el('li', 'muted', '↰ aberta por outra sessão (fora do painel agora)')] : []),
     ...children.map((child) => linkButton('↳ abriu', child, onOpen)),
   ];
-  section.hidden = rows.length === 0;
+  // Sem nenhuma, o bloco diz que não há (coluna da direita, quadro Web-Sessao); a folha do celular o esconde.
+  section.hidden = false;
+  section.toggleAttribute('data-vazia', rows.length === 0);
+  if (rows.length === 0) rows.push(el('li', 'muted', 'Nenhuma: esta Sessão não abriu filhas nem tem Sessões ligadas.'));
   list.replaceChildren(...rows.map((row) => (row.tagName === 'LI' ? row : wrap(row))));
 }

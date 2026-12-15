@@ -25,8 +25,8 @@ import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, s
 import { describeTool } from './tools.js';
 import { ganchosDaTrava } from './trava-motor.js';
 
-/** Itens da conversa guardados em memória por sessão (o resto continua no transcript). */
-export const MAX_ITENS = 200;
+/** Itens da conversa guardados em memória por sessão: duas páginas do detalhe (o resto continua no transcript). */
+export const MAX_ITENS = 300;
 /** Quanto o motor espera o accountInfo; sem resposta, a conta não foi conferida e a sessão é recusada. */
 export const LIMITE_CONTA_MS = 30_000;
 /** Na VPS o claude sobe pelo ssh e numa máquina que pode estar carregada: com load 51 em 2 CPUs passou dos 30 s. */

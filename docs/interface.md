@@ -294,6 +294,49 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   da gaveta, e o lugar dela vai para o nome da visão, que cabe inteiro até 320 px (abaixo de 360 px na letra
   `--cb-letra-titulo-p`). As reticências só seguram um nome novo mais longo antes de os botões quebrarem a linha.
 
+## Detalhe da Sessão (#193, quadros em `docs/redesign/detalhe/`)
+
+- **Visão própria no painel largo** (900 px em diante): o Detalhe é o endereço `#/sessao/<id>`, não mais um painel por
+  cima. Abrir de uma visão entra no histórico (o voltar do Chrome volta a ela); trocar de Sessão já dentro (lista, J e
+  K, Família) só troca o endereço. Vindo de um link ou Aviso, a origem é a Agora. Escolher uma visão no menu sai do
+  Detalhe. O link antigo `#sessao=<id>` vira `#/sessao/<id>`. Abaixo de 900 px segue a folha de baixo, sem endereço,
+  até a #194.
+- **Três lugares:** a lista compacta (280 px, `--cb-lista-largura`), a conversa e a coluna da direita (300 px,
+  `--cb-coluna-largura`). A lista aparece **em qualquer visão**, não só em Quadros e Agora, com "‹ <visão de origem>" no
+  alto e, com os atalhos ligados, a dica de J, K e Esc embaixo. Sem largura para ela (abaixo de 1200 px com o trilho,
+  ou de 1380 px com o menu aberto), duas colunas, como no Web-Sessao-Duas. Com pouca janela (900 px com o menu aberto),
+  a coluna estreita para 232 px e o loop sai, para a conversa caber; o menu continua como o dono deixou.
+- **Um scroll só:** a conversa rola; a coluna da direita rola sozinha só se não couber. Os 60vh da lista do motor e
+  os 30vh do comando do pedido valem só na folha do celular. O vidro fica na conversa; os blocos da coluna ficam soltos
+  sobre o céu.
+- **O que pede decisão fica no fim da conversa** (pedido, "Concluir a demanda?", Proposta), com os botões presos no pé;
+  enquanto há um aberto, a mensagem fica atrás de **Mensagem**. Só o pedido usa Negar no coral e Permitir no verde;
+  "Concluir a demanda?" e a Proposta usam botões neutros, o de aceitar cheio (concluir não é perigoso nem urgente).
+  Diverge do spec, que pedia os três iguais. No largo, a faixa "Concluir a demanda?" fica no coral de "espera você",
+  como no quadro; na folha do celular segue a de antes até a #194.
+- **A conversa abre no fim** (ou no pedido) e fica colada nele enquanto você está lá; rolou para cima, o que chega
+  vira "↓ N novas", e o pedido fora da vista vira "↓ pedido aberto". Só um gesto seu (roda, toque, tecla) descola.
+- **A mensagem entra na conversa na hora**, com "na fila", "entregue" ou "não entregue"; some o bloco "Conversa pelo
+  painel" e o "Vigiar também". O rascunho fica guardado por Sessão neste aparelho, então fechar com texto não perde nada
+  e não é mais bloqueado.
+- **Cabeçalho:** Clawd de 32 px, nome e a linha da Situação, Vigiar e Interromper à vista, e o ⋯ com Demanda filha,
+  Arquivar, Fechar e Apagar. A linha da Sessão e o contexto saem do cabeçalho e vão para o bloco Sessão da coluna. O
+  nome corta numa linha (o inteiro no title e no título da aba, "<nome> · Clawdboard"); a Situação quebra, para o
+  tempo de espera nunca sumir.
+- **Coluna da direita, só de leitura:** o loop 16:9 no alto (com movimento reduzido, a arte parada), Sessão (com o
+  medidor do contexto, neutro; no alto e no crítico, na cor do nível), Demanda, Família e Sessões ligadas (sem nenhuma,
+  diz "Nenhuma") e Subagentes. O loop ali diverge do Web-Detalhe, que o punha atrás do cabeçalho.
+- **Divergências dos quadros**, decididas no #192: o trilho tem 76 px (`--cb-trilho-largura`), não os 64 do spec, e a
+  conversa fica com ~700 px a 1440; no bloco Demanda, o Modo tem um só link "Trocar…", que abre Trocar e Passar para
+  Livre (no máximo um ajuste por bloco; no largo o bloco Modo sai e o Trocar… mora na Demanda); a linha da Demanda
+  separa com vírgulas, não com "·".
+- **Estados** numa faixa acima do pé: Desligada e Encerrada neutras; a falha ao ler no erro, com Tentar de novo.
+  Lendo: linhas-fantasma no lugar da conversa. A Sessão que não existe mais toma a conversa inteira ("Esta Sessão não
+  existe mais no painel" e "‹ Voltar para <visão>") e nunca fecha sozinha.
+- **Teclado** (só no largo, com o Detalhe aberto): Esc fecha o ⋯, sai do campo e, fora dele, volta à visão. Com os
+  atalhos de uma tecla ligados e fora de campo, J e K trocam de Sessão na ordem da lista e M vai à mensagem (o M logo
+  depois do G é a Mesa). Nada para Permitir ou Negar.
+
 ## Peças prontas
 
 Antes de criar, procure a peça que já existe e use do mesmo jeito.

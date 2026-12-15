@@ -107,3 +107,11 @@ test('o arquivo cresceu mais que o limite desde a última leitura: recomeça do 
   assert.deepEqual(depois.itens.map((item) => item.tipo), ['voce', 'ferramenta', 'ferramenta', 'claude']);
   assert.equal(depois.itens[0].texto, 'Rode os testes');
 });
+
+test('cada item leva a hora da linha do transcript (o detalhe mostra a hora embaixo)', () => {
+  const em = '2026-12-15T14:02:00.000Z';
+  const texto = linha({ type: 'user', timestamp: em, message: { role: 'user', content: 'Oi' } })
+    + linha({ type: 'assistant', timestamp: em, message: { content: [{ type: 'text', text: 'Olá' }] } });
+  const { itens } = conversaDoTexto(texto);
+  assert.deepEqual(itens.map((item) => item.em), [Date.parse(em), Date.parse(em)]);
+});

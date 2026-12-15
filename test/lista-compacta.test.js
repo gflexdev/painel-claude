@@ -56,25 +56,23 @@ test('lista compacta: a ordem não pula com evento que não muda a Situação', 
   assert.equal(segunda.ordem, primeira.ordem);
 });
 
-test('ladoDoDetalhe: em Quadros e Agora, a partir de 1100 px, a lista compacta fica ao lado do detalhe', () => {
+test('ladoDoDetalhe: de qualquer visão, a partir de 1200 px, a lista compacta fica ao lado do Detalhe', () => {
   assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1440 }), 'lista');
-  assert.equal(ladoDoDetalhe({ visao: 'agora', detalheAberto: true, largura: 1100 }), 'lista');
+  assert.equal(ladoDoDetalhe({ visao: 'mapa', detalheAberto: true, largura: 1200 }), 'lista');
 });
 
-test('ladoDoDetalhe: abaixo de 1100 px a lista some e o detalhe ocupa o espaço', () => {
-  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1099 }), 'cheio');
+test('ladoDoDetalhe: abaixo de 1200 px a lista some e o Detalhe ocupa o espaço', () => {
+  assert.equal(ladoDoDetalhe({ visao: 'familias', detalheAberto: true, largura: 1199 }), 'cheio');
   assert.equal(ladoDoDetalhe({ visao: 'agora', detalheAberto: true, largura: 900 }), 'cheio');
 });
 
-test('ladoDoDetalhe: detalhe fechado, Mapa, Famílias e a folha do celular ficam como estão', () => {
+test('ladoDoDetalhe: Detalhe fechado e a folha do celular ficam como estão', () => {
   assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: false, largura: 1440 }), null);
-  assert.equal(ladoDoDetalhe({ visao: 'mapa', detalheAberto: true, largura: 1440 }), null);
-  assert.equal(ladoDoDetalhe({ visao: 'familias', detalheAberto: true, largura: 1024 }), null);
   assert.equal(ladoDoDetalhe({ visao: 'agora', detalheAberto: true, largura: 899 }), null);
 });
 
-test('ladoDoDetalhe: com o menu aberto (180 px mais largo que o trilho) a lista só cabe a partir de 1280 px', () => {
-  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1280, menuAberto: true }), 'lista');
-  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1279, menuAberto: true }), 'cheio');
-  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1279, menuAberto: false }), 'lista');
+test('ladoDoDetalhe: com o menu aberto (180 px mais largo que o trilho) a lista só cabe a partir de 1380 px', () => {
+  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1380, menuAberto: true }), 'lista');
+  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1379, menuAberto: true }), 'cheio');
+  assert.equal(ladoDoDetalhe({ visao: 'quadros', detalheAberto: true, largura: 1379, menuAberto: false }), 'lista');
 });

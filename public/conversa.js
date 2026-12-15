@@ -52,3 +52,36 @@ export function textoDaMedicao(medicao) {
 export function horaDoItem(item) {
   return Number.isFinite(item?.em) ? new Date(item.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
 }
+
+/**
+ * Uma chave estável por linha, para a conversa só acrescentar o que é novo (spec-detalhe, decisão 10): o tipo, a hora
+ * e o id do primeiro Passo ou o começo do texto. A mesma chave de novo ganha "#2", "#3".
+ */
+export function chavesDasLinhas(linhas) {
+  const vistas = new Map();
+  return linhas.map((linha) => {
+    const item = linha.passos?.[0] ?? linha.passo ?? linha;
+    const base = [linha.tipo, item.em ?? '', item.id ?? String(item.texto ?? item.ferramenta ?? '').slice(0, 80)].join('|');
+    const n = (vistas.get(base) ?? 0) + 1;
+    vistas.set(base, n);
+    return n === 1 ? base : `${base}#${n}`;
+  });
+}
+
+/**
+ * As mensagens mandadas pelo painel (`chatHistory`) contra a conversa: a que já está nela empresta a frase de envio
+ * ao seu pedido (`meta`, pelo texto); as outras (na fila, não entregue, ou a conversa ainda não releu) ficam soltas,
+ * para entrar no fim.
+ * @returns {{ meta: Map<string, object>, soltas: object[] }} meta: texto → mensagem
+ */
+export function mensagensDoPainel(linhas, historico = []) {
+  const pedidos = new Set(linhas.filter((linha) => linha.tipo === 'voce').map((linha) => linha.texto.trim()));
+  const meta = new Map();
+  const soltas = [];
+  historico.forEach((mensagem) => {
+    const texto = String(mensagem.text ?? '').trim();
+    if (pedidos.has(texto)) meta.set(texto, mensagem);
+    else soltas.push(mensagem);
+  });
+  return { meta, soltas };
+}
