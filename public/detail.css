@@ -864,7 +864,8 @@
   .detail .detail-head { gap: var(--cb-esp-1); padding: var(--cb-esp-1-5) var(--cb-esp-2) var(--cb-esp-1-5) var(--cb-esp-1); }
   .detail .detail-bot, .detail .detail-bot .astro { --astro: 28px; width: 28px; height: 28px; }
   .detail .detail-title { justify-content: center; min-height: 44px; padding: 0 var(--cb-esp-1-5); cursor: pointer; }
-  .detail .detail-title h2 { font-size: var(--cb-letra-nome); }
+  /* O nome quebra: no toque não há title para ler o nome cortado. */
+  .detail .detail-title h2 { font-size: var(--cb-letra-nome); white-space: normal; }
   .detail[open] .detail-head .detail-status { font-size: var(--cb-letra-p); font-weight: 600; }
   .detail .detalhe-botoes { gap: 0; }
   .detail .sessao-mais-botao { width: 44px; min-height: 44px; border: 0; background: none; }
@@ -890,7 +891,7 @@
   .detail .act-btn, .detail .more-btn, .detail .link-row, .modo-trocar > summary { min-height: 44px; }
   .modo-trocar > summary { display: inline-flex; align-items: center; }
   /* O ▶ do Passo é o marcador do summary (list-item): a altura vem do padding, não do flex. */
-  .motor-passos > summary { min-height: 0; padding-block: var(--cb-esp-3); }
+  .motor-passos > summary { min-height: 0; padding-block: var(--cb-esp-3-5); }
 }
 
 /* A folha "Sobre a Sessão" (Cel-Sessao-Info): a coluna da direita, de baixo para cima. */
