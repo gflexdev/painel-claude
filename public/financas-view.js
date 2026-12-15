@@ -20,6 +20,7 @@ import { createContas } from './financas-contas-view.js';
 import { contasDaArea, VER_NO_EXTRATO } from './financas-contas.js';
 import { createGastosDoCelular } from './financas-gastos-celular-view.js';
 import { createCompromissos } from './financas-compromissos-view.js';
+import { createCartoes } from './financas-cartoes-view.js';
 import { ritmoSecao } from './financas-ritmo-view.js';
 import { createDivergencias } from './financas-divergencias-view.js';
 import { contagemDaAba } from './financas-divergencias.js';
@@ -279,6 +280,9 @@ export function createFinancasView({ raiz, api, agora }) {
   const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa, serie: serieDo });
   const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
   const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
+  const cartoes = createCartoes({ api, caixa, secao, tabela, repintar: () => aberta && mostrar(true) });
+  /** As áreas que leem a sua rota só abertas. */
+  const daArea = { compromissos: comp, cartoes };
   /** As Divergências (gflexdev/financas#44): lidas em qualquer área, porque a aba mostra a contagem. */
   const divs = createDivergencias({ api, caixa, secao, preencher, repintar: () => aberta && mostrar(true) });
   raiz.after(divs.janela);
@@ -318,6 +322,7 @@ export function createFinancasView({ raiz, api, agora }) {
     extrato.limpar();
     gastosDoCelular.usar(null);
     comp.limpar();
+    cartoes.limpar();
     divs.limpar();
     caixaProjetado.limpar();
     if (gastos.janela.open) gastos.janela.close();
@@ -392,8 +397,8 @@ export function createFinancasView({ raiz, api, agora }) {
     if (lendo) return;
     lendo = true;
     await ler();
-    // A área Compromissos lê a sua rota só aberta.
-    if (destravada()) await Promise.all([lerGastos(), lerSeries(), area === 'compromissos' ? comp.ler() : null, area === 'resumo' ? caixaProjetado.ler() : null, divs.ler()]);
+    // Compromissos e Cartões leem a sua rota só abertos.
+    if (destravada()) await Promise.all([lerGastos(), lerSeries(), area === 'resumo' ? caixaProjetado.ler() : null, daArea[area]?.ler(), divs.ler()]);
     lendo = false;
     if (aberta) mostrar();
   }
@@ -447,7 +452,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, !destravada() ? null : celular.matches ? gastosDoCelular.retrato() : gastos.retrato(),
-      area, series, area === 'compromissos' ? comp.retrato() : null, area === 'resumo' ? caixaProjetado.retrato() : null, divs.retrato(),
+      area, series, daArea[area]?.retrato() ?? null, area === 'resumo' ? caixaProjetado.retrato() : null, divs.retrato(),
     ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
@@ -730,6 +735,7 @@ export function createFinancasView({ raiz, api, agora }) {
     gastos: () => [celular.matches ? gastosDoCelular.secao() : gastos.secao()],
     extrato: (p) => extrato.secao(p),
     compromissos: (p) => [semContaSecao(p), ...comp.secoes(p)],
+    cartoes: () => cartoes.secoes(celular.matches),
     divergencias: () => divs.secoes(),
   };
 
@@ -804,7 +810,8 @@ export function createFinancasView({ raiz, api, agora }) {
     if (celular.matches && nova !== 'resumo') raiz.scrollIntoView?.({ block: 'start' });
     mostrar(true);
     // Travou enquanto lia: o que chegou não fica na memória.
-    if (nova === 'compromissos' && destravada()) comp.ler().then(() => (destravada() ? aberta && mostrar() : comp.limpar()));
+    const daNova = daArea[nova];
+    if (daNova && destravada()) daNova.ler().then(() => (destravada() ? aberta && mostrar() : daNova.limpar()));
   }
 
   // ---------- O Resumo ----------
@@ -889,6 +896,8 @@ export function createFinancasView({ raiz, api, agora }) {
         else if (doLink) mostrar(true);
         // O mesmo Extrato com outro filtro no endereço (um link de outra área, o voltar do Chrome).
         else if (area === 'extrato') extrato.seguir(location.hash);
+        // Os Cartões em outro cartão (o link de uma Divergência com a área já aberta).
+        else if (area === 'cartoes' && cartoes.seguir(location.hash)) mostrar(true);
         return;
       }
       aberta = true;

@@ -124,7 +124,13 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela). Acima do gráfico, o seletor 30, 60 e 90 dias
   (gflexdev/financas#46, os mesmos botões de alternar): só o gráfico muda de horizonte; os Avisos, as Faturas nos
   próximos 30 dias e o resto da visão ficam nos 30. Nome de tique que encostaria no anterior some na tela (fica na
-  dica e na tabela).
+  dica e na tabela). A **barra cortada** (#39): nas barras de pé,
+  a que passa do dobro da segunda maior é cortada por uma faixa inclinada da cor do fundo, com o valor escrito em cima,
+  e a escala vai até um quarto acima da segunda, para os outros meses não virarem um traço. As **linhas que descem até
+  zero** (#39): uma por série, na cor dela, parando no primeiro zero, com o nome no fim, cada nome um andar acima do
+  outro (todas acabam no zero) e numa linha só (cortado com reticências; inteiro na dica e na tabela); mais de 4, só a
+  soma, na tinta suave. A tabela de mais de 3 colunas vira, no celular, um bloco por linha com o nome da coluna em
+  cada valor, para não passar da borda.
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
   "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
   importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
@@ -145,8 +151,24 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   proporção, porque 120 segmentos não cabem, e os dados numa lista: parcela, próxima, atrasada no erro e com a palavra,
   CET, término), Compromissos à mão (o cartão de antes, com "combinado à mão" e o débito automático) e as Contas fixas
   do mês numa tabela (dia, nome com o lado, a conta e o estado, e a transferência da Conta de passagem; valor com sinal,
-  sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Os gráficos (#39) entram depois dos
-  números e os Lançamentos previstos (#38) depois das Contas fixas.
+  sem quebrar). O vazio de cada grupo diz que o cadastro é conversando com o agente. Depois dos números, **Por mês e
+  até o fim** (#39), dois gráficos lado a lado (um embaixo do outro no celular): quanto sai em cada um dos próximos 12
+  meses, em barras empilhadas por contrato (a parcela paga pelo valor do extrato) com as Contas fixas de saída juntas
+  em cinza, e a barra do mês pesado cortada; e quanto falta pagar até o fim, uma linha por contrato (as parcelas ainda
+  não pagas), um ponto por mês ou a cada tantos meses (no máximo 24) num contrato longo. Um contrato tem a mesma cor de
+  série nos dois; do 7º em diante, ele vai para o cinza das Contas fixas. No celular, os 12 meses levam um nome sim, um
+  não. Os Lançamentos previstos (#38) vêm depois das Contas fixas.
+- **Área Cartões** (gflexdev/financas#40, quadro Web-Fin-Cartoes): lê a sua rota só aberta. Um cartão por vez,
+  escolhido nos botões de alternar (`aria-pressed`; "Todos" soma, e só aparece com mais de um cartão), que quebram de
+  linha em 320 px; o endereço diz o cartão (`#/financas/cartoes?cartao=<ref>`, o link das Divergências), e trocar de
+  cartão troca o endereço sem nova entrada no histórico. Ao lado, de onde vem (Open Finance ou a Fatura em PDF). Dois
+  números: a Fatura aberta (fecha e vence) e o Limite (o disponível, a barra do usado na tinta suave e "X de Y usados";
+  a partir de 90%, a barra no erro e "limite quase todo usado" escrito). Depois, as Faturas: as fechadas, a aberta e as
+  próximas em barras na mesma escala, as fechadas em "outras", o já lançado na cor da série e a estimativa pela média
+  tracejada na mesma cor (no celular, só da aberta em diante); e as Compras parceladas numa tabela (compra, "N de M"
+  com a barra dos Compromissos, valor, o mês da última). No cartão da esposa, a frase de que a Fatura entra pelo agente,
+  em PDF. A análise do mês (#41) entra depois das parcelas. O módulo dos gráficos ganhou a série `tracejada` (o
+  previsto): só o contorno, tracejado, na cor da série, também na legenda; a cor das séries virou `currentColor`.
 - **Área Divergências** (gflexdev/financas#44, sem quadro no canvas): a fila do serviço em três grupos, na ordem
   dele: **Não bate** (o cartão no erro e ⚠ no título, como a Divergência da Mesa), **Falta dado** e **Falta classificar**
   (neutros). Cada item diz o que não bate, a descrição e os valores (com o esperado, quando há), o que fazer e o lado

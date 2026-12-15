@@ -33,6 +33,8 @@ const CAMPOS_DA_REGRA = new Set(['match', 'side', 'accountRef', 'sign', 'categor
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
 /** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão, as Contas fixas do mês e os Lançamentos previstos (#38). */
 const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
+/** A área Cartões (gflexdev/financas#40): `mes` é opcional e vai como `month` (a análise do mês, #41). */
+const ROTA_DOS_CARTOES = '/api/financas/cartoes';
 /** O caixa do Resumo com outro horizonte (gflexdev/financas#46): a Projeção de 30, 60 ou 90 dias, só para o gráfico. */
 const ROTA_DO_CAIXA = '/api/financas/caixa';
 const HORIZONTES = new Set(['30', '60', '90']);
@@ -234,6 +236,7 @@ const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categor
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
 const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas', 'lancamentos'].every((k) => Array.isArray(r[k]));
 const ehSerie = (r) => ehObjeto(r) && ['categories', 'months', 'pace'].every((k) => Array.isArray(r[k]));
+const ehAreaDosCartoes = (r) => ehObjeto(r) && Array.isArray(r.cartoes);
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
 const ehFila = (r) => ehObjeto(r) && Array.isArray(r.divergencias);
 const ehConferida = (r) => ehObjeto(r) && r.conferida === true;
@@ -280,6 +283,10 @@ async function pedidoDosGastos(req, url) {
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
   }
   if (url.pathname === ROTA_DOS_COMPROMISSOS) return daLista('/api/compromissos', ehAreaDosCompromissos);
+  if (url.pathname === ROTA_DOS_CARTOES) {
+    if (mes !== null && !MES.test(mes)) return { erro: 'mês (AAAA-MM) inválido' };
+    return daLista(`/api/cartoes${mes ? `?month=${mes}` : ''}`, ehAreaDosCartoes);
+  }
   if (url.pathname === ROTA_DAS_DIVERGENCIAS) return daLista('/api/divergencias', ehFila);
   const conferida = url.pathname.match(ROTA_DA_CONFERIDA);
   if (conferida) {
@@ -354,7 +361,8 @@ async function pedidoDosGastos(req, url) {
  * GET /api/financas/caixa?dias=30|60|90 (a Projeção com o horizonte, para o caixa do Resumo),
  * GET /api/financas/contas/<ref>/saldos (a linha do saldo de cada conta), GET /api/financas/divergencias (a fila) e
  * PUT /api/financas/divergencias/<chave>/conferida (`{ note? }`), e as Regras: GET /api/financas/regras, PUT e
- * DELETE /api/financas/regras/<id>. Todas só com o token das Telas.
+ * DELETE /api/financas/regras/<id>, e GET /api/financas/cartoes?mes= (a área Cartões; o mês é
+ * opcional). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -367,7 +375,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras(\/[^/]+)?$|conexoes$|investimentos$|compromissos$|extrato$|caixa$|divergencias(\/|$))/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras(\/[^/]+)?$|conexoes$|investimentos$|compromissos$|cartoes$|extrato$|caixa$|divergencias(\/|$))/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);
