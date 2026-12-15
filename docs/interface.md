@@ -149,7 +149,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   quanto pela projeção). No celular fica embaixo do valor, à direita: ao lado dele o nome não caberia em 320 px. Sem
   saldo, ou se a leitura falha, a conta fica sem linha. O "ver no Extrato" do cartão abre o Extrato filtrado pela conta.
 - **Área Compromissos** (gflexdev/financas#36, quadros Web-Fin-Compromissos e Cel-Fin-Compromissos): lê a sua rota
-  só aberta. Três números que não são links (falta pagar, quanto sai por mês, quando acaba o último), em 3 colunas ou um
+  só aberta. Três números que não são links (falta pagar, quanto sai por mês, com os Compromissos à mão,
+  a parcela de vários meses dividida por eles, e quando acaba o último), em 3 colunas ou um
   embaixo do outro quando a visão estreita (seis dígitos não cabem em meia coluna de 320 px). Depois, Financiamentos (um
   cartão por contrato do banco: nome ou tipo com o final do número, credor e origem, "N de M pagas" numa barra só na
   proporção, porque 120 segmentos não cabem, e os dados numa lista: parcela, próxima, atrasada no erro e com a palavra,

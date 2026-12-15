@@ -115,8 +115,19 @@ test('a área não escreve no log', () => {
 test('os números da área: falta pagar, quanto sai por mês e quando acaba o último', () => {
   const [falta, porMes, fim] = numerosDosCompromissos(AREA);
   assert.deepEqual([falta.rotulo, falta.valor, falta.nota], ['Falta pagar', `R$${NBSP}4.400,00`, 'a soma das parcelas restantes, parte estimada']);
-  // A parcela do banco e a Conta fixa de saída; a entrada e o Compromisso à mão (sem periodicidade) ficam fora.
-  assert.deepEqual([porMes.rotulo, porMes.valor, porMes.nota], ['Sai por mês', `R$${NBSP}1.150,00`, 'parcelas do banco e Contas fixas']);
+  // A parcela do banco, a Conta fixa de saída e o Compromisso à mão (a parcela anual do terreno, dividida pelos 12
+  // meses desde a anterior: 200 / 12); a entrada fica fora.
+  assert.deepEqual([porMes.rotulo, porMes.valor, porMes.nota], ['Sai por mês', `R$${NBSP}1.166,67`, 'parcelas e Contas fixas; a parcela de vários meses, dividida por eles']);
+  // O Compromisso de parcela mensal entra com a parcela inteira; o primeiro mês sem anterior mede até a seguinte.
+  const mensal = { ...COMPROMISSO, installments: [
+    { id: 'm1', number: 1, due: '2026-12-10', amount: 300, paidAt: null },
+    { id: 'm2', number: 2, due: '2027-01-10', amount: 300, paidAt: null },
+  ] };
+  const [, soMensal] = numerosDosCompromissos({ financiamentos: [], compromissos: [mensal], contasFixas: [] });
+  assert.deepEqual([soMensal.valor, soMensal.nota], [`R$${NBSP}300,00`, 'parcelas e Contas fixas']);
+  // A última parcela, sozinha, entra inteira; o Compromisso todo pago, não entra.
+  const [, ultima] = numerosDosCompromissos({ financiamentos: [], compromissos: [{ ...mensal, installments: mensal.installments.slice(0, 1) }, { ...COMPROMISSO, installments: [COMPROMISSO.installments[0]] }], contasFixas: [] });
+  assert.equal(ultima.valor, `R$${NBSP}300,00`);
   assert.deepEqual([fim.rotulo, fim.valor, fim.nota], ['Acaba o último', 'dezembro de 2027', 'Terreno de exemplo']);
   const vazio = numerosDosCompromissos({ financiamentos: [], compromissos: [], contasFixas: [] });
   assert.deepEqual(vazio.map((n) => n.valor), [`R$${NBSP}0,00`, `R$${NBSP}0,00`, '—']);

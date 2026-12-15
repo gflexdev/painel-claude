@@ -42,9 +42,22 @@ export const VAZIOS_DOS_COMPROMISSOS = Object.freeze({
 const nomeDoContrato = (f) => f.name || [nomeDoTipo(f.type), f.numberEnd && `final ${f.numberEnd}`].filter(Boolean).join(' ');
 
 /**
- * Os três números da área. "Sai por mês" soma a parcela de cada Financiamento e as Contas fixas de saída.
- * shortcut: os Compromissos à mão ficam fora do "por mês" (as parcelas deles não têm periodicidade, como a anual do
- * terreno); o gráfico dos 12 meses (gflexdev/financas#39) é que mostra os meses pesados.
+ * Quanto um Compromisso à mão tira por mês: a próxima parcela não paga, dividida pelos meses desde a anterior (ou até a
+ * seguinte, se é a primeira). As parcelas dele não têm periodicidade: a anual do terreno vira um doze avos; a mensal
+ * entra inteira. `meses` > 1 diz que foi dividida. Sem parcela a pagar, null.
+ */
+function porMesDoCompromisso(c) {
+  const parcelas = [...(c.installments ?? [])].sort((a, b) => a.due.localeCompare(b.due));
+  const k = parcelas.findIndex((i) => !i.paidAt);
+  if (k < 0) return null;
+  const vizinha = parcelas[k - 1] ?? parcelas[k + 1];
+  const meses = vizinha ? Math.max(1, Math.abs(mesesEntre(vizinha.due.slice(0, 7), parcelas[k].due.slice(0, 7)))) : 1;
+  return { valor: Math.abs(parcelas[k].amount) / meses, meses };
+}
+
+/**
+ * Os três números da área. "Sai por mês" soma a parcela de cada Financiamento, a de cada Compromisso à mão (a de
+ * vários meses, dividida por eles) e as Contas fixas de saída.
  */
 export function numerosDosCompromissos({ financiamentos, compromissos, contasFixas }) {
   const contratos = [
@@ -53,6 +66,7 @@ export function numerosDosCompromissos({ financiamentos, compromissos, contasFix
   ].filter((c) => c.falta > 0);
   const estimado = financiamentos.some((f) => f.installments.some((i) => i.estimated));
   const ultimo = contratos.filter((c) => c.fim).sort((a, b) => b.fim.localeCompare(a.fim))[0];
+  const aMao = compromissos.map(porMesDoCompromisso).filter(Boolean);
   return [
     {
       id: 'falta', rotulo: 'Falta pagar', valor: dinheiro(soma(contratos.map((c) => c.falta))),
@@ -60,8 +74,10 @@ export function numerosDosCompromissos({ financiamentos, compromissos, contasFix
     },
     {
       id: 'mes', rotulo: 'Sai por mês',
-      valor: dinheiro(soma([...financiamentos.map((f) => f.installmentAmount), ...contasFixas.filter((b) => b.kind === 'saida').map((b) => b.amount)])),
-      nota: 'parcelas do banco e Contas fixas',
+      valor: dinheiro(soma([
+        ...financiamentos.map((f) => f.installmentAmount), ...aMao.map((c) => c.valor), ...contasFixas.filter((b) => b.kind === 'saida').map((b) => b.amount),
+      ])),
+      nota: `parcelas e Contas fixas${aMao.some((c) => c.meses > 1) ? '; a parcela de vários meses, dividida por eles' : ''}`,
     },
     {
       id: 'fim', rotulo: 'Acaba o último', valor: ultimo ? nomeDoMes(ultimo.fim.slice(0, 7)) : '—',
