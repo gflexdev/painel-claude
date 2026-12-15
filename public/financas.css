@@ -428,3 +428,19 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-grafico.degraus .fin-grafico-nomes { display: none; }
   .fin-grafico-ver { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* Contas (gflexdev/financas#34, Web-Fin-Contas): o link dos movimentos que ficam no Extrato, uma linha por Conexão e as
+   Reservas por tipo, em barras de uma cor só (a fração do maior grupo; o valor fica escrito ao lado). */
+.fin-link { color: var(--cb-link); }
+.fin-link:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-mini); }
+.fin-conexoes, .fin-reservas { margin: 0; list-style: none; }
+.fin-reservas { padding: 0; }
+.fin-conta.fin-conexoes { gap: 0; padding-block: var(--cb-esp-2); }
+.fin-conexao { display: flex; flex-direction: column; gap: var(--cb-esp-1); padding-block: var(--cb-esp-3); }
+.fin-conexao + .fin-conexao { border-top: 1px solid var(--cb-linha); }
+.fin-reservas { display: flex; flex-direction: column; gap: var(--cb-esp-3-5); }
+.fin-reserva { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
+.fin-reserva-nome { color: var(--cb-tinta-forte); }
+.fin-reserva-barra { display: block; height: var(--cb-esp-2); border-radius: var(--cb-raio-mini); background: var(--cb-linha); }
+.fin-reserva-barra > span { display: block; width: calc(var(--fracao) * 100%); min-width: 2px; height: 100%; border-radius: inherit; background: var(--cb-tinta-suave); }
+.fin-reserva .fin-num { margin-inline-start: auto; }

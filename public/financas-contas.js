@@ -1,0 +1,82 @@
+// A área Contas de Finanças (gflexdev/financas#34, quadro Web-Fin-Contas): os textos das contas, das Conexões e das
+// Reservas, como funções puras; o financas-contas-view.js e o financas-view.js desenham.
+import { quandoFoi } from './projetos.js';
+import { AREAS, dia, diaCompleto, dinheiro, linhaDaConta, plural } from './financas.js';
+
+/** Os movimentos que o cartão de uma conta lista; o resto fica no Extrato. */
+export const MOVIMENTOS_NA_CONTA = 5;
+export const VER_NO_EXTRATO = Object.freeze({ texto: 'ver no Extrato', href: AREAS.find((a) => a.id === 'extrato').rota });
+/** A Conexão a tantos dias de vencer pede a renovação (a mesma conta da Divergência de Conexão). */
+const DIAS_PARA_RENOVAR = 15;
+/** O Meu Pluggy atualizou (ou está atualizando); outro status é falha que o banco ou o dono precisam resolver. */
+const STATUS_BONS = new Set(['UPDATED', 'UPDATING']);
+const NOMES_DOS_GRUPOS = Object.freeze({ 'renda-fixa': 'Renda fixa', fundos: 'Fundos', previdencia: 'Previdência', outros: 'Outros' });
+
+/**
+ * As contas de um lado para o cartão da área: até 5 movimentos (`mais` diz quantos ficaram de fora) e, na Conta
+ * manual, até que dia vai o último extrato. Sem o campo no serviço, `extratoAte` fica vazio (a tela não afirma nada).
+ */
+export function contasDaArea(p, lado) {
+  return p.accounts.filter((l) => l.account.side === lado).map((l) => {
+    const conta = linhaDaConta(l, p);
+    const fora = conta.linhas.length - MOVIMENTOS_NA_CONTA;
+    const ate = l.account.statementUntil;
+    let extratoAte = '';
+    if (conta.extrato && ate) extratoAte = `extrato até ${dia(ate)}`;
+    else if (conta.extrato && ate === null) extratoAte = 'nenhum extrato enviado ainda';
+    return {
+      ...conta,
+      linhas: conta.linhas.slice(0, MOVIMENTOS_NA_CONTA),
+      mais: fora > 0 ? `e mais ${plural(fora, 'movimento', 'movimentos')} nos 30 dias` : '',
+      extratoAte,
+    };
+  });
+}
+
+function consentimento(c) {
+  const ate = diaCompleto(c.consentExpiresAt);
+  const dias = c.consentDaysLeft;
+  if (!ate || typeof dias !== 'number') return { texto: 'o banco não diz quando o consentimento vence', renovar: false };
+  if (dias > DIAS_PARA_RENOVAR) return { texto: `consentimento até ${ate}`, renovar: false };
+  if (dias < 0) return { texto: `consentimento venceu em ${ate}. Renove no app do banco`, renovar: true };
+  if (dias === 0) return { texto: 'consentimento vence hoje. Renove no app do banco', renovar: true };
+  return { texto: `consentimento vence em ${ate}, em ${plural(dias, 'dia', 'dias')}. Renove no app do banco`, renovar: true };
+}
+
+/**
+ * Uma linha por Conexão (GET /api/financas/conexoes), na ordem do serviço (o consentimento que vence antes, antes).
+ * @returns {{ id: string, banco: string, atualizada: string, consentimento: string, renovar: boolean, falha: string }[]}
+ */
+export function linhasDasConexoes(r, agora) {
+  return r.connections.map((c) => {
+    const { texto, renovar } = consentimento(c);
+    return {
+      id: c.id,
+      banco: c.bank || 'Banco sem nome',
+      atualizada: c.lastUpdatedAt ? `atualizada ${quandoFoi(c.lastUpdatedAt, agora)}` : 'ainda não atualizou',
+      consentimento: texto,
+      renovar,
+      falha: c.status && !STATUS_BONS.has(c.status) ? 'a última atualização falhou' : '',
+    };
+  });
+}
+
+/**
+ * As Reservas por tipo (GET /api/financas/investimentos): o total geral, de quando são os saldos e cada grupo com o
+ * total, quantas aplicações e a barra (a fração do maior grupo). Sem Reserva, null.
+ */
+export function reservasPorTipo(r, agora) {
+  if (!r.groups.length) return null;
+  const maior = Math.max(...r.groups.map((g) => g.total), 0);
+  return {
+    total: dinheiro(r.total),
+    lidas: r.readAt ? `saldos lidos ${quandoFoi(r.readAt, agora)}` : '',
+    grupos: r.groups.map((g) => ({
+      id: g.group,
+      nome: NOMES_DOS_GRUPOS[g.group] ?? NOMES_DOS_GRUPOS.outros,
+      valor: dinheiro(g.total),
+      quantas: plural(g.count, 'aplicação', 'aplicações'),
+      fracao: maior > 0 ? Math.max(0, g.total) / maior : 0,
+    })),
+  };
+}

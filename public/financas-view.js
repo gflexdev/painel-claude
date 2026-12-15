@@ -3,7 +3,8 @@
 // abas que são links; no celular, o Resumo termina na lista das áreas e cada uma abre como subtela com "‹ Finanças". O
 // topo (período, "lido há") é o mesmo em todas. O conteúdo de cada área sai de CONTEUDO, em createFinancasView; a área
 // sem conteúdo mostra o `vazio` dela (AREAS, em financas.js). Resumo: Para você, os quatro números do dia e os próximos
-// 7 dias (financas-resumo.js); Contas: as contas da Casa e da GFLEX nos próximos 30 dias; Compromissos; e, só no painel
+// 7 dias (financas-resumo.js); Contas: as contas da Casa e da GFLEX nos próximos 30 dias, as Conexões e as Reservas
+// (financas-contas-view.js); Compromissos; e, só no painel
 // largo, os Gastos do mês (financas-gastos-view.js). Camada de DOM sobre financas.js. As ações são o Enviar extrato de
 // cada Conta manual (Financas-Extrato, Cel-Financas-Extrato), que manda o OFX ao painel e relê, e o Corrigir e o
 // Classificar dos Gastos; o resto só mostra.
@@ -14,6 +15,8 @@
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
 import { createCaixa } from './financas-caixa-view.js';
+import { createContas } from './financas-contas-view.js';
+import { contasDaArea, VER_NO_EXTRATO } from './financas-contas.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -21,7 +24,7 @@ import { qrSvg } from './pair-settings.js';
 import { areasDoCelular, nadaParaVoce, numerosDoDia, paraVoce, proximos7Dias, TITULO_PARA_VOCE } from './financas-resumo.js';
 import {
   AREAS, areaDoEndereco, mesDeHoje, TEXTOS_DA_CHAVE, abertaAte, codigoDaChave, credencialDaPasskey, erroDaChave, horaDe, opcoesDaPasskey, telaDaTrava,
-  avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, contasDoLado, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
+  avisoDaTrava, ENDERECO_DE_FINANCAS, LADO_VAZIO, LIMITE_DO_EXTRATO, NAO_CONFIGURADO, TEXTOS, dia, foraDoAr, importando, linhaDoAviso, linhaDoCompromisso, lidoQuando,
   periodo, resultadoDoEnvio, rotuloDoEnvio, semConta,
 } from './financas.js';
 
@@ -108,11 +111,21 @@ function cabecaDaConta(conta, tag) {
   return cabeca;
 }
 
+/** Os movimentos que não cabem no cartão (gflexdev/financas#34): quantos e o link para o Extrato. */
+function maisNoExtrato(conta) {
+  const link = el('a', 'fin-link', VER_NO_EXTRATO.texto);
+  link.href = VER_NO_EXTRATO.href;
+  const no = el('p', 'fin-aviso-conta', `${conta.mais}, `);
+  no.append(link);
+  return no;
+}
+
 /** Tela larga: o cartão da conta, com a tabela de movimentos e, na Conta manual, o envio do extrato. */
 function cartaoDaConta(conta, envio) {
   const no = el('article', `fin-conta${conta.falta ? ' falta' : ''}`);
   no.append(cabecaDaConta(conta, 'h3'));
   if (conta.linhas.length) no.append(tabelaDaConta(conta));
+  if (conta.mais) no.append(maisNoExtrato(conta));
   if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
   if (conta.extrato) no.append(...envio(conta));
   return no;
@@ -137,6 +150,7 @@ function linhaDaConta(conta, abertas, envio) {
   resumo.append(sub);
   no.append(resumo);
   if (conta.linhas.length) no.append(tabelaDaConta(conta));
+  if (conta.mais) no.append(maisNoExtrato(conta));
   if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
   if (conta.extrato) no.append(...envio(conta));
   return no;
@@ -229,6 +243,7 @@ export function createFinancasView({ raiz, api, agora }) {
   });
   raiz.after(seletor);
   const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
+  const contas = createContas({ api, agora, repintar: () => aberta && mostrar(true), caixa, secao });
   raiz.after(gastos.janela);
   const caixaProjetado = createCaixa({ repintar: () => aberta && mostrar(true), secao, caixa });
   /** Os Gastos só existem no painel largo: no celular nem vão ao serviço. */
@@ -466,7 +481,8 @@ export function createFinancasView({ raiz, api, agora }) {
       caixaDoResultado.append(marca, texto);
       preencher(status, [caixaDoResultado], estado);
     }
-    return [linha, status];
+    // Até que dia vai o último extrato: a primeira coisa que o dono confere numa conta que não atualiza sozinha.
+    return [conta.extratoAte ? el('p', 'fin-quando', conta.extratoAte) : null, linha, status].filter(Boolean);
   }
 
   async function enviar(conta, arquivo) {
@@ -652,8 +668,8 @@ export function createFinancasView({ raiz, api, agora }) {
     resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), celular.matches ? null : proximosDiasSecao(p)],
     contas: (p) => {
       const lados = el('div', 'fin-lados');
-      lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
-      return [lados, el('p', 'fin-rodape', TEXTOS.rodape)];
+      lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDaArea(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDaArea(p, 'gflex')));
+      return [lados, ...contas.secoes(p), el('p', 'fin-rodape', TEXTOS.rodape)];
     },
     // No celular, o vazio dos Gastos até a subtela de leitura (gflexdev/financas#35).
     gastos: () => (celular.matches ? [] : [gastos.secao()]),
