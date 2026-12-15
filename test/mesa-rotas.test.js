@@ -115,6 +115,27 @@ test('GET /api/mesa: pede o token, não o launch, e sem o launch não devolve ca
   assert.deepEqual((await comLaunch.pedir('/api/mesa')).body.data.raias[0].semClone, [{ maquina: 'vps-dev', caminho: '/home/dev/projects/jaguar-beta' }]);
 });
 
+test('GET /api/mesa: no meio de uma medição, com a Fila nova e os rascunhos velhos, as recentes vêm desde a leitura das máquinas', async (t) => {
+  let relogio = 1_000;
+  let segurar = null;
+  const desdes = [];
+  const mesaAcoes = { ...acoesFalsas(), recentesDaRaia: (r, desde) => { desdes.push(desde); return []; } };
+  const respostas = { 'rascunho.sh': () => (segurar ? segurar.promise : '[]') };
+  const app = await montar(t, { mesaAcoes, respostas, agora: () => (relogio += 1_000) });
+  app.medicao.pedir('BETA');
+  await app.medicao.ocioso();
+  const { passosEm } = app.medicao.estado('BETA');
+  assert.ok(passosEm > 0, 'o estado da raia diz quando as máquinas foram lidas');
+  // A segunda medição lê a Fila e para nos rascunhos: a leitura é nova, os rascunhos ainda são os da primeira.
+  segurar = Promise.withResolvers();
+  app.medicao.pedir('BETA');
+  while (app.medicao.estado('BETA').leitura.em < passosEm) await new Promise((r) => { setImmediate(r); });
+  await app.pedir('/api/mesa');
+  assert.equal(desdes.at(-1), passosEm, 'o corte é a leitura mais velha, não a Fila nova');
+  segurar.resolve('[]');
+  await app.medicao.ocioso();
+});
+
 test('POST /api/mesa/medir: o launch, a raia pelo id e as velhas', async (t) => {
   const sem = await montar(t, { launch: false });
   assert.equal((await sem.pedir('/api/mesa/medir', { corpo: {} })).status, 403);
