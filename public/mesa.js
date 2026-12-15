@@ -50,8 +50,10 @@ export function maquinasDaRaia(raia, maquinas) {
 const daChange = (a, l) => a.changes.some((c) => c.change === numero(l));
 // A recente só vale enquanto a leitura ainda mostra a Change na caixa onde a Ação agiu: na caixa seguinte ela não é dali.
 const naCaixaDa = (raia, a, l) => (raia.leitura?.grupos?.[CAIXAS.find((c) => c.id === a.caixa)?.grupo] ?? []).some((x) => numero(x) === numero(l));
+// E só enquanto a Change tem o PR em que ela agiu: de volta à caixa com outro PR (#679 → #688), é outra rodada.
+const noPrDa = (a, l) => a.changes.some((c) => c.change === numero(l) && (c.pr == null || [l.review, l.hml, l.prod].includes(c.pr)));
 const novaDe = (raia, l) => (raia.andamento ?? []).find((a) => daChange(a, l))
-  ?? (raia.recentes ?? []).find((a) => daChange(a, l) && naCaixaDa(raia, a, l)) ?? null;
+  ?? (raia.recentes ?? []).find((a) => noPrDa(a, l) && naCaixaDa(raia, a, l)) ?? null;
 /** O passo do Dev-flow é de uma ação da Mesa (mesma chave e mesma máquina)? Ele não aparece de novo como "fora". */
 // A aguardando e a Divergência não têm sessão viva: o passo vivo na máquina delas é de fora (é ele que segura a aguardando).
 const daMesa = (raia, p) => (raia.andamento ?? []).some((a) => !['aguardando', 'divergencia'].includes(a.estado) && a.maquina === p.maquina && (p.passo === 'review' ? a.tipo === 'review' && a.pr === p.pr

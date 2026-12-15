@@ -104,8 +104,9 @@ export function createMesaRoutes(deps) {
             ...estado, semClone: estado.semClone.map(semCaminho),
             // As Ações ativas (spec da Mesa com Ações, 3.9): o Andamento e o selo no lugar do ▶.
             andamento: mesaAcoes?.andamentoDaRaia(r) ?? [],
-            // As validadas que a leitura ainda não alcançou: a linha da Change segue a Ação, não a leitura velha.
-            recentes: mesaAcoes?.recentesDaRaia(r, Math.min(estado.leitura?.em ?? 0, estado.passosEm ?? 0)) ?? [],
+            // As validadas que a leitura ainda não alcançou: a linha da Change segue a Ação, não a leitura velha. Os passos
+            // ainda não lidos (a leitura veio do disco) não contam: com 0 no corte, vinha o histórico todo da raia.
+            recentes: mesaAcoes?.recentesDaRaia(r, Math.min(...[estado.leitura?.em, estado.passosEm].filter(Boolean))) ?? [],
           };
         }),
       },
