@@ -300,10 +300,10 @@ const { banco, motor, query, ferramentas } = await ligarMotor({
   // A Investigação de uma Divergência lê o log do painel na janela da Ação, filtrado pela Raia dela (src/investigacao.js).
   lerLog: registro.lerLog,
   raiaDe: (acao) => mesaAcoes?.raiaDe(acao) ?? null,
-  // A recomendação da Investigação (propor_saida) entra no cartão da Divergência: a página relê a Mesa.
-  aoRecomendar: () => medicao.mudou(),
   // E o Dev-flow da Ação pela medição da Mesa, criada mais abaixo: só é chamada depois de o painel subir.
   medicao: { passosAgora: (id) => medicao.passosAgora(id), rodar: (...args) => medicao.rodar(...args) },
+  // A recomendação da Investigação (propor_saida) entra no cartão da Divergência: a página relê a Mesa.
+  aoRecomendar: () => medicao.mudou(),
   onErro: logError,
 });
 if (banco) {
