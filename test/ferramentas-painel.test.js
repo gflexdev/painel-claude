@@ -85,12 +85,17 @@ test('na Investigação de uma Divergência, o servidor ganha as leituras sem ar
   const leituras = {
     historico_da_acao: () => ({ acao: { id: 'a1' } }),
     log: () => { throw new Error('o log não abriu'); },
+    sono_do_mac: async () => ({ eventos: [] }),
+    transcript_da_acao: async () => { throw new Error('a vps-dev não respondeu'); },
   };
   servidorDoPainel(sdk, montar().acoes, leituras);
-  assert.deepEqual(registradas.map((r) => r.nome), ['entregar', 'propor_modo', 'historico_da_acao', 'log']);
+  const handler = (nome) => registradas.find((r) => r.nome === nome).handler;
+  assert.deepEqual(registradas.slice(0, 4).map((r) => r.nome), ['entregar', 'propor_modo', 'historico_da_acao', 'log']);
   assert.deepEqual(registradas[2].esquema, {}, 'sem argumento: não dá para pedir outra Ação');
-  assert.deepEqual(await registradas[2].handler({ acaoId: 'outra' }), { content: [{ type: 'text', text: '{"acao":{"id":"a1"}}' }] });
-  assert.deepEqual(await registradas[3].handler({}), { content: [{ type: 'text', text: 'não consegui ler: o log não abriu' }], isError: true });
+  assert.deepEqual(await handler('historico_da_acao')({ acaoId: 'outra' }), { content: [{ type: 'text', text: '{"acao":{"id":"a1"}}' }] });
+  assert.deepEqual(await handler('log')({}), { content: [{ type: 'text', text: 'não consegui ler: o log não abriu' }], isError: true });
+  assert.deepEqual(await handler('sono_do_mac')({}), { content: [{ type: 'text', text: '{"eventos":[]}' }] }, 'a leitura assíncrona chega resolvida');
+  assert.deepEqual(await handler('transcript_da_acao')({}), { content: [{ type: 'text', text: 'não consegui ler: a vps-dev não respondeu' }], isError: true });
 });
 
 test('toda ferramenta do servidor "painel" passa pela trava de leitura sem cartão', () => {
