@@ -274,6 +274,24 @@ test('a Ação recente de outro PR não volta: a Change de volta a Revisar com o
   assert.ok(l.botoes.some((b) => b.acao === 'publicar_review'), 'o rascunho do #1163 volta a ser a sua vez');
 });
 
+test('o review de fora cujo PR saiu de Revisar: o cartão conta, e a gaveta mostra à parte, com o Descartar o registro', () => {
+  const velho = { id: 'p9', passo: 'review', pr: 1090, ambiente: 'staging', login: 'gui', maquina: 'vps-dev', desde: new Date(AGORA - 26 * 60 * MIN).toISOString(), semSinal: true, rascunhoPronto: true };
+  const r = raia({ passos: [...raia().passos, velho] });
+  assert.equal(caixasDaRaia(r, MAQUINAS, AGORA)[0].linha.split(' · ')[0], '2 em review');
+  const g = gaveta(r, 'revisar', MAQUINAS, AGORA, { podeAgir: true });
+  assert.equal(g.reviewsSemLinha.length, 1, 'o da linha #1176 (review #1175) fica na linha');
+  const [s] = g.reviewsSemLinha;
+  assert.equal(s.pr, 1090);
+  assert.match(s.texto, /^@gui · vps-dev · aberto .+ · sem sinal$/);
+  assert.deepEqual(s.botoes.map((b) => [b.acao, b.alvo]), [['descartar_registro', 'p9']]);
+  // Com o descarte já pedido, a linha diz e o botão sai; sem poder agir, nenhum botão.
+  const pedido = nova({ id: 'd1', tipo: 'descartar_registro', caixa: 'revisar', changes: [{ change: 1090, pr: 1090 }], change: 1090, pr: 1090, situacao: null });
+  const [d] = gaveta(raia({ passos: [velho], andamento: [pedido] }), 'revisar', MAQUINAS, AGORA, { podeAgir: true }).reviewsSemLinha;
+  assert.deepEqual([d.texto.endsWith('descartando o registro'), d.botoes], [true, []]);
+  assert.deepEqual(gaveta(r, 'revisar', MAQUINAS, AGORA).reviewsSemLinha[0].botoes, []);
+  assert.deepEqual(gaveta(r, 'staging', MAQUINAS, AGORA, { podeAgir: true }).reviewsSemLinha, []);
+});
+
 test('ordemNova: arrastar uma raia para o lugar de outra grava a ordem das que mudaram', () => {
   const r = (id, ordem, projeto = id, repositorio = '') => ({ id, projeto, repositorio, ordem });
   const raias = [r('BETA', 1), r('FRONT', 2), r('hering-beta', 3, 'Hering', 'hering-beta')];

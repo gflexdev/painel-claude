@@ -1165,6 +1165,20 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       lista.append(bloco);
     }
     if (!g.linhas.length && !g.espera.length && !g.esteira) lista.append(el('p', 'mesa-nota', caixa.vazia));
+    // O review de fora cujo PR já andou: aberto, porque é ele que o cartão conta em "em review".
+    if (g.reviewsSemLinha.length) {
+      const bloco = el('details', 'mesa-sobras');
+      bloco.open = true;
+      const titulo = el('summary', 'mesa-bloco-titulo');
+      titulo.append(el('b', '', `Reviews de fora sem linha · ${g.reviewsSemLinha.length}`), el('span', 'mesa-nota', 'o PR saiu de Revisar e o registro ficou aberto'));
+      bloco.append(titulo, ...g.reviewsSemLinha.map((s) => {
+        const linha = el('div', 'mesa-sobra');
+        linha.append(el('span', 'mesa-linha-pr', `#${s.pr}`), el('span', '', s.texto));
+        if (s.botoes.length) linha.append(botoesNo(raia, s.botoes));
+        return linha;
+      }));
+      lista.append(bloco);
+    }
     if (g.sobras.length) {
       const sobras = el('details', 'mesa-sobras');
       const titulo = el('summary', 'mesa-bloco-titulo');
