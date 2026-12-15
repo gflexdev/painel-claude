@@ -30,7 +30,7 @@ const BLOCO = /^(?:Modo agora: ([^\n]+)\.\n\n)?\[Instrução do modo ([^\]\n]+)\
 export const FICA_NA_INVESTIGACAO = 'a Investigação de uma Divergência fica no modo Investigação';
 
 /**
- * A Investigação de uma Divergência (spec-investigar-divergencia, 2): só diagnostica. A sessão é da Ação, sem demanda
+ * A Investigação de uma Divergência (spec-investigar-divergencia, 2 e 4): só diagnostica e recomenda pela propor_saida. A sessão é da Ação, sem demanda
  * para o `entregar`, e o que é da máquina da Ação chega pelas leituras do servidor `painel`, nunca por ssh solto.
  */
 const INSTRUCAO_DA_DIVERGENCIA = [
@@ -38,6 +38,7 @@ const INSTRUCAO_DA_DIVERGENCIA = [
   '- Pode ler código e rodar comandos de leitura no Mac (git log, rg, db query). O que é da máquina da Ação (o transcript, o clone) chega pelas leituras do servidor painel (mcp__painel__*), não por ssh.',
   '- Não edite arquivos: Write, Edit e NotebookEdit são recusados. Comando fora da lista de leitura pede o OK do dono num cartão; se ele negar, siga sem.',
   '- Escreva os achados na conversa, em markdown, com a evidência: a sessão é da Ação, sem demanda onde guardar uma entrega.',
+  '- No fim, recomende a saída pela mcp__painel__propor_saida (resolver com a nota, refazer ou inconclusiva com o que faltou): é ela que aparece no cartão da Divergência. Se ler algo novo, chame de novo: vale a última.',
   '- Não troque de modo nem peça um ato ao dono: você diagnostica e recomenda; quem sai da Divergência é o dono.',
 ].join('\n');
 

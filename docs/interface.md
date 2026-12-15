@@ -77,6 +77,11 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   `aria-disabled`, para o foco não sair dele; a falha fica no bloco, no erro, em `role="alert"`. O Aviso da Divergência
   tem o botão Investigar, que abre a Ação e pede a Investigação (`#/mesa/<raia>/acao/<id>/investigar`); o endereço volta
   ao da Ação logo depois, para recarregar não pedir de novo.
+- **A recomendação da Investigação** (#176, sem quadro): o bloco "Causa, pela Investigação" ("Causa provável" na
+  inconclusiva) fica entre "O painel já vê" e "O que fazer": a causa como valor, o porquê (ou "Faltou ver: …") embaixo e
+  a Origem apagada. A saída dela vence a do motivo: resolver ou refazer é o botão cheio, a inconclusiva não deixa nenhum
+  cheio. No resolver, a nota dela entra no campo uma vez por recomendação, e só se o dono não escreveu outra coisa; o
+  que vai no "Dar por resolvida" é o que está no campo. Nada sai da Divergência sem o clique do dono.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.

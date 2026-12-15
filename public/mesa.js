@@ -1040,7 +1040,7 @@ export function acaoAberta(a, maquinas, agora, raia = null) {
     ].filter(Boolean),
     historico: (a.historico ?? []).map((h) => ({ hora: hora(h.em), estado: h.para, rotulo: ROTULO_DO_ESTADO[h.para] ?? h.para, porQue: h.porQue })),
     saidas: a.estado === 'divergencia',
-    guia: a.estado === 'divergencia' ? saidaRecomendada(a, efeitoVisto(a, raia)) : null,
+    guia: a.estado === 'divergencia' ? guiaDaInvestigacao(saidaRecomendada(a, efeitoVisto(a, raia)), a.recomendacao) : null,
     investigar: a.estado === 'divergencia' ? investigarDa(a) : null,
     nota: a.nota ?? null,
     refeitaDe: a.refeitaDe && a.raia ? rotaDaAcao(a.raia, a.refeitaDe) : null,
@@ -1052,6 +1052,28 @@ export function acaoAberta(a, maquinas, agora, raia = null) {
 const investigarDa = (a) => (a.investigacao
   ? { aberta: true, dica: 'A Investigação está aberta: Investigar volta para a sessão dela.' }
   : { aberta: false, dica: 'Uma sessão no Mac lê o histórico e o log desta Ação e diz a causa. A saída continua sendo sua.' });
+
+const ORIGEM = { painel: 'o painel', maquina: 'a máquina', devflow: 'o Dev-flow', trabalho: 'o trabalho (a Divergência é real)' };
+const PELA_INVESTIGACAO = {
+  resolver: 'A Investigação recomenda dar por resolvida. A nota abaixo já vem escrita por ela: revise antes do clique.',
+  refazer: 'A Investigação recomenda tentar de novo.',
+  inconclusiva: 'A Investigação não concluiu. Escolha a saída pelo que faltou ver, ou peça a ela que leia de novo.',
+};
+/**
+ * A recomendação da Investigação (o último propor_saida, spec-investigar-divergencia, 4) vence o guia pelo motivo: a
+ * saída principal é a dela (nenhuma na inconclusiva), e o Efeito já visto fica. Quem clica continua sendo o dono.
+ */
+function guiaDaInvestigacao(guia, r) {
+  if (!r) return guia;
+  const inconclusiva = r.saida === 'inconclusiva';
+  return {
+    ...guia, saida: inconclusiva ? null : r.saida, texto: PELA_INVESTIGACAO[r.saida],
+    investigacao: {
+      id: r.id, rotulo: inconclusiva ? 'Causa provável' : 'Causa', causa: r.causa, origem: `Origem: ${ORIGEM[r.origem] ?? r.origem}`,
+      detalhe: inconclusiva && r.falta ? `Faltou ver: ${r.falta}` : r.porque, nota: r.saida === 'resolver' ? r.nota : null,
+    },
+  };
+}
 
 const nomes = (ns) => (ns.length > 1 ? `${ns.slice(0, -1).join(', ')} e ${ns.at(-1)}` : ns[0]);
 /**

@@ -621,6 +621,19 @@ test('Investigar: só da Divergência; abre no Mac, no Modo Investigação (Opus
   assert.deepEqual([v.sessionId, v.investigacao], ['s1', 's2']);
 });
 
+test('verAcao leva a recomendação da Investigação: a última que ela propôs, ou null', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  assert.equal(app.acoes.verAcao(a.id).recomendacao, null);
+  const { sessionId } = await app.acoes.investigar(a.id);
+  app.banco.gravarRecomendacao({ acaoId: a.id, sessaoId: sessionId, em: 10, saida: 'refazer', origem: 'maquina', causa: 'a vps caiu', porque: 'ssh' });
+  app.banco.gravarRecomendacao({ acaoId: a.id, sessaoId: sessionId, em: 20, saida: 'resolver', origem: 'painel', causa: 'o Mac dormiu', nota: 'publicado', porque: 'o rascunho existe' });
+  assert.deepEqual(app.acoes.verAcao(a.id).recomendacao, {
+    saida: 'resolver', origem: 'painel', causa: 'o Mac dormiu', nota: 'publicado', porque: 'o rascunho existe', falta: null, em: 20, id: 2,
+  });
+});
+
 test('Investigar de novo abre a mesma sessão, nunca uma segunda, mesmo com dois cliques juntos', async () => {
   const app = montar();
   const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
