@@ -81,6 +81,7 @@ test('a Investigação de uma Divergência: a instrução própria, sem entregar
   const texto = instrucaoDoModo('investigacao', { divergencia: true });
   assert.match(texto, /investigando uma Divergência da Mesa/);
   assert.match(texto, /achados na conversa/);
+  assert.match(texto, /mcp__painel__propor_saida/, 'a recomendação vai pela ferramenta, para o cartão');
   assert.match(texto, /quem sai da Divergência é o dono/);
   assert.doesNotMatch(texto, /mcp__painel__entregar|propor_modo|ssh com/);
   const pedido = primeiroPedido('investigacao', 'o retrato', { divergencia: true });

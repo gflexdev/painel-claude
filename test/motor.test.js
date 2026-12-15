@@ -124,7 +124,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -156,6 +156,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     lerLog,
     raiaDe,
     medicao,
+    aoRecomendar,
   });
   return { motor, abertas, store, banco: db, permissions, run, spawn, ferramentas };
 }
@@ -871,12 +872,27 @@ test('a Investigação de uma Ação (a Divergência) lê o histórico e o log d
   await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Investigue', modo: 'investigacao' });
   await assentar();
   assert.deepEqual(abertas[1].options.mcpServers.painel.tools.map((t) => t.nome),
-    ['entregar', 'propor_modo', 'historico_da_acao', 'log', 'transcript_da_acao', 'devflow', 'sono_do_mac', 'alarmes_e_checkups']);
+    ['entregar', 'propor_modo', 'historico_da_acao', 'log', 'transcript_da_acao', 'devflow', 'sono_do_mac', 'alarmes_e_checkups', 'propor_saida']);
   const historico = JSON.parse((await ferramentas.registradas.historico_da_acao({})).content[0].text);
   assert.equal(historico.acao.titulo, 'Review #1015');
   const log = JSON.parse((await ferramentas.registradas.log({})).content[0].text);
   assert.deepEqual(log.linhas.map((l) => l.msg), ['review: → registrada']);
   assert.equal(filtros[0].ate, 1000);
+});
+
+test('propor_saida na Investigação vira uma linha na conversa e avisa a Mesa, que relê o cartão', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda(DEMANDA);
+  registrarAcao(banco);
+  banco.transitarAcao('a1', { estado: 'divergencia', motivo: 'parou de dar sinal' }, { em: 2, de: 'registrada', para: 'divergencia', porQue: 'x' });
+  const avisos = [];
+  const { motor, ferramentas } = montar({ banco, aoRecomendar: () => avisos.push('relê') });
+  const id = await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Investigue', modo: 'investigacao' });
+  await assentar();
+  await ferramentas.registradas.propor_saida({ saida: 'resolver', origem: 'painel', causa: 'o Mac dormiu', nota: 'publicado', porque: 'o rascunho existe' });
+  assert.equal(banco.recomendacaoDa('a1').saida, 'resolver');
+  assert.equal((await motor.conversa(id)).at(-1).texto, 'Recomendou dar por resolvida');
+  assert.deepEqual(avisos, ['relê']);
 });
 
 test('a Investigação de uma Ação lê o transcript na máquina da sessão, o pmset no Mac e o Dev-flow pela medição', async () => {

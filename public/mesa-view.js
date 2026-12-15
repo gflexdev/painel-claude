@@ -8,7 +8,7 @@ import { SITUACOES } from './aparencia.js';
 import { confirmar } from './confirmacao.js';
 import { astroDe, clawdSvg } from './clawd-estrelas.js';
 import {
-  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, historicoDaRaia, rotaDoHistorico, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
+  CAIXAS, LINHAS_DO_ANDAMENTO_NO_CELULAR, acaoAberta, notaDoCampo, historicoDaRaia, rotaDoHistorico, resumoDasLinhas, achadosDoDevflow, andamento, pilulaDaDivergencia, rotaDaAcao, chaveDeAbrindo, avisoDaMesa, buscar, caixasDaRaia, estadoDaRaia, foraDaMesa, gaveta, inicioDaTrain,
   mapaOuEstado, ordemNova, pilulaDaVez, pipelineDaVista, pulso, raiaNoCelular, resumoNoCelular, rotaDaMesa, selosDaRaia, sincroniaDaRaia,
 } from './mesa.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
@@ -1329,6 +1329,25 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     return no;
   }
 
+  /** O que a Investigação achou (o último propor_saida): a causa, o porquê ou o que faltou ver, e a Origem. */
+  function investigacaoNo(r) {
+    const no = blocoNo(`${r.rotulo}, pela Investigação`, el('span', 'mesa-acao-valor', r.causa), el('p', 'mesa-acao-detalhe', r.detalhe));
+    no.dataset.bloco = 'investigacao';
+    no.append(el('span', 'mesa-acao-lido', r.origem));
+    return no;
+  }
+
+  /**
+   * A nota que a Investigação escreveu entra no campo do "Dar por resolvida" uma vez por recomendação, e só se o dono
+   * não escreveu outra coisa nele: o que vai no resolver é sempre o que está no campo.
+   */
+  function notaDaInvestigacao(r) {
+    if (!r || acao.recomendacaoVista === r.id) return;
+    notaNo.value = notaDoCampo(notaNo.value, acao.notaDaInvestigacao ?? '', r.nota);
+    acao.recomendacaoVista = r.id;
+    acao.notaDaInvestigacao = r.nota ?? '';
+  }
+
   /** O nó que o redesenho da Ação devolve ao foco, pela chave. */
   function comFoco(no, chave) {
     no.dataset.foco = chave;
@@ -1420,6 +1439,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       lista.append(lado);
       // A Divergência orienta a saída: o Efeito que o painel já vê e o que fazer.
       if (v.guia?.efeito) lista.append(blocoNo('O painel já vê', el('span', 'mesa-acao-valor', v.guia.efeito)));
+      if (v.guia?.investigacao) lista.append(investigacaoNo(v.guia.investigacao));
       if (v.guia) lista.append(oQueFazerNo(v));
       // A Ação que já saiu da Divergência (o Aviso velho) não tem o bloco: a recusa do Investigar fica no topo da lista.
       else if (acao.erroInvestigar) lista.prepend(erroInvestigarNo());
@@ -1444,6 +1464,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       }
       partes.push(lista);
       if (v.saidas) {
+        notaDaInvestigacao(v.guia.investigacao);
         const pe = el('div', 'mesa-acao-pe');
         const rotulo = el('label', '', 'O que aconteceu? ');
         rotulo.htmlFor = notaNo.id;

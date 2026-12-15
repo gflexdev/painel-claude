@@ -64,7 +64,7 @@ motor perdeu o processo), `maquina.muda` e `maquina.voltou` (a máquina parou e 
 5. **O sono do Mac.** Leia `sono_do_mac` e o `mac.acordou` do log: o prazo venceu com o Mac dormindo? Confira
    também `alarmes_e_checkups`: o que o painel já tinha visto (a máquina muda, o passo sem sinal) e quando.
 6. **A Origem e a saída.** Escreva a causa em uma frase, a Origem, a saída recomendada, a nota (para o resolver) e a
-   evidência de cada afirmação (a linha do log, a transição, o trecho do transcript).
+   evidência de cada afirmação (a linha do log, a transição, o trecho do transcript). Então chame `propor_saida`.
 
 ## Regras
 
@@ -177,6 +177,12 @@ A sessão do review acabou e a Mesa não achou o rascunho.
   para Livre. Recomende a saída e deixe o dono decidir.
 - **Cada afirmação com a evidência dela:** a linha do log, a transição do histórico, o trecho do transcript.
 - **Na dúvida, inconclusiva,** com o que faltou ler e onde conferir. Nunca chute a causa.
-- **Onde entregar:** escreva na conversa, em markdown, a causa, a Origem, a saída recomendada, a nota e a evidência.
-  Esta sessão é da Ação, sem Demanda: o `entregar` não guarda nada aqui. Quando existir a ferramenta
-  `mcp__painel__propor_saida`, a recomendação vai por ela.
+- **Onde entregar:** escreva na conversa, em markdown, a causa, a Origem e a evidência. Esta sessão é da Ação, sem
+  Demanda: o `entregar` não guarda nada aqui. No fim, a recomendação vai pela `mcp__painel__propor_saida`, que o
+  cartão da Divergência mostra ao dono:
+  - `saida`: `resolver`, `refazer` ou `inconclusiva`; `origem`: `painel`, `maquina`, `devflow` ou `trabalho`;
+  - `causa`: uma frase; `porque`: por que essa saída, com a evidência;
+  - `nota` (só no `resolver`): a nota do "Dar por resolvida", escrita para o dono, que pode editá-la antes do clique;
+  - `falta` (só na `inconclusiva`): o que faltou ler para concluir.
+
+  Se depois ler algo novo (o dono pede "leia de novo"), chame `propor_saida` outra vez: vale a última.

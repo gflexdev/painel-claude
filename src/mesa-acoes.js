@@ -271,6 +271,11 @@ export function createMesaAcoes(deps) {
   const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).findLast((s) => !investiga(s)) ?? null;
   /** A Investigação aberta da Divergência, ou null (uma por Divergência; encerrada, o Investigar abre outra). */
   const investigacaoDa = (id) => banco.sessoesDaAcao(id).findLast((s) => investiga(s) && !s.encerradaEm) ?? null;
+  /** A recomendação da Investigação (o último propor_saida) para o cartão, ou null; o id muda a cada chamada. */
+  const recomendacaoDa = (id) => {
+    const { acaoId, sessaoId, ...r } = banco.recomendacaoDa(id) ?? {};
+    return r.id ? r : null;
+  };
   const rascunhoDaAcao = (a) => {
     const raia = raiaDa(a);
     return Boolean(raia) && medicao.estado(raia.id).rascunhos.some((r) => r.pr === a.changes[0]?.pr);
@@ -769,7 +774,7 @@ export function createMesaAcoes(deps) {
     /**
      * A Ação aberta (GET /api/mesa/acao/<id>), ou null: o esperado ao lado do que o Dev-flow mostra (o motivo do estado
      * ou a última transição, com a hora da leitura da raia), quem, quando, como, por quê, o contexto, o histórico e as
-     * Ações ligadas pelo "tentar de novo".
+     * Ações ligadas pelo "tentar de novo" e a recomendação da Investigação.
      */
     verAcao(id) {
       const a = banco.lerAcao(id);
@@ -779,7 +784,7 @@ export function createMesaAcoes(deps) {
       return {
         ...vista(a), raia: raia?.id ?? null, porQue: a.porQue, comando: a.comando, contexto: a.contexto, nota: a.nota,
         esperado: esperadoDe(a), mostra: a.motivo ?? historico.at(-1)?.porQue ?? null, lidaEm: raia ? medicao.estado(raia.id).leitura?.em ?? null : null,
-        prazoAte: a.prazoAte, refeitaDe: a.refeitaDe, refeitaPor: banco.refeitaPor(id), historico,
+        prazoAte: a.prazoAte, refeitaDe: a.refeitaDe, refeitaPor: banco.refeitaPor(id), historico, recomendacao: recomendacaoDa(id),
       };
     },
     /** Tentar de novo (POST /api/mesa/acao/<id>/refazer): só da Divergência; o pedido igual cria a Ação nova ligada a ela. */

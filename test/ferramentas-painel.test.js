@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { createBanco } from '../src/banco.js';
-import { MAX_ENTREGA, PROPOSTA_ENVIADA, ENTREGUE, acoesDoPainel, servidorDoPainel } from '../src/ferramentas-painel.js';
+import { MAX_ENTREGA, MAX_NOTA, PROPOSTA_ENVIADA, SAIDA_PROPOSTA, ENTREGUE, acoesDoPainel, servidorDoPainel } from '../src/ferramentas-painel.js';
 import { FERRAMENTAS_DO_PAINEL } from '../src/trava-leitura.js';
 
 function montar(modo = 'investigacao') {
@@ -91,6 +91,7 @@ test('na Investigação de uma Divergência, o servidor ganha as leituras sem ar
   servidorDoPainel(sdk, montar().acoes, leituras);
   const handler = (nome) => registradas.find((r) => r.nome === nome).handler;
   assert.deepEqual(registradas.slice(0, 4).map((r) => r.nome), ['entregar', 'propor_modo', 'historico_da_acao', 'log']);
+  assert.equal(registradas.at(-1).nome, 'propor_saida', 'a recomendação entra depois das leituras');
   assert.deepEqual(registradas[2].esquema, {}, 'sem argumento: não dá para pedir outra Ação');
   assert.deepEqual(await handler('historico_da_acao')({ acaoId: 'outra' }), { content: [{ type: 'text', text: '{"acao":{"id":"a1"}}' }] });
   assert.deepEqual(await handler('log')({}), { content: [{ type: 'text', text: 'não consegui ler: o log não abriu' }], isError: true });
@@ -113,4 +114,64 @@ test('propor_modo na Investigação de uma Divergência recusa: quem sai dela é
   const acoes = acoesDoPainel({ id: 's1', banco, agora: () => 50, aoMudar: () => assert.fail('não avisa') });
   assert.throws(() => acoes.proporModo({ modo: 'livre', motivo: 'corrigir' }), /fica no modo Investigação/);
   assert.equal(banco.sessao('s1').propostaModo, null);
+});
+
+function montarInvestigacao(estado = 'divergencia') {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.registrarAcao({ id: 'a1', projeto: 'loja', tipo: 'review', changes: [], titulo: 'Review', estado, quem: 'mac', pedidaEm: 1 }, 'x');
+  banco.criarSessao({ id: 's1', acaoId: 'a1', modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
+  const mudancas = [];
+  let relogio = 50;
+  const acoes = acoesDoPainel({ id: 's1', banco, agora: () => relogio++, aoMudar: (oQue) => mudancas.push(oQue) });
+  return { banco, acoes, mudancas };
+}
+
+test('propor_saida guarda a recomendação na Ação; chamada de novo, vale a última', () => {
+  const { banco, acoes, mudancas } = montarInvestigacao();
+  assert.equal(acoes.proporSaida({ saida: 'refazer', origem: 'maquina', causa: 'a vps-dev caiu', porque: 'o ssh não respondeu' }), SAIDA_PROPOSTA);
+  assert.equal(acoes.proporSaida({
+    saida: 'resolver', origem: 'painel', causa: ' o Mac dormiu ', nota: 'o review foi publicado; o painel dormiu', porque: 'o rascunho de 09:45 existe',
+  }), SAIDA_PROPOSTA);
+  assert.deepEqual(banco.recomendacaoDa('a1'), {
+    id: 2, acaoId: 'a1', sessaoId: 's1', em: 51, saida: 'resolver', origem: 'painel', causa: 'o Mac dormiu',
+    nota: 'o review foi publicado; o painel dormiu', porque: 'o rascunho de 09:45 existe', falta: null,
+  });
+  assert.deepEqual(mudancas, [{ saida: 'refazer' }, { saida: 'resolver' }]);
+});
+
+test('propor_saida confere os valores como o painel confere o resolver', () => {
+  const { banco, acoes } = montarInvestigacao();
+  const base = { saida: 'refazer', origem: 'trabalho', causa: 'Pipeline vermelho', porque: 'o teste falhou' };
+  assert.throws(() => acoes.proporSaida({ ...base, saida: 'cancelar' }), /saida deve ser/);
+  assert.throws(() => acoes.proporSaida({ ...base, origem: 'vps' }), /origem deve ser/);
+  assert.throws(() => acoes.proporSaida({ ...base, causa: ' ' }), /causa de 1/);
+  assert.throws(() => acoes.proporSaida({ ...base, porque: '' }), /porque de 1/);
+  assert.throws(() => acoes.proporSaida({ ...base, saida: 'resolver' }), /nota de 1/, 'o resolver pede a nota');
+  assert.throws(() => acoes.proporSaida({ ...base, saida: 'resolver', nota: 'x'.repeat(MAX_NOTA + 1) }), /nota de 1/);
+  assert.throws(() => acoes.proporSaida({ ...base, saida: 'inconclusiva' }), /falta de 1/, 'a inconclusiva diz o que faltou');
+  assert.equal(banco.recomendacaoDa('a1'), null);
+  acoes.proporSaida({ ...base, saida: 'inconclusiva', falta: 'o transcript da vps-dev' });
+  assert.equal(banco.recomendacaoDa('a1').falta, 'o transcript da vps-dev');
+});
+
+test('propor_saida só vale na Investigação de uma Divergência aberta', () => {
+  assert.throws(() => montar().acoes.proporSaida({ saida: 'refazer', origem: 'trabalho', causa: 'x', porque: 'y' }), /só na Investigação de uma Divergência/);
+  const { banco, acoes } = montarInvestigacao('resolvida');
+  assert.throws(() => acoes.proporSaida({ saida: 'refazer', origem: 'trabalho', causa: 'x', porque: 'y' }), /já saiu da Divergência/);
+  assert.equal(banco.recomendacaoDa('a1'), null);
+});
+
+test('a propor_saida entra no servidor só com as leituras da Investigação, e passa pela trava', async () => {
+  const registradas = [];
+  const sdk = { createSdkMcpServer: (o) => o, tool: (nome, descricao, esquema, handler) => registradas.push({ nome, esquema, handler }) };
+  const { acoes } = montarInvestigacao();
+  servidorDoPainel(sdk, acoes);
+  assert.ok(!registradas.some((r) => r.nome === 'propor_saida'), 'sem leituras (sessão de demanda), sem propor_saida');
+  servidorDoPainel(sdk, acoes, { historico_da_acao: () => ({}), log: () => ({}) });
+  const propor = registradas.find((r) => r.nome === 'propor_saida');
+  assert.deepEqual(Object.keys(propor.esquema), ['saida', 'origem', 'causa', 'nota', 'porque', 'falta']);
+  assert.ok(FERRAMENTAS_DO_PAINEL.includes('mcp__painel__propor_saida'));
+  assert.deepEqual(await propor.handler({ saida: 'resolver', origem: 'painel', causa: 'x', porque: 'y' }), {
+    content: [{ type: 'text', text: 'nota de 1 a 1000 caracteres: o resolver leva a nota que o dono confirma' }], isError: true,
+  });
 });

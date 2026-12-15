@@ -2,7 +2,8 @@
 // As ferramentas do painel nas sessões de leitura (spec 3.5): `entregar` guarda a entrega na demanda e `propor_modo`
 // guarda a proposta de troca de modo, que o dono confirma no detalhe. Um servidor MCP no próprio processo por sessão
 // (createSdkMcpServer do Agent SDK, que chega pelo src/ligar-motor.js). As ações são funções comuns, testáveis sem o
-// SDK; o esquema zod é a primeira validação e as ações conferem de novo.
+// SDK; o esquema zod é a primeira validação e as ações conferem de novo. Na Investigação de uma Divergência, a
+// `propor_saida` guarda a saída recomendada, que o cartão da Divergência mostra; quem sai dela é o dono (ADR 0008).
 import { z } from 'zod';
 import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
 import { FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
@@ -13,6 +14,14 @@ export const MAX_MOTIVO = 500;
 const MODOS_PROPOSTOS = Object.freeze(['investigacao', 'analise', 'livre']);
 export const ENTREGUE = 'entrega guardada na demanda';
 export const PROPOSTA_ENVIADA = 'proposta enviada; encerre o turno e espere o dono';
+export const SAIDAS = Object.freeze(['resolver', 'refazer', 'inconclusiva']);
+export const ORIGENS = Object.freeze(['painel', 'maquina', 'devflow', 'trabalho']);
+export const MAX_CAUSA = 500;
+/** A nota vai ao "Dar por resolvida" como está: o mesmo limite da rota resolver (src/mesa-rotas.js). */
+export const MAX_NOTA = 1000;
+export const MAX_PORQUE = 2000;
+export const MAX_FALTA = 2000;
+export const SAIDA_PROPOSTA = 'recomendação no cartão da Divergência; quem sai dela é o dono. Se ler algo novo, chame de novo: vale a última';
 
 const textoValido = (valor, max) => typeof valor === 'string' && valor.trim().length > 0 && valor.length <= max;
 
@@ -46,6 +55,23 @@ export function acoesDoPainel({ id, banco, agora, aoMudar }) {
       banco.proporModo(id, { modo, motivo: motivo.trim() });
       aoMudar({ proposta: modo });
       return PROPOSTA_ENVIADA;
+    },
+    proporSaida({ saida, origem, causa, nota, porque, falta }) {
+      if (!SAIDAS.includes(saida)) throw new Error(`saida deve ser ${SAIDAS.join(', ')}`);
+      if (!ORIGENS.includes(origem)) throw new Error(`origem deve ser ${ORIGENS.join(', ')}`);
+      if (!textoValido(causa, MAX_CAUSA)) throw new Error(`causa de 1 a ${MAX_CAUSA} caracteres`);
+      if (!textoValido(porque, MAX_PORQUE)) throw new Error(`porque de 1 a ${MAX_PORQUE} caracteres`);
+      if (saida === 'resolver' && !textoValido(nota, MAX_NOTA)) throw new Error(`nota de 1 a ${MAX_NOTA} caracteres: o resolver leva a nota que o dono confirma`);
+      if (saida === 'inconclusiva' && !textoValido(falta, MAX_FALTA)) throw new Error(`falta de 1 a ${MAX_FALTA} caracteres: diga o que faltou para concluir`);
+      const sessao = sessaoViva();
+      if (!sessao.acaoId || sessao.modo !== 'investigacao') throw new Error('propor_saida só na Investigação de uma Divergência');
+      if (banco.lerAcao(sessao.acaoId)?.estado !== 'divergencia') throw new Error('a Ação já saiu da Divergência: o dono já decidiu');
+      banco.gravarRecomendacao({
+        acaoId: sessao.acaoId, sessaoId: id, em: agora(), saida, origem, causa: causa.trim(), porque: porque.trim(),
+        nota: saida === 'resolver' ? nota.trim() : null, falta: saida === 'inconclusiva' ? falta.trim() : null,
+      });
+      aoMudar({ saida });
+      return SAIDA_PROPOSTA;
     },
   };
 }
@@ -93,6 +119,18 @@ export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, leituras =
         comoResultado(acoes.proporModo),
       ),
       ...(leituras ? LEITURAS_DA_INVESTIGACAO.map(({ nome, descricao }) => tool(nome, descricao, {}, comoLeitura(leituras[nome]))) : []),
+      ...(leituras ? [tool(
+        'propor_saida',
+        'Recomenda ao dono a saída da Divergência, no fim da Investigação: resolver (com a nota já escrita), refazer (tentar de novo) ou inconclusiva (com o que faltou). O cartão mostra a recomendação; quem sai é o dono. Pode chamar de novo: vale a última.',
+        {
+          saida: z.enum(SAIDAS), origem: z.enum(ORIGENS).describe('de onde veio a causa: painel (ele errou), maquina (ssh, VPS fora), devflow (o jp ou o Dev-flow não deram o sinal) ou trabalho (a Divergência é real)'),
+          causa: z.string().min(1).max(MAX_CAUSA).describe('a causa, curta'),
+          nota: z.string().max(MAX_NOTA).optional().describe('para resolver: a nota do "Dar por resolvida", que o dono pode editar'),
+          porque: z.string().min(1).max(MAX_PORQUE).describe('por que esta saída, com a evidência'),
+          falta: z.string().max(MAX_FALTA).optional().describe('para inconclusiva: o que faltou para concluir'),
+        },
+        comoResultado(acoes.proporSaida),
+      )] : []),
     ],
   });
 }

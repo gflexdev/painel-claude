@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAIXAS, acaoAberta, andamento, efeitoVisto, saidaRecomendada, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
+  CAIXAS, acaoAberta, notaDoCampo, andamento, efeitoVisto, saidaRecomendada, historicoDaRaia, rotaDoHistorico, pipelineDaVista, pilulaDaDivergencia, rotaDaAcao, seloDaAcao, achadosDoDevflow, botoesDaPergunta, esteiraDaTrain, inicioDaTrain, leituraDoRascunho, avisoDaMesa, buscar, caixasDaRaia, chaveDeAbrindo, estadoDaRaia, foraDaMesa, gaveta, mapaOuEstado,
   maquinasDaRaia, mesaDoEndereco, movimentosDeFora, resumoDasLinhas, ordemNova, pilulaDaVez, porqueDaEspera, pulso, raiaNoCelular, resumoNoCelular, reviewDaChange, rotaDaMesa, selosDaRaia, sincroniaDaRaia, suaVez,
 } from '../public/mesa.js';
 
@@ -767,6 +767,43 @@ test('a Divergência com o Efeito já visto: o rascunho do review pronto e a Tra
   assert.deepEqual(efeitoVisto(toda, r), { texto: '#1172 e #1173 já subiram para Staging', completo: true });
   assert.equal(saidaRecomendada(toda, efeitoVisto(toda, r)).saida, 'resolver');
   assert.equal(efeitoVisto({ ...toda, pedidaEm: AGORA }, r), null, 'a leitura de antes do pedido não conta');
+});
+
+test('a recomendação da Investigação manda na saída do cartão: resolver com a nota, refazer com o porquê, inconclusiva sem saída', () => {
+  // O motivo sozinho recomendaria tentar de novo (sem rascunho); a Investigação viu outra coisa e vence.
+  const div = (recomendacao) => nova({ estado: 'divergencia', motivo: 'a sessão acabou sem rascunho do review', recomendacao });
+  const rec = { id: 3, em: AGORA, origem: 'painel', causa: 'o Mac dormiu às 09:50', porque: 'o rascunho de 09:45 existe', nota: null, falta: null };
+  const resolver = acaoAberta(div({ ...rec, saida: 'resolver', nota: 'o review foi salvo; o painel dormiu' }), MAQUINAS, AGORA).guia;
+  assert.equal(resolver.saida, 'resolver');
+  assert.deepEqual(resolver.investigacao, {
+    id: 3, rotulo: 'Causa', causa: 'o Mac dormiu às 09:50', origem: 'Origem: o painel', detalhe: 'o rascunho de 09:45 existe', nota: 'o review foi salvo; o painel dormiu',
+  });
+  assert.match(resolver.texto, /dar por resolvida/);
+  assert.match(resolver.texto, /nota/);
+
+  const refazer = acaoAberta(div({ ...rec, saida: 'refazer', origem: 'maquina', causa: 'a vps-dev reiniciou' }), MAQUINAS, AGORA).guia;
+  assert.equal(refazer.saida, 'refazer');
+  assert.deepEqual([refazer.investigacao.causa, refazer.investigacao.origem, refazer.investigacao.detalhe, refazer.investigacao.nota], [
+    'a vps-dev reiniciou', 'Origem: a máquina', 'o rascunho de 09:45 existe', null,
+  ]);
+
+  const inconclusiva = acaoAberta(div({ ...rec, saida: 'inconclusiva', origem: 'devflow', falta: 'o transcript da vps-dev, que não respondeu' }), MAQUINAS, AGORA).guia;
+  assert.equal(inconclusiva.saida, null, 'nenhum botão principal');
+  assert.deepEqual([inconclusiva.investigacao.rotulo, inconclusiva.investigacao.origem, inconclusiva.investigacao.detalhe], [
+    'Causa provável', 'Origem: o Dev-flow', 'Faltou ver: o transcript da vps-dev, que não respondeu',
+  ]);
+
+  assert.equal(acaoAberta(div(null), MAQUINAS, AGORA).guia.investigacao, undefined, 'sem recomendação, o guia de sempre');
+  assert.equal(acaoAberta(div(null), MAQUINAS, AGORA).guia.saida, 'refazer');
+  assert.equal(acaoAberta({ ...div({ ...rec, saida: 'resolver', nota: 'x' }), estado: 'resolvida' }, MAQUINAS, AGORA).guia, null, 'fora da Divergência, nada');
+});
+
+test('a nota da Investigação entra no campo sem apagar o que o dono escreveu; a recomendação nova sem nota limpa a antiga', () => {
+  assert.equal(notaDoCampo('', '', 'publicado'), 'publicado', 'campo vazio: a nota dela');
+  assert.equal(notaDoCampo('publicado', 'publicado', 'o Mac dormiu'), 'o Mac dormiu', 'a nota dela, intocada: segue a nova');
+  assert.equal(notaDoCampo('publiquei à mão', 'publicado', 'o Mac dormiu'), 'publiquei à mão', 'o que o dono escreveu fica');
+  assert.equal(notaDoCampo('publicado', 'publicado', null), '', 'a nova recomendação (refazer) não deixa a nota velha para o resolver');
+  assert.equal(notaDoCampo('minha nota', '', null), 'minha nota');
 });
 
 test('Validação (#124, Web-Mesa-Acao-Estados): Reprovar e Validar na linha; Reprovar pede o motivo; a coluna diz "validar ou reprovar"', () => {

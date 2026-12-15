@@ -38,6 +38,8 @@ const INTERROMPIDO = 'Turno interrompido pelo painel.';
 const HISTORICO_INDISPONIVEL = 'histórico indisponível';
 /** Leituras pelo runner da Carga (ssh com ControlMaster): o fim do transcript, o histórico e o pkill. */
 const LEITURA_MS = 20_000;
+/** "Recomendou dar por resolvida": a linha da conversa quando a `propor_saida` guarda a recomendação. */
+const RECOMENDOU = Object.freeze({ resolver: 'dar por resolvida', refazer: 'tentar de novo', inconclusiva: 'nada: a Investigação ficou inconclusiva' });
 /** O Mac para o runner (src/carga-rotas.js): a Investigação lê o `pmset` dele. */
 const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
@@ -105,6 +107,8 @@ export function createMotor(deps) {
   const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir(), ferramentas = null } = deps;
   // A Investigação de uma Divergência lê o log do painel (src/registro.js) e a Raia da Ação (para filtrar o log).
   const { lerLog = () => [], raiaDe = () => null, medicao = null } = deps;
+  // A recomendação da Investigação (propor_saida) muda o cartão da Divergência: a Mesa relê.
+  const { aoRecomendar = () => {} } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
@@ -206,9 +210,10 @@ export function createMotor(deps) {
   }
 
   /** O que as ferramentas do painel mudaram vira uma linha na conversa (e o detalhe relê a entrega ou a proposta). */
-  function aoMudarPeloPainel(id, { entrega, proposta }) {
-    const texto = entrega ? `Entregou ${ENTREGOU[entrega]} à demanda` : `Propôs passar para ${nomeDoModo(proposta)}`;
+  function aoMudarPeloPainel(id, { entrega, proposta, saida }) {
+    const texto = saida ? `Recomendou ${RECOMENDOU[saida]}` : entrega ? `Entregou ${ENTREGOU[entrega]} à demanda` : `Propôs passar para ${nomeDoModo(proposta)}`;
     anotar(id, [{ tipo: 'nota', texto, em: agora() }]);
+    if (saida) aoRecomendar();
   }
 
   /**

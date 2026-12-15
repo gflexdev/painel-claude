@@ -638,6 +638,8 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-acao-valor { font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
 .mesa-acao-bloco[data-estado='divergencia'] .mesa-acao-valor { color: var(--cb-erro-texto); }
 .mesa-acao-lido { font-size: var(--cb-letra-p); color: var(--cb-tinta-apagada); }
+/* O porquê (ou o que faltou ver) da Investigação, embaixo da causa. */
+.mesa-acao-detalhe { margin: 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-suave); overflow-wrap: anywhere; }
 .mesa-acao-ficha { margin: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--cb-esp-1-5) var(--cb-esp-3); font-size: var(--cb-letra); line-height: 1.4; }
 .mesa-acao-ficha dt { color: var(--cb-tinta-apagada); }
 .mesa-acao-ficha dd { margin: 0; color: var(--cb-tinta); overflow-wrap: anywhere; }
@@ -658,6 +660,8 @@ details.mesa-grupo[open] > summary b::before, details.mesa-sobras[open] > summar
 .mesa-acao-nota {
   box-sizing: border-box; width: 100%; resize: vertical; padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-item);
   background: rgb(var(--cb-ceu-fundo-rgb) / .5); border: 1px solid rgb(var(--cb-vidro-rgb) / .18); color: var(--cb-tinta-forte); font: 400 var(--cb-letra-g) var(--cb-fonte-texto);
+  /* Cresce com o texto: a nota que a Investigação escreveu é lida inteira antes do clique; o teto guarda os botões. */
+  field-sizing: content; min-height: calc(2lh + 2 * var(--cb-esp-2-5) + 2px); max-height: 40vh;
 }
 .mesa-confirma-nota { display: grid; gap: var(--cb-esp-2); margin: 0 0 var(--cb-esp-4); }
 .mesa-confirma-nota label { font-size: var(--cb-letra); font-weight: 600; color: var(--cb-tinta-suave); }
