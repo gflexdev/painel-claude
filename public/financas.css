@@ -506,3 +506,15 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   /* O dia e o valor nunca quebram no meio; o nome e as notas quebram. */
   .fin-tabela.contas-fixas td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* ---------- Contas: a linha pequena do saldo (gflexdev/financas#47) ---------- */
+/* Só a forma, sem eixo: os 90 dias para trás contínuos, os 30 da projeção tracejados e a marca de hoje. */
+.fin-linha-pequena { display: block; width: 100%; height: 32px; overflow: visible; }
+.fin-linha-pequena :is(path, line) { vector-effect: non-scaling-stroke; }
+.fin-linha-pequena .fin-grafico-linha.previsto { stroke-dasharray: 4 3; }
+.fin-grafico-hoje { stroke: var(--cb-tinta-apagada); stroke-width: 1px; }
+@media (max-width: 720px) {
+  /* No celular, junto do valor, embaixo dele: à direita, o nome não caberia em 320 px. A frase vai para a linha de baixo. */
+  .fin-linha-resumo > .fin-linha-pequena { grid-column: 2; grid-row: 2; justify-self: end; width: 56px; height: 24px; margin-top: var(--cb-esp-1); }
+  .fin-linha-resumo:has(> .fin-linha-pequena) .fin-linha-sub { grid-row: 3; }
+}

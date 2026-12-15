@@ -122,10 +122,12 @@ function maisNoExtrato(conta) {
   return no;
 }
 
-/** Tela larga: o cartão da conta, com a tabela de movimentos e, na Conta manual, o envio do extrato. */
-function cartaoDaConta(conta, envio) {
+/** Tela larga: o cartão da conta, com a linha do saldo, a tabela de movimentos e, na Conta manual, o envio do extrato. */
+function cartaoDaConta(conta, envio, linha = () => null) {
   const no = el('article', `fin-conta${conta.falta ? ' falta' : ''}`);
   no.append(cabecaDaConta(conta, 'h3'));
+  const saldo = linha(conta);
+  if (saldo) no.append(saldo);
   if (conta.linhas.length) no.append(tabelaDaConta(conta));
   if (conta.mais) no.append(maisNoExtrato(conta));
   if (conta.aviso) no.append(el('p', 'fin-aviso-conta', conta.aviso));
@@ -134,7 +136,7 @@ function cartaoDaConta(conta, envio) {
 }
 
 /** Celular: a linha compacta (nome, saldo e uma frase) que abre os movimentos e, na Conta manual, o envio do extrato. */
-function linhaDaConta(conta, abertas, envio) {
+function linhaDaConta(conta, abertas, envio, linha = () => null) {
   const no = el('details', `fin-conta-linha${conta.falta ? ' falta' : ''}`);
   no.dataset.ref = conta.ref;
   no.open = abertas.has(conta.ref);
@@ -144,6 +146,9 @@ function linhaDaConta(conta, abertas, envio) {
   const nome = el('strong', 'fin-conta-nome', conta.nome);
   const sub = el('span', `fin-linha-sub${conta.falta ? ' falta' : ''}`, conta.resumoCelular);
   resumo.append(nome, saldoGrande(conta));
+  // A linha do saldo à direita do valor (gflexdev/financas#47).
+  const saldo = linha(conta);
+  if (saldo) resumo.append(saldo);
   if (conta.linhas.length || conta.aviso || conta.extrato) {
     const seta = el('span', 'fin-linha-seta', '›');
     seta.setAttribute('aria-hidden', 'true');
@@ -516,14 +521,14 @@ export function createFinancasView({ raiz, api, agora }) {
     if (aberta) mostrar(true);
   }
 
-  function lado(id, titulo, origem, contas) {
+  function lado(id, titulo, origem, contas, linha) {
     const { no, h2 } = secao(titulo);
     h2.append(' ', el('span', 'fin-origem', origem));
     if (!contas.length) {
       no.append(caixa(LADO_VAZIO[id].titulo, LADO_VAZIO[id].texto));
       return no;
     }
-    no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas, envioDaConta) : cartaoDaConta(c, envioDaConta))));
+    no.append(...contas.map((c) => (celular.matches ? linhaDaConta(c, abertas, envioDaConta, linha) : cartaoDaConta(c, envioDaConta, linha))));
     return no;
   }
 
@@ -663,7 +668,8 @@ export function createFinancasView({ raiz, api, agora }) {
     resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), celular.matches ? null : proximosDiasSecao(p)],
     contas: (p) => {
       const lados = el('div', 'fin-lados');
-      lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDaArea(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDaArea(p, 'gflex')));
+      const linha = contas.linhaDoSaldo(p);
+      lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDaArea(p, 'casa'), linha), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDaArea(p, 'gflex'), linha));
       return [lados, ...contas.secoes(p), el('p', 'fin-rodape', TEXTOS.rodape)];
     },
     gastos: () => [celular.matches ? gastosDoCelular.secao() : gastos.secao()],

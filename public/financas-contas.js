@@ -1,7 +1,7 @@
 // A área Contas de Finanças (gflexdev/financas#34, quadro Web-Fin-Contas): os textos das contas, das Conexões e das
 // Reservas, como funções puras; o financas-contas-view.js e o financas-view.js desenham.
 import { quandoFoi } from './projetos.js';
-import { AREAS, dia, diaCompleto, dinheiro, linhaDaConta, plural } from './financas.js';
+import { AREAS, dia, diaCompleto, diasEntre, dinheiro, linhaDaConta, plural } from './financas.js';
 
 /** Os movimentos que o cartão de uma conta lista; o resto fica no Extrato. */
 export const MOVIMENTOS_NA_CONTA = 5;
@@ -79,4 +79,25 @@ export function reservasPorTipo(r, agora) {
       fracao: maior > 0 ? Math.max(0, g.total) / maior : 0,
     })),
   };
+}
+
+/**
+ * A linha pequena do saldo de uma conta (gflexdev/financas#47): os saldos dos dias para trás
+ * (GET /api/financas/contas/<ref>/saldos) e, da Projeção, o saldo depois de cada movimento até o fim dos 30 dias. x em
+ * dias desde hoje. Sem saldo para trás, null (nada de linha).
+ * @returns {{ passado: {x: number, y: number}[], futuro: {x: number, y: number}[], frase: string } | null}
+ */
+export function linhaDoSaldo(saldos, linha, p) {
+  const dias = saldos?.balances ?? [];
+  if (!dias.length) return null;
+  const passado = dias.map((d) => ({ x: diasEntre(p.today, d.date), y: d.balance }));
+  const agora = linha.account.balance;
+  const futuro = [];
+  if (typeof agora === 'number') {
+    futuro.push({ x: 0, y: agora });
+    for (const e of linha.events) if (typeof e.balanceAfter === 'number') futuro.push({ x: diasEntre(p.today, e.date), y: e.balanceAfter });
+    futuro.push({ x: diasEntre(p.today, p.until), y: futuro.at(-1).y });
+  }
+  const frente = futuro.length ? `; pela projeção, ${dinheiro(futuro.at(-1).y)} em ${dia(p.until)}` : '';
+  return { passado, futuro, frase: `Saldo de ${dinheiro(dias[0].balance)} em ${dia(dias[0].date)} a ${dinheiro(dias.at(-1).balance)} hoje${frente}.` };
 }

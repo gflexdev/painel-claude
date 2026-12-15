@@ -29,6 +29,9 @@ const ROTAS_DAS_CONTAS = {
   '/api/financas/conexoes': ['/api/conexoes', (r) => ehObjeto(r) && Array.isArray(r.connections)],
   '/api/financas/investimentos': ['/api/investimentos', (r) => ehObjeto(r) && typeof r.total === 'number' && Array.isArray(r.groups)],
 };
+/** A linha do saldo de uma conta (gflexdev/financas#47): o `ref` da conta, como na Projeção, que o serviço valida de novo. */
+const ROTA_DOS_SALDOS = /^\/api\/financas\/contas\/([^/]{1,200})\/saldos$/;
+const REF_DA_CONTA = /^(?:pluggy:[\w-]{1,100}|manual:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 /** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
 export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
 const LADOS = new Set(['casa', 'gflex']);
@@ -244,6 +247,13 @@ async function pedidoDosGastos(req, url) {
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
   }
   if (url.pathname === ROTA_DOS_COMPROMISSOS) return daLista('/api/compromissos', ehAreaDosCompromissos);
+  const saldos = url.pathname.match(ROTA_DOS_SALDOS);
+  if (saldos) {
+    let ref;
+    try { ref = decodeURIComponent(saldos[1]); } catch { ref = ''; }
+    if (!REF_DA_CONTA.test(ref)) return { erro: 'conta inválida: use o ref da conta (pluggy:<id> ou manual:<id>)' };
+    return daLista(`/api/contas/${encodeURIComponent(ref)}/saldos`, (r) => ehObjeto(r) && Array.isArray(r.balances));
+  }
   if (url.pathname === ROTA_DA_PREVIA) {
     if (req.method !== 'POST') return { metodo: 405 };
     const corpo = await lerObjeto(req);
@@ -273,8 +283,8 @@ async function pedidoDosGastos(req, url) {
  * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
  * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
- * GET /api/financas/investimentos (as Reservas) e GET /api/financas/compromissos (a área Compromissos). Todas só com o
- * token das Telas.
+ * GET /api/financas/investimentos (as Reservas) e GET /api/financas/compromissos (a área Compromissos), e
+ * GET /api/financas/contas/<ref>/saldos (a linha do saldo de cada conta). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -287,7 +297,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$)/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);

@@ -276,3 +276,37 @@ export function figura(f) {
   no.append(detalhes);
   return marcaNova(no);
 }
+
+// ---------- A linha pequena (gflexdev/financas#47) ----------
+// linhaPequena({ frase, passado, futuro }) → { tipo, frase, formas }
+//   O saldo de uma conta no cartão dela: só a forma, sem eixo, dica nem tabela (os números ficam no cartão; estudo,
+//   seção 3.2). passado e futuro = [{ x, y }] em ordem de x, x em dias desde hoje (o passado acaba em 0, o futuro
+//   começa em 0). Em degraus, o passado contínuo, o futuro tracejado (o previsto) e a marca de hoje.
+// linhaPequenaNo(f) → <svg role="img"> com a frase.
+
+export function linhaPequena({ frase, passado, futuro }) {
+  const todos = [...passado, ...futuro];
+  const x0 = Math.min(...todos.map((p) => p.x));
+  const x1 = Math.max(x0 + 1, ...todos.map((p) => p.x));
+  const baixo = Math.min(...todos.map((p) => p.y));
+  const alto = Math.max(...todos.map((p) => p.y));
+  const px = (x) => r(((x - x0) / (x1 - x0)) * 100);
+  // Saldo que não muda fica no meio, não colado numa borda.
+  const py = (v) => (alto === baixo ? 50 : r(RESPIRO + ((alto - v) / (alto - baixo)) * (100 - 2 * RESPIRO)));
+  const caminho = (pontos) => pontos.map((p, i) => (i ? `H${px(p.x)}V${py(p.y)}` : `M${px(p.x)} ${py(p.y)}`)).join('');
+  return {
+    tipo: 'linha-pequena',
+    frase,
+    formas: [
+      ['line', { x1: px(0), x2: px(0), y1: 0, y2: 100, class: 'fin-grafico-hoje' }],
+      ...(passado.length ? [['path', { d: caminho(passado), class: 'fin-grafico-linha' }]] : []),
+      ...(futuro.length ? [['path', { d: caminho(futuro), class: 'fin-grafico-linha previsto' }]] : []),
+    ],
+  };
+}
+
+export function linhaPequenaNo(f) {
+  const svg = noSvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', role: 'img', 'aria-label': f.frase, class: 'fin-linha-pequena' });
+  svg.append(...f.formas.map(([tag, atributos]) => noSvg(tag, atributos)));
+  return svg;
+}
