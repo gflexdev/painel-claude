@@ -337,18 +337,15 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-tabela { font-size: var(--cb-letra); }
   /* Os números cabem em 260 px (320 de tela): letra menor e colunas de valor mais largas que a do nome. */
   .fin-tabela td.fin-num { font-size: var(--cb-letra-p); }
-  /* As colunas medem pelos números (nunca encostam, nem com seis dígitos); o nome quebra no que sobra. */
-  .fin-tabela.movimentos { table-layout: auto; }
-  .fin-tabela.movimentos :is(th, td) { width: auto; }
-  .fin-tabela.movimentos :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
-  /* O valor e o saldo nunca quebram no meio ("12.245,6 / 7"); o nome do movimento quebra. */
-  .fin-tabela.movimentos td.fin-num { white-space: nowrap; overflow-wrap: normal; }
+  /* As tabelas das áreas medem as colunas pelos números (nunca encostam, nem com seis dígitos): o número nunca quebra no
+     meio ("12.245,6 / 7"); o nome quebra no que sobra. */
+  .fin-tabela:is(.movimentos, .parcelas, .contas-fixas, .lancamentos, .parcelas-do-cartao, .maiores-compras, .assinaturas) { table-layout: auto; }
+  .fin-tabela:is(.movimentos, .parcelas, .contas-fixas, .lancamentos, .parcelas-do-cartao, .maiores-compras, .assinaturas) :is(th, td) { width: auto; }
+  .fin-tabela:is(.movimentos, .parcelas, .contas-fixas, .lancamentos, .parcelas-do-cartao, .maiores-compras, .assinaturas) :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
+  .fin-tabela:is(.movimentos, .parcelas, .contas-fixas, .lancamentos, .parcelas-do-cartao, .maiores-compras, .assinaturas) td.fin-num { white-space: nowrap; overflow-wrap: normal; }
   /* Quatro colunas em 260 px: a tabela inteira na letra mínima; o plano só quebra dentro do valor se não houver outro jeito. */
   .fin-tabela.parcelas :is(th, td) { font-size: var(--cb-letra-mini); }
   .fin-tabela.parcelas :is(th, td):nth-child(4) { overflow-wrap: anywhere; }
-  .fin-tabela.parcelas { table-layout: auto; }
-  .fin-tabela.parcelas :is(th, td) { width: auto; }
-  .fin-tabela.parcelas :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
 }
 
 /* ---------- Gráficos de Finanças (gflexdev/financas#33, financas-graficos.js) ----------
@@ -368,13 +365,15 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-grafico-barra { stroke: var(--cb-ceu); stroke-width: 1px; }
 .fin-grafico-valor { fill: var(--cb-tinta-suave); }
 .fin-grafico-alvo { stroke: var(--cb-tinta-forte); stroke-width: 2px; }
-.fin-serie-1 { color: var(--cb-fin-serie-1); fill: currentColor; background: currentColor; }
-.fin-serie-2 { color: var(--cb-fin-serie-2); fill: currentColor; background: currentColor; }
-.fin-serie-3 { color: var(--cb-fin-serie-3); fill: currentColor; background: currentColor; }
-.fin-serie-4 { color: var(--cb-fin-serie-4); fill: currentColor; background: currentColor; }
-.fin-serie-5 { color: var(--cb-fin-serie-5); fill: currentColor; background: currentColor; }
-.fin-serie-6 { color: var(--cb-fin-serie-6); fill: currentColor; background: currentColor; }
-.fin-serie-outras { color: var(--cb-fin-outras); fill: currentColor; background: currentColor; }
+/* A cor de cada série é a do texto; a barra, a amostra da legenda, o trilho e a linha a pintam com currentColor. */
+.fin-serie-1 { color: var(--cb-fin-serie-1); }
+.fin-serie-2 { color: var(--cb-fin-serie-2); }
+.fin-serie-3 { color: var(--cb-fin-serie-3); }
+.fin-serie-4 { color: var(--cb-fin-serie-4); }
+.fin-serie-5 { color: var(--cb-fin-serie-5); }
+.fin-serie-6 { color: var(--cb-fin-serie-6); }
+.fin-serie-outras { color: var(--cb-fin-outras); }
+:is(.fin-serie-1, .fin-serie-2, .fin-serie-3, .fin-serie-4, .fin-serie-5, .fin-serie-6, .fin-serie-outras) { fill: currentColor; background: currentColor; }
 /* O previsto: só o contorno, tracejado, na cor da série (o real ao lado é cheio). */
 .fin-grafico-barra.tracejada { fill: none; stroke: currentColor; stroke-width: 2px; stroke-dasharray: 4 3; }
 .fin-grafico-cor.tracejada { background: none; box-shadow: inset 0 0 0 2px currentColor; }
@@ -505,11 +504,6 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-tabela.contas-fixas .fin-nota-curta { display: block; font-weight: 400; }
 @media (max-width: 720px) {
   .fin-contrato-dados { font-size: var(--cb-letra); }
-  .fin-tabela.contas-fixas { table-layout: auto; }
-  .fin-tabela.contas-fixas :is(th, td) { width: auto; }
-  .fin-tabela.contas-fixas :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
-  /* O dia e o valor nunca quebram no meio; o nome e as notas quebram. */
-  .fin-tabela.contas-fixas td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
 
 /* ---------- Lançamentos previstos (gflexdev/financas#38): a lista da área Compromissos, com a data completa ---------- */
@@ -517,13 +511,6 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-tabela.lancamentos :is(th, td):nth-child(2) { width: 58%; padding-inline-end: var(--cb-esp-2); }
 .fin-tabela.lancamentos :is(th, td):nth-child(3) { width: 24%; }
 .fin-tabela.lancamentos .fin-nota-curta { display: block; font-weight: 400; }
-@media (max-width: 720px) {
-  .fin-tabela.lancamentos { table-layout: auto; }
-  .fin-tabela.lancamentos :is(th, td) { width: auto; }
-  .fin-tabela.lancamentos :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
-  /* A data e o valor nunca quebram no meio; o nome e a conta quebram. */
-  .fin-tabela.lancamentos td.fin-num { white-space: nowrap; overflow-wrap: normal; }
-}
 
 /* ---------- Extrato (gflexdev/financas#42, sem quadro: copia as linhas de Transação dos Gastos) ----------
  * Os filtros numa fileira acima da lista (no celular, na folha de baixo #fin-filtros); os dias com o saldo do fim do dia
@@ -643,13 +630,7 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-grafico-escolha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; }
 .fin-doze-meses { display: flex; flex-direction: column; gap: var(--cb-esp-2); min-width: 0; }
 /* As barras do celular com a cor da Categoria: a mesma dos gráficos (.fin-serie-*), acima do cinza neutro do trilho. */
-.fin-trilho-cheio.fin-serie-1 { background: var(--cb-fin-serie-1); }
-.fin-trilho-cheio.fin-serie-2 { background: var(--cb-fin-serie-2); }
-.fin-trilho-cheio.fin-serie-3 { background: var(--cb-fin-serie-3); }
-.fin-trilho-cheio.fin-serie-4 { background: var(--cb-fin-serie-4); }
-.fin-trilho-cheio.fin-serie-5 { background: var(--cb-fin-serie-5); }
-.fin-trilho-cheio.fin-serie-6 { background: var(--cb-fin-serie-6); }
-.fin-trilho-cheio.fin-serie-outras { background: var(--cb-fin-outras); }
+.fin-trilho-cheio:is(.fin-serie-1, .fin-serie-2, .fin-serie-3, .fin-serie-4, .fin-serie-5, .fin-serie-6, .fin-serie-outras) { background: currentColor; }
 
 /* Compromissos, os gráficos (gflexdev/financas#39): a barra cortada (a marca da cor do fundo e o valor escrito em cima)
    e as linhas de quanto falta, na cor do contrato. No celular, os 12 meses levam um nome sim, um não. */
@@ -657,10 +638,7 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-grafico-rotulo.corte { right: auto; overflow: visible; translate: -50% -100%; color: var(--cb-tinta); font-variant-numeric: tabular-nums; }
 .fin-grafico-rotulo.corte.inicio { translate: 0 -100%; }
 .fin-grafico-rotulo.corte.fim { translate: -100% -100%; }
-.fin-grafico-linha.fin-serie-1 { fill: none; stroke: var(--cb-fin-serie-1); }
-.fin-grafico-linha.fin-serie-2 { fill: none; stroke: var(--cb-fin-serie-2); }
-.fin-grafico-linha.fin-serie-3 { fill: none; stroke: var(--cb-fin-serie-3); }
-.fin-grafico-linha.fin-serie-4 { fill: none; stroke: var(--cb-fin-serie-4); }
+.fin-grafico-linha:is(.fin-serie-1, .fin-serie-2, .fin-serie-3, .fin-serie-4, .fin-serie-5, .fin-serie-6, .fin-serie-outras) { fill: none; stroke: currentColor; }
 /* O nome no fim de cada linha: todas acabam no zero, então cada nome sobe um andar e fica numa linha só. */
 .fin-grafico.linhas .fin-grafico-ponto > span { bottom: calc(var(--cb-esp-1-5) + var(--andar, 0) * 1.5em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) {
@@ -722,25 +700,12 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-tabela.parcelas-do-cartao :is(th, td):nth-child(4) { width: 16%; }
 .fin-tabela.parcelas-do-cartao .fin-nota-curta { display: block; font-weight: 400; }
 .fin-parcela { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
-@media (max-width: 720px) {
-  .fin-tabela.parcelas-do-cartao { table-layout: auto; }
-  .fin-tabela.parcelas-do-cartao :is(th, td) { width: auto; }
-  .fin-tabela.parcelas-do-cartao :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
-  /* O valor e o mês nunca quebram no meio; a compra quebra. */
-  .fin-tabela.parcelas-do-cartao td.fin-num { white-space: nowrap; overflow-wrap: normal; }
-}
 
 /* ---------- Cartões, a análise do mês (gflexdev/financas#41): as maiores compras e as Assinaturas ---------- */
 /* A compra quebra e leva o cartão embaixo (em Todos); os números nunca quebram no meio. */
 .fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td):nth-child(1) { width: 56%; padding-inline-end: var(--cb-esp-2); }
 .fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td):nth-child(n+2) { width: 22%; }
 .fin-tabela:is(.maiores-compras, .assinaturas) .fin-nota-curta { display: block; font-weight: 400; }
-@media (max-width: 720px) {
-  .fin-tabela:is(.maiores-compras, .assinaturas) { table-layout: auto; }
-  .fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td) { width: auto; }
-  .fin-tabela:is(.maiores-compras, .assinaturas) :is(th, td):nth-child(n+2) { padding-inline-start: var(--cb-esp-2); }
-  .fin-tabela:is(.maiores-compras, .assinaturas) td.fin-num { white-space: nowrap; overflow-wrap: normal; }
-}
 
 /* ---------- Para você com as Divergências (gflexdev/financas#45): o ir até lá de cada item e o "Ver as N" ---------- */
 .fin-aviso-ir { align-self: flex-start; margin-top: var(--cb-esp-1); }
