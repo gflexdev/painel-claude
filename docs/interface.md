@@ -117,7 +117,10 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Conta de passagem só com as saídas), a linha do zero mais forte, o trecho abaixo de zero no erro, o rótulo de hoje e
   o do menor saldo, e um tique com o nome curto em cada fatura e parcela. O título diz que é projeção, por isso a linha
   é contínua. No celular, um lado por vez, alternado pelos botões Casa e GFLEX acima do gráfico (`aria-pressed`), a
-  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela).
+  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela). Acima do gráfico, o seletor 30, 60 e 90 dias
+  (gflexdev/financas#46, os mesmos botões de alternar): só o gráfico muda de horizonte; os Avisos, as Faturas nos
+  próximos 30 dias e o resto da visão ficam nos 30. Nome de tique que encostaria no anterior some na tela (fica na
+  dica e na tabela).
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
   "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
   importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,

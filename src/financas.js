@@ -23,6 +23,9 @@ const ROTA_DA_PREVIA = '/api/financas/regras/previa';
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
 /** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão e as Contas fixas do mês. */
 const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
+/** O caixa do Resumo com outro horizonte (gflexdev/financas#46): a Projeção de 30, 60 ou 90 dias, só para o gráfico. */
+const ROTA_DO_CAIXA = '/api/financas/caixa';
+const HORIZONTES = new Set(['30', '60', '90']);
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
 /** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
 const ROTAS_DAS_CONTAS = {
@@ -244,6 +247,11 @@ async function pedidoDosGastos(req, url) {
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
   }
   if (url.pathname === ROTA_DOS_COMPROMISSOS) return daLista('/api/compromissos', ehAreaDosCompromissos);
+  if (url.pathname === ROTA_DO_CAIXA) {
+    const dias = url.searchParams.get('dias');
+    if (!HORIZONTES.has(dias)) return { erro: 'dias (30, 60 ou 90) inválido' };
+    return daLista(`/api/proximos-30-dias?days=${dias}`, ehProjecao);
+  }
   if (url.pathname === ROTA_DA_PREVIA) {
     if (req.method !== 'POST') return { metodo: 405 };
     const corpo = await lerObjeto(req);
@@ -273,8 +281,9 @@ async function pedidoDosGastos(req, url) {
  * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
  * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
- * GET /api/financas/investimentos (as Reservas) e GET /api/financas/compromissos (a área Compromissos). Todas só com o
- * token das Telas.
+ * GET /api/financas/investimentos (as Reservas), GET /api/financas/compromissos (a área Compromissos) e
+ * GET /api/financas/caixa?dias=30|60|90 (a Projeção com o horizonte, para o caixa do Resumo). Todas só com o token das
+ * Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -287,7 +296,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$|caixa$)/.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);

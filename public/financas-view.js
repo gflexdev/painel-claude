@@ -251,7 +251,7 @@ export function createFinancasView({ raiz, api, agora }) {
   const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa });
   const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
   const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
-  const caixaProjetado = createCaixa({ repintar: () => aberta && mostrar(true), secao, caixa });
+  const caixaProjetado = createCaixa({ api, repintar: () => aberta && mostrar(true), secao, caixa });
 
   /** O estado da Chave (GET /api/financas/chave); null até a primeira leitura. */
   let chave = null;
@@ -284,6 +284,7 @@ export function createFinancasView({ raiz, api, agora }) {
     gastos.usar(null);
     gastosDoCelular.usar(null);
     comp.limpar();
+    caixaProjetado.limpar();
     if (gastos.janela.open) gastos.janela.close();
   }
 
@@ -358,7 +359,7 @@ export function createFinancasView({ raiz, api, agora }) {
     lendo = true;
     await ler();
     // A área Compromissos lê a sua rota só aberta.
-    if (destravada()) await Promise.all([lerGastos(), lerGastoDoMes(), area === 'compromissos' ? comp.ler() : null]);
+    if (destravada()) await Promise.all([lerGastos(), lerGastoDoMes(), area === 'compromissos' ? comp.ler() : null, area === 'resumo' ? caixaProjetado.ler() : null]);
     lendo = false;
     if (aberta) mostrar();
   }
@@ -412,7 +413,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, !destravada() ? null : celular.matches ? gastosDoCelular.retrato() : gastos.retrato(),
-      area, gastoDoMes, area === 'compromissos' ? comp.retrato() : null,
+      area, gastoDoMes, area === 'compromissos' ? comp.retrato() : null, area === 'resumo' ? caixaProjetado.retrato() : null,
     ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
