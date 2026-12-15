@@ -50,6 +50,10 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - A Sincronia da Raia (o selo na coluna do nome e a nota do cartão no celular, Web-Mesa-Acoes e Cel-Mesa-Acoes) é a
   outra exceção: "sincronizando…" usa o terminou (como o selo vigiado), "desatualizada · motivo" o rodando-claro, com a
   borda âmbar no cartão do celular, e "sincronizado há X" fica neutro. O texto diz o estado; a cor só o reforça.
+- **O Passo no Detalhe** (#190, spec-detalhe 8): o diff usa `--cb-diff-menos` e `--cb-diff-mais`, cores de código
+  apagadas e fora das Situações, só de reforço: o sinal − e + vem sempre escrito. O Passo com erro usa o erro (⚠, o
+  ícone e o verbo em `--cb-erro-texto`), fora do grupo recolhido e já aberto: como a Divergência, pede atenção, não é
+  "espera você".
 - **Pipeline cancelado** (um push mais novo ou alguém no Woodpecker parou a execução) não é erro: marca ↷, texto
   "cancelado", cor neutra, sem a cor da falha e sem contar como sua vez. Só vira sua vez quando a Mesa relê a Change,
   15 min ou mais depois do cancelamento, e nada publicou.

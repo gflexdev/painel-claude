@@ -169,7 +169,7 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 |---|---|
 | `GET /api/stream` | SSE: evento `snapshot` a cada mudança e ping a cada 25 s |
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
-| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro. Sessão do motor: também `conversa`, `demanda`, `motorInfo` (com o `modo`), `medicao`, `estado` (o da demanda), `entrega` (a mais nova), `entregas`, `sessoesDaDemanda` e `proposta` (`{ modo, motivo }` ou `null`) |
+| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro. Sessão do motor: também `conversa` (os últimos 150 itens; `?pular=N` pula os N mais novos) e `anteriores` (quantos há antes da página), com o resultado de cada Passo cortado e os segredos mascarados (`src/motor-eventos.js#resultadoDoPasso`, `src/mascara.js`), `demanda`, `motorInfo` (com o `modo`), `medicao`, `estado` (o da demanda), `entrega` (a mais nova), `entregas`, `sessoesDaDemanda` e `proposta` (`{ modo, motivo }` ou `null`) |
 | `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
 | `POST /api/sessions/:id/seen` | tira o "terminou, ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |

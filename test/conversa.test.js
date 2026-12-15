@@ -12,8 +12,22 @@ test('passos seguidos viram uma linha só; pedidos, respostas e avisos ficam com
     { tipo: 'aviso', texto: 'Turno interrompido pelo painel.', em: 6 },
   ]);
   assert.deepEqual(linhas.map((l) => l.tipo), ['voce', 'passos', 'claude', 'passos', 'aviso']);
-  assert.deepEqual(linhas[1], { tipo: 'passos', passos: ['Read: a.js', 'Grep: período'], em: 2 });
+  assert.deepEqual(linhas[1].passos.map((passo) => passo.ferramenta), ['Read: a.js', 'Grep: período']);
+  assert.equal(linhas[1].em, 2);
   assert.deepEqual(linhasDaConversa(undefined), []);
+});
+
+test('o Passo com erro sai do grupo recolhido, numa linha própria; o resultado vai junto do passo', () => {
+  const lido = { tipo: 'contagem', texto: 'leu 3 linhas' };
+  const erro = { tipo: 'erro', texto: 'Exit code 1' };
+  const linhas = linhasDaConversa([
+    { tipo: 'ferramenta', ferramenta: 'Read a.js', resultado: lido, em: 1 },
+    { tipo: 'ferramenta', ferramenta: 'Bash: npm test', resultado: erro, em: 2 },
+    { tipo: 'ferramenta', ferramenta: 'Edit a.js', em: 3 },
+  ]);
+  assert.deepEqual(linhas.map((l) => l.tipo), ['passos', 'passo-erro', 'passos']);
+  assert.equal(linhas[0].passos[0].resultado, lido);
+  assert.deepEqual([linhas[1].passo.ferramenta, linhas[1].passo.resultado, linhas[1].em], ['Bash: npm test', erro, 2]);
 });
 
 test('o resumo dos passos diz quantos e os últimos três', () => {

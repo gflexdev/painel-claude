@@ -340,6 +340,31 @@
 .passo-verbo { flex: none; font-weight: 600; color: var(--cb-tinta); }
 .passo-alvo { min-width: 0; overflow: hidden; font: var(--cb-letra) / 1.3 var(--cb-fonte-codigo); text-overflow: ellipsis; white-space: nowrap; }
 
+/* O Passo que abre o resultado (#190): o mesmo item, e embaixo o diff, a saída ou a contagem. */
+/* `.tools` quebra linha (flex-wrap): sem o max-width, a linha cresce até a largura do diff. */
+.detail .passo:has(> .passo-resultado) { display: block; max-width: 100%; }
+.passo-resultado { min-width: 0; }
+.passo-resumo { display: flex; align-items: center; gap: var(--cb-esp-2-5); min-width: 0; cursor: pointer; list-style: none; }
+.passo-resumo::-webkit-details-marker { display: none; }
+.passo-resumo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-mini); }
+/* O recuo é o ícone (22 px) mais o vão do passo: o resultado alinha com o verbo. */
+.passo-corpo { display: flex; flex-direction: column; gap: var(--cb-esp-1); margin: var(--cb-esp-2) 0 0 var(--cb-esp-8); min-width: 0; }
+.passo-bloco {
+  margin: 0; padding: var(--cb-esp-2) var(--cb-esp-3);
+  border: 1px solid var(--cb-linha); border-radius: var(--cb-raio-item);
+  background: color-mix(in srgb, var(--cb-codigo-fundo) 70%, transparent);
+  overflow-x: auto; white-space: pre;
+  font: var(--cb-letra) / 1.45 var(--cb-fonte-codigo); color: var(--cb-tinta);
+}
+.passo-linha { display: block; }
+.diff-menos { color: var(--cb-diff-menos); }
+.diff-mais { color: var(--cb-diff-mais); }
+.passo-comando { color: var(--cb-tinta-forte); }
+.passo-nota { margin: 0; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
+.passo-com-erro .passo-icone { background: rgb(var(--cb-erro-rgb) / 0.16); color: var(--cb-erro-texto); }
+.passo-com-erro .passo-verbo, .passo-erro-texto { color: var(--cb-erro-texto); }
+.passo-erro-texto { border-color: rgb(var(--cb-erro-rgb) / 0.4); }
+
 .detail .answer {
   max-width: 88%;
   margin: 0;

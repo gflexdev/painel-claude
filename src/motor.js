@@ -18,7 +18,7 @@ import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
 import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
 import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
-import { eventosDaMensagem, itensDaMensagem, itensDoHistorico } from './motor-eventos.js';
+import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } from './motor-eventos.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
@@ -118,6 +118,8 @@ export function createMotor(deps) {
   const trocandoModo = new Set();
   /** id → { itens, seq }: seq muda a cada item novo, para o detalhe saber que deve reler. */
   const conversas = new Map();
+  /** id → os passos que esperam o resultado (tool_use_id → tool_use), entre uma mensagem do stream e outra. */
+  const passosAbertos = new Map();
   /** id → título da Demanda: o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
   const titulos = new Map();
 
@@ -191,7 +193,7 @@ export function createMotor(deps) {
   function anotar(id, novos) {
     if (!novos.length) return;
     const atual = conversas.get(id) ?? { itens: [], seq: 0 };
-    conversas.set(id, { ...atual, itens: [...atual.itens, ...novos].slice(-MAX_ITENS), seq: atual.seq + 1 });
+    conversas.set(id, { ...atual, itens: juntarItens(atual.itens, novos).slice(-MAX_ITENS), seq: atual.seq + 1 });
     store.notify();
   }
 
@@ -323,7 +325,8 @@ export function createMotor(deps) {
       }
     }
     eventosDaMensagem(msg).forEach((evento) => emitir(id, evento));
-    anotar(id, itensDaMensagem(msg, agora()));
+    if (!passosAbertos.has(id)) passosAbertos.set(id, new Map());
+    anotar(id, itensDaMensagem(msg, agora(), passosAbertos.get(id)));
   }
 
   async function consumir(id, viva) {
