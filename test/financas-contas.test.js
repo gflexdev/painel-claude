@@ -144,7 +144,8 @@ test('o cartão da conta: até 5 movimentos e o resto no Extrato; na Conta manua
   assert.equal(a.mais, `e mais 2${NBSP}movimentos nos 30 dias`);
   assert.match(a.resumo, /^7 movimentos/, 'o resumo do celular conta todos');
   assert.equal(a.extratoAte, '', 'a do Open Finance não tem extrato');
-  assert.deepEqual(VER_NO_EXTRATO, { texto: 'ver no Extrato', href: '#/financas/extrato' });
+  assert.equal(VER_NO_EXTRATO, 'ver no Extrato');
+  assert.equal(a.noExtrato, '#/financas/extrato?conta=pluggy%3Aa', 'o Extrato filtrado pela conta');
   const [pj, pj2] = contasDaArea(PROJECAO, 'gflex');
   assert.deepEqual([pj.mais, pj.extratoAte, pj2.extratoAte], ['', 'extrato até 10/12', 'nenhum extrato enviado ainda']);
   const semCampo = { ...PROJECAO, accounts: [{ ...PROJECAO.accounts[1], account: { ...PROJECAO.accounts[1].account, statementUntil: undefined } }] };

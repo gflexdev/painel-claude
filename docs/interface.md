@@ -125,6 +125,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   app do banco", neutro como o "falta dado") e **Reservas** por tipo (o total geral e o de cada grupo, com a quantidade
   de aplicações, e uma barra de uma cor só, a tinta suave, do tamanho da fração do maior grupo; a barra é só reforço e
   fica fora do leitor de tela, porque o valor está escrito). As Reservas dizem que não entram no caixa dos 30 dias.
+- **Linha do saldo das Contas** (gflexdev/financas#47): no cartão de cada conta, abaixo da cabeça, a linha pequena dos
+  últimos 90 dias e dos próximos 30 (`linhaPequena` de `financas-graficos.js`): em degraus, o passado contínuo, o
+  futuro da projeção tracejado e a marca de hoje, na tinta suave. É a exceção ao "Ver como tabela": só a forma, sem
+  eixo, dica nem tabela, porque os números ficam no cartão; o leitor de tela ouve a frase (de quanto a quanto hoje e
+  quanto pela projeção). No celular fica embaixo do valor, à direita: ao lado dele o nome não caberia em 320 px. Sem
+  saldo, ou se a leitura falha, a conta fica sem linha. O "ver no Extrato" do cartão abre o Extrato filtrado pela conta.
 - **Área Compromissos** (gflexdev/financas#36, quadros Web-Fin-Compromissos e Cel-Fin-Compromissos): lê a sua rota
   só aberta. Três números que não são links (falta pagar, quanto sai por mês, quando acaba o último), em 3 colunas ou um
   embaixo do outro quando a visão estreita (seis dígitos não cabem em meia coluna de 320 px). Depois, Financiamentos (um

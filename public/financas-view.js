@@ -116,8 +116,8 @@ function cabecaDaConta(conta, tag) {
 
 /** Os movimentos que não cabem no cartão (gflexdev/financas#34): quantos e o link para o Extrato. */
 function maisNoExtrato(conta) {
-  const link = el('a', 'fin-link', VER_NO_EXTRATO.texto);
-  link.href = VER_NO_EXTRATO.href;
+  const link = el('a', 'fin-link', VER_NO_EXTRATO);
+  link.href = conta.noExtrato;
   const no = el('p', 'fin-aviso-conta', `${conta.mais}, `);
   no.append(link);
   return no;
