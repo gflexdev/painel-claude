@@ -165,12 +165,12 @@ export function textoDaDecisao(decisao, { pr, veredito }) {
   return `Pela Mesa: desisto deste review. Descarte o rascunho (rascunho.sh discard ${pr}) e feche o registro (session.sh close review-${pr}), sem publicar nada.`;
 }
 
-/** A Ação como o GET /api/mesa e o POST a entregam: o selo (Efeito esperado) e quem pediu. */
+/** A Ação como o GET /api/mesa e o POST a entregam: o selo (Efeito esperado), a regra da Divergência e quem pediu. */
 export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null, emFundo = false } = {}) {
   const [primeira] = a.changes;
   return {
     id: a.id, tipo: a.tipo, estado: a.estado, caixa: a.caixa, changes: a.changes, change: primeira?.change ?? null, pr: primeira?.pr ?? null,
-    titulo: a.titulo, assunto: a.contexto?.titulo ?? null, efeito: efeitoDe(a), motivo: a.motivo, quem: a.quem, maquina: a.maquina, modelo: a.modelo, pedidaEm: a.pedidaEm,
+    titulo: a.titulo, assunto: a.contexto?.titulo ?? null, efeito: efeitoDe(a), motivo: a.motivo, regra: a.regra ?? null, quem: a.quem, maquina: a.maquina, modelo: a.modelo, pedidaEm: a.pedidaEm,
     sessionId: sessao?.id ?? null, situacao, pergunta, emFundo,
   };
 }
