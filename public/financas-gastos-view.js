@@ -1,11 +1,15 @@
 // Os Gastos do mês na visão Finanças (#154, quadros Web-Financas-Gastos e Financas-Gastos-Estados): a seção depois dos
 // Compromissos, com o mês próprio (‹ ›), só no painel largo. Por lado (Casa e GFLEX): o total, a média dos 3 meses
-// anteriores, a tabela por Categoria com a Diferença, as Transações em aberto e o Extraordinário à parte. Corrigir e
+// anteriores, cada Categoria como uma bala contra a média e a tabela por Categoria com a Diferença, as Transações em
+// aberto, o Extraordinário à parte e os 12 meses em barras, onde clicar num mês leva a seção a ele (gflexdev/financas#48,
+// sobre a série que a visão lê). Corrigir e
 // Classificar abrem a mesma janela (<dialog class="picker">), que manda a correção ao painel e relê.
 // Lê GET /api/financas/gastos (por lado e mês) e, quando a linha abre, as Transações da Categoria ou as em aberto. A
 // janela lê as Categorias ativas do lado e, com "Criar Regra", a prévia de quantas Transações a Regra pega.
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
+import { bala, barras, figura } from './financas-graficos.js';
+import { balasDoMes, coresDasCategorias, dozeMeses } from './financas-gastos-serie.js';
 import { FECHAR, icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS } from './icone.js';
 import {
   ajudaDoTrecho, alcanceDaRegra, classificacaoDeHoje, foraDosGastos, colunaDoMes, destinoDaCorrecao, dinheiro, emAberto, erroDaCorrecao, erroDaLista, gastosForaDoAr, leituraDoLado, linhaDaTransacao,
@@ -21,10 +25,11 @@ const LADOS = ['casa', 'gflex'];
 const ESPERA_DA_PREVIA_MS = 400;
 
 /**
- * @param {{ api: object, agora: () => number, repintar: () => void, preencher: Function, caixa: Function, secao: Function }} deps
- *   repintar: pinta a visão de novo (devolvendo o foco pelo data-foco); preencher/caixa/secao: as peças da visão.
+ * @param {{ api: object, agora: () => number, repintar: () => void, preencher: Function, caixa: Function, secao: Function, serie: Function }} deps
+ *   repintar: pinta a visão de novo (devolvendo o foco pelo data-foco); preencher/caixa/secao: as peças da visão;
+ *   serie(lado): a série dos Gastos do lado até o mês de hoje, ou null.
  */
-export function createGastos({ api, agora, repintar, preencher, caixa, secao }) {
+export function createGastos({ api, agora, repintar, preencher, caixa, secao, serie }) {
   let mes = null;
   /** O que a última leitura de cada lado deu (leituraDoLado): { mes, relatorio, erro, tentouEm? }. */
   const lados = { casa: null, gflex: null };
@@ -76,6 +81,11 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
   function trocarMes(n) {
     const proximo = mudarMes(mes, n);
     if (n > 0 && proximo > mesDeHoje(projecao)) return;
+    irPara(proximo);
+  }
+
+  function irPara(proximo) {
+    if (proximo === mes) return;
     mes = proximo;
     lados.casa = null;
     lados.gflex = null;
@@ -542,18 +552,21 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
     h3.tabIndex = -1;
     h3.dataset.foco = `lado:${id}`;
     no.setAttribute('aria-labelledby', h3.id);
+    // Os 12 meses ficam enquanto o mês escolhido lê: o foco continua no mês que a pessoa escolheu.
+    const doLado = serie(id);
+    const doze = doLado ? [dozeMesesDoLado(id, doLado)] : [];
     const lido = lados[id];
     if (!lido) {
       const lendo = el('div');
       lendo.setAttribute('aria-busy', 'true');
       lendo.append(el('p', 'fin-aviso-conta', T.lendo), el('span', 'fin-esqueleto'), el('span', 'fin-esqueleto'));
-      no.append(h3, lendo);
+      no.append(h3, lendo, ...doze);
       return no;
     }
     const { relatorio } = lido;
     const fora = lido.erro ? gastosForaDoAr(mes, { tentouEm: lido.tentouEm, erro: lido.erro, comDados: Boolean(relatorio) }) : null;
     if (!relatorio) {
-      no.append(h3, caixa(fora.titulo, fora.texto, { erro: true, status: true }));
+      no.append(h3, caixa(fora.titulo, fora.texto, { erro: true, status: true }), ...doze);
       return no;
     }
     const cabeca = el('header', 'fin-conta-cabeca');
@@ -569,10 +582,27 @@ export function createGastos({ api, agora, repintar, preencher, caixa, secao }) 
       no.append(caixa(vazio.titulo, vazio.texto));
     } else {
       no.append(emAbertoDoLado(id, relatorio.openCount));
-      if (linhasDosGastos(relatorio).length) no.append(tabelaDoLado(id, relatorio));
+      if (linhasDosGastos(relatorio).length) no.append(figura(bala(balasDoMes(relatorio, id, mes, coresDasCategorias(serie(id))))), tabelaDoLado(id, relatorio));
       no.append(extraordinarioDoLado(id, relatorio));
     }
     if (naoGastos) no.append(el('p', 'fin-rodape', naoGastos));
+    no.append(...doze);
+    return no;
+  }
+
+  /** Os 12 meses do lado em barras empilhadas; o nome de cada mês (e o clique no gráfico) leva a seção a ele. */
+  function dozeMesesDoLado(id, doLado) {
+    const no = el('section', 'fin-doze-meses');
+    const h4 = el('h4', 'fin-extra-titulo', `Últimos ${doLado.months.length} meses`);
+    h4.id = `fin-doze-${id}`;
+    no.setAttribute('aria-labelledby', h4.id);
+    const d = dozeMeses(doLado, coresDasCategorias(doLado));
+    no.append(h4, figura(barras(d), {
+      atual: d.meses.indexOf(mes),
+      rotulo: d.rotuloDoMes,
+      foco: (i) => `doze:${id}:${d.meses[i]}`,
+      escolher: (i) => irPara(d.meses[i]),
+    }));
     return no;
   }
 

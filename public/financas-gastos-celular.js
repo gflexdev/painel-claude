@@ -31,15 +31,17 @@ export const rodapeDoCelular = (lado, fora) => [foraDosGastos(lado, fora), NO_LA
 
 /**
  * As barras das Categorias (e do Repasse à esposa), na ordem da tabela do painel largo. `cheio` e `tique` são a
- * porcentagem da largura, na escala do maior valor do mês ou da média; sem média, sem tique.
+ * porcentagem da largura, na escala do maior valor do mês ou da média; sem média, sem tique. `cor` é a da Categoria
+ * (coresDasCategorias, de financas-gastos-serie.js); sem ela, null e a barra fica neutra.
  */
-export function barrasDoMes(relatorio, mes) {
+export function barrasDoMes(relatorio, mes, cor = () => null) {
   const linhas = linhasDosGastos(relatorio);
   const escala = Math.max(0, ...linhas.flatMap((l) => [l.total, l.media]));
   const pct = (v) => (escala ? Math.round((v / escala) * 1000) / 10 : 0);
   return linhas.map((l) => ({
     id: l.id,
     nome: l.nome,
+    cor: cor(l.id),
     valor: l.valor,
     valorDaMedia: l.valorDaMedia,
     diferenca: l.diferenca.texto,

@@ -17,6 +17,8 @@ const TEMPO_DO_ENVIO_MS = 60_000;
 /** Os Gastos do mês: o painel repassa ao serviço, sem guardar. O caminho só leva o que passou por estes formatos. */
 const ROTA_DOS_GASTOS = '/api/financas/gastos';
 const ROTA_DO_EM_ABERTO = '/api/financas/gastos/em-aberto';
+/** Os Gastos em série (gflexdev/financas#48): os meses por Categoria até o mês e o ritmo dele. */
+const ROTA_DA_SERIE = '/api/financas/gastos/serie';
 const ROTA_DAS_CATEGORIAS = '/api/financas/categorias';
 /** POST, para o trecho da descrição não ir na URL (nem no log de acesso de quem estiver no caminho). */
 const ROTA_DA_PREVIA = '/api/financas/regras/previa';
@@ -26,12 +28,18 @@ const CAMPOS_DA_BUSCA = new Set(['side', 'accountRef', 'from', 'to', 'nature', '
 const ROTA_DA_CATEGORIA = /^\/api\/financas\/gastos\/categorias\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/transacoes$/i;
 /** A área Compromissos (gflexdev/financas#36): os Financiamentos, os Compromissos à mão, as Contas fixas do mês e os Lançamentos previstos (#38). */
 const ROTA_DOS_COMPROMISSOS = '/api/financas/compromissos';
+/** O caixa do Resumo com outro horizonte (gflexdev/financas#46): a Projeção de 30, 60 ou 90 dias, só para o gráfico. */
+const ROTA_DO_CAIXA = '/api/financas/caixa';
+const HORIZONTES = new Set(['30', '60', '90']);
 const ROTA_DA_TRANSACAO = /^\/api\/financas\/transacoes\/([^/]{1,600})\/(correcao|extraordinario)$/;
 /** A área Contas (gflexdev/financas#34): as Conexões e as Reservas, sem parâmetro. */
 const ROTAS_DAS_CONTAS = {
   '/api/financas/conexoes': ['/api/conexoes', (r) => ehObjeto(r) && Array.isArray(r.connections)],
   '/api/financas/investimentos': ['/api/investimentos', (r) => ehObjeto(r) && typeof r.total === 'number' && Array.isArray(r.groups)],
 };
+/** A linha do saldo de uma conta (gflexdev/financas#47): o `ref` da conta, como na Projeção, que o serviço valida de novo. */
+const ROTA_DOS_SALDOS = /^\/api\/financas\/contas\/([^/]{1,200})\/saldos$/;
+const REF_DA_CONTA = /^(?:pluggy:[\w-]{1,100}|manual:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 /** O `ref` das listas do serviço (spending/overrides.service.ts): `pluggy:<id>` ou `ofx:<conta>:<fitid>`. */
 export const REF_DA_TRANSACAO = /^(?:pluggy:[\w-]+|ofx:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+)$/i;
 const LADOS = new Set(['casa', 'gflex']);
@@ -214,6 +222,7 @@ export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoSe
 const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categories) && Array.isArray(r.extraordinary?.transactions) && Number.isInteger(r.openCount);
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
 const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas', 'lancamentos'].every((k) => Array.isArray(r[k]));
+const ehSerie = (r) => ehObjeto(r) && ['categories', 'months', 'pace'].every((k) => Array.isArray(r[k]));
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
 const ehPagina = (r) => ehObjeto(r) && Array.isArray(r.transactions) && Array.isArray(r.accounts) && (r.nextCursor === null || typeof r.nextCursor === 'string');
 
@@ -242,12 +251,28 @@ async function pedidoDosGastos(req, url) {
     const consulta = `side=${lado}&month=${mes}`;
     return url.pathname === ROTA_DOS_GASTOS ? daLista(`/api/gastos?${consulta}`, ehRelatorio) : daLista(`/api/gastos/em-aberto?${consulta}`, Array.isArray);
   }
+  if (url.pathname === ROTA_DA_SERIE) {
+    if (!LADOS.has(lado) || !MES.test(mes ?? '')) return { erro: 'lado (casa ou gflex) e mês (AAAA-MM) inválidos' };
+    return daLista(`/api/gastos/serie?side=${lado}&month=${mes}`, ehSerie);
+  }
   if (ROTAS_DAS_CONTAS[url.pathname]) return daLista(...ROTAS_DAS_CONTAS[url.pathname]);
   if (url.pathname === ROTA_DAS_CATEGORIAS) {
     if (!LADOS.has(lado)) return { erro: 'lado (casa ou gflex) inválido' };
     return daLista(`/api/categorias?side=${lado}`, Array.isArray);
   }
   if (url.pathname === ROTA_DOS_COMPROMISSOS) return daLista('/api/compromissos', ehAreaDosCompromissos);
+  const saldos = url.pathname.match(ROTA_DOS_SALDOS);
+  if (saldos) {
+    let ref;
+    try { ref = decodeURIComponent(saldos[1]); } catch { ref = ''; }
+    if (!REF_DA_CONTA.test(ref)) return { erro: 'conta inválida: use o ref da conta (pluggy:<id> ou manual:<id>)' };
+    return daLista(`/api/contas/${encodeURIComponent(ref)}/saldos`, (r) => ehObjeto(r) && Array.isArray(r.balances));
+  }
+  if (url.pathname === ROTA_DO_CAIXA) {
+    const dias = url.searchParams.get('dias');
+    if (!HORIZONTES.has(dias)) return { erro: 'dias (30, 60 ou 90) inválido' };
+    return daLista(`/api/proximos-30-dias?days=${dias}`, ehProjecao);
+  }
   if (url.pathname === ROTA_DA_PREVIA) {
     if (req.method !== 'POST') return { metodo: 405 };
     const corpo = await lerObjeto(req);
@@ -280,11 +305,13 @@ async function pedidoDosGastos(req, url) {
  * POST /api/financas/contas-manuais/<id>/extrato (o OFX no corpo, até 2 MB) → { success, data: contagens } ou
  * { success: false, tipo, error }. E os Gastos do mês, repassados ao serviço (README de gflexdev/financas):
  * GET /api/financas/gastos?lado=&mes=, GET /api/financas/gastos/em-aberto?lado=&mes=,
- * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
+ * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, GET /api/financas/gastos/serie?lado=&mes=, PUT /api/financas/transacoes/<ref>/correcao e
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
  * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
- * GET /api/financas/investimentos (as Reservas), GET /api/financas/compromissos (a área Compromissos) e
- * POST /api/financas/extrato (uma página do Extrato, com os filtros e a busca no corpo). Todas só com o token das Telas.
+ * GET /api/financas/investimentos (as Reservas), GET /api/financas/compromissos (a área Compromissos),
+ * POST /api/financas/extrato (uma página do Extrato, com os filtros e a busca no corpo),
+ * GET /api/financas/caixa?dias=30|60|90 (a Projeção com o horizonte, para o caixa do Resumo) e
+ * GET /api/financas/contas/<ref>/saldos (a linha do saldo de cada conta). Todas só com o token das Telas.
  */
 export function createFinancasRoutes({ financas, hasToken, destravada }) {
   /** Sem o token: 401. Com o token e Finanças travada (ADR 0009): 403 `travada`, e a tela pede a passkey. */
@@ -297,7 +324,7 @@ export function createFinancasRoutes({ financas, hasToken, destravada }) {
   };
   return {
     async handle(req, res, url) {
-      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$|extrato$)/.test(url.pathname)) {
+      if (/^\/api\/financas\/(gastos(\/|$)|transacoes\/|categorias$|regras\/previa$|conexoes$|investimentos$|compromissos$|extrato$|caixa$)/.test(url.pathname) || ROTA_DOS_SALDOS.test(url.pathname)) {
         // O token e a Chave antes de tudo: sem eles, nem o corpo é lido.
         if (recusa(req, res, url)) return true;
         const pedido = await pedidoDosGastos(req, url);
