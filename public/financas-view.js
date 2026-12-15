@@ -13,6 +13,7 @@
 // da passkey); destravada, a faixa "aberta até" com o Travar agora, e a tela trava sozinha quando os 15 minutos acabam.
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
+import { createExtrato } from './financas-extrato-view.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -229,6 +230,8 @@ export function createFinancasView({ raiz, api, agora }) {
   raiz.after(seletor);
   const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
   raiz.after(gastos.janela);
+  const extrato = createExtrato({ api, celular, repintar: () => aberta && mostrar(true), preencher, caixa, corrigir: gastos.corrigir });
+  raiz.after(extrato.folha);
   /** Os Gastos só existem no painel largo: no celular nem vão ao serviço. */
   const lerGastos = () => (celular.matches ? Promise.resolve() : gastos.ler());
 
@@ -261,6 +264,7 @@ export function createFinancasView({ raiz, api, agora }) {
     gastoDoMes = null;
     qr = null;
     gastos.usar(null);
+    extrato.limpar();
     if (gastos.janela.open) gastos.janela.close();
   }
 
@@ -655,6 +659,7 @@ export function createFinancasView({ raiz, api, agora }) {
     },
     // No celular, o vazio dos Gastos até a subtela de leitura (gflexdev/financas#35).
     gastos: () => (celular.matches ? [] : [gastos.secao()]),
+    extrato: (p) => extrato.secao(p),
     compromissos: (p) => [semContaSecao(p), compromissos(p)],
   };
 
@@ -705,6 +710,8 @@ export function createFinancasView({ raiz, api, agora }) {
   function trocarArea(nova) {
     const antes = area;
     area = nova;
+    // Fora do Extrato ele esquece a lista: de volta, lê de novo (uma correção nos Gastos muda a classificação).
+    if (antes === 'extrato') extrato.limpar();
     if (celular.matches) focarDepois = nova === 'resumo' ? `area:${antes}` : 'subtela';
     mostrar(true);
     if (celular.matches && nova !== 'resumo') raiz.scrollIntoView?.({ block: 'start' });
@@ -783,6 +790,8 @@ export function createFinancasView({ raiz, api, agora }) {
         // O render do app chama a cada snapshot: só o link novo ou a área nova repintam (a visão só redesenha quando muda, #149).
         if (areaDoEndereco(location.hash) !== area) trocarArea(areaDoEndereco(location.hash));
         else if (doLink) mostrar(true);
+        // O mesmo Extrato com outro filtro no endereço (um link de outra área, o voltar do Chrome).
+        else if (area === 'extrato') extrato.seguir(location.hash);
         return;
       }
       aberta = true;
@@ -797,6 +806,7 @@ export function createFinancasView({ raiz, api, agora }) {
       aberta = false;
       clearInterval(timer);
       qr = null;
+      extrato.limpar();
     },
   };
 }
