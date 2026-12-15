@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Detalhe da Sessão, painel largo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+@keyframes cbtw{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes fantasma{0%,100%{opacity:.45}50%{opacity:.8}}
+.cbq{position:absolute;border-radius:18%;animation:cbtw 2.8s ease-in-out infinite}
+.arc{position:absolute;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.fantasma{animation:fantasma 1.4s ease-in-out infinite}
+.bt{height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none;box-sizing:border-box}
+.bt:hover{background:rgba(233,230,255,.14);color:#F4F2FF}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent}
+.bt.g{height:48px;padding:0 20px;border-radius:14px;font-size:15px}
+.ico{width:36px;height:36px;border-radius:12px;border:1px solid rgba(233,230,255,.14);background:rgba(233,230,255,.04);color:#C8C6E4;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;padding:0}
+.negar{height:48px;padding:0 22px;border-radius:14px;background:transparent;color:#FF8A96;border:1.5px solid rgba(255,107,122,.7);font:600 15px 'Instrument Sans',sans-serif;cursor:pointer}
+.permitir{height:48px;padding:0 28px;border-radius:14px;background:#5BD6A0;color:#08251A;border:0;font:600 15px 'Instrument Sans',sans-serif;cursor:pointer;box-shadow:0 10px 28px rgba(91,214,160,.25)}
+.bt:focus-visible,.ico:focus-visible,.negar:focus-visible,.permitir:focus-visible,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.rot{margin:0;font-size:12px;font-weight:600;letter-spacing:.02em;color:#9798BA}
+.bloco{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+.passo>summary{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px;color:#B9B7D6}
+.seta{flex:none;width:14px;color:#9C9BBC;transition:transform .15s}
+details[open]>summary .seta{transform:rotate(90deg)}
+.tile{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:rgba(233,230,255,.08);font:600 11px 'JetBrains Mono',monospace;color:#EDEBFA}
+.verbo{font-weight:600;color:#EDEBFA}
+.alvo{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px 'JetBrains Mono',monospace;color:#B9B7D6}
+.corpo{margin:6px 0 4px 34px;display:flex;flex-direction:column;gap:6px}
+.codigo{margin:0;padding:12px 14px;border-radius:14px;background:rgba(8,9,23,.7);font:13px/1.6 'JetBrains Mono',monospace;color:#EDEBFA;white-space:pre;overflow-x:auto}
+.codigo span{display:block}
+.menos{color:#D9A3A8;background:rgba(217,163,168,.08)}
+.mais{color:#A3D1B4;background:rgba(163,209,180,.08)}
+.nota{font-size:12px;color:#9C9BBC}
+.voce{align-self:flex-end;max-width:80%;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.voce>p{margin:0;padding:12px 16px;border-radius:18px 18px 6px 18px;background:rgba(237,235,250,.12);font-size:15px;line-height:1.45;color:#F4F2FF}
+.claude{margin:0;max-width:88%;padding:12px 16px;border-radius:18px 18px 18px 6px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1);font-size:15px;line-height:1.5;color:#E4E2F8}
+.pilula{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(224,112,255,.1);border:1px solid rgba(224,112,255,.3);font-size:13px;color:#E9C2FF}
+.pedido{border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(160deg,rgba(255,107,122,.2),rgba(255,107,122,.05));border:1px solid rgba(255,107,122,.6)}
+@media (max-width:1199px){.so-largo{display:none!important}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width:100%;min-height:900px;box-sizing:border-box;display:flex;gap:16px;padding:16px;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F);font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg>
+<nav aria-label="Principal" style="flex:none;width:76px;box-sizing:border-box;border-radius:26px;padding:18px 0;display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(170deg,rgba(233,230,255,.11),rgba(233,230,255,.03));border:1px solid rgba(233,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)"><span style="margin-bottom:14px"><span role="img" aria-label="Clawdboard" style="position:relative;display:block;flex:none;width:30px;height:27px;margin-bottom:14px"><span class="cbq" style="left:3px;top:0px;width:2px;height:2px;background:#FF8A96;box-shadow:0 0 3px #FF8A96;animation-delay:0.93s"></span><span class="cbq" style="left:6px;top:0px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:2.53s"></span><span class="cbq" style="left:9px;top:0px;width:2px;height:2px;background:#FF8A96;box-shadow:0 0 3px #FF8A96;animation-delay:1.62s"></span><span class="cbq" style="left:0px;top:3px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.55s"></span><span class="cbq" style="left:3px;top:3px;width:2px;height:2px;background:#FF8A96;box-shadow:0 0 3px #FF8A96;animation-delay:2.39s"></span><span class="cbq" style="left:0px;top:6px;width:2px;height:2px;background:#5BD6A0;box-shadow:0 0 3px #5BD6A0;animation-delay:0.03s"></span><span class="cbq" style="left:0px;top:9px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.85s"></span><span class="cbq" style="left:0px;top:12px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.23s"></span><span class="cbq" style="left:0px;top:15px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:2.76s"></span><span class="cbq" style="left:0px;top:18px;width:2px;height:2px;background:#F59A68;box-shadow:0 0 3px #F59A68;animation-delay:0.47s"></span><span class="cbq" style="left:0px;top:21px;width:2px;height:2px;background:#EDEBFA;box-shadow:0 0 3px #EDEBFA;animation-delay:1.94s"></span><span class="cbq" style="left:3px;top:21px;width:2px;height:2px;background:#5BD6A0;box-shadow:0 0 3px #5BD6A0;animation-delay:0.17s"></span><span class="cbq" style="left:3px;top:24px;width:2px;height:2px;background:#5BD6A0;box-shadow:0 0 3px #5BD6A0;animation-delay:0.09s"></span><span class="cbq" style="left:6px;top:24px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:2.35s"></span><span class="cbq" style="left:9px;top:24px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:0.20s"></span><span class="cbq" style="left:15px;top:0px;width:2px;height:2px;background:#F59A68;box-shadow:0 0 3px #F59A68;animation-delay:2.05s"></span><span class="cbq" style="left:18px;top:0px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.55s"></span><span class="cbq" style="left:21px;top:0px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:0.35s"></span><span class="cbq" style="left:24px;top:0px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.93s"></span><span class="cbq" style="left:15px;top:3px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:0.15s"></span><span class="cbq" style="left:24px;top:3px;width:2px;height:2px;background:#F59A68;box-shadow:0 0 3px #F59A68;animation-delay:0.63s"></span><span class="cbq" style="left:27px;top:3px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.70s"></span><span class="cbq" style="left:15px;top:6px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.22s"></span><span class="cbq" style="left:27px;top:6px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:0.84s"></span><span class="cbq" style="left:15px;top:9px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:0.30s"></span><span class="cbq" style="left:24px;top:9px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.14s"></span><span class="cbq" style="left:27px;top:9px;width:2px;height:2px;background:#EDEBFA;box-shadow:0 0 3px #EDEBFA;animation-delay:1.84s"></span><span class="cbq" style="left:15px;top:12px;width:2px;height:2px;background:#FF8A96;box-shadow:0 0 3px #FF8A96;animation-delay:0.65s"></span><span class="cbq" style="left:18px;top:12px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:0.38s"></span><span class="cbq" style="left:21px;top:12px;width:2px;height:2px;background:#FFC24D;box-shadow:0 0 3px #FFC24D;animation-delay:2.65s"></span><span class="cbq" style="left:24px;top:12px;width:2px;height:2px;background:#FF8A96;box-shadow:0 0 3px #FF8A96;animation-delay:1.19s"></span><span class="cbq" style="left:15px;top:15px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.51s"></span><span class="cbq" style="left:24px;top:15px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.83s"></span><span class="cbq" style="left:27px;top:15px;width:2px;height:2px;background:#F59A68;box-shadow:0 0 3px #F59A68;animation-delay:0.49s"></span><span class="cbq" style="left:15px;top:18px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:2.01s"></span><span class="cbq" style="left:27px;top:18px;width:2px;height:2px;background:#EDEBFA;box-shadow:0 0 3px #EDEBFA;animation-delay:2.45s"></span><span class="cbq" style="left:15px;top:21px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:2.76s"></span><span class="cbq" style="left:24px;top:21px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:2.51s"></span><span class="cbq" style="left:27px;top:21px;width:2px;height:2px;background:#FF8A96;box-shadow:0 0 3px #FF8A96;animation-delay:1.84s"></span><span class="cbq" style="left:15px;top:24px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:1.71s"></span><span class="cbq" style="left:18px;top:24px;width:2px;height:2px;background:#FF8A96;box-shadow:0 0 3px #FF8A96;animation-delay:1.68s"></span><span class="cbq" style="left:21px;top:24px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:2.69s"></span><span class="cbq" style="left:24px;top:24px;width:2px;height:2px;background:#F0844C;box-shadow:0 0 3px #F0844C;animation-delay:0.62s"></span></span></span><a href="#" aria-label="Quadros" style="width:48px;height:44px;border-radius:14px;display:grid;place-items:center;color:#C8C6E4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="8" height="7" rx="2"></rect><rect x="13" y="4" width="8" height="7" rx="2"></rect><rect x="3" y="13" width="8" height="7" rx="2"></rect><rect x="13" y="13" width="8" height="7" rx="2"></rect></svg></a><a href="#" aria-label="Agora" style="width:48px;height:44px;border-radius:14px;display:grid;place-items:center;color:#C8C6E4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></a><a href="#" aria-label="Mapa" style="width:48px;height:44px;border-radius:14px;display:grid;place-items:center;color:#C8C6E4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><ellipse cx="12" cy="12" rx="10" ry="5"></ellipse></svg></a><a href="#" aria-label="Famílias" style="width:48px;height:44px;border-radius:14px;display:grid;place-items:center;color:#C8C6E4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.5"></circle><circle cx="19" cy="6" r="2.5"></circle><circle cx="19" cy="18" r="2.5"></circle><path d="M7.5 12h4l5-5M11.5 12l5 5"></path></svg></a><span aria-hidden="true" style="width:28px;height:1px;margin:6px 0;background:rgba(233,230,255,.14)"></span><a href="#" aria-label="Mesa" style="width:48px;height:44px;border-radius:14px;display:grid;place-items:center;color:#C8C6E4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg></a><a href="#" aria-label="Esperando você, 2" style="position:relative;width:48px;height:44px;margin-top:10px;border-radius:14px;display:grid;place-items:center;color:#FF8A96"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v5M12 16.5v.5"></path><circle cx="12" cy="12" r="9"></circle></svg><span style="position:absolute;top:4px;right:4px;min-width:16px;height:16px;border-radius:8px;background:#FF6B7A;color:#1A0E14;font-size:11px;font-weight:700;display:grid;place-items:center">2</span></a></nav>
+
+<aside class="so-largo" aria-label="Sessões" style="flex:none;width:280px;display:flex;flex-direction:column;gap:6px">
+  <a href="#" style="display:flex;align-items:center;gap:4px;height:40px;padding:0 8px;font-size:14px;font-weight:600;color:#C8C6E4;text-decoration:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Agora</a>
+  <sc-for list="{{linhas}}" as="l" hint-placeholder-count="8"><a href="#" aria-current="{{l.atual}}" style="display:flex;align-items:center;gap:12px;padding:9px 12px;margin-left:{{l.recuo}};border-radius:14px;text-decoration:none;color:inherit;background:{{l.bg}};border:1px solid {{l.borda}}"><span style="position:relative;flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.06)"><span class="{{l.anelClasse}}" style="inset:-3px;background:{{l.anel}}"></span><svg viewBox="-1 -1 24 18" width="15" height="11" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px {{l.corpo}}) drop-shadow(0 0 5px {{l.corpo}})"><path fill="{{l.corpo}}" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:14px;font-weight:600;color:#F4F2FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.nome}}</span><span style="font-size:12px;font-weight:600;color:{{l.cor}}">{{l.sit}}</span></span></a></sc-for>
+  <p class="nota" style="margin:auto 0 0;padding:12px 10px 0">J e K trocam de Sessão. Esc volta para a Agora.</p>
+</aside>
+
+<main aria-labelledby="nome-sessao" style="flex:1 1 560px;min-width:0;display:flex;flex-direction:column;border-radius:28px;overflow:hidden;background:linear-gradient(170deg,rgba(233,230,255,.1),rgba(233,230,255,.03));border:1px solid rgba(233,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)">
+  <header style="display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(233,230,255,.1)">
+    <span style="position:relative;flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="{{anelClasse}}" style="inset:-3px;background:{{anel}}"></span><svg viewBox="-1 -1 24 18" width="18" height="13" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px {{corpo}}) drop-shadow(0 0 5px {{corpo}})"><path fill="{{corpo}}" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+      <h1 id="nome-sessao" style="margin:0;font-size:18px;font-weight:600;color:#F4F2FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{nome}}</h1>
+      <span style="font-size:13px;font-weight:600;color:{{cor}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{situacao}}</span>
+    </div>
+    <button type="button" class="bt" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Vigiar</button>
+    <sc-if value="{{rodando}}" hint-placeholder-val="{{ true }}"><button type="button" class="bt"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>Interromper</button></sc-if>
+    <button type="button" class="ico" aria-label="Mais ações" aria-haspopup="menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+  </header>
+
+  <section aria-label="Conversa" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:20px 24px">
+    <sc-if value="{{rodando}}" hint-placeholder-val="{{ true }}"><div class="voce"><p>Adiciona o Pix no checkout: o QR na tela de pagamento e a confirmação pelo webhook do gateway.</p><span class="nota">enviada pelo painel às 14:02, entregue</span></div><p class="claude">Vou ler o checkout e o cliente do gateway antes de mexer.</p><details class="passo"><summary><svg class="seta" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span style="display:flex" aria-hidden="true"><span class="tile">L</span><span class="tile" style="margin-left:-8px;box-shadow:0 0 0 2px #14173A">L</span><span class="tile" style="margin-left:-8px;box-shadow:0 0 0 2px #14173A">⌕</span></span><span>4 passos: leu 3 arquivos, buscou 1 vez</span></summary></details><p class="claude">O gateway já tem a cobrança Pix. Ponho o Pix nos métodos e crio o QR; depois ligo o webhook.</p><details class="passo" open><summary><svg class="seta" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="tile" aria-hidden="true">✎</span><span class="verbo">Editou</span><span class="alvo">src/checkout/pagamento.js</span><span class="nota" style="margin-left:auto;flex:none">+5 −1</span></summary><div class="corpo"><pre class="codigo" aria-label="Diff"><span>@@ linha 41 @@</span><span class="menos">− const metodos = ['cartao', 'boleto'];</span><span class="mais">+ const metodos = ['cartao', 'boleto', 'pix'];</span><span class="mais">+</span><span class="mais">+ function qrDoPix(cobranca) {</span><span class="mais">+   return gerarQr(cobranca.copiaECola, { tamanho: 240 });</span><span class="mais">+ }</span></pre></div></details><details class="passo"><summary><svg class="seta" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="tile" aria-hidden="true">+</span><span class="verbo">Criou</span><span class="alvo">src/checkout/QrDoPix.jsx</span></summary></details><details class="passo"><summary><svg class="seta" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span class="tile" aria-hidden="true">$</span><span class="verbo">Rodou</span><span class="alvo">npm test -- checkout</span></summary></details><div role="status" style="display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px;color:#C8C6E4"><span style="position:relative;flex:none;width:14px;height:14px;margin:0 5px"><span class="arc spin" style="inset:0;background:conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.12) 30% 100%)"></span></span>Editando <span class="alvo">src/checkout/webhook.js</span></div></sc-if>
+    <sc-if value="{{pedido}}" hint-placeholder-val="{{ false }}"><div class="voce"><p>Investiga por que o webhook do Pix chega duas vezes em produção.</p><span class="nota">enviada pelo painel às 15:10, entregue</span></div><p class="claude">Vou olhar o handler do webhook e os logs das últimas duas horas.</p><details class="passo"><summary><svg class="seta" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span style="display:flex" aria-hidden="true"><span class="tile">L</span><span class="tile" style="margin-left:-8px;box-shadow:0 0 0 2px #14173A">L</span><span class="tile" style="margin-left:-8px;box-shadow:0 0 0 2px #14173A">⌕</span></span><span>5 passos: leu 4 arquivos, buscou 1 vez</span></summary></details><p class="claude">O handler não confere o id do evento antes de gravar. Quero ver nos logs se o gateway reenviou o mesmo evento.</p><section class="pedido halo" aria-labelledby="ped-t"><span style="font-size:14px;font-weight:600;color:#FF8A96">Quer rodar um comando, esperando há 32 s</span><h2 id="ped-t" style="margin:0;font-size:18px;font-weight:600;color:#F4F2FF">Ler os logs do webhook das últimas 2 horas</h2><pre class="codigo">npm run logs -- --since 2h --grep "webhook/pix"</pre><span style="font-size:13px;color:#C8C6E4">Investigação só lê: o painel pede o seu OK para todo comando fora da lista de leitura.</span></section></sc-if>
+  </section>
+
+  <sc-if value="{{rodando}}" hint-placeholder-val="{{ true }}"><form style="display:flex;flex-direction:column;gap:8px;padding:12px 18px 16px;border-top:1px solid rgba(233,230,255,.1)"><label for="msg" class="rot">Mensagem para Pix no checkout</label><div style="display:flex;gap:10px;align-items:flex-end"><textarea id="msg" rows="1" placeholder="Escreva. Ela lê quando terminar o turno." style="flex:1;min-width:0;height:48px;box-sizing:border-box;resize:none;border-radius:14px;padding:12px 14px;background:rgba(8,9,23,.5);border:1px solid rgba(233,230,255,.16);color:#EDEBFA;font:16px/1.4 'Instrument Sans',sans-serif"></textarea><button type="submit" class="bt cheio g">Enviar</button></div><span class="nota">Enter manda; Shift e Enter quebra a linha. O rascunho fica neste aparelho até você mandar.</span></form></sc-if>
+  <sc-if value="{{pedido}}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:8px;padding:14px 18px 16px;border-top:1px solid rgba(255,107,122,.35);background:linear-gradient(180deg,rgba(255,107,122,.07),rgba(255,107,122,0))"><div style="display:flex;align-items:center;gap:12px"><button type="button" class="bt g leve" aria-expanded="false" aria-controls="msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Mensagem</button><span style="flex:1"></span><button type="button" class="negar">Negar</button><button type="button" class="permitir">Permitir</button></div><span class="nota" style="color:#C8C6E4">O pedido também está aberto no Mac. Vale a primeira resposta.</span></div></sc-if>
+</main>
+
+<aside aria-label="Sobre a Sessão" style="flex:none;width:300px;display:flex;flex-direction:column;gap:12px">
+  <video src="{{loop}}" autoplay="{{ true }}" loop="{{ true }}" muted="{{ true }}" playsInline="{{ true }}" aria-hidden="true" style="display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:22px;border:1px solid rgba(233,230,255,.12);background:#0E1024"></video>
+
+  <section class="bloco" aria-labelledby="b-sessao">
+    <h2 id="b-sessao" class="rot">Sessão</h2>
+    <dl style="margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;font-size:13px">
+      <dt style="color:#9C9BBC">Máquina</dt><dd style="margin:0;color:#EDEBFA">Mac</dd>
+      <dt style="color:#9C9BBC">Modelo</dt><dd style="margin:0;color:#EDEBFA">Opus 5.5</dd>
+      <dt style="color:#9C9BBC">Pasta</dt><dd style="margin:0;color:#EDEBFA;font:12px 'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">~/dev/loja-web</dd>
+      <dt style="color:#9C9BBC">Aberta há</dt><dd style="margin:0;color:#EDEBFA">{{aberta}}</dd>
+    </dl>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:#9C9BBC">Contexto</span><span style="font-weight:600;color:#EDEBFA">{{ctxPct}}</span></div>
+      <div role="img" aria-label="Contexto em {{ctxPct}}" style="height:6px;border-radius:3px;background:rgba(233,230,255,.1)"><div style="width:{{ctxPct}};height:6px;border-radius:3px;background:#C8C6E4"></div></div>
+      <span class="nota">{{ctxTexto}}</span>
+    </div>
+  </section>
+
+  <section class="bloco" aria-labelledby="b-demanda">
+    <h2 id="b-demanda" class="rot">Demanda</h2>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <a href="#" style="font-size:15px;font-weight:600;color:#F4F2FF;text-decoration:none">{{demanda}}</a>
+      <span style="font-size:13px;color:#C8C6E4">{{demandaLinha}}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px">
+      <span style="color:#9C9BBC">Modo</span><span style="font-weight:600;color:{{modoCor}}">{{modo}}</span>
+      <sc-if value="{{pedido}}" hint-placeholder-val="{{ false }}"><a href="#" style="margin-left:auto;font-size:13px">Trocar…</a></sc-if>
+    </div>
+    <span class="nota" style="line-height:1.45">{{medicao}}</span>
+    <button type="button" class="bt" style="align-self:flex-start">Concluir demanda</button>
+  </section>
+
+  <section class="bloco" aria-labelledby="b-familia">
+    <h2 id="b-familia" class="rot">Família e Sessões ligadas</h2>
+    <sc-if value="{{rodando}}" hint-placeholder-val="{{ true }}">
+      <a href="#" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit"><span style="position:relative;flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="arc spin" style="inset:-3px;background:conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)"></span><svg viewBox="-1 -1 24 18" width="12" height="9" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px #FFC24D) drop-shadow(0 0 5px #FFC24D)"><path fill="#FFC24D" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600;color:#F4F2FF">Testes do checkout</span><span style="font-size:12px;color:#9C9BBC">filha, rodando</span></span></a>
+      <a href="#" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit"><span style="position:relative;flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="arc" style="inset:-3px;background:repeating-conic-gradient(#7FB2FF 0 6%, transparent 6% 12%)"></span><svg viewBox="-1 -1 24 18" width="12" height="9" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px #7FB2FF) drop-shadow(0 0 5px #7FB2FF)"><path fill="#7FB2FF" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600;color:#F4F2FF">Revisão do PR 212</span><span style="font-size:12px;color:#9C9BBC">ligada, terminou</span></span></a>
+    </sc-if>
+    <sc-if value="{{pedido}}" hint-placeholder-val="{{ false }}"><span class="nota">Nenhuma: esta Sessão não abriu filhas nem tem Sessões ligadas.</span></sc-if>
+  </section>
+
+  <section class="bloco" aria-labelledby="b-sub">
+    <h2 id="b-sub" class="rot">Subagentes</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <sc-for list="{{subagentes}}" as="s" hint-placeholder-count="2"><span class="pilula">◇ {{s}}</span></sc-for>
+    </div>
+  </section>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"estado":{"editor":"enum","options":["rodando","pedido"],"default":"rodando"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pedido = (this.props.estado ?? 'rodando') === 'pedido';
+    const S = {
+      esperando: { anelClasse: 'arc halo', anel: '#FF6B7A', corpo: '#FF6B7A', cor: '#FF8A96' },
+      rodando: { anelClasse: 'arc spin', anel: 'conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)', corpo: '#FFC24D', cor: '#FFC24D' },
+      terminou: { anelClasse: 'arc', anel: 'repeating-conic-gradient(#7FB2FF 0 6%, transparent 6% 12%)', corpo: '#7FB2FF', cor: '#9FC2FF' },
+      erro: { anelClasse: 'arc', anel: '#E070FF', corpo: '#E070FF', cor: '#E9A0FF' },
+      parada: { anelClasse: 'arc', anel: '#5BD6A0', corpo: '#5BD6A0', cor: '#7FE0B5' },
+      encerrada: { anelClasse: 'arc', anel: 'rgba(122,126,158,.6)', corpo: '#7A7E9E', cor: '#9C9FBF' },
+    };
+    const atual = pedido ? 'Webhook do Pix chega duas vezes' : 'Pix no checkout';
+    const linha = (nome, sit, s, recuo) => ({
+      nome, sit, ...S[s], recuo: recuo ? '18px' : '0px',
+      atual: nome === atual ? 'page' : 'false',
+      bg: nome === atual ? 'rgba(233,230,255,.1)' : (s === 'esperando' ? 'rgba(255,107,122,.1)' : 'rgba(233,230,255,.04)'),
+      borda: nome === atual ? 'rgba(237,235,250,.7)' : (s === 'esperando' ? 'rgba(255,107,122,.4)' : 'rgba(233,230,255,.08)'),
+    });
+    const linhas = [
+      linha('Webhook do Pix chega duas vezes', 'Aprovar comando', 'esperando'),
+      linha('Refatorar o carrinho', 'Responder', 'esperando'),
+      linha('Pix no checkout', pedido ? 'Rodando testes' : 'Editando', 'rodando'),
+      linha('Testes do checkout', 'Rodando testes', 'rodando', true),
+      linha('Migração do banco', 'Na web', 'rodando'),
+      linha('Documentação da API', 'Terminou, ver', 'terminou'),
+      linha('Relatório de vendas', 'Erro', 'erro'),
+      linha('Onboarding de clientes', 'Parada', 'parada'),
+      linha('Landing de dezembro', 'Encerrada', 'encerrada'),
+    ];
+    const comum = { linhas, pedido, rodando: !pedido };
+    if (pedido) return { ...comum, ...S.esperando,
+      nome: 'Webhook do Pix chega duas vezes', situacao: 'Esperando você: quer rodar um comando',
+      loop: '/_blob/51d7372af7e436c798b2cb93cf8546e7', aberta: '9 min', ctxPct: '24%', ctxTexto: '56 mil de 233 mil tokens',
+      demanda: 'Webhook do Pix duplicado', demandaLinha: 'Em andamento, 1 sessão, sem entrega ainda',
+      modo: 'Investigação, só leitura', modoCor: '#8FE6EE',
+      medicao: '6 turnos: 310 mil de entrada e 9,4 mil de saída. US$ 1,20 (estimativa de API)',
+      subagentes: ['Explore leu 22 arquivos'] };
+    return { ...comum, ...S.rodando,
+      nome: 'Pix no checkout', situacao: 'Rodando: editando src/checkout/webhook.js',
+      loop: '/_blob/c3d43cd5c4c548c0a9637c4242bcbc67', aberta: '42 min', ctxPct: '61%', ctxTexto: '142 mil de 233 mil tokens',
+      demanda: 'Pix no checkout', demandaLinha: 'Em andamento, 2 sessões, sem entrega ainda',
+      modo: 'Livre', modoCor: '#EDEBFA',
+      medicao: '14 turnos: 1.240 mil de entrada e 38,2 mil de saída. US$ 4,10 (estimativa de API)',
+      subagentes: ['Explore leu 14 arquivos', 'test-runner rodando'] };
+  }
+}
+</script>
+</body>
+</html>
