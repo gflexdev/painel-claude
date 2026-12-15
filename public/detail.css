@@ -894,6 +894,8 @@
   .sessao-pe-botoes .req-btn.allow { flex: 1.4; }
   .detail .sessao-pe-botoes .act-btn { flex: 1; padding: 0 var(--cb-esp-3); }
   .detail .sessao-pe-botoes #act-message { flex: none; }
+  /* Só a palavra: o balão tiraria largura de Negar e Permitir quando o pedido está aberto. */
+  .detail .sessao-pe-botoes .act-com-icone > svg { display: none; }
   .sessao-pe .req-feedback { text-align: center; }
   /* O campo de 16 px: menos que isso, o Chrome do celular aproxima a tela ao tocar nele. */
   .detail .chat-text { min-height: 48px; font-size: var(--cb-letra-g); }

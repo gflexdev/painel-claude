@@ -349,7 +349,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   folha de três tipos (detalhe, pedido, pergunta), a alça de arrastar e a borda de largura do painel antigo. Passar de
   900 px com o Detalhe aberto troca de um modo para o outro sem fechar. Divergências do Cel-Sessao: a Situação no topo
   é a mesma do largo ("Esperando você há 32 s", não "Esperando você: quer rodar um comando", que o cartão já diz); o
-  botão Mensagem tem o balão e a palavra, não só o ícone; o nome quebra em vez de cortar (no toque não há title); as marcas raras (agendada, arquivada, --bg) ficam sob o nome; a alça da
+  botão Mensagem tem a palavra, não o ícone (o balão fica só no largo, para não tirar largura de Negar e Permitir); o nome quebra em vez de cortar (no toque não há title); as marcas raras (agendada, arquivada, --bg) ficam sob o nome; a alça da
   folha ⓘ só desenha (fecha pelo ✕, pelo fundo ou pelo voltar).
 - **Teclado** (só no largo, com o Detalhe aberto): Esc fecha o ⋯, sai do campo e, fora dele, volta à visão. Com os
   atalhos de uma tecla ligados e fora de campo, J e K trocam de Sessão na ordem da lista e M vai à mensagem (o M logo
