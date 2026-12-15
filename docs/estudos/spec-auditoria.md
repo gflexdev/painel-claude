@@ -58,9 +58,10 @@ sinal há 20 min: sessão parada, passo #245 sem heartbeat desde 00:24").
 | Sessão caída | sessão do motor sai com erro com a Ação dela ativa |
 
 Travas: um Aviso por problema (abre e fecha; nada no meio); só avisam enquanto há Ação em andamento (registrada,
-aguardando, executando ou confirmando). Com só uma Divergência na Mesa, ou nada, o alarme abre calado: fica no banco e no
-log, e o fechamento também não avisa. A Divergência já está na tela esperando o dono, e quem a explica é a Investigação
-(spec-investigar-divergencia, 7; #173: na noite de 13/12, uma Divergência parada manteve o Checkup por 9 h). Cada alarme é um registro no banco (`alarme`: regra, alvo, aberto_em, fechado_em, detalhe).
+aguardando, executando ou confirmando). Com só uma Divergência na Mesa, ou nada, o alarme abre calado: fica no banco e
+no log, e o fechamento dele também não avisa. O alarme que abriu avisando avisa ao fechar mesmo que a Ação tenha virado
+Divergência, para o Aviso de abertura não ficar na tela. A Divergência já está na tela esperando o dono, e quem a
+explica é a Investigação (spec-investigar-divergencia, 7; #173). Cada alarme é um registro no banco (`alarme`: regra, alvo, aberto_em, fechado_em, detalhe).
 
 Feito no #137: `src/alarmes.js`, no tique de 1 min das Ações. A tabela leva também `rotulo` (o nome do alvo que pode ir
 ao Aviso: a raia, a máquina, o título da Ação) e `avisado` (o fechamento só avisa se a abertura avisou). A leitura velha

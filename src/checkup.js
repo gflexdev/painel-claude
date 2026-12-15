@@ -233,11 +233,11 @@ export function createCheckup(deps) {
   const ids = new Set();
   let rodando = null;
   let pendente = null;
-  let ativoDesde = null;
+  let emAndamentoDesde = null;
 
   // Uma Divergência sozinha não conta (spec-investigar-divergencia, 7): quem a explica é a Investigação.
-  const emCurso = () => emAndamento(banco.acoesEmCurso()).length > 0;
-  const haTrabalho = () => emCurso() || banco.alarmesAbertos().length > 0;
+  const haAcaoEmAndamento = () => emAndamento(banco.acoesEmCurso()).length > 0;
+  const haTrabalho = () => haAcaoEmAndamento() || banco.alarmesAbertos().length > 0;
 
   async function rodada(gatilho, alarme) {
     const inicio = agora();
@@ -277,7 +277,7 @@ export function createCheckup(deps) {
       gatilho, situacao: saida?.situacao, achados: saida?.achados.length ?? 0, tokens, ms, erro,
     });
     // A trava dos alarmes (spec-auditoria, 2) vale aqui: sem Ação em andamento, o alerta fica só no banco e no log.
-    if (saida?.situacao === 'alerta' && emCurso()) {
+    if (saida?.situacao === 'alerta' && haAcaoEmAndamento()) {
       // O mesmo achado da rodada anterior em alerta já avisou: não repete.
       const ja = comparar?.situacao === 'alerta' ? comparar.achados : [];
       for (const achado of saida.achados.filter((a) => !ja.some((b) => mesmoAchado(a, b)))) avisar(avisoDo(achado, gravado.id));
@@ -313,13 +313,13 @@ export function createCheckup(deps) {
     pedir,
     /** O tique de 1 min: com Ação em andamento, uma rodada a cada 15 min desde a anterior ou desde que ficou em andamento. */
     tique() {
-      if (!emCurso()) {
-        ativoDesde = null;
+      if (!haAcaoEmAndamento()) {
+        emAndamentoDesde = null;
         return;
       }
-      ativoDesde ??= agora();
+      emAndamentoDesde ??= agora();
       const ultima = banco.ultimoCheckup()?.em ?? 0;
-      if (agora() - Math.max(ultima, ativoDesde) >= INTERVALO_DO_CHECKUP_MS) pedir('intervalo');
+      if (agora() - Math.max(ultima, emAndamentoDesde) >= INTERVALO_DO_CHECKUP_MS) pedir('intervalo');
     },
     /** Espera a rodada em andamento e a seguinte, se houver (os testes e o desligar). */
     async ocioso() {

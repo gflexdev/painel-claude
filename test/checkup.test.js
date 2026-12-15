@@ -147,7 +147,7 @@ test('as leituras: o log desde a rodada anterior, as Ações com o histórico, a
   m.limpar();
 });
 
-test('gatilhos: sem Ação ativa e sem alarme não roda; com Ação, a cada 15 min no tique', async () => {
+test('gatilhos: sem Ação em andamento e sem alarme não roda; com ela, a cada 15 min no tique', async () => {
   const parada = montar({ comAcao: false });
   assert.equal(await parada.checkup.pedir('intervalo'), null);
   parada.checkup.tique();
@@ -167,7 +167,7 @@ test('gatilhos: sem Ação ativa e sem alarme não roda; com Ação, a cada 15 m
   };
   m.checkup.tique();
   await tiques(14);
-  assert.equal(m.sdk.chamadas.length, 0, 'antes de 15 min desde que ficou ativa, não');
+  assert.equal(m.sdk.chamadas.length, 0, 'antes de 15 min desde que ficou em andamento, não');
   await tiques(1);
   assert.equal(m.sdk.chamadas.length, 1);
   await tiques(14);
@@ -176,7 +176,7 @@ test('gatilhos: sem Ação ativa e sem alarme não roda; com Ação, a cada 15 m
   assert.equal(m.sdk.chamadas.length, 2, '15 min depois da anterior');
   m.banco.transitarAcao('a1', { estado: 'resolvida' }, { em: m.relogio.agora, de: 'executando', para: 'resolvida', porQue: 'ok' });
   await tiques(30);
-  assert.equal(m.sdk.chamadas.length, 2, 'sem Ação ativa, o tique não pede');
+  assert.equal(m.sdk.chamadas.length, 2, 'sem Ação em andamento, o tique não pede');
   m.limpar();
 });
 
@@ -291,7 +291,7 @@ test('o Aviso: achado novo em alerta avisa; o mesmo achado na rodada seguinte n�
   parada.sdk.respostas.push(() => [resultado({ situacao: 'alerta', achados: [achado('A vps-dev não responde.', 'vps-dev')] })]);
   const c = await parada.checkup.pedir('alarme', parada.banco.alarmesAbertos()[0]);
   assert.equal(c.situacao, 'alerta', 'com alarme aberto roda');
-  assert.equal(parada.avisos.length, 0, 'sem Ação ativa, a trava dos alarmes: sem Aviso');
+  assert.equal(parada.avisos.length, 0, 'sem Ação em andamento, a trava dos alarmes: sem Aviso');
   parada.limpar();
 
   const soDivergencia = montar();
