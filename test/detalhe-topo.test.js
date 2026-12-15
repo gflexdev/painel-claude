@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, pilulaDoSubagente, tempoFalado } from '../public/detalhe-topo.js';
+import { cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, passoDaFerramenta, pilulaDoSubagente, tempoFalado, textoDoEstado } from '../public/detalhe-topo.js';
 import { PEDIDOS } from '../public/acoes.js';
 
 // Detalhe da sessão (#51): o loop da Situação no topo, o contexto numa barra e a cabeça do pedido.
@@ -154,4 +154,14 @@ test('na folha do celular o aviso de "também aberto no Mac" é o curto do quadr
 
 test('sessão Desligada diz Desligada na linha da situação', () => {
   assert.match(linhaDaSituacao({ status: 'idle', desligada: true, since: AGORA - 120_000 }, AGORA), /^Desligada há 2\smin$/);
+});
+
+test('a faixa da Sessão Desligada diz que o turno que rodava não volta e que a próxima mensagem a retoma (#205)', () => {
+  assert.equal(
+    textoDoEstado({ desligada: true, sessao: { status: 'idle' } }),
+    'Desligada: o processo parou, e o turno que estava rodando não volta. A conversa está guardada; a próxima mensagem a retoma.',
+  );
+  // A falha ao ler vence; sem nada a dizer, a faixa fica vazia.
+  assert.equal(textoDoEstado({ falha: 'HTTP 500', desligada: true }), '⚠ Não consegui ler a conversa (HTTP 500).');
+  assert.equal(textoDoEstado({ sessao: { status: 'working' } }), '');
 });

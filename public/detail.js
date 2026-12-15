@@ -13,7 +13,7 @@ import { el, pintarSituacao, placeOf } from './format.js';
 import { atalhosLigados } from './preferencias-aparelho.js';
 import { vizinhaNaLista } from './sessao-rota.js';
 import {
-  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tempoFalado,
+  cabecaDoPedido, contextoDe, linhaDaSessao, linhaDaSituacao, midiaDoTopo, rotuloDoResponder, tempoFalado, textoDoEstado,
 } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import { escolherOpcao, escreverResposta, paraEnviar, respostaDe, todasRespondidas } from './pergunta.js';
@@ -50,11 +50,11 @@ const LUGARES = Object.freeze([
  * @param {object} options api, serverNow, sessions (lista do snapshot), features (Ajustes do snapshot),
  *   launcher (janela "Nova demanda"), onOpenChange(id | null), avisado quando abre ou fecha; aoAbrir(id), o abrir de
  *   outra Sessão pelo endereço (o link da Família, J e K); aoFechar(), o voltar à visão (✕, Esc, "Voltar para");
- *   idsDaLista(), a ordem da lista compacta (J e K); origem(), o nome da visão de onde veio ("Voltar para a Agora").
+ *   idsDaLista(), a ordem da lista compacta (J e K); nomeDoVoltar(), o nome dos voltar ("Voltar para a Agora").
  */
 export function createDetail({
   api, serverNow, sessions = () => [], features = () => ({}), launcher, onOpenChange = () => {},
-  aoAbrir = null, aoFechar = null, idsDaLista = () => [], origem = () => 'a Agora',
+  aoAbrir = null, aoFechar = null, idsDaLista = () => [], nomeDoVoltar = () => 'Voltar para a Agora',
 }) {
   const irPara = (id) => (aoAbrir ? aoAbrir(id) : open(id));
   const dialog = $('detail');
@@ -436,16 +436,7 @@ export function createDetail({
    */
   function syncEstado(sessao) {
     const sumiu = 'sumiu' in dialog.dataset;
-    let texto = '';
-    if (falhaAoLer) texto = `⚠ Não consegui ler a conversa (${falhaAoLer}).`;
-    else if (sessao?.status === 'ended') {
-      const quando = new Date(sessao.lastEventAt ?? serverNow());
-      const dia = quando.toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' });
-      const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      texto = `Encerrada em ${dia} às ${hora}.`;
-    } else if (lido?.desligada === true) {
-      texto = 'Desligada: o processo parou. A conversa está guardada; a próxima mensagem a retoma.';
-    }
+    const texto = textoDoEstado({ falha: falhaAoLer, sessao, desligada: lido?.desligada === true, agora: serverNow() });
     // A faixa fica sempre desenhada (vazia, sem tamanho): o role=status só anuncia o texto que muda numa região que já existe.
     const faixa = $('sessao-estado');
     const mostrar = !sumiu && Boolean(texto);
@@ -454,7 +445,8 @@ export function createDetail({
     $('sessao-estado-texto').textContent = mostrar ? texto : '';
     $('sessao-tentar').hidden = !falhaAoLer;
     $('sessao-sumiu').hidden = !sumiu;
-    $('sessao-sumiu-voltar').textContent = `‹ Voltar para ${origem()}`;
+    $('sessao-sumiu-voltar-texto').textContent = nomeDoVoltar();
+    $('sessao-voltar').setAttribute('aria-label', nomeDoVoltar());
     $('sessao-fantasma').hidden = !('lendo' in dialog.dataset) || sumiu;
   }
 
@@ -469,7 +461,7 @@ export function createDetail({
     const pilula = $('sessao-novas');
     const pedido = Boolean(shown) && !pedidoVisivel;
     pilula.hidden = !(pedido || novas > 0);
-    pilula.textContent = pedido ? '↓ pedido aberto' : `↓ ${novas === 1 ? '1 nova' : `${novas} novas`}`;
+    $('sessao-novas-texto').textContent = pedido ? 'pedido aberto' : novas === 1 ? '1 nova' : `${novas} novas`;
     pilula.dataset.alvo = pedido ? 'pedido' : 'fim';
   }
   const vigiaDoPedido = new IntersectionObserver(([entrada]) => {

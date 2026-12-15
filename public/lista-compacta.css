@@ -17,14 +17,15 @@
 
 .compacta-lista { display: flex; flex-direction: column; gap: var(--cb-esp-3); margin: 0; padding: 0; list-style: none; }
 
+/* O Clawd à esquerda e, ao lado, o nome com a ação embaixo (quadro Web-Sessao): o nome fica com a largura toda (#203). */
 .compacta-linha {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--cb-esp-3-5);
+  column-gap: var(--cb-esp-3);
   width: 100%;
-  min-height: 62px;
   margin-left: calc(var(--nivel, 0) * var(--cb-esp-5));
-  padding: var(--cb-esp-3) var(--cb-esp-4);
+  padding: var(--cb-esp-2-5) var(--cb-esp-3);
   border: 1px solid var(--cb-compacta-borda);
   border-radius: var(--cb-raio-ajuste);
   background: var(--cb-compacta-fundo);
@@ -43,9 +44,9 @@
 .compacta-linha[aria-current='true'] { border-color: var(--cb-compacta-aberta); }
 .compacta-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
-/* O Clawd de 36 px com o anel de 3 px a 4 px dele, como no quadro. */
-.compacta-astro { flex: none; display: grid; place-items: center; width: 36px; height: 36px; }
-.compacta-astro .astro { --astro: 36px; }
+/* O Clawd de 28 px com o anel de 3 px a 4 px dele, como no quadro Web-Sessao. */
+.compacta-astro { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; }
+.compacta-astro .astro { --astro: 28px; }
 .compacta-astro .astro-anel {
   inset: -4px;
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
@@ -53,19 +54,22 @@
 }
 
 .compacta-nome {
-  flex: 1;
+  align-self: end;
   min-width: 0;
-  font: 600 var(--cb-letra-nome) / 1.25 var(--cb-fonte-texto);
+  font: 600 var(--cb-letra-m) / 1.25 var(--cb-fonte-texto);
   color: var(--cb-tinta-forte);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .compacta-acao {
-  flex: none;
-  font: 600 var(--cb-letra) / 1.2 var(--cb-fonte-texto);
+  align-self: start;
+  min-width: 0;
+  font: 600 var(--cb-letra-p) / 1.25 var(--cb-fonte-texto);
   color: var(--sit-texto);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -76,6 +80,7 @@
 .compacta-voltar {
   display: inline-flex;
   align-items: center;
+  gap: var(--cb-esp-1);
   min-height: 44px;
   margin-bottom: var(--cb-esp-2);
   padding: 0 var(--cb-esp-2);

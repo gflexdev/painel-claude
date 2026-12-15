@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VISOES, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla } from '../public/navegacao.js';
+import { VISOES, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoGuardada, visaoPelaTecla, voltarPara } from '../public/navegacao.js';
 
 test('o menu lista Quadros, Agora, Mapa, Famílias, Projetos, Mesa, Finanças e Auditoria, nessa ordem', () => {
   assert.deepEqual(VISOES.map((v) => v.nome), ['Quadros', 'Agora', 'Mapa', 'Famílias', 'Projetos', 'Mesa', 'Finanças', 'Auditoria']);
@@ -71,4 +71,14 @@ test('menuGuardado: aberto ou fechado como o dono deixou; valor estranho abre o 
   assert.equal(menuGuardado('aberto'), 'aberto');
   assert.equal(menuGuardado(undefined), 'aberto');
   assert.equal(menuGuardado('trilho'), 'aberto');
+});
+
+test('voltarPara: os três voltar do Detalhe dizem para qual visão voltam, com o artigo; sem visão, a Agora (#202)', () => {
+  assert.equal(voltarPara('quadros'), 'Voltar para os Quadros');
+  assert.equal(voltarPara('agora'), 'Voltar para a Agora');
+  assert.equal(voltarPara('familias'), 'Voltar para as Famílias');
+  assert.equal(voltarPara('financas'), 'Voltar para Finanças');
+  assert.equal(voltarPara('?'), 'Voltar para a Agora');
+  // Toda visão do menu tem o nome com o artigo.
+  VISOES.forEach((v) => assert.match(voltarPara(v.id), new RegExp(`${v.nome}$`)));
 });
