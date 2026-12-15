@@ -120,6 +120,12 @@ O teste (`test/investigar-divergencia.test.js`) confere que cada regra da tabela
   - Origem **trabalho** é o painel funcionando e não vira nada;
   - o dono escolher uma saída diferente da recomendada, repetidas vezes, vira issue sobre a skill.
 
+Feito no #178: a tabela `investigacao` do #176 ganhou a regra, o custo da sessão, a saída escolhida, a nota do dono e
+a hora da saída (migração 16); a saída vai na linha mais recente da Ação, e o custo fecha nela (o turno que chamou a
+`propor_saida` só é gravado quando termina). A evidência é o
+`porque` da `propor_saida`. A linha `divergencia.investigada` leva `acao`, `raia`, `sessao`, `regra`, `origem`,
+`recomendada` e `escolhida`, e só sai quando houve Investigação. As regras da Auditoria estão em spec-auditoria, 5.
+
 ## 7. O Checkup e os alarmes
 
 - O Checkup roda a cada 15 min só com uma Ação **em andamento** (de registrada a confirmando). Uma Divergência
