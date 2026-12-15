@@ -122,9 +122,10 @@ O teste (`test/investigar-divergencia.test.js`) confere que cada regra da tabela
 
 ## 7. O Checkup e os alarmes
 
-- O Checkup roda a cada 15 min só com uma Ação **em andamento** (de registrada a confirmando) ou com um alarme
-  aberto. Uma Divergência sozinha não o mantém rodando. Quando ele roda, as Divergências ainda aparecem na leitura
-  `acoes`, para dar contexto.
+- O Checkup roda a cada 15 min só com uma Ação **em andamento** (de registrada a confirmando). Uma Divergência
+  sozinha não o mantém rodando, nem um alarme aberto: uma máquina fora com a Mesa parada manteria o Checkup a noite
+  toda. O alarme que abre ainda dispara a rodada dele, como antes. Quando o Checkup roda, as Divergências ainda
+  aparecem na leitura `acoes`, para dar contexto. Feito no #180.
 - A trava dos alarmes (spec-auditoria, 2) muda junto: os alarmes só mandam Aviso com uma Ação em andamento. Com só uma
   Divergência, ficam no log.
 
