@@ -305,6 +305,19 @@ function sobras(raia) {
     .filter((r) => !revisar.some((l) => r.pr === l.review || r.pr === l.hml));
 }
 
+/**
+ * As Sessões de review de fora sem linha em Revisar: o PR andou e o registro ficou aberto no Dev-flow. O cartão as
+ * conta em "em review"; a gaveta as mostra à parte, com o Descartar o registro (ou o descarte já pedido).
+ */
+function reviewsSemLinha(raia, maquinas, agora, agir) {
+  const revisar = linhasDe(raia, CAIXAS[0]);
+  return movimentosDeFora(raia).filter((p) => p.passo === 'review' && !revisar.some((l) => daLinha(l, p.pr))).map((p) => {
+    const descartando = (raia.andamento ?? []).some((a) => a.tipo === 'descartar_registro' && a.pr === p.pr);
+    const partes = [`@${p.login}`, nomeDa(maquinas, p.maquina), `aberto ${quandoFoi(p.desde, agora)}`, p.semSinal && 'sem sinal', descartando && 'descartando o registro'];
+    return { pr: p.pr, texto: partes.filter(Boolean).join(' · '), botoes: agir && !descartando ? [{ ...descartarRegistro(p, maquinas), nomeAcessivel: `Descartar o registro do #${p.pr}` }] : [] };
+  });
+}
+
 /** As Sessões de passo que rodam fora da Mesa, na caixa de cada uma. */
 function sessoesDa(raia, caixa, maquinas) {
   return movimentosDeFora(raia).flatMap((p) => {
@@ -714,6 +727,7 @@ export function gaveta(raia, caixaId, maquinas, agora, { podeAgir = false, abrin
         botoes: agir ? [descartarRascunho(r.pr, r.pr, r.maquina, maquinas)] : [],
       }))
       : [],
+    reviewsSemLinha: caixa.id === 'revisar' ? reviewsSemLinha(raia, maquinas, agora, agir) : [],
     descartarSobras: caixa.id === 'revisar' && agir && sobras(raia).length > 1
       ? {
         t: 'Descartar todos', acao: 'descartar_rascunho', prs: sobras(raia).map((r) => r.pr), classe: 'leve', botao: 'Descartar todos',
