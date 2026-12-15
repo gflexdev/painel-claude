@@ -587,3 +587,33 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   #fin-filtros .fin-ext-aberto { min-height: 44px; }
   #fin-filtros .fin-ext-botoes { flex-direction: column; }
 }
+
+/* ---------- Divergências (gflexdev/financas#44): a fila em três grupos; o não bate no erro com ⚠, o resto neutro ---------- */
+.fin-aba-contagem { margin-inline-start: var(--cb-esp-1); color: var(--cb-tinta-suave); font-variant-numeric: tabular-nums; }
+.fin-aba-contagem.alerta, .fin-area-alerta.alerta { color: var(--cb-erro-texto); font-weight: 600; }
+.fin-area-alerta { margin-inline-start: var(--cb-esp-2); }
+.fin-divs { display: flex; flex-direction: column; gap: var(--cb-esp-3); margin: 0; padding: 0; list-style: none; }
+.fin-div {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--cb-esp-3) var(--cb-esp-4);
+  padding: var(--cb-esp-4) var(--cb-esp-4-5); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-g);
+  background: var(--cb-fosco-fundo);
+}
+.fin-div.nao-bate {
+  border-color: color-mix(in srgb, var(--cb-erro) 45%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cb-erro) 13%, transparent), color-mix(in srgb, var(--cb-erro) 3%, transparent));
+}
+.fin-div-texto { display: flex; flex-direction: column; gap: var(--cb-esp-1); min-width: 0; }
+.fin-div-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; overflow-wrap: anywhere; }
+.fin-div-marca { color: var(--cb-erro-texto); }
+.fin-div-detalhe { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fin-div-acao { color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45; overflow-wrap: anywhere; }
+.fin-div-quando { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); }
+.fin-div-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-2); }
+.fin-div-feito { margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); }
+.fin-div-feito:empty { display: none; }
+.fin-div-feito:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (max-width: 720px) {
+  /* Os botões embaixo do texto, na largura toda, com os 44 px do toque (o .fin-botao do celular). */
+  .fin-div { grid-template-columns: minmax(0, 1fr); }
+  .fin-div-botoes { flex-direction: column; }
+}
