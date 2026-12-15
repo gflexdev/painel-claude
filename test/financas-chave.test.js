@@ -277,9 +277,10 @@ test('a tela: o link de cadastro, o que a trava mostra e a passkey em base64url 
 
 test('a visão: o snapshot do app não repinta Finanças, e a falha da leitura da Chave aparece (revisão do #164)', () => {
   const visao = readFileSync(new URL('../public/financas-view.js', import.meta.url), 'utf8');
-  // desenhar() roda a cada snapshot: aberta, só a área nova (gflexdev/financas#32) ou o link de cadastro repintam (#149).
+  // desenhar() roda a cada snapshot: aberta, só a área nova (gflexdev/financas#32), o link de cadastro ou outro filtro do
+  // Extrato no endereço (gflexdev/financas#42, que não repinta quando o filtro é o mesmo) repintam (#149).
   assert.doesNotMatch(visao, /if \(aberta\) return mostrar\(true\)/);
-  assert.match(visao, /if \(aberta\) \{\s*\/\/[^\n]*\n\s*if \(areaDoEndereco\(location\.hash\) !== area\) trocarArea\([^\n]*\n\s*else if \(doLink\) mostrar\(true\);\s*return;/);
+  assert.match(visao, /if \(aberta\) \{\s*\/\/[^\n]*\n\s*if \(areaDoEndereco\(location\.hash\) !== area\) trocarArea\([^\n]*\n\s*else if \(doLink\) mostrar\(true\);\s*\/\/[^\n]*\n\s*else if \(area === 'extrato'\) extrato\.seguir\(location\.hash\);\s*return;/);
   // Sem estado da Chave e com falha: a caixa de erro, não o "Lendo" para sempre.
   assert.match(visao, /if \(!chave && falha\) \{\s*return raiz\.replaceChildren\(caixa\('Não consegui ler Finanças'/);
   // O erro da Chave entra no role="status" depois de ele existir.

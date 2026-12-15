@@ -177,6 +177,17 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Diferença). As barras são de CSS: a cor por Categoria e as formas comuns vêm com o módulo dos gráficos
   (gflexdev/financas#33). Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
   "Fora dos Gastos". O mês sem nada num lado mostra só a caixa "Nenhum Gasto", sem o total zerado.
+- **Extrato** (gflexdev/financas#42, sem quadro): a área `#/financas/extrato` lista as Transações dos dois lados, a mais
+  nova primeiro, agrupadas por dia; com o filtro de uma conta, cada dia diz o saldo no fim dele (negativo no erro, com o
+  sinal). Cada linha: a descrição, a conta e a origem (Open Finance, extrato OFX, Fatura em PDF), a Categoria ou "em
+  aberto" (neutro, como nos Gastos), de onde veio a decisão e o valor só com o sinal. Os filtros (lado, conta, período,
+  natureza, Categoria, só em aberto) ficam no endereço (`?lado=&conta=&mes=&de=&ate=&natureza=&categoria=&aberto=1`),
+  para o voltar e para os links de outras áreas (`enderecoDoExtrato`); a busca pela descrição não: vai só no corpo do
+  POST e se perde ao sair da área. Lê 50 por vez ("Ver mais antigas"). Corrigir e Classificar abrem a janela dos Gastos,
+  e o "Correção salva" aparece acima da lista, que é relida. O rodapé diz quantas Movimentações internas e Retiradas
+  ficaram fora dos Gastos. Nos Gastos, a Categoria aberta termina com "Ver no Extrato" (a Categoria e o mês). No
+  celular: linhas de duas alturas (descrição e valor; conta e Categoria; a decisão sai), o botão "Filtrar (N)" abre os
+  filtros numa folha embaixo (`#fin-filtros`), sem Corrigir nem Classificar.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
