@@ -506,3 +506,27 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   /* O dia e o valor nunca quebram no meio; o nome e as notas quebram. */
   .fin-tabela.contas-fixas td.fin-num { white-space: nowrap; overflow-wrap: normal; }
 }
+
+/* ---------- Gastos em série (gflexdev/financas#48): o Extraordinário à parte, os meses que se escolhem e a média tracejada ---------- */
+.fin-grafico-linha.tracejada { stroke: var(--cb-tinta-apagada); stroke-dasharray: 4 4; }
+.fin-grafico-barra.fin-serie-aparte { fill: transparent; stroke: var(--cb-tinta-suave); stroke-dasharray: 3 2; }
+.fin-grafico-cor.fin-serie-aparte { border: 1px dashed var(--cb-tinta-suave); box-sizing: border-box; }
+.fin-grafico-plot.escolhe { cursor: pointer; }
+.fin-grafico-escolha {
+  position: absolute; translate: -50% 0; padding: 0 var(--cb-esp-1); border: 0; border-radius: var(--cb-raio-mini); background: none;
+  color: var(--cb-tinta-apagada); font: inherit; white-space: nowrap; cursor: pointer;
+}
+.fin-grafico-escolha.inicio { translate: none; }
+.fin-grafico-escolha.fim { translate: -100% 0; }
+.fin-grafico-escolha:hover { color: var(--cb-tinta-forte); }
+.fin-grafico-escolha.atual { color: var(--cb-tinta-forte); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.fin-grafico-escolha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; }
+.fin-doze-meses { display: flex; flex-direction: column; gap: var(--cb-esp-2); min-width: 0; }
+/* As barras do celular com a cor da Categoria: a mesma dos gráficos (.fin-serie-*), acima do cinza neutro do trilho. */
+.fin-trilho-cheio.fin-serie-1 { background: var(--cb-fin-serie-1); }
+.fin-trilho-cheio.fin-serie-2 { background: var(--cb-fin-serie-2); }
+.fin-trilho-cheio.fin-serie-3 { background: var(--cb-fin-serie-3); }
+.fin-trilho-cheio.fin-serie-4 { background: var(--cb-fin-serie-4); }
+.fin-trilho-cheio.fin-serie-5 { background: var(--cb-fin-serie-5); }
+.fin-trilho-cheio.fin-serie-6 { background: var(--cb-fin-serie-6); }
+.fin-trilho-cheio.fin-serie-outras { background: var(--cb-fin-outras); }

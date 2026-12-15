@@ -19,6 +19,7 @@ import { createContas } from './financas-contas-view.js';
 import { contasDaArea, VER_NO_EXTRATO } from './financas-contas.js';
 import { createGastosDoCelular } from './financas-gastos-celular-view.js';
 import { createCompromissos } from './financas-compromissos-view.js';
+import { ritmoSecao } from './financas-ritmo-view.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -224,8 +225,12 @@ export function createFinancasView({ raiz, api, agora }) {
   let timer = null;
   /** A área aberta (AREAS), pelo endereço. */
   let area = 'resumo';
-  /** O gasto da Casa no mês de hoje, para o Resumo: null (lendo), { relatorio } ou { erro } (com o relatório de antes, se havia). */
-  let gastoDoMes = null;
+  /**
+   * A série dos Gastos de cada lado até o mês de hoje (gflexdev/financas#48): null (lendo), { serie } ou { erro } (com a
+   * série de antes, se havia). Dá o gasto do mês e o ritmo no Resumo e a cor de cada Categoria em todas as áreas.
+   */
+  let series = { casa: null, gflex: null };
+  const serieDo = (lado) => series[lado]?.serie ?? null;
   /** O que a última pintura mostrou: igual, a releitura só troca o "lido há" (o foco e o leitor de tela ficam onde estão). */
   let pintado = null;
   /** O envio do extrato por conta (ref): { arquivo } enquanto envia, { resultado } até o próximo envio; `anunciar` se é novo. */
@@ -244,11 +249,11 @@ export function createFinancasView({ raiz, api, agora }) {
     if (arquivo && pedindo) enviar(pedindo, arquivo);
   });
   raiz.after(seletor);
-  const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
+  const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao, serie: serieDo });
   const contas = createContas({ api, agora, repintar: () => aberta && mostrar(true), caixa, secao });
   raiz.after(gastos.janela);
   /** No celular, os Gastos só de leitura (gflexdev/financas#35). */
-  const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa });
+  const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa, serie: serieDo });
   const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
   const comp = createCompromissos({ api, caixa, secao, tabela, cartaoDoCompromisso });
   const caixaProjetado = createCaixa({ repintar: () => aberta && mostrar(true), secao, caixa });
@@ -279,7 +284,7 @@ export function createFinancasView({ raiz, api, agora }) {
     aviso = null;
     chave = chave ? { ...chave, destravada: false, restaMs: 0 } : chave;
     dados = null;
-    gastoDoMes = null;
+    series = { casa: null, gflex: null };
     qr = null;
     gastos.usar(null);
     gastosDoCelular.usar(null);
@@ -342,15 +347,13 @@ export function createFinancasView({ raiz, api, agora }) {
     }
   }
 
-  /** O relatório dos Gastos da Casa no mês de hoje, nos dois tamanhos de tela (o número do Resumo). */
-  async function lerGastoDoMes() {
+  /** A série dos Gastos dos dois lados até o mês de hoje, nos dois tamanhos de tela. */
+  async function lerSeries() {
     const p = dados?.projecao;
     if (!p) return;
-    try {
-      gastoDoMes = { relatorio: await api.get(`/api/financas/gastos?lado=casa&mes=${mesDeHoje(p)}`) };
-    } catch (error) {
-      gastoDoMes = { ...gastoDoMes, erro: error.message };
-    }
+    const lidas = await Promise.all(['casa', 'gflex'].map((lado) => api.get(`/api/financas/gastos/serie?lado=${lado}&mes=${mesDeHoje(p)}`)
+      .then((serie) => ({ serie }), (error) => ({ ...series[lado], erro: error.message }))));
+    series = { casa: lidas[0], gflex: lidas[1] };
   }
 
   async function carregar() {
@@ -358,7 +361,7 @@ export function createFinancasView({ raiz, api, agora }) {
     lendo = true;
     await ler();
     // A área Compromissos lê a sua rota só aberta.
-    if (destravada()) await Promise.all([lerGastos(), lerGastoDoMes(), area === 'compromissos' ? comp.ler() : null]);
+    if (destravada()) await Promise.all([lerGastos(), lerSeries(), area === 'compromissos' ? comp.ler() : null]);
     lendo = false;
     if (aberta) mostrar();
   }
@@ -412,7 +415,7 @@ export function createFinancasView({ raiz, api, agora }) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
       dados?.configurado, dados?.projecao, dados?.erro, falha?.message, !destravada() ? null : celular.matches ? gastosDoCelular.retrato() : gastos.retrato(),
-      area, gastoDoMes, area === 'compromissos' ? comp.retrato() : null,
+      area, series, area === 'compromissos' ? comp.retrato() : null,
     ]);
     if (agoraMostra === pintado && !forcar) {
       const lido = raiz.querySelector('.fin-lido');
@@ -510,7 +513,7 @@ export function createFinancasView({ raiz, api, agora }) {
     if (resultado.contagens) {
       await ler();
       resultado.relido = !falha;
-      await Promise.all([lerGastos(), lerGastoDoMes()]);
+      await Promise.all([lerGastos(), lerSeries()]);
     }
     envios.set(conta.ref, { resultado, anunciar: true });
     if (aberta) mostrar(true);
@@ -660,7 +663,7 @@ export function createFinancasView({ raiz, api, agora }) {
    * com o seu -view.js; a que não está aqui mostra o vazio.
    */
   const CONTEUDO = {
-    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), celular.matches ? null : proximosDiasSecao(p)],
+    resumo: (p) => [paraVoceSecao(p), numerosSecao(p), caixaProjetado.secao(p, celular.matches), ritmoSecao(series, { secao }), celular.matches ? null : proximosDiasSecao(p)],
     contas: (p) => {
       const lados = el('div', 'fin-lados');
       lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDaArea(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDaArea(p, 'gflex')));
@@ -744,7 +747,7 @@ export function createFinancasView({ raiz, api, agora }) {
   function numerosSecao(p) {
     const no = el('section', 'fin-numeros');
     no.setAttribute('aria-label', 'Os números do dia');
-    no.append(...numerosDoDia(p, gastoDoMes).map((n) => {
+    no.append(...numerosDoDia(p, series.casa).map((n) => {
       const link = el('a', 'fin-numero');
       link.href = n.href;
       link.dataset.foco = `numero:${n.id}`;

@@ -169,11 +169,21 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   GFLEX um de cada vez (botões de alternar com `aria-pressed`, neutros como as abas), o gasto do lado no mês com a
   diferença para a média dos 3 meses em negrito (sem cor), a frase das Transações em aberto, **Por Categoria** e o
   Extraordinário à parte (borda tracejada, sem botões). Por Categoria: cada Categoria (e o Repasse à esposa) é uma barra
-  do mês, neutra, com um tique na média dos 3 meses, na escala do maior valor do mês ou da média; cada barra é
+  do mês, na cor da Categoria, com um tique na média dos 3 meses, na escala do maior valor do mês ou da média; cada barra é
   `role="img"` com o valor e a média no nome, e o "Ver como tabela" abre a tabela equivalente (Categoria, mês, Média,
-  Diferença). As barras são de CSS: a cor por Categoria e as formas comuns vêm com o módulo dos gráficos
-  (gflexdev/financas#33). Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
+  Diferença). As barras são de CSS. Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
   "Fora dos Gastos". O mês sem nada num lado mostra só a caixa "Nenhum Gasto", sem o total zerado.
+- **Gastos em série** (gflexdev/financas#48): a cor de uma Categoria vem de uma função só (`coresDasCategorias`, em
+  `public/financas-gastos-serie.js`), sobre a série dos Gastos do lado até o mês de hoje: as 6 maiores do período (o
+  Repasse à esposa conta como uma), pela ordem, ganham `--cb-fin-serie-1` a `-6`; as outras, "Outras". Os Gastos dos
+  dois tamanhos e os Cartões usam essa função, e a cor não muda com o filtro nem com o mês que a seção mostra. Sem a
+  série (lendo, serviço fora), a barra fica neutra. No painel largo, cada lado dos Gastos ganha as balas do mês (a
+  barra na cor da Categoria, o tique na média) acima da tabela, e os últimos 12 meses em barras empilhadas (as 6 e
+  "Outras"; o Extraordinário ao lado da pilha, de borda tracejada, fora dela); os nomes dos meses são botões que levam a
+  seção ao mês (o mês mostrado em negrito e sublinhado, com `aria-current`), e o clique no gráfico faz o mesmo. No
+  Resumo, o ritmo do mês: um gráfico por lado, o gasto acumulado contínuo até hoje e a média acumulada dos 3 meses
+  anteriores tracejada até o fim do mês, as duas na tinta (sem cor de série). O número "Gasto da Casa" do Resumo é o
+  do ritmo: o gasto até hoje contra a média acumulada até o mesmo dia.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não

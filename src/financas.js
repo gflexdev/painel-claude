@@ -17,6 +17,8 @@ const TEMPO_DO_ENVIO_MS = 60_000;
 /** Os Gastos do mês: o painel repassa ao serviço, sem guardar. O caminho só leva o que passou por estes formatos. */
 const ROTA_DOS_GASTOS = '/api/financas/gastos';
 const ROTA_DO_EM_ABERTO = '/api/financas/gastos/em-aberto';
+/** Os Gastos em série (gflexdev/financas#48): os meses por Categoria até o mês e o ritmo dele. */
+const ROTA_DA_SERIE = '/api/financas/gastos/serie';
 const ROTA_DAS_CATEGORIAS = '/api/financas/categorias';
 /** POST, para o trecho da descrição não ir na URL (nem no log de acesso de quem estiver no caminho). */
 const ROTA_DA_PREVIA = '/api/financas/regras/previa';
@@ -211,6 +213,7 @@ export function createFinancas({ config, ler = lerDoServico, enviar = enviarAoSe
 const ehRelatorio = (r) => r && typeof r === 'object' && Array.isArray(r.categories) && Array.isArray(r.extraordinary?.transactions) && Number.isInteger(r.openCount);
 const ehObjeto = (r) => r && typeof r === 'object' && !Array.isArray(r);
 const ehAreaDosCompromissos = (r) => ehObjeto(r) && ['financiamentos', 'compromissos', 'contasFixas'].every((k) => Array.isArray(r[k]));
+const ehSerie = (r) => ehObjeto(r) && ['categories', 'months', 'pace'].every((k) => Array.isArray(r[k]));
 const ehPrevia = (r) => ehObjeto(r) && Number.isInteger(r.matches) && Number.isInteger(r.decides);
 
 /** O corpo JSON de um pedido do navegador: só objeto, até 4 KB; senão null. */
@@ -237,6 +240,10 @@ async function pedidoDosGastos(req, url) {
     if (!LADOS.has(lado) || !MES.test(mes ?? '')) return { erro: 'lado (casa ou gflex) e mês (AAAA-MM) inválidos' };
     const consulta = `side=${lado}&month=${mes}`;
     return url.pathname === ROTA_DOS_GASTOS ? daLista(`/api/gastos?${consulta}`, ehRelatorio) : daLista(`/api/gastos/em-aberto?${consulta}`, Array.isArray);
+  }
+  if (url.pathname === ROTA_DA_SERIE) {
+    if (!LADOS.has(lado) || !MES.test(mes ?? '')) return { erro: 'lado (casa ou gflex) e mês (AAAA-MM) inválidos' };
+    return daLista(`/api/gastos/serie?side=${lado}&month=${mes}`, ehSerie);
   }
   if (ROTAS_DAS_CONTAS[url.pathname]) return daLista(...ROTAS_DAS_CONTAS[url.pathname]);
   if (url.pathname === ROTA_DAS_CATEGORIAS) {
@@ -270,7 +277,7 @@ async function pedidoDosGastos(req, url) {
  * POST /api/financas/contas-manuais/<id>/extrato (o OFX no corpo, até 2 MB) → { success, data: contagens } ou
  * { success: false, tipo, error }. E os Gastos do mês, repassados ao serviço (README de gflexdev/financas):
  * GET /api/financas/gastos?lado=&mes=, GET /api/financas/gastos/em-aberto?lado=&mes=,
- * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, PUT /api/financas/transacoes/<ref>/correcao e
+ * GET /api/financas/gastos/categorias/<id>/transacoes?mes=, GET /api/financas/gastos/serie?lado=&mes=, PUT /api/financas/transacoes/<ref>/correcao e
  * PUT /api/financas/transacoes/<ref>/extraordinario, GET /api/financas/categorias?lado= e
  * POST /api/financas/regras/previa (o "Hoje casa com N" da Regra), da área Contas GET /api/financas/conexoes e
  * GET /api/financas/investimentos (as Reservas) e GET /api/financas/compromissos (a área Compromissos). Todas só com o

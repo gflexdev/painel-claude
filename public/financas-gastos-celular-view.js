@@ -10,16 +10,18 @@ import {
   rotuloDoProximoMes, semExtraordinario, semGastos, soOMes, colunaDoMes, TEXTOS_DOS_GASTOS as T,
 } from './financas.js';
 import { barrasDoMes, emAbertoNoCelular, gastoDoLado, rodapeDoCelular } from './financas-gastos-celular.js';
+import { coresDasCategorias } from './financas-gastos-serie.js';
 
 const SETA_ANTERIOR = 'M15 6l-6 6 6 6';
 const SETA_PROXIMA = 'M9 6l6 6-6 6';
 const LADOS = ['casa', 'gflex'];
 
 /**
- * @param {{ api: object, agora: () => number, repintar: () => void, caixa: Function }} deps
- *   repintar: pinta a visão de novo (devolvendo o foco pelo data-foco); caixa: a caixa de estado da visão.
+ * @param {{ api: object, agora: () => number, repintar: () => void, caixa: Function, serie: Function }} deps
+ *   repintar: pinta a visão de novo (devolvendo o foco pelo data-foco); caixa: a caixa de estado da visão; serie(lado):
+ *   a série dos Gastos do lado (a cor de cada Categoria, gflexdev/financas#48), ou null.
  */
-export function createGastosDoCelular({ api, agora, repintar, caixa }) {
+export function createGastosDoCelular({ api, agora, repintar, caixa, serie }) {
   let projecao = null;
   let mes = null;
   let lado = 'casa';
@@ -104,7 +106,7 @@ export function createGastosDoCelular({ api, agora, repintar, caixa }) {
 
   /** Por Categoria: a barra do mês com o tique na média; a tabela equivalente abre embaixo. */
   function categorias(relatorio) {
-    const barras = barrasDoMes(relatorio, mes);
+    const barras = barrasDoMes(relatorio, mes, coresDasCategorias(serie(lado)));
     const no = el('section', 'fin-conta fin-barras');
     const h3 = el('h3', 'fin-extra-titulo', 'Por Categoria');
     h3.id = 'fin-barras-titulo';
@@ -127,7 +129,7 @@ export function createGastosDoCelular({ api, agora, repintar, caixa }) {
       const trilho = el('div', 'fin-trilho');
       trilho.setAttribute('role', 'img');
       trilho.setAttribute('aria-label', b.rotulo);
-      const cheio = el('span', 'fin-trilho-cheio');
+      const cheio = el('span', `fin-trilho-cheio${b.cor ? ` fin-serie-${b.cor}` : ''}`);
       cheio.style.width = `${b.cheio}%`;
       trilho.append(cheio);
       if (b.tique !== null) {
