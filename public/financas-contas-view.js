@@ -1,9 +1,11 @@
 // A área Contas de Finanças (gflexdev/financas#34, quadro Web-Fin-Contas): as seções das Conexões e das Reservas,
 // abaixo das contas de cada lado (que o financas-view.js desenha). Lê GET /api/financas/conexoes e
-// GET /api/financas/investimentos a cada Projeção nova (a sincronização que muda uma muda a outra) e repinta.
+// GET /api/financas/investimentos a cada Projeção nova (a sincronização que muda uma muda a outra) e repinta. E a linha
+// pequena do saldo de cada conta (gflexdev/financas#47), de GET /api/financas/contas/<ref>/saldos, também a cada Projeção.
 // Só mostra; nada vai ao log.
 import { el } from './format.js';
-import { linhasDasConexoes, reservasPorTipo } from './financas-contas.js';
+import { linhaDoSaldo, linhasDasConexoes, reservasPorTipo } from './financas-contas.js';
+import { linhaPequena, linhaPequenaNo } from './financas-graficos.js';
 
 /**
  * @param {{ api: object, agora: () => number, repintar: () => void, caixa: Function, secao: Function }} deps
@@ -82,7 +84,31 @@ export function createContas({ api, agora, repintar, caixa, secao }) {
     return no;
   }
 
+  /** A Projeção dos saldos lidos e, por conta, a resposta da rota; a conta cuja leitura falhou fica sem linha. */
+  let saldosPara = null;
+  let saldos = new Map();
+
+  async function lerSaldos(p) {
+    const refs = p.accounts.map((l) => l.account.ref);
+    const lidos = await Promise.allSettled(refs.map((ref) => api.get(`/api/financas/contas/${encodeURIComponent(ref)}/saldos`)));
+    if (p !== saldosPara) return;
+    saldos = new Map(refs.flatMap((ref, i) => (lidos[i].status === 'fulfilled' ? [[ref, lidos[i].value]] : [])));
+    repintar();
+  }
+
   return {
+    /** (conta) => a linha pequena do saldo, ou null enquanto lê, sem saldo ou se a leitura falhou: só reforço. */
+    linhaDoSaldo(p) {
+      if (p !== saldosPara) {
+        saldosPara = p;
+        lerSaldos(p);
+      }
+      return (conta) => {
+        const linha = p.accounts.find((l) => l.account.ref === conta.ref);
+        const dados = linha && linhaDoSaldo(saldos.get(conta.ref), linha, p);
+        return dados ? linhaPequenaNo(linhaPequena(dados)) : null;
+      };
+    },
     secoes(p) {
       if (p !== lidaPara) {
         lidaPara = p;

@@ -94,17 +94,18 @@ test('Para você: os Avisos de hoje, até 5, pelo prazo; sem nenhum, "Nada preci
   assert.deepEqual(nadaParaVoce({ ...PROJECAO, avisos: [avisos[2]] }), { titulo: 'Nada precisa de você hoje', texto: 'O próximo Aviso chega em 03/01.' });
 });
 
-test('o ritmo do gasto: o mês até hoje contra a média até o mesmo dia', () => {
-  // Média de 3.100 num mês de 31 dias: até o dia 14, 1.400.
-  assert.deepEqual(ritmoDoGasto(1652, 3100, '2026-12-14'), { destaque: '+18%', texto: ' sobre a média até o dia 14' });
-  assert.deepEqual(ritmoDoGasto(1232, 3100, '2026-12-14'), { destaque: '12%', texto: ' abaixo da média até o dia 14' });
-  assert.deepEqual(ritmoDoGasto(1420, 3100, '2026-12-14'), { destaque: '', texto: 'no ritmo da média até o dia 14' });
-  assert.deepEqual(ritmoDoGasto(500, 0, '2026-12-14'), { destaque: '', texto: 'sem média dos 3 meses anteriores' });
+test('o ritmo do gasto: o mês até hoje contra a média acumulada até o mesmo dia', () => {
+  assert.deepEqual(ritmoDoGasto(1652, 1400, 14), { destaque: '+18%', texto: ' sobre a média até o dia 14' });
+  assert.deepEqual(ritmoDoGasto(1232, 1400, 14), { destaque: '12%', texto: ' abaixo da média até o dia 14' });
+  assert.deepEqual(ritmoDoGasto(1420, 1400, 14), { destaque: '', texto: 'no ritmo da média até o dia 14' });
+  assert.deepEqual(ritmoDoGasto(500, 0, 14), { destaque: '', texto: 'sem média dos 3 meses anteriores' });
 });
 
 test('os quatro números do dia: o caixa de cada lado, as faturas dos 30 dias e o gasto da Casa no mês', () => {
-  const relatorio = { month: '2026-12', side: 'casa', categories: [], total: 1652, average: 3100, extraordinary: { total: 0, transactions: [] } };
-  const [casa, gflex, faturas, gasto] = numerosDoDia(PROJECAO, { relatorio });
+  // A série dos Gastos da Casa: até o dia 14 (hoje), 1.652 contra 1.400 da média acumulada.
+  const pace = Array.from({ length: 31 }, (_, i) => ({ day: i + 1, total: i < 14 ? (i === 13 ? 1652 : 100) : null, average: (i + 1) * 100 }));
+  const serie = { side: 'casa', month: '2026-12', categories: [], months: [], pace };
+  const [casa, gflex, faturas, gasto] = numerosDoDia(PROJECAO, { serie });
   assert.deepEqual(casa, { id: 'casa', rotulo: 'Caixa da Casa hoje', valor: `R$${NBSP}1.250,50`, destaque: '', nota: `2${NBSP}contas`, negativo: false, href: '#/financas/contas' });
   // A Conta de passagem fica fora do caixa.
   assert.equal(gflex.valor, `R$${NBSP}5.000,00`);

@@ -117,7 +117,10 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Conta de passagem só com as saídas), a linha do zero mais forte, o trecho abaixo de zero no erro, o rótulo de hoje e
   o do menor saldo, e um tique com o nome curto em cada fatura e parcela. O título diz que é projeção, por isso a linha
   é contínua. No celular, um lado por vez, alternado pelos botões Casa e GFLEX acima do gráfico (`aria-pressed`), a
-  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela).
+  160 px de altura e sem os nomes dos tiques (ficam na dica e na tabela). Acima do gráfico, o seletor 30, 60 e 90 dias
+  (gflexdev/financas#46, os mesmos botões de alternar): só o gráfico muda de horizonte; os Avisos, as Faturas nos
+  próximos 30 dias e o resto da visão ficam nos 30. Nome de tique que encostaria no anterior some na tela (fica na
+  dica e na tabela).
 - **Contas** (gflexdev/financas#34, quadro Web-Fin-Contas): o cartão de cada conta lista até 5 movimentos; o resto vira
   "e mais N movimentos nos 30 dias, ver no Extrato" (link). Na Conta manual, "extrato até dd/mm" (o dia da última linha
   importada; "nenhum extrato enviado ainda" antes do primeiro) fica logo acima do Enviar extrato. Abaixo dos dois lados,
@@ -125,6 +128,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   app do banco", neutro como o "falta dado") e **Reservas** por tipo (o total geral e o de cada grupo, com a quantidade
   de aplicações, e uma barra de uma cor só, a tinta suave, do tamanho da fração do maior grupo; a barra é só reforço e
   fica fora do leitor de tela, porque o valor está escrito). As Reservas dizem que não entram no caixa dos 30 dias.
+- **Linha do saldo das Contas** (gflexdev/financas#47): no cartão de cada conta, abaixo da cabeça, a linha pequena dos
+  últimos 90 dias e dos próximos 30 (`linhaPequena` de `financas-graficos.js`): em degraus, o passado contínuo, o
+  futuro da projeção tracejado e a marca de hoje, na tinta suave. É a exceção ao "Ver como tabela": só a forma, sem
+  eixo, dica nem tabela, porque os números ficam no cartão; o leitor de tela ouve a frase (de quanto a quanto hoje e
+  quanto pela projeção). No celular fica embaixo do valor, à direita: ao lado dele o nome não caberia em 320 px. Sem
+  saldo, ou se a leitura falha, a conta fica sem linha. O "ver no Extrato" do cartão abre o Extrato filtrado pela conta.
 - **Área Compromissos** (gflexdev/financas#36, quadros Web-Fin-Compromissos e Cel-Fin-Compromissos): lê a sua rota
   só aberta. Três números que não são links (falta pagar, quanto sai por mês, quando acaba o último), em 3 colunas ou um
   embaixo do outro quando a visão estreita (seis dígitos não cabem em meia coluna de 320 px). Depois, Financiamentos (um
@@ -169,10 +178,9 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   GFLEX um de cada vez (botões de alternar com `aria-pressed`, neutros como as abas), o gasto do lado no mês com a
   diferença para a média dos 3 meses em negrito (sem cor), a frase das Transações em aberto, **Por Categoria** e o
   Extraordinário à parte (borda tracejada, sem botões). Por Categoria: cada Categoria (e o Repasse à esposa) é uma barra
-  do mês, neutra, com um tique na média dos 3 meses, na escala do maior valor do mês ou da média; cada barra é
+  do mês, na cor da Categoria, com um tique na média dos 3 meses, na escala do maior valor do mês ou da média; cada barra é
   `role="img"` com o valor e a média no nome, e o "Ver como tabela" abre a tabela equivalente (Categoria, mês, Média,
-  Diferença). As barras são de CSS: a cor por Categoria e as formas comuns vêm com o módulo dos gráficos
-  (gflexdev/financas#33). Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
+  Diferença). As barras são de CSS. Corrigir e Classificar continuam só no painel largo, e o pé da subtela diz isso, depois do
   "Fora dos Gastos". O mês sem nada num lado mostra só a caixa "Nenhum Gasto", sem o total zerado.
 - **Extrato** (gflexdev/financas#42, sem quadro): a área `#/financas/extrato` lista as Transações dos dois lados, a mais
   nova primeiro, agrupadas por dia; com o filtro de uma conta, cada dia diz o saldo no fim dele (negativo no erro, com o
@@ -192,6 +200,17 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   lista. Apagar pergunta com `confirmar()` ("Apagar a Regra “…”?", o que acontece com as Transações, "Manter" e "Apagar a
   Regra"). Salva ou apagada, o resultado fica no alto da lista e o Extrato é relido. Criar Regra continua na janela de
   Corrigir e pelo agente. No celular, como Corrigir e Classificar, as Regras não aparecem.
+- **Gastos em série** (gflexdev/financas#48): a cor de uma Categoria vem de uma função só (`coresDasCategorias`, em
+  `public/financas-gastos-serie.js`), sobre a série dos Gastos do lado até o mês de hoje: as 6 maiores do período (o
+  Repasse à esposa conta como uma), pela ordem, ganham `--cb-fin-serie-1` a `-6`; as outras, "Outras". Os Gastos dos
+  dois tamanhos e os Cartões usam essa função, e a cor não muda com o filtro nem com o mês que a seção mostra. Sem a
+  série (lendo, serviço fora), a barra fica neutra. No painel largo, cada lado dos Gastos ganha as balas do mês (a
+  barra na cor da Categoria, o tique na média) acima da tabela, e os últimos 12 meses em barras empilhadas (as 6 e
+  "Outras"; o Extraordinário ao lado da pilha, de borda tracejada, fora dela); os nomes dos meses são botões que levam a
+  seção ao mês (o mês mostrado em negrito e sublinhado, com `aria-current`), e o clique no gráfico faz o mesmo. No
+  Resumo, o ritmo do mês: um gráfico por lado, o gasto acumulado contínuo até hoje e a média acumulada dos 3 meses
+  anteriores tracejada até o fim do mês, as duas na tinta (sem cor de série). O número "Gasto da Casa" do Resumo é o
+  do ritmo: o gasto até hoje contra a média acumulada até o mesmo dia.
 - **Celular (até 720 px):** o menu inteiro numa gaveta que entra pela esquerda, aberta pelo ☰ no começo do topo. Ela
   substitui a barra de baixo, que não cabia a Mesa nem as Máquinas. Aberta, o véu escurece e o resto fica inerte;
   o véu, o Esc e o botão do alto a fecham, e escolher uma visão também. Os Quadros e as Filas não aparecem nela (não
