@@ -83,7 +83,7 @@ function tituloDoMovimento(m) {
   th.scope = 'row';
   if (!m.href) th.append(m.titulo);
   else {
-    const link = el('a', 'fin-link fin-link-celula', m.titulo);
+    const link = el('a', 'fin-link fin-link-toque', m.titulo);
     link.href = m.href;
     th.append(link);
   }
@@ -142,7 +142,8 @@ function cabecaDaConta(conta, tag) {
 
 /** Os movimentos que não cabem no cartão (gflexdev/financas#34): quantos e o link para o Extrato. */
 function maisNoExtrato(conta) {
-  const link = el('a', 'fin-link', VER_NO_EXTRATO);
+  // No celular, dentro da linha da conta: o alvo de 44 px do toque.
+  const link = el('a', 'fin-link fin-link-toque', VER_NO_EXTRATO);
   link.href = conta.noExtrato;
   const no = el('p', 'fin-aviso-conta', `${conta.mais}, `);
   no.append(link);
