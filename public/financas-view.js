@@ -3,16 +3,17 @@
 // abas que são links; no celular, o Resumo termina na lista das áreas e cada uma abre como subtela com "‹ Finanças". O
 // topo (período, "lido há") é o mesmo em todas. O conteúdo de cada área sai de CONTEUDO, em createFinancasView; a área
 // sem conteúdo mostra o `vazio` dela (AREAS, em financas.js). Resumo: Para você, os quatro números do dia e os próximos
-// 7 dias (financas-resumo.js); Contas: as contas da Casa e da GFLEX nos próximos 30 dias; Compromissos; e, só no painel
-// largo, os Gastos do mês (financas-gastos-view.js). Camada de DOM sobre financas.js. As ações são o Enviar extrato de
-// cada Conta manual (Financas-Extrato, Cel-Financas-Extrato), que manda o OFX ao painel e relê, e o Corrigir e o
-// Classificar dos Gastos; o resto só mostra.
+// 7 dias (financas-resumo.js); Contas: as contas da Casa e da GFLEX nos próximos 30 dias; Compromissos; e os Gastos do
+// mês (financas-gastos-view.js no painel largo; no celular, só leitura, financas-gastos-celular-view.js). Camada de DOM
+// sobre financas.js. As ações são o Enviar extrato de cada Conta manual (Financas-Extrato, Cel-Financas-Extrato), que
+// manda o OFX ao painel e relê, e o Corrigir e o Classificar dos Gastos (só no painel largo); o resto só mostra.
 // Lê GET /api/financas (e os Gastos) ao abrir e a cada minuto com a tela aberta. No celular as contas viram linhas
 // compactas que abrem.
 // Antes de tudo, a Chave de Finanças (ADR 0009): travada, a visão só mostra o Destravar com o 1Password (ou o cadastro
 // da passkey); destravada, a faixa "aberta até" com o Travar agora, e a tela trava sozinha quando os 15 minutos acabam.
 import { el } from './format.js';
 import { createGastos } from './financas-gastos-view.js';
+import { createGastosDoCelular } from './financas-gastos-celular-view.js';
 import { icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS as ICONES } from './icone.js';
 import { MIDIA_DO_CELULAR } from './navegacao.js';
 import { readToken } from './api.js';
@@ -229,8 +230,9 @@ export function createFinancasView({ raiz, api, agora }) {
   raiz.after(seletor);
   const gastos = createGastos({ api, agora, repintar: () => aberta && mostrar(true), preencher, caixa, secao });
   raiz.after(gastos.janela);
-  /** Os Gastos só existem no painel largo: no celular nem vão ao serviço. */
-  const lerGastos = () => (celular.matches ? Promise.resolve() : gastos.ler());
+  /** No celular, os Gastos só de leitura (gflexdev/financas#35). */
+  const gastosDoCelular = createGastosDoCelular({ api, agora, repintar: () => aberta && mostrar(true), caixa });
+  const lerGastos = () => (celular.matches ? gastosDoCelular.ler() : gastos.ler());
 
   /** O estado da Chave (GET /api/financas/chave); null até a primeira leitura. */
   let chave = null;
@@ -261,6 +263,7 @@ export function createFinancasView({ raiz, api, agora }) {
     gastoDoMes = null;
     qr = null;
     gastos.usar(null);
+    gastosDoCelular.usar(null);
     if (gastos.janela.open) gastos.janela.close();
   }
 
@@ -312,6 +315,7 @@ export function createFinancasView({ raiz, api, agora }) {
       dados = await api.get('/api/financas');
       falha = null;
       gastos.usar(dados?.projecao ?? null);
+      gastosDoCelular.usar(dados?.projecao ?? null);
     } catch (error) {
       if (error.tipo === 'travada') travarNaTela();
       else falha = error;
@@ -386,7 +390,7 @@ export function createFinancasView({ raiz, api, agora }) {
   function mostrar(forcar = false) {
     const agoraMostra = JSON.stringify([
       chave?.destravada, chave?.chaves, chave?.podeCadastrar, usandoChave, erroChave?.texto, qr?.url,
-      dados?.configurado, dados?.projecao, dados?.erro, falha?.message, celular.matches || !destravada() ? null : gastos.retrato(),
+      dados?.configurado, dados?.projecao, dados?.erro, falha?.message, !destravada() ? null : celular.matches ? gastosDoCelular.retrato() : gastos.retrato(),
       area, gastoDoMes,
     ]);
     if (agoraMostra === pintado && !forcar) {
@@ -653,8 +657,7 @@ export function createFinancasView({ raiz, api, agora }) {
       lados.append(lado('casa', TEXTOS.casa, TEXTOS.casaOrigem, contasDoLado(p, 'casa')), lado('gflex', TEXTOS.gflex, TEXTOS.gflexOrigem, contasDoLado(p, 'gflex')));
       return [lados, el('p', 'fin-rodape', TEXTOS.rodape)];
     },
-    // No celular, o vazio dos Gastos até a subtela de leitura (gflexdev/financas#35).
-    gastos: () => (celular.matches ? [] : [gastos.secao()]),
+    gastos: () => [celular.matches ? gastosDoCelular.secao() : gastos.secao()],
     compromissos: (p) => [semContaSecao(p), compromissos(p)],
   };
 
@@ -767,7 +770,7 @@ export function createFinancasView({ raiz, api, agora }) {
   celular.addEventListener('change', () => {
     if (!aberta || !dados) return;
     repintar();
-    if (!celular.matches) lerGastos().then(() => aberta && mostrar(true));
+    lerGastos().then(() => aberta && mostrar(true));
   });
 
   return {
