@@ -391,6 +391,11 @@ do fluxo do Dev-flow, lida do plugin `jp` instalado no Mac e na VPS (ADR 0007). 
   (saída 3) grava `prazo_parado_em` e, na volta, empurra o `prazo_ate` pelo tempo parado (`banco.ajustarPrazo`, sem
   evento: não é transição). A Divergência dá sempre um Aviso `{ status: 'acao', name, raia, acaoId }`, que abre
   `#/mesa/<raia>/acao/<id>`; a validada não avisa.
+- **A regra da Divergência** (#179, spec-investigar-divergencia 1): a transição para Divergência grava a chave da
+  regra que a produziu em `acao.regra` e `acao_evento.regra` (migração 14): `prazo_executando`, `prazo_confirmando`,
+  `leitura_contradiz`, `saiu_recusado`, `falhou`, `maquina_sumiu`, `sem_rascunho`. A lista é `REGRAS_DE_DIVERGENCIA`
+  (`src/acoes.js`). A Ação, no `GET /api/mesa` e no `GET /api/mesa/acao/<id>`, e cada item do `historico` levam
+  `regra` (`null` nas Divergências de antes e nas outras transições). Sair da Divergência não apaga a regra da Ação.
 - **Prazo em executando** (#137, spec-auditoria 2): entrar em executando liga `prazo_ate` pelo `SEM_SINAL_MS` do tipo
   (20 min review, release e Train; 10 min as demais). A cada leitura, a conferência empurra o prazo quando a sessão da
   Ação está trabalhando ou esperando você (`waiting`: só parada, encerrada ou com erro deixam o relógio correr) ou o passo dela no Dev-flow (`passoDaAcao`) trouxe heartbeat diferente do último visto; a
