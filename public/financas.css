@@ -588,6 +588,27 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   #fin-filtros .fin-ext-botoes { flex-direction: column; }
 }
 
+/* ---------- Regras (gflexdev/financas#43, sem quadro): o "Regras (N)" no topo do Extrato e a janela da lista ----------
+ * Só no painel largo, como Corrigir e Classificar. Cada Regra: o trecho, o que decide, os filtros e quantas Transações
+ * ela decide hoje, com Editar e Apagar neutros (quem protege o Apagar é a confirmação).
+ */
+.fin-ext-topo { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-2); }
+#fin-regras { --passo: var(--cb-esp-4); }
+#fin-regras select.launch-input { height: 46px; padding-block: 0; }
+.fin-regras-ajuda { margin: 0; }
+.fin-regras-linhas { margin: 0; padding: 0; list-style: none; }
+.fin-regras-linha {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-2) var(--cb-esp-4);
+  padding: var(--cb-esp-3) 0; border-bottom: 1px solid var(--cb-linha);
+}
+.fin-regras-linha:last-child { border-bottom: 0; }
+.fin-regras-texto { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--cb-letra-m); }
+.fin-regras-trecho { color: var(--cb-tinta-forte); font-weight: 600; overflow-wrap: anywhere; }
+.fin-regras-decide { color: var(--cb-tinta-suave); overflow-wrap: anywhere; }
+.fin-regras-filtros { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); overflow-wrap: anywhere; }
+.fin-regras-acoes { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+.fin-janela-status:focus { outline: none; }
+
 /* ---------- Contas: a linha pequena do saldo (gflexdev/financas#47) ---------- */
 /* Só a forma, sem eixo: os 90 dias para trás contínuos, os 30 da projeção tracejados e a marca de hoje. */
 .fin-linha-pequena { display: block; width: 100%; height: 32px; overflow: visible; }

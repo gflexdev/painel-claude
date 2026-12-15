@@ -12,6 +12,7 @@ import {
   comLado, comPeriodo, corpoDaBusca, diasDoExtrato, enderecoDoExtrato, erroDoExtrato, filtroDoEndereco, NATUREZAS_DO_EXTRATO, opcoesDoPeriodo, PAGINA_DO_EXTRATO,
   quantosFiltros, rodapeDoExtrato, semTransacoes, TEXTOS_DO_EXTRATO as T,
 } from './financas-extrato.js';
+import { createRegras } from './financas-regras-view.js';
 
 const LADOS = ['casa', 'gflex'];
 /** Depois de corrigir, relê o que já estava na tela (até o máximo de uma página do serviço). */
@@ -118,6 +119,9 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
     resultado = r;
     buscar({ limite: Math.min(MAXIMO_DO_SERVICO, Math.max(PAGINA_DO_EXTRATO, lista?.transacoes.length ?? 0)) });
   }
+
+  /** O "Regras (N)" do topo (gflexdev/financas#43): uma Regra mudada muda a classificação, e a lista é relida. */
+  const regras = createRegras({ api, repintar, nomes: () => ({ categorias: categorias ?? [], contas }), aoMudar: () => recomecar(false) });
 
   // ---------- Os filtros ----------
 
@@ -396,6 +400,7 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
       categorias = null;
       contas = [];
       resultado = null;
+      regras.limpar();
       if (folha.open) folha.close();
     },
     /** O conteúdo da área: os filtros, o resultado da correção, os dias e o rodapé. */
@@ -407,7 +412,12 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
         const topo = el('div', 'fin-ext-topo');
         topo.append(botao(n ? `${T.filtrar} (${n})` : T.filtrar, 'ext:filtrar', () => abrirFolha(p.today), { rotulo: n ? `${T.filtrar}, ${n} ${n === 1 ? 'filtro ligado' : 'filtros ligados'}` : '' }));
         nos.push(topo);
-      } else nos.push(formulario('fileira', p.today, true));
+      } else {
+        // As Regras ficam no painel largo, como Corrigir e Classificar.
+        const topo = el('div', 'fin-ext-topo');
+        topo.append(regras.link());
+        nos.push(topo, formulario('fileira', p.today, true));
+      }
       nos.push(statusDaCorrecao());
       if (!lista) {
         if (erro) {
