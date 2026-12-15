@@ -22,7 +22,7 @@ const EXECUCAO = 'https://ci.example.com/repos/5/pipeline/17/1';
 /** A Ficha falsa: os PRs de HML e de PROD da Change com a execução do Pipeline (o 1171 e o 1172 da Change 1172). */
 const fichaCom = (prs, url = EXECUCAO) => ({ obs: { prs: prs.map((number) => ({ number, pipeline: { execucoes: [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url }] } })) } });
 
-function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falhaAbrir = null, dormidoDesde } = {}) {
+function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falhaAbrir = null, dormidoDesde, raias = [RAIA] } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarProjeto(null, { nome: 'BETA', cliente: null, pastas: { mac: '/m/jaguar-beta' }, repositorios: [], apelidos: [] }, 1);
   const relogio = { agora: 1_000 };
@@ -94,7 +94,7 @@ function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falha
     batchCheckPrompt: (cs) => `confira ${cs.map((c) => c.prod).join(', ')}`,
   });
   const acoes = createMesaAcoes({
-    banco, medicao, raias: () => [RAIA], maquinas: () => MAQUINAS, abrirSessaoDaAcao, conferir: (id) => conferidas.push(id), escolher, motor, store,
+    banco, medicao, raias: () => raias, maquinas: () => MAQUINAS, abrirSessaoDaAcao, skill: '# Investigar uma Divergência', conferir: (id) => conferidas.push(id), escolher, motor, store,
     avisarDivergencia: (a) => divergencias.push(a), prompts, modelo, agora: () => relogio.agora, onError: () => {},
     pedidos: (sessionId) => pedidosDe[sessionId] ?? [], woodpecker, registrar: (l) => registradas.push(l), dormidoDesde,
   });
@@ -599,6 +599,68 @@ test('resolver: só da Divergência e só com nota (400 sem ela, sem mudar nada)
   assert.deepEqual([r.estado, r.nota], ['resolvida', 'publiquei o review à mão']);
   assert.equal(app.banco.historicoDaAcao(a.id).at(-1).porQue, 'dada por resolvida: publiquei o review à mão');
   assert.deepEqual(app.acoes.andamentoDaRaia(RAIA), []);
+});
+
+test('Investigar: só da Divergência; abre no Mac, no Modo Investigação (Opus), da Ação, com a skill e o retrato no pedido', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016], maquina: 'vps-dev' });
+  assert.equal((await erroDe(app.acoes.investigar(a.id))).status, 409, 'executando: nada a investigar');
+  assert.equal((await erroDe(app.acoes.investigar('nada'))).status, 404);
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  const r = await app.acoes.investigar(a.id);
+  const aberta = app.abertas.at(-1);
+  assert.deepEqual([aberta.acao.id, aberta.maquina, aberta.pasta, aberta.modo, aberta.modelo], [a.id, 'mac', '/m/jaguar-beta', 'investigacao', 'opus']);
+  assert.match(aberta.pedido, /^# Investigar uma Divergência/);
+  assert.match(aberta.pedido, /regra sem_rascunho/);
+  assert.match(aberta.pedido, /máquina vps-dev/);
+  assert.match(aberta.pedido, /executando → divergencia: a sessão acabou sem rascunho do review/);
+  assert.equal(r.sessionId, 's2');
+  assert.equal(app.banco.lerAcao(a.id).estado, 'divergencia', 'investigar não sai da Divergência');
+  // A sessão da Ação continua sendo a do review (o "ver a conversa"); a Investigação vem à parte.
+  const v = app.acoes.verAcao(a.id);
+  assert.deepEqual([v.sessionId, v.investigacao], ['s1', 's2']);
+});
+
+test('Investigar de novo abre a mesma sessão, nunca uma segunda, mesmo com dois cliques juntos', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  const [um, dois] = await Promise.all([app.acoes.investigar(a.id), app.acoes.investigar(a.id)]);
+  const tres = await app.acoes.investigar(a.id);
+  assert.deepEqual([um.sessionId, dois.sessionId, tres.sessionId], ['s2', 's2', 's2']);
+  assert.equal(app.abertas.length, 2, 'o review e uma Investigação');
+  // Encerrada (pelo dono, no detalhe), o Investigar abre outra.
+  app.banco.encerrarSessao('s2', 5_000);
+  assert.equal((await app.acoes.investigar(a.id)).sessionId, 's3');
+});
+
+test('Investigar: sem clone no Mac, com a raia fora da Mesa ou com a sessão que não abre, dá erro e a Ação fica na Divergência', async () => {
+  const raias = [{ ...RAIA, clones: { mac: '/m/jaguar-beta' } }];
+  const app = montar({ raias });
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  raias[0] = { ...RAIA, clones: { 'vps-dev': '/home/dev/projects/jaguar-beta' } };
+  assert.deepEqual(await erroDe(app.acoes.investigar(a.id)).then((e) => [e.status, e.message]), [409, 'a raia não tem o clone no Mac: a Investigação roda no Mac']);
+  raias.length = 0;
+  assert.deepEqual(await erroDe(app.acoes.investigar(a.id)).then((e) => [e.status, e.message]), [409, 'a raia da Ação saiu da Mesa']);
+  assert.equal(app.abertas.length, 1);
+  const naoAbre = montar({ falhaAbrir: 'outro login' });
+  await erroDe(naoAbre.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] }));
+  const [b] = naoAbre.banco.acoesEmCurso();
+  assert.deepEqual(await erroDe(naoAbre.acoes.investigar(b.id)).then((e) => [e.status, e.message]), [502, 'outro login']);
+  assert.equal(naoAbre.banco.lerAcao(b.id).estado, 'divergencia');
+});
+
+test('o fim de um turno da Investigação não pede a conferência; o terminou dela avisa pela vigia', async () => {
+  const app = montar();
+  const { acoes: [a] } = await app.acoes.pedir({ raia: 'BETA', acao: 'review', prs: [1016] });
+  app.acoes.aplicar(a.id, { tipo: 'semRascunho' });
+  const { sessionId } = await app.acoes.investigar(a.id);
+  app.conferidas.length = 0;
+  app.acoes.aoMudarSessao(...stop({ id: sessionId, status: 'idle' }));
+  assert.deepEqual(app.conferidas, []);
+  assert.equal(app.acoes.fimPorFora(sessionId), false);
+  assert.equal(app.acoes.fimPorFora('s1'), true);
 });
 
 test('verAcao: o esperado ao lado do que o Dev-flow mostra, o comando, o contexto e o histórico', async () => {

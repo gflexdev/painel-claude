@@ -18,6 +18,8 @@
 //   POST /api/mesa/acao/<id>/cancelar  a Ação que aguarda
 //   POST /api/mesa/acao/<id>/refazer   { aparelho? }: tentar de novo a Divergência (a Ação nova, ligada)
 //   POST /api/mesa/acao/<id>/resolver  { nota }: dar a Divergência por resolvida; sem nota, 400
+//   POST /api/mesa/acao/<id>/investigar  abre (ou devolve, se já aberta) a sessão de Investigação da Divergência no Mac:
+//                                      { sessionId } (spec-investigar-divergencia, 2)
 //   POST /api/mesa/decisao             { raia, pr, decisao, aparelho? }: o review pronto, decidido pela linha (vai à sessão
 //                                      do review e vira a Ação publicar_review ou descartar_rascunho)
 // Todas pedem o token. As que rodam script ou mudam algo pedem também o Ajuste Abrir sessões (launch); o GET /api/mesa
@@ -32,7 +34,7 @@ import { raiaPeloId, raiasCandidatas, repositorioValido } from './mesa-raias.js'
 import { chave, nomeDaRota } from './projetos.js';
 
 const MAX_BODY = 4 * 1024;
-const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|acoes|decisao)|\/(ficha|pipeline)\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(cancelar|refazer|resolver))?)?$/;
+const ROTA = /^\/api\/mesa(?:\/(medir|repositorios|chaves|acao|acoes|decisao)|\/(ficha|pipeline)\/([^/]+)\/([^/]+)|\/pr\/([^/]+)|\/train\/([^/]+)\/([^/]+)|\/acao\/([^/]+?)(?:\/(cancelar|refazer|resolver|investigar))?)?$/;
 const PR = /^\d{1,7}$/;
 const POST = new Set(['medir', 'chaves', 'acao', 'decisao']);
 const CAIXAS = new Set(['revisar', 'staging', 'validacao', 'production']);
@@ -266,7 +268,10 @@ export function createMesaRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { andamento, historico, proximo } });
   }
 
-  /** Cancelar a que aguarda e as duas saídas da Divergência: tentar de novo e dar por resolvida (com nota). */
+  /**
+   * Cancelar a que aguarda, as duas saídas da Divergência (tentar de novo e dar por resolvida, com nota) e o Investigar
+   * dela, que não sai da Divergência: abre a sessão que diagnostica.
+   */
   async function saidaDaAcao(req, res, id, saida) {
     const corpo = await lerCorpo(req, res);
     if (!corpo) return undefined;
@@ -277,6 +282,7 @@ export function createMesaRoutes(deps) {
     try {
       let data;
       if (saida === 'cancelar') data = mesaAcoes.cancelar(id);
+      else if (saida === 'investigar') data = await mesaAcoes.investigar(id);
       else data = saida === 'resolver' ? mesaAcoes.resolver(id, corpo.nota) : await mesaAcoes.refazer(id, corpo.aparelho);
       return sendJson(res, 200, { success: true, data });
     } catch (error) {

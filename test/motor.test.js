@@ -124,7 +124,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [] } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -153,6 +153,8 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     spawnar: spawn.spawnar,
     pastaLocal: '/u/painel',
     ferramentas,
+    lerLog,
+    raiaDe,
   });
   return { motor, abertas, store, banco: db, permissions, run, spawn, ferramentas };
 }
@@ -853,6 +855,26 @@ test('Investigação: a trava e o servidor do painel no query; a instrução na 
   const conversa = await motor.conversa(id);
   assert.deepEqual(tipos(conversa), ['instrucao', 'voce']);
   assert.equal(conversa[0].titulo, 'Instrução do modo Investigação');
+});
+
+test('a Investigação de uma Ação (a Divergência) lê o histórico e o log dela pelo servidor do painel; a de uma demanda, não', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda(DEMANDA);
+  registrarAcao(banco);
+  const filtros = [];
+  const linhas = [{ em: new Date(1).toISOString(), evento: 'acao.transicao', acao: 'a1', msg: 'review: → registrada' }, { em: new Date(1).toISOString(), evento: 'x', acao: 'outra', msg: 'outra' }];
+  const { motor, abertas, ferramentas } = montar({ banco, lerLog: (f) => { filtros.push(f); return linhas; }, raiaDe: () => 'LOJA' });
+  await abrirLeitura(motor);
+  await assentar();
+  assert.deepEqual(abertas[0].options.mcpServers.painel.tools.map((t) => t.nome), ['entregar', 'propor_modo'], 'a da demanda: sem as leituras');
+  await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Investigue', modo: 'investigacao' });
+  await assentar();
+  assert.deepEqual(abertas[1].options.mcpServers.painel.tools.map((t) => t.nome), ['entregar', 'propor_modo', 'historico_da_acao', 'log']);
+  const historico = JSON.parse((await ferramentas.registradas.historico_da_acao({})).content[0].text);
+  assert.equal(historico.acao.titulo, 'Review #1015');
+  const log = JSON.parse((await ferramentas.registradas.log({})).content[0].text);
+  assert.deepEqual(log.linhas.map((l) => l.msg), ['review: → registrada']);
+  assert.equal(filtros[0].ate, 1000);
 });
 
 test('a trava recusa Edit e anota a linha na conversa; Bash fora da lista pergunta', async () => {

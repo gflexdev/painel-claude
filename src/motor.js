@@ -15,6 +15,7 @@ import { dirname } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
 import { MAC_ID } from './config.js';
 import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
+import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
 import { ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico } from './motor-eventos.js';
@@ -100,6 +101,8 @@ export function createMotor(deps) {
   const { agora = Date.now, gerarId = randomUUID, onErro = () => {}, limiteConta = LIMITE_CONTA_MS } = deps;
   const { limiteContaVps = LIMITE_CONTA_VPS_MS, limiteComandos = LIMITE_COMANDOS_MS } = deps;
   const { maquinas = [], run = null, spawnar = spawn, pastaLocal = homedir(), ferramentas = null } = deps;
+  // A Investigação de uma Divergência lê o log do painel (src/registro.js) e a Raia da Ação (para filtrar o log).
+  const { lerLog = () => [], raiaDe = () => null } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
@@ -206,12 +209,19 @@ export function createMotor(deps) {
     anotar(id, [{ tipo: 'nota', texto, em: agora() }]);
   }
 
-  /** Só nas sessões de leitura: a trava (hooks) e o servidor `painel` (entregar, propor_modo). */
-  const opcoesDeLeitura = (id) => ({
-    hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
-       aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
-    mcpServers: { painel: servidorDoPainel(ferramentas, acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue) })) },
-  });
+  /**
+   * Só nas sessões de leitura: a trava (hooks) e o servidor `painel` (entregar, propor_modo). A de leitura que pertence
+   * a uma Ação é a Investigação da Divergência dela: o servidor ganha as leituras travadas nessa Ação.
+   */
+  const opcoesDeLeitura = (id) => {
+    const acaoId = banco.sessao(id)?.acaoId;
+    const leituras = acaoId ? leiturasDaInvestigacao({ acaoId, banco, lerLog, raiaDe, agora }) : null;
+    return {
+      hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
+        aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
+      mcpServers: { painel: servidorDoPainel(ferramentas, acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue) }), leituras) },
+    };
+  };
 
   function fechar(viva) {
     viva.encerrando = true;

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { createBanco } from '../src/banco.js';
 import { MAX_ENTREGA, PROPOSTA_ENVIADA, ENTREGUE, acoesDoPainel, servidorDoPainel } from '../src/ferramentas-painel.js';
+import { FERRAMENTAS_DO_PAINEL } from '../src/trava-leitura.js';
 
 function montar(modo = 'investigacao') {
   const banco = createBanco({ arquivo: ':memory:' });
@@ -73,4 +74,29 @@ test('entregar numa sessão sem Demanda (a de uma Ação) recusa e não grava', 
   banco.criarSessao({ id: 's1', acaoId: 'a1', modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
   const acoes = acoesDoPainel({ id: 's1', banco, agora: () => 50, aoMudar: () => assert.fail('não avisa') });
   assert.throws(() => acoes.entregar({ tipo: 'achados', texto: 'x' }), /sem Demanda/);
+});
+
+test('na Investigação de uma Divergência, o servidor ganha as leituras sem argumento; a que falha volta como resultado de erro', async () => {
+  const registradas = [];
+  const sdk = {
+    createSdkMcpServer: (opcoes) => ({ type: 'sdk', name: opcoes.name, opcoes }),
+    tool: (nome, descricao, esquema, handler) => { registradas.push({ nome, descricao, esquema, handler }); return { nome }; },
+  };
+  const leituras = {
+    historico_da_acao: () => ({ acao: { id: 'a1' } }),
+    log: () => { throw new Error('o log não abriu'); },
+  };
+  servidorDoPainel(sdk, montar().acoes, leituras);
+  assert.deepEqual(registradas.map((r) => r.nome), ['entregar', 'propor_modo', 'historico_da_acao', 'log']);
+  assert.deepEqual(registradas[2].esquema, {}, 'sem argumento: não dá para pedir outra Ação');
+  assert.deepEqual(await registradas[2].handler({ acaoId: 'outra' }), { content: [{ type: 'text', text: '{"acao":{"id":"a1"}}' }] });
+  assert.deepEqual(await registradas[3].handler({}), { content: [{ type: 'text', text: 'não consegui ler: o log não abriu' }], isError: true });
+});
+
+test('toda ferramenta do servidor "painel" passa pela trava de leitura sem cartão', () => {
+  const registradas = [];
+  const sdk = { createSdkMcpServer: (o) => o, tool: (nome) => registradas.push(nome) };
+  servidorDoPainel(sdk, montar().acoes, { historico_da_acao: () => ({}), log: () => ({}) });
+  const fora = registradas.map((n) => `mcp__painel__${n}`).filter((n) => !FERRAMENTAS_DO_PAINEL.includes(n));
+  assert.deepEqual(fora, [], 'ponha a ferramenta nova em FERRAMENTAS_DO_PAINEL (src/trava-leitura.js)');
 });

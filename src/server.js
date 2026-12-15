@@ -297,6 +297,9 @@ const { banco, motor, query, ferramentas } = await ligarMotor({
   run: cargaRun,
   // O cwd do query das sessões de VPS: uma pasta do Mac (a de lá vai no comando do ssh).
   pastaLocal: DATA_DIR,
+  // A Investigação de uma Divergência lê o log do painel na janela da Ação, filtrado pela Raia dela (src/investigacao.js).
+  lerLog: registro.lerLog,
+  raiaDe: (acao) => mesaAcoes?.raiaDe(acao) ?? null,
   onErro: logError,
 });
 if (banco) {

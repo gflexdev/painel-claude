@@ -1278,6 +1278,51 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
     }
   }
 
+  /**
+   * O Investigar da Divergência (POST /api/mesa/acao/<id>/investigar): abre a sessão de Investigação no Mac, ou a que já
+   * existe, e mostra a conversa dela. Conferir a conta do Claude pode levar até 30 s: o botão diz que está abrindo.
+   */
+  async function investigar() {
+    const { id } = acao;
+    if (acao.investigando) return;
+    acao.investigando = true;
+    acao.erroInvestigar = '';
+    anuncio.textContent = 'abrindo a Investigação…';
+    pintarGaveta();
+    try {
+      const { sessionId } = await api.post(`/api/mesa/acao/${encodeURIComponent(id)}/investigar`, {});
+      if (acao?.id === id) location.hash = `#sessao=${encodeURIComponent(sessionId)}`;
+    } catch (error) {
+      if (acao?.id === id) acao.erroInvestigar = `Não deu para investigar: ${error.message}.`;
+    }
+    if (acao?.id === id) {
+      acao.investigando = false;
+      pintarGaveta();
+    }
+  }
+
+  /** O bloco "O que fazer" da Divergência: a saída recomendada e o Investigar (só com o Ajuste Abrir sessões). */
+  function oQueFazerNo(v) {
+    const no = blocoNo('O que fazer', el('span', 'mesa-acao-valor', v.guia.texto));
+    if (!v.investigar || !podeAgir()) return no;
+    const linha = el('div', 'mesa-acao-investigar');
+    const bt = botao(acao.investigando ? 'Abrindo…' : 'Investigar', 'mesa-acao-bt', investigar);
+    bt.dataset.foco = 'investigar';
+    // aria-disabled, não disabled: o foco fica no botão enquanto a sessão abre.
+    if (acao.investigando) bt.setAttribute('aria-disabled', 'true');
+    bt.setAttribute('aria-describedby', 'mesa-acao-investigar-dica');
+    const dica = el('span', 'mesa-acao-dica', v.investigar.dica);
+    dica.id = 'mesa-acao-investigar-dica';
+    linha.append(dica, bt);
+    no.append(linha);
+    if (acao.erroInvestigar) {
+      const erro = el('p', 'mesa-gaveta-erro', acao.erroInvestigar);
+      erro.setAttribute('role', 'alert');
+      no.append(erro);
+    }
+    return no;
+  }
+
   /** O nó que o redesenho da Ação devolve ao foco, pela chave. */
   function comFoco(no, chave) {
     no.dataset.foco = chave;
@@ -1369,7 +1414,7 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
       lista.append(lado);
       // A Divergência orienta a saída: o Efeito que o painel já vê e o que fazer.
       if (v.guia?.efeito) lista.append(blocoNo('O painel já vê', el('span', 'mesa-acao-valor', v.guia.efeito)));
-      if (v.guia) lista.append(blocoNo('O que fazer', el('span', 'mesa-acao-valor', v.guia.texto)));
+      if (v.guia) lista.append(oQueFazerNo(v));
       // O Pipeline do Woodpecker: com token, os passos, o log e o Reexecutar; sem token, o status e o link.
       const raiaDaAcao = raias().find((r) => r.id === alvo.raia);
       const reexecutar = podeAgir() && raiaDaAcao ? (b) => botaoDaMesa(raiaDaAcao, b) : null;
@@ -1571,6 +1616,12 @@ export function createMesaView({ raiz, api, agora, versao, ficha = null }) {
         notaNo.value = '';
         lerAcao();
       } else if (!alvo.acao) acao = null;
+      // O Investigar do Aviso: o toque do dono pede a Investigação; o endereço volta ao da Ação, para recarregar não pedir de novo.
+      if (alvo.investigar) {
+        history.replaceState(null, '', rotaDaAcao(alvo.raia, alvo.acao));
+        alvo = { ...alvo, investigar: false };
+        investigar();
+      }
       if (alvo.historico && historico?.raia !== alvo.raia) {
         historico = { raia: alvo.raia, acoes: [], proximo: null, lendo: true, erro: '' };
         lerHistorico();

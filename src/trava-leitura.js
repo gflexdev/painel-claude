@@ -8,9 +8,14 @@
 
 const RECUSADAS = new Set(['Write', 'Edit', 'NotebookEdit', 'EnterWorktree']);
 const SUBAGENTE = new Set(['Agent', 'Task']);
+/**
+ * As ferramentas do servidor `painel` (src/ferramentas-painel.js): passam sem cartão. Uma ferramenta nova do servidor
+ * entra aqui (o teste dele confere); as leituras da Investigação só existem na sessão de uma Divergência.
+ */
+export const FERRAMENTAS_DO_PAINEL = Object.freeze(['mcp__painel__entregar', 'mcp__painel__propor_modo', 'mcp__painel__historico_da_acao', 'mcp__painel__log']);
 const LIVRES = new Set([
   'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'TodoWrite', 'AskUserQuestion', 'Skill', 'ToolSearch', 'SubagentHandback',
-  'mcp__painel__entregar', 'mcp__painel__propor_modo',
+  ...FERRAMENTAS_DO_PAINEL,
 ]);
 
 /** Comandos que só leem, com qualquer argumento (redireção e expansão já foram barradas antes). */

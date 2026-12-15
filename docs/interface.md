@@ -70,6 +70,13 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   Efeito à vista, nenhum dos dois é cheio, porque o dono confere antes (com parte à vista, o texto pede ver o que falta,
   nunca "nada indica que o trabalho foi feito"). No review, o texto avisa que a linha volta a mostrar ▶ Publicar review.
   "Dar por resolvida" nunca fica desligado pela nota vazia: o clique põe o foco na nota e diz o que falta.
+- **Investigar a Divergência** (#174, sem quadro): no pé do bloco "O que fazer", uma dica apagada à esquerda e o botão
+  neutro **Investigar** à direita (quebram em duas linhas no estreito). Só aparece com o Ajuste Abrir sessões. O clique
+  abre a sessão de Investigação no Mac, ou a que já existe, e leva à conversa dela; com ela aberta, a dica diz que o
+  Investigar volta para a conversa. Enquanto abre (a conta do Claude pode levar 30 s), o botão diz "Abrindo…" e fica
+  `aria-disabled`, para o foco não sair dele; a falha fica no bloco, no erro, em `role="alert"`. O Aviso da Divergência
+  tem o botão Investigar, que abre a Ação e pede a Investigação (`#/mesa/<raia>/acao/<id>/investigar`); o endereço volta
+  ao da Ação logo depois, para recarregar não pedir de novo.
 - **O coral é só de quem espera você.** Encerrar, Fechar, Apagar e o botão das confirmações são neutros: quem protege
   é a confirmação.
 - O laranja da marca (`--cb-marca`) é do CB e nunca representa uma Sessão.

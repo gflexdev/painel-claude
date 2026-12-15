@@ -5,7 +5,9 @@
 // Dev-flow. A `mesa_acao` antiga fica no banco como arquivo; nada aqui a lê (#127). A parte pura fica exportada.
 import { randomUUID } from 'node:crypto';
 import { CATALOGO, ESPERA_FORA, aplicar, efeitoDe, esperadoDe, semResposta } from './acoes.js';
-import { MODOS } from './modos.js';
+import { MAC_ID } from './config.js';
+import { leiturasDaInvestigacao, lerSkill, pedidoDaInvestigacao } from './investigacao.js';
+import { MODOS, ehLeitura } from './modos.js';
 import { raiaPeloId } from './mesa-raias.js';
 import { pipelineDaFicha } from './mesa-plugin.js';
 import { chave as chaveDoNome } from './projetos.js';
@@ -165,13 +167,16 @@ export function textoDaDecisao(decisao, { pr, veredito }) {
   return `Pela Mesa: desisto deste review. Descarte o rascunho (rascunho.sh discard ${pr}) e feche o registro (session.sh close review-${pr}), sem publicar nada.`;
 }
 
-/** A Ação como o GET /api/mesa e o POST a entregam: o selo (Efeito esperado), a regra da Divergência e quem pediu. */
-export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null, emFundo = false } = {}) {
+/**
+ * A Ação como o GET /api/mesa e o POST a entregam: o selo (Efeito esperado), a regra da Divergência e quem pediu.
+ * `investigacao`: o id da sessão aberta que investiga a Divergência, ou null.
+ */
+export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null, emFundo = false, investigacao = null } = {}) {
   const [primeira] = a.changes;
   return {
     id: a.id, tipo: a.tipo, estado: a.estado, caixa: a.caixa, changes: a.changes, change: primeira?.change ?? null, pr: primeira?.pr ?? null,
     titulo: a.titulo, assunto: a.contexto?.titulo ?? null, efeito: efeitoDe(a), motivo: a.motivo, regra: a.regra ?? null, quem: a.quem, maquina: a.maquina, modelo: a.modelo, pedidaEm: a.pedidaEm,
-    sessionId: sessao?.id ?? null, situacao, pergunta, emFundo,
+    sessionId: sessao?.id ?? null, situacao, pergunta, emFundo, investigacao,
   };
 }
 
@@ -182,13 +187,16 @@ export function vistaDaAcao(a, sessao = null, situacao = null, { pergunta = null
  *   acaoId }), prompts() → { checkPrompt, batchCheckPrompt }, modelo (PAINEL_MESA_MODELO ou null),
  *   pedidos(sessionId) → os pedidos pendentes da sessão (permissions.forSession), para a pergunta com opções,
  *   agora(), log(linha), onError(contexto, erro), registrar(linha) (o log de src/registro.js: cada transição de Ação),
- *   dormidoDesde(ms) (o sono do Mac depois de ms, src/sono.js: a máquina sumida não conta)
+ *   dormidoDesde(ms) (o sono do Mac depois de ms, src/sono.js: a máquina sumida não conta), skill (o texto da skill
+ *   investigar-divergencia, lido na partida; src/investigacao.js)
  */
 export function createMesaAcoes(deps) {
   const {
     banco, medicao, raias, maquinas, abrirSessaoDaAcao, conferir = () => {}, escolher, motor, store, avisarDivergencia = () => {}, prompts, modelo = null, pedidos = () => [],
-    woodpecker = null, agora = Date.now, log = () => {}, onError = () => {}, registrar = () => {}, dormidoDesde = () => 0,
+    woodpecker = null, agora = Date.now, log = () => {}, onError = () => {}, registrar = () => {}, dormidoDesde = () => 0, skill = lerSkill(),
   } = deps;
+  /** Ação → a abertura da Investigação em curso: o segundo clique espera a mesma, não abre outra. */
+  const investigando = new Map();
   let fila = Promise.resolve();
   /** As Trains da Mesa cujo `run` está vivo na máquina: a sessão ociosa está esperando ele, não você. */
   const emFundo = new Set();
@@ -257,7 +265,10 @@ export function createMesaAcoes(deps) {
     }
   }
 
-  const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).at(-1) ?? null;
+  /** A sessão que executa a Ação (a do review, da Train): a de leitura é a Investigação da Divergência, não conta. */
+  const sessaoDaAcao = (id) => banco.sessoesDaAcao(id).findLast((s) => !ehLeitura(s.modo)) ?? null;
+  /** A Investigação aberta da Divergência, ou null (uma por Divergência; encerrada, o Investigar abre outra). */
+  const investigacaoDa = (id) => banco.sessoesDaAcao(id).findLast((s) => ehLeitura(s.modo) && !s.encerradaEm) ?? null;
   const rascunhoDaAcao = (a) => {
     const raia = raiaDa(a);
     return Boolean(raia) && medicao.estado(raia.id).rascunhos.some((r) => r.pr === a.changes[0]?.pr);
@@ -266,7 +277,7 @@ export function createMesaAcoes(deps) {
     const sessao = sessaoDaAcao(a.id);
     // A pergunta do Claude que a sessão espera (o OK da Train): as opções viram botões na linha.
     const pergunta = a.estado === 'executando' && sessao && !sessao.encerradaEm ? perguntaDe(sessao.id) : null;
-    return vistaDaAcao(a, sessao, situacaoDe(sessao?.id), { pergunta, emFundo: emFundo.has(a.id) });
+    return vistaDaAcao(a, sessao, situacaoDe(sessao?.id), { pergunta, emFundo: emFundo.has(a.id), investigacao: investigacaoDa(a.id)?.id ?? null });
   };
   /** As Changes de uma Ação nova (a Train e o conferir todas levam a lista; o login, nenhuma). */
   const changesDa = (nova) => (nova.changes ?? [{ change: nova.change, pr: nova.pr }]).filter((c) => c.change != null);
@@ -581,6 +592,25 @@ export function createMesaAcoes(deps) {
 
   const tentarEspera = () => emFila(aguardandoAgora);
 
+  /**
+   * Abre a Investigação da Divergência (spec-investigar-divergencia, 2): no Mac, no Modo Investigação, da Ação, na pasta
+   * da Raia no Mac, com a skill e o retrato no primeiro pedido. Fora da fila da Mesa: conferir a conta leva até 30 s.
+   */
+  async function abrirInvestigacao(a) {
+    const raia = raiaDa(a);
+    if (!raia) throw falha(409, 'a raia da Ação saiu da Mesa');
+    const pasta = raia.clones[MAC_ID];
+    if (!pasta) throw falha(409, 'a raia não tem o clone no Mac: a Investigação roda no Mac');
+    const { acao, historico } = leiturasDaInvestigacao({ acaoId: a.id, banco, lerLog: () => [], raiaDe: () => raia.id, agora }).historico_da_acao();
+    try {
+      return await abrirSessaoDaAcao({
+        acao: a, pasta, maquina: MAC_ID, modelo: modelo ?? MODOS.investigacao.modelo, modo: 'investigacao', pedido: pedidoDaInvestigacao({ acao, historico, skill }),
+      });
+    } catch (error) {
+      throw falha(502, error.message);
+    }
+  }
+
   return {
     /** O ▶ (a rota): as linhas esperando, abertas uma por vez. Devolve { abertas, esperando, recusadas, falhas }. */
     async pedir(corpo) {
@@ -623,8 +653,10 @@ export function createMesaAcoes(deps) {
       if (depois?.status === 'ended' && antes?.status !== 'ended') tentarEspera().catch((e) => onError('a espera por vaga da Mesa', e));
       if (evento?.hook_event_name !== 'Stop' || !depois?.id) return;
       // A sessão de uma Ação parou: a conferência olha o Dev-flow já, sem esperar o próximo minuto.
-      const acaoId = banco.sessao(depois.id)?.acaoId;
-      if (acaoId) {
+      const sessao = banco.sessao(depois.id);
+      const acaoId = sessao?.acaoId;
+      // A Investigação só lê: o turno dela não muda nada no Dev-flow.
+      if (acaoId && !ehLeitura(sessao.modo)) {
         conferir(acaoId);
         // O review pode ter salvo o rascunho: relê os rascunhos já, para os botões da decisão virem sem esperar a medição.
         const acao = banco.lerAcao(acaoId);
@@ -770,10 +802,30 @@ export function createMesaAcoes(deps) {
       const resolvida = banco.lerAcao(id);
       return { ...vista(resolvida), nota: resolvida.nota };
     },
+    /**
+     * Investigar (POST /api/mesa/acao/<id>/investigar): só da Divergência, e só quando o dono pede. A Investigação
+     * aberta volta como está; nunca abre uma segunda. Investigar não muda a Ação: quem sai da Divergência é o dono.
+     * Devolve { sessionId }. 404 sem a Ação, 409 fora da Divergência ou sem o clone no Mac, 502 se não abriu.
+     */
+    async investigar(id) {
+      const a = emDivergencia(id, 'investigada');
+      const aberta = investigacaoDa(id);
+      if (aberta) return { sessionId: aberta.id };
+      if (!investigando.has(id)) investigando.set(id, abrirInvestigacao(a).finally(() => investigando.delete(id)));
+      return { sessionId: await investigando.get(id) };
+    },
+    /** O id da Raia da Ação na Mesa, ou null (o log da Investigação filtra por ela). */
+    raiaDe: (a) => raiaDa(a)?.id ?? null,
     /** Um fato numa Ação (a conferência): a transição gravada, ou null. */
     aplicar: aplicarNaAcao,
-    /** A sessão é de uma Ação? Nela o terminou é da Mesa (a vigia não avisa, spec 3.10). */
-    fimPorFora: (sessionId) => Boolean(banco.sessao(sessionId)?.acaoId),
+    /**
+     * A sessão executa uma Ação? Nela o terminou é da Mesa (a vigia não avisa, spec 3.10). A Investigação não: o
+     * terminou dela avisa, porque o dono espera o diagnóstico.
+     */
+    fimPorFora: (sessionId) => {
+      const sessao = banco.sessao(sessionId);
+      return Boolean(sessao?.acaoId) && !ehLeitura(sessao.modo);
+    },
     /** Para os testes: espera o que está na fila. */
     ocioso: () => fila,
   };

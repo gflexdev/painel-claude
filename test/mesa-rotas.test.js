@@ -222,6 +222,11 @@ function acoesFalsas({ erro = null } = {}) {
     andamentoDaRaia: (r) => [{ id: 'n1', tipo: 'review', estado: 'executando', efeito: 'em revisão', raia: r.id }],
     recentesDaRaia: () => [],
     refazer: async (id, aparelho) => { pedidos.push(['refazer', id, aparelho]); return { acoes: [{ id: 'n2', refeitaDe: id }] }; },
+    investigar: async (id) => {
+      pedidos.push(['investigar', id]);
+      if (id === 'rodando') throw Object.assign(new Error('só a Ação em Divergência pode ser investigada'), { status: 409 });
+      return { sessionId: 's9' };
+    },
     resolver: (id, nota) => {
       pedidos.push(['resolver', id, nota]);
       if (!String(nota).trim()) throw Object.assign(new Error('dar por resolvida pede uma nota'), { status: 400 });
@@ -356,6 +361,19 @@ test('POST /api/mesa/acao/<id>/refazer e /resolver: token, launch, corpo e nota;
   assert.deepEqual((await app.pedir('/api/mesa/acao/n1/refazer', { corpo: { aparelho: 'celular' } })).body.data, { acoes: [{ id: 'n2', refeitaDe: 'n1' }] });
   assert.deepEqual(falsas.pedidos.at(-1), ['refazer', 'n1', 'celular']);
   assert.equal((await app.pedir('/api/mesa/acao/n1/resolver')).status, 404, 'GET não é rota');
+});
+
+test('POST /api/mesa/acao/<id>/investigar: token e launch (abre sessão); devolve a sessão; o 409 da Ação fora da Divergência passa', async (t) => {
+  const falsas = acoesFalsas();
+  const app = await montar(t, { mesaAcoes: falsas });
+  assert.equal((await app.pedir('/api/mesa/acao/n1/investigar', { token: null, corpo: {} })).status, 401);
+  assert.equal((await (await montar(t, { launch: false, mesaAcoes: falsas })).pedir('/api/mesa/acao/n1/investigar', { corpo: {} })).status, 403);
+  assert.equal((await app.pedir('/api/mesa/acao/a%20b/investigar', { corpo: {} })).status, 400);
+  assert.deepEqual(falsas.pedidos, []);
+  assert.deepEqual((await app.pedir('/api/mesa/acao/n1/investigar', { corpo: {} })).body.data, { sessionId: 's9' });
+  const recusa = await app.pedir('/api/mesa/acao/rodando/investigar', { corpo: {} });
+  assert.deepEqual([recusa.status, recusa.body.error], [409, 'só a Ação em Divergência pode ser investigada']);
+  assert.equal((await app.pedir('/api/mesa/acao/n1/investigar')).status, 404, 'GET não é rota');
 });
 
 test('train: o plano do jp no clone do Mac, o Pipeline de quem está em curso e as que subiram desde o começo', async (t) => {
