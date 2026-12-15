@@ -1079,17 +1079,18 @@ export function saidaRecomendada(a, efeito = null) {
   const porQue = `${a.motivo ?? ''}\n${(a.historico ?? []).findLast((h) => h.para === 'divergencia')?.porQue ?? ''}`;
   const depois = efeito?.review ? ` Depois, a linha do #${efeito.review} em Revisar volta a mostrar o rascunho pronto, com ▶ Publicar review.` : '';
   if (efeito && (efeito.review || efeito.completo)) return { efeito: efeito.texto, saida: 'resolver', texto: `O trabalho está feito. Dê por resolvida, com uma nota do que houve.${depois}` };
-  const r = porMotivo(porQue);
+  const r = porMotivo(porQue, Boolean(efeito));
   // Parte do Efeito já aparece: tentar de novo pode ser a saída, mas não o principal.
   return efeito ? { ...r, efeito: efeito.texto, saida: r.saida === 'refazer' ? null : r.saida } : r;
 }
 
-function porMotivo(porQue) {
+/** `parte`: parte do Efeito já aparece, então "nada indica trabalho feito" não vale; vale ver o que falta. */
+function porMotivo(porQue, parte = false) {
   if (PERDEU_CONTATO.test(porQue)) {
     return { saida: null, texto: 'O painel perdeu o contato, mas o trabalho pode ter terminado. Confira na conversa ou no Dev-flow: se terminou, dê por resolvida; se não, tente de novo.' };
   }
   if (RECUSOU.test(porQue)) return { saida: 'refazer', texto: 'O Dev-flow recusou o pedido. Corrija a causa acima e tente de novo.' };
-  if (VER_O_QUE_FALTA.test(porQue)) return { saida: null, texto: 'Veja no Dev-flow o que falta do esperado. Se já está lá, dê por resolvida; se não, tente de novo.' };
+  if (parte || VER_O_QUE_FALTA.test(porQue)) return { saida: null, texto: 'Veja no Dev-flow o que falta do esperado. Se já está lá, dê por resolvida; se não, tente de novo.' };
   if (/sem rascunho do review/.test(porQue)) return { saida: 'refazer', texto: 'A sessão acabou sem salvar o review: tente de novo.' };
   return { saida: 'refazer', texto: 'Nada indica que o trabalho foi feito: tente de novo.' };
 }

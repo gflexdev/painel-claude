@@ -752,6 +752,10 @@ test('a Divergência com o Efeito já visto: o rascunho do review pronto e a Tra
   const train = (changes, motivo = 'o Dev-flow recusou: merge travado') => nova({ tipo: 'train', caixa: 'staging', estado: 'divergencia', changes, motivo, pedidaEm: AGORA - 12 * MIN });
   const parte = saidaRecomendada(train([{ change: 1172, pr: 1171 }, { change: 1185, pr: 1184 }]), efeitoVisto(train([{ change: 1172, pr: 1171 }, { change: 1185, pr: 1184 }]), r));
   assert.deepEqual([parte.efeito, parte.saida], ['#1172 já subiu para Staging; #1185 ainda não', null], 'parte subiu: tentar de novo deixa de ser o principal');
+  const semMotivo = train([{ change: 1172, pr: 1171 }, { change: 1185, pr: 1184 }], 'não abriu: sem máquina');
+  const guiaSemMotivo = saidaRecomendada(semMotivo, efeitoVisto(semMotivo, r));
+  assert.match(guiaSemMotivo.texto, /Veja no Dev-flow o que falta/, 'parte subiu: o texto não diz que nada indica trabalho feito');
+  assert.equal(guiaSemMotivo.saida, null);
   const toda = train([{ change: 1172, pr: 1171 }, { change: 1173, pr: 1172 }], 'parou de dar sinal há 20 min');
   assert.deepEqual(efeitoVisto(toda, r), { texto: '#1172 e #1173 já subiram para Staging', completo: true });
   assert.equal(saidaRecomendada(toda, efeitoVisto(toda, r)).saida, 'resolver');
