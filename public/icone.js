@@ -41,6 +41,7 @@ export const ICONES_DOS_AVISOS_DE_FINANCAS = Object.freeze({
   falta_de_saldo: [['path', { d: 'M12 9v4M12 17h.01' }], ['path', { d: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z' }]],
   parcela: [['rect', { x: 3, y: 5, width: 18, height: 16, rx: 2 }], ['path', { d: 'M16 3v4M8 3v4M3 10h18' }]],
   transferencia: [['path', { d: 'M4 8h14l-4-4M20 16H6l4 4' }]],
+  conexao: [['path', { d: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7' }], ['path', { d: 'M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7' }]],
 });
 
 /** O envio do extrato (quadro Financas-Extrato): a seta que sobe da bandeja, o visto do importado e o arco do enviando. */

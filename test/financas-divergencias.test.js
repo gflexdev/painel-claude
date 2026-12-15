@@ -120,14 +120,16 @@ test('a área não escreve no log', () => {
   }
 });
 
-test('o ir até lá: o Extrato com o filtro no endereço; Contas e Compromissos na área; Cartões no cartão', () => {
+test('o ir até lá: o Extrato com o filtro no endereço; Contas, Compromissos e Cartões no item', () => {
   assert.deepEqual(destinoDaDivergencia(divergencia().goTo), {
     href: '#/financas/extrato?conta=pluggy%3Aconta&de=2026-12-10&ate=2026-12-10', texto: 'Ver no Extrato',
   });
   assert.equal(destinoDaDivergencia(EM_ABERTO.goTo).href, '#/financas/extrato?lado=gflex&aberto=1');
   assert.equal(destinoDaDivergencia({ area: 'extrato', filter: { side: 'casa', from: '2026-11-28', to: '2026-12-13' } }).href, '#/financas/extrato?lado=casa&de=2026-11-28&ate=2026-12-13');
-  assert.deepEqual(destinoDaDivergencia(CONEXAO.goTo), { href: '#/financas/contas', texto: 'Abrir Contas' });
-  assert.deepEqual(destinoDaDivergencia({ area: 'compromissos', filter: { contaFixa: 'f1' } }), { href: '#/financas/compromissos', texto: 'Abrir Compromissos' });
+  assert.deepEqual(destinoDaDivergencia(CONEXAO.goTo), { href: '#/financas/contas?conexao=item', texto: 'Abrir Contas' });
+  assert.equal(destinoDaDivergencia({ area: 'contas', filter: { conta: 'manual:m1' } }).href, '#/financas/contas?conta=manual%3Am1');
+  assert.deepEqual(destinoDaDivergencia({ area: 'compromissos', filter: { contaFixa: 'f1' } }), { href: '#/financas/compromissos?contaFixa=f1', texto: 'Abrir Compromissos' });
+  assert.equal(destinoDaDivergencia({ area: 'compromissos', filter: { financiamento: 'l1' } }).href, '#/financas/compromissos?financiamento=l1');
   assert.deepEqual(destinoDaDivergencia({ area: 'cartoes', filter: { cartao: 'manual:c1' } }), { href: '#/financas/cartoes?cartao=manual%3Ac1', texto: 'Abrir Cartões' });
   assert.equal(destinoDaDivergencia({ area: 'outra', filter: {} }), null);
   assert.equal(destinoDaDivergencia(undefined), null);

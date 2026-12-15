@@ -1,7 +1,7 @@
 // O Resumo de Finanças (#/financas, quadros Web-Fin-Resumo e Cel-Fin-Resumo, gflexdev/financas#32 e #33): Para você, os
 // quatro números do dia, o caixa projetado, os próximos 7 dias e, no celular, a lista das outras áreas. Puro, sem DOM: diz os textos e as
 // contas sobre a Projeção (e o relatório dos Gastos da Casa no mês); o financas-view.js desenha.
-import { contagemDaAba } from './financas-divergencias.js';
+import { comFiltro, contagemDaAba, destinoDaDivergencia, itemDaDivergencia } from './financas-divergencias.js';
 import { AREAS, dia, diasEntre, dinheiro, linhaDoAviso, mesDeHoje, plural, semAviso, soOMes, valorComSinal } from './financas.js';
 import { porcentoSobreAMedia, RITMO_IGUAL, ritmoAteHoje } from './financas-gastos-serie.js';
 
@@ -12,13 +12,43 @@ const DIAS_DA_LISTA = 7;
 
 export const TITULO_PARA_VOCE = (n) => (n ? `Para você, ${n}` : 'Para você');
 
-/** Os Avisos de hoje (os que já chegaram ao celular), pelo prazo, até 5, como a tela os mostra (linhaDoAviso). */
-export function paraVoce(p) {
-  return p.avisos
-    .filter((a) => a.from <= p.today)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, ITENS_DE_PARA_VOCE)
-    .map((a) => linhaDoAviso(a, p));
+/** Onde se resolve um Aviso: a Conexão ou a conta nas Contas; a parcela nos Compromissos. */
+function destinoDoAviso(aviso) {
+  if (aviso.goTo) return destinoDaDivergencia(aviso.goTo);
+  if (aviso.kind === 'parcela') return { href: comFiltro('compromissos'), texto: 'Abrir Compromissos' };
+  return { href: comFiltro('contas', { conta: aviso.accountRef ?? '' }), texto: 'Abrir Contas' };
+}
+
+/** Uma Divergência que não bate como linha de Para você: no erro, com o valor, o que fazer e o lugar. */
+function linhaDaDivergencia(d) {
+  const item = itemDaDivergencia(d);
+  return {
+    id: item.chave, tipo: 'divergencia', falta: true, titulo: item.titulo.replace(/[.\s]+$/, ''),
+    detalhe: [item.descricao, item.acao].filter(Boolean).join('. '),
+    valor: typeof d.detail?.amount === 'number' ? dinheiro(d.detail.amount) : '', quando: item.quando, destino: item.destino,
+  };
+}
+
+/** Todos os itens de hoje, pelo prazo: os Avisos que já chegaram ao celular e as Divergências que não batem. */
+function itensDeHoje(p, divergencias) {
+  const avisos = p.avisos.filter((a) => a.from <= p.today).map((a) => ({ prazo: a.date, linha: () => ({ ...linhaDoAviso(a, p), destino: destinoDoAviso(a) }) }));
+  const naoBatem = (divergencias ?? []).filter((d) => d.type === 'nao_bate').map((d) => ({ prazo: d.deadline ?? d.date, linha: () => linhaDaDivergencia(d) }));
+  return [...avisos, ...naoBatem].sort((a, b) => a.prazo.localeCompare(b.prazo));
+}
+
+/**
+ * Para você (gflexdev/financas#45): os Avisos de hoje e as Divergências que não batem, pelo prazo, até 5, cada um com
+ * o lugar onde se resolve (`destino`). As outras Divergências ficam na área delas.
+ */
+export function paraVoce(p, divergencias = null) {
+  return itensDeHoje(p, divergencias).slice(0, ITENS_DE_PARA_VOCE).map((i) => i.linha());
+}
+
+/** "Ver as N": abre Divergências quando Para você não cabe em 5 e há Divergência para ver; N é a contagem da aba. */
+export function maisNoParaVoce(p, divergencias) {
+  const { n } = contagemDaAba(divergencias);
+  if (!n || itensDeHoje(p, divergencias).length <= ITENS_DE_PARA_VOCE) return null;
+  return { href: comFiltro('divergencias'), texto: n === 1 ? 'Ver a Divergência' : `Ver as ${plural(n, 'Divergência', 'Divergências')}` };
 }
 
 /** Nada para hoje: neutro. Com um Aviso que ainda vai chegar, diz quando; sem nenhum, o texto do "Sem Aviso" de antes. */

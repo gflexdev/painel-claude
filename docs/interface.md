@@ -100,14 +100,18 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   aberta), neutras como os filtros. No celular não há abas (sete não cabem em 320 px): o Resumo termina na lista das
   áreas, linhas com › (como a Carga), e cada área abre como subtela com o link "‹ Finanças" e o nome da área, que
   recebe o foco; de volta ao Resumo, o foco vai à linha da área. A área sem conteúdo mostra uma caixa que diz o que vem
-  ali e onde ver por enquanto. O Resumo tem Para você (os Avisos que já chegaram ao celular, até 5, pelo prazo; sem
-  nenhum, "Nada precisa de você hoje", neutro), os quatro números do dia (o caixa de cada lado, só as contas correntes;
+  ali e onde ver por enquanto. O Resumo tem Para você (os Avisos que já chegaram ao celular e as Divergências que não
+  batem, até 5, pelo prazo; cada item com um botão neutro que leva ao lugar onde se resolve: a conta ou a Conexão em
+  Contas, a parcela em Compromissos, a Divergência onde a área Divergências leva; o Aviso de Conexão sem valor; a
+  Divergência no erro, como a falta de saldo; quando não cabe, "Ver as N Divergências" abaixo da lista; sem nenhum,
+  "Nada precisa de você hoje", neutro), os quatro números do dia (o caixa de cada lado, só as contas correntes;
   as faturas dos 30 dias; o gasto da Casa no mês contra a média até o dia, a diferença em negrito, sem cor), cada um
   um link para a sua área, em 4 colunas ou 2 × 2 quando a visão estreita, e, só no painel largo, os próximos 7 dias.
   O caixa negativo usa o erro com o sinal. Contas fica com as contas de cada lado e o Enviar extrato; Compromissos com
   as parcelas sem conta e os Compromissos; os Gastos do mês ficam na área deles (no celular, a subtela só de leitura,
-  abaixo). Ainda fora: a variação do caixa desde ontem e os links de cada item de Para você (entram com
-  as suas fatias).
+  abaixo). Ainda fora: a variação do caixa desde ontem (entra com a sua fatia). O "ir até lá" que
+  chega a Contas (`?conta=`, `?conexao=`) ou a Compromissos (`?financiamento=`, `?contaFixa=`) leva o item à vista,
+  com o foco nele e a borda do foco (aberto, se é a linha da conta no celular), uma vez por endereço.
 - **Gráficos de Finanças** (gflexdev/financas#33, `financas-graficos.js`): SVG feito à mão, sem biblioteca, com três
   formas: linha em degraus, barras (empilhadas ou não, de pé ou deitadas) e bala. Cada gráfico é um `role="img"` com
   uma frase que diz a conclusão ("O caixa da GFLEX fica negativo de 16/12 a 17/12; o menor saldo é …") e um "Ver como
@@ -147,7 +151,7 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   dele: **Não bate** (o cartão no erro e ⚠ no título, como a Divergência da Mesa), **Falta dado** e **Falta classificar**
   (neutros). Cada item diz o que não bate, a descrição e os valores (com o esperado, quando há), o que fazer e o lado
   com o dia (ou "até" o prazo), e tem dois botões neutros: o de ir até o lugar ("Ver no Extrato" com o filtro no
-  endereço; "Abrir Contas", "Abrir Compromissos" e "Abrir Cartões", este com `?cartao=`) e **Dar por conferida**, que
+  endereço; "Abrir Contas", "Abrir Compromissos" e "Abrir Cartões", com o item no endereço) e **Dar por conferida**, que
   confirma ("Manter" ou "Dar por conferida") com uma nota opcional e tira o item da fila; o falta classificar não tem
   esse botão, porque some ao classificar. Depois de dar por conferida, o foco vai à frase "Dada por conferida: …"
   (`role="status"`). No celular, os botões ficam embaixo do texto, na largura toda, com 44 px. A aba mostra quantas
