@@ -203,12 +203,16 @@ function itemDoAviso(aviso) {
   marca.setAttribute('aria-label', NOME_DO_AVISO[aviso.tipo] ?? 'Aviso');
   marca.append(icone(ICONES[aviso.tipo === 'divergencia' ? 'falta_de_saldo' : aviso.tipo] ?? ICONES.parcela, 22));
   const texto = el('div', 'fin-aviso-texto');
-  texto.append(el('strong', 'fin-aviso-titulo', aviso.titulo));
+  const titulo = el('strong', 'fin-aviso-titulo', aviso.titulo);
+  titulo.id = novoId('fin-aviso');
+  texto.append(titulo);
   if (aviso.detalhe) texto.append(el('span', 'fin-aviso-detalhe', aviso.detalhe));
   if (aviso.destino) {
     const ir = el('a', 'fin-botao fin-botao-linha fin-aviso-ir', aviso.destino.texto);
     ir.href = aviso.destino.href;
     ir.dataset.foco = `para-voce:${aviso.id}`;
+    // Vários "Abrir Contas" seguidos: o leitor de tela ouve também de qual Aviso é, como nas Divergências.
+    ir.setAttribute('aria-describedby', titulo.id);
     texto.append(ir);
   }
   const lado = el('span', 'fin-aviso-lado');
@@ -835,7 +839,9 @@ export function createFinancasView({ raiz, api, agora }) {
     area = nova;
     // Fora do Extrato ele esquece a lista: de volta, lê de novo (uma correção nos Gastos muda a classificação).
     if (antes === 'extrato') extrato.limpar();
-    if (celular.matches) focarDepois = nova === 'resumo' ? `area:${antes}` : 'subtela';
+    // No celular o foco vai ao nome da subtela (ou, de volta, à linha da área); no largo, à aba da área nova. Sem isto,
+    // o link que trocou de área some na pintura e o foco cai no <body>.
+    focarDepois = celular.matches ? (nova === 'resumo' ? `area:${antes}` : 'subtela') : `aba:${nova}`;
     // Antes de pintar: o item que o endereço pede (levarAoAlvo) rola depois, por cima deste.
     if (celular.matches && nova !== 'resumo') raiz.scrollIntoView?.({ block: 'start' });
     mostrar(true);

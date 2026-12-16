@@ -1,7 +1,7 @@
 // As Regras pela tela (gflexdev/financas#43): a lista que o "Regras (N)" do Extrato abre, com Editar e Apagar. Puro,
 // sem DOM: os textos de cada Regra, o pedido da edição (só o que mudou) e a confirmação de apagar; o
 // financas-regras-view.js desenha.
-import { NOMES_DOS_LADOS, plural } from './financas.js';
+import { erroDaCorrecao, NOMES_DOS_LADOS, plural } from './financas.js';
 import { NATUREZAS_DO_EXTRATO } from './financas-extrato.js';
 
 const NATUREZA = Object.fromEntries(NATUREZAS_DO_EXTRATO.map((n) => [n.valor, n.rotulo]));
@@ -81,6 +81,13 @@ export const TEXTOS_DAS_REGRAS = Object.freeze({
   salva: 'Regra salva.',
   apagada: 'Regra apagada.',
   valeJa: 'O Extrato e os Gastos já seguem a mudança.',
-  naoSalvou: 'Não salvei a Regra',
-  confiraESalve: 'Confira os campos e salve de novo.',
 });
+
+/**
+ * Salvar a Regra não deu: a mesma caixa da correção ("Nada foi salvo…", pelo tipo do erro). Só a recusa do serviço é
+ * sobre os campos; fora do ar ou sem credencial, conferir os campos não resolve.
+ */
+export function erroAoSalvarRegra({ tipo, mensagem }) {
+  const e = erroDaCorrecao({ tipo, mensagem });
+  return tipo === 'recusado' ? { ...e, texto: `${e.texto} Confira os campos e salve de novo.`.trim() } : e;
+}

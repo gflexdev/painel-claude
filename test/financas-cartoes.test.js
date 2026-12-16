@@ -150,7 +150,7 @@ test('um cartão do banco: a fatura aberta, o limite, as faturas por mês e as p
   const g = graficoDasFaturas(v, false);
   assert.equal(g.frase, `Faturas de Exemplo A: as fechadas ficaram entre ${reais('400,00')} e ${reais('500,00')}; a aberta tem ${reais('200,00')} até agora; janeiro já tem ${reais('100,00')} lançados, e a média põe mais ${reais('350,00')}.`);
   assert.deepEqual(g.series.map((s) => [s.nome, s.cor, s.tracejada ?? false]), [
-    ['Fechada', 'outras', false], ['Já lançado', 1, false], ['Estimativa pela média', 1, true],
+    ['Fechada', 'fechada', false], ['Já lançado', 'lancada', false], ['Estimativa pela média', 'lancada', true],
   ]);
   // As fechadas, a aberta e as próximas, na mesma escala; o ano só no começo e em janeiro.
   assert.deepEqual(g.grupos, [

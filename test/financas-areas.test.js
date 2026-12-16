@@ -248,6 +248,10 @@ test('Para você junta os Avisos de hoje e as Divergências que não batem, pelo
     [soConexao[0].tipo, soConexao[0].titulo, soConexao[0].valor, soConexao[0].destino],
     ['conexao', 'A Conexão do Banco Exemplo vence em 29/12', '', { href: '#/financas/contas?conexao=item1', texto: 'Abrir Contas' }],
   );
+  // A frase segue a causa, igual às Conexões em Contas: o consentimento vencendo renova no banco; a falha reconecta.
+  assert.equal(soConexao[0].detalhe, 'Renove o consentimento no app do banco.');
+  const falhando = paraVoce({ ...PROJECAO, avisos: [{ ...conexao, id: 'conexao_falhando:item1' }] }, []);
+  assert.equal(falhando[0].detalhe, 'Reconecte o banco no Meu Pluggy.');
   // Sem as Divergências ainda lidas, só os Avisos.
   assert.equal(paraVoce({ ...PROJECAO, avisos }).length, 4);
 });

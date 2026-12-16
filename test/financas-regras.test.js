@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { createFinancas, createFinancasRoutes } from '../src/financas.js';
 import { createScreenTokenCheck } from '../src/tokens.js';
-import { confirmacaoDeApagar, linhaDaRegra, pedidoDaEdicao, rotuloDasRegras } from '../public/financas-regras.js';
+import { confirmacaoDeApagar, erroAoSalvarRegra, linhaDaRegra, pedidoDaEdicao, rotuloDasRegras } from '../public/financas-regras.js';
 
 const NBSP = '\u00a0';
 const AJUSTE = { url: 'https://financas.exemplo.test', token: 'segredo-do-servico-123', accessId: 'id-do-access', accessSecret: 'segredo-do-access-456' };
@@ -148,4 +148,14 @@ test('apagar uma Regra pergunta antes, com o que acontece com as Transações de
     botao: 'Apagar a Regra',
   });
   assert.match(confirmacaoDeApagar(linhaDaRegra(regra({ decides: 0 }), nomes), regra({ decides: 0 })).texto, /^Ela não decide nenhuma Transação hoje\./);
+});
+
+test('salvar a Regra que não deu: conferir os campos só quando o serviço recusou; fora do ar, tentar de novo', () => {
+  const fora = erroAoSalvarRegra({ tipo: 'fora', mensagem: 'o serviço de Finanças não respondeu' });
+  assert.equal(fora.titulo, 'Nada foi salvo: o serviço de Finanças não respondeu.');
+  assert.doesNotMatch(fora.texto, /Confira os campos/);
+  const recusado = erroAoSalvarRegra({ tipo: 'recusado', mensagem: 'O trecho é curto demais.' });
+  assert.equal(recusado.titulo, 'Nada foi salvo.');
+  assert.equal(recusado.texto, 'O trecho é curto demais. Confira os campos e salve de novo.');
+  assert.match(erroAoSalvarRegra({ tipo: 'credenciais', mensagem: '' }).texto, /config\.json/);
 });

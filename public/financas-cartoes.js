@@ -217,10 +217,12 @@ export function graficoDasFaturas(v, celular) {
     legenda: `Faturas de ${v.nome}`,
     rotulo: 'Mês',
     // No celular a fechada (a da esposa no mês da aberta) entra no já lançado: cinco colunas de dinheiro não cabem em 320 px.
+    // Fechada, já lançado e estimativa são estados da Fatura, não coisas: ficam na tinta, e as cores das séries
+    // continuam só das Categorias (a análise, logo abaixo, usa as mesmas cores para elas).
     series: [
-      ...(celular ? [] : [{ nome: 'Fechada', cor: 'outras' }]),
-      { nome: 'Já lançado', cor: 1 },
-      { nome: 'Estimativa pela média', cor: 1, tracejada: true },
+      ...(celular ? [] : [{ nome: 'Fechada', cor: 'fechada' }]),
+      { nome: 'Já lançado', cor: 'lancada' },
+      { nome: 'Estimativa pela média', cor: 'lancada', tracejada: true },
     ],
     grupos: faturas.map((f, i) => ({
       rotulo: i === 0 || f.mes.endsWith('-01') ? mesCurto(f.mes) : MESES_CURTOS[Number(f.mes.slice(5, 7)) - 1],
