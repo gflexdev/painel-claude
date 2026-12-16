@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -73,7 +73,7 @@ test('scriptDaMesa: cd no clone, as duas variáveis do plugin entre aspas e, na 
   const vps = scriptDaMesa('rascunhos', { clone: '/home/dev/projects/jaguar-beta', plugin: '/home/dev/.claude/plugins/jp', vps: true });
   assert.ok(vps.startsWith('. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; cd '), vps);
   assert.match(vps, /rascunho\.sh" list --json >"\$f"; /);
-  assert.match(scriptDaMesa('ficha', { clone: '/c', plugin: '/p', pr: 1170 }), /FLOW_SEM_FETCH=1 bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/flow\.sh" --json --pr 1170 >"\$f"; /);
+  assert.match(scriptDaMesa('ficha', { clone: '/c', plugin: '/p', pr: 1170 }), /FLOW_SEM_FETCH=\$\(.+ && echo 1\) bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/flow\.sh" --json --pr 1170 >"\$f"; /);
   assert.match(scriptDaMesa('login', { plugin: '/p' }), /^cd "\$HOME" && export CLAUDE_PLUGIN_ROOT='\/p' && echo "host \$\(hostname\)"; /);
   assert.throws(() => scriptDaMesa('ficha', { clone: '/c', plugin: '/p', pr: '1; rm' }), /número do PR/);
   assert.throws(() => scriptDaMesa('fila', { clone: '/c/../etc', plugin: '/p' }), /caminho inválido/);
@@ -230,6 +230,32 @@ test('motivosDoRelatorio: o Veredito, os ### de Bloqueadores, Achados e Ressalva
   const porPr = relatoriosDaSaida(`${JSON.stringify({ pr: 797, relatorio })}\nnão é json\n${JSON.stringify({ pr: 1, relatorio: null })}\n`);
   assert.deepEqual([...porPr.keys()], [797], 'linha torta e rascunho sem texto ficam de fora');
   assert.equal(porPr.get(797).relatorio, relatorio);
+});
+
+test('a Ficha e o plano da Train buscam o origin quando o fetch do clone passou de 1 min', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'mesa-fetch-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...a) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' });
+  git('init', '-q', '--bare', 'origem.git');
+  git('clone', '-q', 'origem.git', 'clone');
+  const clone = join(dir, 'clone');
+  const fetchHead = join(clone, '.git', 'FETCH_HEAD');
+  // O jp falso: a Ficha diz se o flow.sh vai buscar; o plano só responde.
+  const plugin = join(dir, 'jp');
+  mkdirSync(join(plugin, 'skills', 'flow', 'scripts'), { recursive: true });
+  writeFileSync(join(plugin, 'skills', 'flow', 'scripts', 'flow.sh'), 'echo "sem_fetch=${FLOW_SEM_FETCH:-}"\n');
+  writeFileSync(join(plugin, 'skills', 'flow', 'scripts', 'flow-train-collect.mjs'), 'console.log("plano")\n');
+  const rodar = (chamada, extra) => execFileSync('/bin/sh', ['-c', scriptDaMesa(chamada, { clone, plugin, ...extra })], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const velho = () => utimesSync(fetchHead, new Date(Date.now() - 5 * 60_000), new Date(Date.now() - 5 * 60_000));
+
+  assert.equal(rodar('ficha', { pr: 1 }).trim(), 'sem_fetch=', 'o clone nunca buscou: o flow.sh busca');
+  assert.equal(rodar('train', { ambiente: 'staging' }).trim(), 'plano');
+  assert.ok(Date.now() - statSync(fetchHead).mtimeMs < 60_000, 'o plano buscou antes de medir');
+  assert.equal(rodar('ficha', { pr: 1 }).trim(), 'sem_fetch=1', 'o fetch de agora serve');
+  velho();
+  assert.equal(rodar('ficha', { pr: 1 }).trim(), 'sem_fetch=', 'o de 5 min não serve');
+  rmSync(join(dir, 'origem.git'), { recursive: true });
+  assert.equal(rodar('train', { ambiente: 'staging' }).trim(), 'plano', 'o fetch que falha não segura o plano');
 });
 
 test('a Train: o ambiente validado, o plano em formato novo recusado e o Pipeline só com endereço https', () => {
