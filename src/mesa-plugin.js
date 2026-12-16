@@ -16,6 +16,11 @@ const NVM = '. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; ';
 const SESSAO = 'bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/session.sh"';
 const RASCUNHO = 'bash "$CLAUDE_PLUGIN_ROOT/skills/pr-review/scripts/rascunho.sh"';
 const DEVFLOW = 'bash "$CLAUDE_PLUGIN_ROOT/scripts/lib/devflow.sh"';
+/**
+ * O clone buscou o origin há menos de 1 min (a Fila, outra Ficha, uma sessão nele)? A Ficha e o plano da Train gravam a
+ * medição no Dev-flow por cima da de quem mediu antes: medida com refs velhas, ela desfaz a mais nova.
+ */
+const FETCH_RECENTE = '[ -n "$(find "$(git rev-parse --git-path FETCH_HEAD)" -mmin -1 2>/dev/null)" ]';
 const CHAMADAS = Object.freeze({
   fila: () => 'node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs" --summary',
   passos: () => `${DEVFLOW} step-session list --json`,
@@ -26,9 +31,11 @@ const CHAMADAS = Object.freeze({
   rascunhos: () => `${RASCUNHO} list --json`,
   // O texto de cada rascunho, um JSON por linha: os motivos que a Mesa mostra para você decidir sem abrir a sessão.
   relatorios: () => `{ jq -c '{pr, relatorio}' "$(git rev-parse --path-format=absolute --git-common-dir)"/flow/rascunhos/*.json 2>/dev/null || true; }`,
-  ficha: ({ pr }) => `FLOW_SEM_FETCH=1 bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
-  // A Train de um ambiente (ADR 0010 do jp): o que está em curso, a ordem e o que fica de fora, só lendo.
-  train: ({ ambiente }) => `node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-train-collect.mjs" plan --environment ${ambiente} --json`,
+  // O flow.sh faz o fetch dele (e avisa na Ficha se falhar) só quando o do clone passou de 1 min.
+  ficha: ({ pr }) => `FLOW_SEM_FETCH=$(${FETCH_RECENTE} && echo 1) bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow.sh" --json --pr ${pr}`,
+  // A Train de um ambiente (ADR 0010 do jp): o que está em curso, a ordem e o que fica de fora. O plan não faz fetch;
+  // o que falha segue com as refs que há, como a Fila do jp.
+  train: ({ ambiente }) => `{ ${FETCH_RECENTE} || git fetch origin --quiet || true; } && node "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-train-collect.mjs" plan --environment ${ambiente} --json`,
   // A Train roda em segundo plano (o `run` do jp) enquanto a sessão espera o aviso: o processo vivo diz que ela anda.
   // O [.] impede o pgrep de achar o próprio comando.
   train_rodando: ({ ambiente }) => `{ pgrep -f 'flow-train-collect[.]mjs run .*--environment ${ambiente}' >/dev/null && echo sim || echo nao; }`,
