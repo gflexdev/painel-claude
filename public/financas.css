@@ -371,7 +371,10 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-serie-5 { color: var(--cb-fin-serie-5); }
 .fin-serie-6 { color: var(--cb-fin-serie-6); }
 .fin-serie-outras { color: var(--cb-fin-outras); }
-:is(.fin-serie-1, .fin-serie-2, .fin-serie-3, .fin-serie-4, .fin-serie-5, .fin-serie-6, .fin-serie-outras) { fill: currentColor; background: currentColor; }
+/* Os estados da Fatura (Cartões): na tinta, fora das cores das séries, que são das Categorias. */
+.fin-serie-lancada { color: var(--cb-tinta-suave); }
+.fin-serie-fechada { color: var(--cb-tinta-apagada); }
+:is(.fin-serie-1, .fin-serie-2, .fin-serie-3, .fin-serie-4, .fin-serie-5, .fin-serie-6, .fin-serie-outras, .fin-serie-lancada, .fin-serie-fechada) { fill: currentColor; background: currentColor; }
 /* O previsto: só o contorno, tracejado, na cor da série (o real ao lado é cheio). */
 .fin-grafico-barra.tracejada { fill: none; stroke: currentColor; stroke-width: 2px; stroke-dasharray: 4 3; }
 .fin-grafico-cor.tracejada { background: none; box-shadow: inset 0 0 0 2px currentColor; }
@@ -546,20 +549,35 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
 .fin-ver-no-extrato { align-self: flex-start; margin-block: var(--cb-esp-2); }
 #fin-filtros { --passo: var(--cb-esp-3-5); }
 
-/* Celular: linhas de duas alturas (a descrição e o valor; a conta e a Categoria) e a folha dos filtros embaixo. */
-@media (max-width: 720px) {
+/* Pouca largura (o celular, e o painel largo de 721 a 900 px com o menu aberto, onde o .projetos fica com 600 px):
+   linhas de duas alturas, a descrição e o valor; a conta e a Categoria. Mede a visão, não a janela. */
+@container (max-width: 720px) {
   .fin-ext-linha { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'titulo valor' 'onde classe'; gap: 2px var(--cb-esp-3); min-height: 44px; }
   .fin-ext-texto { display: contents; }
   .fin-ext-titulo { grid-area: titulo; }
   .fin-ext-onde { grid-area: onde; }
   .fin-ext-valor { grid-area: valor; }
-  .fin-ext-classe { grid-area: classe; max-width: 45vw; text-align: end; }
+  .fin-ext-classe { grid-area: classe; max-width: 45cqi; text-align: end; }
   .fin-ext-categoria { font-size: var(--cb-letra-p); }
   .fin-ext-decisao { display: none; }
-  /* A folha de baixo, na largura toda: vale sobre a janela de quase a tela toda de ajustes.css. */
+}
+
+/* Celular: a folha dos filtros embaixo. */
+@media (max-width: 720px) {
+  /* A folha de baixo, na largura toda (100%, não 100vw, que conta a barra de rolagem): vale sobre a janela de quase a
+     tela toda de ajustes.css. */
   dialog#fin-filtros.picker {
-    width: 100vw; max-height: 85dvh; margin: auto auto 0;
+    width: 100%; max-height: 85dvh; margin: auto auto 0;
     border-radius: var(--cb-raio-folha) var(--cb-raio-folha) 0 0;
+  }
+  /* O "Mostrar as Transações" fica à vista no pé da folha enquanto os campos rolam, acima da área segura do celular
+     (a folha vai até a borda de baixo em qualquer largura do celular, não só até 520 px). */
+  dialog#fin-filtros .picker-card { padding-bottom: 0; }
+  #fin-filtros .fin-ext-botoes {
+    position: sticky; bottom: 0;
+    padding: var(--cb-esp-3) 0 calc(var(--cb-esp-4) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--cb-linha);
+    background: var(--cb-ceu);
   }
   #fin-filtros .fin-ext-filtros { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   #fin-filtros :is(.fin-ext-campo, .fin-ext-datas, .fin-ext-busca) { flex: none; }
@@ -640,8 +658,10 @@ body[data-visao='financas'] .vazio[data-estado='vazio'] { display: none; }
   .fin-grafico-tabela.larga, .fin-grafico-tabela.larga :is(tbody, tr, th) { display: block; }
   .fin-grafico-tabela.larga tr { padding-block: var(--cb-esp-2); }
   .fin-grafico-tabela.larga tr + tr { border-top: 1px solid var(--cb-linha); }
-  .fin-grafico-tabela.larga td { display: flex; justify-content: space-between; gap: var(--cb-esp-3); padding-inline-start: 0; }
-  .fin-grafico-tabela.larga td::before { content: attr(data-coluna); overflow: hidden; color: var(--cb-tinta-suave); text-overflow: ellipsis; white-space: nowrap; }
+  .fin-grafico-tabela.larga td { display: flex; justify-content: space-between; align-items: baseline; gap: var(--cb-esp-3); padding-inline-start: 0; }
+  /* O nome da coluna (a Categoria, sem limite de tamanho) quebra em vez de cortar: sem o thead, é o único lugar dele. O
+     valor fica numa linha só (o nowrap do .fin-num, que o ::before herdaria). */
+  .fin-grafico-tabela.larga td::before { content: attr(data-coluna); min-width: 0; color: var(--cb-tinta-suave); text-align: start; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* ---------- Divergências (gflexdev/financas#44): a fila em três grupos; o não bate no erro com ⚠, o resto neutro ---------- */

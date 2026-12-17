@@ -136,7 +136,9 @@ export function createGastosDoCelular({ api, agora, repintar, caixa, serie }) {
     const comoTabela = el('details', 'fin-como-tabela');
     comoTabela.open = tabelaAberta;
     comoTabela.addEventListener('toggle', () => { tabelaAberta = comoTabela.open; });
+    const nomeDaTabela = `Gastos da ${NOMES_DOS_LADOS[lado]} por Categoria em ${nomeDoMes(mes)}`;
     const resumo = el('summary', '', 'Ver como tabela');
+    resumo.append(el('span', 'fin-so-leitor', `: ${nomeDaTabela}`));
     resumo.dataset.foco = 'como-tabela';
     const t = el('table', 'fin-tabela gastos');
     const cabeca = el('tr');
@@ -156,7 +158,7 @@ export function createGastosDoCelular({ api, agora, repintar, caixa, serie }) {
         el('td', `fin-num fin-direita fin-diferenca${b.forte ? ' forte' : ''}`, b.diferenca));
       return tr;
     }));
-    t.append(el('caption', 'fin-so-leitor', `Gastos da ${NOMES_DOS_LADOS[lado]} por Categoria em ${nomeDoMes(mes)}`), thead, corpo);
+    t.append(el('caption', 'fin-so-leitor', nomeDaTabela), thead, corpo);
     comoTabela.append(resumo, t);
 
     no.append(h3, legenda, lista, comoTabela);

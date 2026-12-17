@@ -315,6 +315,14 @@ _Evitar_: senha de Finanças, PIN
 O **Aviso** que antecipa um aperto de dinheiro (débito sem saldo, conta fixa, parcela de compromisso). Não leva
 valores no texto, porque aparece na tela bloqueada e no relógio; o valor fica em **Finanças**.
 
+**Divergência de Finanças**:
+Um item da fila que o serviço `financas` não conseguiu conferir sozinho: não bate, falta dado ou falta classificar.
+Mora na área Divergências de **Finanças** e sai quando se resolve no lugar que ela indica ou quando o dono a dá por
+conferida, com nota opcional. Não é a **Divergência** da Mesa: o nome e o ⚠ se repetem de propósito (pede atenção,
+não é "espera você"), mas a saída é "dar por conferida", não "dar por resolvida". Na tela de Finanças, só
+"Divergência" basta.
+_Evitar_: pendência, alerta
+
 ## Relações
 
 - O Dev-flow é o juiz do **Efeito esperado** de toda **Ação**; o Woodpecker só mostra e reexecuta o Pipeline. Pipeline

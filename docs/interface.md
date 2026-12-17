@@ -128,7 +128,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   todas. No painel largo, abaixo do topo, uma fileira de abas que são links (`<nav>` com `aria-current="page"` na
   aberta), neutras como os filtros. No celular não há abas (sete não cabem em 320 px): o Resumo termina na lista das
   áreas, linhas com › (como a Carga), e cada área abre como subtela com o link "‹ Finanças" e o nome da área, que
-  recebe o foco; de volta ao Resumo, o foco vai à linha da área. Cada área desenha o vazio dela (por que está vazio e o
+  recebe o foco; de volta ao Resumo, o foco vai à linha da área. No painel largo, o link que leva a outra área deixa o
+  foco na aba dela (o item que o endereço pede, quando há, ganha o foco por cima). Cada área desenha o vazio dela (por que está vazio e o
   próximo passo); o que leva a outra área (o Nenhum Gasto da GFLEX leva a Contas, onde fica o Enviar extrato) é um
   botão neutro na caixa. O Resumo tem Para você (os Avisos que já chegaram ao celular e as Divergências que não
   batem, até 5, pelo prazo; cada item com um botão neutro que leva ao lugar onde se resolve: a conta ou a Conexão em
@@ -201,8 +202,8 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   cartão troca o endereço sem nova entrada no histórico. Ao lado, de onde vem (Open Finance ou a Fatura em PDF). Dois
   números: a Fatura aberta (fecha e vence) e o Limite (o disponível, a barra do usado na tinta suave e "X de Y usados";
   a partir de 90%, a barra no erro e "limite quase todo usado" escrito). Depois, as Faturas: as fechadas, a aberta e as
-  próximas em barras na mesma escala, as fechadas em "outras", o já lançado na cor da série e a estimativa pela média
-  tracejada na mesma cor (no celular, só da aberta em diante); e as Compras parceladas numa tabela (compra, "N de M"
+  próximas em barras na mesma escala, as fechadas na tinta apagada, o já lançado na tinta suave e a estimativa pela média
+  tracejada na mesma tinta (estado da Fatura não usa as cores das séries, que na mesma tela são as Categorias) (no celular, só da aberta em diante); e as Compras parceladas numa tabela (compra, "N de M"
   com a barra dos Compromissos, valor, o mês da última). No cartão da esposa, a frase de que a Fatura entra pelo agente,
   em PDF. O módulo dos gráficos ganhou a série `tracejada` (o
   previsto): só o contorno, tracejado, na cor da série, também na legenda; a cor das séries virou `currentColor`.
@@ -272,9 +273,12 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   para o voltar e para os links de outras áreas (`enderecoDoExtrato`); a busca pela descrição não: vai só no corpo do
   POST e se perde ao sair da área. Lê 50 por vez ("Ver mais antigas"). Corrigir e Classificar abrem a janela dos Gastos,
   e o "Correção salva" aparece acima da lista, que é relida. O rodapé diz quantas Movimentações internas e Retiradas
-  ficaram fora dos Gastos. Nos Gastos, a Categoria aberta termina com "Ver no Extrato" (a Categoria e o mês). No
-  celular: linhas de duas alturas (descrição e valor; conta e Categoria; a decisão sai), o botão "Filtrar (N)" abre os
-  filtros numa folha embaixo (`#fin-filtros`), sem Corrigir nem Classificar.
+  ficaram fora dos Gastos. Nos Gastos, a Categoria aberta termina com "Ver no Extrato" (a Categoria e o mês). Na
+  fileira do painel largo, cada filtro vale ao mudar, menos a busca (Buscar ou Enter) e as datas De e Até, que valem
+  quando o foco sai das duas (ou no Enter): digitando, o Chrome manda um change a cada dígito do ano. Com pouca largura
+  (o celular, e o painel largo com o menu aberto, medido pelo `.projetos`): linhas de duas alturas (descrição e valor;
+  conta e Categoria; a decisão sai). No celular, o botão "Filtrar (N)" abre os filtros numa folha embaixo
+  (`#fin-filtros`), com o "Mostrar as Transações" fixo no pé enquanto os campos rolam, sem Corrigir nem Classificar.
 - **Regras** (gflexdev/financas#43, sem quadro): no painel largo, o botão neutro **Regras (N)** no topo do Extrato abre
   a lista das Regras numa janela (`#fin-regras`, `<dialog class="picker">`): cada Regra com o trecho entre aspas, o que
   decide (a Categoria do Gasto ou a natureza), os filtros (lado, sinal, conta) e quantas Transações ela decide hoje. Editar

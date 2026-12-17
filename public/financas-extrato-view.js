@@ -264,14 +264,25 @@ export function createExtrato({ api, celular, repintar, preencher, caixa, corrig
 
     // "Escolher datas" só mostra os campos: o período vale quando uma data chega.
     seletorDoPeriodo.addEventListener('change', () => { datas.hidden = seletorDoPeriodo.value !== 'escolher'; });
+    // A data vale quando o foco sai das duas datas (ou no Enter): digitando, o Chrome manda um change a cada dígito do
+    // ano (0002, 0020, 0202…), e aplicar ali redesenharia o campo no meio da data.
+    let datasMudaram = false;
     form.addEventListener('change', (event) => {
       if (!aoVivo || event.target === texto) return;
+      if (event.target === de || event.target === ate) { datasMudaram = true; return; }
       if (event.target === seletorDoPeriodo && seletorDoPeriodo.value === 'escolher') return;
       const lido = lerFormulario(form);
       aplicar(lido.filtro, busca);
     });
+    datas.addEventListener('focusout', (event) => {
+      if (!aoVivo || !datasMudaram || datas.contains(event.relatedTarget)) return;
+      datasMudaram = false;
+      // Depois que o foco chega ao campo seguinte: a pintura devolve o foco a ele (pelo data-foco), não ao <body>.
+      setTimeout(() => aplicar(lerFormulario(form).filtro, busca));
+    });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
+      datasMudaram = false;
       const lido = lerFormulario(form);
       if (!aoVivo) folha.close();
       aplicar(lido.filtro, lido.busca);

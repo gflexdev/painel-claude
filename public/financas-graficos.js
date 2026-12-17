@@ -364,7 +364,10 @@ export function figura(f, escolha) {
     no.append(eixo);
   }
   const detalhes = el('details', 'fin-grafico-detalhes');
-  detalhes.append(el('summary', 'fin-grafico-ver', 'Ver como tabela'), tabelaEquivalente(f.tabela, f.colunaDeNota ?? -1));
+  // Cada gráfico tem o seu "Ver como tabela": o leitor de tela ouve também de qual tabela é (a legenda).
+  const ver = el('summary', 'fin-grafico-ver', 'Ver como tabela');
+  ver.append(el('span', 'fin-so-leitor', `: ${f.tabela.legenda}`));
+  detalhes.append(ver, tabelaEquivalente(f.tabela, f.colunaDeNota ?? -1));
   no.append(detalhes);
   return no;
 }

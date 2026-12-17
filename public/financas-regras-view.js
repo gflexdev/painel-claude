@@ -9,7 +9,7 @@ import { el } from './format.js';
 import { FECHAR, icone, ICONES_DO_EXTRATO, ICONES_DOS_AVISOS_DE_FINANCAS } from './icone.js';
 import { naturezasDoLado, NOMES_DOS_LADOS } from './financas.js';
 import { comLado } from './financas-extrato.js';
-import { confirmacaoDeApagar, linhaDaRegra, pedidoDaEdicao, rotuloDasRegras, TEXTOS_DAS_REGRAS as T } from './financas-regras.js';
+import { confirmacaoDeApagar, erroAoSalvarRegra, linhaDaRegra, pedidoDaEdicao, rotuloDasRegras, TEXTOS_DAS_REGRAS as T } from './financas-regras.js';
 
 /**
  * @param {{ api: object, repintar: () => void, nomes: () => { categorias: { id: string, lado: string, nome: string }[], contas: { ref: string, name: string }[] },
@@ -285,7 +285,7 @@ export function createRegras({ api, repintar, nomes, aoMudar }) {
         salvando = false;
         salvar.removeAttribute('aria-disabled');
         salvar.textContent = T.salvar;
-        status.replaceChildren(caixaDoResultado({ titulo: T.naoSalvou, texto: `${String(error.message).trim().replace(/[.\s]+$/, '')}. ${T.confiraESalve}`, erro: true }));
+        status.replaceChildren(caixaDoResultado({ ...erroAoSalvarRegra({ tipo: error.tipo, mensagem: error.message }), erro: true }));
         return;
       }
       resultado = { titulo: T.salva, texto: T.valeJa };

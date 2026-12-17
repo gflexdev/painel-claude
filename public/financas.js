@@ -202,7 +202,8 @@ export function linhaDoAviso(aviso, p) {
     const para = [evento ? `${evento.title}, de ${dia(aviso.date)}.` : `Até ${dia(aviso.date)}.`, de ? `Sai do ${de}.` : ''].filter(Boolean).join(' ');
     return { ...base, detalhe: `${para} O Aviso some quando você disser ao agente que já fez a transferência.` };
   }
-  if (aviso.kind === 'conexao') return { ...base, detalhe: 'Renove ou reconecte o banco no Meu Pluggy, pelo app do banco.' };
+  // A causa vem no id (conexao_vencendo ou conexao_falhando), e a frase é a mesma das Conexões em Contas.
+  if (aviso.kind === 'conexao') return { ...base, detalhe: String(aviso.id).startsWith('conexao_falhando') ? 'Reconecte o banco no Meu Pluggy.' : 'Renove o consentimento no app do banco.' };
   return { ...base, detalhe: frasesDaParcela(p, String(aviso.id).replace(/^parcela:/, '')).join(' ') };
 }
 
