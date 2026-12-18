@@ -15,6 +15,8 @@ steps:
   - name: test
     image: node:22-bookworm
     commands:
+      # jq: os hooks remotos usam (test/remote-hooks.test.js); o runner do GitHub já tem, a imagem node não.
+      - apt-get update -qq && apt-get install -y -qq jq >/dev/null
       - npm ci --omit=optional --no-audit --no-fund
       - npm test
 
