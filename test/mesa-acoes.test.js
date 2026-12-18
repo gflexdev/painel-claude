@@ -20,7 +20,7 @@ const LEITURA = {
 
 const EXECUCAO = 'https://ci.example.com/repos/5/pipeline/17/1';
 /** A Ficha falsa: os PRs de HML e de PROD da Change com a execução do Pipeline (o 1171 e o 1172 da Change 1172). */
-const fichaCom = (prs, url = EXECUCAO) => ({ obs: { prs: prs.map((number) => ({ number, pipeline: { execucoes: [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url }] } })) } });
+const fichaCom = (prs, url = EXECUCAO, state = { state: '6', label: 'validar em HML' }) => ({ state, obs: { prs: prs.map((number) => ({ number, pipeline: { execucoes: [{ workflow: 'staging-web', status: 'completed', conclusao: 'failure', url }] } })) } });
 
 function montar({ passos = [], rascunhos = [], logins = {}, modelo = null, falhaAbrir = null, dormidoDesde, raias = [RAIA] } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
@@ -1012,6 +1012,40 @@ test('validar e reprovar (#124): a recusa do Dev-flow (saída 1) vira Divergênc
   const nova = await refeita.acoes.refazer(refeita.banco.acoesEmCurso()[0].id);
   assert.deepEqual(nova.acoes.map((a) => [a.tipo, a.estado]), [['reprovar', 'confirmando']]);
   assert.deepEqual(refeita.rodadas.at(-1), ['mac', 'reprovar', { pr: 1120, nota: 'quebrou' }]);
+});
+
+test('validar e reprovar conferem o estado na Ficha (o `flow validate` do jp): fora do 6, 409 e nada gravado', async () => {
+  const app = naValidacao();
+  app.medicao.ficha = async (raia, change) => fichaCom([change], EXECUCAO, { state: '6a', label: 'reabrir a rodada' });
+  const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'validar', caixa: 'validacao', prs: [1120] }));
+  assert.deepEqual([e.status, e.message], [409, 'o #1120 está em 6a (reabrir a rodada), fora da Validação: meça de novo']);
+  app.medicao.ficha = async (raia, change) => fichaCom([change], EXECUCAO, { state: '5c' });
+  const p = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: 'quebrou' }));
+  assert.deepEqual([p.status, p.message], [409, 'o Pipeline de Staging do #1120 ainda não terminou: valide ou reprove depois dele']);
+  assert.deepEqual([app.banco.acoesEmCurso().length, app.rodadas.length], [0, 0]);
+
+  app.medicao.ficha = async (raia, change) => fichaCom([change], EXECUCAO, { state: '6p' });
+  const v = await app.acoes.pedir({ raia: 'BETA', acao: 'validar', caixa: 'validacao', prs: [1120] });
+  assert.deepEqual(v.acoes.map((a) => a.estado), ['confirmando'], 'o 6p do ambiente único valida');
+});
+
+test('validar: sem a Ficha no pedido, a execução confere o estado e a recusa vira Divergência sem rodar o script', async () => {
+  const app = naValidacao();
+  let vez = 0;
+  app.medicao.ficha = async (raia, change) => {
+    vez += 1;
+    if (vez === 1) throw Object.assign(new Error('o Dev-flow não respondeu'), { tipo: 'fora' });
+    return fichaCom([change], EXECUCAO, { state: '6a' });
+  };
+  const e = await erroDe(app.acoes.pedir({ raia: 'BETA', acao: 'validar', caixa: 'validacao', prs: [1120] }));
+  assert.deepEqual([e.status, e.message], [502, 'o #1120 está em 6a, fora da Validação: meça de novo']);
+  assert.deepEqual(app.banco.acoesEmCurso().map((a) => [a.tipo, a.estado]), [['validar', 'divergencia']]);
+  assert.equal(app.rodadas.length, 0, 'o flow-validated.sh não rodou');
+
+  const fora = naValidacao();
+  fora.medicao.ficha = async () => { throw Object.assign(new Error('o Dev-flow não respondeu'), { tipo: 'fora' }); };
+  const r = await fora.acoes.pedir({ raia: 'BETA', acao: 'reprovar', caixa: 'validacao', prs: [1120], nota: 'quebrou' });
+  assert.deepEqual(r.acoes.map((a) => a.estado), ['aguardando'], 'o Dev-flow fora espera, como o script fora');
 });
 
 test('historicoDaRaia (#127): as Ações encerradas da raia, a mais recente primeiro, com quem e quando; `ate` pagina', async () => {
