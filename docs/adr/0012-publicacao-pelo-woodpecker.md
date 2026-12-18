@@ -10,7 +10,7 @@ com uma chave por projeto presa a um comando só.
 
 Decidimos fazer o mesmo: em push na `main`, o `.woodpecker/ci.yaml` roda o `npm test` e, se passar, o passo
 `deploy` (plugin `appleboy/drone-ssh`) entra no mac-m4 pelo tailnet com a chave do segredo `mac_m4_deploy_key`. No
-`authorized_keys` do `guisjl-core` essa chave só roda o `scripts/publicar.sh` e só vinda do IP da vps-dev
+`authorized_keys` do `guisjl-core` essa chave só atualiza o clone e roda o `scripts/publicar.sh`, e só vinda do IP da vps-dev
 (`from=`, `restrict`, `command=`). O `publicar.sh` deixa um clone só dele (`~/.local/share/painel-claude/fonte`) igual
 à `origin/main` e roda o `instalar.sh` de lá, sem terminal. A chave é montada pelo `scripts/publicar-chave.sh`; a
 privada só existe no segredo do Woodpecker.
