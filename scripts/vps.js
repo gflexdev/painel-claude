@@ -1,5 +1,6 @@
 // Liga (ou desliga) uma máquina remota ao painel: hooks do Claude Code de lá falando com o Mac pelo Túnel da
-// Cloudflare (ADR 0004). Precisa do túnel ligado e da Chave de aparelho da máquina (scripts/chave-aparelho.sh vps-dev).
+// Cloudflare (ADR 0004). Precisa do túnel ligado e da Chave de aparelho da máquina (scripts/chave-aparelho.sh <nome>).
+// Serve para uma VPS (Linux) e para um Mac remoto (ADR 0011): os comandos daqui e os hooks são de sh, sem GNU.
 //   node scripts/vps.js install   [alias-ssh] [--nome vps-dev]
 //   node scripts/vps.js uninstall [alias-ssh] [--nome vps-dev]
 // O token da máquina só passa pela entrada padrão do ssh; nunca é impresso.
@@ -44,7 +45,7 @@ const SAFE_HEADER = /^[\x21-\x7e]+$/;
 /** O que vai para o remoto.conf e o remoto.header da máquina: o Endereço do painel e a Chave de aparelho do Access. */
 export function remoteAccess({ token, tunnelHost, key }) {
   if (!tunnelHost) throw new Error('sem túnel: ligue antes com node scripts/tunel.js ligar');
-  if (!key) throw new Error('sem a Chave de aparelho da máquina: rode scripts/chave-aparelho.sh vps-dev');
+  if (!key) throw new Error('sem a Chave de aparelho da máquina: rode scripts/chave-aparelho.sh <nome> (vps-dev ou macbook)');
   if (!SAFE_HEADER.test(key.id) || !SAFE_HEADER.test(key.secret)) throw new Error('Chave de aparelho com caractere estranho');
   const url = `https://${tunnelHost}`;
   return {
@@ -67,19 +68,26 @@ function readRemoteSettings(alias) {
   return raw ? JSON.parse(raw) : {};
 }
 
-/** Backup ao lado (settings.json.bak-painel-*), valida o JSON com jq e troca de uma vez. */
-function writeRemoteSettings(alias, settings) {
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const script = [
+/**
+ * Backup ao lado (settings.json.bak-painel-*), valida o JSON com jq e troca de uma vez. O temporário nasce cópia do
+ * atual para herdar o modo (o `chmod --reference` é só do GNU; o Mac não tem).
+ */
+export function scriptDoSettings(stamp) {
+  return [
     'set -e',
     'F="$HOME/.claude/settings.json"',
     'mkdir -p "$HOME/.claude"',
-    `[ -f "$F" ] && cp -p "$F" "$F.bak-painel-${stamp}"`,
+    'rm -f "$F.tmp-painel"',
+    `[ -f "$F" ] && cp -p "$F" "$F.bak-painel-${stamp}" && cp -p "$F" "$F.tmp-painel"`,
     'cat > "$F.tmp-painel"',
     'jq empty "$F.tmp-painel"',
-    '[ -f "$F" ] && chmod --reference="$F" "$F.tmp-painel"',
     'mv "$F.tmp-painel" "$F"',
   ].join('\n');
+}
+
+function writeRemoteSettings(alias, settings) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const script = scriptDoSettings(stamp);
   ssh(alias, script, `${JSON.stringify(settings, null, 2)}\n`);
   return `settings.json.bak-painel-${stamp}`;
 }

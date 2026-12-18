@@ -1,14 +1,14 @@
 #!/bin/sh
 # Guarda a Chave de aparelho (service token do Cloudflare Access) de um aparelho, sem mostrá-la na tela.
-#   scripts/chave-aparelho.sh relogio|bancada|vps-dev
+#   scripts/chave-aparelho.sh relogio|bancada|vps-dev|macbook
 # Pede o Client ID e o Client Secret (cole e aperte Enter; nada aparece) e grava em
 # ~/.config/painel-claude/chaves/<aparelho>.env (0600), que os scripts de build e de instalação leem.
 set -eu
 
 APARELHO="${1:-}"
 case "$APARELHO" in
-  relogio|bancada|vps-dev) ;;
-  *) echo "uso: $0 relogio|bancada|vps-dev" >&2; exit 2 ;;
+  relogio|bancada|vps-dev|macbook) ;;
+  *) echo "uso: $0 relogio|bancada|vps-dev|macbook" >&2; exit 2 ;;
 esac
 
 DIR="${PAINEL_DIR:-$HOME/.config/painel-claude}/chaves"

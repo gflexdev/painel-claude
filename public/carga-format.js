@@ -19,7 +19,7 @@ const comVirgulas = (partes) => partes.filter(Boolean).join(', ');
 const maiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 /** A memória do Mac vem em potência de 2 (17 179 869 184 bytes = 16 GB, como a Apple escreve). */
 const GB_DA_APPLE = 2 ** 30 / 1e9;
-const bytesDaMemoria = (valor, tipo) => bytes(tipo === 'mac' ? valor / GB_DA_APPLE : valor);
+const bytesDaMemoria = (valor, tipo) => bytes(tipo === 'mac' || tipo === 'mac-remoto' ? valor / GB_DA_APPLE : valor);
 const PRESSAO = Object.freeze({ normal: 'normal', aviso: 'aviso', critico: 'crítica' });
 const MEDIDA_NOME = Object.freeze({ cpu: 'processador', mem: 'memória', disco: 'disco' });
 
@@ -159,8 +159,8 @@ const LIMPEZA = Object.freeze({
 
 export const rotuloDeLimpar = (item) => LIMPEZA[item.id]?.rotulo ?? item.titulo;
 
-/** "no Mac", "na vps-dev". */
-export const naMaquina = (maquina) => (maquina.tipo === 'mac' ? 'no Mac' : `na ${maquina.nome}`);
+/** "no Mac" (o do painel, com o nome dos Ajustes), "na vps-dev", "na macbook" (como no resto do painel). */
+export const naMaquina = (maquina) => `${maquina.tipo === 'mac' ? 'no' : 'na'} ${maquina.nome}`;
 
 /** Confirmação de limpar (quadro Textos): "Limpar o Docker na vps-dev?" / "Libera 6,2 GB de…" / Manter, Limpar o Docker. */
 export function confirmarLimpar(item, maquina) {
@@ -175,10 +175,10 @@ export function confirmarLimpar(item, maquina) {
 }
 
 /** Confirmação de encerrar no Mac (quadro Textos): o pedido para fechar, nada forçado. */
-export function confirmarEncerrar(grupo) {
+export function confirmarEncerrar(grupo, maquina) {
   const quanto = grupo.n > 1 ? `São ${grupo.n} processos, ${pct(grupo.cpu)} de um núcleo agora.` : `Usa ${pct(grupo.cpu)} de um núcleo agora.`;
   return {
-    titulo: `Encerrar o ${grupo.nome} no Mac?`,
+    titulo: `Encerrar o ${grupo.nome} ${naMaquina(maquina)}?`,
     texto: `${quanto} Ele recebe o pedido para fechar; nada é forçado.`,
     manter: 'Manter aberto',
     botao: 'Encerrar',

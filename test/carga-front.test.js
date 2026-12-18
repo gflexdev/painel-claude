@@ -188,13 +188,13 @@ test('limpar: o botão diz o verbo e a confirmação repete', () => {
 });
 
 test('encerrar e reiniciar: textos do quadro Textos', () => {
-  assert.deepEqual(confirmarEncerrar({ nome: 'Google Chrome', n: 22, cpu: 31 }), {
+  assert.deepEqual(confirmarEncerrar({ nome: 'Google Chrome', n: 22, cpu: 31 }, { tipo: 'mac', nome: 'Mac' }), {
     titulo: 'Encerrar o Google Chrome no Mac?',
     texto: 'São 22 processos, 31% de um núcleo agora. Ele recebe o pedido para fechar; nada é forçado.',
     manter: 'Manter aberto',
     botao: 'Encerrar',
   });
-  assert.equal(confirmarEncerrar({ nome: 'Slack', n: 1, cpu: 4 }).texto, 'Usa 4% de um núcleo agora. Ele recebe o pedido para fechar; nada é forçado.');
+  assert.equal(confirmarEncerrar({ nome: 'Slack', n: 1, cpu: 4 }, { tipo: 'mac', nome: 'Mac' }).texto, 'Usa 4% de um núcleo agora. Ele recebe o pedido para fechar; nada é forçado.');
   assert.deepEqual(confirmarReiniciar({ name: 'jaguar-api' }, vpsDev), {
     titulo: 'Reiniciar o jaguar-api na vps-dev?',
     texto: 'O Docker pede para ele parar, força depois de 10 s e sobe de novo.',

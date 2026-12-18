@@ -10,6 +10,7 @@ import { erroAoResponder, jaRespondido, textosDoPedido, rotaDaSessao, rotaDoPedi
 import { aparenciaDe } from './aparencia.js';
 import { astroDe, pintarAstro } from './clawd-estrelas.js';
 import { el, pintarSituacao, placeOf } from './format.js';
+import { nomeLocal } from './nome-local.js';
 import { atalhosLigados } from './preferencias-aparelho.js';
 import { vizinhaNaLista } from './sessao-rota.js';
 import {
@@ -187,7 +188,7 @@ export function createDetail({
   function fillInfo(data) {
     const dados = [
       // A Sessão do próprio Mac vem com a máquina vazia.
-      ['Máquina', data.machine || 'Mac'],
+      ['Máquina', data.machine || nomeLocal()],
       ['Modelo', data.model],
       ['Pasta', placeOf(data)],
       ['Aberta há', Number.isFinite(data.startedAt) ? tempoFalado(data.startedAt, serverNow()) : ''],

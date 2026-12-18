@@ -2,6 +2,7 @@
 // endereço da página, os textos da lista, das sessões e demandas da página, os avisos dos registros e a janela Ligar.
 // Puro, sem DOM: projetos-view.js desenha. Nome de projeto nunca diferencia maiúsculas.
 import { nomeDoModo, pilulaDoEstado } from './modos.js';
+import { nomeLocal } from './nome-local.js';
 
 const PREFIXO = '#/projeto/';
 const MINUTO = 60_000;
@@ -79,7 +80,7 @@ export function linhaCurtaDoProjeto({ demandasAbertas, rodando, ultimaAtividade 
 const PALAVRA_DO_STATUS = Object.freeze({ working: 'rodando', waiting: 'esperando você', idle: 'parada', error: 'com erro' });
 const CLASSE_DO_STATUS = Object.freeze({ working: 'anda', waiting: 'vez' });
 const ORIGEM = Object.freeze({ app: 'app', cli: 'terminal' });
-const maquinaDe = (maquina) => maquina ?? 'Mac';
+const maquinaDe = (maquina) => maquina ?? nomeLocal();
 const daOrigem = (origem) => (ORIGEM[origem] ? `fora do painel · ${ORIGEM[origem]}` : 'fora do painel');
 
 /** Os chips de uma sessão aberta: a do motor diz o modo e o status; a de fora diz de onde veio e se roda ou espera. */

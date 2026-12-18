@@ -2,6 +2,7 @@
 // Puro, sem DOM: comandos-view.js desenha a lista e liga o teclado. A busca sem acento e o trecho em negrito são os
 // do comando ⌘K (comando.js).
 import { dobrar, trechoDe } from './comando.js';
+import { nomeLocal } from './nome-local.js';
 
 export const MAX_ITENS = 50;
 
@@ -47,7 +48,7 @@ export function completar(texto, token, item) {
 }
 
 /** "Buscando skills do Mac…" ou "…da vps-dev…" (o id da máquina; null é o Mac). */
-export const buscandoDe = (maquina) => (!maquina || maquina === 'mac' ? 'Buscando skills do Mac…' : `Buscando skills da ${maquina}…`);
+export const buscandoDe = (maquina) => (!maquina || maquina === 'mac' ? `Buscando skills do ${nomeLocal()}…` : `Buscando skills da ${maquina}…`);
 
 /** O que o aria-live lê quando a lista muda. */
 export const contagem = (total) => (total === 1 ? '1 comando' : `${total} comandos`);

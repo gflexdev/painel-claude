@@ -239,7 +239,7 @@ const store = createStore({
   onError: logError,
   decorate,
   version: ASSET_VERSION,
-  extras: () => ({ usage: usage.view(), features, mesa: resumoDaMesa(), auditoria: { alarmes: alarmesAbertos() } }),
+  extras: () => ({ usage: usage.view(), features, nomeLocal: config.nomeLocal, mesa: resumoDaMesa(), auditoria: { alarmes: alarmesAbertos() } }),
   onSessionChange: (before, after, event) => {
     guardarPasta(before, after);
     vigia.observe(before, after, event);
@@ -284,7 +284,7 @@ const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange:
  * também lê o transcript e encerra o claude que sobrou das sessões do motor nas VPSs.
  */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
-const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas), run: cargaRun, onError: logError, registrar });
+const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas, config.nomeLocal), run: cargaRun, onError: logError, registrar });
 /**
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
@@ -1009,7 +1009,7 @@ process.on('SIGINT', shutdown);
 server.listen(config.port, config.host, () => {
   process.stdout.write(`[painel] ouvindo em http://${config.host}:${config.port}\n`);
   if (remoteGate.names.length) process.stdout.write(`[painel] máquinas remotas: ${remoteGate.names.join(', ')}\n`);
-  if (config.maquinas.length) process.stdout.write(`[painel] carga lida de: Mac, ${config.maquinas.map((m) => m.nome).join(', ')}\n`);
+  if (config.maquinas.length) process.stdout.write(`[painel] carga lida de: ${config.nomeLocal}, ${config.maquinas.map((m) => m.nome).join(', ')}\n`);
 });
 // Só no 127.0.0.1: quem chega aqui é o cloudflared do próprio Mac.
 if (tunnel) {

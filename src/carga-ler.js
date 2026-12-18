@@ -1,6 +1,6 @@
-// Leitura da Carga (ADR 0003): os scripts de leitura são fixos, um para o Mac (macOS) e outro para as VPSs (Linux),
-// e cada linha da saída é "chave valores". Aqui ficam só os scripts e os leitores da saída, sem rodar nada.
-// Nenhum texto vindo da tela entra nestes scripts.
+// Leitura da Carga (ADR 0003): os scripts de leitura são fixos, um para os Macs (o do painel e os remotos, ADR 0011) e
+// outro para as VPSs (Linux), e cada linha da saída é "chave valores". Aqui ficam só os scripts e os leitores da
+// saída, sem rodar nada. Nenhum texto vindo da tela entra nestes scripts.
 
 const KB = 1024;
 
@@ -57,8 +57,12 @@ export const LINUX_DETAIL = [
  * O que dá para limpar. Lento (o `docker system df` passa de um minuto no Mac): roda em segundo plano e vale por
  * alguns minutos.
  */
+const NPM_LIMPAR = 'echo "npm $(du -sk "$HOME/.npm/_cacache" 2>/dev/null | cut -f1)"';
+/** Num Mac remoto só o npm se limpa (ADR 0011): o Docker de lá não é medido. */
+export const MAC_REMOTO_LIMPAR = NPM_LIMPAR;
+
 export const MAC_LIMPAR = [
-  'echo "npm $(du -sk "$HOME/.npm/_cacache" 2>/dev/null | cut -f1)"',
+  NPM_LIMPAR,
   // Docker Desktop fechado: o npm já saiu e não pode ir fora junto com o erro do docker.
   "docker system df --format 'docker {{.Type}}|{{.Reclaimable}}' 2>/dev/null || true",
 ].join('\n');

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { encerrarGrupo, scriptDaLimpeza, scriptDoReinicio } from './carga-acoes.js';
 import { MAC_PS, parseProcesses, scriptPath } from './carga-ler.js';
 import { readBody, sendJson } from './http.js';
+import { noShDoMac } from './remoto.js';
 import { dormiu } from './sono.js';
 
 const MAX_BODY = 4 * 1024;
@@ -30,7 +31,8 @@ function socketDir(wanted) {
 }
 
 /**
- * Roda um script fixo: no Mac por /bin/sh, numa VPS pelo ssh com uma conexão que fica aberta (ControlMaster).
+ * Roda um script fixo: no Mac por /bin/sh, numa Máquina remota pelo ssh com uma conexão que fica aberta (ControlMaster);
+ * num Mac remoto, pelo /bin/sh de lá (src/remoto.js, noShDoMac).
  * Endereço, usuário e chave vêm do ~/.ssh/config; ClearAllForwardings evita brigar com os túneis do alias.
  */
 export function createRunner({ controlDir: wanted, agora = Date.now }) {
@@ -69,7 +71,7 @@ export function createRunner({ controlDir: wanted, agora = Date.now }) {
       '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ClearAllForwardings=yes',
       '-o', 'ControlMaster=auto', '-o', `ControlPath=${join(controlDir, '%C')}`, '-o', 'ControlPersist=120',
       '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',
-      '--', maquina.ssh, script,
+      '--', maquina.ssh, maquina.tipo === 'mac-remoto' ? noShDoMac(script) : script,
     ], timeout, input);
   };
 }
@@ -106,7 +108,7 @@ export function createCargaRoutes({ carga, run, isOn, hasToken, log, ownUid = pr
   }
 
   async function reiniciar(maquina, alvo) {
-    if (maquina.tipo === 'mac') throw fail(400, 'no Mac o painel não reinicia containers');
+    if (maquina.tipo !== 'linux') throw fail(400, 'num Mac o painel não reinicia containers');
     const script = scriptDoReinicio(alvo, carga.ultimoDetalhe(maquina.id));
     if (!script) throw fail(409, 'esse container não estava na última leitura; abra a Máquina de novo');
     await run(maquina, script, { timeout: REINICIAR_TIMEOUT_MS });
@@ -114,7 +116,7 @@ export function createCargaRoutes({ carga, run, isOn, hasToken, log, ownUid = pr
   }
 
   async function encerrar(maquina, alvo) {
-    if (maquina.tipo !== 'mac') throw fail(400, 'numa VPS o painel só reinicia containers');
+    if (maquina.tipo !== 'mac') throw fail(400, 'o painel só encerra processos no próprio Mac');
     const grupo = carga.ultimoDetalhe(maquina.id)?.grupos.find((g) => g.id === alvo);
     if (!grupo) throw fail(409, 'esse processo não estava na última leitura; abra a Máquina de novo');
     if (!grupo.podeEncerrar) throw fail(403, 'esse processo não é encerrado pelo painel');

@@ -24,7 +24,7 @@ export function scriptDoTeste(tipo, testes) {
     const alvo = LINHA.test(`${rede} ok`) ? hostDeTeste(valor) : null;
     if (!alvo) return [];
     // shortcut: um DNS lento no Mac não tem limite de 2 s (o getaddrinfo vem antes do -G/-w); o runner corta em 15 s e a rodada da máquina vira nao-testada.
-    const tentar = tipo === 'mac' ? `nc -z -G 2 -w 2 ${alvo.host} ${alvo.porta}` : `timeout 2 bash -c '</dev/tcp/${alvo.host}/${alvo.porta}'`;
+    const tentar = tipo !== 'linux' ? `nc -z -G 2 -w 2 ${alvo.host} ${alvo.porta}` : `timeout 2 bash -c '</dev/tcp/${alvo.host}/${alvo.porta}'`;
     return [`( ${tentar} >/dev/null 2>&1 && echo '${rede} ok' || echo '${rede} falha' ) &`];
   });
   return [...linhas, 'wait'].join('\n');

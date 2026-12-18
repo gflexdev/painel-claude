@@ -71,7 +71,7 @@ test('scriptDaMesa: cd no clone, as duas variáveis do plugin entre aspas e, na 
   const mac = scriptDaMesa('fila', { clone: "/u/dev/jaguar-beta", plugin: '/u/.claude/plugins/jp' });
   assert.equal(mac, "cd '/u/dev/jaguar-beta' && export CLAUDE_PROJECT_DIR='/u/dev/jaguar-beta' CLAUDE_PLUGIN_ROOT='/u/.claude/plugins/jp' || exit $?; f=$(mktemp) || exit 1; node \"$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/flow-queue.mjs\" --summary >\"$f\"; s=$?; cat \"$f\"; rm -f \"$f\"; exit $s");
   const vps = scriptDaMesa('rascunhos', { clone: '/home/dev/projects/jaguar-beta', plugin: '/home/dev/.claude/plugins/jp', vps: true });
-  assert.ok(vps.startsWith('. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; cd '), vps);
+  assert.ok(vps.startsWith('[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; cd '), vps);
   assert.match(vps, /rascunho\.sh" list --json >"\$f"; /);
   assert.match(scriptDaMesa('ficha', { clone: '/c', plugin: '/p', pr: 1170 }), /FLOW_SEM_FETCH=\$\(.+ && echo 1\) bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/flow\.sh" --json --pr 1170 >"\$f"; /);
   assert.match(scriptDaMesa('login', { plugin: '/p' }), /^cd "\$HOME" && export CLAUDE_PLUGIN_ROOT='\/p' && echo "host \$\(hostname\)"; /);
@@ -185,7 +185,7 @@ test('scriptDaMesa: a resposta passa de 64 KB inteira, mesmo com o plugin saindo
 
 test('scriptDaMesa: o registro local e os três descartes, com o número, a chave e o id validados', () => {
   const onde = { clone: '/c', plugin: '/p' };
-  assert.match(scriptDaMesa('registros', { ...onde, vps: true }), /^\. "\$HOME\/\.nvm\/nvm\.sh".*bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/session\.sh" list --json >"\$f"; /);
+  assert.match(scriptDaMesa('registros', { ...onde, vps: true }), /^\[ -s "\$HOME\/\.nvm\/nvm\.sh" \] && \. "\$HOME\/\.nvm\/nvm\.sh".*bash "\$CLAUDE_PLUGIN_ROOT\/skills\/flow\/scripts\/session\.sh" list --json >"\$f"; /);
   assert.match(scriptDaMesa('descartar_rascunho', { ...onde, pr: 1163 }), /bash "\$CLAUDE_PLUGIN_ROOT\/skills\/pr-review\/scripts\/rascunho\.sh" discard 1163 >"\$f"; /);
   assert.match(scriptDaMesa('descartar_registro', { ...onde, chave: 'esteira-hml' }), /session\.sh" discard esteira-hml >"\$f"; /);
   assert.match(scriptDaMesa('descartar_registro', { ...onde, chave: 'review-1175' }), /session\.sh" discard review-1175 >/);

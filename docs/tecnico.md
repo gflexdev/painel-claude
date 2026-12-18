@@ -536,6 +536,9 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   diferente de `claude.ai` (o login do plano vem sem `tokenSource`). Se o `accountInfo()` não responde no prazo
   (30 s no Mac, 90 s numa VPS, onde o `claude` sobe pelo ssh e a máquina pode estar carregada), a sessão não abre
   e o motivo diz que o `claude` demorou; na retomada ela fica Desligada, e só a recusa pelo plano a encerra.
+- **Num Mac remoto** ([ADR 0011](adr/0011-mac-como-maquina-remota.md)): o comando do ssh põe `$HOME/.local/bin`,
+  `/opt/homebrew/bin` e `/usr/local/bin` no PATH e carrega o `~/.nvm/nvm.sh` antes do `claude`; o token do plano
+  vem do `~/.zshenv` de lá. Na VPS o comando é o de sempre.
 - **Limites conhecidos:** `ANTHROPIC_AUTH_TOKEN` e `ANTHROPIC_BASE_URL` recolocados pelo bloco `env` do
   `~/.claude/settings.json` não aparecem no `accountInfo` (conferido com o `claude` real). A defesa é a limpeza
   do ambiente; este PR não verifica o `settings.json`.
@@ -619,12 +622,14 @@ Três fontes; vale o dado mais novo. Tudo fica em `~/.config/painel-claude/uso.j
 O painel não usa o token OAuth do Keychain, cookies nem o endpoint `api/oauth/usage`: os termos do Claude Code
 proíbem coletar ou intermediar as credenciais da assinatura (code.claude.com/docs/en/legal-and-compliance).
 
-## Sessões de outra máquina (VPS)
+## Sessões de outra máquina (VPS ou outro Mac)
 
 Os hooks de lá **empurram** os eventos para o Mac pelo Túnel da Cloudflare: vão ao Endereço do painel
 (`https://painel.gflex.dev/remote/*`, [ADR 0004](adr/0004-acesso-de-fora-pelo-tunel-da-cloudflare.md)) com a Chave
-de aparelho da máquina (`scripts/chave-aparelho.sh vps-dev`). O estado, a espera de permissão e a API já estão no Mac.
-Do lado de lá bastam `sh`, `curl` e `jq`, sem serviço novo nem porta aberta.
+de aparelho da máquina (`scripts/chave-aparelho.sh vps-dev` ou `macbook`; o arquivo fica em
+`~/.config/painel-claude/chaves/<nome>.env` no Mac do painel). O estado, a espera de permissão e a API já estão no
+Mac. Do lado de lá bastam `sh`, `curl` e `jq`, sem serviço novo nem porta aberta; os scripts são de `sh` sem GNU, então
+servem também a um Mac remoto (bash 3.2, `sed`/`date`/`find` BSD; [ADR 0011](adr/0011-mac-como-maquina-remota.md)).
 
 O transcript fica na VPS. Quando o painel quer o resumo, o hook manda em segundo plano o fim do arquivo (768 KB),
 e o Mac interpreta.
@@ -662,19 +667,35 @@ O que muda:
 
 Para desfazer: `npm run uninstall-vps -- vps-dev --nome vps-dev`.
 
+Um Mac remoto (alias `macbook` no `~/.ssh/config` do Mac do painel, Chave `macbook` guardada) entra do mesmo jeito,
+com o mesmo nome nos dois comandos (a Escolha da máquina junta a sessão e a Carga pelo nome):
+
+```bash
+node scripts/vps.js install macbook --nome macbook
+```
+
+```bash
+npm run maquina -- add macbook --nome macbook
+```
+
+Se esse Mac já foi o Mac do painel, tire dele os hooks locais e o serviço antes (`npm run uninstall-mac`, lá), senão
+as sessões de lá vão também ao painel antigo.
+
 Limites:
 
 - O resumo das sessões remotas fica só na memória. Depois de reiniciar o servidor, volta no próximo evento.
 
 ## Carga das Máquinas
 
-O medidor no topo tem uma barra por **Máquina** (Mac primeiro, depois a lista `maquinas` do `config.json`, na
-ordem) e o número que puxou a pior. Um toque abre o modal: a Máquina pior aberta (processador, memória e disco, a
+O medidor no topo tem uma barra por **Máquina** (o Mac do painel primeiro, com o nome do `nomeLocal` do
+`config.json`, "Mac" sem ele; depois a lista `maquinas`, na ordem) e o número que puxou a pior. Um toque abre o modal: a Máquina pior aberta (processador, memória e disco, a
 última hora, o que pesa agora e o que dá para limpar) e as outras numa linha cada. No celular vira folha de baixo.
 A decisão de ler por SSH, sem nada instalado nas VPSs, está no [ADR 0003](adr/0003-carga-lida-pelo-mac-por-ssh.md).
 
 - **Leitura**: o Mac a cada 10 s (`sysctl`, `memory_pressure`, `df`) e cada VPS a cada 30 s (`/proc/loadavg`,
-  `/proc/meminfo`, `df`, `docker ps`), pelo `ssh` com `ControlMaster` (o socket fica em `~/.config/painel-claude/ssh`)
+  `/proc/meminfo`, `df`, `docker ps`). Um Mac remoto (`so: "darwin"` na lista, `tipo` `mac-remoto`) usa os scripts
+  do Mac a cada 30 s, cada um em `/bin/sh -c` com o Homebrew e o `~/.local/bin` no PATH (o shell de login de lá é o
+  zsh; [ADR 0011](adr/0011-mac-como-maquina-remota.md)). As remotas vão pelo `ssh` com `ControlMaster` (o socket fica em `~/.config/painel-claude/ssh`)
   e `ClearAllForwardings` (os túneis do alias não brigam). O que pesa (`ps`, `docker stats`) só é lido com o modal
   aberto; o que dá para limpar (`docker system df`, que passa de um minuto no Mac) roda em segundo plano e vale 10 min.
 - **Sistema e chip** (o subtítulo da Máquina, "Ubuntu 24.04, AMD EPYC 7763, 4 núcleos"): lidos uma vez por conexão,
@@ -686,8 +707,8 @@ A decisão de ler por SSH, sem nada instalado nas VPSs, está no [ADR 0003](adr/
   pela pressão do macOS no Mac e pela % disponível nas VPSs (alta < 15%, crítica < 5%); disco alta com menos de 15%
   ou de 20 GB livres e crítica com menos de 5% ou de 5 GB. A Máquina vale a pior das três. Sem leitura nova por
   três rodadas, vira **sem leitura**, que no medidor pesa como alta.
-- **Ações** (ajuste "Agir nas máquinas", `machines`): limpar disco (cache do npm no Mac; Docker sem volumes nas
-  quatro; journal e cache do apt nas VPSs com root ou `sudo -n`), encerrar um app ou programa **seu** no Mac (só
+- **Ações** (ajuste "Agir nas máquinas", `machines`): limpar disco (cache do npm no Mac e num Mac remoto, lá com o
+  node do nvm; Docker sem volumes no Mac e nas VPSs; journal e cache do apt nas VPSs com root ou `sudo -n`), encerrar um app ou programa **seu** no Mac (só
   `SIGTERM`; depois de 5 s diz quantos continuam abertos, nunca força) e reiniciar container nas VPSs
   (`docker restart`). O cliente manda só ação, Máquina e o id de um item da última leitura; o servidor monta o
   comando de uma lista fixa. Claude Code, o app do Claude, o próprio painel e o que é do sistema não têm botão.
@@ -706,8 +727,8 @@ npm run maquina -- list
 npm run maquina -- remove vps-openclaw
 ```
 
-`add` testa o SSH do jeito do painel (sem senha, sem túneis) e recusa se não conectar; `--nome` muda o nome que
-aparece no painel. Os dois reiniciam o serviço.
+`add` testa o SSH do jeito do painel (sem senha, sem túneis), grava o sistema dela (`so: "darwin"` num Mac, pelo
+`uname -s`) e recusa se não conectar; `--nome` muda o nome que aparece no painel. Os dois reiniciam o serviço.
 
 ## Relógio Garmin (Forerunner 165)
 

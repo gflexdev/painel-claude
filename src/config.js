@@ -25,6 +25,14 @@ export const MAQUINA_NOME = /^[\w][\w.-]{0,39}$/;
 export const SSH_ALIAS = /^[\w][\w.@-]{0,79}$/;
 /** O Mac é sempre a primeira Máquina e não entra na lista. */
 export const MAC_ID = 'mac';
+/** O nome exibido do Mac do painel quando o config.json não diz outro (`nomeLocal`); o id segue `mac`. */
+export const NOME_LOCAL_PADRAO = 'Mac';
+
+/** `nomeLocal` do config.json → o nome exibido do Mac do painel (até 40 caracteres, sem controle); vazio é o padrão. */
+export function normalizeNomeLocal(raw) {
+  const nome = typeof raw === 'string' ? raw.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';
+  return nome && nome.length <= 40 ? nome : NOME_LOCAL_PADRAO;
+}
 
 /** A rede de quem não casa com nenhum padrão: não é testada e conta como alcançável. */
 export const INTERNET = 'internet';
@@ -87,13 +95,16 @@ export function normalizeEscolha(raw) {
   });
 }
 
-/** Lista `maquinas` do config.json → só as entradas válidas, sem repetir nome, na ordem gravada. */
+/**
+ * Lista `maquinas` do config.json → só as entradas válidas, sem repetir nome, na ordem gravada. `so: 'darwin'` marca um
+ * Mac remoto (gravado pelo `npm run maquina -- add`, que lê o `uname`); sem ele, a Máquina é Linux.
+ */
 export function normalizeMaquinas(raw) {
   const seen = new Set([MAC_ID]);
   return Object.freeze((Array.isArray(raw) ? raw : [])
     .filter((m) => m && MAQUINA_NOME.test(m.nome ?? '') && SSH_ALIAS.test(m.ssh ?? ''))
     .filter((m) => !seen.has(m.nome) && seen.add(m.nome))
-    .map((m) => Object.freeze({ nome: m.nome, ssh: m.ssh })));
+    .map((m) => Object.freeze({ nome: m.nome, ssh: m.ssh, ...(m.so === 'darwin' && { so: 'darwin' }) })));
 }
 
 /** Qualquer coisa → { chat, launch, closeRemove } só com true/false; o que não for `true` vale desligado. */
@@ -158,6 +169,7 @@ export function loadConfig() {
     debug: process.env.PAINEL_DEBUG === '1' || config.debug === true,
     features: normalizeFeatures(config.features),
     maquinas: normalizeMaquinas(config.maquinas),
+    nomeLocal: normalizeNomeLocal(config.nomeLocal),
     escolha: normalizeEscolha(config),
     auditoria: normalizeAuditoria(config.auditoria),
     financas: normalizeFinancas(config.financas),
@@ -299,15 +311,16 @@ export function removeRemote(name) {
   return true;
 }
 
-/** Põe (ou troca o alias de) uma Máquina no fim da lista. Devolve a lista nova. */
-export function saveMaquina({ nome, ssh }) {
+/** Põe (ou troca o alias e o sistema de) uma Máquina no fim da lista. Devolve a lista nova. */
+export function saveMaquina({ nome, ssh, so }) {
   if (!MAQUINA_NOME.test(nome ?? '') || nome === MAC_ID) throw new Error(`nome de máquina inválido: ${nome}`);
   if (!SSH_ALIAS.test(ssh ?? '')) throw new Error(`alias ssh inválido: ${ssh}`);
   const stored = readStored();
   const current = normalizeMaquinas(stored.maquinas);
+  const nova = { nome, ssh, ...(so === 'darwin' && { so }) };
   const maquinas = current.some((m) => m.nome === nome)
-    ? current.map((m) => (m.nome === nome ? { nome, ssh } : m))
-    : [...current, { nome, ssh }];
+    ? current.map((m) => (m.nome === nome ? nova : m))
+    : [...current, nova];
   writeStored({ ...stored, maquinas });
   return normalizeMaquinas(maquinas);
 }
