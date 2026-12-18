@@ -95,7 +95,7 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
       onVerSessoes();
     },
     encerrar: (grupo) => confirmar({
-      ...confirmarEncerrar(grupo),
+      ...confirmarEncerrar(grupo, detalhe),
       pedido: { acao: 'encerrar', alvo: grupo.id },
       pronto: (r) => (r.abertos
         ? `Pedi para fechar; ${r.abertos} de ${r.pedidos} ${r.pedidos === 1 ? 'processo continua aberto' : 'processos continuam abertos'}. Se travou, use o Monitor de Atividade.`

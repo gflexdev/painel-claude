@@ -3,14 +3,14 @@
 // muito tempo sem leitura vale "sem leitura", nunca normal. O sistema e o chip são lidos uma vez a cada conexão que
 // sobe (a primeira leitura boa depois de uma que falhou); se essa leitura falhar, a linha some e a Carga nem nota.
 import {
-  LINUX_BASE, LINUX_DETAIL, LINUX_LIMPAR, LINUX_SISTEMA, MAC_BASE, MAC_DETAIL, MAC_LIMPAR, MAC_SISTEMA, parseCleanup, parseContainers,
+  LINUX_BASE, LINUX_DETAIL, LINUX_LIMPAR, LINUX_SISTEMA, MAC_BASE, MAC_DETAIL, MAC_LIMPAR, MAC_REMOTO_LIMPAR, MAC_SISTEMA, parseCleanup, parseContainers,
   parseLinuxBase, parseLinuxSistema, parseMacBase, parseMacSistema, parseProcesses, sections,
 } from './carga-ler.js';
 import { avaliar, medidaPior, pior, SEM_LEITURA } from './carga-nivel.js';
 import { agrupar, limpezasDisponiveis } from './carga-acoes.js';
 import { MAC_ID } from './config.js';
 
-export const INTERVALO_MS = Object.freeze({ mac: 10_000, linux: 30_000 });
+export const INTERVALO_MS = Object.freeze({ mac: 10_000, linux: 30_000, 'mac-remoto': 30_000 });
 const HISTORICO_MS = 60 * 60 * 1000;
 /** Sem leitura nova por três rodadas seguidas: a Máquina passa a "sem leitura". */
 const VELHA_APOS = 3;
@@ -24,13 +24,19 @@ const LIMPEZA_TIMEOUT_MS = 180_000;
 /** O modal mostra 5; manda mais para ele manter no lugar as linhas que já mostrava. */
 const TOP = 15;
 
-/** O Mac e as VPSs da lista `maquinas`, na ordem do medidor. */
-export function listaDeMaquinas(maquinas) {
+/**
+ * O Mac do painel e as Máquinas remotas da lista `maquinas`, na ordem do medidor. `tipo`: `mac` (o do painel, lido
+ * aqui), `linux` (uma VPS) ou `mac-remoto` (um Mac pelo ssh, ADR 0011). O nome do Mac do painel é o `nomeLocal`.
+ */
+export function listaDeMaquinas(maquinas, nomeLocal = 'Mac') {
   return [
-    { id: MAC_ID, nome: 'Mac', tipo: 'mac' },
-    ...maquinas.map((m) => ({ id: m.nome, nome: m.nome, tipo: 'linux', ssh: m.ssh })),
+    { id: MAC_ID, nome: nomeLocal, tipo: 'mac' },
+    ...maquinas.map((m) => ({ id: m.nome, nome: m.nome, tipo: m.so === 'darwin' ? 'mac-remoto' : 'linux', ssh: m.ssh })),
   ];
 }
+
+/** macOS: o Mac do painel ou um Mac remoto (os scripts e as leituras são os mesmos). */
+const ehMac = (maquina) => maquina.tipo !== 'linux';
 
 const curto = (error) => String(error?.message ?? error).split('\n').filter(Boolean).slice(-1)[0]?.slice(0, 200) ?? 'falhou';
 
@@ -49,7 +55,7 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
   /** Sistema e chip: não mudam com a conexão aberta. Falhar só apaga a linha (nada de "desconhecido"). */
   function lerSistema(maquina) {
     const st = estado.get(maquina.id);
-    const mac = maquina.tipo === 'mac';
+    const mac = ehMac(maquina);
     st.lendoSistema = run(maquina, mac ? MAC_SISTEMA : LINUX_SISTEMA, { timeout: SISTEMA_TIMEOUT_MS })
       .then((out) => { st.sistema = mac ? parseMacSistema(out) : parseLinuxSistema(out); })
       .catch((error) => {
@@ -64,8 +70,8 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
     if (st.lendo) return;
     st.lendo = true;
     try {
-      const out = await run(maquina, maquina.tipo === 'mac' ? MAC_BASE : LINUX_BASE, { timeout: LEITURA_TIMEOUT_MS });
-      const leitura = avaliar(maquina.tipo === 'mac' ? parseMacBase(out) : parseLinuxBase(out));
+      const out = await run(maquina, ehMac(maquina) ? MAC_BASE : LINUX_BASE, { timeout: LEITURA_TIMEOUT_MS });
+      const leitura = avaliar(ehMac(maquina) ? parseMacBase(out) : parseLinuxBase(out));
       const at = now();
       st.leitura = leitura;
       st.lidoEm = at;
@@ -110,7 +116,7 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
   }
 
   async function lerDetalhe(maquina) {
-    const out = await run(maquina, maquina.tipo === 'mac' ? MAC_DETAIL : LINUX_DETAIL, { timeout: DETALHE_TIMEOUT_MS });
+    const out = await run(maquina, ehMac(maquina) ? MAC_DETAIL : LINUX_DETAIL, { timeout: DETALHE_TIMEOUT_MS });
     const parts = sections(out);
     return {
       em: now(),
@@ -123,7 +129,8 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
   function medirLimpeza(maquina) {
     const st = estado.get(maquina.id);
     if (st.limpando || (st.limpeza && now() - st.limpeza.em < LIMPEZA_VALE_MS)) return;
-    st.limpando = run(maquina, maquina.tipo === 'mac' ? MAC_LIMPAR : LINUX_LIMPAR, { timeout: LIMPEZA_TIMEOUT_MS })
+    const script = { mac: MAC_LIMPAR, linux: LINUX_LIMPAR, 'mac-remoto': MAC_REMOTO_LIMPAR }[maquina.tipo];
+    st.limpando = run(maquina, script, { timeout: LIMPEZA_TIMEOUT_MS })
       .then((out) => {
         const cleanup = parseCleanup(out.split('\n'));
         st.limpeza = { em: now(), root: cleanup.root, limpezas: limpezasDisponiveis(maquina.tipo, cleanup) };

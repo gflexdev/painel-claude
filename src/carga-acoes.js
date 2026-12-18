@@ -1,7 +1,8 @@
 // O que pesa numa Máquina e o que o painel pode fazer nela (ADR 0003). A lista é fechada: limpar disco (comandos
 // fixos), encerrar um grupo de processos do próprio usuário no Mac (só pede para fechar, nunca força) e reiniciar um
-// container numa VPS. A `nota` de cada limpeza diz o que fica. O que vem da tela é só o id de um item da última leitura; nada dele vira texto de comando.
+// container numa VPS. Num Mac remoto (ADR 0011), só limpar o cache do npm. A `nota` de cada limpeza diz o que fica. O que vem da tela é só o id de um item da última leitura; nada dele vira texto de comando.
 import { basename } from 'node:path';
+import { NVM } from './remoto.js';
 
 const MB = 1e6;
 /** Limpeza que libera menos que isto nem aparece. */
@@ -16,7 +17,7 @@ const CLAUDE_CODE = /\/claude-code\/|\/claude\/versions\/|\/\.local\/bin\/claude
 const SONDA = new Set(['ps', '/bin/ps']);
 
 export const LIMPEZAS = Object.freeze({
-  npm: { titulo: 'Cache do npm', nota: 'o que já está instalado (o npm baixa de novo o que precisar)', comandos: ['npm cache clean --force'], tipos: ['mac'], root: false },
+  npm: { titulo: 'Cache do npm', nota: 'o que já está instalado (o npm baixa de novo o que precisar)', comandos: ['npm cache clean --force'], tipos: ['mac', 'mac-remoto'], root: false },
   docker: {
     titulo: 'Docker: imagens e cache de build sem uso',
     nota: 'volumes, containers e as imagens que eles usam',
@@ -30,10 +31,10 @@ export const LIMPEZAS = Object.freeze({
   apt: { titulo: 'Cache do apt', nota: 'os pacotes instalados', comandos: ['apt-get clean'], tipos: ['linux'], root: true },
 });
 
-/** Nome do grupo de um processo do Mac: o app (.app) ou o nome do programa. */
+/** Nome do grupo de um processo do Mac (o do painel ou um remoto): o app (.app) ou o nome do programa. */
 export function nomeDoGrupo(command, tipo) {
   // No Linux o Claude Code aparece com o nome da versão ("2.1.331-ed277cd").
-  if (tipo !== 'mac') return /^\d+\.\d+\.\d+(?:-\w+)?$/.test(command) || command === 'claude' ? 'Claude Code' : basename(command);
+  if (tipo === 'linux') return /^\d+\.\d+\.\d+(?:-\w+)?$/.test(command) || command === 'claude' ? 'Claude Code' : basename(command);
   if (CLAUDE_CODE.test(command) || basename(command) === 'claude') return 'Claude Code';
   const app = /\/([^/]+)\.app(?:\/|$)/.exec(command)?.[1];
   if (app) return app === 'Claude' ? 'Claude (app)' : app;
@@ -69,12 +70,14 @@ export function agrupar(processos, { tipo, ownUid, selfPid }) {
 
 const podeRoot = (root) => root === 'sim' || root === 'sudo';
 const comSudo = (comando, def, root) => (def.root && root === 'sudo' ? `sudo -n ${comando}` : comando);
+/** Num Mac remoto o npm é o do nvm, que o ssh sem login não carrega. */
+const comNode = (comando, tipo) => (tipo === 'mac-remoto' ? `${NVM}${comando}` : comando);
 
 /** Limpezas que valem a pena nesta Máquina, com o quanto cada uma libera e os comandos que rodam. */
 export function limpezasDisponiveis(tipo, { root, sizes }) {
   return Object.entries(LIMPEZAS)
     .filter(([id, def]) => def.tipos.includes(tipo) && (sizes[id] ?? 0) >= MIN_LIMPEZA_BYTES && (!def.root || podeRoot(root)))
-    .map(([id, def]) => ({ id, titulo: def.titulo, nota: def.nota, bytes: sizes[id], comandos: def.comandos.map((c) => comSudo(c, def, root)) }));
+    .map(([id, def]) => ({ id, titulo: def.titulo, nota: def.nota, bytes: sizes[id], comandos: def.comandos.map((c) => comNode(comSudo(c, def, root), tipo)) }));
 }
 
 /** Script da limpeza `id`, só se ela estava na última leitura do detalhe. */

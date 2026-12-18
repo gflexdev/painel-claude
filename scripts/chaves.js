@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR } from '../src/config.js';
 
-export const DEVICES = Object.freeze(['relogio', 'bancada', 'vps-dev']);
+/** Os aparelhos com Chave: o relógio, a bancada e as máquinas remotas cujos hooks falam pelo Túnel. */
+export const DEVICES = Object.freeze(['relogio', 'bancada', 'vps-dev', 'macbook']);
 export const KEYS_DIR = join(DATA_DIR, 'chaves');
 
 /**

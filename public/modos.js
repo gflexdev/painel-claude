@@ -1,6 +1,7 @@
 // Os modos e a demanda nas Telas (spec 3.9, quadros NovaDemanda, Investigacao, Entrega, Livre e Celular): os
 // cartões de modo da Nova demanda, a pílula do modo e a do estado, o bloco Modo, a proposta, a faixa de concluir e
 // a entrega. Puro, sem DOM; a mesma lista do servidor (src/modos.js), com os textos da tela.
+import { nomeLocal } from './nome-local.js';
 
 export const MODOS_DA_TELA = Object.freeze([
   Object.freeze({ valor: 'livre', nome: 'Livre', leitura: false, linha: 'Mexe no que você pedir, como no app.' }),
@@ -93,7 +94,7 @@ export function textoDaProposta({ modo, motivo }) {
 
 /** O texto debaixo do formulário Passar para Livre. */
 export function textoDoLivre({ modo, maquina, modelo }) {
-  const onde = maquina === 'mac' ? 'no Mac' : `na ${maquina}`;
+  const onde = maquina === 'mac' ? `no ${nomeLocal()}` : `na ${maquina}`;
   const nomeDoModelo = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' }[modelo] ?? modelo;
   return `Abre uma sessão Livre nesta demanda, ${onde}, na mesma pasta e com ${nomeDoModelo}. A ${nomeDoModo(modo)} é encerrada quando a nova abrir.`;
 }

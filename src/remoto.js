@@ -1,6 +1,7 @@
 // src/remoto.js
-// Sessão do motor numa VPS (spec do PR 2, 3.1): o SDK abre o `claude` de lá pelo ssh, com o stream-json no
-// stdin/stdout do ssh. Uma conexão por sessão, sem ControlMaster: se o mestre da Carga cair, as conversas seguem.
+// Sessão do motor numa Máquina remota (spec do PR 2, 3.1; ADR 0011 para o Mac remoto): o SDK abre o `claude` de lá
+// pelo ssh, com o stream-json no stdin/stdout do ssh. Uma conexão por sessão, sem ControlMaster: se o mestre da Carga
+// cair, as conversas seguem.
 // Aqui também ficam os scripts que o motor roda pelo runner da Carga (o fim do transcript, o histórico e o pkill).
 import { spawn } from 'node:child_process';
 import { VARIAVEIS_PROIBIDAS } from './ambiente.js';
@@ -17,20 +18,34 @@ export const OPCOES_SSH = Object.freeze([
 /** Entre aspas simples para o shell da VPS (a aspa de dentro vira '\''). */
 export const aspas = (valor) => `'${String(valor).replace(/'/g, "'\\''")}'`;
 
+/** O node do nvm, que o ssh sem login não carrega. Sem nvm, fica o node do PATH (no sh, um `.` que falha encerraria o script). */
+export const NVM = '[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; ';
+/** Num Mac remoto o ssh abre o zsh sem login: o PATH é só o do sistema, sem o ~/.local/bin (o claude) e sem o Homebrew. */
+export const PATH_DO_MAC = 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; ';
+
+/**
+ * Um script da Carga, da Mesa ou do cadastro para um Mac remoto: pelo /bin/sh, como no Mac do painel (o zsh de login
+ * de lá leria diferente um glob sem resultado ou um `$(…)` sem aspas), com o PATH acima.
+ */
+export const noShDoMac = (script) => `/bin/sh -c ${aspas(`${PATH_DO_MAC}\n${script}`)}`;
+
 /**
  * O comando que o ssh roda na VPS. A pasta é a absoluta vista lá; os args são os do SDK (o `command`, o claude do
  * Mac, não vai). Vão o PAINEL_MOTOR e só os CLAUDE_CODE_* / CLAUDE_AGENT_SDK_* que o motor ou o SDK somaram ou mudaram
  * (valor diferente do de `base`, o process.env do painel): o herdado do processo pai (token, id de sessão, e-mail) não
  * pode aparecer em texto puro na linha de comando do ssh.
- * @param {{ pasta: string, args: string[], env: Record<string, string|undefined>, base?: Record<string, string|undefined> }} entrada
+ * @param {{ pasta: string, args: string[], env: Record<string, string|undefined>, base?: Record<string, string|undefined>,
+ *   mac?: boolean }} entrada `mac`: a Máquina é um Mac remoto (tipo `mac-remoto`)
  */
-export function comandoRemoto({ pasta, args, env, base = {} }) {
+export function comandoRemoto({ pasta, args, env, base = {}, mac = false }) {
   const tirar = VARIAVEIS_PROIBIDAS.map((nome) => `-u ${nome}`);
   const repassar = Object.entries(env)
     .filter(([nome, valor]) => valor !== undefined && REPASSADAS.test(nome) && !VARIAVEIS_PROIBIDAS.includes(nome)
       && (nome === 'PAINEL_MOTOR' || valor !== base[nome]))
     .map(([nome, valor]) => `${nome}=${aspas(valor)}`);
-  return ['cd', aspas(pasta), '&&', 'exec', 'env', ...tirar, ...repassar, 'claude', ...args.map(aspas)].join(' ');
+  const comando = ['cd', aspas(pasta), '&&', 'exec', 'env', ...tirar, ...repassar, 'claude', ...args.map(aspas)].join(' ');
+  // Num Mac o claude está no ~/.local/bin e o node dos hooks e plugins vem do nvm; o token vem do ~/.zshenv de lá.
+  return mac ? `${PATH_DO_MAC}${NVM}${comando}` : comando;
 }
 
 const MAX_STDERR = 2000;
@@ -50,7 +65,7 @@ export function motivoDaSaida(codigo, nome) {
  */
 export function criarSpawnRemoto({ maquina, pasta, base = {}, spawnar = spawn, aoSair = () => {} }) {
   return ({ args, env, signal }) => {
-    const filho = spawnar('ssh', [...OPCOES_SSH, '--', maquina.ssh, comandoRemoto({ pasta, args, env, base })], { stdio: ['pipe', 'pipe', 'pipe'], signal });
+    const filho = spawnar('ssh', [...OPCOES_SSH, '--', maquina.ssh, comandoRemoto({ pasta, args, env, base, mac: maquina.tipo === 'mac-remoto' })], { stdio: ['pipe', 'pipe', 'pipe'], signal });
     let stderr = '';
     filho.stderr?.on('data', (parte) => { stderr = (stderr + parte).slice(-MAX_STDERR); });
     filho.on('exit', (codigo) => aoSair(motivoDaSaida(codigo, maquina.nome), stderr.trim()));

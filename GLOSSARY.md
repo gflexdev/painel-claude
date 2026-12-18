@@ -226,7 +226,8 @@ _Evitar_: agente, bichinho, robô, avatar
 ### Acesso de fora
 
 **Endereço do painel**:
-O único endereço por onde as **Telas** e a VPS chegam ao painel de fora do Mac: `https://painel.gflex.dev`.
+O único endereço por onde as **Telas** e as **Máquinas remotas** chegam ao painel de fora do Mac:
+`https://painel.gflex.dev`.
 _Evitar_: link do Tailscale, ts.net, URL pública
 
 **Túnel**:
@@ -244,15 +245,26 @@ A passkey (ou o código TOTP) do dono guardada no 1Password, que o **Access** pe
 _Evitar_: MFA, 2FA (na conversa com o dono)
 
 **Chave de aparelho**:
-A credencial de um aparelho que não faz login (relógio, display, VPS) no **Access**: um par Client-Id/Secret por
-aparelho, que se revoga sozinho. Não substitui o token do painel; vale junto com ele.
+A credencial de um aparelho que não faz login (relógio, display, **Máquina remota**) no **Access**: um par
+Client-Id/Secret por aparelho, que se revoga sozinho. Os aparelhos são uma lista fechada: `relogio`, `bancada`,
+`vps-dev` e `macbook`. Não substitui o token do painel; vale junto com ele.
 _Evitar_: service token, senha
 
 ### Máquinas
 
 **Máquina**:
-Um computador cujos números o painel lê: o Mac e cada VPS da lista. Pode ter sessões ou não.
+Um computador cujos números o painel lê: o **Mac do painel** e cada **Máquina remota** da lista. Pode ter sessões ou
+não.
 _Evitar_: servidor, host
+
+**Mac do painel**:
+O Mac onde o painel roda; a **Máquina** lida sem ssh. O nome que aparece na tela vem do `nomeLocal` do `config.json`
+("Mac" sem ele); o id é sempre `mac`. Quando o texto diz só "o Mac", é ele.
+
+**Máquina remota**:
+Uma **Máquina** que o painel alcança pelo ssh: uma VPS (Linux) ou outro Mac (ADR 0011). As sessões de lá chegam
+pelos hooks remotos e o motor abre sessões lá pelo ssh.
+_Evitar_: servidor remoto, nó
 
 **Carga**:
 O quanto uma **Máquina** está apertada, juntando processador, memória e disco: normal, alta, crítica ou sem

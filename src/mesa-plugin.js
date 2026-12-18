@@ -3,15 +3,13 @@
 // cada máquina e a leitura de cada resposta. Puro: quem roda é o runner da Carga (src/mesa-medicao.js). A Mesa lê só
 // os campos que conhece, pelo nome; regra de flow nenhuma mora aqui.
 import { caminhoValido, normalizar } from './cadastro.js';
-import { aspas } from './remoto.js';
+import { NVM, aspas } from './remoto.js';
 
 /** Da 0.49.0 em diante: a primeira com `mesa` no `--summary`. */
 const MINIMA = [0, 49, 0];
 export const ARQUIVO_DOS_PLUGINS = '~/.claude/plugins/installed_plugins.json';
 /** A lista na VPS, lida pelo ssh; o parse é no Mac, como o ~/.claude.json do PR 6. */
 export const SCRIPT_DOS_PLUGINS = 'head -c 1000000 "$HOME/.claude/plugins/installed_plugins.json"';
-/** Na VPS o node vem do nvm, que o ssh sem login não carrega. Sem nvm, fica o node do PATH. */
-const NVM = '. "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; ';
 
 const SESSAO = 'bash "$CLAUDE_PLUGIN_ROOT/skills/flow/scripts/session.sh"';
 const RASCUNHO = 'bash "$CLAUDE_PLUGIN_ROOT/skills/pr-review/scripts/rascunho.sh"';

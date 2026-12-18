@@ -1,9 +1,10 @@
 // A conversa de uma sessão do motor no detalhe: seus pedidos, as respostas do Claude, os passos (com os seguidos
 // juntados numa linha só) e os avisos do painel; e a demanda com o modo e a medição. Puro, sem DOM.
+import { nomeLocal } from './nome-local.js';
+
 const MAX_PASSOS_NO_RESUMO = 3;
 const MODO = Object.freeze({ livre: 'Livre', investigacao: 'Investigação', analise: 'Análise' });
 const MODELO = Object.freeze({ opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' });
-const MAQUINA = Object.freeze({ mac: 'Mac' });
 
 /**
  * Itens do servidor → linhas da tela. Passos seguidos viram { tipo: 'passos', passos: [item, ...] }; o Passo com erro
@@ -28,7 +29,7 @@ export function resumoDosPassos(passos) {
 /** "Livre, Opus, Mac". */
 export function linhaDoModo(info) {
   if (!info) return '';
-  return [MODO[info.modo] ?? info.modo, MODELO[info.modelo] ?? info.modelo, MAQUINA[info.maquina] ?? info.maquina].filter(Boolean).join(', ');
+  return [MODO[info.modo] ?? info.modo, MODELO[info.modelo] ?? info.modelo, info.maquina === 'mac' ? nomeLocal() : info.maquina].filter(Boolean).join(', ');
 }
 
 const milhares = (n) => (n >= 1000 ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}\u00a0mil` : String(n));

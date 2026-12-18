@@ -45,6 +45,7 @@ import { contadoresDoTopo } from './contadores.js';
 import { cbSvg, tituloDaPagina } from './marca.js';
 import { estadoDoPalco, textoDoPalco } from './vazio.js';
 import { createPalcoVazio } from './vazio-view.js';
+import { definirNomeLocal } from './nome-local.js';
 
 const TICK_MS = 1000;
 const $ = (id) => document.getElementById(id);
@@ -629,6 +630,7 @@ function onSnapshot(data) {
   if (reloadIfOutdated(incoming.version)) return;
   retryMs = RETRY_START_MS;
   snapshot = { ...incoming, features: incoming.features ?? {} };
+  definirNomeLocal(snapshot.nomeLocal);
   clockOffset = snapshot.now - Date.now();
   lastContactAt = Date.now();
   setOnline(true);
