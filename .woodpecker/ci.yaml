@@ -1,0 +1,41 @@
+# Publicação do painel no mac-m4 pelo Woodpecker da vps-dev (https://ci.gflex.dev — gflexdev/vps-development,
+# scripts/16; ADR 0012). Os PRs são testados pelo GitHub Actions (.github/workflows/test.yml); aqui só a main.
+# Em push na main: npm test e, se passar, o passo deploy chama o scripts/publicar.sh no mac-m4 (a chave do segredo
+# mac_m4_deploy_key só roda ele). Push que só mexe em *.md ou docs/ não publica.
+# Rodar o CI de novo na main, na vps-dev (evento manual, sem deploy: o segredo só vale para push):
+#   woodpecker-cli pipeline create --branch main gflexdev/painel-claude
+# Publicar de novo a main à mão: ssh mac-m4 'bash ~/.local/share/painel-claude/fonte/scripts/publicar.sh'
+when:
+  - event: push
+    branch: main
+  - event: manual
+    branch: main
+
+steps:
+  - name: test
+    image: node:22-bookworm
+    commands:
+      - npm ci --omit=optional --no-audit --no-fund
+      - npm test
+
+  # Plugin, não `commands`: segredo com filtro de imagem só chega a plugin. O `script` é descritivo (o comando forçado
+  # da chave ignora o que vem). Recusa do publicar.sh (sessão do motor em curso, main que não instala) deixa o passo
+  # vermelho e o painel como estava.
+  - name: deploy
+    image: appleboy/drone-ssh:1.8.4@sha256:99276dab0dc485e01ce2ffe1faab7af136808ad85734d84762aa46f61f7fb8d9
+    when:
+      - event: push
+        branch: main
+        path:
+          exclude: ['**/*.md', 'docs/**']
+    settings:
+      host: 100.69.66.124
+      port: 22
+      username: guisjl-core
+      key:
+        from_secret: mac_m4_deploy_key
+      # host key ECDSA do mac-m4: o cliente Go do plugin prefere ECDSA a ED25519
+      fingerprint: SHA256:XdoFQSaBc1Bw4TmVsmzh8vL+kuVaEDTGQ/kFV7f1IPs
+      command_timeout: 10m
+      script:
+        - publicar
