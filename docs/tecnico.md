@@ -869,6 +869,9 @@ PAINEL_DIR=/tmp/painel-teste PAINEL_PORT=7788 PAINEL_DEBUG=1 npm start
 - `bash instalar.sh --aqui` instala usando a própria pasta em vez de copiar.
 - `bash instalar.sh --sem-servico` faz tudo menos o serviço launchd. Serve para testar com outro `HOME`.
 - Reiniciar o serviço: `launchctl kickstart -k gui/$(id -u)/br.com.gflex.painel-claude`.
+- **Publicação no mac-m4** ([ADR 0012](adr/0012-publicacao-pelo-woodpecker.md)): push na `main` roda o
+  `.woodpecker/ci.yaml` no Woodpecker da vps-dev (`npm test` e o passo `deploy`, que chama o `scripts/publicar.sh`
+  lá pela chave do segredo `mac_m4_deploy_key`). A chave se monta, e se troca, com `bash scripts/publicar-chave.sh`.
 - Gerar o pacote para mandar a alguém: `bash scripts/empacotar.sh`. O resultado sai em
   `dist/painel-claude-AAAA-MM-DD.zip`, sem estado, tokens, segredos do firmware nem builds. O script para se achar
   algo com cara de token.

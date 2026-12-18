@@ -11,8 +11,11 @@ Toda mudança em `public/` (Tela, componente, texto, cor, animação) segue `doc
 - **Antes do PR**, rode `npm test`, abra a tela mudada em 320 px num painel de teste (nada passa da borda nem encosta)
   e peça ao dono o `/interface-review` da mudança (só ele inicia essa skill). Corrija os achados HIGH antes do merge.
 - **Painel de teste:** o servidor fixa a versão dos arquivos de `public/` quando sobe; reinicie-o depois de editar.
-- **Atualizar o painel instalado no Mac:** `bash instalar.sh` num checkout igual à `main` (o `npm run install-mac` não
-  copia o código, só refaz hooks e serviço).
+- **Atualizar o painel instalado:** ele roda no **mac-m4**, e o merge na `main` publica lá sozinho pelo Woodpecker
+  (`ci.gflex.dev`, ADR 0012); push só de `*.md` ou `docs/` não publica. Passo `deploy` vermelho por sessão do motor
+  em curso: publique de novo com `ssh mac-m4 'bash ~/.local/share/painel-claude/fonte/scripts/publicar.sh'` (o
+  `npm run install-mac` não copia o código, só refaz hooks e serviço). O MacBook é a Máquina remota `macbook`
+  (ADR 0011): não instale o painel nele.
 - **Revisão da plataforma toda:** `better-interface`, com o relatório em `docs/estudos/`.
 - **Decisão nova de interface** (muda uma regra de `docs/interface.md` ou diverge do canvas): registre-a no mesmo PR.
 
