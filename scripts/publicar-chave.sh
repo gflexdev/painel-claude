@@ -17,7 +17,8 @@ SEGREDO="mac_m4_deploy_key"
 COMENTARIO="woodpecker-painel-deploy"
 VPS_TAILNET_IP="100.75.63.114"
 CLI="~/.local/bin/woodpecker-cli"
-COMANDO='/bin/bash $HOME/.local/share/painel-claude/fonte/scripts/publicar.sh'
+# Atualiza o clone antes: assim roda sempre o publicar.sh da main nova (e o primeiro deploy acha o script).
+COMANDO='cd $HOME/.local/share/painel-claude/fonte && git fetch -q origin main && git reset -q --hard origin/main && exec /bin/bash scripts/publicar.sh'
 
 log() { printf '\n==> %s\n' "$*"; }
 

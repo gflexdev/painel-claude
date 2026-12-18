@@ -1,6 +1,6 @@
 #!/bin/bash
 # Publica a main do GitHub no Mac do painel (o mac-m4). Quem chama é o passo deploy do Woodpecker
-# (.woodpecker/ci.yaml), pela chave woodpecker-painel-deploy, presa a este script no authorized_keys (ADR 0012).
+# (.woodpecker/ci.yaml), pela chave woodpecker-painel-deploy, que no authorized_keys só atualiza o clone e roda este script (ADR 0012).
 # À mão, no mac-m4:  bash ~/.local/share/painel-claude/fonte/scripts/publicar.sh
 #
 # Usa um clone só dele (~/.local/share/painel-claude/fonte), sempre igual à origin/main, e não o checkout de trabalho.
