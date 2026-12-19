@@ -69,10 +69,11 @@ export function resumoDaLista(grupos) {
 
 export const nomeDoGrupo = (cliente) => cliente ?? 'Sem cliente';
 
-export function subtituloDoGrupo({ cliente, projetos }) {
-  if (cliente && !projetos.length) return 'nenhum projeto';
-  const quantos = contar(projetos.length, 'projeto', 'projetos');
-  return cliente ? quantos : `${quantos} · o Cliente se escolhe na página do projeto`;
+/** "3 projetos · rede oab-vpn": o grupo de um Cliente diz a rede dele (#235); internet é dita sem "rede". */
+export function subtituloDoGrupo({ cliente, projetos, rede = 'internet' }) {
+  const quantos = projetos.length ? contar(projetos.length, 'projeto', 'projetos') : 'nenhum projeto';
+  if (!cliente) return `${quantos} · o Cliente se escolhe na página do projeto`;
+  return `${quantos} · ${rede === 'internet' ? rede : `rede ${rede}`}`;
 }
 
 /** Cada opção da escolha do Cliente na página do projeto: os Clientes com a conta, o "Sem cliente" e o "Novo cliente…". */

@@ -14,7 +14,7 @@ import { createControl } from './control.js';
 import { createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
-import { createTesteDeRede } from './redes.js';
+import { createTesteDeRede, redeDoProjeto } from './redes.js';
 import { escolhaDoProjeto, maquinasDaEscolha, sessoesPorMaquina } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
@@ -394,9 +394,12 @@ const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => featur
 const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
 /** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */
 let ajustesDaEscolha = config.escolha;
+/** Os Blocos da Ficha de um Cliente, para a rede dele (src/redes.js); sem banco (motor desligado), nenhum: internet. */
+const fichaDoCliente = (nome) => banco?.fichaDoCliente(nome) ?? [];
 const redes = createTesteDeRede({ maquinas: maquinasEscolha, run: cargaRun, testes: () => ajustesDaEscolha.testesDeRede, onErro: logError });
 const escolhaRoutes = createEscolhaRoutes({
   projetos: () => projetosDaEscolha(cadastroEmMemoria, maquinasEscolha.map((m) => m.id)),
+  fichaDoCliente,
   maquinas: () => maquinasEscolha,
   sessoes: () => store.all(),
   niveis: () => Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
@@ -509,6 +512,8 @@ const projetosRoutes = createProjetosRoutes({
   estadoDe: (id) => estadoDe(id),
   maquinas: () => maquinasEscolha.map((m) => m.id),
   run: cargaRun,
+  // As redes que um Cliente pode escolher: as que têm Teste de rede nos Ajustes (#235).
+  redes: () => Object.keys(ajustesDaEscolha.testesDeRede),
   isOn: (chave) => features[chave] === true,
   hasToken,
   log,
@@ -559,7 +564,7 @@ const modeloDaMesa = (() => {
 /** A Escolha da Mesa: a mesma da Nova demanda, com o clone de cada máquina no lugar da pasta cadastrada. */
 const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
   projeto: { nome: raia.projeto, pastas: raia.clones },
-  padroes: ajustesDaEscolha.padroesDeRede,
+  rede: redeDoProjeto(cadastroEmMemoria.find((p) => p.nome.toLowerCase() === String(raia.projeto).toLowerCase())?.cliente, fichaDoCliente),
   maquinas: maquinasEscolha,
   contagem: sessoesPorMaquina(store.all()),
   limites: ajustesDaEscolha.limiteDeSessoes,

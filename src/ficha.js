@@ -3,6 +3,7 @@
 // banco é de quem chama (src/projetos-rotas.js). Os fixos e a conta do teto são os de public/blocos.js.
 
 import { caracteresDoBloco, fichaParaVer, milhar, TETO_DA_FICHA } from '../public/blocos.js';
+import { INTERNET } from './config.js';
 
 export const MAX_TITULO_DO_BLOCO = 60;
 export const MAX_BANCOS = 30;
@@ -46,16 +47,28 @@ function bancosDoCorpo(valor) {
   return [...new Set(nomes)];
 }
 
+/**
+ * A rede do Bloco Rede e acesso (#235): uma das redes dos Ajustes, ou a já gravada (que pode ter saído dos Ajustes
+ * depois); internet, ou nada, é a falta de rede e não se guarda.
+ */
+function redeDoCorpo(valor, redes, gravada) {
+  if (valor == null || valor === INTERNET) return null;
+  if (typeof valor !== 'string' || !(redes.includes(valor) || valor === gravada)) {
+    throw new Error(`"${valor}" não é uma rede dos Ajustes: escolha uma delas ou internet`);
+  }
+  return valor;
+}
+
 /** Troca o Bloco no lugar dele (ou põe no fim); o que ficou vazio sai. */
 function trocar(gravados, bloco) {
-  const fica = bloco.nada || bloco.texto || bloco.bancos?.length;
+  const fica = bloco.nada || bloco.texto || bloco.bancos?.length || bloco.rede;
   const achou = gravados.some((b) => b.chave === bloco.chave);
   if (!achou) return fica ? [...gravados, bloco] : gravados;
   return gravados.flatMap((b) => (b.chave !== bloco.chave ? [b] : fica ? [bloco] : []));
 }
 
 /** O Bloco a gravar, conferido; o teto é de quem chama. */
-function blocoDoCorpo(gravados, corpo, fixos) {
+function blocoDoCorpo(gravados, corpo, fixos, redes) {
   if (corpo.chave != null && typeof corpo.chave !== 'string') throw new Error('Bloco desconhecido');
   if (corpo.texto != null && typeof corpo.texto !== 'string') throw new Error('o texto do Bloco deve ser um texto');
   if (corpo.nada != null && typeof corpo.nada !== 'boolean') throw new Error('nada deve ser true ou false');
@@ -63,9 +76,14 @@ function blocoDoCorpo(gravados, corpo, fixos) {
   const mais = corpo.chave == null || (corpo.chave.startsWith(MAIS) && gravados.some((b) => b.chave === corpo.chave));
   if (!fixo && !mais) throw new Error('Bloco desconhecido');
   if (corpo.bancos != null && corpo.chave !== 'bancos') throw new Error('só o Bloco Bancos guarda nomes do catálogo db');
+  if (corpo.rede != null && corpo.chave !== 'rede') throw new Error('só o Bloco Rede e acesso guarda a rede');
   const nada = corpo.nada === true;
   const texto = nada ? '' : textoDoBloco(corpo.texto);
   if (fixo?.chave === 'bancos') return { chave: fixo.chave, texto, nada, bancos: nada ? [] : bancosDoCorpo(corpo.bancos) };
+  if (fixo?.chave === 'rede') {
+    const rede = nada ? null : redeDoCorpo(corpo.rede, redes, gravados.find((b) => b.chave === 'rede')?.rede);
+    return { chave: fixo.chave, texto, nada, ...(rede && { rede }) };
+  }
   if (fixo) return { chave: fixo.chave, texto, nada };
 
   const titulo = tituloDoMais(corpo, gravados, fixos);
@@ -77,11 +95,12 @@ function blocoDoCorpo(gravados, corpo, fixos) {
  * Corpo de POST …/ficha → os Blocos gravados com este trocado. Sem chave, cria um Bloco a mais. Passar do teto é
  * recusado com quanto cabe neste Bloco. Lança Error com a mensagem para a pessoa.
  * @param {object[]} gravados os Blocos de hoje
- * @param {{ chave?: string, titulo?: string, texto?: string, nada?: boolean }} corpo
+ * @param {{ chave?: string, titulo?: string, texto?: string, nada?: boolean, bancos?: string[], rede?: string }} corpo
  * @param {{ chave: string, titulo: string }[]} fixos
+ * @param {string[]} [redes] as redes dos Ajustes, que o Bloco Rede e acesso aceita (além de internet)
  */
-export function salvarNaFicha(gravados, corpo, fixos) {
-  const bloco = blocoDoCorpo(gravados, corpo, fixos);
+export function salvarNaFicha(gravados, corpo, fixos, redes = []) {
+  const bloco = blocoDoCorpo(gravados, corpo, fixos, redes);
   const novos = trocar(gravados, bloco);
   const total = fichaParaVer(novos, fixos).caracteres;
   if (total > TETO_DA_FICHA) {

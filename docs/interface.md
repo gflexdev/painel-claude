@@ -431,6 +431,15 @@ botões) e só valores que já são tokens: nenhum token novo.
   **Editar e aceitar** e **Descartar**. Editar troca o Proposto por um campo, com **Aceitar com a edição** e Cancelar.
   Respondido, o Bloco fecha com "✓ Aceito" (no verde do parada) ou "Descartado: fica o de hoje"; o Bloco sem proposta
   diz isso e não pede resposta. No pé, o teto com o que já foi aceito.
+- **A rede do Cliente (#235):** o Bloco Rede e acesso tem o campo **Rede** (um `select` com as redes dos Ajustes e
+  internet, o porquê ao lado, como no quadro). Internet é a falta de escolha: não se guarda e não deixa o Bloco escrito
+  sozinho. A rede gravada que saiu dos Ajustes continua no `select`, marcada, com "(fora dos Ajustes)". Lido, o Bloco
+  mostra a rede numa etiqueta ("rede `oab-vpn`") acima do texto, como os bancos. A cabeça do grupo na lista diz
+  "N projetos · rede oab-vpn" ou "· internet".
+- **As redes nos Ajustes (#235, sem quadro):** a seção dos padrões ("Rede de cada projeto") saiu com o cálculo da rede
+  pelo caminho. As redes passam a ser as do **Redes e Teste de rede**: cada cartão tem o nome da rede e o ✕ numa linha,
+  o host:porta embaixo e o estado de cada máquina; **+ Rede** acrescenta. Rede sem host:porta não se grava (o
+  servidor a descarta e o "Salvo." conta as que ficaram de fora).
 - **Estados da Análise no bloco Fichas:** rodando (o selo Análise e "Ver no Detalhe"), **terminou sem entrega**
   (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
@@ -484,7 +493,8 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
 - **O que o #242 construiu, e como** (o resto entra com o Ticket de cada bloco):
   - A linha da Nova demanda diz "num worktree novo a partir da branch padrão do GitHub" (o dono não lê `origin/<base>`)
     e, na Investigação e na Análise, "lendo no clone, sem worktree", que é o que acontece nelas.
-  - O campo Spec entra com o #250, e a linha da rede segue vindo da escolha até o #235 (a Ficha). Os textos e os
+  - O campo Spec entra com o #250. A linha da rede vem da Ficha desde o #235: "Rede do projeto: **oab-vpn**, da Ficha
+    do cliente OAB-RJ", ou ", porque o projeto não tem Cliente" (internet). Os textos e os
     estilos do cartão de Máquina ficam em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
   - A página da Demanda é uma tela fora do menu (`demanda-view.js`): o menu segue marcando a visão de origem, e o
     título do alto diz "Demanda". Do Detalhe, o ‹ diz "Sessão" e volta a ele. Entram depois: o Espera você (#243) antes

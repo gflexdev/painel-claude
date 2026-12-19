@@ -4,21 +4,24 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:net';
 import { promisify } from 'node:util';
-import { PADROES_DE_PARTIDA } from '../src/config.js';
-import { createTesteDeRede, lerTeste, redeDoProjeto, scriptDoTeste } from '../src/redes.js';
+import { createTesteDeRede, lerTeste, redeDaFicha, redeDoProjeto, scriptDoTeste } from '../src/redes.js';
 
 const MAC = Object.freeze({ id: 'mac', nome: 'Mac', tipo: 'mac' });
 const VPS = Object.freeze({ id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', ssh: 'vps-dev' });
 
-test('redeDoProjeto: a palavra casa com um trecho inteiro de qualquer pasta do projeto; sem padrão, internet', () => {
-  const oab = ['/u/dev/gflex/oabrj/oabrj-convenios', '/home/dev/projects/oabrj-convenios'];
-  assert.deepEqual(redeDoProjeto(oab, PADROES_DE_PARTIDA), { rede: 'oab-vpn', padrao: 'oabrj' });
-  // Plano na VPS, herda a rede do caminho do Mac.
-  const onebeat = ['/home/dev/projects/system-view-api', '/u/dev/gflex/onebeat/system-view-api'];
-  assert.deepEqual(redeDoProjeto(onebeat, PADROES_DE_PARTIDA), { rede: 'onebeat-vpn', padrao: 'onebeat|jaguar|hering' });
-  assert.equal(redeDoProjeto(['/u/dev/Hering_Jaguar.plus'], PADROES_DE_PARTIDA).rede, 'onebeat-vpn');
-  assert.deepEqual(redeDoProjeto(['/u/dev/smithering'], PADROES_DE_PARTIDA), { rede: 'internet', padrao: null });
-  assert.deepEqual(redeDoProjeto(['/u/dev/oabrj'], []), { rede: 'internet', padrao: null });
+test('redeDoProjeto: a do Bloco Rede e acesso da Ficha do cliente; sem Cliente, sem escolha ou nada específico, internet', () => {
+  const fichas = {
+    'OAB-RJ': [{ chave: 'quem-e', texto: 'A Ordem', nada: false }, { chave: 'rede', texto: 'VPN Cisco', nada: false, rede: 'oab-vpn' }],
+    GFLEX: [{ chave: 'rede', texto: 'Tudo pela internet.', nada: false }],
+    Onebeat: [{ chave: 'rede', texto: '', nada: true }],
+  };
+  const ficha = (nome) => fichas[nome] ?? [];
+  assert.deepEqual(redeDoProjeto('OAB-RJ', ficha), { rede: 'oab-vpn', cliente: 'OAB-RJ' });
+  assert.deepEqual(redeDoProjeto('GFLEX', ficha), { rede: 'internet', cliente: 'GFLEX' });
+  assert.deepEqual(redeDoProjeto('Onebeat', ficha), { rede: 'internet', cliente: 'Onebeat' });
+  assert.deepEqual(redeDoProjeto('Novo', ficha), { rede: 'internet', cliente: 'Novo' }, 'Ficha ainda vazia');
+  assert.deepEqual(redeDoProjeto(null, () => assert.fail('sem Cliente não lê Ficha')), { rede: 'internet', cliente: null });
+  assert.equal(redeDaFicha([]), 'internet');
 });
 
 test('scriptDoTeste: nc -G no Mac, /dev/tcp no Linux, todas as redes ao mesmo tempo; lerTeste lê o que ele imprime', () => {

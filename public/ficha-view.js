@@ -3,7 +3,7 @@
 // alto, os Blocos nos quatro estados (ainda não escrito, nada específico, escrito, editando) e o Bloco a mais. Cada
 // Bloco se abre e se salva sozinho; o rascunho dele fica aqui, então o redesenho da página não perde o que se digitou.
 // Camada de DOM sobre blocos.js, que conta os caracteres.
-import { contaDoBlocoAberto, rotuloDoTeto, tetoComRascunhos } from './blocos.js';
+import { contaDoBlocoAberto, opcoesDaRede, rotuloDoTeto, tetoComRascunhos } from './blocos.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
 import { icone } from './icone.js';
@@ -67,19 +67,21 @@ function alertaVivo() {
  *   página que pinte de novo, com a Ficha nova quando ela mudou no servidor.
  */
 export function createFichaView({ api, confirmacao, aoMudar }) {
-  /** chave → { titulo, texto, nada, bancos, pendente, erro, salvando }: o que está aberto. */
+  /** chave → { titulo, texto, nada, bancos, rede, pendente, erro, salvando }: o que está aberto. */
   const rascunhos = new Map();
   /** O que recebe o foco no próximo desenho (um seletor), depois de abrir, salvar, cancelar ou tirar. */
   let foco = null;
   let ficha = null;
   let rota = '';
   let cliente = '';
+  /** As redes dos Ajustes, que o Bloco Rede e acesso oferece (#235). */
+  let redes = [];
   let pode = false;
   let teto = null;
 
   function abrir(bloco) {
-    rascunhos.set(bloco.chave, { titulo: bloco.titulo ?? '', texto: bloco.texto ?? '', nada: bloco.nada ?? false, bancos: [...(bloco.bancos ?? [])], pendente: '' });
-    foco = `${seletor(bloco.chave)} :is(input, textarea)`;
+    rascunhos.set(bloco.chave, { titulo: bloco.titulo ?? '', texto: bloco.texto ?? '', nada: bloco.nada ?? false, bancos: [...(bloco.bancos ?? [])], rede: bloco.rede ?? null, pendente: '' });
+    foco = `${seletor(bloco.chave)} :is(input, select, textarea)`;
     aoMudar();
   }
 
@@ -93,6 +95,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   function corpoDe(chave, r, fixo) {
     if (!fixo) return { ...(chave === NOVO ? {} : { chave }), titulo: r.titulo, texto: r.texto };
     const corpo = { chave, texto: r.texto, nada: r.nada };
+    if (chave === 'rede') return { ...corpo, rede: r.rede ?? 'internet' };
     return chave === 'bancos' ? { ...corpo, bancos: bancosDoRascunho(r) } : corpo;
   }
 
@@ -177,6 +180,13 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     } else if (bloco.estado === 'nada') {
       no.append(el('p', 'bloco-nada', 'Nada específico.'));
     } else {
+      if (bloco.rede) {
+        const dado = el('span', 'bloco-dado', 'rede');
+        dado.append(el('code', '', bloco.rede));
+        const dados = el('div', 'bloco-dados');
+        dados.append(dado);
+        no.append(dados);
+      }
       if (bloco.bancos?.length) {
         const dados = el('div', 'bloco-dados');
         dados.append(...bloco.bancos.map((nome) => {
@@ -227,6 +237,21 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     return no;
   }
 
+  /** O campo Rede do Bloco Rede e acesso: as redes dos Ajustes e internet, com o porquê ao lado (quadro Web-Cad-Cliente). */
+  function campoDaRede(r, aoMudar) {
+    const select = el('select', 'bloco-entrada');
+    select.append(...opcoesDaRede(redes, r.rede).map((o) => {
+      const opcao = el('option', '', o.texto);
+      opcao.value = o.valor;
+      opcao.selected = o.marcada;
+      return opcao;
+    }));
+    select.addEventListener('change', () => { r.rede = select.value === 'internet' ? null : select.value; aoMudar(); });
+    const linha = el('div', 'bloco-linha');
+    linha.append(campo('Rede', select), el('span', 'projeto-ajuda', 'O Teste de rede e a escolha da máquina usam esta rede em todos os projetos do Cliente. As redes vêm dos Ajustes.'));
+    return linha;
+  }
+
   function blocoAberto(chave, bloco) {
     const r = rascunhos.get(chave);
     const fixo = bloco?.fixo ?? false;
@@ -262,6 +287,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       no.append(campo('Título', titulo));
     }
     if (chave === 'bancos') no.append(campoDosBancos(r, aoDigitar));
+    if (chave === 'rede') no.append(campoDaRede(r, aoDigitar));
     const texto = el('textarea', 'bloco-entrada');
     texto.value = r.texto;
     texto.addEventListener('input', () => { r.texto = texto.value; aoDigitar(); });
@@ -294,10 +320,11 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   return {
     /**
      * A seção da Ficha do cliente.
-     * @param {{ ficha: object, rotaNaApi: string, nome: string, pode: boolean }} dados rotaNaApi: /api/clientes/<nome>
+     * @param {{ ficha: object, redes?: string[], rotaNaApi: string, nome: string, pode: boolean }} dados rotaNaApi:
+     *   /api/clientes/<nome>; redes: as dos Ajustes
      */
     secao(dados) {
-      ({ ficha, rotaNaApi: rota, nome: cliente, pode } = dados);
+      ({ ficha, rotaNaApi: rota, nome: cliente, pode, redes = [] } = dados);
       const no = el('section', 'projeto-vidro');
       const topo = el('div', 'ficha-topo');
       const tetoNo = el('div', 'teto');
