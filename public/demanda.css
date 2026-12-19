@@ -68,3 +68,20 @@
   .demanda-sessao-titulo, .demanda-sessao-branch { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
   .demanda-sessao-ramo { flex-direction: row; flex-wrap: wrap; gap: 0 var(--cb-esp-2); }
 }
+
+/* ---------- Espera você (#243): o cartão de Máquina da filha (cartao-maquina.css) e as perguntas das filhas ---------- */
+.demanda-espera { color: var(--cb-esperando-texto); }
+.demanda-pergunta {
+  display: flex; align-items: center; gap: var(--cb-esp-3); padding: var(--cb-esp-3) var(--cb-esp-3-5);
+  border: var(--cb-aceso-borda); border-radius: var(--cb-raio-cartao); background: var(--cb-aceso-fundo); color: inherit; text-decoration: none;
+}
+.demanda-pergunta:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.demanda-pergunta .astro { --astro: 24px; flex: none; }
+.demanda-pergunta-texto { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.demanda-pergunta-cabeca { color: var(--cb-esperando-texto); font-size: var(--cb-letra); font-weight: 600; overflow-wrap: anywhere; }
+.demanda-pergunta-frase { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); overflow-wrap: anywhere; }
+.demanda-pergunta-botao {
+  display: inline-flex; flex: none; align-items: center; min-height: 36px; padding: 0 var(--cb-esp-3-5);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 18%, transparent); border-radius: var(--cb-raio-item);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); color: var(--cb-tinta); font-size: var(--cb-letra); font-weight: 600;
+}

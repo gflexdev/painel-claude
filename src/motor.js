@@ -778,7 +778,7 @@ export function createMotor(deps) {
         cartoes.delete(id);
         cartao.responder(`O dono escolheu a ${nome}: a filha ${filha} («${cartao.titulo}») abriu lá${branch ? `, na branch ${branch}` : ''}. Ela trabalha sozinha; siga o seu plano.`);
       }
-      anotar(id, [{ tipo: 'filha', recusa: false, filhaId: filha, maquina: nome, titulo: cartao.titulo, texto: `Filha aberta na ${nome} por você: ${cartao.titulo}`, em: agora() }]);
+      anotar(id, [{ tipo: 'filha', recusa: false, filhaId: filha, maquina: nome, noMac: maquina === MAC_ID, titulo: cartao.titulo, texto: `Filha aberta na ${nome} por você: ${cartao.titulo}`, em: agora() }]);
       return filha;
     },
     /** O dono recusou a filha: o motivo vai à principal, que segue sem ela. Lança se o motivo falta ou o cartão já foi respondido. */

@@ -22,3 +22,9 @@ export const maquinaDaSessao = (maquina, nomeLocal) => (maquina === 'mac' ? nome
 
 /** A branch do worktree e de onde ela saiu; a sessão sem worktree lê no clone. */
 export const branchDaSessao = ({ branch, base }) => (branch ? { branch, nota: `de ${base}` } : { branch: null, nota: 'no clone, sem branch' });
+
+/** A linha coral da pergunta de uma filha no Espera você: "#237 · Regras do painel, na macbook, pergunta". */
+export function cabecaDaPerguntaDaFilha({ nome, ticket, maquina }, nomeLocal) {
+  const numero = ticket?.split('#')[1];
+  return `${numero ? `#${numero} · ` : ''}${nome}, ${maquina === 'mac' ? 'no' : 'na'} ${maquinaDaSessao(maquina, nomeLocal)}, pergunta`;
+}

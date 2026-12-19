@@ -215,10 +215,10 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
     sessoes: [
       ...sessoesDoMotor.map((s) => ({
         id: s.id, nome: doSnapshot(s.id)?.name ?? s.titulo ?? demanda.titulo, papel: s.principalId ? 'filha' : 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
-        base: s.base ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
+        base: s.base ?? null, ticket: s.ticket ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
       })),
       ...ligacoes.map((l) => ({
-        id: l.sessaoId, nome: l.titulo, papel: null, modo: null, maquina: l.maquina, branch: null, base: null, status: situacao(l.sessaoId),
+        id: l.sessaoId, nome: l.titulo, papel: null, modo: null, maquina: l.maquina, branch: null, base: null, ticket: null, status: situacao(l.sessaoId),
         desligada: false, deFora: true,
       })),
     ],

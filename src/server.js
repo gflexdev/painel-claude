@@ -810,6 +810,7 @@ async function detalheDoMotor(id, pular, paginas) {
     entrega: demanda && banco.ultimaEntrega(demanda.id),
     entregas: demanda ? banco.contarEntregas(demanda.id) : 0,
     sessoesDaDemanda: demanda ? banco.sessoesDaDemanda(demanda.id).length : 1,
+    cartaoFilha: motor.cartaoDaFilha(id),
     proposta: sessao.propostaModo ? { modo: sessao.propostaModo, motivo: sessao.propostaMotivo } : null,
     medicao: banco.medicao(id),
     motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina, worktree: sessao.worktree, branch: sessao.branch, base: sessao.base },
