@@ -131,7 +131,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar, worktrees } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar, worktrees, settingsDoMac = () => '{}' } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -156,6 +156,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     agora: () => 1000,
     gerarId: () => { n += 1; return `sessao-${n}`; },
     maquinas,
+    settingsDoMac,
     run: run.run,
     spawnar: spawn.spawnar,
     pastaLocal: '/u/painel',
@@ -192,7 +193,7 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.equal(options.model, 'haiku');
     assert.equal(options.sessionId, id);
     assert.equal('resume' in options, false);
-    assert.equal('settingSources' in options, false);
+    assert.deepEqual(options.settingSources, ['project'], 'o Perfil do painel no lugar da configuração do usuário');
     assert.equal('ANTHROPIC_API_KEY' in options.env, false);
     assert.equal(options.env.PAINEL_MOTOR, '1');
     assert.equal('spawnClaudeCodeProcess' in options, false);
@@ -613,10 +614,71 @@ test('abrir na VPS: o claude do Mac como executável, uma pasta do Mac no cwd e 
   const [{ bin, argv, opcoes }] = spawn.chamadas;
   assert.equal(bin, 'ssh');
   assert.deepEqual(argv.slice(-3, -1), ['--', 'vps-dev']);
-  assert.match(argv.at(-1), /^cd '\/home\/dev\/projects\/loja' && exec env /);
+  assert.match(argv.at(-1), /^for V in LOG_JOB_URL LOG_JOB_API_KEY; do .*; done; cd '\/home\/dev\/projects\/loja' && exec env /);
   assert.match(argv.at(-1), / PAINEL_MOTOR='1' /);
   assert.match(argv.at(-1), / claude '--output-format' 'stream-json'$/);
   assert.equal(opcoes.signal, sinal);
+});
+
+test('Perfil do painel: no Mac e na VPS, só o CLAUDE.md do projeto, os plugins da lista, o modo auto, sem conectores do claude.ai nem memória automática', async () => {
+  const { motor, abertas, spawn } = montar();
+  await abrir(motor);
+  await abrirNaVps(motor);
+  for (const { options } of abertas) {
+    assert.deepEqual(options.settingSources, ['project']);
+    assert.deepEqual(options.settings.enabledPlugins, {
+      'mattpocock-skills@claude-plugins-official': true, 'ponytail@ponytail': true, 'jaguar-plus@onebeat': true,
+      'qa-system@qa-auto-system': true, 'log-job@log-job': true,
+    });
+    assert.equal(options.settings.permissions.defaultMode, 'auto');
+    assert.equal(options.env.ENABLE_CLAUDEAI_MCP_SERVERS, 'false');
+    assert.equal(options.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY, '1');
+  }
+  abertas[1].options.spawnClaudeCodeProcess({ command: 'claude', args: [], env: abertas[1].options.env, signal: undefined });
+  const comando = spawn.chamadas[0].argv.at(-1);
+  assert.match(comando, / ENABLE_CLAUDEAI_MCP_SERVERS='false' /, 'o desligamento dos conectores chega ao claude de lá');
+  assert.match(comando, / CLAUDE_CODE_DISABLE_AUTO_MEMORY='1' /);
+});
+
+test('Perfil do painel: o log-job recebe a chave do settings.json da própria Máquina, e só ela; na VPS o valor não passa pelo ssh', async () => {
+  const settings = JSON.stringify({ env: { LOG_JOB_URL: 'https://log.exemplo', LOG_JOB_API_KEY: 'chave-do-mac', OUTRA: 'fica' }, model: 'opus' });
+  const { motor, abertas, spawn } = montar({ settingsDoMac: () => settings });
+  await abrir(motor);
+  await abrirNaVps(motor);
+  const [mac, vps] = abertas.map((q) => q.options.env);
+  assert.equal(mac.LOG_JOB_URL, 'https://log.exemplo');
+  assert.equal(mac.LOG_JOB_API_KEY, 'chave-do-mac');
+  assert.equal('OUTRA' in mac, false, 'do settings.json do usuário só vem o log-job');
+  abertas[1].options.spawnClaudeCodeProcess({ command: 'claude', args: [], env: vps, signal: undefined });
+  const comando = spawn.chamadas[0].argv.at(-1);
+  assert.equal(comando.includes('chave-do-mac'), false, 'a chave do Mac não vai para a VPS');
+  assert.match(comando, /LOG_JOB_URL LOG_JOB_API_KEY; do .*"\$HOME\/\.claude\/settings\.json".*cd '\/home\/dev\/projects\/loja' && exec env /, 'a VPS lê a dela, antes de abrir o claude');
+});
+
+test('Perfil do painel: sem settings.json ou sem o log-job nele, a sessão abre assim mesmo', async () => {
+  for (const settingsDoMac of [() => { throw new Error('ENOENT'); }, () => 'não é json', () => '{"env":{"LOG_JOB_URL":3}}']) {
+    const { motor, abertas } = montar({ settingsDoMac });
+    await abrir(motor);
+    assert.equal('LOG_JOB_URL' in abertas[0].options.env, false);
+  }
+});
+
+test('Perfil do painel: o plugin da lista que falta na Máquina aparece no Detalhe, e a sessão segue', async () => {
+  // Como o init do claude real: `name` é o do plugin.json (o jaguar-plus se chama jp), `source` é a chave instalada.
+  const instalado = (source) => ({ name: source === 'jaguar-plus@onebeat' ? 'jp' : source.split('@')[0], path: '/home/dev/.claude/plugins/cache/x/1.0.0', source });
+  const { motor, abertas, store } = montar();
+  const id = await abrirNaVps(motor);
+  abertas[0].empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none',
+    plugins: ['mattpocock-skills@claude-plugins-official', 'jaguar-plus@onebeat', 'qa-system@qa-auto-system', 'cc-plugin-telemetry@builtin'].map(instalado) });
+  await assentar();
+  assert.deepEqual((await motor.conversa(id)).filter((item) => item.tipo === 'aviso').map((item) => item.texto),
+    ['Plugins do Perfil do painel que faltam na vps-dev: ponytail, log-job. A sessão segue sem eles.']);
+  assert.equal(store.marcas.some(([, desligada]) => desligada), false);
+  const completo = await abrir(motor);
+  abertas[1].empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none',
+    plugins: ['mattpocock-skills@claude-plugins-official', 'ponytail@ponytail', 'jaguar-plus@onebeat', 'qa-system@qa-auto-system', 'log-job@log-job'].map(instalado) });
+  await assentar();
+  assert.equal((await motor.conversa(completo)).some((item) => item.tipo === 'aviso'), false);
 });
 
 test('ssh da VPS: o CLAUDE_CODE_* herdado do processo do painel fica fora da linha de comando; o que o motor e o SDK somam vai', async () => {

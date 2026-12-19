@@ -14,7 +14,7 @@ const { CONFIG_FILE, loadConfig, normalizeMaquinas, normalizeNomeLocal, saveMaqu
 const { createCarga, listaDeMaquinas } = await import('../src/carga.js');
 const { MAC_BASE, MAC_DETAIL, MAC_REMOTO_LIMPAR, MAC_SISTEMA, parseMacBase } = await import('../src/carga-ler.js');
 const { agrupar, limpezasDisponiveis, nomeDoGrupo } = await import('../src/carga-acoes.js');
-const { comandoRemoto, noShDoMac } = await import('../src/remoto.js');
+const { LOG_JOB_DA_MAQUINA, comandoRemoto, noShDoMac } = await import('../src/remoto.js');
 const { scriptDoTeste } = await import('../src/redes.js');
 const { lerTeste } = await import('../scripts/maquina.js');
 const { scriptDoSettings } = await import('../scripts/vps.js');
@@ -117,9 +117,9 @@ test('noShDoMac: o script roda pelo /bin/sh com o PATH do Homebrew e do ~/.local
 test('motor num Mac remoto: PATH e nvm antes do claude; na VPS o comando não muda', () => {
   const entrada = { pasta: '/Users/guisjl/dev/loja', args: ['--resume', 'abc'], env: { PAINEL_MOTOR: '1' } };
   const vps = comandoRemoto(entrada);
-  assert.ok(vps.startsWith("cd '/Users/guisjl/dev/loja' && exec env"), vps);
+  assert.ok(vps.startsWith(`${LOG_JOB_DA_MAQUINA}cd '/Users/guisjl/dev/loja' && exec env`), vps);
   const mac = comandoRemoto({ ...entrada, mac: true });
-  assert.equal(mac, `PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; ${vps}`);
+  assert.equal(mac, `PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"; [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; ${vps}`, 'o PATH vem antes, para o jq do Homebrew');
 
   // Rodado de verdade: sem nvm, o claude do ~/.local/bin abre na pasta, com os args e o PAINEL_MOTOR.
   const home = mkdtempSync(join(tmpdir(), 'home-motor-'));
@@ -130,6 +130,21 @@ test('motor num Mac remoto: PATH e nvm antes do claude; na VPS o comando não mu
     encoding: 'utf8', env: { HOME: home, PATH: '/usr/bin:/bin' },
   });
   assert.equal(saida.trim(), `${home}|1|--x a'b`);
+});
+
+test('motor numa Máquina remota: o claude recebe só o log-job do settings.json de lá; sem o arquivo, abre sem ele', (t) => {
+  if (spawnSync('sh', ['-c', 'command -v jq'], { env: { PATH: '/usr/bin:/bin:/opt/homebrew/bin' } }).status !== 0) return t.skip('sem jq');
+  const home = mkdtempSync(join(tmpdir(), 'home-logjob-'));
+  mkdirSync(join(home, '.local', 'bin'), { recursive: true });
+  writeFileSync(join(home, '.local', 'bin', 'claude'), '#!/bin/sh\necho "$LOG_JOB_URL|$LOG_JOB_API_KEY|$OUTRA"\n');
+  chmodSync(join(home, '.local', 'bin', 'claude'), 0o755);
+  const rodar = () => execFileSync('sh', ['-c', comandoRemoto({ pasta: home, args: [], env: {}, mac: true })], {
+    encoding: 'utf8', env: { HOME: home, PATH: '/usr/bin:/bin' },
+  }).trim();
+  assert.equal(rodar(), '||', 'sem settings.json');
+  mkdirSync(join(home, '.claude'));
+  writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ env: { LOG_JOB_URL: 'https://log.exemplo', LOG_JOB_API_KEY: "ch'ave $x", OUTRA: 'fica' } }));
+  assert.equal(rodar(), "https://log.exemplo|ch'ave $x|");
 });
 
 test('Teste de rede num Mac remoto: o nc do macOS (-G 2), não o /dev/tcp do bash', () => {

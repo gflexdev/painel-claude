@@ -11,8 +11,9 @@
 // ADR 0015) que o painel sobe ao fim de cada turno e remove ao encerrar, se tudo subiu.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
 import { MAC_ID } from './config.js';
 import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
@@ -20,6 +21,7 @@ import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
 import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } from './motor-eventos.js';
+import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-painel.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
 import { regrasDoPainel } from './regras-painel.js';
@@ -117,6 +119,8 @@ export function createMotor(deps) {
   // A recomendação da Investigação (propor_saida) muda o cartão da Divergência: a Mesa relê.
   const { aoRecomendar = () => {} } = deps;
   const { worktrees = null } = deps;
+  /** O texto do settings.json do usuário do Mac: dele o Perfil só tira o log-job (src/perfil-painel.js). */
+  const { settingsDoMac = () => readFileSync(join(homedir(), '.claude', 'settings.json'), 'utf8') } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
@@ -197,6 +201,11 @@ export function createMotor(deps) {
     versoes.set(onde, versao);
     const doMac = versoes.get(MAC_ID);
     if (onde !== MAC_ID && doMac && doMac !== versao) onErro(`claude da ${onde}`, new Error(`versão ${versao}, diferente da do Mac (${doMac})`));
+  }
+
+  function avisarPluginsQueFaltam(id, plugins) {
+    const faltam = pluginsQueFaltam(plugins);
+    if (faltam.length) anotar(id, [{ tipo: 'aviso', texto: `Plugins do Perfil do painel que faltam na ${nomeDaMaquina(id)}: ${faltam.join(', ')}. A sessão segue sem eles.`, em: agora() }]);
   }
 
   function anotar(id, novos) {
@@ -365,6 +374,7 @@ export function createMotor(deps) {
         return;
       }
       conferirVersao(id, msg.claude_code_version);
+      avisarPluginsQueFaltam(id, msg.plugins);
       comecarTurno(id, viva);
     }
     if (msg.type === 'result') {
@@ -397,13 +407,15 @@ export function createMotor(deps) {
     if (!viva.encerrando) desligar(id, viva, falha);
   }
 
+  // A Máquina remota que saiu dos Ajustes já recusou no maquinaDe: sem achar, é o Mac sem nomeLocal.
+  const nomeDaMaquina = (id) => maquinas.find((m) => m.id === banco.sessao(id)?.maquina)?.nome ?? MAQUINA_DO_MAC.nome;
+
   /** As Regras do painel da sessão: hoje toda sessão é a principal do dono dela (as filhas chegam com a Spec #223). */
   function regrasDaSessao(id, pasta) {
     const sessao = banco.sessao(id);
     return regrasDoPainel({
       dono: { tipo: sessao.acaoId ? 'acao' : 'demanda', titulo: titulos.get(id) },
-      // A Máquina remota que saiu dos Ajustes já recusou no maquinaDe: sem achar, é o Mac sem nomeLocal.
-      maquina: maquinas.find((m) => m.id === sessao.maquina)?.nome ?? MAQUINA_DO_MAC.nome,
+      maquina: nomeDaMaquina(id),
       pasta,
     });
   }
@@ -425,10 +437,11 @@ export function createMotor(deps) {
           spawnClaudeCodeProcess: criarSpawnRemoto({ maquina, pasta: cwd, base: process.env, spawnar, aoSair: (motivo, stderr) => Object.assign(remoto, { motivo, stderr }) }),
         }),
         model: modelo,
-        // Sem settingSources: valem as configurações do usuário, do projeto e locais, como no terminal.
+        // O Perfil do painel, não a configuração do usuário da Máquina (src/perfil-painel.js).
+        ...opcoesDoPerfil(),
         // As Regras do painel no fim do system prompt: o mesmo texto na abertura e na retomada (src/regras-painel.js).
         systemPrompt: { type: 'preset', preset: 'claude_code', append: regrasDaSessao(id, cwd) },
-        env: ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }),
+        env: ambienteDoPerfil(ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }), maquina ? null : settingsDoMac),
         canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => ingerir(id, evento) }),
         ...(ehLeitura(modoDe(id)) && opcoesDeLeitura(id)),
         ...(retomar ? { resume: id } : { sessionId: id }),
