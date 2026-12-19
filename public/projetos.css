@@ -45,7 +45,12 @@
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--cb-esp-2); margin: 0 0 var(--cb-esp-1); padding: 0 var(--cb-esp-5);
   color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
 }
-.projetos-grupo h2 span { color: var(--cb-tinta-apagada); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.projetos-grupo h2 > span { color: var(--cb-tinta-apagada); font-weight: 400; letter-spacing: 0; text-transform: none; }
+/* O nome do Cliente leva à página dele (#233); o "Sem cliente" fica texto. */
+.projetos-grupo-link { display: inline-flex; align-items: center; gap: var(--cb-esp-1); min-height: 32px; color: var(--cb-tinta-suave); text-decoration: none; }
+@media (hover: hover) { .projetos-grupo-link:hover { color: var(--cb-tinta-forte); text-decoration: underline; } }
+.projetos-grupo-link:focus-visible { outline: 2px solid var(--cb-marca); outline-offset: 2px; }
+.projetos-grupo-vazio { margin: 0; padding: var(--cb-esp-2) var(--cb-esp-5) var(--cb-esp-3-5); color: var(--cb-tinta-dim); font-size: var(--cb-letra); line-height: 1.45; }
 .projeto-linha {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto 112px; align-items: center; gap: var(--cb-esp-4);
   min-height: 64px; padding: var(--cb-esp-3) var(--cb-esp-5); border: 1px solid transparent; border-radius: var(--cb-raio-g);
@@ -71,16 +76,23 @@
   border-radius: var(--cb-raio-pilula); color: var(--cb-tinta-suave); font-size: var(--cb-letra-titulo); text-decoration: none;
 }
 .projeto-nomes { min-width: 0; }
-.projeto-cliente { display: flex; align-items: center; gap: var(--cb-esp-2); color: var(--cb-tinta-dim); font-size: var(--cb-letra); }
+.projeto-cliente { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); color: var(--cb-tinta-dim); font-size: var(--cb-letra); }
 .projeto-cliente b { color: var(--cb-tinta); }
-.projeto-cliente-botao {
-  min-height: 28px; padding: 0 var(--cb-esp-2); border: 1px dashed var(--cb-linha-forte); border-radius: var(--cb-raio-item);
-  background: transparent; color: var(--cb-tinta); font: 600 var(--cb-letra) var(--cb-fonte-texto); cursor: text;
+/* A escolha do Cliente (#233, quadro Cad-Estados): o botão abre a lista dos Clientes embaixo dele. */
+.cliente-escolha {
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); min-height: 32px; padding: 0 var(--cb-esp-2-5); border: 1px solid var(--cb-linha-forte);
+  border-radius: var(--cb-raio-item); background: transparent; color: var(--cb-tinta); font: 600 var(--cb-letra) var(--cb-fonte-texto); cursor: pointer;
 }
-.projeto-cliente-campo {
-  min-height: 32px; padding: 0 var(--cb-esp-2); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-item);
-  background: var(--cb-codigo-fundo); color: var(--cb-tinta-forte); font: inherit;
-}
+.cliente-escolha svg { flex: none; }
+.cliente-escolha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+/* A lista aberta empurra o título para baixo: o ‹ fica no alto, sem descer junto. */
+.projeto-cabeca-esquerda:has(.cliente-lista) { align-items: flex-start; }
+.projeto-cliente .cliente-lista { position: static; flex: 0 0 100%; max-width: 320px; box-sizing: border-box; }
+.cliente-lista:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.cliente-lista .projeto-sugestao { font: var(--cb-letra) / 1.3 var(--cb-fonte-texto); justify-content: space-between; }
+.cliente-lista .projeto-sugestao[aria-selected='true'] { background: none; outline: 0; color: var(--cb-tinta-forte); font-weight: 600; }
+.cliente-lista .projeto-sugestao.ativa { background: color-mix(in srgb, var(--cb-marca) 12%, transparent); outline: 1px solid color-mix(in srgb, var(--cb-marca) 50%, transparent); }
+.cliente-lista .separa { margin-top: var(--cb-esp-1); border-top: 1px solid var(--cb-linha); border-radius: 0 0 var(--cb-raio-p) var(--cb-raio-p); }
 .projeto-titulo { margin: var(--cb-esp-1) 0 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font: 600 var(--cb-letra-titulo) var(--cb-fonte-titulo); }
 .projeto-acoes { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
 .projeto-botao {
@@ -90,7 +102,6 @@
 }
 .projeto-botao[hidden] { display: none; }
 @media (hover: hover) { .projeto-botao:hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); } }
-.projeto-cliente-botao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .projeto-botao.verde { border-color: var(--cb-parada); color: var(--cb-parada-texto); }
 .projeto-botao.laranja { border: 0; background: var(--cb-marca); color: var(--cb-tinta-sobre-claro); font-weight: 700; }
 @media (hover: hover) { .projeto-botao.laranja:hover { background: var(--cb-marca-claro); } }
@@ -165,6 +176,8 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 @media (max-width: 720px) {
   .projetos { gap: var(--cb-esp-4); }
   .projeto-titulo { font-size: var(--cb-letra-g); }
+  /* Alvo de toque de 44 px no celular (docs/interface.md, Acessibilidade). */
+  .cliente-escolha, .projetos-grupo-link { min-height: 44px; }
   .projeto-acoes { width: 100%; }
   .projeto-acoes .laranja { flex: 1; justify-content: center; }
   .projeto-item { grid-template-columns: minmax(0, 1fr); }
@@ -198,6 +211,8 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 .gaveta-nome { font: 400 var(--cb-letra-nome) var(--cb-fonte-codigo); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
 .gaveta-cliente { margin-top: 3px; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
 .gaveta-cliente b { color: var(--cb-tinta-suave); font-weight: 600; }
+/* "é o Cliente Onebeat": só reforço do texto, no verde do parada. */
+.gaveta-cliente .casou { color: var(--cb-parada-texto); }
 .gaveta-pastas { display: flex; flex-direction: column; gap: var(--cb-esp-2); min-width: 0; }
 .gaveta-pasta { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--cb-letra-p); color: var(--cb-tinta-dim); }
 .gaveta-pasta span { color: var(--cb-tinta-suave); }
@@ -211,7 +226,11 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
   .gaveta-linha { grid-template-columns: minmax(0, 1fr) auto; }
   .gaveta-pastas, .gaveta-acoes { grid-column: 1 / -1; }
   .gaveta-acoes { justify-content: flex-start; }
+  /* No estreito, os botões da linha quebram em linhas de largura cheia. */
+  .gaveta-acoes .projeto-botao { flex: 1 1 auto; justify-content: center; }
   .gaveta-dica { margin-left: 0; }
+  .projetos-grupo h2 { padding: 0 var(--cb-esp-3); }
+  .projetos-grupo-vazio { padding: var(--cb-esp-1) var(--cb-esp-3) var(--cb-esp-2-5); }
 }
 
 /* A janela de projeto: a moldura e os campos da Nova demanda (ajustes.css), mais larga. No celular, 100vw − 20. */
@@ -220,8 +239,6 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 /* Mais forte que o .launch-input da moldura (ajustes.css): caminho e nome em mono. */
 #projeto-janela .projeto-mono { font-family: var(--cb-fonte-codigo); font-size: var(--cb-letra); }
 .projeto-dica { color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
-.projeto-chips { display: flex; flex-wrap: wrap; gap: var(--cb-esp-1-5); }
-.projeto-chips:empty { display: none; }
 .projeto-chip-botao {
   height: 30px; padding: 0 var(--cb-esp-3); border: 1px solid var(--cb-linha-forte); border-radius: var(--cb-raio-pilula);
   background: transparent; color: var(--cb-tinta-suave); font: inherit; font-size: var(--cb-letra); white-space: nowrap; cursor: pointer;

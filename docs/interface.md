@@ -379,8 +379,10 @@ botões) e só valores que já são tokens: nenhum token novo.
 - **Cliente com página própria** (`#/cliente/<nome>`), aberta pelo nome do grupo na lista (link com ›). Cabeça como a
   do projeto ("Cliente" pequeno, o nome no título, ‹ de volta aos Projetos) e um só botão, **Editar** (nome e
   **Apagar cliente**, como o Editar projeto). A Ficha do cliente ocupa a coluna larga; a lateral tem a Análise da
-  ficha (o porquê e **Analisar a ficha**) e os projetos do Cliente. Apagar confirma com `confirmar()`: os projetos dele ficam sem cliente,
-  com a rede internet, e a Ficha do cliente se perde. **Novo cliente** é uma janela só com o Nome (a moldura do
+  ficha (o porquê e **Analisar a ficha**) e os projetos do Cliente. Apagar um Cliente que ainda tem projetos é
+  recusado com o motivo (decisão do dono no #233, no lugar do quadro, que deixava os projetos sem cliente): a janela
+  diz quantos são e que o Cliente deles se troca antes. Sem projetos, Apagar confirma com `confirmar()`, e a Ficha do
+  cliente se perde. **Novo cliente** é uma janela só com o Nome (a moldura do
   `#projeto-janela`); nome repetido, sem diferença de maiúsculas, é recusado ali. A Ficha se preenche depois, na página.
 - **Lista por Cliente:** a cabeça de cada grupo diz os projetos, a rede do Cliente e quantos Blocos fixos a Ficha tem
   ("Ficha com 2 de 5 Blocos", "Ficha ainda vazia"), neutro. Cliente sem projeto aparece, com o grupo vazio dizendo
@@ -404,6 +406,13 @@ botões) e só valores que já são tokens: nenhum token novo.
   Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
 - **Escolha do Cliente na página do projeto:** o botão do Cliente vira uma lista (`role="listbox"`, a lista suspensa
   das sugestões de pasta) com os Clientes e quantos projetos cada um tem, "Sem cliente" e, separado, "Novo cliente…".
+  A lista abre no fluxo da página, embaixo do botão (empurra o título), e não por cima: no estreito o botão fica
+  perto da borda direita e a lista por cima passaria dela (#233). O foco vai à lista; setas, Home e End andam, Enter
+  ou espaço escolhem, Esc fecha e devolve o foco ao botão.
+- **Cliente no Novo e no Editar projeto:** um `<select>` com "Sem cliente" e os Clientes cadastrados, no lugar do
+  texto livre com os clientes sugeridos (#233: o projeto só aponta para um Cliente cadastrado). Não tem "Novo
+  cliente…": a janela é a mesma da do Cliente. O Cliente novo se cria antes, em Novo cliente na lista ou em "Criar o
+  Cliente" na gaveta, que passa a oferecer "Criar projeto em <Cliente>", com ele já escolhido.
 - **Aviso de projeto sem pasta no Mac do painel:** logo abaixo da cabeça do projeto, no mesmo tom do aviso da Nova
   demanda (o erro em fundo leve, com ⚠), com o botão **Cadastrar a pasta**, que abre o Editar. Não bloqueia nada. Em
   Pastas por máquina, o Mac do painel aparece primeiro, com "sem pasta".

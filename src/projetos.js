@@ -100,12 +100,13 @@ const maisNova = (...marcas) => marcas.filter((m) => typeof m === 'number').redu
 const ouNulo = (n) => (Number.isFinite(n) ? n : null);
 
 /**
- * GET /api/projetos → os projetos agrupados por cliente (sem cliente por último). Em cada grupo: sua vez primeiro,
- * depois a última atividade (a mais nova), depois o nome.
- * @param {object} dados projetos (o cadastro), abertas (as demandas não concluídas), estadoDe(id), sessoes (as do
+ * GET /api/projetos → os projetos agrupados pelo Cliente cadastrado (#233), em ordem de nome, e o "sem cliente" por
+ * último; o Cliente sem projeto aparece com o grupo vazio. Em cada grupo: sua vez primeiro, depois a última atividade
+ * (a mais nova), depois o nome.
+ * @param {object} dados clientes (os nomes cadastrados), projetos (o cadastro), abertas (as demandas não concluídas), estadoDe(id), sessoes (as do
  *   snapshot, já decoradas, com projetoCadastrado), atividade ({ nome em minúsculas: marca }) e mostrarEscondidos
  */
-export function listaDeProjetos({ projetos, abertas, estadoDe, sessoes, atividade, mostrarEscondidos = false }) {
+export function listaDeProjetos({ clientes, projetos, abertas, estadoDe, sessoes, atividade, mostrarEscondidos = false }) {
   const linhas = projetos.filter((p) => mostrarEscondidos || !p.escondido).map(({ nome, cliente, escondido }) => {
     const demandas = abertas.filter((d) => doProjeto(nome)(d.projeto));
     const dele = sessoes.filter((s) => doProjeto(nome)(s.projetoCadastrado));
@@ -120,10 +121,13 @@ export function listaDeProjetos({ projetos, abertas, estadoDe, sessoes, atividad
     };
   });
   const ordem = (a, b) => Number(b.suaVez) - Number(a.suaVez) || (b.ultimaAtividade ?? -1) - (a.ultimaAtividade ?? -1) || a.nome.localeCompare(b.nome);
-  const clientes = [...new Set(linhas.map((p) => p.cliente))]
-    .sort((a, b) => (a === null) - (b === null) || String(a).localeCompare(String(b)));
+  // O projeto guarda a grafia do Cliente (src/cadastro.js); o de um Cliente que não existe mais cai no "sem cliente".
+  const doCliente = (cliente) => (p) => (cliente === null ? !clientes.some((c) => chave(c) === chave(p.cliente)) : chave(p.cliente) === chave(cliente));
+  const grupos = [...[...clientes].sort((a, b) => a.localeCompare(b)), null]
+    .map((cliente) => ({ cliente, projetos: linhas.filter(doCliente(cliente)).sort(ordem) }))
+    .filter((g) => g.cliente !== null || g.projetos.length);
   return {
-    grupos: clientes.map((cliente) => ({ cliente, projetos: linhas.filter((p) => p.cliente === cliente).sort(ordem) })),
+    grupos,
     escondidos: projetos.filter((p) => p.escondido).length,
   };
 }
@@ -194,14 +198,17 @@ export function paginaDoProjeto(dados) {
  * GET /api/projetos/sem-projeto → a gaveta: os nomes do log-job e das pastas vistas que não caem em nenhum projeto
  * cadastrado, com o cliente do log-job, a pasta mais nova de cada máquina e a última atividade (pasta vista ou sessão
  * do store). Sem `todos`, só os com atividade nos últimos 90 dias; o nome do log-job sem atividade só aparece com ele.
- * @param {object} dados cadastro, nomesDoLogJob ([{ nome, cliente }]; null com o log-job fora), pastas (pasta_vista,
- *   a mais nova primeiro), sessoes (as do snapshot: project, lastEventAt), agora (ms) e todos
+ * Cada linha diz o Cliente cadastrado com o nome do cliente do log-job (clienteCadastrado, na grafia do cadastro), ou
+ * null: a gaveta sugere ele ou a criação dele (#233).
+ * @param {object} dados cadastro, clientes (os nomes cadastrados), nomesDoLogJob ([{ nome, cliente }]; null com o
+ *   log-job fora), pastas (pasta_vista, a mais nova primeiro), sessoes (as do snapshot: project, lastEventAt), agora
+ *   (ms) e todos
  * @returns {{ linhas: object[], total: number }} total: quantas linhas há com `todos`
  */
-export function gavetaSemProjeto({ cadastro, nomesDoLogJob, pastas, sessoes, agora, todos = false }) {
+export function gavetaSemProjeto({ cadastro, clientes, nomesDoLogJob, pastas, sessoes, agora, todos = false }) {
   const linhas = new Map();
   const linha = (nome) => {
-    if (!linhas.has(chave(nome))) linhas.set(chave(nome), { nome, cliente: null, pastas: [], ultimaAtividade: null });
+    if (!linhas.has(chave(nome))) linhas.set(chave(nome), { nome, cliente: null, clienteCadastrado: null, pastas: [], ultimaAtividade: null });
     return linhas.get(chave(nome));
   };
   const marcar = (item, quando) => {
@@ -217,7 +224,9 @@ export function gavetaSemProjeto({ cadastro, nomesDoLogJob, pastas, sessoes, ago
   });
   (nomesDoLogJob ?? []).forEach(({ nome, cliente }) => {
     if (projetoDe({ nome }, cadastro)) return;
-    linha(nome).cliente = cliente ?? null;
+    const item = linha(nome);
+    item.cliente = cliente ?? null;
+    item.clienteCadastrado = clientes.find((c) => cliente && chave(c) === chave(cliente)) ?? null;
   });
   sessoes.forEach((s) => { if (linhas.has(chave(s.project))) marcar(linhas.get(chave(s.project)), s.lastEventAt); });
   const limite = agora - DIAS_DA_GAVETA * 24 * 60 * 60 * 1000;

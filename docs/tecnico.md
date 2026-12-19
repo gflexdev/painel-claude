@@ -184,13 +184,18 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 403 com o Ajuste "Abrir sessões" (`launch`) desligado; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
-| `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: por cliente (sem cliente por último), sua vez primeiro. 409 "o motor está desligado" sem o banco |
+| `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: um grupo por Cliente cadastrado, em ordem de nome (o Cliente sem projeto vem com o grupo vazio), e o sem cliente por último; sua vez primeiro. 409 "o motor está desligado" sem o banco |
 | `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, acoes, pastas }` (as pastas cadastradas, as da escolha primeiro; `acoes`: as 20 Ações da Mesa mais novas de todas as raias, `{ id, raia, titulo, estado, quem, pedidaEm, encerradaEm }`); 400 nome inválido; 404 sem o projeto |
-| `GET /api/projetos/sem-projeto` | a gaveta: `?todos=1` traz também os sem atividade em 90 dias. `{ linhas: [{ nome, cliente, pastas: [{ maquina, caminho }], ultimaAtividade }], total, aviso }`; `aviso` é o motivo do log-job (`desligado`, `fora do ar`…) quando ele não respondeu, e aí vêm só as pastas. Só o token |
+| `GET /api/projetos/sem-projeto` | a gaveta: `?todos=1` traz também os sem atividade em 90 dias. `{ linhas: [{ nome, cliente, clienteCadastrado, pastas: [{ maquina, caminho }], ultimaAtividade }], total, aviso }` (`clienteCadastrado`: o Cliente com o nome do cliente do log-job, sem diferença de maiúsculas, ou null); `aviso` é o motivo do log-job (`desligado`, `fora do ar`…) quando ele não respondeu, e aí vêm só as pastas. Só o token |
 | `GET /api/projetos/:nome/registros` | os 20 registros mais novos de todos os nomes do projeto (o dele, o das pastas, os repositórios e os apelidos, até 10) no log-job: `{ registros: [{ description, status, machine, branch, loggedAt }], aviso? }` (`aviso`: um dos nomes falhou) ou `{ erro }` (todos falharam: `desligado`, `chave recusada`, `fora do ar`, `resposta inválida`), sempre 200 |
-| `POST /api/projetos` | cria: `{ nome, cliente?, pastas: { <máquina>: <caminho> }, repositorios?, apelidos?, escondido? }`. Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo (nome em uso ou `sem-projeto`, pasta ou nome que já é de outro projeto, nenhuma pasta, máquina fora dos Ajustes, caminho inválido); 409 se outro pedido mudou os projetos no meio |
+| `POST /api/projetos` | cria: `{ nome, cliente?, pastas: { <máquina>: <caminho> }, repositorios?, apelidos?, escondido? }`. Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo (Cliente que não está cadastrado, nome em uso ou `sem-projeto`, pasta ou nome que já é de outro projeto, nenhuma pasta, máquina fora dos Ajustes, caminho inválido); 409 se outro pedido mudou os projetos no meio |
 | `POST /api/projetos/:nome` | edita só o que vem no corpo (os mesmos campos; `nome` diferente renomeia e leva as pastas, os nomes e as demandas). Ajuste `launch`. 200 `{ projeto }`; 400 com o motivo; 404 sem o projeto; 409 como no criar |
 | `POST /api/projetos/:nome/apagar` | tira o projeto, as pastas e os nomes; as demandas guardam o nome e voltam se ele for cadastrado de novo. Ajuste `launch`. 200 `{ apagado }` |
+| `GET /api/clientes` | os Clientes (#233): `{ clientes: [{ nome, projetos }] }` (`projetos`: quantos, os escondidos também). 409 sem o banco |
+| `POST /api/clientes` | cria: `{ nome }` (até 60 caracteres). Ajuste `launch`. 200 `{ cliente: { nome, criadoEm, mudadoEm } }`; 400 nome vazio, comprido ou já em uso (sem diferença de maiúsculas) |
+| `GET /api/clientes/:nome` | a página do Cliente: `{ cliente, projetos }` (as linhas da lista, os escondidos marcados); 400 nome inválido; 404 sem o Cliente |
+| `POST /api/clientes/:nome` | renomeia: `{ nome }`; os projetos dele passam ao nome novo. Ajuste `launch`. 200 `{ cliente }`; 400 como no criar; 404 sem o Cliente |
+| `POST /api/clientes/:nome/apagar` | tira o Cliente. Ajuste `launch`. 200 `{ apagado }`; 409 com o motivo se ele ainda tem projetos (troca-se o Cliente deles antes) |
 | `GET /api/cadastro/maquinas` | as máquinas da escolha: `{ maquinas: [{ id, nome }] }` |
 | `GET /api/cadastro/pastas` | `?maquina=<id>&q=<texto>`: até 20 sugestões de pasta (pastas vistas e `~/.claude.json` da máquina, 5 min de cache por máquina), `{ sugestoes: [{ caminho, projeto }] }` com o projeto que já é dono. O `q` só filtra, nunca entra num script |
 | `GET /api/cadastro/repositorios` | `?maquina=<id>&caminho=<caminho>`: `{ existe, repositorio, repositorios }` (as subpastas com `.git`, pasta ou arquivo) ou `{ erro }` quando a máquina não respondeu (8 s). 400 caminho inválido (relativo, com `..` ou caracteres de shell), sem chegar ao `ssh`. As três de `/api/cadastro` pedem o token no cabeçalho, o Ajuste `launch` e uma máquina da escolha |
@@ -269,7 +274,10 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
   caminho)`, uma por máquina e única por (máquina, caminho), e `projeto_nome (nome, projeto, tipo)`, com `tipo`
   `repositorio` ou `apelido` e o nome único entre todos os projetos (migração 5). As filhas seguem o projeto por
   `ON UPDATE CASCADE` e `ON DELETE CASCADE`. A migração 5 apaga os projetos criados sozinhos pela 4; as demandas
-  guardam o nome em texto e voltam à página quando o projeto é cadastrado com ele.
+  guardam o nome em texto e voltam à página quando o projeto é cadastrado com ele. `cliente (nome COLLATE NOCASE,
+  criado_em, mudado_em)` (migração 18, #233): o projeto aponta para ele pelo nome, na grafia dele, sem chave
+  estrangeira (renomear o Cliente leva os projetos na mesma transação; apagar o que tem projeto é recusado). A 18 fez
+  de cada cliente em texto um Cliente (a grafia do projeto mais antigo vence).
 - **Em que projeto uma sessão cai** (`projetoDe`, `src/projetos.js`): pela pasta (a cadastrada daquela máquina ou
   dentro dela, a mais longa vence), depois pelo nome (o do projeto, os repositórios e apelidos, e o nome de pasta que
   é de um projeto só). O servidor guarda o cadastro em memória e o relê ao salvar; cada sessão ganha
@@ -279,7 +287,7 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
 - **log-job** (`src/log-job.js`): `GET /projects` e `GET /logs?project=<nome em minúsculas>&limit=20` com a chave no
   cabeçalho `x-api-key`, tempo-limite de 5 s, cache de 60 s dos registros e de 10 min da lista de projetos (a falha
   não fica guardada). Ele não cria mais projeto nem cliente: a sincronização de hora em hora saiu; a lista dele só
-  alimenta a gaveta e os clientes sugeridos no Novo projeto.
+  alimenta a gaveta, que casa o cliente dele com o Cliente cadastrado de mesmo nome.
 - **Configuração**: `LOG_JOB_URL` e `LOG_JOB_API_KEY` vêm do ambiente do serviço. O instalador do Mac as lê do
   ambiente ou de `env` em `~/.claude/settings.json` e as grava no plist do launchd (`EnvironmentVariables`, arquivo
   em 600). Sem as duas, o instalador avisa e o painel funciona sem os registros. A chave nunca vai ao navegador, ao
