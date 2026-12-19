@@ -191,6 +191,35 @@ export function paginaDoProjeto(dados) {
 }
 
 /**
+ * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado e as
+ * sessões, da mais velha para a mais nova. As do motor são principais (as filhas chegam com o #243) e trazem a
+ * Máquina e a branch; as de fora ligadas vêm depois. A Situação é a do snapshot; encerrada ou esquecida, `ended`.
+ * @param {object} dados demanda (do banco), projeto (do cadastro, ou undefined), estado, sessoesDoMotor (do banco),
+ *   ligacoes (do banco) e sessoes (as do snapshot, decoradas)
+ */
+export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, ligacoes, sessoes }) {
+  const doSnapshot = (id) => sessoes.find((s) => s.id === id);
+  const situacao = (id) => doSnapshot(id)?.status ?? 'ended';
+  return {
+    demanda: {
+      id: demanda.id, titulo: demanda.titulo, projeto: demanda.projeto, cliente: projeto?.cliente ?? null, criadaEm: demanda.criadaEm,
+      concluidaEm: demanda.concluidaEm ?? null,
+    },
+    estado,
+    sessoes: [
+      ...sessoesDoMotor.map((s) => ({
+        id: s.id, nome: doSnapshot(s.id)?.name ?? demanda.titulo, papel: 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
+        base: s.base ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
+      })),
+      ...ligacoes.map((l) => ({
+        id: l.sessaoId, nome: l.titulo, papel: null, modo: null, maquina: l.maquina, branch: null, base: null, status: situacao(l.sessaoId),
+        desligada: false, deFora: true,
+      })),
+    ],
+  };
+}
+
+/**
  * GET /api/projetos/sem-projeto → a gaveta: os nomes do log-job e das pastas vistas que não caem em nenhum projeto
  * cadastrado, com o cliente do log-job, a pasta mais nova de cada máquina e a última atividade (pasta vista ou sessão
  * do store). Sem `todos`, só os com atividade nos últimos 90 dias; o nome do log-job sem atividade só aparece com ele.

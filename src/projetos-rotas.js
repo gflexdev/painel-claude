@@ -9,6 +9,7 @@
 //   POST /api/projetos/<nome>/apagar           tira o projeto; as demandas guardam o nome
 //   POST /api/ligacoes/<sessaoId>              { demandaId } ou { nova: { titulo } }
 //   POST /api/ligacoes/<sessaoId>/desligar
+//   GET  /api/demandas/<id>                    a página da Demanda (#242)
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
 import { cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
@@ -16,7 +17,7 @@ import { MAC_ID } from './config.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
 import {
-  chave, gavetaSemProjeto, listaDeProjetos, nomeDaRota, nomesDoProjeto, paginaDoProjeto, pedidoDeLigar, projetoDe,
+  chave, gavetaSemProjeto, listaDeProjetos, nomeDaRota, nomesDoProjeto, paginaDaDemanda, paginaDoProjeto, pedidoDeLigar, projetoDe,
 } from './projetos.js';
 import { projectRoot, sessionName } from './state.js';
 
@@ -25,6 +26,7 @@ const MAX_REGISTROS = 20;
 const MAX_ACOES = 20;
 const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
+const ROTA_DEMANDA = /^\/api\/demandas\/([\w-]{1,80})$/;
 const OFF = 'desligado nos Ajustes';
 
 /**
@@ -217,12 +219,30 @@ export function createProjetosRoutes(deps) {
     return deDesligar ? desligar(req, res, sessaoId) : ligar(req, res, sessaoId);
   }
 
+  /** A página da Demanda: só lê, pede o token, não o Ajuste. */
+  function demanda(res, id) {
+    const achada = banco.demanda(id);
+    if (!achada) return erro(res, 404, 'demanda não encontrada');
+    return sendJson(res, 200, {
+      success: true,
+      data: paginaDaDemanda({
+        demanda: achada,
+        projeto: cadastro().find((p) => chave(p.nome) === chave(achada.projeto)),
+        estado: estadoDe(id),
+        sessoesDoMotor: banco.sessoesDaDemanda(id),
+        ligacoes: banco.ligacoesDaDemanda(id),
+        sessoes: sessoes(),
+      }),
+    });
+  }
+
   return {
     /** Devolve false quando o caminho não é destas rotas. */
     async handle(req, res, url) {
       const rotaProjeto = url.pathname.match(ROTA_PROJETO);
       const rotaLigacao = req.method === 'POST' ? url.pathname.match(ROTA_LIGACAO) : null;
-      if (!(rotaProjeto && ['GET', 'POST'].includes(req.method)) && !rotaLigacao) return false;
+      const rotaDemanda = req.method === 'GET' ? url.pathname.match(ROTA_DEMANDA) : null;
+      if (!(rotaProjeto && ['GET', 'POST'].includes(req.method)) && !rotaLigacao && !rotaDemanda) return false;
       // Resposta dada sem ler o corpo (erro antes da leitura): ele é descartado para a conexão seguir.
       const descartar = () => { if (req.method === 'POST') req.resume(); };
       if (!hasToken(req, url)) {
@@ -236,6 +256,7 @@ export function createProjetosRoutes(deps) {
         return true;
       }
       if (rotaProjeto) await projeto(req, res, url, rotaProjeto);
+      else if (rotaDemanda) demanda(res, rotaDemanda[1]);
       else await ligacao(req, res, rotaLigacao);
       descartar();
       return true;

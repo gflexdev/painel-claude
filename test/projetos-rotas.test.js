@@ -90,7 +90,7 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
 const ROTAS = [
   ['GET', '/api/projetos'], ['POST', '/api/projetos'], ['GET', '/api/projetos/sem-projeto'], ['GET', '/api/projetos/loja'],
   ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'], ['POST', '/api/projetos/loja/apagar'],
-  ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
+  ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'], ['GET', '/api/demandas/d1'],
 ];
 
 test('todas as rotas novas: token só no cabeçalho (na URL é recusado); banco desligado dá 409', async () => {
@@ -155,6 +155,30 @@ test('GET /api/projetos/<nome>: sessões abertas (do motor e de fora), demandas 
     assert.deepEqual(body.data.sessoes.map((s) => [s.id, s.deFora]), [['m1', false], ['app', true], ['vps', true]]);
     assert.deepEqual(body.data.demandas.abertas.map((d) => [d.id, d.estado.estado]), [['d1', 'parada']]);
     assert.deepEqual(body.data.demandas.concluidas.map((d) => d.id), ['d3']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o estado e as sessões em ordem', async () => {
+  const app = await montar();
+  try {
+    app.banco.gravarWorktree('m1', { worktree: '/u/painel/worktrees/relatorio-m1', branch: 'painel/relatorio-m1', base: 'main' });
+    app.banco.criarSessao({ id: 'm0', demandaId: 'd1', modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/Loja', abertaEm: 10 });
+    app.banco.encerrarSessao('m0', 11);
+    app.banco.ligar({ sessaoId: 'app', demandaId: 'd1', maquina: 'mac', titulo: 'ajusta o relatório', ligadaEm: 12 });
+    const { status, body } = await app.pedir('/api/demandas/d1');
+    assert.equal(status, 200);
+    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null });
+    assert.equal(body.data.estado.estado, 'sua-vez', 'a sessão ligada espera você');
+    assert.deepEqual(body.data.sessoes, [
+      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, status: 'ended', desligada: false, deFora: false },
+      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', status: 'idle', desligada: false, deFora: false },
+      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, status: 'waiting', desligada: false, deFora: true },
+    ]);
+    assert.equal((await app.pedir('/api/demandas/d2')).body.data.demanda.cliente, null, 'projeto sem Cliente');
+    const sumida = await app.pedir('/api/demandas/nao-existe');
+    assert.deepEqual([sumida.status, sumida.body.error], [404, 'demanda não encontrada']);
   } finally {
     await app.close();
   }
