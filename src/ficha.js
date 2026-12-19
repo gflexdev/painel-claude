@@ -2,7 +2,7 @@
 // A gravação de um Bloco de uma Ficha (#234; a do projeto, #236): confere o que chega pela rota e devolve os Blocos a gravar. Puro: o
 // banco é de quem chama (src/projetos-rotas.js). Os fixos e a conta do teto são os de public/blocos.js.
 
-import { caracteresDoBloco, fichaParaVer, milhar, TETO_DA_FICHA } from '../public/blocos.js';
+import { BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO, caracteresDoBloco, fichaParaVer, milhar, TETO_DA_FICHA } from '../public/blocos.js';
 import { INTERNET } from './config.js';
 
 export const MAX_TITULO_DO_BLOCO = 60;
@@ -188,4 +188,73 @@ export function tirarDaFicha(gravados, corpo, fixos) {
   if (fixos.some((f) => f.chave === corpo.chave)) throw new Error('só um Bloco a mais pode ser tirado');
   if (!gravados.some((b) => b.chave === corpo.chave)) throw new Error('Bloco desconhecido');
   return gravados.filter((b) => b.chave !== corpo.chave);
+}
+
+// ---------- A proposta da Análise da ficha (#248) ----------
+
+/** O que a Análise notou (repositório sem CLAUDE.md, ou com um que parece velho): poucas linhas curtas. */
+export const MAX_NOTOU = 10;
+export const MAX_LINHA_NOTADA = 500;
+/** Os fixos de cada Ficha que uma Análise propõe (a do cliente é o #249). */
+export const FIXOS_DA_FICHA = Object.freeze({ projeto: BLOCOS_DO_PROJETO, cliente: BLOCOS_DO_CLIENTE });
+
+const listaDosFixos = (fixos) => fixos.map((f) => `${f.chave} (${f.titulo})`).join(', ');
+
+/**
+ * Os argumentos do `entregar` do tipo "ficha" → a proposta a guardar: um Bloco por fixo, na ordem deles, com o texto
+ * proposto ('' é "sem proposta"), e o que a Análise notou. Bloco desconhecido, faltando ou repetido é recusado com o
+ * que corrigir: a mensagem volta ao agente no mesmo turno, nunca chega ao dono. Lança Error.
+ * @param {{ blocos?: { chave: string, texto: string }[], notou?: string[] }} args
+ * @param {{ chave: string, titulo: string }[]} fixos
+ */
+export function propostaDaFicha({ blocos, notou = [] }, fixos) {
+  if (!Array.isArray(blocos)) throw new Error(`mande os Blocos em blocos: [{ chave, texto }], um para cada fixo: ${listaDosFixos(fixos)}`);
+  const vistos = new Map();
+  blocos.forEach((bloco) => {
+    const chaveDoBloco = typeof bloco?.chave === 'string' ? bloco.chave : '';
+    if (!fixos.some((f) => f.chave === chaveDoBloco)) throw new Error(`Bloco desconhecido: "${chaveDoBloco}". Os Blocos são: ${listaDosFixos(fixos)}`);
+    if (vistos.has(chaveDoBloco)) throw new Error(`o Bloco "${chaveDoBloco}" aparece duas vezes: mande um só`);
+    if (typeof bloco.texto !== 'string') throw new Error(`o texto do Bloco "${chaveDoBloco}" deve ser um texto ('' quando não há proposta)`);
+    const texto = textoDoBloco(bloco.texto);
+    if (texto.length > TETO_DA_FICHA) throw new Error(`o Bloco "${chaveDoBloco}" passa do teto da Ficha (${milhar(TETO_DA_FICHA)} caracteres): encurte`);
+    vistos.set(chaveDoBloco, texto);
+  });
+  const faltam = fixos.filter((f) => !vistos.has(f.chave));
+  if (faltam.length) throw new Error(`faltam os Blocos ${listaDosFixos(faltam)}: mande todos os fixos, com texto '' no que não tiver proposta`);
+  if (![...vistos.values()].some(Boolean)) throw new Error('nenhum Bloco tem proposta: proponha o texto de ao menos um');
+  if (!Array.isArray(notou) || notou.length > MAX_NOTOU) throw new Error(`notou é uma lista de até ${MAX_NOTOU} linhas`);
+  const notadas = notou.map((linhaNotada) => (typeof linhaNotada === 'string' ? linhaNotada.trim() : ''));
+  if (notadas.some((n) => !n || n.length > MAX_LINHA_NOTADA)) throw new Error(`cada linha de notou tem de 1 a ${MAX_LINHA_NOTADA} caracteres`);
+  return { blocos: fixos.map((f) => ({ chave: f.chave, texto: vistos.get(f.chave) })), notou: notadas, respostas: {} };
+}
+
+/** A proposta em markdown: o texto da entrega, que o Detalhe mostra. */
+export function textoDaProposta({ blocos, notou }, fixos) {
+  const partes = blocos.map((b) => `## ${fixos.find((f) => f.chave === b.chave).titulo}\n\n${b.texto || '_sem proposta_'}`);
+  if (notou.length) partes.push(`## O que a Análise notou\n\n${notou.map((n) => `- ${n}`).join('\n')}`);
+  return partes.join('\n\n');
+}
+
+/** Os Blocos com proposta: os únicos que pedem resposta. */
+export const blocosPropostos = (proposta) => proposta.blocos.filter((b) => b.texto);
+
+/**
+ * Corpo de POST …/ficha/proposta → a resposta ao Bloco e, se aceito, o corpo a gravar na Ficha (por salvarNaFicha). O
+ * aceito leva só o texto: os dados do Bloco (repositórios, ambientes, bancos, rede) ficam os de hoje. Lança Error com
+ * `status` (409: já respondido).
+ * @param {{ blocos: object[], respostas: object }} proposta
+ * @param {{ chave: string, resposta: 'aceitar' | 'descartar', texto?: string }} corpo `texto`: a edição do Editar e aceitar
+ * @param {object | undefined} hoje o Bloco gravado hoje
+ */
+export function respostaAoBloco(proposta, corpo, hoje = {}) {
+  const proposto = proposta.blocos.find((b) => b.chave === corpo.chave);
+  if (!proposto?.texto) throw new Error('este Bloco não tem proposta');
+  if (proposta.respostas[proposto.chave]) throw Object.assign(new Error('este Bloco já teve resposta'), { status: 409 });
+  if (corpo.resposta === 'descartar') return { resposta: 'descartado', bloco: null };
+  if (corpo.resposta !== 'aceitar') throw new Error('a resposta deve ser aceitar ou descartar');
+  if (corpo.texto != null && typeof corpo.texto !== 'string') throw new Error('o texto editado deve ser um texto');
+  const texto = corpo.texto == null ? proposto.texto : textoDoBloco(corpo.texto);
+  if (!texto) throw new Error('escreva o texto do Bloco, ou descarte a proposta');
+  const { titulo, texto: _texto, nada, estado, caracteres, fixo, ...dados } = hoje;
+  return { resposta: texto === proposto.texto ? 'aceito' : 'editado', bloco: { ...dados, chave: proposto.chave, texto, nada: false } };
 }

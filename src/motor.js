@@ -54,7 +54,7 @@ const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
  */
 const REFAZER_LIMPEZA_MS = Object.freeze({ pendente: 0, ficou: 10 * 60_000 });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
-const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
+const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões', ficha: 'a proposta da Ficha' });
 const SEM_WORKTREE = 'Sem worktree: a pasta do projeto não é um clone git com origin, e a sessão abre nela.';
 /** Onde o claude da sessão roda: o worktree dela, se tiver; senão a pasta do projeto. */
 const pastaDe = (sessao) => sessao?.worktree ?? sessao?.cwd;
@@ -580,7 +580,8 @@ export function createMotor(deps) {
   /**
    * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta, projeto }`) no modo pedido, na máquina pedida, e
    * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). A sessão de uma Demanda leva o
-   * Roteiro da principal, menos com `roteiro: false` (a filha antiga). Devolve o id; lança com o motivo.
+   * Roteiro da principal, outro Roteiro (`roteiro`: o objeto, como o da Análise da ficha) ou nenhum (`roteiro: false`,
+   * a filha antiga). Devolve o id; lança com o motivo.
    */
   async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre', roteiro = true }) {
     const id = gerarId();
@@ -596,7 +597,8 @@ export function createMotor(deps) {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
       // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
       const deDemanda = dono.tipo === 'demanda';
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: deDemanda && roteiro ? ROTEIRO_DA_PRINCIPAL : null }));
+      const doPapel = roteiro === true ? ROTEIRO_DA_PRINCIPAL : roteiro || null;
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: deDemanda ? doPapel : null }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {

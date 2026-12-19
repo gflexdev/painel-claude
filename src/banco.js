@@ -205,6 +205,11 @@ export const MIGRACOES = Object.freeze([
   // 22: a Ficha do projeto (#236): os Blocos gravados, em JSON, como a do cliente. Vai junto quando o projeto muda de
   // nome e sai quando ele é apagado.
   `ALTER TABLE projeto ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
+  // 23: a Análise da ficha (#248). Fica a 23 de vez: o banco do painel instalado já a recebeu (o #243 vem na 24).
+  // `demanda.ficha` diz de que Ficha a Demanda é a Análise ('projeto'; a do cliente é o #249); `entrega.ficha` guarda a
+  // proposta Bloco a Bloco e as respostas do dono, em JSON.
+  `ALTER TABLE demanda ADD COLUMN ficha TEXT;
+   ALTER TABLE entrega ADD COLUMN ficha TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -219,8 +224,14 @@ const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, 
   proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base,
   limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
-  respondida_em AS respondidaEm FROM entrega`;
-const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec FROM demanda';
+  respondida_em AS respondidaEm, ficha FROM entrega`;
+/** A proposta da Análise da ficha (#248) vem lida do JSON; a entrega sem ela não ganha o campo. */
+const entregaDaLinha = (linha) => {
+  if (!linha) return null;
+  const { ficha, ...resto } = linha;
+  return ficha ? { ...resto, ficha: JSON.parse(ficha) } : resto;
+};
+const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec, ficha FROM demanda';
 const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
 const CLIENTE = 'SELECT nome, criado_em AS criadoEm, mudado_em AS mudadoEm FROM cliente';
 const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
@@ -318,8 +329,9 @@ export function createBanco({ arquivo }) {
     });
   }
 
-  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null }) {
-    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec) VALUES (?, ?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm, spec);
+  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null, ficha = null }) {
+    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec, ficha) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, titulo, pasta, projeto, criadaEm, spec, ficha);
   }
   function ligar({ sessaoId, demandaId, maquina, titulo, ligadaEm }) {
     db.prepare('INSERT INTO ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em) VALUES (?, ?, ?, ?, ?)')
@@ -367,10 +379,13 @@ export function createBanco({ arquivo }) {
       db.prepare('UPDATE sessao SET proposta_modo = NULL, proposta_motivo = NULL WHERE id = ?').run(id);
     },
     /** Devolve o id da entrega nova. */
-    gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm }) {
-      return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(demandaId, sessaoId, modo, tipo, texto, criadaEm).lastInsertRowid);
+    gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm, ficha = null }) {
+      return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em, ficha) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(demandaId, sessaoId, modo, tipo, texto, criadaEm, ficha && JSON.stringify(ficha)).lastInsertRowid);
     },
+    entrega: (id) => entregaDaLinha(db.prepare(`${ENTREGA} WHERE id = ?`).get(id)),
+    /** As respostas do dono à proposta da Análise da ficha: a proposta inteira de novo, com elas. */
+    gravarProposta: (id, ficha) => db.prepare('UPDATE entrega SET ficha = ? WHERE id = ?').run(JSON.stringify(ficha), id),
     /**
      * Grava a recomendação de um propor_saida, com a regra da Divergência e o custo da sessão até ali (o registro da
      * Investigação). Uma linha por chamada; só a saída do dono muda a mais recente depois.
@@ -394,7 +409,7 @@ export function createBanco({ arquivo }) {
       return recomendacaoDa(acaoId);
     },
     /** A entrega mais nova da demanda, ou null. */
-    ultimaEntrega: (demandaId) => plano(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
+    ultimaEntrega: (demandaId) => entregaDaLinha(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
     contarEntregas: (demandaId) => db.prepare('SELECT COUNT(*) AS n FROM entrega WHERE demanda_id = ?').get(demandaId).n,
     /** Marca a entrega mais nova como respondida (Concluir ou Continuar); true se mudou. */
     responderEntrega: (demandaId, quando) => db.prepare(`UPDATE entrega SET respondida_em = ?

@@ -11,6 +11,9 @@
 //                                              Repositórios, { repositorios: [{ nome, papel, stack }] }; no Ambientes,
 //                                              { ambientes: [{ nome, url }] }
 //   POST /api/projetos/<nome>/ficha/tirar      tira um Bloco a mais da Ficha do projeto: { chave }
+//   POST /api/projetos/<nome>/analise          abre a Análise da ficha (#248): uma Demanda no modo Análise, no Mac
+//   POST /api/projetos/<nome>/ficha/proposta   responde um Bloco da proposta da Análise: { entrega, chave,
+//                                              resposta: 'aceitar' | 'descartar', texto? } (texto: Editar e aceitar)
 //   POST /api/ligacoes/<sessaoId>              { demandaId } ou { nova: { titulo } }
 //   POST /api/ligacoes/<sessaoId>/desligar
 //   GET  /api/clientes                         os Clientes (#233), com quantos projetos cada um tem
@@ -28,7 +31,8 @@
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
 import { BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO, fichaParaVer, pensadosDaFicha } from '../public/blocos.js';
 import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
-import { salvarNaFicha, tirarDaFicha } from './ficha.js';
+import { blocosPropostos, respostaAoBloco, salvarNaFicha, tirarDaFicha } from './ficha.js';
+import { ROTEIRO_DA_ANALISE_DA_FICHA } from './roteiros.js';
 import { MAC_ID } from './config.js';
 import { lerMapa, specDe } from './mapa.js';
 import { redeDaFicha } from './redes.js';
@@ -42,7 +46,7 @@ import { projectRoot, sessionName } from './state.js';
 const MAX_BODY = 16 * 1024;
 const MAX_REGISTROS = 20;
 const MAX_ACOES = 20;
-const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar|\/ficha|\/ficha\/tirar)?)?$/;
+const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar|\/ficha|\/ficha\/tirar|\/ficha\/proposta|\/analise)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
 const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar|\/ficha|\/ficha\/tirar)?)?$/;
 const ROTA_DEMANDA = /^\/api\/demandas\/([\w-]{1,80})(\/mapa|\/spec)?$/;
@@ -52,13 +56,13 @@ const OFF = 'desligado nos Ajustes';
  * @param {object} deps banco (src/banco.js, ou null com o motor desligado), cadastro() (a cópia em memória de
  *   banco.cadastro()), aoMudarCadastro() (relê a cópia e avisa o store), logJob (src/log-job.js), store, motor,
  *   sessoes() (as do snapshot, decoradas), estadoDe(demandaId), maquinas() (os ids da escolha), redes() (os nomes das
- *   redes dos Ajustes, que o Bloco Rede e acesso oferece), run (o runner da Carga: o `gh` do Mac lê o Mapa), isOn(chave),
- *   hasToken(req, url), log(linha) e agora()
+ *   redes dos Ajustes, que o Bloco Rede e acesso oferece), run (o runner da Carga: o `gh` do Mac lê o Mapa),
+ *   abrirDemanda (src/actions.js, a Análise da ficha), isOn(chave), hasToken(req, url), log(linha) e agora()
  */
 export function createProjetosRoutes(deps) {
   const {
-    banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, redes = () => [], run, isOn, hasToken, log = () => {},
-    agora = Date.now,
+    banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, redes = () => [], run, abrirDemanda, isOn, hasToken,
+    log = () => {}, agora = Date.now,
   } = deps;
   const erro = (res, status, texto) => sendJson(res, status, { success: false, error: texto });
 
@@ -116,10 +120,91 @@ export function createProjetosRoutes(deps) {
           maquinas: maquinas(),
         }),
         ficha: fichaDoProjeto(projeto),
+        analise: analiseDaFicha(projeto),
         fichaDoCliente: projeto.cliente ? fichaParaVer(banco.fichaDoCliente(projeto.cliente), BLOCOS_DO_CLIENTE) : null,
         semPastaNoMac: !projeto.pastas[MAC_ID],
       },
     });
+  }
+
+  // ---------- A Análise da ficha (#248) ----------
+
+  /**
+   * A Análise da ficha mais nova do projeto, para o bloco Fichas e a subpágina: o estado da Demanda, a sessão (o "Ver no
+   * Detalhe") e a proposta, se ela já entregou. null sem Análise.
+   */
+  function analiseDaFicha(projeto) {
+    const demanda = banco.demandasDoProjeto(projeto.nome).find((d) => d.ficha === 'projeto');
+    if (!demanda) return null;
+    const entrega = banco.ultimaEntrega(demanda.id);
+    const sessao = banco.sessoesDaDemanda(demanda.id).at(-1);
+    return {
+      demandaId: demanda.id,
+      concluida: Boolean(demanda.concluidaEm),
+      estado: estadoDe(demanda.id),
+      sessaoId: sessao?.id ?? null,
+      abertaEm: sessao?.abertaEm ?? demanda.criadaEm,
+      proposta: entrega?.ficha ? { id: entrega.id, criadaEm: entrega.criadaEm, respondidaEm: entrega.respondidaEm, ...entrega.ficha } : null,
+    };
+  }
+
+  /** O primeiro pedido da Análise: o que o painel sabe e a sessão não acharia sozinha (o Roteiro diz o resto). */
+  const pedidoDaAnalise = (projeto) => [
+    `Analise o projeto ${projeto.nome}${projeto.cliente ? ` (Cliente ${projeto.cliente})` : ''} e proponha a Ficha do projeto, Bloco a Bloco.`,
+    `Repositórios cadastrados: ${projeto.repositorios.length ? projeto.repositorios.join(', ') : 'nenhum (a própria pasta é o repositório)'}.`,
+  ].join(' ');
+
+  /**
+   * Abre a Análise da ficha no Mac do painel, onde a Sessão principal roda (ADR 0014), e conclui a anterior ainda
+   * aberta: a página mostra uma só, a mais nova. A sessão só lê (a trava do modo Análise) e entrega pelo tipo ficha.
+   */
+  async function analisar(req, res, projeto) {
+    req.resume();
+    const pasta = projeto.pastas[MAC_ID];
+    if (!pasta) return erro(res, 409, 'o projeto não tem pasta no Mac do painel, onde a Análise roda: cadastre a pasta antes');
+    let aberta;
+    try {
+      aberta = await abrirDemanda({
+        titulo: 'Análise da ficha', pasta, projeto: projeto.nome, ficha: 'projeto', maquina: MAC_ID, modelo: 'opus', modo: 'analise',
+        pedido: pedidoDaAnalise(projeto), roteiro: ROTEIRO_DA_ANALISE_DA_FICHA,
+      });
+    } catch (error) {
+      return erro(res, error.status ?? 502, error.message);
+    }
+    banco.demandasDoProjeto(projeto.nome).filter((d) => d.ficha === 'projeto' && !d.concluidaEm && d.id !== aberta.demandaId)
+      .forEach((d) => motor.concluir(d.id));
+    log(`Análise da ficha aberta pelo painel: ${projeto.nome} (demanda ${aberta.demandaId.slice(0, 8)})`);
+    return sendJson(res, 200, { success: true, data: aberta });
+  }
+
+  /**
+   * Um Bloco da proposta: aceito (com o texto proposto ou o editado) grava na Ficha pelas regras de sempre, teto
+   * incluído; descartado não grava nada. Quando todo Bloco proposto teve resposta, a entrega fica respondida e a
+   * Demanda sai da sua vez.
+   */
+  async function responderProposta(req, res, projeto) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    const entrega = Number.isInteger(corpo.entrega) ? banco.entrega(corpo.entrega) : null;
+    const demanda = entrega && banco.demanda(entrega.demandaId);
+    if (!entrega?.ficha || demanda?.ficha !== 'projeto' || chave(demanda.projeto) !== chave(projeto.nome)) return erro(res, 404, 'proposta não encontrada');
+    if (entrega.respondidaEm) return erro(res, 409, 'a proposta já foi respondida');
+    const gravados = banco.fichaDoProjeto(projeto.nome);
+    let resposta;
+    let blocos = null;
+    try {
+      resposta = respostaAoBloco(entrega.ficha, corpo, gravados.find((b) => b.chave === corpo.chave));
+      if (resposta.bloco) blocos = salvarNaFicha(gravados, resposta.bloco, BLOCOS_DO_PROJETO, { repositorios: projeto.repositorios });
+    } catch (error) {
+      return erro(res, error.status ?? 400, error.message);
+    }
+    if (blocos) banco.salvarFichaDoProjeto(projeto.nome, blocos, agora());
+    const proposta = { ...entrega.ficha, respostas: { ...entrega.ficha.respostas, [corpo.chave]: { resposta: resposta.resposta, em: agora() } } };
+    banco.gravarProposta(entrega.id, proposta);
+    if (blocosPropostos(proposta).every((b) => proposta.respostas[b.chave])) banco.responderEntregaPorId(entrega.id, agora());
+    store.notify();
+    log(`proposta da Análise da ficha: ${projeto.nome}, ${corpo.chave} ${resposta.resposta}`);
+    return sendJson(res, 200, { success: true, data: { ficha: fichaDoProjeto(projeto), analise: analiseDaFicha(projeto) } });
   }
 
   /**
@@ -345,6 +430,8 @@ export function createProjetosRoutes(deps) {
     if (sufixo === '/apagar') return post ? apagar(req, res, achado) : erro(res, 405, 'método não permitido');
     if (sufixo === '/ficha') return post ? mudarFicha(req, res, fichaDoProjetoParaMudar(achado), salvarNaFicha) : erro(res, 405, 'método não permitido');
     if (sufixo === '/ficha/tirar') return post ? mudarFicha(req, res, fichaDoProjetoParaMudar(achado), tirarDaFicha) : erro(res, 405, 'método não permitido');
+    if (sufixo === '/ficha/proposta') return post ? responderProposta(req, res, achado) : erro(res, 405, 'método não permitido');
+    if (sufixo === '/analise') return post ? analisar(req, res, achado) : erro(res, 405, 'método não permitido');
     return post ? salvar(req, res, achado) : pagina(res, achado);
   }
 

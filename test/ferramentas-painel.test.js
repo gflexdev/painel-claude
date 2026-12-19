@@ -55,7 +55,7 @@ test('o servidor "painel" tem as duas ferramentas; erro da ação volta como res
   const servidor = servidorDoPainel(sdk, acoes);
   assert.equal(servidor.name, 'painel');
   assert.deepEqual(registradas.map((r) => r.nome), ['entregar', 'propor_modo']);
-  assert.deepEqual(Object.keys(registradas[0].esquema), ['tipo', 'texto']);
+  assert.deepEqual(Object.keys(registradas[0].esquema), ['tipo', 'texto', 'blocos', 'notou']);
   assert.deepEqual(await registradas[1].handler({ modo: 'investigacao', motivo: 'x' }), {
     content: [{ type: 'text', text: 'a sessão já está no modo Investigação' }], isError: true,
   });
@@ -187,4 +187,53 @@ test('a propor_saida entra no servidor só com as leituras da Investigação, e 
   assert.deepEqual(await propor.handler({ saida: 'resolver', origem: 'painel', causa: 'x', porque: 'y' }), {
     content: [{ type: 'text', text: 'nota de 1 a 1000 caracteres: o resolver leva a nota que o dono confirma' }], isError: true,
   });
+});
+
+// A Análise da ficha (#248): o `entregar` do tipo "ficha" recebe os Blocos como dados e recusa o malformado.
+const PROPOSTA = [
+  { chave: 'o-que-e', texto: 'A loja virtual da GFLEX.' },
+  { chave: 'repositorios', texto: 'loja-api: backend, Node 22' },
+  { chave: 'ambientes', texto: '' },
+  { chave: 'dependencias', texto: 'Nada específico.' },
+  { chave: 'como-trabalhamos', texto: 'PR para a main.' },
+  { chave: 'atencao', texto: '' },
+];
+
+function montarAnalise() {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ id: 'd1', titulo: 'Análise da ficha', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1, ficha: 'projeto' });
+  banco.criarSessao({ id: 's1', demandaId: 'd1', modo: 'analise', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
+  const mudancas = [];
+  const acoes = acoesDoPainel({ id: 's1', banco, agora: () => 50, aoMudar: (oQue) => mudancas.push(oQue) });
+  return { banco, acoes, mudancas };
+}
+
+test('na Análise da ficha, entregar do tipo ficha guarda a proposta Bloco a Bloco, na ordem dos fixos, e o que ela notou', () => {
+  const { banco, acoes, mudancas } = montarAnalise();
+  const embaralhados = [PROPOSTA[5], ...PROPOSTA.slice(0, 5)];
+  assert.equal(acoes.entregar({ tipo: 'ficha', blocos: embaralhados, notou: [' O loja-web não tem CLAUDE.md. '] }), ENTREGUE);
+  const entrega = banco.ultimaEntrega('d1');
+  assert.equal(entrega.tipo, 'ficha');
+  assert.deepEqual(entrega.ficha, { blocos: PROPOSTA, notou: ['O loja-web não tem CLAUDE.md.'], respostas: {} });
+  assert.match(entrega.texto, /^## O que é\n\nA loja virtual da GFLEX\./);
+  assert.match(entrega.texto, /## Ambientes\n\n_sem proposta_/);
+  assert.match(entrega.texto, /## O que a Análise notou\n\n- O loja-web não tem CLAUDE.md\.$/);
+  assert.deepEqual(mudancas, [{ entrega: 'ficha' }]);
+});
+
+test('entregar do tipo ficha recusa Bloco desconhecido, faltando ou repetido, e a proposta vazia, sem gravar nada', () => {
+  const { banco, acoes } = montarAnalise();
+  assert.throws(() => acoes.entregar({ tipo: 'ficha', blocos: [...PROPOSTA, { chave: 'stack', texto: 'Node' }] }), /Bloco desconhecido: "stack"\. Os Blocos são: o-que-e \(O que é\)/);
+  assert.throws(() => acoes.entregar({ tipo: 'ficha', blocos: PROPOSTA.slice(1) }), /faltam os Blocos o-que-e \(O que é\)/);
+  assert.throws(() => acoes.entregar({ tipo: 'ficha', blocos: [...PROPOSTA, PROPOSTA[0]] }), /"o-que-e" aparece duas vezes/);
+  assert.throws(() => acoes.entregar({ tipo: 'ficha', blocos: PROPOSTA.map((b) => ({ ...b, texto: ' ' })) }), /nenhum Bloco tem proposta/);
+  assert.throws(() => acoes.entregar({ tipo: 'ficha' }), /mande os Blocos em blocos/);
+  assert.throws(() => acoes.entregar({ tipo: 'ficha', blocos: PROPOSTA, notou: [''] }), /cada linha de notou/);
+  assert.equal(banco.ultimaEntrega('d1'), null);
+});
+
+test('a Análise da ficha só entrega o tipo ficha, e o tipo ficha só serve à Análise da ficha', () => {
+  const { acoes } = montarAnalise();
+  assert.throws(() => acoes.entregar({ tipo: 'plano', texto: 'Um plano' }), /entregue a proposta com o tipo ficha/);
+  assert.throws(() => montar('analise').acoes.entregar({ tipo: 'ficha', blocos: PROPOSTA }), /só da Análise da ficha/);
 });
