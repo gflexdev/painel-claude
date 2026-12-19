@@ -642,7 +642,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   }
 
   /** A página do Cliente (#233): a cabeça com Editar, a Ficha do cliente (#234) e os projetos dele. */
-  function pintarCliente({ cliente: dele, projetos, ficha }) {
+  function pintarCliente({ cliente: dele, projetos, ficha, redes = [] }) {
     const cabeca = el('header', 'projeto-cabeca');
     const voltar = link('‹', 'projeto-voltar', VOLTAR);
     voltar.setAttribute('aria-label', 'Voltar aos Projetos');
@@ -662,7 +662,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     const lado = el('aside', 'projeto-aside');
     lado.append(bloco);
     const principal = el('div', 'projeto-principal');
-    principal.append(fichaDoCliente.secao({ ficha, rotaNaApi: rotaDoClienteNaApi(dele.nome), nome: dele.nome, pode: pode() }));
+    principal.append(fichaDoCliente.secao({ ficha, redes, rotaNaApi: rotaDoClienteNaApi(dele.nome), nome: dele.nome, pode: pode() }));
     const corpo = el('div', 'projeto-corpo');
     corpo.append(principal, lado);
     raiz.replaceChildren(cabeca, corpo);

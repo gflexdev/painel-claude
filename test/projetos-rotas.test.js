@@ -66,6 +66,7 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     })),
     estadoDe,
     maquinas: () => ['mac', 'vps-dev'],
+    redes: () => ['oab-vpn', 'onebeat-vpn'],
     isOn: (chave) => chave === 'launch' && launch,
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
     log: (linha) => linhas.push(linha),
@@ -603,6 +604,34 @@ test('Ficha do cliente: os Bancos guardam só nomes do catálogo db, sem senha n
     await salvarBloco(app, 'gflex', { chave: 'bancos', nada: true, bancos: ['oab-mysql-hml'] });
     const { blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha;
     assert.deepEqual([blocos[3].estado, blocos[3].bancos], ['nada', []]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do cliente: a Rede e acesso guarda uma das redes dos Ajustes (ou internet), que vale para a lista do Cliente', async () => {
+  const app = await montar();
+  try {
+    const recusa = async (corpo) => {
+      const r = await salvarBloco(app, 'gflex', corpo);
+      return [r.status, r.body.error];
+    };
+    assert.deepEqual((await app.pedir('/api/clientes/gflex')).body.data.redes, ['oab-vpn', 'onebeat-vpn'], 'as redes que o Bloco oferece');
+    const salvo = await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'oab-vpn', texto: '' });
+    assert.deepEqual(salvo.body.data.ficha.blocos[2], {
+      chave: 'rede', titulo: 'Rede e acesso', texto: '', nada: false, rede: 'oab-vpn', fixo: true, estado: 'escrito', caracteres: 7,
+    });
+    const grupoDa = async () => (await app.pedir('/api/projetos')).body.data.grupos.find((g) => g.cliente === 'Gflex');
+    assert.equal((await grupoDa()).rede, 'oab-vpn');
+    assert.deepEqual(await recusa({ chave: 'rede', rede: 'vpn-x' }), [400, '"vpn-x" não é uma rede dos Ajustes: escolha uma delas ou internet']);
+    assert.deepEqual(await recusa({ chave: 'pessoas', rede: 'oab-vpn' }), [400, 'só o Bloco Rede e acesso guarda a rede']);
+    // Internet é a rede de quem não escolheu: não se guarda, e o Bloco só fica escrito com texto.
+    const internet = await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'internet', texto: '' });
+    assert.deepEqual([internet.body.data.ficha.blocos[2].rede, internet.body.data.ficha.blocos[2].estado], [null, 'vazio']);
+    assert.equal((await grupoDa()).rede, 'internet');
+    await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'onebeat-vpn', nada: true });
+    const { blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha;
+    assert.deepEqual([blocos[2].estado, blocos[2].rede], ['nada', null], '"nada específico" tira a rede também');
   } finally {
     await app.close();
   }

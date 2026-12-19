@@ -1,25 +1,16 @@
 // test/config-escolha.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'painel-escolha-'));
 process.env.PAINEL_DIR = dir;
-const { CONFIG_FILE, PADROES_DE_PARTIDA, hostDeTeste, loadConfig, normalizeEscolha, saveEscolha } = await import('../src/config.js');
+const { CONFIG_FILE, hostDeTeste, loadConfig, normalizeEscolha, saveEscolha } = await import('../src/config.js');
 
-test('padrões de rede: sem a chave, os de partida; lista vazia fica vazia; entrada inválida sai; palavras em minúsculas', () => {
-  assert.deepEqual(normalizeEscolha({}).padroesDeRede, PADROES_DE_PARTIDA);
-  assert.deepEqual(PADROES_DE_PARTIDA, [{ padrao: 'oabrj', rede: 'oab-vpn' }, { padrao: 'onebeat|jaguar|hering', rede: 'onebeat-vpn' }]);
-  assert.deepEqual(normalizeEscolha({ padroesDeRede: [] }).padroesDeRede, []);
-  assert.deepEqual(normalizeEscolha({ padroesDeRede: [
-    { padrao: ' OABRJ | Convenios ', rede: 'oab-vpn' },
-    { padrao: 'oab.*', rede: 'x' },
-    { padrao: 'a||b', rede: 'x' },
-    { padrao: 'loja', rede: 'rede com espaço' },
-    'nada',
-  ] }).padroesDeRede, [{ padrao: 'oabrj|convenios', rede: 'oab-vpn' }]);
+test('a rede pelo caminho saiu (#235): o padroesDeRede antigo do config.json é ignorado', () => {
+  assert.deepEqual(Object.keys(normalizeEscolha({ padroesDeRede: [{ padrao: 'oabrj', rede: 'oab-vpn' }] })), ['testesDeRede', 'limiteDeSessoes']);
 });
 
 test('teste de rede: só nome DNS ou IPv4 com porta de 1 a 65535; internet nunca é testada', () => {
@@ -37,8 +28,9 @@ test('limite de sessões: inteiro de 1 a 50 por nome de máquina', () => {
   assert.deepEqual(normalizeEscolha({ limiteDeSessoes: limites }).limiteDeSessoes, { mac: 4, 'vps-dev': 6 });
 });
 
-test('saveEscolha grava só as três chaves, sem mexer no resto, e o loadConfig as lê de volta', () => {
+test('saveEscolha grava só as duas chaves, tira o padroesDeRede antigo, não mexe no resto, e o loadConfig as lê de volta', () => {
   const { token } = loadConfig();
+  writeFileSync(CONFIG_FILE, JSON.stringify({ ...JSON.parse(readFileSync(CONFIG_FILE, 'utf8')), padroesDeRede: [{ padrao: 'loja', rede: 'loja-vpn' }] }));
   const salvo = saveEscolha({
     padroesDeRede: [{ padrao: 'loja', rede: 'loja-vpn' }],
     testesDeRede: { 'loja-vpn': 'db.loja:5432' },
@@ -48,6 +40,6 @@ test('saveEscolha grava só as três chaves, sem mexer no resto, e o loadConfig 
   assert.deepEqual(salvo.limiteDeSessoes, { mac: 3 });
   const gravado = JSON.parse(readFileSync(CONFIG_FILE, 'utf8'));
   assert.equal(gravado.token, token);
-  assert.deepEqual(gravado.padroesDeRede, [{ padrao: 'loja', rede: 'loja-vpn' }]);
+  assert.equal('padroesDeRede' in gravado, false);
   assert.deepEqual(loadConfig().escolha.testesDeRede, { 'loja-vpn': 'db.loja:5432' });
 });

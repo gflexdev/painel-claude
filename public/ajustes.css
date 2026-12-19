@@ -299,10 +299,10 @@
   :is(#settings, #launch, #fin-correcao, #fin-regras, #fin-filtros) .picker-head form { margin-block: calc(-1 * var(--cb-esp-2-5)); }
 }
 
-/* PR 2: Escolha da máquina (layout "Ajustes"). Três seções em vidro, campos de 40px, o estado da rede com o ponto da
-   Nova demanda. A janela tem 420 px (menos no celular): o padrão e a rede vão empilhados, ao lado do ✕; no Teste de
-   rede cada rede é um cartão (nome e host:porta numa linha, o estado de cada máquina numa grade embaixo), em vez das
-   colunas por máquina do layout de 960, que com quatro máquinas não cabem. */
+/* PR 2: Escolha da máquina (layout "Ajustes"). Duas seções em vidro (desde o #235, sem os padrões de rede), campos de
+   40px, o estado da rede com o ponto da Nova demanda. A janela tem 420 px (menos no celular): cada rede é um cartão
+   (o nome e o ✕ numa linha, o host:porta embaixo e o estado de cada máquina numa grade), em vez das colunas por
+   máquina do layout de 960, que com quatro máquinas não cabem. */
 #settings .escolha { display: flex; flex-direction: column; gap: var(--cb-esp-3-5); }
 #settings .escolha-intro { margin: 0 0 var(--passo); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
 #settings .escolha-texto { margin: 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-apagada); }
@@ -310,16 +310,12 @@
 #settings .escolha-secao { display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding: var(--cb-esp-4) var(--cb-esp-4-5); border: var(--cb-fosco-borda); border-radius: var(--cb-raio-g); background: var(--cb-fosco-fundo); }
 #settings .escolha-titulo { margin: 0 0 calc(-1 * var(--cb-esp-2)); font-size: var(--cb-letra-nome); font-weight: 600; color: var(--cb-tinta-forte); }
 #settings .escolha-grade { display: grid; gap: var(--cb-esp-2); align-items: center; }
-#settings .escolha-padroes { grid-template-columns: minmax(0, 1fr) 44px; }
-#settings .escolha-padroes .escolha-codigo { grid-column: 1 / -1; }
-#settings .escolha-padroes .escolha-remover { margin-bottom: var(--cb-esp-1-5); }
-#settings .escolha-padroes .escolha-rede-campo { margin-bottom: var(--cb-esp-1-5); }
 #settings .escolha-teste { display: flex; flex-direction: column; gap: var(--cb-esp-2-5); }
 #settings .escolha-rede-cartao {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 44px;
   align-items: center;
-  gap: var(--cb-esp-2-5) var(--cb-esp-3);
+  gap: var(--cb-esp-2) var(--cb-esp-2);
   padding: var(--cb-esp-3);
   border: 1px solid var(--cb-linha);
   border-radius: var(--cb-raio-m);
@@ -346,9 +342,9 @@
 #settings .escolha-campo:read-only { opacity: 0.6; }
 #settings .escolha [inert] { opacity: 0.7; }
 #settings .escolha-codigo { font-family: var(--cb-fonte-codigo); }
-#settings .escolha-host { font-size: var(--cb-letra); }
+#settings .escolha-host { grid-column: 1 / -1; font-size: var(--cb-letra); }
 #settings .escolha-numero { width: 72px; padding: 0 var(--cb-esp-2-5); }
-#settings .escolha-rede { max-width: 12ch; font-size: var(--cb-letra-m); font-weight: 600; overflow-wrap: anywhere; }
+#settings .escolha-rede { font-weight: 600; }
 #settings :is(.escolha-remover, .escolha-mais) {
   border: 1px solid var(--cb-linha-forte);
   background: transparent;

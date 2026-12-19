@@ -66,12 +66,12 @@ export function projetoPelaPasta({ maquina, cwd }, cadastro) {
 }
 
 /**
- * Os projetos da Nova demanda (GET /api/projects e a escolha): [{ nome, pastas: { maquina: caminho } }] em ordem de
+ * Os projetos da Nova demanda (GET /api/projects e a escolha): [{ nome, cliente, pastas: { maquina: caminho } }] em ordem de
  * nome, sem os escondidos, só com as máquinas da escolha e só os que têm pasta em alguma delas.
  */
 export function projetosDaEscolha(cadastro, maquinas) {
   return cadastro.filter((p) => !p.escondido)
-    .map((p) => ({ nome: p.nome, pastas: Object.fromEntries(maquinas.filter((m) => p.pastas[m]).map((m) => [m, p.pastas[m]])) }))
+    .map((p) => ({ nome: p.nome, cliente: p.cliente ?? null, pastas: Object.fromEntries(maquinas.filter((m) => p.pastas[m]).map((m) => [m, p.pastas[m]])) }))
     .filter((p) => Object.keys(p.pastas).length)
     .sort((a, b) => a.nome.localeCompare(b.nome));
 }

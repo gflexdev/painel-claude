@@ -59,10 +59,10 @@ test('projetoDe pelo nome: o do projeto, depois repositórios e apelidos, depois
   assert.equal(projetoDe({ cwd: '/u/dev/solto' }, []), null);
 });
 
-test('projetosDaEscolha: sem escondidos, só as máquinas da escolha e só quem tem pasta nelas', () => {
+test('projetosDaEscolha: sem escondidos, com o Cliente (a rede vem dele), só as máquinas da escolha e só quem tem pasta nelas', () => {
   assert.deepEqual(projetosDaEscolha(CADASTRO, ['mac', 'vps-dev']), [
-    { nome: 'intranet', pastas: { mac: '/u/dev/oabrj/intranet', 'vps-dev': '/home/dev/projects/oabrj-intranet' } },
-    { nome: 'pagamento', pastas: { mac: '/u/dev/oabrj/intranet/pagamento' } },
+    { nome: 'intranet', cliente: 'OAB-RJ', pastas: { mac: '/u/dev/oabrj/intranet', 'vps-dev': '/home/dev/projects/oabrj-intranet' } },
+    { nome: 'pagamento', cliente: 'OAB-RJ', pastas: { mac: '/u/dev/oabrj/intranet/pagamento' } },
   ]);
   assert.deepEqual(projetosDaEscolha(CADASTRO, ['vps-qa']).map((p) => p.nome), ['garmin']);
 });

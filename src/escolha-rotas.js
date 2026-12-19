@@ -1,31 +1,33 @@
 // src/escolha-rotas.js
 // Rotas da escolha da máquina: GET /api/escolha?projeto=<nome> (a sugestão para a Nova demanda, calculada na hora)
-// e GET/POST /api/ajustes/escolha (os três Ajustes da escolha). Todas pedem o token no cabeçalho; mudar os Ajustes
+// e GET/POST /api/ajustes/escolha (os dois Ajustes da escolha). Todas pedem o token no cabeçalho; mudar os Ajustes
 // pede também o próprio Mac: o host:porta vira um teste TCP disparado das VPSs, e o túnel não pode mudá-lo.
 import { escolhaDoProjeto, sessoesPorMaquina } from './escolha-maquina.js';
 import { readBody, sendJson } from './http.js';
+import { redeDoProjeto } from './redes.js';
 
 const MAX_BODY = 16 * 1024;
-const CHAVES = Object.freeze(['padroesDeRede', 'testesDeRede', 'limiteDeSessoes']);
+const CHAVES = Object.freeze(['testesDeRede', 'limiteDeSessoes']);
 const ehObjeto = (valor) => Boolean(valor) && typeof valor === 'object' && !Array.isArray(valor);
 
 /**
- * @param {object} deps projetos() (src/projetos.js#projetosDaEscolha), maquinas() (maquinasDaEscolha), sessoes()
+ * @param {object} deps projetos() (src/projetos.js#projetosDaEscolha), fichaDoCliente(nome) (os Blocos gravados, para
+ *   a rede do Cliente), maquinas() (maquinasDaEscolha), sessoes()
  *   (store.all()), niveis() ({ id: { nivel, puxou } } da Carga), redes (src/redes.js), ajustes ({ get, set }),
  *   isOn(chave), isLoopback(req), hasToken(req, url) e log(linha)
  */
 export function createEscolhaRoutes(deps) {
-  const { projetos, maquinas, sessoes, niveis, redes, ajustes, isOn, isLoopback, hasToken, log = () => {} } = deps;
+  const { projetos, fichaDoCliente, maquinas, sessoes, niveis, redes, ajustes, isOn, isLoopback, hasToken, log = () => {} } = deps;
 
   function escolha(res, nome) {
     const projeto = projetos().find((p) => p.nome.toLowerCase() === nome.toLowerCase());
     if (!projeto) return sendJson(res, 404, { success: false, error: 'projeto não encontrado' });
-    const { padroesDeRede, limiteDeSessoes } = ajustes.get();
+    const { limiteDeSessoes } = ajustes.get();
     return sendJson(res, 200, {
       success: true,
       data: escolhaDoProjeto({
         projeto,
-        padroes: padroesDeRede,
+        rede: redeDoProjeto(projeto.cliente, fichaDoCliente),
         maquinas: maquinas(),
         contagem: sessoesPorMaquina(sessoes()),
         limites: limiteDeSessoes,
@@ -57,11 +59,11 @@ export function createEscolhaRoutes(deps) {
     const mudancas = ehObjeto(corpo) ? Object.fromEntries(CHAVES.filter((chave) => chave in corpo).map((chave) => [chave, corpo[chave]])) : {};
     if (!Object.keys(mudancas).length) return sendJson(res, 400, { success: false, error: 'nada para mudar' });
     // Chave com o tipo errado é recusada: o normalize a zeraria sem avisar.
-    const errada = Object.keys(mudancas).find((chave) => (chave === 'padroesDeRede' ? !Array.isArray(mudancas[chave]) : !ehObjeto(mudancas[chave])));
+    const errada = Object.keys(mudancas).find((chave) => !ehObjeto(mudancas[chave]));
     if (errada) return sendJson(res, 400, { success: false, error: `${errada} com formato inválido` });
     const salvo = ajustes.set(mudancas);
     redes.rodada().catch((erro) => log(`teste de rede depois dos Ajustes: ${erro?.message ?? erro}`));
-    log(`escolha da máquina mudada pelo Mac: ${salvo.padroesDeRede.length} padrões, ${Object.keys(salvo.testesDeRede).length} testes de rede`);
+    log(`escolha da máquina mudada pelo Mac: ${Object.keys(salvo.testesDeRede).length} testes de rede`);
     return sendJson(res, 200, { success: true, data: leitura(req) });
   }
 

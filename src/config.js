@@ -34,17 +34,9 @@ export function normalizeNomeLocal(raw) {
   return nome && nome.length <= 40 ? nome : NOME_LOCAL_PADRAO;
 }
 
-/** A rede de quem não casa com nenhum padrão: não é testada e conta como alcançável. */
+/** A rede do projeto sem Cliente ou do Cliente sem rede escolhida: não é testada e conta como alcançável. */
 export const INTERNET = 'internet';
-/** Padrões de partida da rede de cada projeto (spec do PR 2, 3.7). */
-export const PADROES_DE_PARTIDA = Object.freeze([
-  Object.freeze({ padrao: 'oabrj', rede: 'oab-vpn' }),
-  Object.freeze({ padrao: 'onebeat|jaguar|hering', rede: 'onebeat-vpn' }),
-]);
 const REDE_NOME = /^[\w-]{1,40}$/;
-/** Uma palavra do padrão casa com um trecho inteiro do caminho, cortado em / - _ e . (src/redes.js). */
-const PALAVRA = /^[a-z0-9]{1,40}$/;
-const MAX_PADROES = 20;
 const LIMITE_MAX = 50;
 // Nome DNS ou IPv4. O host vai para um script de shell (src/redes.js): nada além de letras, números, - e .
 const HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
@@ -57,18 +49,6 @@ export function hostDeTeste(valor) {
   if (!partes || !HOST.test(partes[1])) return null;
   const porta = Number(partes[2]);
   return porta >= 1 && porta <= 65535 ? { host: partes[1], porta } : null;
-}
-
-function normalizePadrao(entrada) {
-  if (!entrada || typeof entrada.padrao !== 'string' || !REDE_NOME.test(entrada.rede ?? '')) return null;
-  const palavras = entrada.padrao.split('|').map((palavra) => palavra.trim().toLowerCase());
-  return palavras.every((palavra) => PALAVRA.test(palavra)) ? Object.freeze({ padrao: palavras.join('|'), rede: entrada.rede }) : null;
-}
-
-/** `padroesDeRede` do config.json; sem a chave (nunca gravada), os de partida. */
-export function normalizePadroesDeRede(raw) {
-  if (raw === undefined) return PADROES_DE_PARTIDA;
-  return Object.freeze((Array.isArray(raw) ? raw : []).map(normalizePadrao).filter(Boolean).slice(0, MAX_PADROES));
 }
 
 /** `testesDeRede`: { rede: 'host:porta' }, só os válidos; internet nunca é testada. */
@@ -85,11 +65,13 @@ export function normalizeLimiteDeSessoes(raw) {
     .filter(([maquina, limite]) => MAQUINA_NOME.test(maquina) && Number.isInteger(limite) && limite >= 1 && limite <= LIMITE_MAX)));
 }
 
-/** As três chaves da escolha da máquina, validadas (entrada inválida é descartada, como `maquinas`). */
+/**
+ * As duas chaves da escolha da máquina, validadas (entrada inválida é descartada, como `maquinas`). O `padroesDeRede`
+ * de antes do #235 (a rede pelo caminho) é ignorado e sai na próxima gravação.
+ */
 export function normalizeEscolha(raw) {
   const fonte = objeto(raw);
   return Object.freeze({
-    padroesDeRede: normalizePadroesDeRede(fonte.padroesDeRede),
     testesDeRede: normalizeTestesDeRede(fonte.testesDeRede),
     limiteDeSessoes: normalizeLimiteDeSessoes(fonte.limiteDeSessoes),
   });
@@ -297,7 +279,8 @@ export function saveWoodpecker(valor) {
 /** Substitui as três chaves da escolha da máquina, validadas (chave omitida volta ao padrão), e devolve o que ficou valendo. */
 export function saveEscolha(escolha) {
   const next = normalizeEscolha(escolha);
-  const stored = readStored();
+  // O padroesDeRede de antes do #235 sai do arquivo junto.
+  const { padroesDeRede: _antigo, ...stored } = readStored();
   writeStored({ ...stored, ...next });
   return next;
 }

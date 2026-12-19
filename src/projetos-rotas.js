@@ -15,7 +15,7 @@
 //   POST /api/clientes/<nome>                  renomeia: { nome }; os projetos vão junto
 //   POST /api/clientes/<nome>/apagar           tira o Cliente; o que ainda tem projeto é recusado (409)
 //   POST /api/clientes/<nome>/ficha            salva um Bloco da Ficha do cliente (#234): { chave?, titulo?, texto?,
-//                                              nada? }; sem chave, cria um Bloco a mais
+//                                              nada?, bancos?, rede? }; sem chave, cria um Bloco a mais
 //   POST /api/clientes/<nome>/ficha/tirar      tira um Bloco a mais: { chave }
 //   GET  /api/demandas/<id>                    a página da Demanda (#242)
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
@@ -24,6 +24,7 @@ import { BLOCOS_DO_CLIENTE, fichaParaVer, pensadosDaFicha } from '../public/bloc
 import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
 import { salvarNaFicha, tirarDaFicha } from './ficha.js';
 import { MAC_ID } from './config.js';
+import { redeDaFicha } from './redes.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
 import {
@@ -43,12 +44,13 @@ const OFF = 'desligado nos Ajustes';
 /**
  * @param {object} deps banco (src/banco.js, ou null com o motor desligado), cadastro() (a cópia em memória de
  *   banco.cadastro()), aoMudarCadastro() (relê a cópia e avisa o store), logJob (src/log-job.js), store, motor,
- *   sessoes() (as do snapshot, decoradas), estadoDe(demandaId), maquinas() (os ids da escolha), isOn(chave),
+ *   sessoes() (as do snapshot, decoradas), estadoDe(demandaId), maquinas() (os ids da escolha), redes() (os nomes das
+ *   redes dos Ajustes, que o Bloco Rede e acesso oferece), isOn(chave),
  *   hasToken(req, url), log(linha) e agora()
  */
 export function createProjetosRoutes(deps) {
   const {
-    banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, isOn, hasToken, log = () => {},
+    banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, redes = () => [], isOn, hasToken, log = () => {},
     agora = Date.now,
   } = deps;
   const erro = (res, status, texto) => sendJson(res, status, { success: false, error: texto });
@@ -76,7 +78,11 @@ export function createProjetosRoutes(deps) {
       atividade: banco.ultimaAtividadePorProjeto(),
       mostrarEscondidos: url.searchParams.get('escondidos') === '1',
     });
-    const grupos = dados.grupos.map((g) => (g.cliente ? { ...g, fichaPensados: pensadosDaFicha(banco.fichaDoCliente(g.cliente), BLOCOS_DO_CLIENTE) } : g));
+    const grupos = dados.grupos.map((g) => {
+      if (!g.cliente) return g;
+      const blocos = banco.fichaDoCliente(g.cliente);
+      return { ...g, fichaPensados: pensadosDaFicha(blocos, BLOCOS_DO_CLIENTE), rede: redeDaFicha(blocos) };
+    });
     return sendJson(res, 200, { success: true, data: { ...dados, grupos } });
   }
 
@@ -173,7 +179,7 @@ export function createProjetosRoutes(deps) {
       sessoes: sessoes(), atividade: banco.ultimaAtividadePorProjeto(), mostrarEscondidos: true,
     });
     const ficha = fichaParaVer(banco.fichaDoCliente(cliente.nome), BLOCOS_DO_CLIENTE);
-    return sendJson(res, 200, { success: true, data: { cliente, projetos: grupos[0].projetos, ficha } });
+    return sendJson(res, 200, { success: true, data: { cliente, projetos: grupos[0].projetos, ficha, redes: redes() } });
   }
 
   /** Criar (atual null) e renomear; renomear muda o cliente dos projetos, e a cópia em memória é relida. */
@@ -215,7 +221,7 @@ export function createProjetosRoutes(deps) {
     if (!corpo) return undefined;
     let blocos;
     try {
-      blocos = mudar(banco.fichaDoCliente(cliente.nome), corpo, BLOCOS_DO_CLIENTE);
+      blocos = mudar(banco.fichaDoCliente(cliente.nome), corpo, BLOCOS_DO_CLIENTE, redes());
     } catch (error) {
       return erro(res, 400, error.message);
     }

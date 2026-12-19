@@ -56,10 +56,12 @@ test('a rede no cartão e debaixo do Projeto', () => {
   assert.equal(textoDaRede('nao-alcanca', 'oab-vpn'), 'sem oab-vpn agora');
   assert.equal(textoDaRede('nao-testada', 'oab-vpn'), 'oab-vpn não testada');
   assert.equal(textoDaRede(null, 'internet'), null);
-  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'oab-vpn', padrao: 'oabrj' }), [
-    { texto: 'Rede do projeto: ' }, { texto: 'oab-vpn', forte: true }, { texto: ' (padrão "oabrj")' },
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'oab-vpn', cliente: 'OAB-RJ' }), [
+    { texto: 'Rede do projeto: ' }, { texto: 'oab-vpn', forte: true }, { texto: ', da Ficha do cliente OAB-RJ' },
   ]);
-  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'internet', padrao: null }), [{ texto: 'Rede do projeto: ' }, { texto: 'internet', forte: true }]);
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'internet', cliente: null }), [
+    { texto: 'Rede do projeto: ' }, { texto: 'internet', forte: true }, { texto: ', porque o projeto não tem Cliente' },
+  ]);
 });
 
 test('a linha da Carga no cartão: a ocupação, ou o motivo em alerta quando o filtro é o limite ou a Carga', () => {

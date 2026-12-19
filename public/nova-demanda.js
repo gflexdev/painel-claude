@@ -58,11 +58,11 @@ export const textoDaRede = (estado, rede) => TEXTO_DA_REDE[estado]?.(rede) ?? nu
 
 // Os textos com destaque vão em partes ({ texto, forte? }); a tela monta os nós (o texto nunca vira HTML).
 
-/** A linha debaixo do Projeto, com o nome da rede em destaque. */
-export const partesDaRedeDoProjeto = ({ rede, padrao }) => [
+/** A linha debaixo do Projeto, com o nome da rede em destaque e de que Ficha ela vem (#235). */
+export const partesDaRedeDoProjeto = ({ rede, cliente }) => [
   { texto: 'Rede do projeto: ' },
   { texto: rede, forte: true },
-  ...(padrao ? [{ texto: ` (padrão "${padrao}")` }] : []),
+  { texto: cliente ? `, da Ficha do cliente ${cliente}` : ', porque o projeto não tem Cliente' },
 ];
 
 // "memória alta", "disco alto": a palavra do nível da Carga (src/escolha-maquina.js, textoDaCarga) no fim do resumo.

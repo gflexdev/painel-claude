@@ -364,8 +364,12 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 .bloco-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
 .bloco-acoes .empurra { margin-left: auto; }
 .bloco-dados { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-1-5) var(--cb-esp-2); }
+/* O campo Rede e o porquê ao lado; no estreito, o porquê desce (quadros Web-Cad-Cliente e Cel-Cad-Cliente). */
+.bloco-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--cb-esp-2) var(--cb-esp-3); }
+.bloco-linha > .bloco-campo { flex: 0 1 auto; }
+.bloco-linha > .projeto-ajuda { flex: 1 1 220px; padding-bottom: var(--cb-esp-1); }
 .bloco-dado {
-  display: inline-flex; align-items: center; height: 26px; padding: 0 var(--cb-esp-2-5); border: 1px solid var(--cb-linha-forte);
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); height: 26px; padding: 0 var(--cb-esp-2-5); border: 1px solid var(--cb-linha-forte);
   border-radius: var(--cb-raio-pilula); color: var(--cb-tinta); white-space: nowrap;
 }
 .bloco-dado code { font: var(--cb-letra-p) var(--cb-fonte-codigo); }

@@ -293,7 +293,7 @@ test('GET /api/projects: os projetos cadastrados, com a pasta de cada máquina',
   try {
     const { status, body } = await app.get('/api/projects');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.projects, [{ nome: 'Projeto', pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
+    assert.deepEqual(body.data.projects, [{ nome: 'Projeto', cliente: null, pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
   } finally {
     await app.close();
   }
