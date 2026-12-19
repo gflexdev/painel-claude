@@ -105,7 +105,8 @@ export function linhaDaBranch({ papel, maquina, base, pr, aFrente, ultimoEm }, {
 export const confirmacaoDeApagar = (branch) => ({
   titulo: `Apagar a branch ${branch} do GitHub?`,
   texto: 'O painel não a traz de volta. O que só está nela sai do GitHub junto.',
-  manter: 'Manter',
+  // Cancelar, não Manter: o Manter do cartão grava a escolha; este só fecha a janela.
+  manter: 'Cancelar',
   botao: 'Apagar a branch',
 });
 
@@ -121,8 +122,10 @@ const comE = (itens) => (itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e 
  */
 export function linhaDoTicket({ estado, bloqueadoPor, responsaveis, pr }) {
   const quem = responsaveis.length ? `${responsaveis.length > 1 ? 'responsáveis' : 'responsável'}: ${comE(responsaveis)}` : null;
-  const partes = estado === 'feito' ? ['feito'] : [estado === 'bloqueado' && `bloqueado por ${comE(bloqueadoPor)}`, quem].filter(Boolean);
-  return { texto: partes.join(', ') || 'livre, sem filha', pr: pr ? { texto: `PR #${pr.numero}`, url: pr.url } : null };
+  // O estado sempre em texto: o ícone é só desenho (docs/interface.md, "em ícone e texto").
+  const estadoEmTexto = estado === 'bloqueado' ? `bloqueado por ${comE(bloqueadoPor)}` : estado;
+  const partes = estado === 'feito' ? ['feito'] : [estadoEmTexto, quem ?? (estado === 'livre' && 'sem filha')].filter(Boolean);
+  return { texto: partes.join(', '), pr: pr ? { texto: `PR #${pr.numero}`, url: pr.url } : null };
 }
 
 const ESTADOS_DO_MAPA = [['feito', 'feitos'], ['livre', 'livres'], ['bloqueado', 'bloqueados']];

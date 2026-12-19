@@ -406,8 +406,10 @@ botões) e só valores que já são tokens: nenhum token novo.
   nomes dos bancos, a rede, o papel e a stack dos repositórios e o nome e a URL dos ambientes; #234, #235 e #236): no
   alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
   Bloco aberto diz "Este Bloco: N caracteres · cabem mais M na Ficha". Passou do teto: a barra e o número no erro, e o
-  Bloco mostra "Passa do teto em N caracteres. Encurte este Bloco ou outro para salvar." com o Salvar `aria-disabled`.
-  Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
+  contagem do Bloco diz "Passa do teto em N caracteres.", e o alerta, uma vez só, "Passou do teto da Ficha. Encurte este
+  Bloco ou outro para salvar.", com o Salvar `aria-disabled`. O número fica fora do alerta (que repetiria a cada tecla) e
+  a contagem vai ao leitor de tela junto do campo de texto, pelo `aria-describedby`. Falha ao salvar usa o mesmo alerta,
+  e o texto digitado fica no campo.
 - **Escolha do Cliente na página do projeto:** o botão do Cliente vira uma lista (`role="listbox"`, a lista suspensa
   das sugestões de pasta) com os Clientes e quantos projetos cada um tem, "Sem cliente" e, separado, "Novo cliente…".
   A lista abre no fluxo da página, embaixo do botão (empurra o título), e não por cima: no estreito o botão fica
@@ -502,13 +504,13 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
   da branch, no erro com ⚠ (atenção, não "espera você"). No celular, um cartão por Sessão.
 - **Mapa da demanda:** os Tickets em ordem, sem cor de Situação: feito, livre e bloqueado vêm em ícone e texto ("feito,
   PR #253", "bloqueado por #233 e #237"). Só a filha de um Ticket leva a cor da Situação dela, com o Clawd. O livre sem
-  filha tem o **Abrir filha** (nome acessível "Abrir filha do #N"). No alto, a Spec (link), a contagem e "lido do
+  filha tem o **Abrir filha** (nome acessível "Abrir filha: Ticket #N", com o rótulo visível no começo). No alto, a Spec (link), a contagem e "lido do
   GitHub há". No celular, só os livres (com ou sem filha) e "Ver os 21 Tickets, em ordem". Sem Spec, o bloco pede a
   issue (`dono/repo#N`) com **Ligar a Spec**. Sem quadro: a falha ao ler o GitHub fica no bloco, no erro com ⚠ e
   Tentar de novo, como a falha do Detalhe.
 - **Branches sem PR mergeado** (ao concluir): uma linha por branch, com quem a criou e o porquê de não ter saído, e os
   botões neutros **Manter** e **Apagar do GitHub**; o apagar confirma com `confirmar()` ("Apagar a branch … do
-  GitHub?", "Manter", "Apagar a branch"). No celular, os dois botões dividem a largura.
+  GitHub?", "Cancelar", "Apagar a branch"). No celular, os dois botões dividem a largura.
 - **Sobras:** neutras, no tracejado do "Rascunhos sem uso": a Máquina, o caminho (em código, quebra em qualquer
   ponto), o motivo e o próximo passo, sem botão (o painel nunca apaga trabalho que não subiu). Na **Carga**, a Máquina
   aberta ganha o bloco "Sobras de Demandas, N", cada uma com o link à Demanda; a linha fechada conta "N Sobras".
@@ -554,7 +556,8 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
   - Com o Ajuste Abrir sessões desligado, a pergunta aparece sem os botões, como o Concluir demanda some.
   - Respondida uma branch, o foco vai ao Manter da próxima ou, sem mais nenhuma, ao ‹ do alto.
   - A confirmação do Apagar: "Apagar a branch … do GitHub?", "O painel não a traz de volta. O que só está nela sai do
-    GitHub junto.", Manter e Apagar a branch.
+    GitHub junto.", Cancelar e Apagar a branch. É Cancelar, não Manter: o Manter do cartão grava a escolha e este só
+    fecha a janela. Cancelar ou Esc devolvem o foco ao Apagar daquela branch, mesmo que a página tenha repintado.
 - **O que o #250 construiu, e como** (o Mapa e a Spec):
   - O Mapa é lido do GitHub só ao abrir a página, ao ligar a Spec e no Tentar de novo, nunca a cada snapshot; o "lido
     do GitHub" diz o minuto ("agora", "há 2 min"), não os segundos do quadro, para a página não repintar a cada segundo.
@@ -571,8 +574,10 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     lê a escolha e responde em `POST /api/sessions/<principal>/filha`) e `cartao-maquina.css`. Saíram de
     `nova-demanda.js` e de `#launch` os textos e os estilos da escolha de Máquina.
   - Cada Máquina é um rádio (o grupo nativo anda com as setas) sob o cartão inteiro. As linhas são as do quadro:
-    "Ocupação: N de M sessões", a Carga da sugerida, "Não sugerida: mais ocupada" ou o motivo do filtro em rosa, e a
-    rede ("alcança a rede: …", "sem … agora", "rede não conferida"). "Sem leitura há N min / Pode estar dormindo" do
+    "Sessões: N de M" (em rosa e com ", acima do limite" quando passa, que não tira a Máquina da escolha), a Carga da
+    sugerida, "Não sugerida" ou o motivo do filtro em rosa, e a rede ("alcança a rede: …", "sem … agora", "rede …
+    não testada"; na internet, que não tem teste, "pela internet"). Fora da sugerida o aviso diz só "A vps-dev não é a
+    sugerida", sem "mais ocupada": no empate o Mac vence. "Sem leitura há N min / Pode estar dormindo" do
     quadro ainda não existe: a filtrada sem leitura diz o motivo da escolha.
   - No estreito os botões dividem a largura (Abrir com o dobro) e, sem lugar, cada um vai para a sua linha: a 320 px
     "Abrir na macbook mesmo assim" não cabe ao lado do Recusar….

@@ -371,7 +371,7 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 
 /* ---------- Ficha do cliente (#234, quadros Web-Cad-Cliente, Cel-Cad-Cliente e Cad-Estados) ---------- */
 .projetos-grupo h2 > .projetos-grupo-ficha { margin-left: auto; }
-.projeto-botao.cheio { border: 0; background: var(--cb-tinta-forte); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
+.projeto-botao.cheio { border-color: transparent; background: var(--cb-tinta-forte); color: var(--cb-tinta-sobre-claro); font-weight: 600; }
 .projeto-botao.tracejado { justify-content: center; gap: var(--cb-esp-2); border-style: dashed; color: var(--cb-tinta-suave); }
 .projeto-botao[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 .link-acao {
@@ -464,7 +464,7 @@ textarea.bloco-entrada { min-height: 120px; resize: vertical; }
 .proposta-modo {
   display: inline-flex; align-items: center; height: 22px; margin-right: var(--cb-esp-2); padding: 0 var(--cb-esp-2); vertical-align: 2px;
   border: 1px solid var(--cb-analise); border-radius: var(--cb-raio-pilula); color: var(--cb-analise-texto);
-  font-size: var(--cb-letra-mini); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  font-size: var(--cb-letra-mini); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
 }
 .proposta-faixa {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-3) var(--cb-esp-4);

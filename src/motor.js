@@ -928,7 +928,7 @@ export function createMotor(deps) {
       sessaoAberta(id);
       const { filha, nome, branch } = await abrirFilhaDe(id, { titulo, pedido, modo, ticket }, maquina, pasta);
       const recado = [
-        `O dono abriu pela página da Demanda uma filha ${maquina === MAC_ID ? 'no' : 'na'} ${nome}: ${filha} («${titulo}», ${nomeDoModo(modo)})${branch ? `, na branch ${branch}` : ''}.`,
+        `O dono abriu ${ticket ? `pelo Mapa, para o Ticket ${ticket},` : 'pela página da Demanda'} uma filha ${maquina === MAC_ID ? 'no' : 'na'} ${nome}: ${filha} («${titulo}», ${nomeDoModo(modo)})${branch ? `, na branch ${branch}` : ''}.`,
         `Pedido: «${pedido}»`,
         `Ela trabalha sozinha e relata a você quando acabar o turno; siga o seu plano.${cartoes.has(id) ? ' Ela não responde ao seu cartão de Máquina, que segue esperando o dono.' : ''}`,
       ].join('\n');

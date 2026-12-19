@@ -150,8 +150,8 @@ main { padding: clamp(var(--cb-esp-3-5), 2vw, var(--cb-esp-6)); }
 :is(.close, .detalhe-fechar, .carga-fechar, .ff-fechar, .mesa-fechar):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 @media (max-width: 720px) { :is(.close, .detalhe-fechar, .carga-fechar, .ff-fechar, .mesa-fechar) { width: 44px; height: 44px; border-radius: var(--cb-raio-m); } }
 /* Botões: os estados são os mesmos em toda Tela; a altura e o canto seguem o quadro de cada uma. */
-:is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn):active:not(:disabled) { transform: scale(var(--cb-aperto)); }
-:is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+:is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn, .cartao-filha-botao, .demanda-abrir-filha):active:not(:disabled, [aria-disabled='true']) { transform: scale(var(--cb-aperto)); }
+:is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn, .cartao-filha-botao, .demanda-abrir-filha):focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 :is(.act-btn, .mesa-botao, .carga-act, .projeto-botao, .launch-cancelar, .push-btn, .topo-nova, .launch-submit, .carga-go, .orbit-btn):disabled { opacity: .5; cursor: default; }
 .prompt, .answer { margin: 0; font-size: var(--cb-letra-m); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .prompt { color: var(--cb-tinta-apagada); }

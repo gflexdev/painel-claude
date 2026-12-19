@@ -51,6 +51,21 @@ function linkDeFora(classe, url, ...filhos) {
   return link;
 }
 
+/** Um alerta só, que a página põe a cada pintura e só muda o texto quando a mensagem muda (o leitor de tela não repete). */
+function alertaFixo(classe) {
+  const no = el('p', classe);
+  no.setAttribute('role', 'alert');
+  no.hidden = true;
+  return {
+    no,
+    mostrar(texto) {
+      if (no.textContent !== texto) no.textContent = texto;
+      no.hidden = !texto;
+      return no;
+    },
+  };
+}
+
 /**
  * @param {{ raiz: HTMLElement, api: object, agora: () => number, features: () => object, sessoes: () => object[],
  *   nomeDoVoltar: () => string, aoAbrir: (id: string) => void, aoVoltar: () => void, janelaDaFilha: HTMLDialogElement }} opcoes
@@ -87,6 +102,10 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   let confirmacao = null;
   /** Os cartões de Máquina abertos, pelo id do cartão: a mesma peça entre as repinturas guarda a Máquina e o motivo. */
   const cartoes = new Map();
+  const alertaDoAviso = alertaFixo('projeto-alerta');
+  const alertaDaSpec = alertaFixo('demanda-erro');
+  alertaDaSpec.no.id = 'demanda-spec-erro';
+  const alertaDoMapa = alertaFixo('demanda-erro');
 
   async function carregar() {
     espera = null;
@@ -209,6 +228,11 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
       confirmacao.id = 'demanda-confirm';
       document.body.append(confirmacao);
     }
+    // Cancelar ou Esc: a página pode ter repintado com a janela aberta, e o Apagar de antes já saiu dela.
+    confirmacao.addEventListener('close', () => {
+      if (raiz.contains(document.activeElement)) return;
+      (raiz.querySelector(`[data-foco="apagar:${CSS.escape(sessaoId)}"]`) ?? raiz.querySelector('[data-foco="voltar"]'))?.focus();
+    }, { once: true });
     confirmar(confirmacao, {
       ...confirmacaoDeApagar(branch),
       agir: async () => {
@@ -222,8 +246,13 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   }
 
   function botaoVoltar() {
-    const voltar = el('button', 'demanda-voltar', `‹ ${nomeDoVoltar()}`);
+    const voltar = el('button', 'demanda-voltar');
     voltar.type = 'button';
+    // O ‹ é só desenho; o nome diz que volta e para onde, com o rótulo visível dentro (#202).
+    const glifo = el('span', '', '‹');
+    glifo.setAttribute('aria-hidden', 'true');
+    voltar.append(glifo, nomeDoVoltar());
+    voltar.setAttribute('aria-label', `Voltar: ${nomeDoVoltar()}`);
     voltar.dataset.foco = 'voltar';
     voltar.addEventListener('click', aoVoltar);
     return voltar;
@@ -352,7 +381,9 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     if (branch) ramo.append(el('code', 'demanda-sessao-branch', branch));
     ramo.append(el('span', 'demanda-sessao-nota', nota));
     const situacao = el('span', 'demanda-sessao-situacao', viva.status === 'ended' ? 'Encerrada' : fraseDaLinha(viva, agora()));
-    linha.append(quem, el('span', 'demanda-sessao-maquina', maquinaDaSessao(s.maquina, nomeLocal())), ramo, situacao);
+    // O cabeçalho das colunas é só desenho: cada célula leva o seu nome ao leitor de tela.
+    const coluna = (nomeDaColuna, no) => { no.prepend(el('span', 'demanda-so-leitor', `${nomeDaColuna}: `)); return no; };
+    linha.append(quem, coluna('Máquina', el('span', 'demanda-sessao-maquina', maquinaDaSessao(s.maquina, nomeLocal()))), coluna('Branch', ramo), coluna('Situação', situacao));
     return linha;
   }
 
@@ -366,12 +397,13 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const manter = el('button', 'projeto-botao', 'Manter');
     manter.type = 'button';
     manter.dataset.foco = `manter:${b.sessaoId}`;
+    manter.setAttribute('aria-label', `Manter: ${b.branch}`);
     if (mantendo === b.sessaoId) manter.setAttribute('aria-disabled', 'true');
     manter.addEventListener('click', () => manterBranch(b.sessaoId));
     const apagar = el('button', 'projeto-botao', 'Apagar do GitHub');
     apagar.type = 'button';
     apagar.dataset.foco = `apagar:${b.sessaoId}`;
-    apagar.setAttribute('aria-label', `Apagar ${b.branch} do GitHub`);
+    apagar.setAttribute('aria-label', `Apagar do GitHub: ${b.branch}`);
     apagar.addEventListener('click', () => apagarBranch(b));
     const botoes = el('span', 'demanda-branch-botoes');
     botoes.append(manter, apagar);
@@ -476,9 +508,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   function pintarPagina(d) {
     const principal = el('section', 'demanda-principal');
     principal.setAttribute('aria-labelledby', 'demanda-titulo');
-    const alerta = el('p', 'projeto-alerta', aviso);
-    alerta.setAttribute('role', 'alert');
-    alerta.hidden = !aviso;
+    const alerta = alertaDoAviso.mostrar(aviso);
     const blocos = el('div', 'demanda-blocos');
     const espera = blocoDaEspera(d);
     if (espera) blocos.append(espera);
@@ -527,10 +557,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     rotulo.append(el('span', '', 'Spec da demanda'), campo);
     const ajuda = el('p', 'demanda-nota', 'A issue com os Tickets como sub-issues. Com ela, o Mapa mostra o que está feito, livre ou bloqueado.');
     ajuda.id = 'demanda-spec-ajuda';
-    const erro = el('p', 'demanda-erro', erroDaSpec);
-    erro.id = 'demanda-spec-erro';
-    erro.setAttribute('role', 'alert');
-    erro.hidden = !erroDaSpec;
+    const erro = alertaDaSpec.mostrar(erroDaSpec);
     const botoes = el('div', 'demanda-spec-botoes');
     const ligar = el('button', 'projeto-botao', 'Ligar a Spec');
     ligar.type = 'submit';
@@ -555,12 +582,15 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
 
   /** A falha ao ler o GitHub fica no bloco, com o motivo e Tentar de novo (como a falha do Detalhe). */
   function falhaAoLerMapa() {
-    const aviso = el('p', 'demanda-erro', `⚠ Não li os Tickets no GitHub: ${falhaDoMapa}.`);
-    aviso.setAttribute('role', 'alert');
+    const aviso = alertaDoMapa.mostrar(`⚠ Não li os Tickets no GitHub: ${falhaDoMapa}.`);
     const tentar = el('button', 'projeto-botao', 'Tentar de novo');
     tentar.type = 'button';
     tentar.dataset.foco = 'mapa-tentar';
-    tentar.addEventListener('click', carregarMapa);
+    // O botão sai da página enquanto lê: no fim, o foco volta a ele (falhou de novo) ou ao título do Mapa.
+    tentar.addEventListener('click', async () => {
+      await carregarMapa();
+      (raiz.querySelector('[data-foco="mapa-tentar"]') ?? raiz.querySelector('#demanda-mapa-titulo'))?.focus();
+    });
     return [aviso, tentar];
   }
 
@@ -602,7 +632,8 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const titulo = linkDeFora('demanda-ticket-titulo', ticket.url, el('span', 'demanda-ticket-num', ticket.rotulo), ticket.titulo);
     const { texto, pr } = linhaDoTicket(ticket);
     const sub = el('span', 'demanda-ticket-sub');
-    // O feito fica "feito" (a filha dele já entregou); o bloqueado com filha diz também por quem.
+    // O feito fica "feito" (a filha dele já entregou); o bloqueado com filha diz também por quem; o livre diz "livre".
+    if (filha && ticket.estado === 'livre') sub.append(el('span', '', 'livre'));
     if (filha && ticket.estado !== 'feito') sub.append(linhaDaFilha(filha));
     if (!filha || ticket.estado !== 'livre') sub.append(el('span', '', texto));
     if (pr) sub.append(linkDeFora('demanda-link', pr.url, pr.texto));
@@ -632,7 +663,8 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     botao.type = 'button';
     botao.dataset.foco = `abrir-filha:${ticket.ref}`;
     botao.setAttribute('aria-haspopup', 'dialog');
-    botao.setAttribute('aria-label', `Abrir filha do ${ticket.rotulo}`);
+    // O rótulo curto do quadro, com o Ticket no nome acessível (o rótulo visível vem primeiro).
+    botao.setAttribute('aria-label', `Abrir filha: Ticket ${ticket.rotulo}`);
     botao.append(icone(FILHA, 14), 'Abrir filha');
     botao.addEventListener('click', async () => {
       const { demanda } = dados;

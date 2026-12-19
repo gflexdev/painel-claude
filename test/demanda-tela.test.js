@@ -83,8 +83,8 @@ test('Mapa: a linha de cada Ticket diz o estado em texto (feito, livre, bloquead
   assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#236', '#238'] })).texto, 'bloqueado por #236 e #238');
   assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#1', '#2', 'o/r#3'] })).texto, 'bloqueado por #1, #2 e o/r#3');
   assert.equal(linhaDoTicket(T('livre')).texto, 'livre, sem filha');
-  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['guisjlender'] })).texto, 'responsável: guisjlender');
-  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['a', 'b'] })).texto, 'responsáveis: a e b');
+  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['guisjlender'] })).texto, 'livre, responsável: guisjlender');
+  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['a', 'b'] })).texto, 'livre, responsáveis: a e b');
   assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#9'], responsaveis: ['a'] })).texto, 'bloqueado por #9, responsável: a');
 });
 
@@ -122,7 +122,7 @@ test('branches sem PR mergeado (#247): Apagar confirma com a branch no título e
   assert.deepEqual(confirmacaoDeApagar('painel/pix-1234abcd'), {
     titulo: 'Apagar a branch painel/pix-1234abcd do GitHub?',
     texto: 'O painel não a traz de volta. O que só está nela sai do GitHub junto.',
-    manter: 'Manter',
+    manter: 'Cancelar',
     botao: 'Apagar a branch',
   });
 });

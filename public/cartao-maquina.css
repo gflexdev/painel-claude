@@ -17,9 +17,9 @@
 .cartao-filha-texto, .cartao-filha-nota { color: var(--cb-tinta-suave); }
 .cartao-filha-nota { margin: 0; font-size: var(--cb-letra); }
 .cartao-filha-porque { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
-.cartao-filha-rotulo { padding: 0; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.02em; }
+.cartao-filha-rotulo { padding: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.02em; }
 .cartao-filha-dados { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--cb-esp-1-5) var(--cb-esp-3-5); margin: 0; font-size: var(--cb-letra); }
-.cartao-filha-dados dt { color: var(--cb-tinta-rotulo); }
+.cartao-filha-dados dt { color: var(--cb-tinta-suave); }
 .cartao-filha-dados dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta); }
 .cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
 
@@ -74,7 +74,6 @@
   color: var(--cb-tinta); font: 600 var(--cb-letra-nome) var(--cb-fonte-texto); cursor: pointer;
 }
 .cartao-filha-botao.cheio { border-color: var(--cb-tinta); background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); }
-.cartao-filha-botao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .cartao-filha-botao[aria-disabled='true'] { opacity: 0.55; cursor: default; }
 
 /* Estreito (Cel-Demanda-Cartao): uma Máquina por linha; os botões dividem a largura (Abrir com o dobro) e, sem lugar, um por linha. */
@@ -85,7 +84,8 @@
   .cartao-filha-botao { flex: 1 1 auto; max-width: 100%; padding: 0 var(--cb-esp-3-5); text-align: center; }
   .cartao-filha-botao.cheio { flex-grow: 2; }
 }
-@media (prefers-reduced-motion: reduce) { .cartao-filha { animation: none; } }
+/* Sem movimento, o halo vira o anel parado, como as branches do Espera você (demanda.css). */
+@media (prefers-reduced-motion: reduce) { .cartao-filha { animation: none; box-shadow: 0 0 0 2px rgb(var(--cb-esperando-rgb) / .35); } }
 
 /* A janela Abrir sessão filha (#245, filha-janela.js): a moldura do Passar para Livre (modos.css) e as Máquinas do cartão. */
 .filha-janela-modos { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
@@ -98,7 +98,8 @@
 #filha-janela .livre-input { min-height: 0; }
 
 /* No Detalhe da principal: o cartão no fim da conversa e os botões no pé (como a Proposta). */
-.motor-filha { margin-top: var(--cb-esp-3); }
+/* O container dá ao cartão do Detalhe as regras estreitas do @container, como na página da Demanda. */
+.motor-filha { margin-top: var(--cb-esp-3); container-type: inline-size; }
 .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botoes { flex: 1; flex-wrap: nowrap; }
 @media (max-width: 899px) {
   .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botao { flex: 1; padding: 0 var(--cb-esp-3); }

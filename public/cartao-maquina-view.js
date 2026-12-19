@@ -16,7 +16,7 @@ import { el } from './format.js';
  * @param {{ marcada: string | null, grupo: string, aoMarcar: () => void }} opcoes `grupo`: o name dos rádios
  */
 export function maquinaNaEscolha(m, escolha, { marcada, grupo, aoMarcar }) {
-  const { ocupacao, estado, rede } = linhasDaMaquina(m, escolha);
+  const { sessoes, estado, rede } = linhasDaMaquina(m, escolha);
   const rotulo = el('label', 'mq');
   if (m.id === marcada) rotulo.classList.add('marcada');
   if (!m.elegivel) rotulo.classList.add('filtrada');
@@ -30,9 +30,9 @@ export function maquinaNaEscolha(m, escolha, { marcada, grupo, aoMarcar }) {
   const topo = el('span', 'mq-topo');
   topo.append(el('span', 'mq-nome', m.nome));
   if (m.id === escolha.sugerida) topo.append(el('span', 'mq-selo', 'sugerida'));
-  const linhaDoEstado = el('span', `mq-linha${estado.alerta ? ' alerta' : ''}`, estado.texto);
+  const linha = ({ texto, alerta }) => el('span', `mq-linha${alerta ? ' alerta' : ''}`, texto);
   const linhaDaRede = el('span', `mq-rede${rede.alcanca ? '' : ' nao'}`, rede.texto);
-  rotulo.append(radio, topo, el('span', 'mq-linha', ocupacao), linhaDoEstado, linhaDaRede);
+  rotulo.append(radio, topo, linha(sessoes), linha(estado), linhaDaRede);
   return rotulo;
 }
 
@@ -56,7 +56,10 @@ export function criarCartaoDaFilha({ api, sessaoId, cartao, projeto, agora, aoRe
   const motivo = el('textarea', 'cartao-filha-motivo');
   motivo.rows = 3;
   motivo.dataset.foco = 'filha-motivo';
-  motivo.addEventListener('input', () => { erro = ''; pintar(); });
+  // Só repinta para tirar o erro: repintar a cada tecla tiraria o campo do documento.
+  motivo.addEventListener('input', () => { if (erro) { erro = ''; pintar(); } });
+  const rotuloDoMotivo = el('label', 'cartao-filha-campo', 'Por que recusa? A principal recebe o motivo e segue sem a filha.');
+  rotuloDoMotivo.append(motivo);
 
   const maquinaMarcada = () => escolha?.maquinas.find((m) => m.id === marcada) ?? null;
 
@@ -122,9 +125,7 @@ export function criarCartaoDaFilha({ api, sessaoId, cartao, projeto, agora, aoRe
   function corpoDaRecusa() {
     const titulo = el('h2', 'cartao-filha-titulo', 'Recusar a filha?');
     titulo.id = tituloId;
-    const rotulo = el('label', 'cartao-filha-campo', 'Por que recusa? A principal recebe o motivo e segue sem a filha.');
-    rotulo.append(motivo);
-    return [cabeca, titulo, rotulo];
+    return [cabeca, titulo, rotuloDoMotivo];
   }
 
   function pintar() {

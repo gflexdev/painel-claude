@@ -143,7 +143,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   function tirar(bloco) {
     confirmar(confirmacao, {
       titulo: `Tirar o Bloco ${bloco.titulo}?`,
-      texto: `O texto dele sai da ${fichaDe}.`,
+      texto: `O texto dele sai da ${fichaDe}, e o painel não o traz de volta.`,
       manter: 'Manter o Bloco',
       botao: 'Tirar o Bloco',
       agir: async () => {
@@ -284,6 +284,8 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       aoMudar();
     });
     mais.prepend(icone(MAIS, 14));
+    // O + é só desenho: o nome diz o que o botão faz.
+    mais.setAttribute('aria-label', 'Acrescentar ambiente');
     return [...linhas, mais];
   }
 
@@ -344,6 +346,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     no.dataset.bloco = chave;
     no.append(cabeca(bloco?.titulo ?? 'Bloco a mais', Boolean(bloco) && !fixo, bloco ? [el('span', 'projeto-resumo', 'editando')] : []));
     const contagem = el('span', 'bloco-contagem');
+    contagem.id = `conta-${chave}`;
     const aviso = alertaVivo();
     const salvarBotao = botao('Salvar o Bloco', 'cheio', () => {
       if (salvarBotao.getAttribute('aria-disabled') === 'true') return;
@@ -353,8 +356,8 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     function mostrar() {
       const conta = contaDoBlocoAberto(ficha, chave, { ...r, bancos: bancosDoRascunho(r) });
       contagem.textContent = conta.texto;
-      contagem.hidden = conta.passa > 0;
-      if (conta.passa) aviso.mostrar(conta.texto, 'Encurte este Bloco ou outro para salvar.');
+      // O número fica na contagem, ligada ao campo; o alerta não muda a cada tecla e só diz uma vez que passou.
+      if (conta.passa) aviso.mostrar('Passou do teto da Ficha.', 'Encurte este Bloco ou outro para salvar.');
       else if (r.erro) aviso.mostrar('Não salvou:', r.erro);
       else aviso.mostrar();
       const travado = conta.passa > 0 || Boolean(r.salvando);
@@ -378,6 +381,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     const texto = el('textarea', 'bloco-entrada');
     texto.value = r.texto;
     texto.addEventListener('input', () => { r.texto = texto.value; aoDigitar(); });
+    texto.setAttribute('aria-describedby', contagem.id);
     no.append(campo('Texto', texto), contagem);
     if (fixo) {
       const marca = el('label', 'bloco-marca');

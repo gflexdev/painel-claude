@@ -275,7 +275,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     no.setAttribute('aria-labelledby', titulo.id);
     no.append(titulo, ...grupo.projetos.map(linhaDoProjeto));
     if (grupo.cliente && !grupo.projetos.length) {
-      no.append(el('p', 'projetos-grupo-vazio', 'Nenhum projeto deste Cliente ainda. Crie em Novo projeto ou a partir de um nome da gaveta Sem projeto.'));
+      no.append(el('p', 'projetos-grupo-vazio', 'Nenhum projeto deste Cliente ainda. Crie um em Novo projeto ou a partir de um nome da gaveta Sem projeto.'));
     }
     return no;
   }
@@ -287,7 +287,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       await api.post('/api/clientes', { nome: nomeDoCliente });
     } catch (error) {
       // Já existe com outra grafia ou outro motivo: a janela mostra o porquê e deixa corrigir.
-      depoisDoCliente(await form.abrirCliente({ nome: nomeDoCliente }));
+      botaoUsado.disabled = false;
+      depoisDoCliente(await form.abrirCliente({ nome: nomeDoCliente, erro: error.message }));
       return;
     }
     carregar();
@@ -560,7 +561,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     doProjeto.append(estadosDosBlocos(ficha), acoes);
     const doCliente = caixaDaFicha('Ficha do cliente', fichaDoCliente ? resumoDaFicha(fichaDoCliente) : '');
     doCliente.append(projeto.cliente
-      ? link(`Abrir a Ficha da ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente))
+      ? link(`Abrir a Ficha do cliente ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente))
       : el('p', 'projeto-nota', 'Sem cliente: as sessões recebem só a Ficha do projeto.'));
     bloco.append(...estadoDaAnaliseNoBloco(analise, { rotaNaApi, responder: rotaDaFicha(projeto.nome), analisando: 'Analisando o projeto' }), doProjeto, doCliente);
     return bloco;
@@ -758,7 +759,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       ficha,
       rotaNaApi: rotaDoProjetoNaApi(projeto.nome),
       pode: pode(),
-      sub: `O que o código não diz. Vai curta para toda sessão que o painel abre neste projeto${projeto.cliente ? `, junto com a Ficha da ${projeto.cliente}` : ''}. Como rodar, testar e a arquitetura ficam no repositório.`,
+      sub: `O que o código não diz. Vai curta para toda sessão que o painel abre neste projeto${projeto.cliente ? `, junto com a Ficha do cliente ${projeto.cliente}` : ''}. Como rodar, testar e a arquitetura ficam no repositório.`,
       fichaDe: `Ficha do projeto ${projeto.nome}`,
       nadaNeste: 'neste projeto',
     });
@@ -781,8 +782,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       const bloco = secao('projeto-lado', 'Ficha do cliente', projeto.cliente);
       bloco.append(
         estadosDosBlocos(fichaDoCliente),
-        el('p', 'projeto-nota', `Vale para todos os projetos da ${projeto.cliente}: não repita aqui.`),
-        link(`Abrir a Ficha da ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente)),
+        el('p', 'projeto-nota', `Vale para todos os projetos do cliente ${projeto.cliente}: não repita aqui.`),
+        link(`Abrir a Ficha do cliente ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente)),
       );
       lado.append(bloco);
       corpo.append(lado);
@@ -864,7 +865,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     }
     const bloco = secao('projeto-lado', 'Projetos', String(projetos.length));
     bloco.append(...projetos.map(itemDoProjetoDoCliente));
-    if (!projetos.length) bloco.append(el('p', 'projeto-resumo', 'Nenhum projeto deste Cliente ainda. Escolha o Cliente na página de um projeto, ou crie um em Novo projeto.'));
+    if (!projetos.length) bloco.append(el('p', 'projeto-resumo', 'Nenhum projeto deste Cliente ainda. Escolha o Cliente na página de um projeto, ou crie um em Novo projeto, na lista de Projetos.'));
     const lado = el('aside', 'projeto-aside');
     lado.append(blocoDaAnaliseDoCliente(dele, analise, projetos.length > 0), bloco);
     const principal = el('div', 'projeto-principal');
@@ -878,7 +879,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       rotaNaApi: rotaDoClienteNaApi(dele.nome),
       pode: pode(),
       titulo: 'Ficha do cliente',
-      sub: `Vai no começo de toda sessão que o painel abre nos projetos da ${dele.nome}, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.`,
+      sub: `Vai no começo de toda sessão que o painel abre nos projetos do cliente ${dele.nome}, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.`,
       fichaDe: `Ficha do cliente ${dele.nome}`,
       nadaNeste: 'neste Cliente',
     }));

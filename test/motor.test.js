@@ -1704,6 +1704,15 @@ test('a filha pedida pelo dono com o cartão da principal esperando: o recado di
   motor.fecharTudo();
 });
 
+test('a filha de um Ticket pedida pelo Mapa: o recado diz que veio do Mapa e para qual Ticket', async () => {
+  const { motor, abertas } = montarComProjeto();
+  const principal = await abrir(motor);
+  await motor.abrirFilhaDoDono(principal, { titulo: 'Regras', pedido: 'Faça o #237.', modo: 'livre', ticket: '#237', maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  await assentar();
+  assert.match(abertas[0].recebidas.at(-1), /O dono abriu pelo Mapa, para o Ticket #237, uma filha na vps-dev:/);
+  motor.fecharTudo();
+});
+
 test('o recado que não chega à principal não desfaz a filha nem segura a resposta: a conversa da principal guarda a falha', async () => {
   const erros = [];
   let contas = 0;
