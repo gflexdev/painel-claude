@@ -20,9 +20,14 @@ test('o estado da Análise no bloco Fichas: nenhuma, rodando, terminou sem entre
   assert.equal(estadoDaAnalise({ estado: { estado: 'parada' }, proposta: null }), 'rodando', 'acabou de abrir');
   assert.equal(estadoDaAnalise({ estado: { estado: 'sem-entrega', sessaoId: 's' }, proposta: null }), 'sem-entrega');
   assert.equal(estadoDaAnalise({ estado: { estado: 'sua-vez' }, proposta: proposta() }), 'proposta');
-  assert.equal(estadoDaAnalise({ estado: { estado: 'entregue' }, proposta: proposta({}, { respondidaEm: 9 }) }), 'respondida');
+  const respondidas = { 'o-que-e': { resposta: 'aceito' }, repositorios: { resposta: 'aceito' }, dependencias: { resposta: 'aceito' }, 'como-trabalhamos': { resposta: 'aceito' } };
+  assert.equal(estadoDaAnalise({ estado: { estado: 'entregue' }, proposta: proposta(respondidas, { respondidaEm: 9 }) }), 'respondida');
   assert.equal(estadoDaAnalise({ concluida: true, estado: { estado: 'concluida' }, proposta: null }), 'nenhuma', 'concluída sem proposta');
   assert.equal(estadoDaAnalise({ concluida: true, estado: { estado: 'concluida' }, proposta: proposta() }), 'nenhuma', 'concluída sem responder');
+  // Concluir a Demanda marca a entrega respondida (respondidaEm) sem os Blocos terem resposta: não é "respondida".
+  assert.equal(estadoDaAnalise({ concluida: true, estado: { estado: 'concluida' }, proposta: proposta({}, { respondidaEm: 9 }) }), 'nenhuma');
+  const todas = { 'o-que-e': { resposta: 'aceito' }, repositorios: { resposta: 'aceito' }, dependencias: { resposta: 'aceito' }, 'como-trabalhamos': { resposta: 'descartado' } };
+  assert.equal(estadoDaAnalise({ concluida: true, estado: { estado: 'concluida' }, proposta: proposta(todas, { respondidaEm: 9 }) }), 'respondida');
 });
 
 test('a faixa da proposta: quantos Blocos, quantos respondidos e a barra', () => {

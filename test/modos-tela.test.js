@@ -47,6 +47,7 @@ test('o bloco Modo (Trocar e Passar para Livre): só na sessão de leitura viva 
   const sessao = { status: 'idle', motor: true, conversa: [], motorInfo: { modo: 'investigacao' }, demanda: { id: 'd1' } };
   assert.equal(mostraBlocoDoModo(sessao), true);
   assert.equal(mostraBlocoDoModo({ ...sessao, demanda: null }), false, 'a da Ação');
+  assert.equal(mostraBlocoDoModo({ ...sessao, demanda: { ...sessao.demanda, ficha: 'projeto' } }), false, 'a Análise da ficha não troca de modo (#248)');
   assert.equal(mostraBlocoDoModo({ ...sessao, status: 'ended' }), false);
   assert.equal(mostraBlocoDoModo({ ...sessao, motorInfo: { modo: 'livre' } }), false);
   assert.equal(mostraBlocoDoModo({ status: 'idle', conversa: [], cortada: false }), false, 'sessão de fora, que também traz a conversa');

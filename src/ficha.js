@@ -197,6 +197,8 @@ export const MAX_NOTOU = 10;
 export const MAX_LINHA_NOTADA = 500;
 /** Os fixos de cada Ficha que uma Análise propõe (a do cliente é o #249). */
 export const FIXOS_DA_FICHA = Object.freeze({ projeto: BLOCOS_DO_PROJETO, cliente: BLOCOS_DO_CLIENTE });
+/** Os dados que um Bloco guarda além do texto (bancos, rede, repositórios e ambientes): aceitar a proposta os mantém. */
+const DADOS_DO_BLOCO = Object.freeze(['bancos', 'rede', 'repositorios', 'ambientes']);
 
 const listaDosFixos = (fixos) => fixos.map((f) => `${f.chave} (${f.titulo})`).join(', ');
 
@@ -255,6 +257,7 @@ export function respostaAoBloco(proposta, corpo, hoje = {}) {
   if (corpo.texto != null && typeof corpo.texto !== 'string') throw new Error('o texto editado deve ser um texto');
   const texto = corpo.texto == null ? proposto.texto : textoDoBloco(corpo.texto);
   if (!texto) throw new Error('escreva o texto do Bloco, ou descarte a proposta');
-  const { titulo, texto: _texto, nada, estado, caracteres, fixo, ...dados } = hoje;
+  // Só os dados que o painel lê vão junto (a lista, não "tudo menos os campos da tela"): um campo novo da tela não vaza.
+  const dados = Object.fromEntries(DADOS_DO_BLOCO.filter((campo) => campo in hoje).map((campo) => [campo, hoje[campo]]));
   return { resposta: texto === proposto.texto ? 'aceito' : 'editado', bloco: { ...dados, chave: proposto.chave, texto, nada: false } };
 }

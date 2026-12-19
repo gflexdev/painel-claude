@@ -19,7 +19,7 @@ import { MAC_ID } from './config.js';
 import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
 import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
-import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
+import { FICA_NA_ANALISE, FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } from './motor-eventos.js';
 import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-painel.js';
 import { criarCanUseTool } from './permissao-motor.js';
@@ -598,7 +598,7 @@ export function createMotor(deps) {
       // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
       const deDemanda = dono.tipo === 'demanda';
       const doPapel = roteiro === true ? ROTEIRO_DA_PRINCIPAL : roteiro || null;
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: deDemanda ? doPapel : null }));
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: deDemanda ? doPapel : null, ficha: Boolean(dono.ficha) }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
@@ -648,6 +648,7 @@ export function createMotor(deps) {
     return sessao;
   }
   const modoInvalido = (texto) => Object.assign(new Error(texto), { code: 'modo-invalido' });
+  const daAnaliseDaFicha = (sessao) => Boolean(sessao.demandaId && banco.demanda(sessao.demandaId)?.ficha);
 
   return {
     disponivel: () => Boolean(claudePath),
@@ -664,6 +665,7 @@ export function createMotor(deps) {
     async trocarModo(id, modo) {
       const sessao = sessaoAberta(id);
       if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
+      if (daAnaliseDaFicha(sessao)) throw modoInvalido(FICA_NA_ANALISE);
       if (typeof modo !== 'string' || !ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
         throw modoInvalido('a troca na mesma sessão é só entre Investigação e Análise');
       }
@@ -688,6 +690,7 @@ export function createMotor(deps) {
       if (!ehLeitura(sessao.modo)) throw modoInvalido('a sessão já é Livre');
       // Uma Livre que escreve, dona da Ação, sairia da Divergência por fora do dono (ADR 0008).
       if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
+      if (daAnaliseDaFicha(sessao)) throw modoInvalido(FICA_NA_ANALISE);
       if (passandoParaLivre.has(id)) throw Object.assign(new Error('já está passando para Livre'), { code: 'em-andamento' });
       passandoParaLivre.add(id);
       try {

@@ -1606,8 +1606,12 @@ test('Análise da ficha: Roteiro no primeiro pedido, só leitura, e a entrega ma
   const id = await motor.abrir({ dono: daDemanda(ANALISE), modelo: 'opus', pedido: 'Analise o projeto loja', modo: 'analise', roteiro: ROTEIRO_DA_ANALISE_DA_FICHA });
   await assentar();
   const [q] = abertas;
-  assert.equal(q.recebidas[0], primeiroPedido('analise', 'Analise o projeto loja', { roteiro: ROTEIRO_DA_ANALISE_DA_FICHA }));
+  assert.equal(q.recebidas[0], primeiroPedido('analise', 'Analise o projeto loja', { roteiro: ROTEIRO_DA_ANALISE_DA_FICHA, ficha: true }));
   assert.match(q.recebidas[0], /\[Roteiro da Análise da ficha\]\n/);
+  assert.match(q.recebidas[0], /\(tipo ficha, Bloco a Bloco/, 'a instrução do modo pede o mesmo tipo do Roteiro');
+  assert.doesNotMatch(q.recebidas[0], /tipo plano|propor_modo/);
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Escreva o CLAUDE.md', comEntrega: false }), /a Análise da ficha fica no modo Análise/);
+  await assert.rejects(motor.trocarModo(id, 'investigacao'), /a Análise da ficha fica no modo Análise/);
   assert.equal(banco.sessao(id).worktree, null, 'sem worktree: lê no clone');
   const editar = await gancho(q)({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: '/u/dev/loja/CLAUDE.md' } }, 't1', sinal());
   assert.equal(editar.hookSpecificOutput.permissionDecision, 'deny', 'a Análise nunca escreve no repositório');

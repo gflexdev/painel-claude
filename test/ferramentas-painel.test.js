@@ -236,4 +236,5 @@ test('a Análise da ficha só entrega o tipo ficha, e o tipo ficha só serve à 
   const { acoes } = montarAnalise();
   assert.throws(() => acoes.entregar({ tipo: 'plano', texto: 'Um plano' }), /entregue a proposta com o tipo ficha/);
   assert.throws(() => montar('analise').acoes.entregar({ tipo: 'ficha', blocos: PROPOSTA }), /só da Análise da ficha/);
+  assert.throws(() => acoes.proporModo({ modo: 'livre', motivo: 'escrever o CLAUDE.md' }), /a Análise da ficha fica no modo Análise/);
 });

@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
 import { FIXOS_DA_FICHA, propostaDaFicha, textoDaProposta } from './ficha.js';
-import { FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
+import { FICA_NA_ANALISE, FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
 
 /** 'ficha': a proposta da Análise da ficha (#248), com os Blocos como dados e não como texto. */
 export const TIPOS_DE_ENTREGA = Object.freeze(['achados', 'proposta', 'plano', 'spec', 'decisoes', 'ficha']);
@@ -60,6 +60,7 @@ export function acoesDoPainel({ id, banco, agora, aoMudar }) {
       if (!textoValido(motivo, MAX_MOTIVO)) throw new Error(`motivo de 1 a ${MAX_MOTIVO} caracteres`);
       const sessao = sessaoViva();
       if (sessao.acaoId) throw new Error(FICA_NA_INVESTIGACAO);
+      if (sessao.demandaId && banco.demanda(sessao.demandaId)?.ficha) throw new Error(FICA_NA_ANALISE);
       if (sessao.modo === modo) throw new Error(`a sessão já está no modo ${nomeDoModo(modo)}`);
       banco.proporModo(id, { modo, motivo: motivo.trim() });
       aoMudar({ proposta: modo });

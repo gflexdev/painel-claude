@@ -611,13 +611,20 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   `--`), e o `ssh` passa se o comando remoto passar. O `PreSkillShellCommand` (os `` !`…` `` das
   skills) recusa o que não passa, porque não tem cartão. Os matchers têm `timeout` de 60 s (o cartão espera no `canUseTool`, não no hook) e `onFailure: 'block'`.
 - **Ferramentas do painel:** um servidor `createSdkMcpServer({ name: 'painel' })` por sessão de leitura
-  (`src/ferramentas-painel.js`): `mcp__painel__entregar({ tipo, texto })` grava a entrega na demanda e
+  (`src/ferramentas-painel.js`): `mcp__painel__entregar({ tipo, texto })` grava a entrega na demanda (na Análise da
+  ficha, #248, `{ tipo: 'ficha', blocos: [{ chave, texto }], notou? }`, conferido por `propostaDaFicha`) e
   `mcp__painel__propor_modo({ modo, motivo })` guarda a proposta em `sessao.proposta_*`. O hook as libera sem cartão.
 - **Instrução do modo:** vai como prefixo do primeiro pedido, entre `[Instrução do modo X]` e `[Fim da instrução]`,
   e na troca como "Modo agora: X." mais a instrução. A conversa separa o prefixo num item recolhível.
 - **Roteiro da principal** (ADR 0016, #242): a sessão de uma Demanda leva no primeiro pedido, depois da instrução do
   modo, o texto de `src/roteiros.js` entre `[Roteiro da Sessão principal]` e `[Fim do roteiro]`; a conversa o mostra
   num item próprio, como a instrução. A sessão de uma Ação e a filha antiga (`parentId`) não levam.
+- **Análise da ficha** (#248): `POST /api/projetos/:nome/analise` abre a Demanda (`demanda.ficha = 'projeto'`) no modo
+  Análise com o Roteiro da Análise da ficha e conclui a anterior ainda aberta; o modo não troca (`FICA_NA_ANALISE`). A
+  proposta fica em `entrega.ficha` (migração 23) e o dono a responde Bloco a Bloco por
+  `POST /api/projetos/:nome/ficha/proposta { entrega, chave, resposta: aceitar|descartar, texto? }`, que salva o
+  Bloco aceito na Ficha (com o teto) e marca a entrega respondida quando todo Bloco proposto tem resposta. O
+  `GET /api/projetos/:nome` traz a Análise mais nova em `analise`.
 - **Trocar, passar para Livre e concluir:** `trocarModo` grava o modo (a trava muda na hora) e manda a instrução
   pelo `enviar`; `passarParaLivre` abre a sessão Livre (herda a mãe e a vigia) e só então encerra a de leitura e, se a
   entrega foi anexada, a marca como respondida; um segundo

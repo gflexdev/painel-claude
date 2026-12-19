@@ -5,21 +5,22 @@
 import { milhar } from './blocos.js';
 import { quandoFoi } from './projetos.js';
 
+/** Os Blocos com proposta: os únicos que pedem resposta (src/ficha.js, blocosPropostos). */
+export const propostos = (proposta) => proposta.blocos.filter((b) => b.texto);
+
 /**
  * O que o bloco Fichas mostra: 'nenhuma' (o botão Analisar a ficha), 'rodando', 'sem-entrega', 'proposta' (Sua vez)
- * ou 'respondida'. A Análise concluída sem proposta respondida volta a 'nenhuma'.
+ * ou 'respondida' (todo Bloco proposto teve resposta). A entrega marcada respondida sem as respostas (a Demanda
+ * concluída antes) e a Análise concluída sem proposta voltam a 'nenhuma'.
  */
 export function estadoDaAnalise(analise) {
   if (!analise) return 'nenhuma';
   const { proposta, concluida, estado } = analise;
-  if (proposta?.respondidaEm) return 'respondida';
-  if (concluida) return 'nenhuma';
+  if (proposta && propostos(proposta).every((b) => proposta.respostas[b.chave])) return 'respondida';
+  if (concluida || proposta?.respondidaEm) return 'nenhuma';
   if (proposta) return 'proposta';
   return estado?.estado === 'sem-entrega' ? 'sem-entrega' : 'rodando';
 }
-
-/** Os Blocos com proposta: os únicos que pedem resposta (src/ficha.js, blocosPropostos). */
-export const propostos = (proposta) => proposta.blocos.filter((b) => b.texto);
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
