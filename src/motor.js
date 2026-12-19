@@ -413,7 +413,11 @@ export function createMotor(deps) {
   /** As Regras do painel da sessão: hoje toda sessão é a principal do dono dela (as filhas chegam com a Spec #223). */
   function regrasDaSessao(id, pasta) {
     const sessao = banco.sessao(id);
-    return regrasDoPainel({ dono: { tipo: sessao.acaoId ? 'acao' : 'demanda', titulo: titulos.get(id) }, maquina: nomeDaMaquina(id), pasta });
+    return regrasDoPainel({
+      dono: { tipo: sessao.acaoId ? 'acao' : 'demanda', titulo: titulos.get(id) },
+      maquina: nomeDaMaquina(id),
+      pasta,
+    });
   }
 
   /** Abre o processo (nova ou retomada) e confere a conta antes de qualquer pedido. Numa VPS, pelo ssh. */
@@ -437,8 +441,7 @@ export function createMotor(deps) {
         ...opcoesDoPerfil(),
         // As Regras do painel no fim do system prompt: o mesmo texto na abertura e na retomada (src/regras-painel.js).
         systemPrompt: { type: 'preset', preset: 'claude_code', append: regrasDaSessao(id, cwd) },
-        // Numa Máquina remota o log-job vem do settings.json de lá (src/remoto.js, LOG_JOB_DA_MAQUINA).
-        env: ambienteDoPerfil(ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }), maquina ? () => '{}' : settingsDoMac),
+        env: ambienteDoPerfil(ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }), maquina ? null : settingsDoMac),
         canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => ingerir(id, evento) }),
         ...(ehLeitura(modoDe(id)) && opcoesDeLeitura(id)),
         ...(retomar ? { resume: id } : { sessionId: id }),

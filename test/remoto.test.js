@@ -39,6 +39,13 @@ test('comandoRemoto: cd na pasta de lá, tira cada variável proibida e repassa 
   assert.ok(comando.endsWith(" claude '--output-format' 'stream-json'"));
 });
 
+test('comandoRemoto: o ambiente do Perfil do painel vai sempre, mesmo que o processo do painel já tenha o mesmo valor', () => {
+  const base = { ENABLE_CLAUDEAI_MCP_SERVERS: 'false', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
+  const comando = comandoRemoto({ pasta: '/p', args: [], env: { ...base, PAINEL_MOTOR: '1' }, base });
+  assert.ok(comando.includes(" ENABLE_CLAUDEAI_MCP_SERVERS='false' "), comando);
+  assert.ok(comando.includes(" CLAUDE_CODE_DISABLE_AUTO_MEMORY='1' "), comando);
+});
+
 test('comandoRemoto: do CLAUDE_CODE_* só vai o que o SDK somou ou mudou no spawn, não o herdado do processo pai', () => {
   const base = { CLAUDE_CODE_MESSAGING_TOKEN: 'segredo', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' };
   const env = { ...base, CLAUDE_CODE_ENTRYPOINT: 'sdk-ts', CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1', PAINEL_MOTOR: '1' };

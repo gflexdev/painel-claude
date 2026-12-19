@@ -7,10 +7,12 @@ import { spawn } from 'node:child_process';
 import { VARIAVEIS_PROIBIDAS } from './ambiente.js';
 import { projectDirOf } from './discover.js';
 import { SESSION_ID } from './http.js';
-import { VARIAVEIS_DO_LOG_JOB } from './perfil-painel.js';
+import { AMBIENTE_DO_PERFIL, VARIAVEIS_DO_LOG_JOB } from './perfil-painel.js';
 
 /** Só estas vão do ambiente do motor para o `claude` remoto; PATH, HOME e o resto ficam os da VPS. */
-const REPASSADAS = /^(?:PAINEL_MOTOR|ENABLE_CLAUDEAI_MCP_SERVERS|CLAUDE_CODE_\w+|CLAUDE_AGENT_SDK_\w+)$/;
+const REPASSADAS = /^(?:CLAUDE_CODE_\w+|CLAUDE_AGENT_SDK_\w+)$/;
+/** Vão sempre, com o valor que tiverem: não são segredo, e o claude de lá precisa deles mesmo que o painel já os tenha. */
+const SEMPRE = new Set(['PAINEL_MOTOR', ...Object.keys(AMBIENTE_DO_PERFIL)]);
 export const OPCOES_SSH = Object.freeze([
   '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',
   '-o', 'ClearAllForwardings=yes',
@@ -26,7 +28,8 @@ export const PATH_DO_MAC = 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/
 
 /**
  * O log-job da Máquina (src/perfil-painel.js): o Perfil deixa de fora o settings.json do usuário, e a chave do log-job
- * mora no `env` dele. Só essas variáveis vêm de lá, lidas na própria Máquina: o valor não passa pela linha do ssh.
+ * mora no `env` dele. Só essas variáveis vêm de lá, lidas na própria Máquina: o valor não passa pela linha do ssh. Usa o
+ * jq, que o log-job já exige; sem ele ou sem a chave, o claude abre sem ela, como numa Máquina sem log-job.
  */
 export const LOG_JOB_DA_MAQUINA = `for V in ${VARIAVEIS_DO_LOG_JOB.join(' ')}; do X=$(jq -r --arg v "$V" '.env[$v] // empty' "$HOME/.claude/settings.json" 2>/dev/null) && [ -n "$X" ] && export "$V=$X"; done; `;
 
@@ -38,17 +41,17 @@ export const noShDoMac = (script) => `/bin/sh -c ${aspas(`${PATH_DO_MAC}\n${scri
 
 /**
  * O comando que o ssh roda na VPS. A pasta é a absoluta vista lá; os args são os do SDK (o `command`, o claude do
- * Mac, não vai). Vão o PAINEL_MOTOR, o ENABLE_CLAUDEAI_MCP_SERVERS e só os CLAUDE_CODE_* / CLAUDE_AGENT_SDK_* que o motor ou o SDK somaram ou mudaram
- * (valor diferente do de `base`, o process.env do painel): o herdado do processo pai (token, id de sessão, e-mail) não
- * pode aparecer em texto puro na linha de comando do ssh.
+ * Mac, não vai). Vão o PAINEL_MOTOR e o ambiente do Perfil (src/perfil-painel.js) e, dos CLAUDE_CODE_* e
+ * CLAUDE_AGENT_SDK_*, só os que o motor ou o SDK somaram ou mudaram (valor diferente do de `base`, o process.env do
+ * painel): o herdado do processo pai (token, id de sessão, e-mail) não pode aparecer em texto puro na linha do ssh.
  * @param {{ pasta: string, args: string[], env: Record<string, string|undefined>, base?: Record<string, string|undefined>,
  *   mac?: boolean }} entrada `mac`: a Máquina é um Mac remoto (tipo `mac-remoto`)
  */
 export function comandoRemoto({ pasta, args, env, base = {}, mac = false }) {
   const tirar = VARIAVEIS_PROIBIDAS.map((nome) => `-u ${nome}`);
   const repassar = Object.entries(env)
-    .filter(([nome, valor]) => valor !== undefined && REPASSADAS.test(nome) && !VARIAVEIS_PROIBIDAS.includes(nome)
-      && (nome === 'PAINEL_MOTOR' || valor !== base[nome]))
+    .filter(([nome, valor]) => valor !== undefined && !VARIAVEIS_PROIBIDAS.includes(nome)
+      && (SEMPRE.has(nome) || (REPASSADAS.test(nome) && valor !== base[nome])))
     .map(([nome, valor]) => `${nome}=${aspas(valor)}`);
   const comando = ['cd', aspas(pasta), '&&', 'exec', 'env', ...tirar, ...repassar, 'claude', ...args.map(aspas)].join(' ');
   // Num Mac o claude está no ~/.local/bin e o node dos hooks e plugins vem do nvm; o token vem do ~/.zshenv de lá.

@@ -20,15 +20,16 @@ export const AMBIENTE_DO_PERFIL = Object.freeze({ ENABLE_CLAUDEAI_MCP_SERVERS: '
 export const VARIAVEIS_DO_LOG_JOB = Object.freeze(['LOG_JOB_URL', 'LOG_JOB_API_KEY']);
 
 /**
- * O ambiente do `claude` no Mac do painel: `base` (ambienteDoMotor) com o do Perfil e o log-job lido do texto do
- * settings.json do Mac (`lerSettings`, que pode lançar). O LOG_JOB_* herdado do processo do painel sai: vale o da Máquina.
+ * O ambiente do `claude`: `base` (ambienteDoMotor) com o do Perfil e o log-job lido do texto do settings.json do Mac
+ * (`lerSettings`, que pode lançar). O LOG_JOB_* herdado do processo do painel sai: vale o da Máquina. Numa Máquina
+ * remota, `lerSettings` é null: o log-job é lido lá (src/remoto.js, LOG_JOB_DA_MAQUINA).
  * @param {Record<string, string>} base
- * @param {() => string} lerSettings
+ * @param {(() => string) | null} lerSettings
  */
 export function ambienteDoPerfil(base, lerSettings) {
   let env = {};
   try {
-    env = JSON.parse(lerSettings())?.env ?? {};
+    env = (lerSettings && JSON.parse(lerSettings())?.env) ?? {};
   } catch { /* sem settings.json legível, o log-job fica sem chave, como numa Máquina sem ele */ }
   const doLogJob = VARIAVEIS_DO_LOG_JOB.filter((nome) => typeof env[nome] === 'string').map((nome) => [nome, env[nome]]);
   const semLogJob = Object.fromEntries(Object.entries(base).filter(([nome]) => !VARIAVEIS_DO_LOG_JOB.includes(nome)));

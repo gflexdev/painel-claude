@@ -523,9 +523,17 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
 
 - **Abrir:** Nova demanda cria a demanda e abre a sessão pelo Agent SDK (`query()` com fila de entrada), com o
   `claude` instalado (`pathToClaudeCodeExecutable`), na pasta do projeto, sem worktree (modo Livre). O id da
-  sessão é escolhido antes (`sessionId`), então ela entra no store e no banco antes do processo. Sem
-  `settingSources`: valem hooks, plugins, skills e o modo de permissão do `~/.claude/settings.json`, como no
-  terminal.
+  sessão é escolhido antes (`sessionId`), então ela entra no store e no banco antes do processo.
+- **Perfil do painel** ([ADR 0016](adr/0016-perfil-do-painel-e-roteiros-colados.md), `src/perfil-painel.js`): a
+  sessão não lê a configuração do usuário da Máquina. `settingSources: ['project']` deixa de fora o
+  `~/.claude/settings.json` (hooks, plugins, regras de permissão, `env`), o `CLAUDE.md` global e as skills soltas.
+  O `CLAUDE.md` do repositório continua. Nas `settings` da linha de comando, o `enabledPlugins` liga só os plugins
+  da lista que estão instalados na Máquina, e o modo de permissão é `auto`. `ENABLE_CLAUDEAI_MCP_SERVERS=false` e
+  `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` tiram os conectores do claude.ai e a memória automática. Só `LOG_JOB_URL` e
+  `LOG_JOB_API_KEY` vêm do `env` do settings.json da Máquina, para o log-job enviar. No Mac o motor lê o arquivo.
+  Numa Máquina remota o comando do ssh os lê lá com o `jq`, e o valor não passa pela linha do ssh. Plugin da lista
+  que não vem no init (comparado pelo `source`, a chave instalada) vira aviso no Detalhe, e a sessão segue. As
+  sessões abertas à mão em cada Máquina não mudam.
 - **Só pelo plano:** o ambiente do processo nasce de uma cópia do `process.env` sem as variáveis de
   `VARIAVEIS_PROIBIDAS` (`src/ambiente.js`): `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
   `CLAUDE_CODE_OAUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`, `ANTHROPIC_BASE_URL`, os `CLAUDE_CODE_USE_*`
@@ -538,10 +546,10 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   e o motivo diz que o `claude` demorou; na retomada ela fica Desligada, e só a recusa pelo plano a encerra.
 - **Num Mac remoto** ([ADR 0011](adr/0011-mac-como-maquina-remota.md)): o comando do ssh põe `$HOME/.local/bin`,
   `/opt/homebrew/bin` e `/usr/local/bin` no PATH e carrega o `~/.nvm/nvm.sh` antes do `claude`; o token do plano
-  vem do `~/.zshenv` de lá. Na VPS o comando é o de sempre.
-- **Limites conhecidos:** `ANTHROPIC_AUTH_TOKEN` e `ANTHROPIC_BASE_URL` recolocados pelo bloco `env` do
-  `~/.claude/settings.json` não aparecem no `accountInfo` (conferido com o `claude` real). A defesa é a limpeza
-  do ambiente; este PR não verifica o `settings.json`.
+  vem do `~/.zshenv` de lá. Nas duas, antes do `cd`, vem a leitura do log-job (`LOG_JOB_DA_MAQUINA`).
+- **Limites conhecidos:** `ANTHROPIC_AUTH_TOKEN` e `ANTHROPIC_BASE_URL` recolocados pelo bloco `env` de um
+  `settings.json` não aparecem no `accountInfo` (conferido com o `claude` real). O do usuário o Perfil deixa de fora,
+  e o `.claude/settings.json` do projeto continua valendo. A defesa é a limpeza do ambiente.
 - **Estado:** cada mensagem do stream vira o evento de hook equivalente (`SessionStart`, `UserPromptSubmit`,
   `PreToolUse`, `PostToolUse`, `Stop`, `StopFailure`, `PermissionRequest`), com `cwd` e `transcript_path`. Os
   hooks do painel saem na hora com `PAINEL_MOTOR=1`, e o servidor ignora `/hook`, `/permission` e `/chat/wait`
@@ -567,7 +575,7 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
 - **Modos de leitura (Investigação e Análise):** só nessas sessões o `query` ganha `hooks` e `mcpServers`; o Livre
   abre como antes. O hook `PreToolUse` (`src/trava-motor.js`) lê o modo do banco a cada chamada, inclusive dentro
   dos subagentes, e pergunta à `classificar` (`src/trava-leitura.js`, pura): `passa` não decide nada (`{}`: regras
-  do settings, modo auto e `AskUserQuestion` seguem como sempre), `recusa` nega com o motivo e anota "Recusado
+  do settings do projeto, modo auto do Perfil e `AskUserQuestion` seguem como sempre), `recusa` nega com o motivo e anota "Recusado
   pela trava" na conversa, `pergunta` devolve `ask`, que chega ao `canUseTool` mesmo no modo auto (variante A da
   verificação, no Mac e na VPS): o cartão Permitir/Negar mostra o motivo. Recusados: `Write`, `Edit`,
   `NotebookEdit`, `EnterWorktree` e `Agent` com `isolation`. Se o modo da sessão não for `livre` nem de leitura, o
