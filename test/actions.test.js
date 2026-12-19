@@ -5,6 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createAbrirDemanda, createActionRoutes, pastaVistaDe } from '../src/actions.js';
+import { createBanco } from '../src/banco.js';
 import { createChat } from '../src/chat.js';
 import { createPanelData } from '../src/panel-data.js';
 import { normalizeFeatures } from '../src/config.js';
@@ -21,7 +22,7 @@ const CADASTRO = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null, bancoReal = null, run = null } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -84,6 +85,12 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
       return 'filha-1';
     },
     recusarFilha: (id, recusa) => calls.push(['recusarFilha', id, recusa]),
+    abrirFilhaDoDono: async (id, pedido) => {
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
+      calls.push(['abrirFilhaDoDono', id, pedido]);
+      doMotor.add('filha-1');
+      return 'filha-1';
+    },
     continuar: (id) => { calls.push(['continuar', id]); return false; },
   };
   const banco = {
@@ -100,8 +107,9 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     control,
     discovery,
     motor,
-    banco: semBanco ? null : banco,
+    banco: semBanco ? null : (bancoReal ?? banco),
     cadastro: () => cadastro,
+    run,
     maquinas: () => ['mac', 'vps-dev'],
     pastaExiste: async (maquina, caminho) => {
       if (maquinaMuda) throw new Error('ssh: tempo esgotado');
@@ -633,5 +641,88 @@ test('cartão da filha: recusar leva o motivo à principal, mesmo com o Abrir se
     assert.deepEqual(app.calls, [['recusarFilha', 'm1', { cartao: 'c1', motivo: 'Faça aí mesmo.' }]]);
   } finally {
     await app.close();
+  }
+});
+
+// ---------- A filha de um Ticket pelo Mapa (#251): banco em memória e o GitHub pelo runner falso ----------
+
+/** O GraphQL da Spec #223 com um livre (#241), um bloqueado (#239) e um feito (#224). */
+const MAPA_DO_GITHUB = JSON.stringify({ data: { repository: { issue: {
+  number: 223, title: 'Spec', url: 'https://github.com/gflexdev/painel-claude/issues/223',
+  subIssues: { nodes: [
+    [224, 'Layout do cadastro', 'CLOSED', []], [241, 'Worktree próprio, com push a cada turno', 'OPEN', []], [239, 'As Fichas chegam', 'OPEN', [[236, 'OPEN']]],
+  ].map(([number, title, state, bloqueios]) => ({
+    number, title, url: `https://github.com/gflexdev/painel-claude/issues/${number}`, state, stateReason: state === 'CLOSED' ? 'COMPLETED' : null,
+    repository: { nameWithOwner: 'gflexdev/painel-claude' }, assignees: { nodes: [] },
+    blockedBy: { nodes: bloqueios.map(([n, estado]) => ({ number: n, state: estado, repository: { nameWithOwner: 'gflexdev/painel-claude' } })) },
+    closedByPullRequestsReferences: { nodes: [] },
+  })) },
+} } } });
+
+/** A Demanda d1 com a Spec e a principal m1 no banco em memória; o runner responde o `gh` e guarda cada script. */
+function comMapa({ assumir = () => '' } = {}) {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ id: 'd1', titulo: 'Clientes e Fichas', pasta: PROJECT, projeto: 'Projeto', criadaEm: 1 });
+  banco.ligarSpec('d1', 'gflexdev/painel-claude#223');
+  banco.criarSessao({ id: 'm1', demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'opus', cwd: PROJECT, abertaEm: 2 });
+  const scripts = [];
+  const run = async (maquina, script) => {
+    scripts.push([maquina.id, script]);
+    return script.startsWith('gh issue edit') ? assumir(script) : MAPA_DO_GITHUB;
+  };
+  return { banco, run, scripts };
+}
+const DO_TICKET = Object.freeze({ ticket: 'gflexdev/painel-claude#241', pedido: 'Implemente a issue gflexdev/painel-claude#241 e feche-a pelo PR.', repositorio: '.', modo: 'livre', maquina: 'vps-dev' });
+
+test('filha de um Ticket livre pelo Mapa: o painel assume a issue no GitHub e abre a filha "#N · título" na Máquina escolhida', async () => {
+  const { banco, run, scripts } = comMapa();
+  const app = await setup({ features: { launch: true }, bancoReal: banco, run });
+  try {
+    app.vigia.watch('m1');
+    const aberta = await app.post('/api/sessions/m1/filha', DO_TICKET);
+    assert.deepEqual([aberta.status, aberta.body.data?.sessionId], [200, 'filha-1'], JSON.stringify(aberta.body));
+    assert.deepEqual(scripts.map(([maquina, script]) => [maquina, script.split(' ').slice(0, 3).join(' ')]), [['mac', 'gh api graphql'], ['mac', 'gh issue edit']], 'lê o Ticket e o assume, pelo Mac');
+    assert.equal(scripts[1][1], "gh issue edit 241 --repo 'gflexdev/painel-claude' --add-assignee @me");
+    assert.deepEqual(app.calls, [['abrirFilhaDoDono', 'm1', {
+      titulo: '#241 · Worktree próprio, com push a cada turno', pedido: DO_TICKET.pedido, modo: 'livre', ticket: 'gflexdev/painel-claude#241', maquina: 'vps-dev', pasta: NA_VPS,
+    }]]);
+    assert.equal(app.panel.parentOf('filha-1'), 'm1', 'na Família da principal');
+    assert.equal(app.vigia.isWatched('filha-1'), true);
+  } finally {
+    await app.close();
+  }
+});
+
+test('filha de um Ticket pelo Mapa: bloqueado, feito, fora da Spec, já com filha ou sem assumir a issue, nada abre', async () => {
+  const { banco, run, scripts } = comMapa({ assumir: () => { throw Object.assign(new Error('gh: To get started with GitHub CLI, please run: gh auth login'), { codigo: 4 }); } });
+  const app = await setup({ features: { launch: true }, bancoReal: banco, run });
+  const pedir = (extra) => app.post('/api/sessions/m1/filha', { ...DO_TICKET, ...extra });
+  try {
+    const bloqueado = await pedir({ ticket: 'gflexdev/painel-claude#239' });
+    assert.deepEqual([bloqueado.status, bloqueado.body.error], [409, 'o #239 está bloqueado por #236']);
+    assert.deepEqual([(await pedir({ ticket: 'gflexdev/painel-claude#224' })).body.error], ['o #224 já está feito']);
+    assert.equal((await pedir({ ticket: 'gflexdev/painel-claude#9' })).status, 400, 'fora da Spec');
+    assert.equal((await pedir({ modo: 'revisao' })).status, 400, 'modo fora dos da filha');
+    assert.equal((await pedir({ maquina: 'macbook' })).status, 400);
+    const semAssumir = await pedir({});
+    assert.deepEqual([semAssumir.status, semAssumir.body.error], [502, 'não consegui assumir a issue gflexdev/painel-claude#241: o gh do Mac está sem login']);
+    assert.deepEqual(app.calls, [], 'nada abriu');
+    banco.criarSessao({ id: 'f1', demandaId: 'd1', modo: 'livre', maquina: 'vps-dev', modelo: 'opus', cwd: NA_VPS, abertaEm: 3, principalId: 'm1', titulo: '#241 · Worktree', ticket: 'gflexdev/painel-claude#241' });
+    const lidos = scripts.length;
+    const repetida = await pedir({});
+    assert.deepEqual([repetida.status, repetida.body.error], [409, 'o gflexdev/painel-claude#241 já tem a filha «#241 · Worktree»']);
+    assert.equal(scripts.length, lidos, 'sem ler o GitHub');
+    banco.encerrarSessao('f1', 4);
+    banco.encerrarSessao('m1', 4);
+    const encerrada = await pedir({});
+    assert.deepEqual([encerrada.status, encerrada.body.error], [409, 'só a principal viva de uma Demanda abre filhas']);
+  } finally {
+    await app.close();
+  }
+  const desligado = await setup({ bancoReal: comMapa().banco, run });
+  try {
+    assert.equal((await desligado.post('/api/sessions/m1/filha', DO_TICKET)).status, 403, 'pede o Abrir sessões');
+  } finally {
+    await desligado.close();
   }
 });

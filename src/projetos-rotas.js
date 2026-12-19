@@ -30,7 +30,7 @@ import { BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO, fichaParaVer, pensadosDaFicha } f
 import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
 import { salvarNaFicha, tirarDaFicha } from './ficha.js';
 import { MAC_ID } from './config.js';
-import { lerMapa, specDe } from './mapa.js';
+import { branchesDasFilhas, lerMapa, specDe } from './mapa.js';
 import { redeDaFicha } from './redes.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
@@ -371,11 +371,15 @@ export function createProjetosRoutes(deps) {
     });
   }
 
-  /** O Mapa da demanda: lido do GitHub a cada pedido, nunca guardado. A falha (Spec inacessível, gh sem login) é 502 com o motivo. */
+  /**
+   * O Mapa da demanda: lido do GitHub a cada pedido, nunca guardado, com o PR da branch da filha de cada Ticket (#251).
+   * A falha (Spec inacessível, gh sem login) é 502 com o motivo.
+   */
   async function mapa(res, achada) {
     if (!achada.spec) return sendJson(res, 200, { success: true, data: { spec: null, tickets: [], lidoEm: null } });
     try {
-      return sendJson(res, 200, { success: true, data: { ...(await lerMapa({ run, spec: achada.spec })), lidoEm: agora() } });
+      const branches = branchesDasFilhas(banco.sessoesDaDemanda(achada.id));
+      return sendJson(res, 200, { success: true, data: { ...(await lerMapa({ run, spec: achada.spec, branches })), lidoEm: agora() } });
     } catch (error) {
       return erro(res, 502, error.message);
     }

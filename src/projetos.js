@@ -215,6 +215,8 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
     demanda: {
       id: demanda.id, titulo: demanda.titulo, projeto: demanda.projeto, cliente: projeto?.cliente ?? null, criadaEm: demanda.criadaEm,
       concluidaEm: demanda.concluidaEm ?? null, spec: demanda.spec ?? null, specUrl: demanda.spec ? enderecoDaSpec(demanda.spec) : null,
+      // Os repositórios da Pasta do projeto, para a janela da filha de um Ticket (#251).
+      repositorios: projeto?.repositorios ?? [],
     },
     estado,
     espera: sessoesDoMotor.filter((s) => !s.encerradaEm && cartaoDe(s.id)).map((s) => ({ sessaoId: s.id, cartao: cartaoDe(s.id) })),

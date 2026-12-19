@@ -10,7 +10,7 @@ import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
 import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 import { regrasDoPainel } from '../src/regras-painel.js';
-import { ROTEIRO_DA_PRINCIPAL } from '../src/roteiros.js';
+import { ROTEIRO_DA_PRINCIPAL, roteiroDaFilhaDeTicket } from '../src/roteiros.js';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRunner } from '../src/carga-rotas.js';
@@ -1542,12 +1542,39 @@ test('abrir_filha põe o cartão de Máquina e espera o dono: nada abre sem a es
   assert.equal(motor.titulo(filha), 'Sonda do Perfil', 'o nome da filha no painel é o título que a principal deu');
   const q = abertas[1];
   assert.ok(q.options.spawnClaudeCodeProcess, 'na vps-dev, pelo ssh');
-  assert.deepEqual(q.recebidas, [PEDIDO_DA_FILHA.pedido], 'a filha não leva o Roteiro da principal');
+  assert.deepEqual(q.recebidas, [primeiroPedido('livre', PEDIDO_DA_FILHA.pedido, { roteiro: roteiroDaFilhaDeTicket('gflexdev/loja#241') })], 'a filha de Ticket leva o Roteiro dela, não o da principal');
   assert.match(q.options.systemPrompt.append, /Você é a Sessão filha da Demanda «Filtro de período», no Ticket gflexdev\/loja#241, aberta pelo painel \(Clawdboard\) na Máquina vps-dev/);
   assert.deepEqual(ferramentasDe(q), [], 'uma filha não recebe a abrir_filha');
   assert.equal(q.options.allowedTools, undefined);
   const linha = (await motor.conversa(principal)).at(-1);
   assert.deepEqual([linha.tipo, linha.filhaId, linha.maquina, linha.titulo, linha.recusa], ['filha', filha, 'vps-dev', 'Sonda do Perfil', false]);
+  motor.fecharTudo();
+});
+
+test('a filha de um Ticket pelo Mapa: o dono a abre sem cartão, com o Roteiro de assumir a issue e fechá-la pelo PR', async () => {
+  const { motor, abertas, banco } = montarComProjeto();
+  const principal = await abrir(motor);
+  const pedido = 'Implemente a issue gflexdev/loja#241 e feche-a pelo PR.';
+  const filha = await motor.abrirFilhaDoDono(principal, {
+    titulo: '#241 · Worktree próprio', pedido, modo: 'livre', ticket: 'gflexdev/loja#241', maquina: 'vps-dev', pasta: '/home/dev/loja',
+  });
+  const s = banco.sessao(filha);
+  assert.deepEqual([s.principalId, s.maquina, s.cwd, s.titulo, s.ticket, s.modelo], [principal, 'vps-dev', '/home/dev/loja', '#241 · Worktree próprio', 'gflexdev/loja#241', 'haiku']);
+  const [primeiro] = abertas[1].recebidas;
+  assert.ok(primeiro.startsWith('[Roteiro da filha de Ticket]\n'), 'o Roteiro vem antes do pedido');
+  assert.match(primeiro, /gh issue edit 241 --repo gflexdev\/loja --add-assignee @me/, 'assumir a issue');
+  assert.match(primeiro, /"Closes gflexdev\/loja#241"/, 'e fechá-la pelo PR');
+  assert.ok(primeiro.endsWith(pedido));
+  assert.deepEqual((await motor.conversa(filha)).slice(0, 2).map((i) => i.titulo ?? i.tipo), ['Roteiro da filha de Ticket', 'voce'], 'à parte na conversa');
+  assert.deepEqual(ferramentasDe(abertas[1]), [], 'a filha não abre filhas');
+  const linha = (await motor.conversa(principal)).at(-1);
+  assert.deepEqual([linha.tipo, linha.filhaId, linha.maquina, linha.texto], ['filha', filha, 'vps-dev', 'Filha aberta na vps-dev por você: #241 · Worktree próprio']);
+  assert.equal(motor.cartaoDaFilha(principal), null, 'nenhum cartão: a principal não espera nada');
+  const leitura = await motor.abrirFilhaDoDono(principal, { titulo: '#242', pedido: 'Leia', modo: 'investigacao', ticket: 'gflexdev/loja#242', maquina: 'mac', pasta: '/u/dev/loja' });
+  assert.doesNotMatch(abertas.at(-1).recebidas[0], /Roteiro da filha de Ticket/, 'a de leitura não entrega PR: sem o Roteiro');
+  assert.equal(banco.sessao(leitura).ticket, 'gflexdev/loja#242');
+  motor.encerrar(principal);
+  await assert.rejects(motor.abrirFilhaDoDono(principal, { titulo: 'x', pedido: 'x', modo: 'livre', ticket: null, maquina: 'mac', pasta: '/u/dev/loja' }), (e) => e.code === 'encerrada' || e.code === 'nao-encontrada');
   motor.fecharTudo();
 });
 

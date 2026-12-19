@@ -4,17 +4,19 @@
 // vem do snapshot (ao vivo) e, da que saiu dele, da resposta. Os blocos entram em `pintarPagina`, na ordem do quadro:
 // Espera você (o cartão de Máquina da filha e as perguntas das filhas, #243) antes das Sessões e as Sobras (#246)
 // depois. O Mapa da demanda (#250) fica na lateral: lido do GitHub (GET /api/demandas/<id>/mapa) só ao abrir a página,
-// ao ligar a Spec e no Tentar de novo; sem Spec, ele pede a issue. No estreito, o ⋯ do alto leva o Concluir demanda e
-// o Trocar a Spec.
+// ao ligar a Spec e no Tentar de novo; sem Spec, ele pede a issue. Cada Ticket mostra a filha dele (das Sessões da
+// página, ao vivo) e o livre sem filha viva tem o Abrir filha, que abre a janela do cartão de Máquina (#251). No
+// estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
 import { aparenciaDe } from './aparencia.js';
 import { criarCartaoDaFilha } from './cartao-maquina-view.js';
 import { astroDe } from './clawd-estrelas.js';
 import {
-  branchDaSessao, cabecaDaPerguntaDaFilha, contagemDoMapa, lidoDoGitHub, linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, textoDaSobra,
-  textoDoVerTodos,
+  branchDaSessao, cabecaDaPerguntaDaFilha, contagemDoMapa, filhaDoTicket, lidoDoGitHub, linhaDaDemandaNaPagina, linhaDaFilhaDoTicket, linhaDoTicket,
+  maquinaDaSessao, papelDaSessao, podeAbrirFilha, principalViva, textoDaSobra, textoDoVerTodos,
 } from './demanda.js';
 import { el, pintarSituacao } from './format.js';
 import { icone } from './icone.js';
+import { abrirJanelaDaFilha } from './janela-filha-view.js';
 import { fraseDaLinha } from './linha-sessao.js';
 import { pilulaDoEstado, rotaDaDemanda } from './modos.js';
 import { nomeLocal } from './nome-local.js';
@@ -28,7 +30,11 @@ const ICONES_DO_TICKET = Object.freeze({
   feito: [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M8 12.5l2.7 2.7L16 9.8' }]],
   livre: [['circle', { cx: 12, cy: 12, r: 9 }]],
   bloqueado: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
+  // O livre com filha viva (#251): o círculo tracejado com o ponto.
+  comFilha: [['circle', { cx: 12, cy: 12, r: 9, 'stroke-dasharray': '3 3' }], ['circle', { cx: 12, cy: 12, r: 3, fill: 'currentColor' }]],
 });
+/** O Abrir filha do Ticket livre (quadro Web-Demanda): a branch que sai de outra. */
+const FILHA = [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 18, r: 2.5 }], ['path', { d: 'M6 8.5v3a4 4 0 0 0 4 4h5.5' }]];
 const FORA = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
 const MAIS = [['circle', { cx: 5, cy: 12, r: 1.8, fill: 'currentColor' }], ['circle', { cx: 12, cy: 12, r: 1.8, fill: 'currentColor' }],
   ['circle', { cx: 19, cy: 12, r: 1.8, fill: 'currentColor' }]];
@@ -484,15 +490,51 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   }
 
   function itemDoTicket(ticket) {
+    const filha = filhaDoTicket(ticket, dados.sessoes);
+    const viva = filha && filha.status !== 'ended';
     const item = el('li', `demanda-ticket ${ticket.estado}`);
     const ic = el('span', 'demanda-ticket-ic');
-    ic.append(icone(ICONES_DO_TICKET[ticket.estado], 16));
+    ic.append(icone(ICONES_DO_TICKET[ticket.estado === 'livre' && viva ? 'comFilha' : ticket.estado], 16));
     const titulo = linkDeFora('demanda-ticket-titulo', ticket.url, el('span', 'demanda-ticket-num', ticket.rotulo), ticket.titulo);
     const { texto, pr } = linhaDoTicket(ticket);
-    const sub = el('span', 'demanda-ticket-sub', texto);
+    const sub = el('span', 'demanda-ticket-sub');
+    // O feito fica "feito": a filha dele já entregou.
+    if (filha && ticket.estado !== 'feito') sub.append(linhaDaFilha(filha));
+    else sub.append(el('span', '', texto));
     if (pr) sub.append(linkDeFora('demanda-link', pr.url, pr.texto));
+    const principal = principalViva(dados.sessoes);
+    if (podeAbrirFilha(ticket, filha) && principal && features().launch && !dados.demanda.concluidaEm) {
+      sub.classList.add('com-botao');
+      sub.append(botaoAbrirFilha(ticket, principal.id));
+    }
     item.append(ic, titulo, sub);
     return item;
+  }
+
+  /** A filha do Ticket: um link ao Detalhe dela, com o Clawd e a cor da Situação (a única cor do Mapa). */
+  function linhaDaFilha(filha) {
+    const aparencia = aparenciaDe(sessoes().find((x) => x.id === filha.id) ?? { status: filha.status });
+    const link = el('a', 'demanda-ticket-filha');
+    link.href = enderecoDaSessao(filha.id);
+    link.dataset.foco = `filha:${filha.id}`;
+    abrirPeloApp(link, filha.id);
+    pintarSituacao(link, aparencia);
+    link.append(astroDe(aparencia), linhaDaFilhaDoTicket(filha, aparencia.nome, nomeLocal()));
+    return link;
+  }
+
+  function botaoAbrirFilha(ticket, principalId) {
+    const botao = el('button', 'demanda-abrir-filha');
+    botao.type = 'button';
+    botao.dataset.foco = `abrir-filha:${ticket.ref}`;
+    botao.setAttribute('aria-label', `Abrir filha do ${ticket.rotulo}`);
+    botao.append(icone(FILHA, 14), 'Abrir filha');
+    botao.addEventListener('click', () => abrirJanelaDaFilha({
+      api, principalId, ticket, projeto: dados.demanda.projeto, repositorios: dados.demanda.repositorios ?? [],
+      // A filha nasce nas Sessões; o Mapa relê o GitHub (o responsável e o PR).
+      aoAbrir: () => { carregar(); carregarMapa(); },
+    }));
+    return botao;
   }
 
   function pintarFalha() {

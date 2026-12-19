@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
-  lidoDoGitHub, linhaDoTicket, textoDoVerTodos,
+  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, filhaDoTicket, podeAbrirFilha, linhaDaFilhaDoTicket, principalViva, tituloDaFilhaDoTicket,
+  pedidoDaFilhaDoTicket,
 } from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -95,4 +96,28 @@ test('Mapa: a contagem no alto, no singular e no plural, e quando foi lido', () 
   assert.equal(lidoDoGitHub(1000, 21_000), 'lido do GitHub agora');
   assert.equal(lidoDoGitHub(0, 5 * 60 * 1000), 'lido do GitHub há 5\u00a0min');
   assert.equal(textoDoVerTodos(21), 'Ver os 21 Tickets, em ordem');
+});
+
+test('Mapa: a filha de cada Ticket vem das Sessões da página; o Abrir filha só no livre sem filha viva (#251)', () => {
+  const ticket = T('livre', { rotulo: '#241', ref: 'gflexdev/painel-claude#241', titulo: 'Worktree próprio' });
+  const sessoes = [
+    { id: 'p', papel: 'principal', status: 'ended', ticket: null },
+    { id: 'p2', papel: 'principal', status: 'idle', ticket: null },
+    { id: 'f1', papel: 'filha', status: 'ended', maquina: 'vps-dev', ticket: 'gflexdev/painel-claude#241' },
+    { id: 'f2', papel: 'filha', status: 'working', maquina: 'mac', ticket: 'GflexDev/Painel-Claude#241' },
+    { id: 'f3', papel: 'filha', status: 'idle', maquina: 'mac', ticket: 'gflexdev/painel-claude#240' },
+  ];
+  assert.equal(filhaDoTicket(ticket, sessoes).id, 'f2', 'a mais nova, sem diferença de maiúsculas');
+  assert.equal(filhaDoTicket(T('livre', { ref: 'o/r#9' }), sessoes), null);
+  assert.equal(podeAbrirFilha(ticket, null), true);
+  assert.equal(podeAbrirFilha(ticket, sessoes[3]), false, 'filha viva segura o Ticket');
+  assert.equal(podeAbrirFilha(ticket, sessoes[2]), true, 'a encerrada, não');
+  assert.equal(podeAbrirFilha(T('bloqueado', { ref: 'o/r#1' }), null), false, 'bloqueado não oferece o botão');
+  assert.equal(podeAbrirFilha(T('feito', { ref: 'o/r#1' }), null), false);
+  assert.equal(linhaDaFilhaDoTicket(sessoes[2], 'terminou', 'mac-m4'), 'filha na vps-dev, terminou');
+  assert.equal(linhaDaFilhaDoTicket(sessoes[3], 'rodando', 'mac-m4'), 'filha no mac-m4, rodando');
+  assert.equal(principalViva(sessoes).id, 'p2');
+  assert.equal(principalViva(sessoes.slice(0, 1)), null);
+  assert.equal(tituloDaFilhaDoTicket(ticket), '#241 · Worktree próprio');
+  assert.equal(pedidoDaFilhaDoTicket(ticket), 'Implemente a issue gflexdev/painel-claude#241 e feche-a pelo PR.');
 });

@@ -23,34 +23,35 @@
 .cartao-filha-dados dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta); }
 .cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
 
-/* As Máquinas: rádios escondidos sobre o cartão inteiro, para o clique e o teclado (setas) do grupo nativo. */
-.cartao-filha .mqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cb-esp-2-5); min-width: 0; margin: 0; padding: 0; border: 0; }
-.cartao-filha .mqs legend { margin-bottom: var(--cb-esp-2); }
-.cartao-filha .mq {
+/* As Máquinas: rádios escondidos sobre o cartão inteiro, para o clique e o teclado (setas) do grupo nativo. Também na
+ * janela da filha de um Ticket (#251). */
+:is(.cartao-filha, .janela-filha) .mqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cb-esp-2-5); min-width: 0; margin: 0; padding: 0; border: 0; }
+:is(.cartao-filha, .janela-filha) .mqs legend { margin-bottom: var(--cb-esp-2); }
+:is(.cartao-filha, .janela-filha) .mq {
   position: relative; display: flex; flex-direction: column; gap: var(--cb-esp-1-5); min-width: 0; min-height: 96px; box-sizing: border-box;
   padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent);
   border-radius: var(--cb-raio-g); background: color-mix(in srgb, var(--cb-ceu-fundo) 35%, transparent); color: var(--cb-tinta-suave);
   cursor: pointer; transition: background var(--cb-rapido), border-color var(--cb-rapido);
 }
-.cartao-filha .mq input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.cartao-filha .mq:has(input:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
-@media (hover: hover) { .cartao-filha .mq:hover { background: var(--cb-fosco-fundo); } }
-.cartao-filha .mq.filtrada { border-style: dashed; background: transparent; }
-.cartao-filha .mq.marcada { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
-.cartao-filha .mq.marcada.filtrada { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
-.cartao-filha .mq-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--cb-esp-2); }
-.cartao-filha .mq-nome { min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
-.cartao-filha .mq-selo {
+:is(.cartao-filha, .janela-filha) .mq input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+:is(.cartao-filha, .janela-filha) .mq:has(input:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (hover: hover) { :is(.cartao-filha, .janela-filha) .mq:hover { background: var(--cb-fosco-fundo); } }
+:is(.cartao-filha, .janela-filha) .mq.filtrada { border-style: dashed; background: transparent; }
+:is(.cartao-filha, .janela-filha) .mq.marcada { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
+:is(.cartao-filha, .janela-filha) .mq.marcada.filtrada { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
+:is(.cartao-filha, .janela-filha) .mq-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--cb-esp-2); }
+:is(.cartao-filha, .janela-filha) .mq-nome { min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
+:is(.cartao-filha, .janela-filha) .mq-selo {
   flex: none; padding: 3px var(--cb-esp-2); border-radius: var(--cb-raio-pilula); background: var(--cb-marca);
   color: var(--cb-tinta-sobre-claro); font-size: var(--cb-letra-mini); font-weight: 700; white-space: nowrap;
 }
-.cartao-filha .mq-linha { color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.4; }
-.cartao-filha .mq-linha.alerta { color: var(--cb-erro-texto); }
-.cartao-filha .mq-rede { display: flex; align-items: center; gap: var(--cb-esp-1-5); color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
-.cartao-filha .mq-rede::before {
+:is(.cartao-filha, .janela-filha) .mq-linha { color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.4; }
+:is(.cartao-filha, .janela-filha) .mq-linha.alerta { color: var(--cb-erro-texto); }
+:is(.cartao-filha, .janela-filha) .mq-rede { display: flex; align-items: center; gap: var(--cb-esp-1-5); color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
+:is(.cartao-filha, .janela-filha) .mq-rede::before {
   content: ''; flex: none; width: 7px; height: 7px; box-sizing: border-box; border-radius: var(--cb-raio-pilula); background: var(--cb-parada-texto);
 }
-.cartao-filha .mq-rede.nao::before { border: 1.5px solid var(--cb-erro-texto); background: transparent; }
+:is(.cartao-filha, .janela-filha) .mq-rede.nao::before { border: 1.5px solid var(--cb-erro-texto); background: transparent; }
 
 /* O porquê fora da sugerida e o erro do pedido: a faixa rosa do quadro. */
 .cartao-filha-aviso {
@@ -106,3 +107,64 @@ a.motor-filha-linha b:first-child { font-weight: 700; }
 a.motor-filha-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 @media (hover: hover) { a.motor-filha-linha:hover { background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); } }
 .motor-filha-linha.recusa { border: 1px dashed color-mix(in srgb, var(--cb-vidro-tinta) 22%, transparent); background: none; }
+
+/*
+ * A janela da filha de um Ticket livre do Mapa (#251; quadro Web-Demanda-Cartao caso 4 e Cel-Demanda-Cartao): o mesmo
+ * cartão num <dialog>, neutro (não espera você), com Pedido, Repositório e Modo. No celular, quase a tela toda.
+ */
+.janela-filha.picker {
+  width: min(640px, calc(100vw - var(--cb-esp-8))); max-height: calc(100dvh - var(--cb-esp-8)); box-sizing: border-box; padding: 0;
+  border: var(--cb-vidro-borda); border-radius: var(--cb-raio-menu); background: var(--cb-janela-fundo), var(--cb-ceu);
+  box-shadow: var(--cb-vidro-brilho), var(--cb-janela-sombra); color: var(--cb-tinta); font-family: var(--cb-fonte-texto);
+  container-type: inline-size;
+}
+.janela-filha.picker::backdrop { background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent); backdrop-filter: blur(6px); }
+.janela-filha-form { display: flex; flex-direction: column; gap: var(--cb-esp-4-5); padding: var(--cb-esp-6); }
+.janela-filha-cabeca { display: flex; align-items: flex-start; gap: var(--cb-esp-3); }
+.janela-filha-textos { display: flex; flex: 1; flex-direction: column; gap: var(--cb-esp-2); min-width: 0; }
+.janela-filha-titulo { margin: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font: 500 var(--cb-letra-titulo) / 1.3 var(--cb-fonte-titulo); }
+.janela-filha-sub { margin: 0; color: var(--cb-tinta-dim); font-size: var(--cb-letra-m); line-height: 1.45; }
+.janela-filha-fechar {
+  display: grid; flex: none; place-items: center; width: 40px; height: 40px; box-sizing: border-box; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent); border-radius: var(--cb-raio-item);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 4%, transparent); color: var(--cb-tinta-suave); cursor: pointer;
+}
+.janela-filha-issue { display: inline-flex; align-items: center; align-self: flex-start; gap: var(--cb-esp-1-5); overflow-wrap: anywhere; color: var(--cb-link); font-size: var(--cb-letra); }
+.janela-filha-campo { display: grid; gap: var(--cb-esp-2); min-width: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); }
+.janela-filha-input {
+  width: 100%; min-height: 46px; box-sizing: border-box; padding: var(--cb-esp-2-5) var(--cb-esp-3); resize: none;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 16%, transparent); border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 50%, transparent); color: var(--cb-tinta); font: 400 var(--cb-letra-g) / 1.45 var(--cb-fonte-texto);
+}
+.janela-filha-codigo { font: 400 var(--cb-letra-m) var(--cb-fonte-codigo); }
+.janela-filha-ajuda { color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
+.janela-filha-modos { min-width: 0; margin: 0; padding: 0; border: 0; }
+.janela-filha-legenda { margin-bottom: var(--cb-esp-2); padding: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); }
+.janela-filha .mqs .janela-filha-legenda { color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.02em; }
+.janela-filha-pilulas { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+.janela-filha-pilula {
+  position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--cb-esp-3-5); box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 18%, transparent); border-radius: var(--cb-raio-pilula);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); color: var(--cb-tinta); font: 600 var(--cb-letra) var(--cb-fonte-texto); cursor: pointer;
+}
+.janela-filha-pilula input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.janela-filha-pilula:has(input:checked) { border-color: var(--cb-tinta); background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); }
+.janela-filha .cartao-filha-aviso[hidden] { display: none; }
+.janela-filha .cartao-filha-botoes { flex-wrap: nowrap; }
+.janela-filha .cartao-filha-botao.leve { flex: 1; }
+.janela-filha .cartao-filha-botao.cheio { flex: 2; }
+@media (hover: hover) {
+  .janela-filha-fechar:hover, .janela-filha-pilula:not(:has(input:checked)):hover { background: color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent); color: var(--cb-tinta-forte); }
+}
+:is(.janela-filha-fechar, .janela-filha-issue, .janela-filha-input):focus-visible, .janela-filha-pilula:has(input:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@container (max-width: 560px) {
+  .janela-filha-form { padding: var(--cb-esp-3-5); }
+  .janela-filha-titulo { font-size: var(--cb-letra-titulo-p); }
+  .janela-filha-fechar { width: 44px; height: 44px; }
+  .janela-filha .mqs { grid-template-columns: minmax(0, 1fr); }
+  .janela-filha .cartao-filha-botoes { flex-wrap: wrap; }
+  .janela-filha .cartao-filha-botao { padding: 0 var(--cb-esp-3-5); }
+}
+@media (max-width: 720px) {
+  .janela-filha.picker { width: calc(100vw - var(--cb-esp-7)); max-height: calc(100dvh - var(--cb-esp-7)); }
+}

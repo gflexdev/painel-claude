@@ -553,6 +553,18 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
   - A pergunta de uma filha no Espera você leva o Ticket, o título e a Máquina ("#237 · Regras do painel, na macbook,
     pergunta"), a frase da Situação dela e Responder, que abre o Detalhe dela.
   - O botão **Abrir sessão filha** da página fica para o #245.
+- **O que o #251 construiu, e como** (a filha de cada Ticket):
+  - A linha da filha vem das Sessões da página (o Ticket gravado nela), ao vivo, e não do GitHub: "filha na vps-dev,
+    terminou", na cor da Situação e com o Clawd, um link ao Detalhe dela. O Ticket feito segue dizendo "feito".
+  - O **Abrir filha** aparece no livre sem filha viva, com ou sem responsável no GitHub (o #240 do quadro). A filha
+    encerrada de um livre deixa a linha dela e devolve o botão. Ticket bloqueado ou feito não tem o botão.
+  - O livre com filha viva troca o círculo pelo tracejado com o ponto do quadro.
+  - A janela (`janela-filha-view.js`) é o caso 4 do Web-Demanda-Cartao num `<dialog>` neutro, sem o coral: ela não
+    espera você, é você quem pede. O Modo são rádios em pílula, não botões com `aria-pressed`: o grupo anda com as setas
+    e o leitor diz qual está marcado. A 320 px ela fica a 14 px das bordas e rola por dentro, como no Cel.
+  - Abrir assume a issue no GitHub pelo `gh` do Mac antes de a filha nascer (se não assumir, nada abre e o erro fica na
+    janela); o Roteiro da filha de Ticket também manda assumir, para a filha que a principal abre pela `abrir_filha`.
+  - O PR do Ticket é o da branch da filha dele; sem PR na branch, o que fecha o Ticket.
 
 ## Peças prontas
 

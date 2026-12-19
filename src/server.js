@@ -463,6 +463,8 @@ const actions = createActionRoutes({
   isLoopback,
   isHookCaller,
   hasToken: hasDisplayToken,
+  // O `gh` do Mac lê o Mapa e assume o Ticket da filha aberta por ele (#251).
+  run: cargaRun,
   logError,
   log,
 });

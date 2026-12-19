@@ -76,7 +76,7 @@ const comE = (itens) => (itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e 
 
 /**
  * A linha embaixo do título do Ticket: o estado em texto, sem cor ("feito", "bloqueado por #233 e #237"), o responsável
- * do GitHub e, à parte, o PR (um link). A filha de cada Ticket entra com o #251.
+ * do GitHub e, à parte, o PR (um link). O Ticket com filha mostra a linha dela no lugar (linhaDaFilhaDoTicket).
  * @returns {{ texto: string, pr: { texto: string, url: string } | null }}
  */
 export function linhaDoTicket({ estado, bloqueadoPor, responsaveis, pr }) {
@@ -100,3 +100,23 @@ export const lidoDoGitHub = (lidoEm, agora) => `lido do GitHub ${quandoFoi(lidoE
 
 /** O botão do celular, que mostra só os livres até ele abrir a lista inteira. */
 export const textoDoVerTodos = (n) => `Ver os ${n} Tickets, em ordem`;
+
+// ---------- A filha de cada Ticket (#251): as Sessões da página com o Ticket gravado ----------
+
+/** A filha mais nova do Ticket (o `ticket` dela é o `ref`, `dono/repo#N`) entre as Sessões da página; null sem filha. */
+export const filhaDoTicket = ({ ref }, sessoes) => sessoes.filter((s) => s.papel === 'filha' && s.ticket?.toLowerCase() === ref.toLowerCase()).at(-1) ?? null;
+
+/** O Abrir filha: só no Ticket livre sem filha viva (a encerrada não segura o Ticket). */
+export const podeAbrirFilha = (ticket, filha) => ticket.estado === 'livre' && (!filha || filha.status === 'ended');
+
+/** "filha na vps-dev, terminou": a Máquina da filha e a Situação dela (o nome da Situação, src aparencia.js). */
+export const linhaDaFilhaDoTicket = ({ maquina }, situacao, nomeLocal) => `filha ${maquina === 'mac' ? 'no' : 'na'} ${maquinaDaSessao(maquina, nomeLocal)}, ${situacao}`;
+
+/** A principal viva da Demanda: é dela a filha aberta pelo Mapa. null sem ela. */
+export const principalViva = (sessoes) => sessoes.filter((s) => s.papel === 'principal' && s.status !== 'ended').at(-1) ?? null;
+
+/** O título da janela e da filha: "#241 · Worktree próprio". */
+export const tituloDaFilhaDoTicket = ({ rotulo, titulo }) => `${rotulo} · ${titulo}`;
+
+/** O pedido já escrito na janela, com o link da issue (o servidor não o muda). */
+export const pedidoDaFilhaDoTicket = ({ ref }) => `Implemente a issue ${ref} e feche-a pelo PR.`;

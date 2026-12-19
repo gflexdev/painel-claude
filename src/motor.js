@@ -28,7 +28,7 @@ import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-pai
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
 import { regrasDoPainel } from './regras-painel.js';
-import { ROTEIRO_DA_PRINCIPAL } from './roteiros.js';
+import { ROTEIRO_DA_PRINCIPAL, roteiroDaFilhaDeTicket } from './roteiros.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
 import { describeTool } from './tools.js';
 import { ganchosDaTrava } from './trava-motor.js';
@@ -276,6 +276,21 @@ export function createMotor(deps) {
     const cartao = cartoes.get(id);
     if (!cartao || cartao.id !== cartaoId) throw semCartao();
     return cartao;
+  }
+
+  /**
+   * Abre a filha `{ titulo, pedido, modo, ticket }` da principal `id` na mesma Demanda, com o modelo dela, na Máquina e
+   * na pasta pedidas, e põe a linha na conversa da principal. Devolve o id da filha.
+   */
+  async function abrirComoFilha(id, { titulo, pedido, modo, ticket }, { maquina, pasta }) {
+    const principal = banco.sessao(id);
+    const demanda = banco.demanda(principal.demandaId);
+    const filha = await abrir({
+      dono: { tipo: 'demanda', ...demanda, pasta }, modelo: principal.modelo, pedido, maquina, modo, principalId: id, titulo, ticket,
+    });
+    const nome = nomeDaMaquina(filha);
+    anotar(id, [{ tipo: 'filha', recusa: false, filhaId: filha, maquina: nome, noMac: maquina === MAC_ID, titulo, texto: `Filha aberta ${maquina === MAC_ID ? 'no' : 'na'} ${nome} por você: ${titulo}`, em: agora() }]);
+    return filha;
   }
 
   /**
@@ -646,9 +661,12 @@ export function createMotor(deps) {
     abrindo.set(id, pronto);
     try {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
-      // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
+      // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não. A filha Livre de um Ticket leva
+      // o dela (#251); a de leitura não entrega PR.
       const principal = dono.tipo === 'demanda' && roteiro && !principalId;
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: principal ? ROTEIRO_DA_PRINCIPAL : null }));
+      const deTicket = principalId && ticket && modo === 'livre';
+      const roteiroDoPapel = principal ? ROTEIRO_DA_PRINCIPAL : deTicket ? roteiroDaFilhaDeTicket(ticket) : null;
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: roteiroDoPapel }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
@@ -776,17 +794,13 @@ export function createMotor(deps) {
      * dono tentar outra Máquina. Devolve o id da filha; lança com o motivo.
      */
     async abrirFilha(id, { cartao: cartaoId, maquina, pasta }) {
-      const principal = sessaoAberta(id);
+      sessaoAberta(id);
       const cartao = cartaoAberto(id, cartaoId);
       if (cartao.abrindo) throw Object.assign(new Error('a filha já está abrindo'), { code: 'em-andamento' });
       cartao.abrindo = true;
       let filha;
       try {
-        const demanda = banco.demanda(principal.demandaId);
-        filha = await abrir({
-          dono: { tipo: 'demanda', ...demanda, pasta }, modelo: principal.modelo, pedido: cartao.pedido, maquina, modo: cartao.modo,
-          principalId: id, titulo: cartao.titulo, ticket: cartao.ticket,
-        });
+        filha = await abrirComoFilha(id, cartao, { maquina, pasta });
       } finally {
         cartao.abrindo = false;
       }
@@ -797,8 +811,16 @@ export function createMotor(deps) {
         cartoes.delete(id);
         cartao.responder(`O dono escolheu ${maquina === MAC_ID ? 'o' : 'a'} ${nome}: a filha ${filha} («${cartao.titulo}») abriu lá${branch ? `, na branch ${branch}` : ''}. Ela trabalha sozinha; siga o seu plano.`);
       }
-      anotar(id, [{ tipo: 'filha', recusa: false, filhaId: filha, maquina: nome, noMac: maquina === MAC_ID, titulo: cartao.titulo, texto: `Filha aberta ${maquina === MAC_ID ? 'no' : 'na'} ${nome} por você: ${cartao.titulo}`, em: agora() }]);
       return filha;
+    },
+    /**
+     * A filha que o dono pede sem cartão da principal (#251: a de um Ticket livre, pelo Mapa): `{ titulo, pedido, modo,
+     * ticket }` já conferidos, na `maquina` e na `pasta` que quem chama resolveu. A principal não espera nada: só a
+     * conversa dela guarda a linha. Devolve o id da filha; lança com o motivo.
+     */
+    async abrirFilhaDoDono(id, { maquina, pasta, ...pedido }) {
+      sessaoAberta(id);
+      return abrirComoFilha(id, pedido, { maquina, pasta });
     },
     /** O dono recusou a filha: o motivo vai à principal, que segue sem ela. Lança se o motivo falta ou o cartão já foi respondido. */
     recusarFilha(id, { cartao: cartaoId, motivo }) {
