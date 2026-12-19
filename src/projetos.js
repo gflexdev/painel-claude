@@ -195,13 +195,14 @@ export function paginaDoProjeto(dados) {
 }
 
 /**
- * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado e as
- * sessões, da mais velha para a mais nova. As do motor são principais (as filhas chegam com o #243) e trazem a
- * Máquina e a branch; as de fora ligadas vêm depois. A Situação é a do snapshot; encerrada ou esquecida, `ended`.
+ * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado, o que
+ * espera você (o cartão de Máquina da filha, #243) e as sessões, da mais velha para a mais nova. As do motor são a
+ * principal ou filhas dela, com a Máquina e a branch; as de fora ligadas vêm depois. A Situação é a do snapshot;
+ * encerrada ou esquecida, `ended`.
  * @param {object} dados demanda (do banco), projeto (do cadastro, ou undefined), estado, sessoesDoMotor (do banco),
- *   ligacoes (do banco) e sessoes (as do snapshot, decoradas)
+ *   ligacoes (do banco), sessoes (as do snapshot, decoradas) e cartaoDe(id) (o cartão da principal, ou null)
  */
-export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, ligacoes, sessoes }) {
+export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, ligacoes, sessoes, cartaoDe = () => null }) {
   const doSnapshot = (id) => sessoes.find((s) => s.id === id);
   const situacao = (id) => doSnapshot(id)?.status ?? 'ended';
   return {
@@ -210,9 +211,10 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
       concluidaEm: demanda.concluidaEm ?? null,
     },
     estado,
+    espera: sessoesDoMotor.filter((s) => !s.encerradaEm && cartaoDe(s.id)).map((s) => ({ sessaoId: s.id, cartao: cartaoDe(s.id) })),
     sessoes: [
       ...sessoesDoMotor.map((s) => ({
-        id: s.id, nome: doSnapshot(s.id)?.name ?? demanda.titulo, papel: 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
+        id: s.id, nome: doSnapshot(s.id)?.name ?? s.titulo ?? demanda.titulo, papel: s.principalId ? 'filha' : 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
         base: s.base ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
       })),
       ...ligacoes.map((l) => ({

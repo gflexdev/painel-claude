@@ -204,10 +204,10 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.deepEqual(recebidas, [comRoteiro('Investigue a consulta')]);
     assert.deepEqual(banco.sessao(id), {
       id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
-      propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null,
+      propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null, principalId: null, titulo: null, ticket: null,
     });
     assert.equal('hooks' in options, false, 'Livre abre como antes, sem a trava');
-    assert.equal('mcpServers' in options, false, 'e sem as ferramentas do painel');
+    assert.deepEqual(options.mcpServers.painel.tools.map((t) => t.nome), ['abrir_filha'], 'e, sendo a principal, só com a abrir_filha');
     assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit']);
     assert.deepEqual(store.marcas, [[id, false]]);
     assert.equal(motor.conhece(id), true);
@@ -979,7 +979,7 @@ test('a Investigação de uma Ação (a Divergência) lê o histórico e o log d
   const { motor, abertas, ferramentas } = montar({ banco, lerLog: (f) => { filtros.push(f); return linhas; }, raiaDe: () => 'LOJA' });
   await abrirLeitura(motor);
   await assentar();
-  assert.deepEqual(abertas[0].options.mcpServers.painel.tools.map((t) => t.nome), ['entregar', 'propor_modo'], 'a da demanda: sem as leituras');
+  assert.deepEqual(abertas[0].options.mcpServers.painel.tools.map((t) => t.nome), ['abrir_filha', 'entregar', 'propor_modo'], 'a da demanda (a principal): sem as leituras');
   await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: 'Investigue', modo: 'investigacao' });
   await assentar();
   assert.deepEqual(abertas[1].options.mcpServers.painel.tools.map((t) => t.nome),
@@ -1250,11 +1250,11 @@ test('concluir encerra as outras sessões mesmo se encerrar uma delas falhar', a
   assert.ok(a);
 });
 
-test('Livre não tem trava nem ferramentas do painel; o modo da sessão sai por motor.modo', async () => {
+test('Livre não tem trava nem as ferramentas de leitura do painel; o modo da sessão sai por motor.modo', async () => {
   const { motor, abertas } = montar();
   const id = await abrir(motor);
   assert.equal(abertas[0].options.hooks, undefined);
-  assert.equal(abertas[0].options.mcpServers, undefined);
+  assert.deepEqual(ferramentasDe(abertas[0]), ['abrir_filha'], 'só a da principal');
   assert.equal(motor.modo(id), 'livre');
   assert.equal(motor.modo('outra'), undefined);
   assert.equal(instrucaoDoModo('livre'), '');
@@ -1489,4 +1489,142 @@ test('Análise que acaba o turno sem entregar deixa a Demanda em "terminou sem e
   assert.deepEqual(estadoDe(DEMANDA.id), { estado: 'sem-entrega', sessaoId: id });
   await ferramentas.registradas.entregar({ tipo: 'plano', texto: 'O plano do filtro.' });
   assert.deepEqual(estadoDe(DEMANDA.id), { estado: 'sua-vez' });
+});
+
+// ---------- Sessão filha pelo cartão de Máquina (#243) ----------
+
+const LOJA = Object.freeze({ nome: 'loja', cliente: null, pastas: { mac: '/u/dev/loja', 'vps-dev': '/home/dev/loja' }, repositorios: ['api', 'web'], apelidos: [] });
+const PEDIDO_DA_FILHA = Object.freeze({
+  titulo: 'Sonda do Perfil', pedido: 'Sonde se o SDK liga só os plugins do Perfil.', repositorio: '.', modo: 'livre',
+  porque: 'Limpar o contexto: a sonda é curta.',
+});
+/** O motor com o projeto da Demanda cadastrado (a abrir_filha confere o repositório nele). */
+function montarComProjeto(extra = {}) {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda(DEMANDA);
+  banco.salvarProjeto(null, LOJA, 1);
+  return montar({ banco, ...extra });
+}
+const ferramentasDe = (q) => q.options.mcpServers?.painel?.tools.map((t) => t.nome) ?? [];
+
+test('abrir_filha: a principal da Demanda a recebe em todo modo, sem cartão de permissão; a sessão da Ação, não', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda(DEMANDA);
+  registrarAcao(banco);
+  const { motor, abertas } = montar({ banco });
+  await abrir(motor);
+  await abrirLeitura(motor);
+  await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', modo: 'revisao' });
+  assert.deepEqual(ferramentasDe(abertas[0]), ['abrir_filha'], 'a Livre só ganha a abrir_filha');
+  assert.deepEqual(abertas[0].options.allowedTools, ['mcp__painel__abrir_filha'], 'o modo auto não a barra');
+  assert.equal(abertas[0].options.hooks, undefined, 'e segue sem a trava');
+  assert.ok(ferramentasDe(abertas[1]).includes('abrir_filha') && ferramentasDe(abertas[1]).includes('entregar'));
+  assert.equal(ferramentasDe(abertas[2]).includes('abrir_filha'), false);
+});
+
+test('abrir_filha põe o cartão de Máquina e espera o dono: nada abre sem a escolha, e a escolha abre a filha na Máquina e responde com o id', async () => {
+  const { motor, abertas, banco, ferramentas } = montarComProjeto();
+  const principal = await abrir(motor);
+  const resposta = ferramentas.registradas.abrir_filha({ ...PEDIDO_DA_FILHA, ticket: 'gflexdev/loja#241' });
+  await assentar();
+  const cartao = motor.cartaoDaFilha(principal);
+  assert.deepEqual({ ...cartao, id: typeof cartao.id }, { ...PEDIDO_DA_FILHA, ticket: 'gflexdev/loja#241', id: 'string', desde: 1000 });
+  assert.equal(abertas.length, 1, 'nenhuma filha abre sem o clique do dono');
+  assert.equal(banco.sessoesDaDemanda('d1').length, 1);
+
+  const filha = await motor.abrirFilha(principal, { cartao: cartao.id, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  const { content, isError } = await resposta;
+  assert.equal(isError, undefined);
+  assert.match(content[0].text, new RegExp(`escolheu a vps-dev: a filha ${filha} .*abriu lá`));
+  assert.equal(motor.cartaoDaFilha(principal), null, 'o cartão sai');
+  const s = banco.sessao(filha);
+  assert.deepEqual([s.demandaId, s.principalId, s.maquina, s.cwd, s.modo, s.modelo, s.titulo, s.ticket], ['d1', principal, 'vps-dev', '/home/dev/loja', 'livre', 'haiku', 'Sonda do Perfil', 'gflexdev/loja#241']);
+  assert.equal(motor.titulo(filha), 'Sonda do Perfil', 'o nome da filha no painel é o título que a principal deu');
+  const q = abertas[1];
+  assert.ok(q.options.spawnClaudeCodeProcess, 'na vps-dev, pelo ssh');
+  assert.deepEqual(q.recebidas, [PEDIDO_DA_FILHA.pedido], 'a filha não leva o Roteiro da principal');
+  assert.match(q.options.systemPrompt.append, /Você é a Sessão filha da Demanda «Filtro de período», no Ticket gflexdev\/loja#241, aberta pelo painel \(Clawdboard\) na Máquina vps-dev/);
+  assert.deepEqual(ferramentasDe(q), [], 'uma filha não recebe a abrir_filha');
+  assert.equal(q.options.allowedTools, undefined);
+  const linha = (await motor.conversa(principal)).at(-1);
+  assert.deepEqual([linha.tipo, linha.filhaId, linha.maquina, linha.titulo, linha.recusa], ['filha', filha, 'vps-dev', 'Sonda do Perfil', false]);
+  motor.fecharTudo();
+});
+
+test('a filha Livre numa Máquina remota abre num worktree próprio criado lá, com a branch da Demanda e do Ticket', async () => {
+  const criados = [];
+  const worktrees = {
+    criar: async (maquina, pedido) => { criados.push({ maquina: maquina.id, ...pedido }); return { worktree: `/home/dev/wt/${pedido.branch.slice(7)}`, branch: pedido.branch, base: 'main' }; },
+    subir: async () => 'abc', limpar: async () => ({ removido: true }),
+  };
+  const { motor, abertas, banco, ferramentas } = montarComProjeto({ worktrees });
+  const principal = await abrir(motor);
+  ferramentas.registradas.abrir_filha({ ...PEDIDO_DA_FILHA, repositorio: 'api', ticket: 'gflexdev/loja#241' });
+  await assentar();
+  const filha = await motor.abrirFilha(principal, { cartao: motor.cartaoDaFilha(principal).id, maquina: 'vps-dev', pasta: '/home/dev/loja/api' });
+  assert.deepEqual(criados.at(-1), { maquina: 'vps-dev', repo: '/home/dev/loja/api', branch: `painel/filtro-de-periodo-241-${filha.slice(0, 8)}` });
+  assert.equal(banco.sessao(filha).worktree, `/home/dev/wt/filtro-de-periodo-241-${filha.slice(0, 8)}`);
+  assert.equal(abertas[1].options.cwd, '/u/painel', 'na vps-dev o claude roda pelo ssh, no worktree de lá');
+  motor.fecharTudo();
+});
+
+test('recusar devolve o motivo à principal, o cartão sai e a conversa guarda a recusa', async () => {
+  const { motor, abertas, ferramentas } = montarComProjeto();
+  const principal = await abrir(motor);
+  const resposta = ferramentas.registradas.abrir_filha(PEDIDO_DA_FILHA);
+  await assentar();
+  assert.throws(() => motor.recusarFilha(principal, { cartao: motor.cartaoDaFilha(principal).id, motivo: '  ' }), /por que recusa/);
+  motor.recusarFilha(principal, { cartao: motor.cartaoDaFilha(principal).id, motivo: 'Faça a sonda aí mesmo.' });
+  const { content } = await resposta;
+  assert.match(content[0].text, /recusou a filha: «Faça a sonda aí mesmo\.»/);
+  assert.equal(motor.cartaoDaFilha(principal), null);
+  assert.equal(abertas.length, 1);
+  const linha = (await motor.conversa(principal)).at(-1);
+  assert.deepEqual([linha.tipo, linha.recusa, linha.motivo], ['filha', true, 'Faça a sonda aí mesmo.']);
+  assert.throws(() => motor.recusarFilha(principal, { cartao: 'outro', motivo: 'x' }), (erro) => erro.code === 'sem-cartao');
+});
+
+test('abrir_filha malformada, de repositório fora do projeto ou com um cartão já aberto volta como erro ao agente', async () => {
+  const { motor, ferramentas } = montarComProjeto();
+  const principal = await abrir(motor);
+  const erro = async (pedido) => {
+    const r = await ferramentas.registradas.abrir_filha({ ...PEDIDO_DA_FILHA, ...pedido });
+    assert.equal(r.isError, true, JSON.stringify(pedido));
+    return r.content[0].text;
+  };
+  assert.match(await erro({ repositorio: 'outro' }), /repositorio/);
+  assert.match(await erro({ repositorio: '../loja' }), /repositorio/);
+  assert.match(await erro({ modo: 'revisao' }), /modo/);
+  assert.match(await erro({ porque: '' }), /porque/);
+  assert.match(await erro({ ticket: '241' }), /ticket/);
+  assert.equal(motor.cartaoDaFilha(principal), null, 'nada vai ao dono');
+  ferramentas.registradas.abrir_filha(PEDIDO_DA_FILHA);
+  await assentar();
+  assert.match(await erro({}), /já há um cartão/);
+});
+
+test('encerrar a principal com o cartão aberto responde a chamada sem filha e tira o cartão', async () => {
+  const { motor, ferramentas } = montarComProjeto();
+  const principal = await abrir(motor);
+  const resposta = ferramentas.registradas.abrir_filha(PEDIDO_DA_FILHA);
+  await assentar();
+  motor.encerrar(principal);
+  assert.match((await resposta).content[0].text, /nenhuma filha abriu/);
+  assert.equal(motor.cartaoDaFilha(principal), null);
+});
+
+test('a filha de leitura que passa para Livre continua filha, na pasta e na Máquina dela; reiniciado, o painel a chama pelo título dela', async () => {
+  const { motor, banco, ferramentas } = montarComProjeto();
+  const principal = await abrir(motor);
+  ferramentas.registradas.abrir_filha({ ...PEDIDO_DA_FILHA, modo: 'investigacao' });
+  await assentar();
+  const filha = await motor.abrirFilha(principal, { cartao: motor.cartaoDaFilha(principal).id, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  const livre = await motor.passarParaLivre(filha, { pedido: 'Corrija', comEntrega: false });
+  const s = banco.sessao(livre);
+  assert.deepEqual([s.principalId, s.maquina, s.cwd, s.titulo, s.modo], [principal, 'vps-dev', '/home/dev/loja', 'Sonda do Perfil', 'livre']);
+  motor.fecharTudo();
+  const depois = montar({ banco }).motor;
+  depois.semear();
+  assert.equal(depois.titulo(livre), 'Sonda do Perfil');
+  assert.equal(depois.titulo(principal), 'Filtro de período');
 });

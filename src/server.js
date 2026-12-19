@@ -162,9 +162,10 @@ const coresDosProjetos = createCoresDeProjeto({
 const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProjetos.corDe(session.project) });
 /**
  * O status de agora de uma sessão: esperando se há pedido aberto (a mesma correção do withPermission, sem passar pelo
- * decorate, que chamaria a si mesmo), senão o do store. Vale para as do motor e as de fora ligadas.
+ * decorate, que chamaria a si mesmo) ou um cartão de Máquina da filha (#243), senão o do store. Vale para as do motor
+ * e as de fora ligadas.
  */
-const statusAtual = (id) => (permissions.forSession(id).length ? STATUS.WAITING : store.get(id)?.status);
+const statusAtual = (id) => (permissions.forSession(id).length || motor.cartaoDaFilha(id) ? STATUS.WAITING : store.get(id)?.status);
 /** O estado de uma demanda pelo id (src/demandas.js#criarEstadoDe); null sem banco. Ligado depois do ligarMotor. */
 let estadoDe = () => null;
 /** A demanda a que uma sessão de fora está ligada ({ id, titulo }) ou null. Ligado depois do ligarMotor. */
