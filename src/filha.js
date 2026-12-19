@@ -82,7 +82,7 @@ const fimDaResposta = (texto) => {
 const linhaDaBranch = (branch, push) => {
   if (!branch) return 'Sem branch: a filha não tem worktree.';
   if (push?.erro) return `Branch ${branch}: o push falhou (${push.erro}), e o que ela fez ficou só na Máquina dela.`;
-  return `Branch ${branch}, no commit ${push?.commit}.`;
+  return `Branch ${branch}, no commit ${push?.commit}, já no origin: \`git fetch\` para ver.`;
 };
 
 /**

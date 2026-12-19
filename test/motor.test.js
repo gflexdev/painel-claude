@@ -2111,7 +2111,7 @@ test('a filha relata pela relatar e, no fim do turno, a principal acorda com o t
     'A filha «Sonda do Perfil», na vps-dev, acabou o turno e relatou.',
     'Feito: Sondei: settingSources project basta.',
     'Falta: Nada.',
-    `Branch ${branch}, no commit 4f2c9e1.`,
+    `Branch ${branch}, no commit 4f2c9e1, já no origin: \`git fetch\` para ver.`,
   ].join('\n')]);
   motor.fecharTudo();
 });
@@ -2127,7 +2127,7 @@ test('turno da filha sem relatar acorda a principal com "terminou sem relato" e 
   assert.equal(qPrincipal.recebidas.at(-1), [
     'A filha «Sonda do Perfil», na vps-dev, terminou sem relato.',
     `O fim da resposta dela: «…${'x'.repeat(577)}Parei aqui: o ssh caiu.»`,
-    `Branch ${branch}, no commit 4f2c9e1.`,
+    `Branch ${branch}, no commit 4f2c9e1, já no origin: \`git fetch\` para ver.`,
   ].join('\n'));
   motor.fecharTudo();
 });
