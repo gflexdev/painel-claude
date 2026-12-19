@@ -30,7 +30,7 @@ test('situacaoDaBranch: mergeada só com o PR mergeado na ponta; o aberto vem an
   assert.deepEqual(situacaoDaBranch(resposta(null)), { existe: false });
   assert.deepEqual(situacaoDaBranch(resposta(ref('a1', [pr(3, 'CLOSED', 'a0'), pr(4, 'MERGED', 'a1')]))), { existe: true, mergeada: true });
   assert.deepEqual(situacaoDaBranch(resposta(ref('a1', [pr(3, 'CLOSED', 'a0'), pr(5, 'OPEN', 'a1')]), 4)).info, {
-    pr: { numero: 5, url: 'https://github.com/o/r/pull/5', estado: 'OPEN', depoisDoMerge: false }, aFrente: 4, ultimoEm: Date.parse('2026-12-17T10:00:00Z'),
+    pr: { numero: 5, url: 'https://github.com/o/r/pull/5', estado: 'OPEN', depoisDoMerge: false }, aFrente: 4, ultimoEm: Date.parse('2026-12-17T10:00:00Z'), oid: 'a1',
   });
   assert.equal(situacaoDaBranch(resposta(ref('a1', []))).info.pr, null);
   assert.throws(() => situacaoDaBranch({ data: { repository: null } }), /não existe ou o gh do Mac não tem acesso/);

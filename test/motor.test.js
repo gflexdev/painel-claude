@@ -1626,7 +1626,7 @@ test('branches remotas: concluir apaga do GitHub a branch com PR mergeado e perg
   assert.ok(github.scripts.every(([maquina]) => maquina === 'mac'), 'o gh roda no Mac do painel');
   assert.equal(banco.sessao(id).remota, 'apagada');
   assert.equal(banco.sessao('vps00001').remota, 'pergunta');
-  assert.deepEqual(banco.sessao('vps00001').remotaInfo, { pr: null, aFrente: 4, ultimoEm: Date.parse('2026-12-17T10:00:00Z') });
+  assert.deepEqual(banco.sessao('vps00001').remotaInfo, { pr: null, aFrente: 4, ultimoEm: Date.parse('2026-12-17T10:00:00Z'), oid: 'b2' });
 });
 
 test('branches remotas: o PR fechado sem merge e o commit depois do merge viram pergunta; a branch que não está no GitHub, nada', async (t) => {

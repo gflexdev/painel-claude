@@ -400,22 +400,34 @@ export function createProjetosRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { spec } });
   }
 
-  /** A resposta à pergunta da branch sem PR mergeado: Manter só grava; Apagar a tira do GitHub antes de gravar. */
+  /** O que cada resposta grava na branch remota (#247). */
+  const RESPOSTA_DA_BRANCH = Object.freeze({ manter: 'mantida', apagar: 'apagada' });
+
+  /**
+   * A resposta à pergunta da branch sem PR mergeado: Manter só grava. Apagar relê a branch no GitHub antes: mergeada
+   * nesse meio tempo, sai; sumida, fica 'fora'; com a ponta mudada desde a pergunta (outra Máquina subiu), não apaga, e
+   * a pergunta passa a mostrar o que há agora.
+   */
   async function responderBranch(res, achada, sessaoId, acao) {
     if (!isOn('launch')) return erro(res, 403, OFF);
     const sessao = banco.sessao(sessaoId);
     if (sessao?.demandaId !== achada.id) return erro(res, 404, 'sessão não encontrada nesta demanda');
     if (sessao.remota !== 'pergunta') return erro(res, 409, 'esta branch não espera a sua resposta');
+    let remota = RESPOSTA_DA_BRANCH[acao];
     if (acao === 'apagar') {
       try {
-        await branchesRemotas.apagar(sessao);
+        const lida = await branchesRemotas.ler(sessao);
+        if (!lida.existe) remota = 'fora';
+        else if (!lida.mergeada && lida.info.oid !== sessao.remotaInfo?.oid) {
+          banco.gravarRemota(sessaoId, 'pergunta', lida.info);
+          return erro(res, 409, 'a branch mudou no GitHub depois da pergunta; confira de novo antes de apagar');
+        } else await branchesRemotas.apagar(sessao);
       } catch (error) {
         return erro(res, 502, error.message);
       }
     }
-    const remota = acao === 'apagar' ? 'apagada' : 'mantida';
     banco.gravarRemota(sessaoId, remota, sessao.remotaInfo);
-    log(`branch ${sessao.branch} ${acao === 'apagar' ? 'apagada do GitHub' : 'mantida no GitHub'} pelo dono (demanda ${achada.id.slice(0, 8)})`);
+    log(`branch ${sessao.branch} ${remota === 'mantida' ? 'mantida no GitHub' : 'apagada do GitHub'} pelo dono (demanda ${achada.id.slice(0, 8)})`);
     return sendJson(res, 200, { success: true, data: { remota } });
   }
 

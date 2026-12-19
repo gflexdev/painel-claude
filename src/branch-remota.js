@@ -32,12 +32,14 @@ const CONSULTA = `query($o: String!, $r: String!, $b: String!, $base: String!) {
   nodes { number url state headRefOid } } }
   base: ref(qualifiedName: $base) { compare(headRef: $b) { aheadBy } } } }`;
 
+/** O `gh api graphql` que lê a branch da sessão: a ponta, os PRs dela e os commits à frente da base. */
 export function scriptDaBranch(sessao) {
   const { dono, nome } = partesDa(sessao);
   return `gh api graphql -f query=${aspas(CONSULTA)} -f o=${aspas(dono)} -f r=${aspas(nome)} `
     + `-f b=${aspas(`refs/heads/${sessao.branch}`)} -f base=${aspas(`refs/heads/${sessao.base || 'main'}`)}`;
 }
 
+/** O `gh api -X DELETE` da ref da branch da sessão (só `painel/…`). */
 export function scriptDeApagar(sessao) {
   const { dono, nome } = partesDa(sessao);
   return `gh api -X DELETE ${aspas(`repos/${dono}/${nome}/git/refs/heads/${sessao.branch}`)}`;
@@ -46,8 +48,8 @@ export function scriptDeApagar(sessao) {
 /**
  * A resposta do GraphQL → o que fazer com a branch: { existe: false }; { existe, mergeada: true } quando um PR foi
  * mergeado com a ponta dela (o commit que foi junto é o último); senão { existe, mergeada: false, info } com o que a
- * pergunta mostra: o PR (aberto, fechado sem merge ou mergeado com commit depois), os commits à frente da base e quando
- * foi o último.
+ * pergunta mostra: o PR (aberto, fechado sem merge ou mergeado com commit depois), os commits à frente da base, quando
+ * foi o último e a ponta (`oid`), para o Apagar conferir que nada subiu depois da pergunta.
  */
 export function situacaoDaBranch(json) {
   const repositorio = json?.data?.repository;
@@ -64,6 +66,7 @@ export function situacaoDaBranch(json) {
       pr: pr ? { numero: pr.number, url: pr.url, estado: pr.state, depoisDoMerge: pr.state === 'MERGED' } : null,
       aFrente: repositorio.base?.compare?.aheadBy ?? null,
       ultimoEm: Date.parse(ref.target.committedDate) || null,
+      oid: ref.target.oid,
     },
   };
 }

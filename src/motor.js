@@ -53,6 +53,8 @@ const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
  * boa; a que ficou espera o dono agir lá, e cada tentativa roda o git na Máquina.
  */
 const REFAZER_LIMPEZA_MS = Object.freeze({ pendente: 0, ficou: 10 * 60_000 });
+/** A branch remota que o gh do Mac não conseguiu ler ou apagar tenta de novo depois disto (#247). */
+const REFAZER_REMOTA_MS = 10 * 60_000;
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
 const SEM_WORKTREE = 'Sem worktree: a pasta do projeto não é um clone git com origin, e a sessão abre nela.';
@@ -773,7 +775,7 @@ export function createMotor(deps) {
         && (!s.limpeza || agora() - s.limpezaEm >= REFAZER_LIMPEZA_MS[s.limpeza]));
       // O gh das branches remotas roda no Mac: a leitura boa dele refaz as pendentes depois de dez minutos.
       const remotas = maquinaId !== MAC_ID ? [] : banco.remotasPendentes().filter((s) => !gitEmCurso.has(s.id)
-        && (!s.remota || agora() - s.remotaInfo.em >= REFAZER_LIMPEZA_MS.ficou));
+        && (!s.remota || agora() - (s.remotaInfo?.em ?? 0) >= REFAZER_REMOTA_MS));
       return Promise.all([...vez.map((s) => limparWorktree(s.sessaoId)), ...remotas.map((s) => limparWorktree(s.id))]);
     },
     /** Continuar (a faixa de concluir): a entrega mais nova fica respondida; a conversa segue aberta. */

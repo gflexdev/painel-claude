@@ -269,8 +269,8 @@ function comBranches(app) {
     app.banco.gravarLimpeza(id, { limpeza: 'limpa' }, 50);
     app.banco.gravarRemota(id, remota, info);
   };
-  sessao('b1', 'mac', 'pergunta', { pr: null, aFrente: 4, ultimoEm: 33 });
-  sessao('b2', 'vps-dev', 'pergunta', { pr: { numero: 214, url: 'https://github.com/gflexdev/loja/pull/214', estado: 'CLOSED', depoisDoMerge: false }, aFrente: 1, ultimoEm: 34 });
+  sessao('b1', 'mac', 'pergunta', { pr: null, aFrente: 4, ultimoEm: 33, oid: 'a1' });
+  sessao('b2', 'vps-dev', 'pergunta', { pr: { numero: 214, url: 'https://github.com/gflexdev/loja/pull/214', estado: 'CLOSED', depoisDoMerge: false }, aFrente: 1, ultimoEm: 34, oid: 'b1' });
   sessao('b3', 'mac', 'apagada', null);
   app.banco.concluirDemanda('d1', 60);
 }
@@ -282,9 +282,9 @@ test('Branches sem PR mergeado (#247): a página pergunta por elas; Manter tira 
     comBranches(app);
     const pagina = await app.pedir('/api/demandas/d1');
     assert.deepEqual(pagina.body.data.branches, [
-      { sessaoId: 'b1', branch: 'painel/relatorio-b1', base: 'main', papel: 'principal', maquina: 'mac', pr: null, aFrente: 4, ultimoEm: 33 },
+      { sessaoId: 'b1', branch: 'painel/relatorio-b1', base: 'main', papel: 'principal', maquina: 'mac', pr: null, aFrente: 4, ultimoEm: 33, oid: 'a1' },
       { sessaoId: 'b2', branch: 'painel/relatorio-b2', base: 'main', papel: 'principal', maquina: 'vps-dev',
-        pr: { numero: 214, url: 'https://github.com/gflexdev/loja/pull/214', estado: 'CLOSED', depoisDoMerge: false }, aFrente: 1, ultimoEm: 34 },
+        pr: { numero: 214, url: 'https://github.com/gflexdev/loja/pull/214', estado: 'CLOSED', depoisDoMerge: false }, aFrente: 1, ultimoEm: 34, oid: 'b1' },
     ]);
 
     const manteve = await app.pedir('/api/demandas/d1/branches/b1/manter', { method: 'POST' });
@@ -294,7 +294,8 @@ test('Branches sem PR mergeado (#247): a página pergunta por elas; Manter tira 
     const apagou = await app.pedir('/api/demandas/d1/branches/b2/apagar', { method: 'POST' });
     assert.deepEqual([apagou.status, apagou.body.data], [200, { remota: 'apagada' }]);
     assert.deepEqual(github.apagadas, ['painel/relatorio-b2']);
-    assert.deepEqual(github.scripts.map(([maquina]) => maquina), ['mac'], 'pelo gh do Mac');
+    assert.deepEqual(github.scripts.map(([maquina, script]) => [maquina, script.split(' ').slice(0, 3).join(' ')]),
+      [['mac', 'gh api graphql'], ['mac', 'gh api -X']], 'pelo gh do Mac, relendo a branch antes de apagar');
     assert.deepEqual((await app.pedir('/api/demandas/d1')).body.data.branches, []);
     assert.ok(app.linhas.some((l) => l.includes('painel/relatorio-b2') && l.includes('apagada do GitHub')));
 
@@ -304,6 +305,32 @@ test('Branches sem PR mergeado (#247): a página pergunta por elas; Manter tira 
     assert.equal((await app.pedir('/api/demandas/d2/branches/b1/apagar', { method: 'POST' })).status, 404, 'a sessão é de outra demanda');
     assert.equal((await app.pedir('/api/demandas/d1/branches/zz/apagar', { method: 'POST' })).status, 404);
     assert.equal((await app.pedir('/api/demandas/d1/branches/b1/apagar')).status, 405);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Branches sem PR mergeado (#247): Apagar relê a branch: com commit novo desde a pergunta, não apaga; mergeada ou sumida, sai', async () => {
+  const github = githubFalso({
+    'painel/relatorio-b1': { oid: 'a9', aFrente: 5 },
+    'painel/relatorio-b2': { oid: 'b9', prs: [{ number: 214, state: 'MERGED', headRefOid: 'b9' }] },
+  });
+  const app = await montar({ gh: (script) => github.run({ id: 'mac' }, script) });
+  try {
+    comBranches(app);
+    const mudou = await app.pedir('/api/demandas/d1/branches/b1/apagar', { method: 'POST' });
+    assert.deepEqual([mudou.status, mudou.body.error], [409, 'a branch mudou no GitHub depois da pergunta; confira de novo antes de apagar']);
+    assert.deepEqual(github.apagadas, []);
+    const pergunta = (await app.pedir('/api/demandas/d1')).body.data.branches.find((b) => b.sessaoId === 'b1');
+    assert.deepEqual([pergunta.oid, pergunta.aFrente], ['a9', 5], 'a pergunta mostra o que há agora');
+    assert.equal((await app.pedir('/api/demandas/d1/branches/b1/apagar', { method: 'POST' })).status, 200, 'conferida, apaga');
+
+    assert.equal((await app.pedir('/api/demandas/d1/branches/b2/apagar', { method: 'POST' })).status, 200);
+    assert.deepEqual(github.apagadas, ['painel/relatorio-b1', 'painel/relatorio-b2']);
+    delete github.branches['painel/relatorio-b1'];
+    app.banco.gravarRemota('b1', 'pergunta', { oid: 'a9' });
+    const sumida = await app.pedir('/api/demandas/d1/branches/b1/apagar', { method: 'POST' });
+    assert.deepEqual([sumida.status, sumida.body.data], [200, { remota: 'fora' }]);
   } finally {
     await app.close();
   }

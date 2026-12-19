@@ -65,8 +65,10 @@ export function textoDaSobra({ maquina, worktree, limpeza, motivo, em }, { nomeL
 
 // ---------- Branches sem PR mergeado (#247): a pergunta que a conclusão deixa, uma por branch ----------
 
+/** "2 branches no GitHub sem PR mergeado": o título do cartão. */
 export const cabecaDasBranches = (n) => `${n} ${n === 1 ? 'branch' : 'branches'} no GitHub sem PR mergeado`;
 
+/** "Ao concluir, esperando há 5 min": desde quando a pergunta espera o dono. */
 export function desdeAConclusao(concluidaEm, agora) {
   const quando = quandoFoi(concluidaEm, agora);
   return `Ao concluir, esperando ${quando === 'agora' ? 'desde agora' : quando}`;
@@ -87,7 +89,7 @@ export function linhaDaBranch({ papel, maquina, base, pr, aFrente, ultimoEm }, {
   return [...partes, 'sem PR'].filter(Boolean).join(', ');
 }
 
-/** A confirmação do Apagar do GitHub (docs/interface.md, "Branches sem PR mergeado"). */
+/** A confirmação do Apagar do GitHub (docs/interface.md, Demanda: "Branches sem PR mergeado" e "O que o #247 construiu"). */
 export const confirmacaoDeApagar = (branch) => ({
   titulo: `Apagar a branch ${branch} do GitHub?`,
   texto: 'O painel não a traz de volta. O que só está nela sai do GitHub junto.',
