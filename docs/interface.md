@@ -592,6 +592,22 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     modo, a branch e o pedido da filha. Ele entra no turno em curso; com a principal parada, abre um turno; Desligada,
     religa. A resposta ao dono não espera o recado; o recado que falha fica na conversa da principal, para o dono
     contar a ela.
+- **O que o #251 construiu, e como** (a filha de cada Ticket):
+  - A linha da filha vem das Sessões da página (o Ticket gravado nela), ao vivo, e não do GitHub: "filha na vps-dev,
+    terminou", na cor da Situação e com o Clawd, um link ao Detalhe dela. O Ticket feito segue dizendo "feito".
+  - O **Abrir filha** aparece no livre sem filha viva, com ou sem responsável no GitHub (o #240 do quadro), nas mesmas
+    condições do Abrir sessão filha. A filha encerrada de um livre deixa a linha dela e devolve o botão. Ticket
+    bloqueado ou feito não tem o botão.
+  - O livre com filha viva troca o círculo pelo tracejado com o ponto do quadro.
+  - A janela é a `#filha-janela` do #245, com o Ticket (o estado 4 do Web-Demanda-Cartao): o título "#N · título", a
+    linha "Filha de Ticket…", o link da issue e o Pedido já escrito com o link dela. Ela vai à mesma rota, com `ticket`
+    e `titulo`.
+  - Abrir a Livre assume a issue no GitHub pelo `gh` do Mac antes de a filha nascer (se não assumir, nada abre e o erro
+    fica na janela); o Roteiro da filha de Ticket (o da Sessão filha, com assumir e fechar a issue) também manda
+    assumir, para a filha que a principal abre pela `abrir_filha`. A filha de leitura (Investigação, Análise) não assume
+    e leva só o Roteiro da Sessão filha: ela não entrega PR.
+  - O bloqueado com filha (a que a principal abriu) mostra a linha dela e também "bloqueado por …".
+  - O PR do Ticket é o da branch da filha dele; sem PR na branch, o que fecha o Ticket.
 
 ## Peças prontas
 

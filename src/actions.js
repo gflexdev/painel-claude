@@ -4,13 +4,14 @@
 // mudar os Ajustes pede também que o pedido venha do próprio Mac. /chat/wait é a entrada do hook do chat:
 // só do próprio Mac e sem token, como /hook e /permission.
 // As sessões do motor (src/motor.js) recebem mensagem e Encerrar sem depender dos Ajustes de chat e de fechar, e
-// também a troca de modo, Passar para Livre, a resposta à proposta, o cartão de Máquina da filha (#243) e Concluir ou
-// Continuar a demanda.
+// também a troca de modo, Passar para Livre, a resposta à proposta, o cartão de Máquina da filha (#243), a filha de
+// um Ticket livre pelo Mapa (#251) e Concluir ou Continuar a demanda.
 import { projectOf, projectRoot } from './state.js';
 import { cleanMessage, wrapMessage } from './chat.js';
 import { FEATURE_KEYS, MAC_ID } from './config.js';
-import { novaDemanda, pedidoDeDemanda, pedidoDeLivre } from './demandas.js';
+import { MAX_TITULO, novaDemanda, pedidoDeDemanda, pedidoDeLivre } from './demandas.js';
 import { motivoDaRecusa, pastaDaFilha, pedidoDoDono } from './filha.js';
+import { assumirTicket, lerMapa } from './mapa.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
 import { chave, projetoPelaPasta, projetosDaEscolha } from './projetos.js';
 
@@ -119,10 +120,11 @@ const wantsWatch = (body) => body.vigiar === true;
  *   cadastro() (os projetos cadastrados, src/banco.js), maquinas() (os ids da escolha, src/escolha-maquina.js),
  *   pastaExiste(maquina, caminho) (src/cadastro-rotas.js; lança se a máquina não respondeu),
  *   features ({ get, set }), vigia ({ watch, isWatched }), isLoopback(req), isHookCaller(req) (loopback e sem
- *   cabeçalho de navegador), hasToken(req, url, opts), logError(context, error) e log(line)
+ *   cabeçalho de navegador), hasToken(req, url, opts), run (o runner da Carga: o `gh` do Mac lê o Mapa e assume o
+ *   Ticket, #251), logError(context, error) e log(line)
  */
 export function createActionRoutes(deps) {
-  const { store, chat, panel, control, discovery, motor, banco, cadastro, maquinas, pastaExiste, features, vigia, isLoopback, isHookCaller, hasToken, logError, log } = deps;
+  const { store, chat, panel, control, discovery, motor, banco, cadastro, maquinas, pastaExiste, features, vigia, isLoopback, isHookCaller, hasToken, run, logError, log } = deps;
   const isOn = (key) => features.get()[key] === true;
   const forbidden = (res) => sendJson(res, 403, { success: false, error: OFF });
   const projetos = () => projetosDaEscolha(cadastro(), maquinas());
@@ -358,10 +360,13 @@ export function createActionRoutes(deps) {
     }
   }
 
+  /** Os Tickets com uma filha abrindo agora: dois cliques (duas abas) não abrem duas filhas nem assumem duas vezes. */
+  const ticketsAbrindo = new Set();
+
   /**
    * Abrir sessão filha (#245): o dono pede, na página da Demanda, uma filha da principal aberta dela, na Máquina que
-   * escolheu ({ pedido, repositorio, modo, maquina }). O mesmo Ajuste da Nova demanda. A principal recebe o Recado do
-   * painel (src/motor.js, abrirFilhaDoDono).
+   * escolheu ({ pedido, repositorio, modo, maquina, titulo? }). O mesmo Ajuste da Nova demanda. A principal recebe o
+   * Recado do painel (src/motor.js, abrirFilhaDoDono). Com `ticket`, a filha de um Ticket livre pelo Mapa (#251).
    */
   async function handleFilhaDoDono(req, res, demandaId) {
     if (!isOn('launch')) {
@@ -379,6 +384,7 @@ export function createActionRoutes(deps) {
     if (!principal) return sendJson(res, 409, { success: false, error: 'a Demanda não tem Sessão principal aberta' });
     if (!maquinas().includes(body.maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma das Máquinas do cartão' });
     const projeto = cadastro().find((p) => chave(p.nome) === chave(demanda.projeto)) ?? null;
+    if (body.ticket !== undefined) return filhaDoTicket(res, demanda, principal, projeto, body);
     let pedido;
     try {
       pedido = pedidoDoDono(body, projeto);
@@ -386,6 +392,48 @@ export function createActionRoutes(deps) {
       return sendJson(res, 400, { success: false, error: error.message });
     }
     return abrirAFilha(res, principal.id, demanda, body.maquina, pedido.repositorio, pedido.modo, (pasta) => motor.abrirFilhaDoDono(principal.id, { ...pedido, maquina: body.maquina, pasta }));
+  }
+
+  /**
+   * A filha de um Ticket livre, pedida pelo dono no Mapa (#251). O Ticket tem de ser da Spec da Demanda e estar livre
+   * no GitHub agora, e não ter filha viva. O título é "#N · título"; na Livre, o painel assume a issue pelo `gh` do Mac
+   * depois de conferir a pasta e antes de abrir.
+   */
+  async function filhaDoTicket(res, demanda, principal, projeto, body) {
+    if (!demanda.spec) return sendJson(res, 409, { success: false, error: 'a demanda não tem Spec ligada' });
+    if (typeof body.ticket !== 'string' || !body.ticket) return sendJson(res, 400, { success: false, error: 'diga o Ticket, no formato dono/repo#N' });
+    const marca = body.ticket.toLowerCase();
+    if (ticketsAbrindo.has(marca)) return sendJson(res, 409, { success: false, error: 'a filha deste Ticket já está abrindo' });
+    const viva = banco.sessoesDaDemanda(demanda.id).find((s) => !s.encerradaEm && s.ticket?.toLowerCase() === marca);
+    if (viva) return sendJson(res, 409, { success: false, error: `o ${body.ticket} já tem a filha «${viva.titulo}»` });
+    ticketsAbrindo.add(marca);
+    try {
+      let mapa;
+      try {
+        mapa = await lerMapa({ run, spec: demanda.spec });
+      } catch (error) {
+        return sendJson(res, 502, { success: false, error: `não li o Ticket no GitHub: ${error.message}` });
+      }
+      const ticket = mapa.tickets.find((t) => t.ref.toLowerCase() === marca);
+      if (!ticket) return sendJson(res, 400, { success: false, error: `o ${body.ticket} não é Ticket da Spec ${demanda.spec}` });
+      if (ticket.estado !== 'livre') {
+        const porque = ticket.estado === 'feito' ? 'já está feito' : `está bloqueado por ${ticket.bloqueadoPor.join(', ')}`;
+        return sendJson(res, 409, { success: false, error: `o ${ticket.rotulo} ${porque}` });
+      }
+      let pedido;
+      try {
+        pedido = pedidoDoDono({ ...body, titulo: `${ticket.rotulo} · ${ticket.titulo}`.slice(0, MAX_TITULO), ticket: ticket.ref }, projeto);
+      } catch (error) {
+        return sendJson(res, 400, { success: false, error: error.message });
+      }
+      return await abrirAFilha(res, principal.id, demanda, body.maquina, pedido.repositorio, pedido.modo, async (pasta) => {
+        // Só a Livre entrega o PR que fecha a issue; a de leitura só lê o Ticket e não o toma de ninguém.
+        if (pedido.modo === 'livre') await assumirTicket({ run, ticket: ticket.ref }).catch((error) => { throw Object.assign(error, { status: 502 }); });
+        return motor.abrirFilhaDoDono(principal.id, { ...pedido, maquina: body.maquina, pasta });
+      });
+    } finally {
+      ticketsAbrindo.delete(marca);
+    }
   }
 
   /** Concluir (encerra as sessões vivas) ou Continuar (a entrega fica respondida) a demanda. */

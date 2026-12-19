@@ -1,7 +1,7 @@
 // src/roteiros.js
 // Os Roteiros (ADR 0016): o passo a passo de cada papel, versionado no painel e colado por ele no primeiro pedido da
 // sessão, entre marcas próprias (a conversa o mostra num item à parte, src/modos.js#itensDoPedido). Nunca fica para o
-// agente decidir se carrega. Um Roteiro novo (filha de Ticket, Análise da ficha) entra aqui. Puro.
+// agente decidir se carrega. Um Roteiro novo (Análise da ficha) entra aqui. Puro.
 
 /** O da Sessão principal de uma Demanda (ADR 0014): levantar, planejar, propor filhas e juntar os resultados. */
 export const ROTEIRO_DA_PRINCIPAL = Object.freeze({
@@ -57,3 +57,27 @@ export const ROTEIRO_DA_FILHA = Object.freeze({
     '3. Ao fim de cada turno, relate pela mcp__painel__relatar o que fez e o que falta (ou "nada"). O painel manda o relato à principal, com a branch e o commit, e ela acorda. O turno sem relato chega a ela só como "terminou sem relato", com o fim da sua resposta.',
   ].join('\n'),
 });
+
+/**
+ * O da filha Livre de um Ticket (#251): o da Sessão filha, com assumir a issue e fechá-la pelo PR da branch dela. Sem
+ * Ticket, ou na de leitura (que não entrega PR), é o da Sessão filha. Aberta pelo Mapa ou pela `abrir_filha`.
+ * @param {string | null} ticket `dono/repo#N`
+ */
+export function roteiroDaFilha(ticket, modo) {
+  if (!ticket || modo !== 'livre') return ROTEIRO_DA_FILHA;
+  const [repo, numero] = ticket.split('#');
+  const [intro, , ...passos] = ROTEIRO_DA_FILHA.texto.split('\n');
+  return Object.freeze({
+    titulo: 'Roteiro da filha de Ticket',
+    texto: [
+      intro,
+      `Ela é do Ticket ${ticket}: um pedaço da Spec que se entrega sozinho, num PR dele.`,
+      '',
+      `- Assuma a issue no GitHub, se ainda não estiver com você: gh issue edit ${numero} --repo ${repo} --add-assignee @me`,
+      `- Leia a issue (gh issue view ${numero} --repo ${repo}), com os critérios de aceite, e a Spec de que ela faz parte.`,
+      `- Abra o PR da sua branch com "Closes ${ticket}" no corpo: o merge fecha a issue. Não feche a issue à mão.`,
+      '',
+      ...passos,
+    ].join('\n'),
+  });
+}

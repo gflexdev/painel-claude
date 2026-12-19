@@ -388,11 +388,38 @@ test('Mapa da demanda: liga a Spec e lê os Tickets do GitHub pelo Mac, feitos, 
     assert.deepEqual(body.data.spec, { texto: 'gflexdev/painel-claude#223', numero: 223, titulo: 'Spec: Clientes, Fichas e o trabalho pelo painel', url: 'https://github.com/gflexdev/painel-claude/issues/223' });
     assert.equal(body.data.lidoEm, 100);
     assert.deepEqual(body.data.tickets, [
-      { rotulo: '#224', titulo: 'Layout das telas do cadastro', url: 'https://github.com/gflexdev/painel-claude/issues/224', estado: 'feito', bloqueadoPor: [], responsaveis: [], pr: { numero: 253, url: 'https://github.com/gflexdev/painel-claude/pull/253' } },
-      { rotulo: '#240', titulo: '“Terminou sem entrega” na Demanda', url: 'https://github.com/gflexdev/painel-claude/issues/240', estado: 'livre', bloqueadoPor: [], responsaveis: ['guisjlender'], pr: null },
-      { rotulo: '#241', titulo: 'Worktree próprio', url: 'https://github.com/gflexdev/painel-claude/issues/241', estado: 'livre', bloqueadoPor: [], responsaveis: [], pr: { numero: 260, url: 'https://github.com/gflexdev/painel-claude/pull/260' } },
-      { rotulo: '#239', titulo: 'As Fichas chegam à sessão', url: 'https://github.com/gflexdev/painel-claude/issues/239', estado: 'bloqueado', bloqueadoPor: ['#236', '#241', 'gflexdev/log-job#9'], responsaveis: [], pr: null },
+      { rotulo: '#224', ref: 'gflexdev/painel-claude#224', titulo: 'Layout das telas do cadastro', url: 'https://github.com/gflexdev/painel-claude/issues/224', estado: 'feito', bloqueadoPor: [], responsaveis: [], pr: { numero: 253, url: 'https://github.com/gflexdev/painel-claude/pull/253' } },
+      { rotulo: '#240', ref: 'gflexdev/painel-claude#240', titulo: '“Terminou sem entrega” na Demanda', url: 'https://github.com/gflexdev/painel-claude/issues/240', estado: 'livre', bloqueadoPor: [], responsaveis: ['guisjlender'], pr: null },
+      { rotulo: '#241', ref: 'gflexdev/painel-claude#241', titulo: 'Worktree próprio', url: 'https://github.com/gflexdev/painel-claude/issues/241', estado: 'livre', bloqueadoPor: [], responsaveis: [], pr: { numero: 260, url: 'https://github.com/gflexdev/painel-claude/pull/260' } },
+      { rotulo: '#239', ref: 'gflexdev/painel-claude#239', titulo: 'As Fichas chegam à sessão', url: 'https://github.com/gflexdev/painel-claude/issues/239', estado: 'bloqueado', bloqueadoPor: ['#236', '#241', 'gflexdev/log-job#9'], responsaveis: [], pr: null },
     ], 'na ordem do GitHub; o fechado como não planejado sai');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Mapa da demanda: o PR do Ticket é o da branch da filha dele, lido junto; sem PR na branch, o que fecha o Ticket', async () => {
+  const gh = (script) => {
+    const json = structuredClone(GITHUB);
+    // A filha do #241 tem PR na branch dela (#270); a do #240 ainda não.
+    if (script.includes("b0='painel/relatorio-241-f2'")) json.data.p0 = { pullRequests: { nodes: [{ number: 270, url: 'https://github.com/gflexdev/painel-claude/pull/270', state: 'OPEN' }] } };
+    if (script.includes("b1='painel/relatorio-240-f3'")) json.data.p1 = { pullRequests: { nodes: [] } };
+    return JSON.stringify(json);
+  };
+  const app = await montar({ gh });
+  try {
+    app.banco.ligarSpec('d1', 'gflexdev/painel-claude#223');
+    const filha = (id, ticket, branch, abertaEm) => {
+      app.banco.criarSessao({ id, demandaId: 'd1', modo: 'livre', maquina: 'vps-dev', modelo: 'opus', cwd: '/home/dev/projects/loja', abertaEm, principalId: 'm1', titulo: ticket, ticket });
+      app.banco.gravarWorktree(id, { worktree: `/w/${id}`, branch, base: 'main' });
+    };
+    filha('f1', 'gflexdev/painel-claude#241', 'painel/relatorio-241-velha', 12);
+    filha('f2', 'gflexdev/painel-claude#241', 'painel/relatorio-241-f2', 13);
+    filha('f3', 'gflexdev/painel-claude#240', 'painel/relatorio-240-f3', 14);
+    const { body } = await app.pedir('/api/demandas/d1/mapa');
+    assert.doesNotMatch(app.scripts[0][1], /relatorio-241-velha/, 'só a branch da filha mais nova de cada Ticket');
+    const pr = Object.fromEntries(body.data.tickets.map((t) => [t.rotulo, t.pr?.numero ?? null]));
+    assert.deepEqual(pr, { '#224': 253, '#240': null, '#241': 270, '#239': null }, 'o #241 troca o PR que fecha (#260) pelo da branch da filha');
   } finally {
     await app.close();
   }

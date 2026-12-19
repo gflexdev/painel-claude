@@ -89,6 +89,8 @@
 
 /* A janela Abrir sessão filha (#245, filha-janela.js): a moldura do Passar para Livre (modos.css) e as Máquinas do cartão. */
 .filha-janela-modos { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+/* O link da issue na janela da filha de um Ticket (#251): uma linha abaixo do subtítulo. */
+.filha-janela-issue { display: inline-block; margin-top: var(--cb-esp-2); overflow-wrap: anywhere; }
 #filha-janela .cartao-filha-aviso[hidden] { display: none; }
 #filha-janela :is(.launch-cancelar, .close)[aria-disabled='true'] { opacity: 0.4; cursor: default; }
 #filha-janela select.cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }

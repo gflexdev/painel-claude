@@ -45,13 +45,14 @@ const tituloDoPedido = (pedido) => {
 };
 
 /**
- * O corpo do Abrir sessão filha da página da Demanda (#245) → o pedido limpo, sem o porquê (quem pede é o dono) e sem
- * Ticket. O título é a primeira linha do pedido. Lança Error com a mensagem para a pessoa.
- * @param {object} corpo { pedido, repositorio, modo }
+ * O corpo do Abrir sessão filha da página da Demanda (#245) → o pedido limpo, sem o porquê (quem pede é o dono). O
+ * título, sem `titulo`, é a primeira linha do pedido; o `ticket` (dono/repo#N) é o da filha de um Ticket pelo Mapa
+ * (#251). Lança Error com a mensagem para a pessoa.
+ * @param {object} corpo { pedido, repositorio, modo, titulo?, ticket? }
  */
-export function pedidoDoDono({ pedido, repositorio, modo }, projeto) {
+export function pedidoDoDono({ pedido, repositorio, modo, titulo, ticket }, projeto) {
   if (!texto(pedido, MAX_PEDIDO)) throw new Error('escreva o pedido da filha');
-  const { porque, ...limpo } = pedidoDaFilha({ titulo: tituloDoPedido(pedido), pedido, repositorio, modo, porque: 'pedida pelo dono' }, projeto);
+  const { porque, ...limpo } = pedidoDaFilha({ titulo: titulo ?? tituloDoPedido(pedido), pedido, repositorio, modo, porque: 'pedida pelo dono', ticket }, projeto);
   return limpo;
 }
 

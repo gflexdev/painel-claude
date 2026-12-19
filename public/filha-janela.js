@@ -2,9 +2,10 @@
 // janela #filha-janela com o Pedido, o Repositório (os da Pasta do projeto), o Modo e o mesmo cartão de Máquina da
 // filha que a principal propõe (maquinaNaEscolha, das Máquinas de GET /api/escolha). Abrir vai a
 // POST /api/demandas/<id>/filha: a filha é da principal da Demanda, e a principal recebe o Recado do painel.
+// Com um Ticket livre do Mapa (#251, estado 4): o título "#N · título", o link da issue e o pedido já escrito.
 import { maquinaNaEscolha } from './cartao-maquina-view.js';
 import { avisoDaMarcada, marcadaDePartida, textoDoAbrir } from './cartao-maquina.js';
-import { opcoesDoRepositorio } from './demanda.js';
+import { opcoesDoRepositorio, pedidoDaFilhaDoTicket, tituloDaFilhaDoTicket } from './demanda.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { FECHAR, icone } from './icone.js';
@@ -20,9 +21,9 @@ export function createFilhaJanela({ dialog, api }) {
 
   /**
    * Abre a janela da Demanda. Resolve com o id da filha aberta ou null (fechou sem abrir).
-   * @param {{ demandaId: string, projeto: string, repositorios: string[] }} demanda
+   * @param {{ demandaId: string, projeto: string, repositorios: string[], ticket?: { ref: string, rotulo: string, titulo: string, url: string } }} demanda
    */
-  function abrir({ demandaId, projeto, repositorios }) {
+  function abrir({ demandaId, projeto, repositorios, ticket = null }) {
     let escolha = null;
     let falhaDaEscolha = '';
     let marcada = null;
@@ -34,6 +35,7 @@ export function createFilhaJanela({ dialog, api }) {
     pedido.id = 'filha-janela-pedido';
     pedido.rows = 3;
     pedido.maxLength = 4000;
+    if (ticket) pedido.value = pedidoDaFilhaDoTicket(ticket);
     pedido.addEventListener('input', () => { if (erro) { erro = ''; pintar(); } });
     const campoDoPedido = el('div', 'livre-campo');
     const rotuloDoPedido = el('label', '', 'Pedido');
@@ -106,6 +108,7 @@ export function createFilhaJanela({ dialog, api }) {
       try {
         const { sessionId } = await api.post(`/api/demandas/${encodeURIComponent(demandaId)}/filha`, {
           pedido: pedido.value, repositorio: repositorio.value, modo, maquina: escolhida.id,
+          ...(ticket && { ticket: ticket.ref, titulo: tituloDaFilhaDoTicket(ticket) }),
         });
         ocupado = false;
         dialog.resultado = sessionId;
@@ -150,10 +153,19 @@ export function createFilhaJanela({ dialog, api }) {
       }
     }
 
-    const titulo = el('h2', '', 'Abrir sessão filha');
+    const titulo = el('h2', '', ticket ? tituloDaFilhaDoTicket(ticket) : 'Abrir sessão filha');
     titulo.id = 'filha-janela-titulo';
     const textos = el('div');
-    textos.append(titulo, el('p', 'picker-sub', 'A filha é da principal desta Demanda e relata a ela quando acaba o turno.'));
+    textos.append(titulo, el('p', 'picker-sub', ticket
+      ? 'Filha de Ticket: assume a issue e a fecha pelo PR. Relata à principal quando acaba o turno.'
+      : 'A filha é da principal desta Demanda e relata a ela quando acaba o turno.'));
+    if (ticket) {
+      const issue = el('a', 'demanda-link filha-janela-issue', ticket.ref);
+      issue.href = ticket.url;
+      issue.target = '_blank';
+      issue.rel = 'noopener';
+      textos.append(issue);
+    }
     // O ✕ não fecha com o pedido indo: a resposta ainda vai fechar esta janela (e não a próxima).
     fechar = el('button', 'close');
     fechar.type = 'button';

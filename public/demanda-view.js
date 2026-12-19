@@ -5,14 +5,16 @@
 // Espera você (o cartão de Máquina da filha e as perguntas das filhas, #243, e as branches sem PR mergeado da
 // conclusão, #247) antes das Sessões e as Sobras (#246) depois. O Mapa da demanda (#250) fica na lateral: lido do
 // GitHub (GET /api/demandas/<id>/mapa) só ao abrir a página, ao ligar a Spec e no Tentar de novo; sem Spec, ele pede a
-// issue. No estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
+// issue. Cada Ticket mostra a filha dele (das Sessões da página, ao vivo) e o livre sem filha viva tem o Abrir filha,
+// que abre a janela do cartão de Máquina (#251). No estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
 import { aparenciaDe } from './aparencia.js';
 import { criarCartaoDaFilha } from './cartao-maquina-view.js';
 import { createFilhaJanela } from './filha-janela.js';
 import { astroDe } from './clawd-estrelas.js';
 import {
-  branchDaSessao, cabecaDaPerguntaDaFilha, cabecaDasBranches, confirmacaoDeApagar, contagemDoMapa, desdeAConclusao, lidoDoGitHub,
-  linhaDaBranch, linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, podePedirFilha, textoDaSobra, textoDoVerTodos,
+  branchDaSessao, cabecaDaPerguntaDaFilha, cabecaDasBranches, confirmacaoDeApagar, contagemDoMapa, desdeAConclusao, filhaDoTicket,
+  lidoDoGitHub, linhaDaBranch, linhaDaDemandaNaPagina, linhaDaFilhaDoTicket, linhaDoTicket, maquinaDaSessao, papelDaSessao,
+  podeAbrirFilha, podePedirFilha, textoDaSobra, textoDoVerTodos,
 } from './demanda.js';
 import { confirmar } from './confirmacao.js';
 import { el, pintarSituacao } from './format.js';
@@ -30,6 +32,8 @@ const ICONES_DO_TICKET = Object.freeze({
   feito: [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M8 12.5l2.7 2.7L16 9.8' }]],
   livre: [['circle', { cx: 12, cy: 12, r: 9 }]],
   bloqueado: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
+  // O livre com filha viva (#251): o círculo tracejado com o ponto.
+  comFilha: [['circle', { cx: 12, cy: 12, r: 9, 'stroke-dasharray': '3 3' }], ['circle', { cx: 12, cy: 12, r: 3, fill: 'currentColor' }]],
 });
 const FORA = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
 /** A bifurcação do Abrir sessão filha (quadros Web-Demanda e Cel-Demanda). */
@@ -590,15 +594,54 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   }
 
   function itemDoTicket(ticket) {
+    const filha = filhaDoTicket(ticket, dados.sessoes);
+    const viva = filha && filha.status !== 'ended';
     const item = el('li', `demanda-ticket ${ticket.estado}`);
     const ic = el('span', 'demanda-ticket-ic');
-    ic.append(icone(ICONES_DO_TICKET[ticket.estado], 16));
+    ic.append(icone(ICONES_DO_TICKET[ticket.estado === 'livre' && viva ? 'comFilha' : ticket.estado], 16));
     const titulo = linkDeFora('demanda-ticket-titulo', ticket.url, el('span', 'demanda-ticket-num', ticket.rotulo), ticket.titulo);
     const { texto, pr } = linhaDoTicket(ticket);
-    const sub = el('span', 'demanda-ticket-sub', texto);
+    const sub = el('span', 'demanda-ticket-sub');
+    // O feito fica "feito" (a filha dele já entregou); o bloqueado com filha diz também por quem.
+    if (filha && ticket.estado !== 'feito') sub.append(linhaDaFilha(filha));
+    if (!filha || ticket.estado !== 'livre') sub.append(el('span', '', texto));
     if (pr) sub.append(linkDeFora('demanda-link', pr.url, pr.texto));
+    if (podeAbrirFilha(ticket, filha) && features().launch && podePedirFilha(dados)) {
+      sub.classList.add('com-botao');
+      sub.append(botaoAbrirFilha(ticket));
+    }
     item.append(ic, titulo, sub);
     return item;
+  }
+
+  /** A filha do Ticket: um link ao Detalhe dela, com o Clawd e a cor da Situação (a única cor do Mapa). */
+  function linhaDaFilha(filha) {
+    const aparencia = aparenciaDe(sessoes().find((x) => x.id === filha.id) ?? { status: filha.status });
+    const link = el('a', 'demanda-ticket-filha');
+    link.href = enderecoDaSessao(filha.id);
+    link.dataset.foco = `filha:${filha.id}`;
+    abrirPeloApp(link, filha.id);
+    pintarSituacao(link, aparencia);
+    link.append(astroDe(aparencia), linhaDaFilhaDoTicket(filha, aparencia.nome, nomeLocal()));
+    return link;
+  }
+
+  /** A filha do Ticket livre (#251): a janela do Abrir sessão filha com o Ticket; aberta, a página e o Mapa releem. */
+  function botaoAbrirFilha(ticket) {
+    const botao = el('button', 'demanda-abrir-filha');
+    botao.type = 'button';
+    botao.dataset.foco = `abrir-filha:${ticket.ref}`;
+    botao.setAttribute('aria-haspopup', 'dialog');
+    botao.setAttribute('aria-label', `Abrir filha do ${ticket.rotulo}`);
+    botao.append(icone(FILHA, 14), 'Abrir filha');
+    botao.addEventListener('click', async () => {
+      const { demanda } = dados;
+      const filha = await filhaJanela.abrir({ demandaId: demanda.id, projeto: demanda.projeto, repositorios: demanda.repositorios ?? [], ticket });
+      // A filha nasce nas Sessões; o Mapa relê o GitHub (o responsável e o PR).
+      if (filha) await Promise.all([carregar(), carregarMapa()]);
+      raiz.querySelector(`[data-foco="${CSS.escape(botao.dataset.foco)}"], [data-foco="filha:${filha}"]`)?.focus();
+    });
+    return botao;
   }
 
   function pintarFalha() {

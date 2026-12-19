@@ -30,7 +30,7 @@ import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
 import { fichasDaSessao } from './fichas-sessao.js';
 import { regrasDoPainel } from './regras-painel.js';
-import { ROTEIRO_DA_FILHA, ROTEIRO_DA_PRINCIPAL } from './roteiros.js';
+import { ROTEIRO_DA_PRINCIPAL, roteiroDaFilha } from './roteiros.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
 import { describeTool } from './tools.js';
 import { ganchosDaTrava } from './trava-motor.js';
@@ -761,8 +761,9 @@ export function createMotor(deps) {
     try {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
       // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
-      // A filha leva o dela (relatar ao fim de cada turno, #244); a Análise da ficha, o objeto que veio em `roteiro`.
-      const doPapel = principalId ? ROTEIRO_DA_FILHA : roteiro === true ? ROTEIRO_DA_PRINCIPAL : roteiro || null;
+      // A filha leva o dela (relatar ao fim de cada turno, #244; a Livre de um Ticket, também assumir e fechar a issue,
+      // #251); a Análise da ficha, o objeto que veio em `roteiro`.
+      const doPapel = principalId ? roteiroDaFilha(ticket, modo) : roteiro === true ? ROTEIRO_DA_PRINCIPAL : roteiro || null;
       mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: dono.tipo === 'demanda' && roteiro ? doPapel : null, ficha: Boolean(dono.ficha) }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.

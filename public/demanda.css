@@ -155,6 +155,22 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-1) var(--cb-esp-2); color: var(--cb-tinta-apagada);
   font-size: var(--cb-letra-p); line-height: 1.4;
 }
+/* A filha do Ticket (#251): link ao Detalhe dela, na cor da Situação, com o Clawd; e o Abrir filha do livre sem filha. */
+.demanda-ticket-sub.com-botao { justify-content: space-between; }
+.demanda-ticket-filha { display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); min-width: 0; color: var(--sit-texto); font-weight: 600; text-decoration: none; }
+.demanda-ticket-filha .astro { --astro: 16px; flex: none; }
+.demanda-ticket-filha .astro-anel { inset: -3px; }
+.demanda-abrir-filha {
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); min-height: 32px; padding: 0 var(--cb-esp-2-5);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 18%, transparent); border-radius: var(--cb-raio-item);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); color: var(--cb-tinta); font: 600 var(--cb-letra) var(--cb-fonte-texto);
+  white-space: nowrap; cursor: pointer;
+}
+@media (hover: hover) {
+  .demanda-ticket-filha:hover { text-decoration: underline; }
+  .demanda-abrir-filha:hover { background: color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent); color: var(--cb-tinta-forte); }
+}
+.demanda-ticket-filha:focus-visible, .demanda-abrir-filha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 @media (hover: hover) { .demanda-mapa-spec:hover, .demanda-ticket-titulo:hover { text-decoration: underline; } }
 .demanda-mapa-spec:focus-visible, .demanda-ticket-titulo:focus-visible, .demanda-ticket-sub a:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .demanda-ver-todos { display: none; justify-content: center; width: 100%; }
