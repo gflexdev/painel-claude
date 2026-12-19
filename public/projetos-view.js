@@ -1,11 +1,11 @@
 // A visão Projetos (specs dos PRs 4 e 6; #233): a lista por Cliente, com Novo cliente, Novo projeto e a gaveta "Sem
 // projeto", a página do projeto (#/projeto/<nome>), com Editar e a escolha do Cliente, e a do Cliente (#/cliente/<nome>),
-// com a Ficha do cliente (#234, ficha-view.js). Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
+// com a Ficha do cliente (#234, ficha-view.js), e a subpágina da Ficha do projeto (#/projeto/<nome>/ficha, #236). Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
 // projeto-form.js. Os dados vêm de /api/projetos e chegam de novo a cada snapshot, no máximo um pedido a cada 2 s; os
 // registros do log-job vêm à parte, uma vez por abertura da página (ou em "Tentar de novo"), e a gaveta uma vez por
 // abertura da lista (ou depois de salvar). O bloco Dev-flow (PR 8) lê GET /api/mesa/repositorios uma vez por abertura
 // da página e depois de cada chave, só com o Ajuste Abrir sessões.
-import { resumoDaFichaNoGrupo } from './blocos.js';
+import { resumoDaFicha, resumoDaFichaNoGrupo, resumoDoBloco } from './blocos.js';
 import { createFichaView } from './ficha-view.js';
 import { el } from './format.js';
 import { icone } from './icone.js';
@@ -14,7 +14,7 @@ import { rotaDaDemanda } from './modos.js';
 import {
   avisoDaGaveta, avisoDosRegistros, botoesDaGaveta, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, detalheDoEstado,
   linhaCurtaDoProjeto, linhaDaAcao, linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, opcoesDoCliente, projetoDaGaveta,
-  quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, resumoDasAcoes, rotaDoCliente, rotaDoClienteNaApi, rotaDoProjeto,
+  quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, resumoDasAcoes, rotaDaFicha, rotaDoCliente, rotaDoClienteNaApi, rotaDoProjeto,
   subtituloDoGrupo,
 } from './projetos.js';
 
@@ -71,6 +71,8 @@ function secao(classe, titulo, resumo) {
  */
 export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar, form, confirmacao }) {
   let nome = null;
+  /** A subpágina da Ficha do projeto `nome` (#236), no lugar da página dele. */
+  let naFicha = false;
   /** A página do Cliente aberta (#233); null quando é a lista ou a página de um projeto. */
   let cliente = null;
   let dados = null;
@@ -100,7 +102,16 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       if (!editando) pintar();
     },
   });
-  const ocupada = () => editando || fichaDoCliente.aberta();
+  const fichaDoProjeto = createFichaView({
+    api,
+    confirmacao,
+    aoMudar: (nova) => {
+      if (nova && dados?.ficha) dados.ficha = nova;
+      if (!editando) pintar();
+    },
+  });
+  // O rascunho da Ficha do projeto só segura a subpágina dela: fora, ele espera a volta sem travar a página do projeto.
+  const ocupada = () => editando || fichaDoCliente.aberta() || (naFicha && fichaDoProjeto.aberta());
   // A primeira pintura pode sair antes do snapshot (sem as features): quando o pode muda, pinta de novo.
   let pintadoCom = null;
 
@@ -163,7 +174,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
 
   /** Lê o bloco uma vez por abertura; o launch pode chegar depois da primeira pintura (com o snapshot). */
   function pedirDevflow() {
-    if (!nome || devflowPedido || !pode()) return;
+    if (!nome || naFicha || devflowPedido || !pode()) return;
     devflowPedido = true;
     carregarDevflow();
   }
@@ -447,6 +458,59 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return linha;
   }
 
+  async function editarProjeto(projeto) {
+    depoisDoFormulario(await form.abrir({
+      projeto: { ...projeto, pastas: Object.fromEntries(dados.pastas.map((p) => [p.maquina, p.caminho])) },
+      demandas: dados.demandas.abertas.length + dados.demandas.totalConcluidas,
+    }));
+  }
+
+  /** O projeto sem pasta no Mac do painel (ADR 0014): avisa, não bloqueia; "Cadastrar a pasta" abre o Editar. */
+  function avisoSemPasta(projeto) {
+    // Sem role=status: o aviso é parte fixa da página, que se redesenha a cada snapshot; o leitor o repetiria.
+    const caixa = el('div', 'aviso-sem-pasta');
+    const texto = el('p');
+    texto.append(el('b', '', '⚠ Sem pasta no Mac do painel.'), ' A Sessão principal de toda Demanda abre no Mac: cadastre a pasta (a pasta-mãe, se o projeto tem vários repositórios) para abrir Demandas aqui.');
+    caixa.append(texto);
+    if (pode()) caixa.append(botao('Cadastrar a pasta', '', () => editarProjeto(projeto)));
+    return caixa;
+  }
+
+  /** Os Blocos fixos de uma Ficha e o estado de cada um ("escrito", "2 ambientes", "falta"). */
+  function estadosDosBlocos(ficha) {
+    const lista = el('ul', 'estados-blocos');
+    lista.append(...ficha.blocos.filter((b) => b.fixo).map((b) => {
+      const li = el('li', b.estado === 'vazio' ? 'falta' : '', b.titulo);
+      li.append(el('span', '', resumoDoBloco(b)));
+      return li;
+    }));
+    return lista;
+  }
+
+  function caixaDaFicha(titulo, resumo) {
+    const caixa = el('div', 'ficha-resumo');
+    const topo = el('div', 'ficha-resumo-topo');
+    topo.append(el('b', '', titulo));
+    if (resumo) topo.append(el('span', 'projeto-resumo', resumo));
+    caixa.append(topo);
+    return caixa;
+  }
+
+  /** O bloco Fichas, o primeiro da lateral: a Ficha do projeto Bloco a Bloco e o link para a do Cliente. */
+  function blocoDasFichas(projeto, ficha, fichaDoCliente) {
+    const bloco = secao('projeto-lado', 'Fichas');
+    const doProjeto = caixaDaFicha('Ficha do projeto', resumoDaFicha(ficha, true));
+    const acoes = el('div', 'bloco-acoes');
+    acoes.append(link(pode() ? 'Editar a ficha' : 'Ver a ficha', 'projeto-botao', rotaDaFicha(projeto.nome)));
+    doProjeto.append(estadosDosBlocos(ficha), acoes);
+    const doCliente = caixaDaFicha('Ficha do cliente', fichaDoCliente ? resumoDaFicha(fichaDoCliente) : '');
+    doCliente.append(projeto.cliente
+      ? link(`Abrir a Ficha da ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente))
+      : el('p', 'projeto-nota', 'Sem cliente: as sessões recebem só a Ficha do projeto.'));
+    bloco.append(doProjeto, doCliente);
+    return bloco;
+  }
+
   function cabecaDaPagina(projeto) {
     const cabeca = el('header', 'projeto-cabeca');
     const voltar = link('', 'projeto-voltar', VOLTAR);
@@ -459,10 +523,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     cabeca.append(esquerda);
     if (pode()) {
       const acoes = el('div', 'projeto-acoes');
-      acoes.append(botao('Editar', 'projeto-editar', async () => depoisDoFormulario(await form.abrir({
-        projeto: { ...projeto, pastas: Object.fromEntries(dados.pastas.map((p) => [p.maquina, p.caminho])) },
-        demandas: dados.demandas.abertas.length + dados.demandas.totalConcluidas,
-      }))));
+      acoes.append(botao('Editar', 'projeto-editar', () => editarProjeto(projeto)));
       const esconder = botao(projeto.escondido ? 'Mostrar na lista' : 'Esconder', '', (e) => agir(e.currentTarget, rotaDoProjetoNaApi(projeto.nome), { escondido: !projeto.escondido }));
       acoes.append(esconder);
       // Escondido não está na escolha da Nova demanda: o botão abriria com outro projeto marcado.
@@ -562,14 +623,19 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return bloco;
   }
 
-  function blocoDasPastas(pastas) {
+  /** As pastas; sem a do Mac do painel, ele vem primeiro, com "sem pasta". */
+  function blocoDasPastas(pastas, semPastaNoMac) {
     const bloco = secao('projeto-lado', 'Pastas por máquina');
-    if (!pastas.length) bloco.append(el('p', 'projeto-resumo', pode() ? 'Nenhuma pasta cadastrada: cadastre em Editar.' : 'Nenhuma pasta cadastrada.'));
+    if (semPastaNoMac) {
+      const falta = el('div', 'projeto-pasta falta');
+      falta.append(el('b', '', 'Mac do painel'), el('span', '', 'sem pasta'));
+      bloco.append(falta);
+    }
     bloco.append(...pastas.map((p) => {
       const linha = el('div', 'projeto-pasta');
       linha.append(el('b', '', p.maquina), el('code', '', p.caminho));
       return linha;
-    }), el('p', 'projeto-nota', 'A Nova demanda abre numa destas pastas; a máquina sugerida sai da escolha.'));
+    }), el('p', 'projeto-nota', 'A Sessão principal abre no Mac do painel; as filhas, onde a escolha da máquina sugerir.'));
     return bloco;
   }
 
@@ -609,7 +675,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return [bloco];
   }
 
-  function pintarPagina({ projeto, sessoes, demandas, acoes, pastas }) {
+  function pintarPagina({ projeto, sessoes, demandas, acoes, pastas, ficha, fichaDoCliente, semPastaNoMac }) {
     const principal = el('div', 'projeto-principal');
     const blocoSessoes = secao('projeto-vidro', 'Sessões abertas', resumoDasSessoes(sessoes));
     blocoSessoes.append(...sessoes.map((s) => itemDaSessao(s, projeto, demandas.abertas)));
@@ -618,13 +684,55 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     blocoDemandas.append(...demandas.abertas.map(itemDaDemanda), ...concluidas(demandas));
     principal.append(blocoSessoes, blocoDemandas, ...blocoDasAcoes(acoes));
     const lado = el('aside', 'projeto-aside');
-    lado.append(...blocoDoDevflow(), blocoDasPastas(pastas), blocoDosRegistros());
+    lado.append(blocoDasFichas(projeto, ficha, fichaDoCliente), ...blocoDoDevflow(), blocoDasPastas(pastas, semPastaNoMac), blocoDosRegistros());
     const corpo = el('div', 'projeto-corpo');
     corpo.append(principal, lado);
     const alerta = el('p', 'projeto-alerta', aviso);
     alerta.setAttribute('role', 'alert');
     alerta.hidden = !aviso;
-    raiz.replaceChildren(cabecaDaPagina(projeto), alerta, corpo);
+    raiz.replaceChildren(cabecaDaPagina(projeto), ...(semPastaNoMac ? [avisoSemPasta(projeto)] : []), alerta, corpo);
+  }
+
+  /**
+   * A subpágina da Ficha do projeto (#236): "‹" para o projeto, o Cliente e o teto na cabeça, a Ficha na coluna larga e
+   * a Ficha do cliente só de leitura na lateral, para não se repetir aqui o que já está nela.
+   */
+  function pintarFicha({ projeto, ficha, fichaDoCliente }) {
+    const secaoDaFicha = fichaDoProjeto.secao({
+      ficha,
+      rotaNaApi: rotaDoProjetoNaApi(projeto.nome),
+      pode: pode(),
+      sub: `O que o código não diz. Vai curta para toda sessão que o painel abre neste projeto${projeto.cliente ? `, junto com a Ficha da ${projeto.cliente}` : ''}. Como rodar, testar e a arquitetura ficam no repositório.`,
+      fichaDe: `Ficha do projeto ${projeto.nome}`,
+      nadaNeste: 'neste projeto',
+    });
+    const cabeca = el('header', 'projeto-cabeca');
+    const voltar = link('‹', 'projeto-voltar', rotaDoProjeto(projeto.nome));
+    voltar.setAttribute('aria-label', `Voltar para ${projeto.nome}`);
+    const quem = el('div', 'projeto-cliente', 'Ficha do projeto');
+    if (projeto.cliente) quem.append(' · Cliente ', el('b', '', projeto.cliente));
+    const nomes = el('div', 'projeto-nomes');
+    nomes.append(quem, el('h1', 'projeto-titulo', projeto.nome));
+    const esquerda = el('div', 'projeto-cabeca-esquerda');
+    esquerda.append(voltar, nomes);
+    cabeca.append(esquerda, fichaDoProjeto.teto());
+    const principal = el('div', 'projeto-principal');
+    principal.append(secaoDaFicha);
+    const corpo = el('div', 'projeto-corpo');
+    corpo.append(principal);
+    if (fichaDoCliente) {
+      const lado = el('aside', 'projeto-aside');
+      const bloco = secao('projeto-lado', 'Ficha do cliente', projeto.cliente);
+      bloco.append(
+        estadosDosBlocos(fichaDoCliente),
+        el('p', 'projeto-nota', `Vale para todos os projetos da ${projeto.cliente}: não repita aqui.`),
+        link(`Abrir a Ficha da ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente)),
+      );
+      lado.append(bloco);
+      corpo.append(lado);
+    }
+    raiz.replaceChildren(cabeca, corpo);
+    fichaDoProjeto.focar(raiz);
   }
 
   /** Um projeto do Cliente na lateral da página dele: o nome, Sua vez e as demandas abertas. */
@@ -642,7 +750,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   }
 
   /** A página do Cliente (#233): a cabeça com Editar, a Ficha do cliente (#234) e os projetos dele. */
-  function pintarCliente({ cliente: dele, projetos, ficha }) {
+  function pintarCliente({ cliente: dele, projetos, ficha, redes = [] }) {
     const cabeca = el('header', 'projeto-cabeca');
     const voltar = link('‹', 'projeto-voltar', VOLTAR);
     voltar.setAttribute('aria-label', 'Voltar aos Projetos');
@@ -662,7 +770,16 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     const lado = el('aside', 'projeto-aside');
     lado.append(bloco);
     const principal = el('div', 'projeto-principal');
-    principal.append(fichaDoCliente.secao({ ficha, rotaNaApi: rotaDoClienteNaApi(dele.nome), nome: dele.nome, pode: pode() }));
+    principal.append(fichaDoCliente.secao({
+      ficha,
+      redes,
+      rotaNaApi: rotaDoClienteNaApi(dele.nome),
+      pode: pode(),
+      titulo: 'Ficha do cliente',
+      sub: `Vai no começo de toda sessão que o painel abre nos projetos da ${dele.nome}, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.`,
+      fichaDe: `Ficha do cliente ${dele.nome}`,
+      nadaNeste: 'neste Cliente',
+    }));
     const corpo = el('div', 'projeto-corpo');
     corpo.append(principal, lado);
     raiz.replaceChildren(cabeca, corpo);
@@ -681,10 +798,11 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
 
   function pintar() {
     pintadoCom = pode();
-    raiz.dataset.pagina = cliente ? 'cliente' : nome ? 'projeto' : 'lista';
+    raiz.dataset.pagina = cliente ? 'cliente' : naFicha ? 'ficha' : nome ? 'projeto' : 'lista';
     if (falha) return pintarFalha();
     if (!dados) return raiz.replaceChildren(el('p', 'projetos-vazio', 'Carregando…'));
     if (cliente) return pintarCliente(dados);
+    if (naFicha) return pintarFicha(dados);
     return nome ? pintarPagina(dados) : pintarLista(dados);
   }
 
@@ -695,12 +813,19 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       pedir();
       pedirDevflow();
     },
-    /** null abre a lista; um nome abre a página (e os registros dela); { cliente } abre a página do Cliente. */
+    /**
+     * null abre a lista; um nome abre a página (e os registros dela); { cliente } abre a página do Cliente;
+     * { ficha } abre a Ficha do projeto.
+     */
     abrir(novo) {
       const doCliente = novo?.cliente ?? null;
-      const doProjeto = doCliente ? null : novo;
-      if (doProjeto === nome && doCliente === cliente && (dados || falha)) return;
+      const daFicha = novo?.ficha ?? null;
+      const doProjeto = doCliente ? null : daFicha ?? novo;
+      if (doProjeto === nome && doCliente === cliente && Boolean(daFicha) === naFicha && (dados || falha)) return;
+      // Da Ficha para a página do mesmo projeto (e de volta) os rascunhos ficam: o "‹" não perde o que se digitou.
+      if (doProjeto !== nome) fichaDoProjeto.limpar();
       nome = doProjeto;
+      naFicha = Boolean(daFicha);
       cliente = doCliente;
       fichaDoCliente.limpar();
       dados = null;
@@ -713,8 +838,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       pintar();
       carregar();
       pedirDevflow();
-      if (nome) carregarRegistros();
-      else if (!cliente) carregarGaveta();
+      if (nome && !naFicha) carregarRegistros();
+      else if (!nome && !cliente) carregarGaveta();
     },
     aberto: () => nome,
   };

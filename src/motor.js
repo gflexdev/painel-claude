@@ -51,6 +51,11 @@ const LEITURA_MS = 20_000;
 const RECOMENDOU = Object.freeze({ resolver: 'dar por resolvida', refazer: 'tentar de novo', inconclusiva: 'nada: a Investigação ficou inconclusiva' });
 /** O Mac para o runner (src/carga-rotas.js): a Investigação lê o `pmset` dele. */
 const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
+/**
+ * Quanto a nova tentativa de limpar uma Sobra espera: a pendente (a Máquina não respondeu) refaz na primeira leitura
+ * boa; a que ficou espera o dono agir lá, e cada tentativa roda o git na Máquina.
+ */
+const REFAZER_LIMPEZA_MS = Object.freeze({ pendente: 0, ficou: 10 * 60_000 });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
 const SEM_WORKTREE = 'Sem worktree: a pasta do projeto não é um clone git com origin, e a sessão abre nela.';
@@ -335,13 +340,26 @@ export function createMotor(deps) {
     });
   }
 
-  /** Encerrada: remove o worktree e a branch local se tudo subiu; senão ficam, com o motivo na conversa. */
+  /**
+   * Encerrada: remove o worktree e a branch local se tudo subiu e grava o resultado (src/banco.js, `sobras`): limpa,
+   * ficou (trabalho que não subiu, o git recusou ou a Máquina saiu dos Ajustes, com o motivo na conversa) ou pendente
+   * (a Máquina não respondeu). Nunca rejeita.
+   */
   function limparWorktree(id) {
     const sessao = banco.sessao(id);
-    if (!worktrees || !sessao?.worktree) return;
-    emSerie(id, () => worktrees.limpar(maquinaDoGit(id), sessao)).then(({ removido, motivo }) => {
-      if (!removido) anotar(id, [{ tipo: 'aviso', texto: `O worktree ficou (${motivo}): ${sessao.worktree}`, em: agora() }]);
-    }).catch((erro) => onErro(`limpeza do worktree da sessão ${id.slice(0, 8)}`, erro));
+    if (!worktrees || !sessao?.worktree || sessao.limpeza === 'limpa') return Promise.resolve();
+    return emSerie(id, () => worktrees.limpar(maquinaDoGit(id), { ...sessao, repo: sessao.cwd })).then(({ removido, motivo }) => {
+      banco.gravarLimpeza(id, removido ? { limpeza: 'limpa' } : { limpeza: 'ficou', motivo }, agora());
+      // A nova tentativa que esbarra no mesmo motivo não repete o aviso.
+      if (!removido && (sessao.limpeza !== 'ficou' || sessao.limpezaMotivo !== motivo)) {
+        anotar(id, [{ tipo: 'aviso', texto: `O worktree ficou (${motivo}): ${sessao.worktree}`, em: agora() }]);
+      }
+    }, (erro) => {
+      // A Máquina que saiu dos Ajustes não volta sozinha: a Sobra fica com o motivo, não "pendente".
+      if (erro.code === 'sem-maquina') return banco.gravarLimpeza(id, { limpeza: 'ficou', motivo: erro.message }, agora());
+      banco.gravarLimpeza(id, { limpeza: 'pendente', motivo: erro.message }, agora());
+      if (sessao.limpeza !== 'pendente') onErro(`limpeza do worktree da sessão ${id.slice(0, 8)}`, erro);
+    });
   }
 
   function fechar(viva) {
@@ -802,7 +820,12 @@ export function createMotor(deps) {
     concluir(demandaId) {
       if (!banco.concluirDemanda(demandaId, agora())) return false;
       banco.responderEntrega(demandaId, agora());
-      for (const s of banco.sessoesDaDemanda(demandaId).filter((x) => !x.encerradaEm)) {
+      for (const s of banco.sessoesDaDemanda(demandaId)) {
+        // A encerrada antes, com o worktree que ficou ou ficou pendente, tenta de novo agora (#246).
+        if (s.encerradaEm) {
+          limparWorktree(s.id);
+          continue;
+        }
         try {
           encerrar(s.id);
         } catch (erro) {
@@ -810,6 +833,15 @@ export function createMotor(deps) {
         }
       }
       return true;
+    },
+    /**
+     * Uma leitura boa da Carga da Máquina (src/carga.js, `aoLer`): refaz a limpeza das Sobras dela, a pendente logo e a
+     * que ficou depois de dez minutos (o dono tem de subir ou descartar lá). Resolve ao acabar.
+     */
+    limparSobras(maquinaId) {
+      const vez = banco.sobras().filter((s) => s.maquina === maquinaId && !gitEmCurso.has(s.sessaoId)
+        && (!s.limpeza || agora() - s.limpezaEm >= REFAZER_LIMPEZA_MS[s.limpeza]));
+      return Promise.all(vez.map((s) => limparWorktree(s.sessaoId)));
     },
     /** Continuar (a faixa de concluir): a entrega mais nova fica respondida; a conversa segue aberta. */
     continuar(demandaId) {

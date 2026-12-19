@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, avisoSemPastaNoMac, partesDeOnde, pedidoDaNovaDemanda, partesDaRedeDoProjeto,
+  MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, avisoSemPastaNoMac, caminhoCurto, partesDeOnde, pedidoDaNovaDemanda, partesDaRedeDoProjeto,
 } from '../public/nova-demanda.js';
 
 test('Nova demanda abre com Vigiar ligado e Opus escolhido', () => {
@@ -20,6 +20,13 @@ test('o pedido leva título, primeiro pedido, modelo, modo e a pasta do Mac, sem
     pedidoDaNovaDemanda({ titulo: 'Filtro', pedido: 'Investigue', pasta: '/dev/loja', modelo: 'opus', modo: 'livre', vigiar: false }),
     { titulo: 'Filtro', pedido: 'Investigue', modelo: 'opus', modo: 'livre', pasta: '/dev/loja' },
   );
+});
+
+test('a Spec da demanda vai no pedido só quando foi escrita', () => {
+  const base = { titulo: 'T', pedido: 'P', pasta: '/dev/loja', modelo: 'opus', modo: 'livre', vigiar: false };
+  assert.equal(pedidoDaNovaDemanda({ ...base, spec: ' gflexdev/painel-claude#223 ' }).spec, 'gflexdev/painel-claude#223');
+  assert.equal('spec' in pedidoDaNovaDemanda({ ...base, spec: '  ' }), false);
+  assert.equal('spec' in pedidoDaNovaDemanda(base), false);
 });
 
 test('onde a principal abre: no Mac do painel, num worktree novo no Livre e no clone nos de leitura', () => {
@@ -43,9 +50,18 @@ test('a demanda filha vai com a mãe (parentId) em vez da pasta', () => {
   );
 });
 
+test('caminhoCurto: a pasta de casa (macOS ou Linux) vira "~"; fora de casa fica como está', () => {
+  assert.equal(caminhoCurto('/Users/gui/dev/loja-web'), '~/dev/loja-web');
+  assert.equal(caminhoCurto('/home/gui/api'), '~/api');
+  assert.equal(caminhoCurto('/Users/Shared/infra'), '/Users/Shared/infra');
+  assert.equal(caminhoCurto('/opt/sites/blog'), '/opt/sites/blog');
+});
+
 test('a rede debaixo do Projeto', () => {
-  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'oab-vpn', padrao: 'oabrj' }), [
-    { texto: 'Rede do projeto: ' }, { texto: 'oab-vpn', forte: true }, { texto: ' (padrão "oabrj")' },
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'oab-vpn', cliente: 'OAB-RJ' }), [
+    { texto: 'Rede do projeto: ' }, { texto: 'oab-vpn', forte: true }, { texto: ', da Ficha do cliente OAB-RJ' },
   ]);
-  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'internet', padrao: null }), [{ texto: 'Rede do projeto: ' }, { texto: 'internet', forte: true }]);
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'internet', cliente: null }), [
+    { texto: 'Rede do projeto: ' }, { texto: 'internet', forte: true }, { texto: ', porque o projeto não tem Cliente' },
+  ]);
 });

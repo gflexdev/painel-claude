@@ -22,8 +22,23 @@ function nomeDoEndereco(hash, prefixo) {
   }
 }
 
-/** "#/projeto/<nome>" → o nome; outro endereço, ou malformado, → null. */
-export const projetoDoEndereco = (hash) => nomeDoEndereco(hash, PREFIXO);
+const SUFIXO_DA_FICHA = '/ficha';
+
+/** "#/projeto/<nome>" → o nome; outro endereço, ou malformado, → null. O nome do projeto nunca tem barra. */
+export function projetoDoEndereco(hash) {
+  const nome = nomeDoEndereco(hash, PREFIXO);
+  return nome && !nome.includes('/') ? nome : null;
+}
+
+/** O endereço da subpágina da Ficha do projeto (#236). */
+export const rotaDaFicha = (nome) => `${rotaDoProjeto(nome)}${SUFIXO_DA_FICHA}`;
+
+/** "#/projeto/<nome>/ficha" → o nome; outro endereço → null. */
+export function fichaDoEndereco(hash) {
+  const resto = nomeDoEndereco(hash, PREFIXO);
+  const nome = resto?.endsWith(SUFIXO_DA_FICHA) ? resto.slice(0, -SUFIXO_DA_FICHA.length) : '';
+  return nome && !nome.includes('/') ? nome : null;
+}
 
 /** O endereço da página do Cliente (#233). */
 export const rotaDoCliente = (nome) => `${PREFIXO_DO_CLIENTE}${encodeURIComponent(nome)}`;
@@ -69,10 +84,11 @@ export function resumoDaLista(grupos) {
 
 export const nomeDoGrupo = (cliente) => cliente ?? 'Sem cliente';
 
-export function subtituloDoGrupo({ cliente, projetos }) {
-  if (cliente && !projetos.length) return 'nenhum projeto';
-  const quantos = contar(projetos.length, 'projeto', 'projetos');
-  return cliente ? quantos : `${quantos} · o Cliente se escolhe na página do projeto`;
+/** "3 projetos · rede oab-vpn": o grupo de um Cliente diz a rede dele (#235); internet é dita sem "rede". */
+export function subtituloDoGrupo({ cliente, projetos, rede = 'internet' }) {
+  const quantos = projetos.length ? contar(projetos.length, 'projeto', 'projetos') : 'nenhum projeto';
+  if (!cliente) return `${quantos} · o Cliente se escolhe na página do projeto`;
+  return `${quantos} · ${rede === 'internet' ? rede : `rede ${rede}`}`;
 }
 
 /** Cada opção da escolha do Cliente na página do projeto: os Clientes com a conta, o "Sem cliente" e o "Novo cliente…". */

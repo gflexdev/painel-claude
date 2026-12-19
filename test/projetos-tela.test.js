@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, cabecaDeLigar, botoesDaGaveta, chipDoEstado, chipsDaSessao, detalheDoEstado,
-  clienteDaGaveta, clienteDoEndereco, opcoesDoCliente, recusaDoApagarCliente, rotaDoCliente,
+  clienteDaGaveta, clienteDoEndereco, fichaDoEndereco, opcoesDoCliente, rotaDaFicha, recusaDoApagarCliente, rotaDoCliente,
   comApelido, contaDoProjeto, estadoDaPasta, linhasDoDevflow, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
   projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
 } from '../public/projetos.js';
@@ -18,6 +18,15 @@ test('o endereço da página: #/projeto/<nome> codificado, e de volta; outro end
   assert.equal(projetoDoEndereco('#/projeto/'), null);
   assert.equal(projetoDoEndereco('#sessao=abc'), null);
   assert.equal(projetoDoEndereco(''), null);
+});
+
+test('o endereço da Ficha do projeto (#236): #/projeto/<nome>/ficha, e de volta; ele não abre a página do projeto', () => {
+  assert.equal(rotaDaFicha('meu projeto'), '#/projeto/meu%20projeto/ficha');
+  assert.equal(fichaDoEndereco('#/projeto/meu%20projeto/ficha'), 'meu projeto');
+  assert.equal(fichaDoEndereco('#/projeto/meu%20projeto'), null);
+  assert.equal(fichaDoEndereco('#/projeto//ficha'), null);
+  assert.equal(fichaDoEndereco('#/cliente/x/ficha'), null);
+  assert.equal(projetoDoEndereco('#/projeto/meu%20projeto/ficha'), null);
 });
 
 test('o endereço da página do Cliente: #/cliente/<nome> codificado, e de volta; outro endereço dá null', () => {
@@ -50,8 +59,9 @@ test('lista: o resumo do topo, o nome e o subtítulo do grupo', () => {
   assert.deepEqual(resumoDaLista([{ cliente: 'Reserva', projetos: [] }]), [{ texto: '0 projetos de 1 Cliente' }]);
   assert.equal(nomeDoGrupo('OAB-RJ'), 'OAB-RJ');
   assert.equal(nomeDoGrupo(null), 'Sem cliente');
-  assert.equal(subtituloDoGrupo(grupos[0]), '2 projetos');
-  assert.equal(subtituloDoGrupo({ cliente: 'Reserva', projetos: [] }), 'nenhum projeto');
+  assert.equal(subtituloDoGrupo({ ...grupos[0], rede: 'oab-vpn' }), '2 projetos · rede oab-vpn');
+  assert.equal(subtituloDoGrupo({ ...grupos[0], rede: 'internet' }), '2 projetos · internet');
+  assert.equal(subtituloDoGrupo({ cliente: 'Reserva', projetos: [], rede: 'internet' }), 'nenhum projeto · internet');
   assert.equal(subtituloDoGrupo(grupos[1]), '1 projeto · o Cliente se escolhe na página do projeto');
 });
 

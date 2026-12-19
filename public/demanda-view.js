@@ -2,13 +2,19 @@
 // cabeçalho (título, a pílula do estado, o projeto com o Cliente) e as Sessões. Camada de DOM sobre demanda.js. Lê
 // GET /api/demandas/<id> ao abrir e de novo a cada snapshot, no máximo um pedido a cada 2 s; a Situação de cada Sessão
 // vem do snapshot (ao vivo) e, da que saiu dele, da resposta. Os blocos entram em `pintarPagina`, na ordem do quadro:
-// Espera você (o cartão de Máquina da filha e as perguntas das filhas, #243) antes das Sessões, as Sobras (#246)
-// depois, e o Mapa da demanda (#250) na lateral `demanda-lado`.
+// Espera você (o cartão de Máquina da filha e as perguntas das filhas, #243) antes das Sessões e as Sobras (#246)
+// depois. O Mapa da demanda (#250) fica na lateral: lido do GitHub (GET /api/demandas/<id>/mapa) só ao abrir a página,
+// ao ligar a Spec e no Tentar de novo; sem Spec, ele pede a issue. No estreito, o ⋯ do alto leva o Concluir demanda e
+// o Trocar a Spec.
 import { aparenciaDe } from './aparencia.js';
 import { criarCartaoDaFilha } from './cartao-maquina-view.js';
 import { astroDe } from './clawd-estrelas.js';
-import { branchDaSessao, cabecaDaPerguntaDaFilha, linhaDaDemandaNaPagina, maquinaDaSessao, papelDaSessao } from './demanda.js';
+import {
+  branchDaSessao, cabecaDaPerguntaDaFilha, contagemDoMapa, lidoDoGitHub, linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, textoDaSobra,
+  textoDoVerTodos,
+} from './demanda.js';
 import { el, pintarSituacao } from './format.js';
+import { icone } from './icone.js';
 import { fraseDaLinha } from './linha-sessao.js';
 import { pilulaDoEstado, rotaDaDemanda } from './modos.js';
 import { nomeLocal } from './nome-local.js';
@@ -16,6 +22,26 @@ import { detalheDoEstado } from './projetos.js';
 import { enderecoDaSessao } from './sessao-rota.js';
 
 const ESPERA_MS = 2000;
+
+/** Os ícones do Mapa (quadro Web-Demanda): o estado de cada Ticket vem em ícone e texto, sem cor de Situação. */
+const ICONES_DO_TICKET = Object.freeze({
+  feito: [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M8 12.5l2.7 2.7L16 9.8' }]],
+  livre: [['circle', { cx: 12, cy: 12, r: 9 }]],
+  bloqueado: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
+});
+const FORA = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
+const MAIS = [['circle', { cx: 5, cy: 12, r: 1.8, fill: 'currentColor' }], ['circle', { cx: 12, cy: 12, r: 1.8, fill: 'currentColor' }],
+  ['circle', { cx: 19, cy: 12, r: 1.8, fill: 'currentColor' }]];
+
+/** Um link para o GitHub, noutra aba. */
+function linkDeFora(classe, url, ...filhos) {
+  const link = el('a', classe);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.append(...filhos);
+  return link;
+}
 
 /**
  * @param {{ raiz: HTMLElement, api: object, agora: () => number, features: () => object, sessoes: () => object[],
@@ -31,6 +57,19 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   let ultimo = 0;
   let espera = null;
   let concluindo = false;
+  /** O Mapa (#250): a resposta do GitHub, o motivo da falha e se está lendo. */
+  let mapa = null;
+  let falhaDoMapa = null;
+  let lendoMapa = false;
+  let pedidoDoMapa = 0;
+  /** No estreito, o Mapa mostra só os livres até o "Ver os N Tickets". */
+  let todos = false;
+  /** O campo da Spec: aberto pelo Trocar a Spec (sem Spec, ele sempre está); o texto fica fora da assinatura. */
+  let trocando = false;
+  let textoDaSpec = '';
+  let erroDaSpec = '';
+  let ligandoSpec = false;
+  let maisAberto = false;
   /** O que a última pintura mostrou: igual, a releitura não redesenha (o foco e o leitor de tela ficam onde estão). */
   let pintado = null;
   /** Os cartões de Máquina abertos, pelo id do cartão: a mesma peça entre as repinturas guarda a Máquina e o motivo. */
@@ -52,6 +91,64 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     }
     pintar();
   }
+
+  async function carregarMapa() {
+    const vez = ++pedidoDoMapa;
+    lendoMapa = true;
+    falhaDoMapa = null;
+    pintar();
+    try {
+      const resposta = await api.get(`/api/demandas/${encodeURIComponent(id)}/mapa`);
+      if (vez !== pedidoDoMapa) return;
+      mapa = resposta;
+    } catch (error) {
+      if (vez !== pedidoDoMapa) return;
+      mapa = null;
+      falhaDoMapa = error.message;
+    }
+    lendoMapa = false;
+    pintar();
+  }
+
+  async function ligarSpec(evento) {
+    evento.preventDefault();
+    if (ligandoSpec) return;
+    ligandoSpec = true;
+    erroDaSpec = '';
+    pintar();
+    try {
+      await api.post(`/api/demandas/${encodeURIComponent(id)}/spec`, { spec: textoDaSpec });
+    } catch (error) {
+      erroDaSpec = `Não liguei a Spec: ${error.message}.`;
+      ligandoSpec = false;
+      pintar();
+      return;
+    }
+    trocando = false;
+    textoDaSpec = '';
+    todos = false;
+    ligandoSpec = false;
+    // carregar e carregarMapa guardam a própria falha: a Spec já está ligada.
+    await Promise.all([carregar(), carregarMapa()]);
+    raiz.querySelector('#demanda-mapa-titulo')?.focus();
+  }
+
+  function trocarSpec() {
+    trocando = true;
+    textoDaSpec = dados?.demanda.spec ?? '';
+    erroDaSpec = '';
+    pintar();
+    raiz.querySelector('[data-foco="spec-campo"]')?.focus();
+  }
+
+  function abrirMais(aberto) {
+    maisAberto = aberto;
+    pintar();
+    // O primeiro à vista: no largo, o Concluir do menu está escondido (ele fica no botão ao lado).
+    if (aberto) [...raiz.querySelectorAll('.demanda-mais-menu button')].find((b) => b.checkVisibility())?.focus();
+  }
+  // O ⋯ fecha no clique fora dele.
+  document.addEventListener('pointerdown', (e) => { if (maisAberto && !e.target.closest('.demanda-mais')) abrirMais(false); });
 
   /** No máximo um pedido a cada ESPERA_MS: cada snapshot pede, e eles chegam várias vezes por segundo. */
   function pedir() {
@@ -90,6 +187,11 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const pilula = pilulaDoEstado(estado);
     if (pilula) meta.append(el('span', `motor-pilula estado-${estado.estado}`, pilula));
     meta.append(el('span', '', linhaDaDemandaNaPagina(demanda, agora())));
+    if (demanda.spec) {
+      const spec = el('span', 'demanda-spec', 'Spec ');
+      spec.append(linkDeFora('demanda-link demanda-codigo', demanda.specUrl, demanda.spec));
+      meta.append(spec);
+    }
     // "Terminou sem entrega" (#240): o Detalhe da sessão que acabou sem entregar.
     const detalhe = detalheDoEstado(estado);
     if (detalhe) {
@@ -100,17 +202,15 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     }
     texto.append(botaoVoltar(), titulo, meta);
     no.append(texto);
-    if (features().launch && !demanda.concluidaEm) {
-      const acoes = el('div', 'demanda-acoes');
-      const botao = el('button', 'projeto-botao', 'Concluir demanda');
-      botao.type = 'button';
-      botao.dataset.foco = 'concluir';
-      // aria-disabled, não disabled: o foco fica no botão enquanto conclui.
-      if (concluindo) botao.setAttribute('aria-disabled', 'true');
-      botao.addEventListener('click', concluir);
-      acoes.append(botao);
-      no.append(acoes);
-    }
+    const podeConcluir = features().launch && !demanda.concluidaEm;
+    const itens = [
+      podeConcluir && botaoConcluir('demanda-mais-item demanda-so-estreito', 'mais-concluir'),
+      features().launch && demanda.spec && itemDoMais('Trocar a Spec', 'mais-trocar', () => { maisAberto = false; trocarSpec(); }),
+    ].filter(Boolean);
+    const acoes = el('div', 'demanda-acoes');
+    if (podeConcluir) acoes.append(botaoConcluir('projeto-botao demanda-so-largo', 'concluir'));
+    if (itens.length) acoes.append(menuMais(itens));
+    if (acoes.childElementCount) no.append(acoes);
     return no;
   }
 
@@ -123,8 +223,50 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     });
   }
 
-  /** Uma Sessão, a linha inteira um link ao Detalhe dela (no celular, um cartão). */
-  function linhaDaSessao(s) {
+  function botaoConcluir(classe, foco) {
+    const botao = el('button', classe, 'Concluir demanda');
+    botao.type = 'button';
+    botao.dataset.foco = foco;
+    // aria-disabled, não disabled: o foco fica no botão enquanto conclui.
+    if (concluindo) botao.setAttribute('aria-disabled', 'true');
+    botao.addEventListener('click', () => { maisAberto = false; concluir(); });
+    return botao;
+  }
+
+  function itemDoMais(texto, foco, acao) {
+    const item = el('button', 'demanda-mais-item', texto);
+    item.type = 'button';
+    item.dataset.foco = foco;
+    item.addEventListener('click', acao);
+    return item;
+  }
+
+  /** O ⋯ (Cel-Demanda): no estreito, o Concluir demanda e o Trocar a Spec; no largo, só o Trocar a Spec. */
+  function menuMais(itens) {
+    const caixa = el('div', 'demanda-mais');
+    const botao = el('button', 'demanda-mais-botao');
+    botao.type = 'button';
+    botao.dataset.foco = 'mais';
+    botao.setAttribute('aria-label', 'Mais ações');
+    botao.setAttribute('aria-expanded', String(maisAberto));
+    botao.setAttribute('aria-controls', 'demanda-mais-menu');
+    botao.append(icone(MAIS));
+    botao.addEventListener('click', () => abrirMais(!maisAberto));
+    const menu = el('div', 'demanda-mais-menu');
+    menu.id = 'demanda-mais-menu';
+    menu.hidden = !maisAberto;
+    menu.append(...itens);
+    caixa.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !maisAberto) return;
+      abrirMais(false);
+      raiz.querySelector('[data-foco="mais"]')?.focus();
+    });
+    caixa.append(botao, menu);
+    return caixa;
+  }
+
+  /** Uma Sessão, a linha inteira um link ao Detalhe dela (no celular, um cartão). `motivo`: o da Sobra dela, se ficou. */
+  function linhaDaSessao(s, motivo) {
     const viva = sessoes().find((x) => x.id === s.id) ?? { status: s.status, desligada: s.desligada };
     const aparencia = aparenciaDe(viva);
     const linha = el('a', `demanda-sessao${aparencia.situacao === 'esperando' ? ' espera' : ''}`);
@@ -136,7 +278,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     nome.append(el('span', 'demanda-sessao-titulo', s.nome), el('span', 'demanda-sessao-nota', papelDaSessao(s)));
     const quem = el('span', 'demanda-sessao-quem');
     quem.append(astroDe(aparencia), nome);
-    const { branch, nota } = branchDaSessao(s);
+    const { branch, nota } = branchDaSessao(s, motivo);
     const ramo = el('span', 'demanda-sessao-ramo');
     if (branch) ramo.append(el('code', 'demanda-sessao-branch', branch));
     ramo.append(el('span', 'demanda-sessao-nota', nota));
@@ -190,7 +332,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     return bloco;
   }
 
-  function blocoDasSessoes(lista) {
+  function blocoDasSessoes(lista, sobras) {
     const bloco = el('section', 'demanda-bloco');
     const titulo = el('h2', 'demanda-secao', `Sessões, ${lista.length}`);
     titulo.id = 'demanda-sessoes';
@@ -198,7 +340,26 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const cab = el('div', 'demanda-sessoes-cab');
     cab.setAttribute('aria-hidden', 'true');
     cab.append(...['Sessão', 'Máquina', 'Branch', 'Situação'].map((t) => el('span', '', t)));
-    bloco.append(titulo, cab, ...lista.map(linhaDaSessao));
+    bloco.append(titulo, cab, ...lista.map((s) => linhaDaSessao(s, sobras.find((x) => x.sessaoId === s.id)?.motivo)));
+    return bloco;
+  }
+
+  /** As Sobras (#246): neutras, no tracejado, sem botão; só aparecem quando há alguma. */
+  function blocoDasSobras(sobras) {
+    const bloco = el('section', 'demanda-bloco demanda-sobras');
+    const titulo = el('h2', 'demanda-secao', `Sobras, ${sobras.length}`);
+    titulo.id = 'demanda-sobras';
+    bloco.setAttribute('aria-labelledby', titulo.id);
+    const lista = el('ul', 'demanda-sobras-lista');
+    lista.append(...sobras.map((sobra) => {
+      const { maquina, caminho, motivo, passo } = textoDaSobra(sobra, { nomeLocal: nomeLocal(), agora: agora() });
+      const onde = el('span', 'demanda-sobra-onde');
+      onde.append(el('span', 'demanda-sobra-maquina', maquina), el('code', 'demanda-sobra-caminho', caminho));
+      const item = el('li', 'demanda-sobra');
+      item.append(onde, el('span', 'demanda-sobra-motivo', motivo), el('span', 'demanda-sobra-passo', passo));
+      return item;
+    }));
+    bloco.append(titulo, lista, el('p', 'demanda-sobra-passo', 'O painel só limpa o que ele criou e nunca apaga trabalho que não subiu ao GitHub.'));
     return bloco;
   }
 
@@ -211,11 +372,127 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const blocos = el('div', 'demanda-blocos');
     const espera = blocoDaEspera(d);
     if (espera) blocos.append(espera);
-    blocos.append(blocoDasSessoes(d.sessoes));
+    blocos.append(blocoDasSessoes(d.sessoes, d.sobras ?? []));
+    if (d.sobras?.length) blocos.append(blocoDasSobras(d.sobras));
     principal.append(cabeca(d), alerta, blocos);
     const corpo = el('div', 'demanda-corpo');
     corpo.append(principal);
+    const lado = blocoDoMapa(d.demanda);
+    if (lado) corpo.append(lado);
     raiz.replaceChildren(corpo);
+  }
+
+  /** O Mapa da demanda, na lateral (no estreito, depois do resto): a Spec, a contagem e os Tickets em ordem. */
+  function blocoDoMapa(demanda) {
+    const pedeSpec = !demanda.spec || trocando;
+    if (pedeSpec && !(features().launch && !demanda.concluidaEm)) return null;
+    const bloco = el('aside', 'demanda-mapa');
+    const titulo = el('h2', 'demanda-mapa-rotulo', 'Mapa da demanda');
+    titulo.id = 'demanda-mapa-titulo';
+    titulo.tabIndex = -1;
+    bloco.setAttribute('aria-labelledby', titulo.id);
+    bloco.append(titulo);
+    if (pedeSpec) bloco.append(formularioDaSpec(demanda));
+    else if (falhaDoMapa) bloco.append(...falhaAoLerMapa());
+    else if (!mapa || lendoMapa) bloco.append(el('p', 'demanda-nota', 'Lendo os Tickets no GitHub…'));
+    else bloco.append(...conteudoDoMapa());
+    return bloco;
+  }
+
+  function formularioDaSpec(demanda) {
+    const form = el('form', 'demanda-spec-form');
+    form.noValidate = true;
+    form.addEventListener('submit', ligarSpec);
+    const rotulo = el('label', 'demanda-spec-campo');
+    const campo = el('input', 'launch-input demanda-codigo');
+    campo.type = 'text';
+    campo.id = 'demanda-spec-texto';
+    campo.placeholder = 'dono/repo#N';
+    campo.autocomplete = 'off';
+    campo.spellcheck = false;
+    campo.value = textoDaSpec;
+    campo.dataset.foco = 'spec-campo';
+    campo.setAttribute('aria-describedby', 'demanda-spec-ajuda demanda-spec-erro');
+    campo.addEventListener('input', () => { textoDaSpec = campo.value; });
+    rotulo.append(el('span', '', 'Spec da demanda'), campo);
+    const ajuda = el('p', 'demanda-nota', 'A issue com os Tickets como sub-issues. Com ela, o Mapa mostra o que está feito, livre ou bloqueado.');
+    ajuda.id = 'demanda-spec-ajuda';
+    const erro = el('p', 'demanda-erro', erroDaSpec);
+    erro.id = 'demanda-spec-erro';
+    erro.setAttribute('role', 'alert');
+    erro.hidden = !erroDaSpec;
+    const botoes = el('div', 'demanda-spec-botoes');
+    const ligar = el('button', 'projeto-botao', 'Ligar a Spec');
+    ligar.type = 'submit';
+    ligar.dataset.foco = 'spec-ligar';
+    if (ligandoSpec) ligar.setAttribute('aria-disabled', 'true');
+    botoes.append(ligar);
+    if (demanda.spec) {
+      const manter = el('button', 'projeto-botao demanda-leve', 'Cancelar');
+      manter.type = 'button';
+      manter.dataset.foco = 'spec-cancelar';
+      manter.addEventListener('click', () => {
+        trocando = false;
+        erroDaSpec = '';
+        pintar();
+        raiz.querySelector('[data-foco="mais"]')?.focus();
+      });
+      botoes.append(manter);
+    }
+    form.append(rotulo, ajuda, erro, botoes);
+    return form;
+  }
+
+  /** A falha ao ler o GitHub fica no bloco, com o motivo e Tentar de novo (como a falha do Detalhe). */
+  function falhaAoLerMapa() {
+    const aviso = el('p', 'demanda-erro', `⚠ Não li os Tickets no GitHub: ${falhaDoMapa}.`);
+    aviso.setAttribute('role', 'alert');
+    const tentar = el('button', 'projeto-botao', 'Tentar de novo');
+    tentar.type = 'button';
+    tentar.dataset.foco = 'mapa-tentar';
+    tentar.addEventListener('click', carregarMapa);
+    return [aviso, tentar];
+  }
+
+  function conteudoDoMapa() {
+    const { spec, tickets, lidoEm } = mapa;
+    const cabeca = el('div', 'demanda-mapa-cabeca');
+    const num = el('span', 'demanda-ticket-num', `#${spec.numero}`);
+    const nome = el('span', '');
+    nome.append(num, ` ${spec.titulo}`);
+    const fora = el('span', 'demanda-mapa-fora');
+    fora.append(icone(FORA, 13));
+    cabeca.append(linkDeFora('demanda-mapa-spec', spec.url, nome, fora), el('span', 'demanda-mapa-conta', contagemDoMapa(tickets)),
+      el('span', 'demanda-nota', lidoDoGitHub(lidoEm, agora())));
+    if (!tickets.length) return [cabeca, el('p', 'demanda-nota', 'A Spec não tem Tickets: crie as sub-issues dela no GitHub.')];
+    const lista = el('ol', `demanda-tickets${todos ? ' todos' : ''}`);
+    lista.append(...tickets.map(itemDoTicket));
+    const partes = [cabeca, lista];
+    if (!todos && tickets.some((t) => t.estado !== 'livre')) {
+      const ver = el('button', 'projeto-botao demanda-leve demanda-ver-todos', textoDoVerTodos(tickets.length));
+      ver.type = 'button';
+      ver.dataset.foco = 'mapa-todos';
+      ver.addEventListener('click', () => {
+        todos = true;
+        pintar();
+        raiz.querySelector('.demanda-ticket a')?.focus();
+      });
+      partes.push(ver);
+    }
+    partes.push(el('p', 'demanda-nota', 'A ordem e o estado vêm do GitHub; fechar um Ticket lá libera os que esperavam por ele.'));
+    return partes;
+  }
+
+  function itemDoTicket(ticket) {
+    const item = el('li', `demanda-ticket ${ticket.estado}`);
+    const ic = el('span', 'demanda-ticket-ic');
+    ic.append(icone(ICONES_DO_TICKET[ticket.estado], 16));
+    const titulo = linkDeFora('demanda-ticket-titulo', ticket.url, el('span', 'demanda-ticket-num', ticket.rotulo), ticket.titulo);
+    const { texto, pr } = linhaDoTicket(ticket);
+    const sub = el('span', 'demanda-ticket-sub', texto);
+    if (pr) sub.append(linkDeFora('demanda-link', pr.url, pr.texto));
+    item.append(ic, titulo, sub);
+    return item;
   }
 
   function pintarFalha() {
@@ -229,7 +506,10 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   function assinatura() {
     const vivas = sessoes().filter((x) => dados?.sessoes.some((s) => s.id === x.id)).map((x) => [x.id, aparenciaDe(x).situacao, fraseDaLinha(x, agora())]);
     const tempo = dados && linhaDaDemandaNaPagina(dados.demanda, agora());
-    return JSON.stringify([falha?.status, falha?.message, dados, aviso, concluindo, features().launch, nomeDoVoltar(), tempo, vivas]);
+    // O "há 2 h" da Sobra pendente anda sozinho.
+    const sobras = (dados?.sobras ?? []).map((s) => textoDaSobra(s, { nomeLocal: nomeLocal(), agora: agora() }).motivo);
+    const doMapa = [mapa, mapa && lidoDoGitHub(mapa.lidoEm, agora()), falhaDoMapa, lendoMapa, todos, trocando, erroDaSpec, ligandoSpec, maisAberto];
+    return JSON.stringify([falha?.status, falha?.message, dados, aviso, concluindo, features().launch, nomeDoVoltar(), tempo, vivas, doMapa, sobras]);
   }
 
   /** Pinta de novo só o que mudou, e devolve o foco ao mesmo controle pelo data-foco. */
@@ -241,7 +521,11 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     pintado = agoraMostra;
     const foco = raiz.contains(document.activeElement) ? document.activeElement.closest('[data-foco]')?.dataset.foco : null;
     pintarTudo();
-    if (foco) raiz.querySelector(`[data-foco="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+    const alvo = foco && raiz.querySelector(`[data-foco="${CSS.escape(foco)}"]`);
+    if (!alvo) return;
+    alvo.focus({ preventScroll: true });
+    // O campo da Spec redesenhado volta com o cursor no fim do que já estava escrito.
+    if (alvo.tagName === 'INPUT') alvo.setSelectionRange(alvo.value.length, alvo.value.length);
   }
 
   function pintarTudo() {
@@ -258,9 +542,18 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
         dados = null;
         falha = null;
         aviso = '';
+        mapa = null;
+        falhaDoMapa = null;
+        todos = false;
+        trocando = false;
+        textoDaSpec = '';
+        erroDaSpec = '';
+        ligandoSpec = false;
+        maisAberto = false;
         pintado = null;
         pintar();
         carregar();
+        carregarMapa();
         return;
       }
       if (dados) pintar();

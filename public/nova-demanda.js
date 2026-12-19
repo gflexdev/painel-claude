@@ -14,11 +14,11 @@ export const MODELOS = Object.freeze([
 ]);
 
 /**
- * @param {{ titulo: string, pedido: string, pasta?: string, modelo: string, modo: string, pai?: string|null, vigiar: boolean }} campos
- *   `pasta`: a do projeto no Mac do painel
- * @returns {{ titulo, pedido, modelo, modo, pasta?, parentId?, vigiar?: true }} a filha vai na máquina e na pasta da mãe
+ * @param {{ titulo: string, pedido: string, pasta?: string, modelo: string, modo: string, pai?: string|null, vigiar: boolean, spec?: string }} campos
+ *   `pasta`: a do projeto no Mac do painel; `spec`: a issue `dono/repo#N` (#250), o servidor confere
+ * @returns {{ titulo, pedido, modelo, modo, pasta?, parentId?, vigiar?: true, spec?: string }} a filha vai na máquina e na pasta da mãe
  */
-export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, modo, pai = null, vigiar }) {
+export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, modo, pai = null, vigiar, spec = '' }) {
   return {
     titulo,
     pedido,
@@ -26,6 +26,7 @@ export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, modo, pai =
     modo,
     ...(pai ? { parentId: pai } : { pasta }),
     ...(vigiar === true && { vigiar: true }),
+    ...(spec.trim() && { spec: spec.trim() }),
   };
 }
 
@@ -41,11 +42,17 @@ export const partesDeOnde = ({ mac, modo }) => [
 /** O projeto sem pasta no Mac do painel: a principal não tem onde abrir. */
 export const avisoSemPastaNoMac = (nome, mac) => `O ${nome} não tem pasta no ${mac}, e a Sessão principal abre lá. Cadastre a pasta para abrir a demanda.`;
 
+// A pasta de casa (macOS ou Linux) vira "~"; /Users/Shared não é casa de ninguém.
+const CASA = /^\/(?:Users\/(?!Shared\/)|home\/)[^/]+(?=\/|$)/;
+
+/** O caminho curto (as Sobras, #246): a pasta de casa vira "~". */
+export const caminhoCurto = (caminho) => caminho.replace(CASA, '~');
+
 // Os textos com destaque vão em partes ({ texto, forte? }); a tela monta os nós (o texto nunca vira HTML).
 
-/** A linha debaixo do Projeto, com o nome da rede em destaque. */
-export const partesDaRedeDoProjeto = ({ rede, padrao }) => [
+/** A linha debaixo do Projeto, com o nome da rede em destaque e de que Ficha ela vem (#235). */
+export const partesDaRedeDoProjeto = ({ rede, cliente }) => [
   { texto: 'Rede do projeto: ' },
   { texto: rede, forte: true },
-  ...(padrao ? [{ texto: ` (padrão "${padrao}")` }] : []),
+  { texto: cliente ? `, da Ficha do cliente ${cliente}` : ', porque o projeto não tem Cliente' },
 ];

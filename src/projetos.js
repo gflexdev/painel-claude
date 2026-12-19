@@ -6,7 +6,9 @@ import { basename } from 'node:path';
 import { MAX_NOME, normalizar, pastaUtil } from './cadastro.js';
 import { MAC_ID } from './config.js';
 import { MAX_TITULO } from './demandas.js';
+import { enderecoDaSpec } from './mapa.js';
 import { projectOf } from './state.js';
+import { limpezaDe } from './worktree.js';
 
 export const MAX_CONCLUIDAS = 20;
 /** Quantos nomes do projeto a página pergunta ao log-job (spec do PR 6, 3.8). */
@@ -66,12 +68,12 @@ export function projetoPelaPasta({ maquina, cwd }, cadastro) {
 }
 
 /**
- * Os projetos da Nova demanda (GET /api/projects e a escolha): [{ nome, pastas: { maquina: caminho } }] em ordem de
+ * Os projetos da Nova demanda (GET /api/projects e a escolha): [{ nome, cliente, pastas: { maquina: caminho } }] em ordem de
  * nome, sem os escondidos, só com as máquinas da escolha e só os que têm pasta em alguma delas.
  */
 export function projetosDaEscolha(cadastro, maquinas) {
   return cadastro.filter((p) => !p.escondido)
-    .map((p) => ({ nome: p.nome, pastas: Object.fromEntries(maquinas.filter((m) => p.pastas[m]).map((m) => [m, p.pastas[m]])) }))
+    .map((p) => ({ nome: p.nome, cliente: p.cliente ?? null, pastas: Object.fromEntries(maquinas.filter((m) => p.pastas[m]).map((m) => [m, p.pastas[m]])) }))
     .filter((p) => Object.keys(p.pastas).length)
     .sort((a, b) => a.nome.localeCompare(b.nome));
 }
@@ -197,18 +199,22 @@ export function paginaDoProjeto(dados) {
 /**
  * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado, o que
  * espera você (o cartão de Máquina da filha, #243) e as sessões, da mais velha para a mais nova. As do motor são a
- * principal ou filhas dela, com a Máquina e a branch; as de fora ligadas vêm depois. A Situação é a do snapshot;
- * encerrada ou esquecida, `ended`.
+ * principal ou filhas dela, com a Máquina, a branch e a limpeza do worktree; as de fora ligadas vêm depois. A Situação
+ * é a do snapshot; encerrada ou esquecida, `ended`. As Sobras (#246) são os worktrees das encerradas que não saíram,
+ * com a Máquina e o motivo.
  * @param {object} dados demanda (do banco), projeto (do cadastro, ou undefined), estado, sessoesDoMotor (do banco),
  *   ligacoes (do banco), sessoes (as do snapshot, decoradas) e cartaoDe(id) (o cartão da principal, ou null)
  */
 export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, ligacoes, sessoes, cartaoDe = () => null }) {
   const doSnapshot = (id) => sessoes.find((s) => s.id === id);
   const situacao = (id) => doSnapshot(id)?.status ?? 'ended';
+  const sobras = sessoesDoMotor.filter((s) => limpezaDe(s) && limpezaDe(s) !== 'limpa').map((s) => ({
+    sessaoId: s.id, maquina: s.maquina, worktree: s.worktree, limpeza: limpezaDe(s), motivo: s.limpezaMotivo ?? null, em: s.limpezaEm ?? null,
+  }));
   return {
     demanda: {
       id: demanda.id, titulo: demanda.titulo, projeto: demanda.projeto, cliente: projeto?.cliente ?? null, criadaEm: demanda.criadaEm,
-      concluidaEm: demanda.concluidaEm ?? null,
+      concluidaEm: demanda.concluidaEm ?? null, spec: demanda.spec ?? null, specUrl: demanda.spec ? enderecoDaSpec(demanda.spec) : null,
     },
     estado,
     espera: sessoesDoMotor.filter((s) => !s.encerradaEm && cartaoDe(s.id)).map((s) => ({ sessaoId: s.id, cartao: cartaoDe(s.id) })),
@@ -216,12 +222,14 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
       ...sessoesDoMotor.map((s) => ({
         id: s.id, nome: doSnapshot(s.id)?.name ?? s.titulo ?? demanda.titulo, papel: s.principalId ? 'filha' : 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
         base: s.base ?? null, ticket: s.ticket ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
+        limpeza: limpezaDe(s),
       })),
       ...ligacoes.map((l) => ({
         id: l.sessaoId, nome: l.titulo, papel: null, modo: null, maquina: l.maquina, branch: null, base: null, ticket: null, status: situacao(l.sessaoId),
-        desligada: false, deFora: true,
+        desligada: false, deFora: true, limpeza: null,
       })),
     ],
+    sobras,
   };
 }
 

@@ -29,6 +29,12 @@ export function trechoDoTitulo(titulo) {
  */
 export const nomeDaBranch = (titulo, id, ticket = null) => `painel/${trechoDoTitulo(titulo)}-${ticket ? `${ticket}-` : ''}${String(id).slice(0, 8)}`;
 
+/**
+ * A limpeza do worktree de uma sessão do motor (src/banco.js): null enquanto ela está aberta ou sem worktree;
+ * encerrada, 'limpa', 'ficou', 'pendente' ou 'limpando' (a tentativa ainda não voltou). Sem 'limpa', é Sobra.
+ */
+export const limpezaDe = (sessao) => (sessao.encerradaEm && sessao.worktree ? sessao.limpeza ?? 'limpando' : null);
+
 function conferirBranch(branch) {
   if (!BRANCH_DO_PAINEL.test(branch)) throw new Error(`branch fora do padrão do painel: ${branch}`);
 }
@@ -72,20 +78,33 @@ export function scriptDoFimDoTurno({ worktree, branch }) {
 
 /**
  * Encerrar: remove o worktree e a branch local só se não há mudança sem commit e todo commit está em alguma branch
- * do origin (depois de um fetch). Senão sai com FICOU e o motivo no stderr. Sem a pasta, não há o que limpar.
+ * do origin (depois de um fetch). Senão sai com FICOU e o motivo no stderr. Sem a pasta (apagada à mão, ou o painel
+ * caiu no meio), tira do clone `repo` o registro do worktree e a branch local, se ela subiu.
  */
-export function scriptDaLimpeza({ worktree, branch }) {
+export function scriptDaLimpeza({ worktree, branch, repo = '' }) {
   conferirBranch(branch);
+  const subiu = (ref) => `[ -z "$(git rev-list -n 1 ${ref} --not --remotes=origin)" ] || { echo 'commit sem push' >&2; exit ${FICOU}; }`;
+  const conferirRemoto = `git fetch --quiet --prune origin || { echo 'não consegui conferir o remoto' >&2; exit ${FICOU}; }`;
   return [
     `WT=${aspas(worktree)}`,
-    'cd "$WT" 2>/dev/null || exit 0',
+    `BRANCH=${aspas(branch)}`,
+    'if ! cd "$WT" 2>/dev/null; then',
+    `  REPO=${aspas(repo)}`,
+    '  [ -n "$REPO" ] && cd "$REPO" 2>/dev/null && git rev-parse --git-dir >/dev/null 2>&1 || exit 0',
+    '  git worktree prune || exit 1',
+    '  git rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null || exit 0',
+    `  ${conferirRemoto}`,
+    `  ${subiu('"refs/heads/$BRANCH"')}`,
+    '  git branch -D "$BRANCH" >/dev/null || exit 1',
+    '  exit 0',
+    'fi',
     `[ -z "$(git status --porcelain)" ] || { echo 'mudança sem commit' >&2; exit ${FICOU}; }`,
-    `git fetch --quiet --prune origin || { echo 'não consegui conferir o remoto' >&2; exit ${FICOU}; }`,
-    `[ -z "$(git rev-list -n 1 HEAD --not --remotes=origin)" ] || { echo 'commit sem push' >&2; exit ${FICOU}; }`,
+    conferirRemoto,
+    subiu('HEAD'),
     'COMUM=$(cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1',
     'cd / || exit 1',
     'git --git-dir="$COMUM" worktree remove "$WT" || exit 1',
-    `git --git-dir="$COMUM" branch -D ${aspas(branch)} >/dev/null || exit 1`,
+    'git --git-dir="$COMUM" branch -D "$BRANCH" >/dev/null || exit 1',
   ].join('\n');
 }
 
@@ -110,13 +129,17 @@ export function criarWorktrees({ run, pasta = PASTA_DOS_WORKTREES }) {
     async subir(maquina, { worktree, branch }) {
       return (await run(maquina, scriptDoFimDoTurno({ worktree, branch }), { timeout: GIT_MS })).trim().split('\n').at(-1);
     },
-    /** { removido: true } ou { removido: false, motivo } quando ficou trabalho que não subiu. Lança nas outras falhas. */
-    async limpar(maquina, { worktree, branch }) {
+    /**
+     * { removido: true }, ou { removido: false, motivo } quando a Máquina respondeu e o worktree ficou (trabalho que
+     * não subiu, ou o git recusou, que sai com 1). Lança quando a Máquina não respondeu (o ssh sai com 255, o tempo
+     * esgotado vem sem código). `repo`: o clone, para quando a pasta do worktree sumiu.
+     */
+    async limpar(maquina, { worktree, branch, repo }) {
       try {
-        await run(maquina, scriptDaLimpeza({ worktree, branch }), { timeout: GIT_MS });
+        await run(maquina, scriptDaLimpeza({ worktree, branch, repo }), { timeout: GIT_MS });
         return { removido: true };
       } catch (erro) {
-        if (erro.codigo === FICOU) return { removido: false, motivo: erro.message };
+        if (erro.codigo === FICOU || erro.codigo === 1) return { removido: false, motivo: erro.message };
         throw erro;
       }
     },

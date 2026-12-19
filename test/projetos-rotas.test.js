@@ -14,7 +14,7 @@ const TOKEN = 'token-de-teste';
 const CHAVE = 'chave-do-log-job';
 
 /** Servidor de verdade com as rotas, banco em memória e store, motor e log-job falsos. */
-async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null, semRegistros = false } = {}) {
+async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null, semRegistros = false, gh = () => JSON.stringify(GITHUB) } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarCliente(null, 'Gflex', 1);
   banco.salvarProjeto(null, { nome: 'Loja', cliente: 'Gflex', pastas: { mac: '/u/dev/Loja', 'vps-dev': '/home/dev/projects/loja' }, repositorios: [], apelidos: ['loja-velha'] }, 1);
@@ -55,6 +55,12 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     },
   };
   const linhas = [];
+  const scripts = [];
+  /** O runner falso: o Mac responde o `gh` pelo `gh`, que devolve o JSON ou lança. */
+  const run = async (maquina, script) => {
+    scripts.push([maquina.id, script]);
+    return gh(script);
+  };
   const routes = createProjetosRoutes({
     banco: semBanco ? null : banco,
     cadastro: () => memoria,
@@ -67,6 +73,8 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     })),
     estadoDe,
     maquinas: () => ['mac', 'vps-dev'],
+    run,
+    redes: () => ['oab-vpn', 'onebeat-vpn'],
     isOn: (chave) => chave === 'launch' && launch,
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
     log: (linha) => linhas.push(linha),
@@ -86,16 +94,45 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     return { status: resposta.status, body: await resposta.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
-  return { pedir, close, banco, avisos, chamadas, linhas, mudancas };
+  return { pedir, close, banco, avisos, chamadas, linhas, mudancas, scripts };
 }
+
+/** Um Ticket como o GraphQL do GitHub o devolve (só os campos que o Mapa pede). */
+const ticket = (number, title, { state = 'OPEN', stateReason = null, logins = [], bloqueios = [], prs = [], repo = 'gflexdev/painel-claude' } = {}) => ({
+  number, title, url: `https://github.com/${repo}/issues/${number}`, state, stateReason, repository: { nameWithOwner: repo },
+  assignees: { nodes: logins.map((login) => ({ login })) },
+  blockedBy: { nodes: bloqueios.map(([n, estado, dele = 'gflexdev/painel-claude']) => ({ number: n, state: estado, repository: { nameWithOwner: dele } })) },
+  closedByPullRequestsReferences: { nodes: prs.map(([n, estado]) => ({ number: n, state: estado, url: `https://github.com/gflexdev/painel-claude/pull/${n}` })) },
+});
+/** A Spec #223 resumida: um feito (com o PR mergeado), um tirado (não planejado), um livre com responsável, um livre
+ * cujo bloqueio já fechou e um bloqueado por dois abertos, um deles de outro repositório. */
+const GITHUB = {
+  data: {
+    repository: {
+      issue: {
+        number: 223, title: 'Spec: Clientes, Fichas e o trabalho pelo painel', url: 'https://github.com/gflexdev/painel-claude/issues/223',
+        subIssues: {
+          nodes: [
+            ticket(224, 'Layout das telas do cadastro', { state: 'CLOSED', stateReason: 'COMPLETED', prs: [[250, 'CLOSED'], [253, 'MERGED']] }),
+            ticket(226, 'Cliente e Fichas em Blocos', { state: 'CLOSED', stateReason: 'NOT_PLANNED' }),
+            ticket(240, '“Terminou sem entrega” na Demanda', { logins: ['guisjlender'] }),
+            ticket(241, 'Worktree próprio', { bloqueios: [[224, 'CLOSED']], prs: [[260, 'OPEN']] }),
+            ticket(239, 'As Fichas chegam à sessão', { bloqueios: [[236, 'OPEN'], [241, 'OPEN'], [9, 'OPEN', 'gflexdev/log-job'], [224, 'CLOSED']] }),
+          ],
+        },
+      },
+    },
+  },
+};
 
 const ROTAS = [
   ['GET', '/api/projetos'], ['POST', '/api/projetos'], ['GET', '/api/projetos/sem-projeto'], ['GET', '/api/projetos/loja'],
   ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'], ['POST', '/api/projetos/loja/apagar'],
+  ['POST', '/api/projetos/loja/ficha'], ['POST', '/api/projetos/loja/ficha/tirar'],
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
   ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
   ['POST', '/api/clientes/gflex/apagar'], ['POST', '/api/clientes/gflex/ficha'], ['POST', '/api/clientes/gflex/ficha/tirar'],
-  ['GET', '/api/demandas/d1'],
+  ['GET', '/api/demandas/d1'], ['GET', '/api/demandas/d1/mapa'], ['POST', '/api/demandas/d1/spec'],
 ];
 
 test('todas as rotas novas: token só no cabeçalho (na URL é recusado); banco desligado dá 409', async () => {
@@ -176,20 +213,133 @@ test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o 
     app.banco.encerrarSessao('f1', 14);
     const { status, body } = await app.pedir('/api/demandas/d1');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null });
+    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null, spec: null, specUrl: null });
     assert.equal(body.data.estado.estado, 'sua-vez', 'a sessão ligada espera você');
     assert.deepEqual(body.data.sessoes, [
-      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, ticket: null, status: 'ended', desligada: false, deFora: false },
-      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', ticket: null, status: 'idle', desligada: false, deFora: false },
-      { id: 'f1', nome: 'Sonda', papel: 'filha', modo: 'analise', maquina: 'vps-dev', branch: null, base: null, ticket: 'gflexdev/loja#237', status: 'ended', desligada: false, deFora: false },
-      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, ticket: null, status: 'waiting', desligada: false, deFora: true },
+      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, ticket: null, status: 'ended', desligada: false, deFora: false, limpeza: null },
+      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', ticket: null, status: 'idle', desligada: false, deFora: false, limpeza: null },
+      { id: 'f1', nome: 'Sonda', papel: 'filha', modo: 'analise', maquina: 'vps-dev', branch: null, base: null, ticket: 'gflexdev/loja#237', status: 'ended', desligada: false, deFora: false, limpeza: null },
+      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, ticket: null, status: 'waiting', desligada: false, deFora: true, limpeza: null },
     ]);
     assert.deepEqual(body.data.espera, [{ sessaoId: 'm1', cartao: CARTAO }], 'o cartão de Máquina que a principal pôs espera você');
+    assert.deepEqual(body.data.sobras, []);
     assert.equal((await app.pedir('/api/demandas/d2')).body.data.demanda.cliente, null, 'projeto sem Cliente');
     const sumida = await app.pedir('/api/demandas/nao-existe');
     assert.deepEqual([sumida.status, sumida.body.error], [404, 'demanda não encontrada']);
   } finally {
     await app.close();
+  }
+});
+
+test('GET /api/demandas/<id>: as Sobras (#246): o worktree que ficou ou ficou pendente, com a Máquina e o motivo; o limpo, só na Sessão', async () => {
+  const app = await montar();
+  try {
+    const sessao = (id, maquina, abertaEm) => {
+      app.banco.criarSessao({ id, demandaId: 'd1', modo: 'livre', maquina, modelo: 'opus', cwd: '/u/dev/Loja', abertaEm });
+      app.banco.gravarWorktree(id, { worktree: `/u/painel/worktrees/relatorio-${id}`, branch: `painel/relatorio-${id}`, base: 'main' });
+      app.banco.encerrarSessao(id, abertaEm + 1);
+    };
+    sessao('w1', 'mac', 20);
+    sessao('w2', 'vps-dev', 21);
+    sessao('w3', 'macbook', 22);
+    sessao('w4', 'mac', 23);
+    app.banco.gravarLimpeza('w1', { limpeza: 'limpa' }, 30);
+    app.banco.gravarLimpeza('w2', { limpeza: 'ficou', motivo: 'mudança sem commit' }, 31);
+    app.banco.gravarLimpeza('w3', { limpeza: 'pendente', motivo: 'ssh: Operation timed out' }, 32);
+    const { body } = await app.pedir('/api/demandas/d1');
+    assert.deepEqual(body.data.sessoes.filter((s) => s.id.startsWith('w')).map((s) => [s.id, s.limpeza]),
+      [['w1', 'limpa'], ['w2', 'ficou'], ['w3', 'pendente'], ['w4', 'limpando']]);
+    assert.equal(body.data.sessoes.find((s) => s.id === 'm1').limpeza, null, 'a viva não tem limpeza');
+    assert.deepEqual(body.data.sobras, [
+      { sessaoId: 'w2', maquina: 'vps-dev', worktree: '/u/painel/worktrees/relatorio-w2', limpeza: 'ficou', motivo: 'mudança sem commit', em: 31 },
+      { sessaoId: 'w3', maquina: 'macbook', worktree: '/u/painel/worktrees/relatorio-w3', limpeza: 'pendente', motivo: 'ssh: Operation timed out', em: 32 },
+      { sessaoId: 'w4', maquina: 'mac', worktree: '/u/painel/worktrees/relatorio-w4', limpeza: 'limpando', motivo: null, em: null },
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Mapa da demanda: liga a Spec e lê os Tickets do GitHub pelo Mac, feitos, livres e bloqueados (e por quem)', async () => {
+  const app = await montar();
+  try {
+    const ligou = await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: ' gflexdev/painel-claude#223 ' } });
+    assert.deepEqual([ligou.status, ligou.body.data], [200, { spec: 'gflexdev/painel-claude#223' }]);
+    const pagina = (await app.pedir('/api/demandas/d1')).body.data.demanda;
+    assert.deepEqual([pagina.spec, pagina.specUrl], ['gflexdev/painel-claude#223', 'https://github.com/gflexdev/painel-claude/issues/223']);
+    const { status, body } = await app.pedir('/api/demandas/d1/mapa');
+    assert.equal(status, 200);
+    assert.deepEqual(app.scripts.map(([maquina]) => maquina), ['mac'], 'lido pelo Mac do painel, uma leitura por abertura');
+    assert.match(app.scripts[0][1], /gh api graphql/);
+    assert.deepEqual(body.data.spec, { texto: 'gflexdev/painel-claude#223', numero: 223, titulo: 'Spec: Clientes, Fichas e o trabalho pelo painel', url: 'https://github.com/gflexdev/painel-claude/issues/223' });
+    assert.equal(body.data.lidoEm, 100);
+    assert.deepEqual(body.data.tickets, [
+      { rotulo: '#224', titulo: 'Layout das telas do cadastro', url: 'https://github.com/gflexdev/painel-claude/issues/224', estado: 'feito', bloqueadoPor: [], responsaveis: [], pr: { numero: 253, url: 'https://github.com/gflexdev/painel-claude/pull/253' } },
+      { rotulo: '#240', titulo: '“Terminou sem entrega” na Demanda', url: 'https://github.com/gflexdev/painel-claude/issues/240', estado: 'livre', bloqueadoPor: [], responsaveis: ['guisjlender'], pr: null },
+      { rotulo: '#241', titulo: 'Worktree próprio', url: 'https://github.com/gflexdev/painel-claude/issues/241', estado: 'livre', bloqueadoPor: [], responsaveis: [], pr: { numero: 260, url: 'https://github.com/gflexdev/painel-claude/pull/260' } },
+      { rotulo: '#239', titulo: 'As Fichas chegam à sessão', url: 'https://github.com/gflexdev/painel-claude/issues/239', estado: 'bloqueado', bloqueadoPor: ['#236', '#241', 'gflexdev/log-job#9'], responsaveis: [], pr: null },
+    ], 'na ordem do GitHub; o fechado como não planejado sai');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Mapa da demanda: fechar um Ticket no GitHub libera, na próxima abertura, os que dependiam dele (nada fica guardado)', async () => {
+  let fechado = false;
+  const gh = () => JSON.stringify({ data: { repository: { issue: { ...GITHUB.data.repository.issue, subIssues: { nodes: [
+    ticket(237, 'Regras do painel', fechado ? { state: 'CLOSED', stateReason: 'COMPLETED' } : {}),
+    ticket(238, 'Perfil do painel', { bloqueios: [[237, fechado ? 'CLOSED' : 'OPEN']] }),
+  ] } } } } });
+  const app = await montar({ gh });
+  try {
+    app.banco.ligarSpec('d1', 'gflexdev/painel-claude#223');
+    const estados = async () => (await app.pedir('/api/demandas/d1/mapa')).body.data.tickets.map((t) => [t.rotulo, t.estado, t.bloqueadoPor]);
+    assert.deepEqual(await estados(), [['#237', 'livre', []], ['#238', 'bloqueado', ['#237']]]);
+    fechado = true;
+    assert.deepEqual(await estados(), [['#237', 'feito', []], ['#238', 'livre', []]]);
+    assert.equal(app.scripts.length, 2, 'cada abertura lê o GitHub de novo');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Mapa da demanda: sem Spec, inválida ou inacessível, a resposta diz o motivo sem quebrar a página', async () => {
+  const app = await montar({
+    gh: (script) => {
+      if (script.includes("'torto'")) return 'aviso do gh, não JSON';
+      if (script.includes("'nada'")) throw Object.assign(new Error('gh: Could not resolve to a Repository with the name nada.'), { codigo: 1 });
+      throw Object.assign(new Error('gh: Could not resolve to an Issue with the number of 99999.'), { codigo: 1 });
+    },
+  });
+  try {
+    const semSpec = await app.pedir('/api/demandas/d1/mapa');
+    assert.deepEqual([semSpec.status, semSpec.body.data], [200, { spec: null, tickets: [], lidoEm: null }]);
+    for (const spec of ['223', 'gflexdev/painel-claude', 'gflexdev painel#2', 'a/b#0', '']) {
+      const recusa = await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec } });
+      assert.equal(recusa.status, 400, spec);
+      assert.match(recusa.body.error, /dono\/repo#N/);
+    }
+    assert.equal(app.banco.demanda('d1').spec, null, 'a recusa não grava');
+    await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/painel-claude#99999' } });
+    const sumida = await app.pedir('/api/demandas/d1/mapa');
+    assert.deepEqual([sumida.status, sumida.body.error], [502, 'a issue gflexdev/painel-claude#99999 não existe']);
+    await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/nada#1' } });
+    const semRepo = await app.pedir('/api/demandas/d1/mapa');
+    assert.deepEqual([semRepo.status, semRepo.body.error], [502, 'o repositório de gflexdev/nada#1 não existe ou o gh do Mac não tem acesso a ele']);
+    await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/torto#1' } });
+    assert.equal((await app.pedir('/api/demandas/d1/mapa')).body.error, 'o gh do Mac respondeu algo que não é JSON');
+    assert.equal((await app.pedir('/api/demandas/d1')).status, 200, 'a página segue de pé');
+    assert.equal((await app.pedir('/api/demandas/nao-existe/mapa')).status, 404);
+    assert.equal((await app.pedir('/api/demandas/d1/spec')).status, 405);
+  } finally {
+    await app.close();
+  }
+  const desligado = await montar({ launch: false });
+  try {
+    assert.equal((await desligado.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'a/b#1' } })).status, 403, 'ligar pede o Abrir sessões');
+    assert.equal((await desligado.pedir('/api/demandas/d1/mapa')).status, 200, 'ler o Mapa, não');
+  } finally {
+    await desligado.close();
   }
 });
 
@@ -613,6 +763,34 @@ test('Ficha do cliente: os Bancos guardam só nomes do catálogo db, sem senha n
   }
 });
 
+test('Ficha do cliente: a Rede e acesso guarda uma das redes dos Ajustes (ou internet), que vale para a lista do Cliente', async () => {
+  const app = await montar();
+  try {
+    const recusa = async (corpo) => {
+      const r = await salvarBloco(app, 'gflex', corpo);
+      return [r.status, r.body.error];
+    };
+    assert.deepEqual((await app.pedir('/api/clientes/gflex')).body.data.redes, ['oab-vpn', 'onebeat-vpn'], 'as redes que o Bloco oferece');
+    const salvo = await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'oab-vpn', texto: '' });
+    assert.deepEqual(salvo.body.data.ficha.blocos[2], {
+      chave: 'rede', titulo: 'Rede e acesso', texto: '', nada: false, rede: 'oab-vpn', fixo: true, estado: 'escrito', caracteres: 7,
+    });
+    const grupoDa = async () => (await app.pedir('/api/projetos')).body.data.grupos.find((g) => g.cliente === 'Gflex');
+    assert.equal((await grupoDa()).rede, 'oab-vpn');
+    assert.deepEqual(await recusa({ chave: 'rede', rede: 'vpn-x' }), [400, '"vpn-x" não é uma rede dos Ajustes: escolha uma delas ou internet']);
+    assert.deepEqual(await recusa({ chave: 'pessoas', rede: 'oab-vpn' }), [400, 'só o Bloco Rede e acesso guarda a rede']);
+    // Internet é a rede de quem não escolheu: não se guarda, e o Bloco só fica escrito com texto.
+    const internet = await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'internet', texto: '' });
+    assert.deepEqual([internet.body.data.ficha.blocos[2].rede, internet.body.data.ficha.blocos[2].estado], [null, 'vazio']);
+    assert.equal((await grupoDa()).rede, 'internet');
+    await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'onebeat-vpn', nada: true });
+    const { blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha;
+    assert.deepEqual([blocos[2].estado, blocos[2].rede], ['nada', null], '"nada específico" tira a rede também');
+  } finally {
+    await app.close();
+  }
+});
+
 test('Ficha do cliente: passar do teto de 3.000 caracteres é recusado com quanto ainda cabe; encurtar sempre salva', async () => {
   const app = await montar();
   try {
@@ -641,6 +819,172 @@ test('Ficha do cliente: a lista diz em cada grupo quantos Blocos fixos já foram
     await salvarBloco(app, 'gflex', { chave: 'regras', nada: true });
     await salvarBloco(app, 'gflex', { titulo: 'Extra', texto: 'não conta' });
     assert.deepEqual(await fichas(), [['Gflex', 2], [null, undefined]]);
+  } finally {
+    await app.close();
+  }
+});
+
+// ---------- Ficha do projeto (#236) ----------
+
+const salvarNoProjeto = (app, projeto, corpo, rota = 'ficha') => app.pedir(`/api/projetos/${projeto}/${rota}`, { method: 'POST', body: corpo });
+const repositoriosDaLoja = (app) => app.pedir('/api/projetos/loja', { method: 'POST', body: { repositorios: ['loja-api', 'Loja-Web'] } });
+
+test('Ficha do projeto: a página traz os seis Blocos fixos, cada repositório cadastrado no Bloco Repositórios e a Ficha do cliente', async () => {
+  const app = await montar();
+  try {
+    await repositoriosDaLoja(app);
+    await salvarBloco(app, 'gflex', { chave: 'quem-e', texto: 'A GFLEX.' });
+    const { ficha, fichaDoCliente } = (await app.pedir('/api/projetos/loja')).body.data;
+    assert.deepEqual(resumoDosBlocos(ficha), [
+      ['o-que-e', 'O que é', 'vazio'], ['repositorios', 'Repositórios', 'vazio'], ['ambientes', 'Ambientes', 'vazio'],
+      ['dependencias', 'Dependências', 'vazio'], ['como-trabalhamos', 'Como trabalhamos aqui', 'vazio'], ['atencao', 'Pontos de atenção', 'vazio'],
+    ]);
+    assert.deepEqual(ficha.blocos[1].repositorios, [{ nome: 'loja-api', papel: '', stack: '' }, { nome: 'Loja-Web', papel: '', stack: '' }]);
+    assert.deepEqual(ficha.blocos[2].ambientes, []);
+    assert.deepEqual([ficha.caracteres, ficha.teto], [0, 3000]);
+    assert.deepEqual(fichaDoCliente.blocos.map((b) => b.estado), ['escrito', 'vazio', 'vazio', 'vazio', 'vazio']);
+    // Projeto sem Cliente: sem Ficha do cliente.
+    assert.equal((await app.pedir('/api/projetos/site')).body.data.fichaDoCliente, null);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: sem pasta no Mac do painel a página avisa, e o projeto grava assim mesmo', async () => {
+  const app = await montar();
+  try {
+    assert.equal((await app.pedir('/api/projetos/loja')).body.data.semPastaNoMac, false);
+    const salvo = await app.pedir('/api/projetos/loja', { method: 'POST', body: { pastas: { 'vps-dev': '/home/dev/projects/loja' } } });
+    assert.equal(salvo.status, 200);
+    const pagina = (await app.pedir('/api/projetos/loja')).body.data;
+    assert.equal(pagina.semPastaNoMac, true);
+    assert.deepEqual(pagina.pastas, [{ maquina: 'vps-dev', caminho: '/home/dev/projects/loja' }]);
+    const criado = await app.pedir('/api/projetos', { method: 'POST', body: { nome: 'Fora', pastas: { 'vps-dev': '/home/dev/fora' } } });
+    assert.equal(criado.status, 200);
+    assert.equal((await app.pedir('/api/projetos/fora')).body.data.semPastaNoMac, true);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: cada Bloco se salva sozinho, com as regras da Ficha do cliente; sem Abrir sessões, 403; vai junto ao renomear', async () => {
+  const desligado = await montar({ launch: false });
+  try {
+    assert.equal((await salvarNoProjeto(desligado, 'loja', { chave: 'o-que-e', texto: 'x' })).status, 403);
+  } finally {
+    await desligado.close();
+  }
+  const app = await montar();
+  try {
+    const salvo = await salvarNoProjeto(app, 'LOJA', { chave: 'o-que-e', texto: ' A loja virtual. ' });
+    assert.equal(salvo.status, 200);
+    assert.deepEqual(salvo.body.data.ficha.blocos[0], {
+      chave: 'o-que-e', titulo: 'O que é', texto: 'A loja virtual.', nada: false, fixo: true, estado: 'escrito', caracteres: 15,
+    });
+    await salvarNoProjeto(app, 'loja', { chave: 'atencao', nada: true });
+    await salvarNoProjeto(app, 'loja', { titulo: 'Contratos', texto: 'Mensal.' });
+    const recusa = async (corpo, rota) => {
+      const r = await salvarNoProjeto(app, 'loja', corpo, rota);
+      return [r.status, r.body.error];
+    };
+    assert.deepEqual(await recusa({ chave: 'quem-e', texto: 'x' }), [400, 'Bloco desconhecido']);
+    assert.deepEqual(await recusa({ chave: 'o-que-e', bancos: ['oab-mysql-hml'] }), [400, 'só o Bloco Bancos guarda nomes do catálogo db']);
+    assert.deepEqual(await recusa({ chave: 'atencao' }, 'ficha/tirar'), [400, 'só um Bloco a mais pode ser tirado']);
+    assert.equal((await salvarNoProjeto(app, 'loja', { chave: 'mais-1' }, 'ficha/tirar')).status, 200);
+    await app.pedir('/api/projetos/loja', { method: 'POST', body: { nome: 'Loja Nova' } });
+    const { ficha } = (await app.pedir('/api/projetos/loja%20nova')).body.data;
+    assert.deepEqual(ficha.blocos.map((b) => b.estado), ['escrito', 'vazio', 'vazio', 'vazio', 'vazio', 'nada']);
+    // A Ficha do cliente não muda com a do projeto.
+    assert.equal((await app.pedir('/api/clientes/gflex')).body.data.ficha.caracteres, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: o Bloco Repositórios dá papel e stack numa linha a cada repositório cadastrado, e só a eles', async () => {
+  const app = await montar();
+  try {
+    await repositoriosDaLoja(app);
+    const recusa = async (corpo) => {
+      const r = await salvarNoProjeto(app, 'loja', corpo);
+      return [r.status, r.body.error];
+    };
+    const salvo = await salvarNoProjeto(app, 'loja', {
+      chave: 'repositorios',
+      texto: 'O loja-api é do time do cliente.',
+      repositorios: [{ nome: 'LOJA-API', papel: ' backend ', stack: 'Node  20,\nFastify' }, { nome: 'loja-web', papel: '', stack: '' }],
+    });
+    assert.equal(salvo.status, 200);
+    assert.deepEqual(salvo.body.data.ficha.blocos[1], {
+      chave: 'repositorios', titulo: 'Repositórios', texto: 'O loja-api é do time do cliente.', nada: false, fixo: true, estado: 'escrito',
+      repositorios: [{ nome: 'loja-api', papel: 'backend', stack: 'Node 20, Fastify' }, { nome: 'Loja-Web', papel: '', stack: '' }],
+      caracteres: 32 + 7 + 16,
+    });
+    // Só o papel de um repositório já escreve o Bloco.
+    await salvarNoProjeto(app, 'loja', { chave: 'repositorios', repositorios: [{ nome: 'loja-web', papel: 'frontend', stack: '' }] });
+    let bloco = (await app.pedir('/api/projetos/loja')).body.data.ficha.blocos[1];
+    assert.deepEqual([bloco.estado, bloco.repositorios.map((r) => r.papel)], ['escrito', ['', 'frontend']]);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'outro', papel: 'x' }] }), [400, 'o repositório "outro" não está cadastrado no projeto']);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'x' }, { nome: 'Loja-Api', papel: 'y' }] }), [400, 'o repositório "Loja-Api" aparece duas vezes: deixe uma linha só para ele']);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'x'.repeat(81) }] }), [400, 'o papel do loja-api passa de 80 caracteres']);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: 'loja-api' }), [400, 'os repositórios devem vir numa lista']);
+    assert.deepEqual(await recusa({ chave: 'o-que-e', repositorios: [] }), [400, 'só o Bloco Repositórios guarda papel e stack']);
+    // O repositório que sai do cadastro sai do Bloco; o que entra aparece para receber papel e stack.
+    await app.pedir('/api/projetos/loja', { method: 'POST', body: { repositorios: ['loja-api', 'loja-admin'] } });
+    bloco = (await app.pedir('/api/projetos/loja')).body.data.ficha.blocos[1];
+    assert.deepEqual([bloco.estado, bloco.repositorios], ['vazio', [{ nome: 'loja-admin', papel: '', stack: '' }, { nome: 'loja-api', papel: '', stack: '' }]]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: os Ambientes guardam nome e URL e recusam URL inválida', async () => {
+  const app = await montar();
+  try {
+    const recusa = async (corpo) => {
+      const r = await salvarNoProjeto(app, 'loja', corpo);
+      return [r.status, r.body.error];
+    };
+    const salvo = await salvarNoProjeto(app, 'loja', {
+      chave: 'ambientes', texto: '', ambientes: [{ nome: ' HML ', url: ' https://loja-hml.exemplo ' }, { nome: 'Produção', url: 'https://loja.exemplo/app' }],
+    });
+    assert.equal(salvo.status, 200);
+    assert.deepEqual(salvo.body.data.ficha.blocos[2], {
+      chave: 'ambientes', titulo: 'Ambientes', texto: '', nada: false, fixo: true, estado: 'escrito',
+      ambientes: [{ nome: 'HML', url: 'https://loja-hml.exemplo' }, { nome: 'Produção', url: 'https://loja.exemplo/app' }],
+      caracteres: 3 + 24 + 8 + 24,
+    });
+    const urlRuim = (url) => [400, `a URL do ambiente "HML" não vale: escreva o endereço inteiro, com https:// (${url})`];
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'loja-hml.exemplo' }] }), urlRuim('loja-hml.exemplo'));
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'ftp://loja.exemplo' }] }), urlRuim('ftp://loja.exemplo'));
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'javascript:alert(1)' }] }), urlRuim('javascript:alert(1)'));
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: '' }] }), [400, 'dê a URL do ambiente "HML"']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: ' ', url: 'https://x.exemplo' }] }), [400, 'dê um nome a cada ambiente']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'n'.repeat(81), url: 'https://x.exemplo' }] }), [400, 'o nome do ambiente passa de 80 caracteres']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'https://a.exemplo' }, { nome: 'hml', url: 'https://b.exemplo' }] }), [400, 'o ambiente "hml" aparece duas vezes: dê outro nome a um deles']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: 'https://x.exemplo' }), [400, 'os ambientes devem vir numa lista']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: Array.from({ length: 21 }, (_, i) => ({ nome: `a${i}`, url: 'https://x.exemplo' })) }), [400, 'no máximo 20 ambientes']);
+    assert.deepEqual(await recusa({ chave: 'o-que-e', ambientes: [] }), [400, 'só o Bloco Ambientes guarda nome e URL']);
+    // A recusa não muda o que estava gravado; "nada específico" tira os ambientes.
+    assert.equal((await app.pedir('/api/projetos/loja')).body.data.ficha.blocos[2].ambientes.length, 2);
+    await salvarNoProjeto(app, 'loja', { chave: 'ambientes', nada: true, ambientes: [{ nome: 'HML', url: 'https://x.exemplo' }] });
+    const { blocos } = (await app.pedir('/api/projetos/loja')).body.data.ficha;
+    assert.deepEqual([blocos[2].estado, blocos[2].ambientes], ['nada', []]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: o teto de 3.000 caracteres conta os textos, o papel e a stack e os ambientes', async () => {
+  const app = await montar();
+  try {
+    await repositoriosDaLoja(app);
+    await salvarNoProjeto(app, 'loja', { chave: 'o-que-e', texto: 'o'.repeat(2900) });
+    await salvarNoProjeto(app, 'loja', { chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'p'.repeat(40), stack: 's'.repeat(40) }] });
+    const passou = await salvarNoProjeto(app, 'loja', { chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'https://loja-hml.exemplo' }] });
+    assert.deepEqual([passou.status, passou.body.error], [400, 'a Ficha passa do teto de 3.000 caracteres em 7; neste Bloco cabem 20']);
+    const { ficha } = (await app.pedir('/api/projetos/loja')).body.data;
+    assert.deepEqual([ficha.caracteres, ficha.blocos[1].caracteres], [2980, 80]);
   } finally {
     await app.close();
   }

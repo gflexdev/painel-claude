@@ -1,6 +1,6 @@
 // src/redes.js
-// Rede de cada projeto (spec do PR 2, 3.5): um padrão do caminho diz a rede, e um teste TCP de 2 s, rodado em cada
-// máquina pelo runner da Carga a cada 30 s, diz se ela alcança essa rede agora. Internet não é testada.
+// Rede de cada projeto: a do Bloco Rede e acesso da Ficha do cliente dele (#235, ADR 0013), e um teste TCP de 2 s,
+// rodado em cada máquina pelo runner da Carga a cada 30 s, diz se ela alcança essa rede agora. Internet não é testada.
 import { INTERNET, hostDeTeste } from './config.js';
 
 const INTERVALO_MS = 30_000;
@@ -8,14 +8,15 @@ const INTERVALO_MS = 30_000;
 const TIMEOUT_MS = 15_000;
 const LINHA = /^([\w-]{1,40}) (ok|falha)$/;
 
-const trechos = (caminho) => caminho.toLowerCase().split(/[/\-_.]+/).filter(Boolean);
+/** Os Blocos gravados da Ficha do cliente → a rede escolhida no Bloco Rede e acesso; sem escolha ou "nada específico", internet. */
+export const redeDaFicha = (blocos) => blocos.find((b) => b.chave === 'rede' && !b.nada)?.rede || INTERNET;
 
-/** Pastas do projeto (todas as máquinas) e os padrões → { rede, padrao }; o primeiro padrão que casa vale. */
-export function redeDoProjeto(caminhos, padroes) {
-  const todos = new Set(caminhos.flatMap(trechos));
-  const casou = padroes.find(({ padrao }) => padrao.split('|').some((palavra) => todos.has(palavra)));
-  return casou ? { rede: casou.rede, padrao: casou.padrao } : { rede: INTERNET, padrao: null };
-}
+/**
+ * A rede de um projeto: a do Cliente dele, lida na hora (trocar a rede do Cliente vale já para todos os projetos dele).
+ * @param {string | null} cliente o nome do Cliente do projeto; sem Cliente, internet
+ * @param {(nome: string) => object[]} fichaDoCliente os Blocos gravados (src/banco.js)
+ */
+export const redeDoProjeto = (cliente, fichaDoCliente) => ({ rede: cliente ? redeDaFicha(fichaDoCliente(cliente)) : INTERNET, cliente: cliente ?? null });
 
 /** Script fixo: uma conexão TCP de 2 s por rede, todas ao mesmo tempo; imprime "<rede> ok" ou "<rede> falha". */
 export function scriptDoTeste(tipo, testes) {

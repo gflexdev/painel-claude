@@ -1,8 +1,7 @@
 // src/escolha-maquina.js
-// Escolha da máquina da Nova demanda (spec do PR 2, 3.6). Funções puras sobre as pastas vistas, a rede do projeto,
+// Escolha da máquina (spec do PR 2, 3.6). Funções puras sobre as pastas vistas, a rede do projeto (a do Cliente, #235),
 // as sessões vivas e o nível da Carga; a rota (src/escolha-rotas.js) junta os dados.
 import { INTERNET, MAC_ID } from './config.js';
-import { redeDoProjeto } from './redes.js';
 import { MACHINE_NAME } from './remote.js';
 
 /**
@@ -81,10 +80,10 @@ export function linhaDoPorque(lista, sugerida) {
 /**
  * A escolha de um projeto para a Nova demanda (GET /api/escolha): só as máquinas que têm a pasta, cada uma com o
  * motivo, a ocupação e o estado da rede (null para internet), a sugerida e a linha do porquê. `recusas` ({ máquina: motivo })
- * tira a máquina antes dos outros filtros: a Mesa a usa para o login do Dev-flow vencido.
+ * tira a máquina antes dos outros filtros: a Mesa a usa para o login do Dev-flow vencido. `rede` é a do Cliente do
+ * projeto ({ rede, cliente }, src/redes.js#redeDoProjeto).
  */
-export function escolhaDoProjeto({ projeto, padroes, maquinas, contagem, limites, niveis, estadoDaRede, recusas = {} }) {
-  const rede = redeDoProjeto(Object.values(projeto.pastas), padroes);
+export function escolhaDoProjeto({ projeto, rede, maquinas, contagem, limites, niveis, estadoDaRede, recusas = {} }) {
   const dados = maquinas.map((m) => ({
     id: m.id,
     nome: m.nome,

@@ -14,7 +14,7 @@ import { createControl } from './control.js';
 import { createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
-import { createTesteDeRede } from './redes.js';
+import { createTesteDeRede, redeDoProjeto } from './redes.js';
 import { escolhaDoProjeto, maquinasDaEscolha, sessoesPorMaquina } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
@@ -286,7 +286,10 @@ const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange:
  * também lê o transcript e encerra o claude que sobrou das sessões do motor nas VPSs.
  */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
-const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas, config.nomeLocal), run: cargaRun, onError: logError, registrar });
+// Cada leitura boa refaz a limpeza das Sobras daquela Máquina (#246); o motor nasce logo abaixo.
+const carga = createCarga({
+  maquinas: listaDeMaquinas(config.maquinas, config.nomeLocal), run: cargaRun, onError: logError, registrar, aoLer: (id) => motor.limparSobras(id),
+});
 /**
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
@@ -390,14 +393,19 @@ const pairingRoutes = createPairingRoutes({
 });
 
 /** Rotas da Carga das Máquinas: agir pede o ajuste "machines". */
-const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
+const cargaRoutes = createCargaRoutes({
+  carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log, sobras: () => banco?.sobras() ?? [],
+});
 /** Máquinas da escolha (src/escolha-maquina.js): a lista da Carga é fixa até o painel reiniciar. */
 const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
 /** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */
 let ajustesDaEscolha = config.escolha;
+/** Os Blocos da Ficha de um Cliente, para a rede dele (src/redes.js); sem banco (motor desligado), nenhum: internet. */
+const fichaDoCliente = (nome) => banco?.fichaDoCliente(nome) ?? [];
 const redes = createTesteDeRede({ maquinas: maquinasEscolha, run: cargaRun, testes: () => ajustesDaEscolha.testesDeRede, onErro: logError });
 const escolhaRoutes = createEscolhaRoutes({
   projetos: () => projetosDaEscolha(cadastroEmMemoria, maquinasEscolha.map((m) => m.id)),
+  fichaDoCliente,
   maquinas: () => maquinasEscolha,
   sessoes: () => store.all(),
   niveis: () => Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
@@ -509,6 +517,9 @@ const projetosRoutes = createProjetosRoutes({
   sessoes: () => store.view().sessions,
   estadoDe: (id) => estadoDe(id),
   maquinas: () => maquinasEscolha.map((m) => m.id),
+  run: cargaRun,
+  // As redes que um Cliente pode escolher: as que têm Teste de rede nos Ajustes (#235).
+  redes: () => Object.keys(ajustesDaEscolha.testesDeRede),
   isOn: (chave) => features[chave] === true,
   hasToken,
   log,
@@ -559,7 +570,7 @@ const modeloDaMesa = (() => {
 /** A Escolha da Mesa: a mesma da Nova demanda, com o clone de cada máquina no lugar da pasta cadastrada. */
 const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
   projeto: { nome: raia.projeto, pastas: raia.clones },
-  padroes: ajustesDaEscolha.padroesDeRede,
+  rede: redeDoProjeto(cadastroEmMemoria.find((p) => p.nome.toLowerCase() === String(raia.projeto).toLowerCase())?.cliente, fichaDoCliente),
   maquinas: maquinasEscolha,
   contagem: sessoesPorMaquina(store.all()),
   limites: ajustesDaEscolha.limiteDeSessoes,

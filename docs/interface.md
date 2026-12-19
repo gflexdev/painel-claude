@@ -402,8 +402,9 @@ botões) e só valores que já são tokens: nenhum token novo.
   depois dos fixos com "Bloco a mais" ao lado do título, e só ele tem **Tirar**. Tirar pede `confirmar()` ("Tirar o Bloco <título>?", Manter o Bloco ou
   Tirar o Bloco), porque o texto se perde (#234, fora do quadro). O Bloco a mais não tem "Nada específico":
   ele existe porque tem o que dizer, então sem texto é recusado e o que não serve se tira (#234).
-- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais e os
-  nomes dos bancos; #234): no alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
+- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais, os
+  nomes dos bancos, a rede, o papel e a stack dos repositórios e o nome e a URL dos ambientes; #234, #235 e #236): no
+  alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
   Bloco aberto diz "Este Bloco: N caracteres · cabem mais M na Ficha". Passou do teto: a barra e o número no erro, e o
   Bloco mostra "Passa do teto em N caracteres. Encurte este Bloco ou outro para salvar." com o Salvar `aria-disabled`.
   Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
@@ -431,6 +432,26 @@ botões) e só valores que já são tokens: nenhum token novo.
   **Editar e aceitar** e **Descartar**. Editar troca o Proposto por um campo, com **Aceitar com a edição** e Cancelar.
   Respondido, o Bloco fecha com "✓ Aceito" (no verde do parada) ou "Descartado: fica o de hoje"; o Bloco sem proposta
   diz isso e não pede resposta. No pé, o teto com o que já foi aceito.
+- **A rede do Cliente (#235):** o Bloco Rede e acesso tem o campo **Rede** (um `select` com as redes dos Ajustes e
+  internet, o porquê ao lado, como no quadro). Internet é a falta de escolha: não se guarda e não deixa o Bloco escrito
+  sozinho. A rede gravada que saiu dos Ajustes continua no `select`, marcada, com "(fora dos Ajustes)". Lido, o Bloco
+  mostra a rede numa etiqueta ("rede `oab-vpn`") acima do texto, como os bancos. A cabeça do grupo na lista diz
+  "N projetos · rede oab-vpn" ou "· internet".
+- **As redes nos Ajustes (#235, sem quadro):** a seção dos padrões ("Rede de cada projeto") saiu com o cálculo da rede
+  pelo caminho. As redes passam a ser as do **Redes e Teste de rede**: cada cartão tem o nome da rede e o ✕ numa linha,
+  o host:porta embaixo e o estado de cada máquina; **+ Rede** acrescenta. Rede sem host:porta não se grava (o
+  servidor a descarta e o "Salvo." conta as que ficaram de fora).
+- **O que o #236 construiu, e como** (fora do quadro):
+  - No teto, o nome do repositório não conta: vem do cadastro, não da Ficha. Papel, stack e nome do ambiente vão numa
+    linha de até 80 caracteres; a URL, inteira (`http://` ou `https://`), até 200, e até 20 ambientes.
+  - O Bloco Repositórios lido é uma linha por repositório com papel ou stack ("backend · Java 8"), como o Ambientes;
+    o repositório que sai do cadastro sai do Bloco. Projeto sem repositório cadastrado mostra, na edição, só a ajuda e o
+    texto. A linha de Ambientes em branco (o "+ Ambiente" sem uso) não vai ao servidor.
+  - O Bloco ainda não escrito usa a classe `nao-escrito`: `.vazio` é a tela vazia do painel (`vazio.css`) e encolhia o
+    Bloco nas duas Fichas.
+  - Entra depois: a Análise da ficha (o bloco da lateral, **Analisar a ficha** e o Sua vez, #248). A rede do #235 entra
+    no teto e deixa o Bloco Rede e acesso escrito, como os dados do #236. Projeto sem Cliente diz no bloco Fichas que as
+    sessões recebem só a Ficha do projeto.
 - **Estados da Análise no bloco Fichas:** rodando (o selo Análise e "Ver no Detalhe"), **terminou sem entrega**
   (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
@@ -484,7 +505,8 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
 - **O que o #242 construiu, e como** (o resto entra com o Ticket de cada bloco):
   - A linha da Nova demanda diz "num worktree novo a partir da branch padrão do GitHub" (o dono não lê `origin/<base>`)
     e, na Investigação e na Análise, "lendo no clone, sem worktree", que é o que acontece nelas.
-  - O campo Spec entra com o #250, e a linha da rede segue vindo da escolha até o #235 (a Ficha). Os textos e os
+  - O campo Spec entra com o #250. A linha da rede vem da Ficha desde o #235: "Rede do projeto: **oab-vpn**, da Ficha
+    do cliente OAB-RJ", ou ", porque o projeto não tem Cliente" (internet). Os textos e os
     estilos do cartão de Máquina ficaram em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
   - A página da Demanda é uma tela fora do menu (`demanda-view.js`): o menu segue marcando a visão de origem, e o
     título do alto diz "Demanda". Do Detalhe, o ‹ diz "Sessão" e volta a ele. Entram depois: o Espera você (#243) antes
@@ -493,6 +515,28 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     menu entra com o Trocar a Spec (#250), quando tiver mais de uma ação.
   - As Sessões ainda não têm a coluna PR (nada no painel lê o PR de uma Sessão); o papel de toda Sessão do motor é
     "principal" até a filha existir (#243), e a ligada diz "de fora, ligada à Demanda".
+- **O que o #246 construiu, e como** (as Sobras):
+  - O caminho é o de verdade, `~/.local/share/painel-claude/worktrees/…` (o quadro abreviou como `~/.painel/…`).
+  - O motivo da Sobra é o que o script de limpeza diz ("Mudança sem commit", "Commit sem push"), sem a conta dos
+    arquivos do quadro ("em 2 arquivos"). O git que a Máquina recusou mostra a frase dele, com "Resolva na <Máquina>; o
+    painel tenta de novo quando lê a Carga dela".
+  - A Sobra pendente diz "a <Máquina> não respondeu há 2 h" (a hora da última tentativa), não "está sem leitura": a
+    página da Demanda não lê a Carga. A Sobra cuja limpeza ainda não voltou diz "Limpando agora".
+  - Na Carga, no largo, o "1 Sobra" vai numa linha embaixo do subtítulo da linha fechada, não como um quarto número:
+    os três números seguem alinhados entre as linhas. No celular vai no fim do resumo curto, como no quadro, e corta
+    com reticências como o resto dele.
+  - A nota da limpeza embaixo da branch, no cartão do celular, quebra linha em vez de cortar.
+- **O que o #250 construiu, e como** (o Mapa e a Spec):
+  - O Mapa é lido do GitHub só ao abrir a página, ao ligar a Spec e no Tentar de novo, nunca a cada snapshot; o "lido
+    do GitHub" diz o minuto ("agora", "há 2 min"), não os segundos do quadro, para a página não repintar a cada segundo.
+  - Os Tickets fechados como não planejados ou duplicados saem do Mapa e da contagem (o quadro conta 21 dos 27 da
+    #223). O PR de um Ticket é o que fecha a issue (o mergeado, senão o aberto); o da branch da filha e a linha da filha
+    entram com o #251. Até lá, o livre sem responsável diz "livre, sem filha" e não tem o Abrir filha.
+  - **Trocar a Spec no largo** (o quadro Web não desenha): o ⋯ ao lado do Concluir demanda, só com o Trocar a Spec; sem
+    Spec ele some. No estreito o ⋯ fica no alto, à direita, com o Concluir demanda e o Trocar a Spec, como no Cel.
+    Trocar abre no bloco do Mapa o mesmo campo do Ligar a Spec, já preenchido, com Cancelar.
+  - A Spec no cabeçalho é um link para a issue, em código. A recusa do formato e a falha do GitHub usam o erro do bloco;
+    a do GitHub leva ⚠ e Tentar de novo.
 - **O que o #243 construiu, e como:**
   - O cartão de Máquina é a peça comum `cartao-maquina.js` (os textos, puros) com `cartao-maquina-view.js` (o DOM, que
     lê a escolha e responde em `POST /api/sessions/<principal>/filha`) e `cartao-maquina.css`. Saíram de

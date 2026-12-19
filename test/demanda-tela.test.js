@@ -1,7 +1,10 @@
 // test/demanda-tela.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao } from '../public/demanda.js';
+import {
+  cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
+  lidoDoGitHub, linhaDoTicket, textoDoVerTodos,
+} from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -37,4 +40,59 @@ test('a branch e a base embaixo; sem worktree, "no clone, sem branch"', () => {
 test('a pergunta de uma filha no Espera você: o Ticket, o título e a Máquina', () => {
   assert.equal(cabecaDaPerguntaDaFilha({ nome: 'Regras do painel', ticket: 'gflexdev/painel-claude#237', maquina: 'macbook' }, 'mac-m4'), '#237 · Regras do painel, na macbook, pergunta');
   assert.equal(cabecaDaPerguntaDaFilha({ nome: 'Sonda', ticket: null, maquina: 'mac' }, 'mac-m4'), 'Sonda, no mac-m4, pergunta');
+});
+
+test('a branch da encerrada diz o resultado da limpeza (#246)', () => {
+  const branch = 'painel/pix-no-checkout';
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'limpa' }), { branch, nota: 'limpa: worktree e branch removidos' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'ficou' }, 'mudança sem commit'), { branch, nota: 'worktree ficou: mudança sem commit' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'pendente' }), { branch, nota: 'limpeza pendente' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'limpando' }), { branch, nota: 'limpando o worktree' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: null }), { branch, nota: 'de main' }, 'a aberta segue com a base');
+});
+
+test('a Sobra: a Máquina, o caminho curto, o motivo e o próximo passo; na Carga, a pendente fala da leitura', () => {
+  const HORA = 60 * 60 * 1000;
+  const opcoes = { nomeLocal: 'mac-m4', agora: 2 * HORA };
+  const caminho = '/Users/dono/.local/share/painel-claude/worktrees/pix-no-checkout';
+  assert.deepEqual(textoDaSobra({ maquina: 'mac', worktree: caminho, limpeza: 'ficou', motivo: 'mudança sem commit', em: 0 }, opcoes), {
+    maquina: 'mac-m4', caminho: '~/.local/share/painel-claude/worktrees/pix-no-checkout', motivo: 'Mudança sem commit',
+    passo: 'Faça o commit e suba, ou descarte na mac-m4; a Sobra some na próxima leitura.',
+  });
+  const semPush = textoDaSobra({ maquina: 'vps-dev', worktree: '/home/dev/w', limpeza: 'ficou', motivo: 'commit sem push', em: 0 }, opcoes);
+  assert.deepEqual([semPush.caminho, semPush.motivo, semPush.passo], ['~/w', 'Commit sem push', 'Suba a branch na vps-dev; a Sobra some na próxima leitura.']);
+  const outro = textoDaSobra({ maquina: 'vps-dev', worktree: '/home/dev/w', limpeza: 'ficou', motivo: 'não consegui conferir o remoto', em: 0 }, opcoes);
+  assert.deepEqual([outro.motivo, outro.passo], ['Não consegui conferir o remoto', 'Resolva na vps-dev; o painel tenta de novo quando lê a Carga dela.']);
+  const pendente = { maquina: 'macbook', worktree: '/Users/dono/w', limpeza: 'pendente', motivo: 'ssh: timed out', em: 0 };
+  assert.deepEqual([textoDaSobra(pendente, opcoes).motivo, textoDaSobra(pendente, opcoes).passo],
+    ['Limpeza pendente: a macbook não respondeu há 2\u00a0h', 'Limpa sozinha quando a macbook voltar. Aparece também na Carga dela.']);
+  assert.deepEqual([textoDaSobra(pendente, { ...opcoes, naCarga: true }).motivo, textoDaSobra(pendente, { ...opcoes, naCarga: true }).passo],
+    ['Limpeza pendente há 2\u00a0h', 'Limpa na primeira leitura boa da macbook.']);
+  const limpando = textoDaSobra({ maquina: 'mac', worktree: '/Users/dono/w', limpeza: 'limpando', motivo: null, em: null }, opcoes);
+  assert.deepEqual([limpando.motivo, limpando.passo], ['Limpando agora', 'A Sobra some quando a limpeza acabar.']);
+});
+
+const T = (estado, extra = {}) => ({ rotulo: '#1', titulo: 'T', url: 'u', estado, bloqueadoPor: [], responsaveis: [], pr: null, ...extra });
+
+test('Mapa: a linha de cada Ticket diz o estado em texto (feito, livre, bloqueado e por quem) e o PR à parte', () => {
+  const pr = { numero: 253, url: 'https://github.com/o/r/pull/253' };
+  assert.deepEqual(linhaDoTicket(T('feito', { pr })), { texto: 'feito', pr: { texto: 'PR #253', url: pr.url } });
+  assert.deepEqual(linhaDoTicket(T('feito')), { texto: 'feito', pr: null });
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#233'] })).texto, 'bloqueado por #233');
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#236', '#238'] })).texto, 'bloqueado por #236 e #238');
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#1', '#2', 'o/r#3'] })).texto, 'bloqueado por #1, #2 e o/r#3');
+  assert.equal(linhaDoTicket(T('livre')).texto, 'livre, sem filha');
+  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['guisjlender'] })).texto, 'responsável: guisjlender');
+  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['a', 'b'] })).texto, 'responsáveis: a e b');
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#9'], responsaveis: ['a'] })).texto, 'bloqueado por #9, responsável: a');
+});
+
+test('Mapa: a contagem no alto, no singular e no plural, e quando foi lido', () => {
+  const tickets = [T('feito'), T('feito'), T('livre'), T('bloqueado')];
+  assert.equal(contagemDoMapa(tickets), '2 feitos, 1 livre, 1 bloqueado');
+  assert.equal(contagemDoMapa([T('livre'), T('livre')]), '0 feitos, 2 livres, 0 bloqueados');
+  assert.equal(contagemDoMapa([]), 'nenhum Ticket');
+  assert.equal(lidoDoGitHub(1000, 21_000), 'lido do GitHub agora');
+  assert.equal(lidoDoGitHub(0, 5 * 60 * 1000), 'lido do GitHub há 5\u00a0min');
+  assert.equal(textoDoVerTodos(21), 'Ver os 21 Tickets, em ordem');
 });
