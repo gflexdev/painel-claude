@@ -549,6 +549,8 @@ test('Clientes: criar, renomear (os projetos vão junto) e apagar; o nome não d
   assert.deepEqual(banco.cliente('gflex dev'), { nome: 'GFLEX Dev', criadoEm: 10, mudadoEm: 20 });
   assert.equal(banco.projeto('Loja').cliente, 'GFLEX Dev');
   assert.equal(banco.cliente('Gflex'), null);
+  assert.equal(banco.apagarCliente('gflex dev'), false, 'o Cliente com projeto não sai');
+  assert.equal(banco.cliente('GFLEX Dev').nome, 'GFLEX Dev');
   assert.equal(banco.apagarCliente('oab-rj'), true);
   assert.equal(banco.apagarCliente('oab-rj'), false);
   assert.deepEqual(banco.clientes().map((c) => c.nome), ['GFLEX Dev']);

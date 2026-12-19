@@ -401,6 +401,13 @@ botões) e só valores que já são tokens: nenhum token novo.
   Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
 - **Escolha do Cliente na página do projeto:** o botão do Cliente vira uma lista (`role="listbox"`, a lista suspensa
   das sugestões de pasta) com os Clientes e quantos projetos cada um tem, "Sem cliente" e, separado, "Novo cliente…".
+  A lista abre no fluxo da página, embaixo do botão (empurra o título), e não por cima: no estreito o botão fica
+  perto da borda direita e a lista por cima passaria dela (#233). O foco vai à lista; setas, Home e End andam, Enter
+  ou espaço escolhem, Esc fecha e devolve o foco ao botão.
+- **Cliente no Novo e no Editar projeto:** um `<select>` com "Sem cliente" e os Clientes cadastrados, no lugar do
+  texto livre com os clientes sugeridos (#233: o projeto só aponta para um Cliente cadastrado). Não tem "Novo
+  cliente…": a janela é a mesma da do Cliente. O Cliente novo se cria antes, em Novo cliente na lista ou em "Criar o
+  Cliente" na gaveta, que passa a oferecer "Criar projeto em <Cliente>", com ele já escolhido.
 - **Aviso de projeto sem pasta no Mac do painel:** logo abaixo da cabeça do projeto, no mesmo tom do aviso da Nova
   demanda (o erro em fundo leve, com ⚠), com o botão **Cadastrar a pasta**, que abre o Editar. Não bloqueia nada. Em
   Pastas por máquina, o Mac do painel aparece primeiro, com "sem pasta".

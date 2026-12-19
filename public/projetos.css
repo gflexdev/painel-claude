@@ -176,6 +176,8 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 @media (max-width: 720px) {
   .projetos { gap: var(--cb-esp-4); }
   .projeto-titulo { font-size: var(--cb-letra-g); }
+  /* Alvo de toque de 44 px no celular (docs/interface.md, Acessibilidade). */
+  .cliente-escolha, .projetos-grupo-link { min-height: 44px; }
   .projeto-acoes { width: 100%; }
   .projeto-acoes .laranja { flex: 1; justify-content: center; }
   .projeto-item { grid-template-columns: minmax(0, 1fr); }

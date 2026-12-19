@@ -196,7 +196,8 @@ export function createProjetosRoutes(deps) {
     if (dele.length) {
       return erro(res, 409, `o Cliente "${cliente.nome}" ainda tem projetos (${dele.map((p) => p.nome).join(', ')}): troque o Cliente deles antes de apagar`);
     }
-    banco.apagarCliente(cliente.nome);
+    // A conta acima vem da cópia em memória; o banco confere de novo e não apaga quem ganhou projeto no meio.
+    if (!banco.apagarCliente(cliente.nome)) return erro(res, 409, 'outro pedido mudou os Clientes agora; tente de novo');
     log(`cliente apagado pelo painel: ${cliente.nome}`);
     return sendJson(res, 200, { success: true, data: { apagado: cliente.nome } });
   }
@@ -291,9 +292,9 @@ export function createProjetosRoutes(deps) {
   return {
     /** Devolve false quando o caminho não é destas rotas. */
     async handle(req, res, url) {
-      const leitura = ['GET', 'POST'].includes(req.method);
-      const rotaProjeto = leitura ? url.pathname.match(ROTA_PROJETO) : null;
-      const rotaCliente = leitura ? url.pathname.match(ROTA_CLIENTE) : null;
+      const metodoAceito = ['GET', 'POST'].includes(req.method);
+      const rotaProjeto = metodoAceito ? url.pathname.match(ROTA_PROJETO) : null;
+      const rotaCliente = metodoAceito ? url.pathname.match(ROTA_CLIENTE) : null;
       const rotaLigacao = req.method === 'POST' ? url.pathname.match(ROTA_LIGACAO) : null;
       if (!rotaProjeto && !rotaCliente && !rotaLigacao) return false;
       // Resposta dada sem ler o corpo (erro antes da leitura): ele é descartado para a conexão seguir.

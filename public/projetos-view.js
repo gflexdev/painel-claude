@@ -11,14 +11,13 @@ import { rotaDaDemanda } from './modos.js';
 import {
   avisoDaGaveta, avisoDosRegistros, botoesDaGaveta, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, linhaCurtaDoProjeto,
   linhaDaAcao, linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, opcoesDoCliente, projetoDaGaveta, quandoFoi, resumoDaGaveta,
-  resumoDaLista, resumoDasSessoes, resumoDasAcoes, rotaDoCliente, rotaDoProjeto, subtituloDoGrupo,
+  resumoDaLista, resumoDasSessoes, resumoDasAcoes, rotaDoCliente, rotaDoClienteNaApi, rotaDoProjeto, subtituloDoGrupo,
 } from './projetos.js';
 
 const ESPERA_MS = 2000;
 const VOLTAR = '#/projetos';
 const resumoDasDemandas = (n) => (n ? `${n} ${n === 1 ? 'aberta' : 'abertas'}` : 'nenhuma aberta');
 const rotaDoProjetoNaApi = (nome, resto = '') => `/api/projetos/${encodeURIComponent(nome)}${resto}`;
-const rotaDoClienteNaApi = (nome) => `/api/clientes/${encodeURIComponent(nome)}`;
 let sequencia = 0;
 
 /** Partes de texto ({texto, forte}, {texto, casou} ou {codigo}) num nó. */

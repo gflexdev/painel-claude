@@ -5,11 +5,10 @@
 import { confirmar } from './confirmacao.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
-import { comApelido, estadoDaPasta, recusaDoApagarCliente } from './projetos.js';
+import { comApelido, estadoDaPasta, recusaDoApagarCliente, rotaDoClienteNaApi } from './projetos.js';
 
 const ESPERA_SUGESTAO_MS = 250;
 const rotaNaApi = (nome, resto = '') => `/api/projetos/${encodeURIComponent(nome)}${resto}`;
-const rotaDoClienteNaApi = (nome, resto = '') => `/api/clientes/${encodeURIComponent(nome)}${resto}`;
 /** "no Mac", "na vps-dev". */
 const naMaquina = (m) => `${m.id === 'mac' ? 'no' : 'na'} ${m.nome}`;
 let sequencia = 0;

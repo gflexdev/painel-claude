@@ -460,8 +460,9 @@ export function createBanco({ arquivo }) {
         db.prepare('UPDATE projeto SET cliente = ? WHERE cliente = ?').run(nome, antes);
       });
     },
-    /** Tira o Cliente; quem chama recusa antes o que ainda tem projeto. true se existia. */
-    apagarCliente: (nome) => db.prepare('DELETE FROM cliente WHERE nome = ?').run(nome).changes > 0,
+    /** Tira o Cliente sem projeto. true se apagou; false se não existe ou ainda tem projeto. */
+    apagarCliente: (nome) => db.prepare(`DELETE FROM cliente WHERE nome = ?
+      AND NOT EXISTS (SELECT 1 FROM projeto WHERE projeto.cliente = cliente.nome COLLATE NOCASE)`).run(nome).changes > 0,
     /** Tira o projeto, as pastas e os nomes; as demandas guardam o texto. true se existia. */
     apagarProjeto: (nome) => db.prepare('DELETE FROM projeto WHERE nome = ?').run(nome).changes > 0,
     /** As demandas do projeto, da mais nova para a mais velha (demanda.projeto guarda o nome como a pasta o tinha). */

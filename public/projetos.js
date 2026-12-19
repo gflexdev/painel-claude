@@ -28,6 +28,9 @@ export const projetoDoEndereco = (hash) => nomeDoEndereco(hash, PREFIXO);
 /** O endereço da página do Cliente (#233). */
 export const rotaDoCliente = (nome) => `${PREFIXO_DO_CLIENTE}${encodeURIComponent(nome)}`;
 
+/** A rota do Cliente na API (GET a página, POST renomeia, `/apagar`). */
+export const rotaDoClienteNaApi = (nome, resto = '') => `/api/clientes/${encodeURIComponent(nome)}${resto}`;
+
 /** "#/cliente/<nome>" → o nome; outro endereço, ou malformado, → null. */
 export const clienteDoEndereco = (hash) => nomeDoEndereco(hash, PREFIXO_DO_CLIENTE);
 
