@@ -463,6 +463,13 @@ botões) e só valores que já são tokens: nenhum token novo.
   volta. **Analisar a ficha** fica ao lado de Editar a ficha quando não há Análise em curso, e analisar de novo
   conclui a Análise anterior ainda aberta. No Detalhe, a entrega do tipo Ficha não abre a faixa "Concluir a
   demanda?": ela traz o link **Responder a proposta**, que leva à subpágina.
+- **A Análise da ficha do Cliente (#249):** o bloco **Análise da ficha** é o primeiro da lateral da página do Cliente,
+  como no Web-Cad-Cliente: o porquê e **Analisar a ficha**, ou o estado da Análise em curso com as caixas do bloco
+  Fichas ("Analisando os projetos", terminou sem entrega, Sua vez, respondida). A Ficha do cliente não tem subpágina:
+  com a proposta sem resposta, a proposta fica no lugar da Ficha, na coluna larga da página, e a lateral continua (a
+  Análise com o Sua vez, sem o link Responder a proposta, porque a proposta já está ali, e os projetos). O "Hoje" dos
+  Blocos de dados mostra a rede ("rede oab-vpn") e os nomes do catálogo `db` numa linha cada, antes do texto. No
+  Detalhe, o Responder a proposta leva à página do Cliente.
 
 ## Demanda (#225, quadros em `docs/redesign/demanda/`, aprovados em 19/12)
 

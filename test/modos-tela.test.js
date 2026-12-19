@@ -80,7 +80,10 @@ test('a proposta da Análise da ficha não abre a faixa de concluir: a entrega l
   const aberta = { estado: { estado: 'sua-vez' }, demanda: { projeto: 'Loja' } };
   const ficha = { id: 1, tipo: 'ficha', modo: 'analise', criadaEm: 0, respondidaEm: null };
   assert.equal(mostraFaixa({ ...aberta, entrega: ficha }), false);
-  assert.equal(respondeNaFicha({ ...aberta, entrega: ficha }), 'Loja');
+  assert.deepEqual(respondeNaFicha({ ...aberta, entrega: ficha }), { projeto: 'Loja' });
+  const doCliente = { projeto: '', cliente: 'Gflex' };
+  assert.deepEqual(respondeNaFicha({ ...aberta, demanda: doCliente, entrega: ficha }), doCliente, 'a Análise do Cliente (#249) também');
+  assert.equal(respondeNaFicha({ ...aberta, demanda: { projeto: '' }, entrega: ficha }), null);
   assert.equal(respondeNaFicha({ ...aberta, entrega: { ...ficha, respondidaEm: 5 } }), null);
   assert.equal(respondeNaFicha({ ...aberta, entrega: { ...ficha, tipo: 'plano' } }), null);
   assert.equal(mostraFaixa({ ...aberta, entrega: { ...ficha, tipo: 'plano' } }), true);

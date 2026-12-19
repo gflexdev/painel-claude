@@ -45,7 +45,8 @@ Um ajudante que uma **Sessão** chama dentro dela; não é uma **Sessão**, não
 _Evitar_: agente, filha
 
 **Demanda**:
-O trabalho que o dono pede ao painel, com título e projeto. Vive além das sessões que trabalham nela.
+O trabalho que o dono pede ao painel, com título e projeto (a **Análise da ficha** do **Cliente** é dele, sem projeto).
+Vive além das sessões que trabalham nela.
 _Evitar_: tarefa, ticket
 
 **Spec da demanda**:
@@ -493,7 +494,7 @@ _Evitar_: pendência, alerta
   **Demanda** que mexe em dois repositórios tem branch e PR em cada um
 - O painel manda nos **Clientes** dele. O cliente que o log-job dá a um projeto só serve à sugestão de **Sem
   projeto**: casa com o **Cliente** de mesmo nome (sem diferença de maiúsculas) ou sugere criá-lo; o log-job não muda
-- A **Análise da ficha** é uma **Demanda** no modo **Análise**: lê o projeto e entrega uma proposta por **Bloco**, que
+- A **Análise da ficha** é uma **Demanda** no modo **Análise**: lê o projeto (ou, na do **Cliente**, os projetos dele) e entrega uma proposta por **Bloco**, que
   o dono aceita, edita ou descarta **Bloco** a **Bloco**. Escreve só na **Ficha**, nunca no repositório, e roda só
   quando o dono pede
 - O painel só enxerga o que a sessão devolve por uma ferramenta dele (`entregar`, `propor_modo`, `propor_saida`) ou

@@ -5,8 +5,8 @@ import { createServer } from 'node:http';
 import { createBanco } from '../src/banco.js';
 import { criarEstadoDe, novaDemanda } from '../src/demandas.js';
 import { propostaDaFicha, textoDaProposta } from '../src/ficha.js';
-import { ROTEIRO_DA_ANALISE_DA_FICHA } from '../src/roteiros.js';
-import { BLOCOS_DO_PROJETO } from '../public/blocos.js';
+import { ROTEIRO_DA_ANALISE_DA_FICHA, ROTEIRO_DA_ANALISE_DO_CLIENTE } from '../src/roteiros.js';
+import { BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO } from '../public/blocos.js';
 import { sendJson } from '../src/http.js';
 import { projetoDe } from '../src/projetos.js';
 import { createProjetosRoutes } from '../src/projetos-rotas.js';
@@ -148,6 +148,7 @@ const ROTAS = [
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
   ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
   ['POST', '/api/clientes/gflex/apagar'], ['POST', '/api/clientes/gflex/ficha'], ['POST', '/api/clientes/gflex/ficha/tirar'],
+  ['POST', '/api/clientes/gflex/analise'], ['POST', '/api/clientes/gflex/ficha/proposta'],
   ['GET', '/api/demandas/d1'], ['GET', '/api/demandas/d1/mapa'], ['POST', '/api/demandas/d1/spec'],
   ['POST', '/api/demandas/d1/branches/b1/manter'], ['POST', '/api/demandas/d1/branches/b1/apagar'],
 ];
@@ -1244,6 +1245,120 @@ test('Análise da ficha: a resposta Bloco a Bloco grava só o aceito, sem mexer 
     assert.deepEqual(Object.values(analise.proposta.respostas).map((x) => x.resposta), ['aceito', 'editado', 'descartado']);
     assert.deepEqual(await recusa({ entrega, chave: 'como-trabalhamos', resposta: 'aceitar' }), [409, 'a proposta já foi respondida']);
     assert.ok(app.avisos.includes('notify'), 'o snapshot sai de novo: a sua vez muda nas outras telas');
+  } finally {
+    await app.close();
+  }
+});
+
+// ---------- A Análise da ficha do cliente (#249) ----------
+
+test('Análise da ficha do cliente: o botão abre uma Demanda no modo Análise, no Mac, que olha os projetos do Cliente; a anterior ainda aberta é concluída', async () => {
+  const app = await montar();
+  try {
+    await app.pedir('/api/projetos', { method: 'POST', body: { nome: 'Agenda', cliente: 'Gflex', pastas: { mac: '/u/dev/agenda' }, repositorios: ['agenda-api'] } });
+    await app.pedir('/api/projetos', { method: 'POST', body: { nome: 'Remoto', cliente: 'Gflex', pastas: { 'vps-dev': '/home/dev/remoto' } } });
+    const aberta = await app.pedir('/api/clientes/gflex/analise', { method: 'POST', body: {} });
+    assert.equal(aberta.status, 200);
+    assert.deepEqual(aberta.body.data, { demandaId: 'analise-1', sessionId: 's-analise-1' });
+    const [pedido] = app.aberturas;
+    // Abre na pasta do primeiro projeto com pasta no Mac; a Demanda é do Cliente, não de um projeto.
+    assert.deepEqual({ ...pedido, pedido: undefined }, {
+      titulo: 'Análise da ficha', pasta: '/u/dev/agenda', projeto: '', cliente: 'Gflex', ficha: 'cliente', maquina: 'mac', modelo: 'opus', modo: 'analise',
+      roteiro: ROTEIRO_DA_ANALISE_DO_CLIENTE, pedido: undefined,
+    });
+    assert.match(pedido.pedido, /^Analise o Cliente Gflex e proponha a Ficha do cliente, Bloco a Bloco, olhando os projetos dele:/);
+    assert.match(pedido.pedido, /- Agenda: \/u\/dev\/agenda \(repositórios: agenda-api\)/);
+    assert.match(pedido.pedido, /- Loja: \/u\/dev\/Loja/);
+    assert.match(pedido.pedido, /- Remoto: sem pasta no Mac/);
+    let { analise } = (await app.pedir('/api/clientes/gflex')).body.data;
+    assert.deepEqual(analise, { demandaId: 'analise-1', concluida: false, estado: { estado: 'parada' }, sessaoId: 's-analise-1', abertaEm: 100, proposta: null });
+    assert.equal((await app.pedir('/api/projetos/loja')).body.data.analise, null, 'a Análise do Cliente não é a do projeto');
+
+    await app.pedir('/api/clientes/gflex/analise', { method: 'POST', body: {} });
+    assert.deepEqual(app.concluidas, ['analise-1']);
+    ({ analise } = (await app.pedir('/api/clientes/gflex')).body.data);
+    assert.equal(analise.demandaId, 'analise-2');
+  } finally {
+    await app.close();
+  }
+});
+
+/** A Análise do Cliente Gflex já entregue: a Demanda é do Cliente e a proposta traz os cinco Blocos dele. */
+function comPropostaDoCliente(app, textos) {
+  const { banco } = app;
+  banco.criarDemanda({ id: 'ac', titulo: 'Análise da ficha', pasta: '/u/dev/Loja', projeto: '', cliente: 'Gflex', criadaEm: 40, ficha: 'cliente' });
+  banco.criarSessao({ id: 'sc', demandaId: 'ac', modo: 'analise', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/Loja', abertaEm: 40 });
+  const ficha = propostaDaFicha({ blocos: BLOCOS_DO_CLIENTE.map(({ chave }) => ({ chave, texto: textos[chave] ?? '' })), notou: [] }, BLOCOS_DO_CLIENTE);
+  return banco.gravarEntrega({ demandaId: 'ac', sessaoId: 'sc', modo: 'analise', tipo: 'ficha', texto: textoDaProposta(ficha, BLOCOS_DO_CLIENTE), criadaEm: 45, ficha });
+}
+
+test('Análise da ficha do cliente: a resposta Bloco a Bloco grava só o aceito na Ficha do cliente, com a rede e os bancos de hoje; a proposta vale só no Cliente dela', async () => {
+  const app = await montar();
+  try {
+    await salvarBloco(app, 'gflex', { chave: 'rede', texto: 'VPN da casa.', rede: 'oab-vpn' });
+    await salvarBloco(app, 'gflex', { chave: 'bancos', texto: 'Hoje.', bancos: ['gflex-pg-hml'] });
+    const entrega = comPropostaDoCliente(app, {
+      'quem-e': 'A GFLEX faz sistemas sob medida.', rede: 'OpenVPN para os servidores.', bancos: 'gflex-pg-hml é a HML.', regras: 'Publica só de dia.',
+    });
+    const pagina = async () => (await app.pedir('/api/clientes/gflex')).body.data;
+    let { analise } = await pagina();
+    assert.deepEqual(analise.estado, { estado: 'sua-vez' });
+    assert.deepEqual(analise.proposta.blocos.map((b) => b.chave), ['quem-e', 'pessoas', 'rede', 'bancos', 'regras']);
+    const responderNoCliente = (corpo, cliente = 'gflex') => app.pedir(`/api/clientes/${cliente}/ficha/proposta`, { method: 'POST', body: corpo });
+
+    let r = await responderNoCliente({ entrega, chave: 'quem-e', resposta: 'aceitar' });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.data.ficha.blocos.map((b) => [b.chave, b.texto]), [
+      ['quem-e', 'A GFLEX faz sistemas sob medida.'], ['pessoas', ''], ['rede', 'VPN da casa.'], ['bancos', 'Hoje.'], ['regras', ''],
+    ]);
+    assert.deepEqual(r.body.data.analise.estado, { estado: 'sua-vez' }, 'ainda faltam Blocos');
+
+    // Editar e aceitar a Rede e aceitar os Bancos: o texto muda, a rede e os nomes do catálogo ficam os de hoje.
+    r = await responderNoCliente({ entrega, chave: 'rede', resposta: 'aceitar', texto: 'OpenVPN da GFLEX.' });
+    assert.deepEqual([r.body.data.ficha.blocos[2].texto, r.body.data.ficha.blocos[2].rede], ['OpenVPN da GFLEX.', 'oab-vpn']);
+    r = await responderNoCliente({ entrega, chave: 'bancos', resposta: 'aceitar' });
+    assert.deepEqual([r.body.data.ficha.blocos[3].texto, r.body.data.ficha.blocos[3].bancos], ['gflex-pg-hml é a HML.', ['gflex-pg-hml']]);
+
+    // A proposta do Cliente não se responde por outro Cliente nem pelo projeto dele.
+    await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'Onebeat' } });
+    assert.deepEqual((await responderNoCliente({ entrega, chave: 'regras', resposta: 'aceitar' }, 'onebeat')).status, 404);
+    assert.deepEqual((await responder(app, { entrega, chave: 'regras', resposta: 'aceitar' })).status, 404);
+    assert.equal((await pagina()).ficha.blocos[4].texto, '', 'as recusas não gravaram nada');
+
+    // Descartar o último proposto: as Regras ficam como estão e a proposta sai da sua vez.
+    r = await responderNoCliente({ entrega, chave: 'regras', resposta: 'descartar' });
+    assert.equal(r.body.data.ficha.blocos[4].texto, '');
+    ({ analise } = await pagina());
+    assert.equal(analise.proposta.respondidaEm, 100);
+    assert.notEqual(analise.estado.estado, 'sua-vez');
+    assert.deepEqual(Object.values(analise.proposta.respostas).map((x) => x.resposta), ['aceito', 'editado', 'aceito', 'descartado']);
+    assert.deepEqual((await responderNoCliente({ entrega, chave: 'regras', resposta: 'aceitar' })).status, 409);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Análise da ficha do cliente: sem projeto com pasta no Mac não abre; renomear o Cliente leva a Análise junto; apagar o Cliente a conclui', async () => {
+  const app = await montar();
+  try {
+    await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'Onebeat' } });
+    const recusada = await app.pedir('/api/clientes/onebeat/analise', { method: 'POST', body: {} });
+    assert.deepEqual([recusada.status, recusada.body.error],
+      [409, 'nenhum projeto deste Cliente tem pasta no Mac do painel, onde a Análise roda: cadastre a pasta de um deles antes']);
+    assert.equal(app.aberturas.length, 0);
+
+    await app.pedir('/api/clientes/gflex/analise', { method: 'POST', body: {} });
+    await app.pedir('/api/clientes/gflex', { method: 'POST', body: { nome: 'GFLEX Dev' } });
+    assert.equal((await app.pedir('/api/clientes/gflex%20dev')).body.data.analise.demandaId, 'analise-1');
+    // A página da Demanda diz de que Cliente ela é, mesmo sem projeto.
+    const demanda = (await app.pedir('/api/demandas/analise-1')).body.data.demanda;
+    assert.deepEqual([demanda.projeto, demanda.cliente], ['', 'GFLEX Dev']);
+
+    // Apagar o Cliente (já sem projetos) conclui a Análise aberta dele: ela não volta num Cliente novo de mesmo nome.
+    await app.pedir('/api/clientes/onebeat/analise', { method: 'POST', body: {} });
+    app.banco.criarDemanda({ id: 'ob', titulo: 'Análise da ficha', pasta: '/u/dev/x', projeto: '', cliente: 'Onebeat', criadaEm: 50, ficha: 'cliente' });
+    assert.equal((await app.pedir('/api/clientes/onebeat/apagar', { method: 'POST', body: {} })).status, 200);
+    assert.deepEqual(app.concluidas, ['ob']);
   } finally {
     await app.close();
   }

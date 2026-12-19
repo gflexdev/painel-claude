@@ -45,6 +45,8 @@ export const rotaDoCliente = (nome) => `${PREFIXO_DO_CLIENTE}${encodeURIComponen
 
 /** A rota do Cliente na API (GET a página, POST renomeia, `/apagar`). */
 export const rotaDoClienteNaApi = (nome, resto = '') => `/api/clientes/${encodeURIComponent(nome)}${resto}`;
+/** Onde se responde a proposta da Análise da ficha: a subpágina da Ficha do projeto, ou a página do Cliente (#249). */
+export const rotaDaProposta = (demanda) => (demanda.cliente ? rotaDoCliente(demanda.cliente) : rotaDaFicha(demanda.projeto));
 
 /** "#/cliente/<nome>" → o nome; outro endereço, ou malformado, → null. */
 export const clienteDoEndereco = (hash) => nomeDoEndereco(hash, PREFIXO_DO_CLIENTE);

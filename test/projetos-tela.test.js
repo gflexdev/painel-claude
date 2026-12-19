@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, cabecaDeLigar, botoesDaGaveta, chipDoEstado, chipsDaSessao, detalheDoEstado,
-  clienteDaGaveta, clienteDoEndereco, fichaDoEndereco, opcoesDoCliente, rotaDaFicha, recusaDoApagarCliente, rotaDoCliente,
+  clienteDaGaveta, clienteDoEndereco, fichaDoEndereco, opcoesDoCliente, rotaDaFicha, rotaDaProposta, recusaDoApagarCliente, rotaDoCliente,
   comApelido, contaDoProjeto, estadoDaPasta, linhasDoDevflow, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
   projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
 } from '../public/projetos.js';
@@ -22,6 +22,9 @@ test('o endereço da página: #/projeto/<nome> codificado, e de volta; outro end
 
 test('o endereço da Ficha do projeto (#236): #/projeto/<nome>/ficha, e de volta; ele não abre a página do projeto', () => {
   assert.equal(rotaDaFicha('meu projeto'), '#/projeto/meu%20projeto/ficha');
+  // A proposta da Análise da ficha se responde na subpágina da Ficha do projeto, ou na página do Cliente (#249).
+  assert.equal(rotaDaProposta({ projeto: 'meu projeto' }), '#/projeto/meu%20projeto/ficha');
+  assert.equal(rotaDaProposta({ projeto: '', cliente: 'OAB RJ' }), '#/cliente/OAB%20RJ');
   assert.equal(fichaDoEndereco('#/projeto/meu%20projeto/ficha'), 'meu projeto');
   assert.equal(fichaDoEndereco('#/projeto/meu%20projeto'), null);
   assert.equal(fichaDoEndereco('#/projeto//ficha'), null);

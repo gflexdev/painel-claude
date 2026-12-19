@@ -92,8 +92,8 @@ export function criarEstadoDe({ banco, statusAtual }) {
 
 /**
  * O registro da demanda nova (o modo é da sessão; a demanda tem título, projeto, o cadastrado, de quem chama, e a Spec).
- * `ficha`: a Demanda é a Análise da Ficha do projeto ('projeto', #248).
+ * `ficha`: a Demanda é a Análise da Ficha do projeto ('projeto', #248) ou a do Cliente ('cliente', #249, com o `cliente`).
  */
-export function novaDemanda({ titulo, pasta, projeto, spec = null, ficha = null }, { agora = Date.now(), id = randomUUID() } = {}) {
-  return { id, titulo, pasta, projeto, criadaEm: agora, spec, ...(ficha && { ficha }) };
+export function novaDemanda({ titulo, pasta, projeto, spec = null, ficha = null, cliente = null }, { agora = Date.now(), id = randomUUID() } = {}) {
+  return { id, titulo, pasta, projeto, criadaEm: agora, spec, ...(ficha && { ficha }), ...(cliente && { cliente }) };
 }

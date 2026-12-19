@@ -28,7 +28,7 @@ import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } fro
 import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-painel.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
-import { fichasDaSessao } from './fichas-sessao.js';
+import { fichaDoClienteNaSessao, fichasDaSessao } from './fichas-sessao.js';
 import { regrasDoPainel } from './regras-painel.js';
 import { ROTEIRO_DA_PRINCIPAL, roteiroDaFilha } from './roteiros.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
@@ -584,9 +584,13 @@ export function createMotor(deps) {
     });
   }
 
-  /** As Fichas do projeto da Demanda (src/fichas-sessao.js); '' na Ação, no projeto sem cadastro e sem Bloco pensado. */
+  /**
+   * As Fichas do projeto da Demanda (src/fichas-sessao.js); '' na Ação, no projeto sem cadastro e sem Bloco pensado. A
+   * Análise da ficha do cliente (#249) não é de um projeto: leva só a Ficha do cliente.
+   */
   function fichasDaDemanda(id) {
     const demanda = banco.demanda(banco.sessao(id).demandaId);
+    if (demanda?.cliente) return fichaDoClienteNaSessao(demanda.cliente, banco.fichaDoCliente(demanda.cliente));
     const projeto = demanda?.projeto && banco.projeto(demanda.projeto);
     if (!projeto) return '';
     return fichasDaSessao(projeto, banco.fichaDoProjeto(projeto.nome), banco.fichaDoCliente(projeto.cliente));

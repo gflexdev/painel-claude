@@ -159,12 +159,16 @@ export function createPropostaView({ api, aoMudar }) {
       nos.push(blocos, el('p', 'projeto-nota', peDaProposta(ficha)));
       return nos;
     },
-    /** Depois de a página pôr a proposta no lugar: o foco que responder, editar ou cancelar pediram; false se nenhum. */
-    focar(raiz) {
-      if (!foco) return false;
-      raiz.querySelector(foco)?.focus();
+    /** O Bloco da proposta com o foco, antes de a página redesenhar (o `ativo` do focar); null fora da proposta. */
+    ativo: () => document.activeElement?.closest?.('[data-proposta]')?.dataset.proposta ?? null,
+    /**
+     * Depois de a página pôr a proposta no lugar: o foco que responder, editar ou cancelar pediram; sem pedido, de volta
+     * ao Bloco `ativo`, para o redesenho que vem depois de cada resposta não tirar o foco de onde ele estava.
+     */
+    focar(raiz, ativo = null) {
+      if (foco) raiz.querySelector(foco)?.focus();
+      else if (ativo) raiz.querySelector(seletor(ativo))?.focus();
       foco = null;
-      return true;
     },
     /** Há uma edição aberta: a página não redesenha sozinha. */
     aberta: () => edicoes.size > 0,

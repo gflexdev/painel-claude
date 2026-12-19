@@ -24,6 +24,8 @@
 //   POST /api/clientes/<nome>/ficha            salva um Bloco da Ficha do cliente (#234): { chave?, titulo?, texto?,
 //                                              nada?, bancos?, rede? }; sem chave, cria um Bloco a mais
 //   POST /api/clientes/<nome>/ficha/tirar      tira um Bloco a mais: { chave }
+//   POST /api/clientes/<nome>/analise          abre a Análise da ficha do cliente (#249), que olha os projetos dele
+//   POST /api/clientes/<nome>/ficha/proposta   responde um Bloco da proposta, como a do projeto
 //   GET  /api/demandas/<id>                    a página da Demanda (#242)
 //   GET  /api/demandas/<id>/mapa               o Mapa da demanda (#250), lido do GitHub pelo Mac a cada pedido
 //   POST /api/demandas/<id>/spec               liga ou troca a Spec: { spec: 'dono/repo#N' }
@@ -34,7 +36,7 @@
 import { BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO, fichaParaVer, pensadosDaFicha } from '../public/blocos.js';
 import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
 import { blocosPropostos, respostaAoBloco, salvarNaFicha, tirarDaFicha } from './ficha.js';
-import { ROTEIRO_DA_ANALISE_DA_FICHA } from './roteiros.js';
+import { ROTEIRO_DA_ANALISE_DA_FICHA, ROTEIRO_DA_ANALISE_DO_CLIENTE } from './roteiros.js';
 import { MAC_ID } from './config.js';
 import { branchesDasFilhas, lerMapa, specDe } from './mapa.js';
 import { createBranchesRemotas } from './branch-remota.js';
@@ -51,7 +53,7 @@ const MAX_REGISTROS = 20;
 const MAX_ACOES = 20;
 const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar|\/ficha|\/ficha\/tirar|\/ficha\/proposta|\/analise)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
-const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar|\/ficha|\/ficha\/tirar)?)?$/;
+const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar|\/ficha|\/ficha\/tirar|\/ficha\/proposta|\/analise)?)?$/;
 const ROTA_DEMANDA = /^\/api\/demandas\/([\w-]{1,80})(\/mapa|\/spec|\/branches\/([\w-]{1,80})\/(manter|apagar))?$/;
 const OFF = 'desligado nos Ajustes';
 
@@ -124,7 +126,7 @@ export function createProjetosRoutes(deps) {
           maquinas: maquinas(),
         }),
         ficha: fichaDoProjeto(projeto),
-        analise: analiseDaFicha(projeto),
+        analise: analiseDoProjeto(projeto),
         fichaDoCliente: projeto.cliente ? fichaParaVer(banco.fichaDoCliente(projeto.cliente), BLOCOS_DO_CLIENTE) : null,
         semPastaNoMac: !projeto.pastas[MAC_ID],
       },
@@ -134,11 +136,10 @@ export function createProjetosRoutes(deps) {
   // ---------- A Análise da ficha (#248) ----------
 
   /**
-   * A Análise da ficha mais nova do projeto, para o bloco Fichas e a subpágina: o estado da Demanda, a sessão (o "Ver no
-   * Detalhe") e a proposta, se ela já entregou. null sem Análise.
+   * A Análise da ficha (a mais nova do projeto ou do Cliente), para o bloco Fichas e a subpágina: o estado da Demanda, a
+   * sessão (o "Ver no Detalhe") e a proposta, se ela já entregou. null sem Análise.
    */
-  function analiseDaFicha(projeto) {
-    const demanda = banco.demandasDoProjeto(projeto.nome).find((d) => d.ficha === 'projeto');
+  function analiseDaFicha(demanda) {
     if (!demanda) return null;
     const entrega = banco.ultimaEntrega(demanda.id);
     const sessao = banco.sessoesDaDemanda(demanda.id).at(-1);
@@ -152,32 +153,60 @@ export function createProjetosRoutes(deps) {
     };
   }
 
+  const analiseDoProjeto = (projeto) => analiseDaFicha(banco.demandasDoProjeto(projeto.nome).find((d) => d.ficha === 'projeto'));
+  const analiseDoCliente = (cliente) => analiseDaFicha(banco.analisesDoCliente(cliente.nome)[0]);
+  const repositoriosDe = (projeto) => (projeto.repositorios.length ? projeto.repositorios.join(', ') : 'nenhum (a própria pasta é o repositório)');
+
   /** O primeiro pedido da Análise: o que o painel sabe e a sessão não acharia sozinha (o Roteiro diz o resto). */
   const pedidoDaAnalise = (projeto) => [
     `Analise o projeto ${projeto.nome}${projeto.cliente ? ` (Cliente ${projeto.cliente})` : ''} e proponha a Ficha do projeto, Bloco a Bloco.`,
-    `Repositórios cadastrados: ${projeto.repositorios.length ? projeto.repositorios.join(', ') : 'nenhum (a própria pasta é o repositório)'}.`,
+    `Repositórios cadastrados: ${repositoriosDe(projeto)}.`,
   ].join(' ');
+  /** O do Cliente (#249): os projetos dele, cada um com a pasta no Mac, onde a sessão os lê. */
+  const pedidoDaAnaliseDoCliente = (cliente, projetos) => [
+    `Analise o Cliente ${cliente.nome} e proponha a Ficha do cliente, Bloco a Bloco, olhando os projetos dele:`,
+    ...projetos.map((p) => `- ${p.nome}: ${p.pastas[MAC_ID] ? `${p.pastas[MAC_ID]} (repositórios: ${repositoriosDe(p)})` : 'sem pasta no Mac, não dá para ler'}`),
+  ].join('\n');
 
-  /**
-   * Abre a Análise da ficha no Mac do painel, onde a Sessão principal roda (ADR 0014), e conclui a anterior ainda
-   * aberta: a página mostra uma só, a mais nova. A sessão só lê (a trava do modo Análise) e entrega pelo tipo ficha.
-   */
-  async function analisar(req, res, projeto) {
+  /** A Análise da Ficha do projeto (#248), na pasta dele no Mac. */
+  function analisar(req, res, projeto) {
     req.resume();
     const pasta = projeto.pastas[MAC_ID];
     if (!pasta) return erro(res, 409, 'o projeto não tem pasta no Mac do painel, onde a Análise roda: cadastre a pasta antes');
+    return abrirAnalise(res, {
+      pasta, projeto: projeto.nome, ficha: 'projeto', pedido: pedidoDaAnalise(projeto), roteiro: ROTEIRO_DA_ANALISE_DA_FICHA,
+    }, () => banco.demandasDoProjeto(projeto.nome).filter((d) => d.ficha === 'projeto'), projeto.nome);
+  }
+
+  /**
+   * A do Cliente (#249): a Demanda é do Cliente, não de um projeto, e abre na pasta do primeiro projeto dele com pasta
+   * no Mac; o pedido lista as pastas de todos.
+   * shortcut: a sessão vira "aberta" no projeto da pasta em que abre; abrir numa pasta-mãe dos projetos se isso confundir.
+   */
+  function analisarCliente(req, res, cliente) {
+    req.resume();
+    const projetos = projetosDoCliente(cliente.nome);
+    const pasta = projetos.map((p) => p.pastas[MAC_ID]).find(Boolean);
+    if (!pasta) return erro(res, 409, 'nenhum projeto deste Cliente tem pasta no Mac do painel, onde a Análise roda: cadastre a pasta de um deles antes');
+    return abrirAnalise(res, {
+      pasta, projeto: '', cliente: cliente.nome, ficha: 'cliente', pedido: pedidoDaAnaliseDoCliente(cliente, projetos), roteiro: ROTEIRO_DA_ANALISE_DO_CLIENTE,
+    }, () => banco.analisesDoCliente(cliente.nome), `Cliente ${cliente.nome}`);
+  }
+
+  /**
+   * Abre a Análise da ficha no Mac do painel, onde a Sessão principal roda (ADR 0014), e conclui a anterior ainda
+   * aberta (`anteriores()`, as Análises da mesma Ficha): a página mostra uma só, a mais nova. A sessão só lê (a trava do
+   * modo Análise) e entrega pelo tipo ficha. `daDemanda`: a pasta, de quem ela é, o pedido e o Roteiro; `de`, para o log.
+   */
+  async function abrirAnalise(res, daDemanda, anteriores, de) {
     let aberta;
     try {
-      aberta = await abrirDemanda({
-        titulo: 'Análise da ficha', pasta, projeto: projeto.nome, ficha: 'projeto', maquina: MAC_ID, modelo: 'opus', modo: 'analise',
-        pedido: pedidoDaAnalise(projeto), roteiro: ROTEIRO_DA_ANALISE_DA_FICHA,
-      });
+      aberta = await abrirDemanda({ titulo: 'Análise da ficha', ...daDemanda, maquina: MAC_ID, modelo: 'opus', modo: 'analise' });
     } catch (error) {
       return erro(res, error.status ?? 502, error.message);
     }
-    banco.demandasDoProjeto(projeto.nome).filter((d) => d.ficha === 'projeto' && !d.concluidaEm && d.id !== aberta.demandaId)
-      .forEach((d) => motor.concluir(d.id));
-    log(`Análise da ficha aberta pelo painel: ${projeto.nome} (demanda ${aberta.demandaId.slice(0, 8)})`);
+    anteriores().filter((d) => !d.concluidaEm && d.id !== aberta.demandaId).forEach((d) => motor.concluir(d.id));
+    log(`Análise da ficha aberta pelo painel: ${de} (demanda ${aberta.demandaId.slice(0, 8)})`);
     return sendJson(res, 200, { success: true, data: aberta });
   }
 
@@ -186,30 +215,41 @@ export function createProjetosRoutes(deps) {
    * incluído; descartado não grava nada. Quando todo Bloco proposto teve resposta, a entrega fica respondida e a
    * Demanda sai da sua vez.
    */
-  async function responderProposta(req, res, projeto) {
+  async function responderProposta(req, res, { daqui, ficha: { blocos: gravados, fixos, dados, gravar }, de, depois }) {
     const corpo = await lerCorpo(req, res);
     if (!corpo) return undefined;
     const entrega = Number.isInteger(corpo.entrega) ? banco.entrega(corpo.entrega) : null;
     const demanda = entrega && banco.demanda(entrega.demandaId);
-    if (!entrega?.ficha || demanda?.ficha !== 'projeto' || chave(demanda.projeto) !== chave(projeto.nome)) return erro(res, 404, 'proposta não encontrada');
+    if (!entrega?.ficha || !demanda || !daqui(demanda)) return erro(res, 404, 'proposta não encontrada');
     if (entrega.respondidaEm) return erro(res, 409, 'a proposta já foi respondida');
-    const gravados = banco.fichaDoProjeto(projeto.nome);
     let resposta;
     let blocos = null;
     try {
       resposta = respostaAoBloco(entrega.ficha, corpo, gravados.find((b) => b.chave === corpo.chave));
-      if (resposta.bloco) blocos = salvarNaFicha(gravados, resposta.bloco, BLOCOS_DO_PROJETO, { repositorios: projeto.repositorios });
+      if (resposta.bloco) blocos = salvarNaFicha(gravados, resposta.bloco, fixos, dados);
     } catch (error) {
       return erro(res, error.status ?? 400, error.message);
     }
-    if (blocos) banco.salvarFichaDoProjeto(projeto.nome, blocos, agora());
+    if (blocos) gravar(blocos);
     const proposta = { ...entrega.ficha, respostas: { ...entrega.ficha.respostas, [corpo.chave]: { resposta: resposta.resposta, em: agora() } } };
     banco.gravarProposta(entrega.id, proposta);
     if (blocosPropostos(proposta).every((b) => proposta.respostas[b.chave])) banco.responderEntregaPorId(entrega.id, agora());
     store.notify();
-    log(`proposta da Análise da ficha: ${projeto.nome}, ${corpo.chave} ${resposta.resposta}`);
-    return sendJson(res, 200, { success: true, data: { ficha: fichaDoProjeto(projeto), analise: analiseDaFicha(projeto) } });
+    log(`proposta da Análise da ficha: ${de}, ${corpo.chave} ${resposta.resposta}`);
+    return sendJson(res, 200, { success: true, data: depois() });
   }
+  const responderDoProjeto = (req, res, projeto) => responderProposta(req, res, {
+    daqui: (d) => d.ficha === 'projeto' && chave(d.projeto) === chave(projeto.nome),
+    ficha: fichaDoProjetoParaMudar(projeto),
+    de: projeto.nome,
+    depois: () => ({ ficha: fichaDoProjeto(projeto), analise: analiseDoProjeto(projeto) }),
+  });
+  const responderDoCliente = (req, res, cliente) => responderProposta(req, res, {
+    daqui: (d) => d.ficha === 'cliente' && chave(d.cliente) === chave(cliente.nome),
+    ficha: fichaDoClienteParaMudar(cliente),
+    de: `Cliente ${cliente.nome}`,
+    depois: () => ({ ficha: fichaParaVer(banco.fichaDoCliente(cliente.nome), BLOCOS_DO_CLIENTE), analise: analiseDoCliente(cliente) }),
+  });
 
   /**
    * Separado da página: ela não espera o Railway. Junta os registros de cada nome do projeto, os mais novos primeiro;
@@ -286,7 +326,7 @@ export function createProjetosRoutes(deps) {
       sessoes: sessoes(), atividade: banco.ultimaAtividadePorProjeto(), mostrarEscondidos: true,
     });
     const ficha = fichaParaVer(banco.fichaDoCliente(cliente.nome), BLOCOS_DO_CLIENTE);
-    return sendJson(res, 200, { success: true, data: { cliente, projetos: grupos[0].projetos, ficha, redes: redes() } });
+    return sendJson(res, 200, { success: true, data: { cliente, projetos: grupos[0].projetos, ficha, redes: redes(), analise: analiseDoCliente(cliente) } });
   }
 
   /** Criar (atual null) e renomear; renomear muda o cliente dos projetos, e a cópia em memória é relida. */
@@ -318,6 +358,8 @@ export function createProjetosRoutes(deps) {
     }
     // A conta acima vem da cópia em memória; o banco confere de novo e não apaga quem ganhou projeto no meio.
     if (!banco.apagarCliente(cliente.nome)) return erro(res, 409, 'outro pedido mudou os Clientes agora; tente de novo');
+    // A Análise aberta dele (#249) acaba junto: senão voltaria num Cliente novo de mesmo nome.
+    banco.analisesDoCliente(cliente.nome).filter((d) => !d.concluidaEm).forEach((d) => motor.concluir(d.id));
     log(`cliente apagado pelo painel: ${cliente.nome}`);
     return sendJson(res, 200, { success: true, data: { apagado: cliente.nome } });
   }
@@ -362,6 +404,8 @@ export function createProjetosRoutes(deps) {
     if (sufixo && !post) return erro(res, 405, 'método não permitido');
     if (sufixo === '/ficha') return mudarFicha(req, res, fichaDoClienteParaMudar(achado), salvarNaFicha);
     if (sufixo === '/ficha/tirar') return mudarFicha(req, res, fichaDoClienteParaMudar(achado), tirarDaFicha);
+    if (sufixo === '/ficha/proposta') return responderDoCliente(req, res, achado);
+    if (sufixo === '/analise') return analisarCliente(req, res, achado);
     if (sufixo) return apagarCliente(req, res, achado);
     return post ? salvarCliente(req, res, achado) : paginaDoCliente(res, achado);
   }
@@ -434,7 +478,7 @@ export function createProjetosRoutes(deps) {
     if (sufixo === '/apagar') return post ? apagar(req, res, achado) : erro(res, 405, 'método não permitido');
     if (sufixo === '/ficha') return post ? mudarFicha(req, res, fichaDoProjetoParaMudar(achado), salvarNaFicha) : erro(res, 405, 'método não permitido');
     if (sufixo === '/ficha/tirar') return post ? mudarFicha(req, res, fichaDoProjetoParaMudar(achado), tirarDaFicha) : erro(res, 405, 'método não permitido');
-    if (sufixo === '/ficha/proposta') return post ? responderProposta(req, res, achado) : erro(res, 405, 'método não permitido');
+    if (sufixo === '/ficha/proposta') return post ? responderDoProjeto(req, res, achado) : erro(res, 405, 'método não permitido');
     if (sufixo === '/analise') return post ? analisar(req, res, achado) : erro(res, 405, 'método não permitido');
     return post ? salvar(req, res, achado) : pagina(res, achado);
   }

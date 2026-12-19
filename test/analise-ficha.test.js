@@ -45,6 +45,9 @@ test('o resumo das respostas diz aceitos (com edição), descartados e os sem pr
 test('o Hoje de um Bloco: as linhas dos dados e o texto; nada específico e ainda não escrito', () => {
   assert.equal(textoDeHoje({ estado: 'escrito', texto: 'Do time.', repositorios: [{ nome: 'api', papel: 'backend', stack: 'Java 8' }, { nome: 'web', papel: '', stack: '' }] }), 'api: backend, Java 8\nDo time.');
   assert.equal(textoDeHoje({ estado: 'escrito', texto: '', ambientes: [{ nome: 'HML', url: 'https://h.exemplo' }] }), 'HML: https://h.exemplo');
+  // Os do Cliente (#249): a rede e os nomes do catálogo db, como o Bloco lido os mostra.
+  assert.equal(textoDeHoje({ estado: 'escrito', texto: 'Pela VPN.', rede: 'oab-vpn' }), 'rede oab-vpn\nPela VPN.');
+  assert.equal(textoDeHoje({ estado: 'escrito', texto: '', bancos: ['oab-mysql-hml', 'oab-mysql-prod'] }), 'oab-mysql-hml, oab-mysql-prod');
   assert.equal(textoDeHoje({ estado: 'nada' }), 'Nada específico.');
   assert.equal(textoDeHoje({ estado: 'vazio' }), 'Ainda não escrito.');
 });

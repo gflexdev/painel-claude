@@ -87,8 +87,12 @@ export const mostraBlocoDoModo = (data) => data.motor === true && Boolean(data.m
  */
 export const mostraFaixa = ({ entrega, estado }) => Boolean(entrega && !entrega.respondidaEm && entrega.tipo !== 'ficha' && estado?.estado !== 'concluida');
 
-/** O "Responder a proposta" da entrega no Detalhe: a proposta da Ficha sem resposta, numa demanda aberta; null nas outras. */
-export const respondeNaFicha = ({ entrega, estado, demanda }) => (entrega?.tipo === 'ficha' && !entrega.respondidaEm && estado?.estado !== 'concluida' && demanda?.projeto) || null;
+/**
+ * O "Responder a proposta" da entrega no Detalhe: a demanda da proposta da Ficha sem resposta, ainda aberta, de um
+ * projeto ou de um Cliente (#249; a rota é rotaDaProposta, public/projetos.js); null nas outras.
+ */
+export const respondeNaFicha = ({ entrega, estado, demanda }) => (entrega?.tipo === 'ficha' && !entrega.respondidaEm && estado?.estado !== 'concluida'
+  && (demanda?.projeto || demanda?.cliente) && demanda) || null;
 
 /** O cartão da proposta: a frase em partes ({ texto, forte? }) e o botão de aceitar. */
 export function textoDaProposta({ modo, motivo }) {

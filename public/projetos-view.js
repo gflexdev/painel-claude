@@ -1,6 +1,6 @@
 // A visão Projetos (specs dos PRs 4 e 6; #233): a lista por Cliente, com Novo cliente, Novo projeto e a gaveta "Sem
 // projeto", a página do projeto (#/projeto/<nome>), com Editar e a escolha do Cliente, e a do Cliente (#/cliente/<nome>),
-// com a Ficha do cliente (#234, ficha-view.js), e a subpágina da Ficha do projeto (#/projeto/<nome>/ficha, #236), com a
+// com a Ficha do cliente (#234, ficha-view.js) e a Análise dela (#249), e a subpágina da Ficha do projeto (#/projeto/<nome>/ficha, #236), com a
 // proposta da Análise da ficha (#248, proposta-view.js). Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
 // projeto-form.js. Os dados vêm de /api/projetos e chegam de novo a cada snapshot, no máximo um pedido a cada 2 s; os
 // registros do log-job vêm à parte, uma vez por abertura da página (ou em "Tentar de novo"), e a gaveta uma vez por
@@ -122,7 +122,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     },
   });
   // O rascunho da Ficha do projeto só segura a subpágina dela: fora, ele espera a volta sem travar a página do projeto.
-  const ocupada = () => editando || fichaDoCliente.aberta() || (naFicha && (fichaDoProjeto.aberta() || proposta.aberta()));
+  const ocupada = () => editando || fichaDoCliente.aberta() || ((naFicha || cliente) && proposta.aberta()) || (naFicha && fichaDoProjeto.aberta());
   // A primeira pintura pode sair antes do snapshot (sem as features): quando o pode muda, pinta de novo.
   let pintadoCom = null;
 
@@ -507,19 +507,23 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return caixa;
   }
 
-  const analisar = (projeto) => (e) => agir(e.currentTarget, rotaDoProjetoNaApi(projeto.nome, '/analise'), {});
+  const analisar = (rotaNaApi) => (e) => agir(e.currentTarget, rotaNaApi, {});
   const rotaDoDetalhe = (sessaoId) => `#sessao=${encodeURIComponent(sessaoId)}`;
 
   /**
-   * O estado da Análise da ficha no alto do bloco Fichas (Cad-Estados e Web-Cad-Projeto): rodando, terminou sem
-   * entrega, a proposta na sua vez ou respondida. Sem Análise, nada: o botão Analisar a ficha fica com Editar a ficha.
+   * O estado da Análise da ficha no alto do bloco Fichas (Cad-Estados e Web-Cad-Projeto) e no da página do Cliente
+   * (#249): rodando, terminou sem entrega, a proposta na sua vez ou respondida. Sem Análise, nada: o botão Analisar a
+   * ficha fica com Editar a ficha.
+   * @param {{ rotaNaApi: string, responder: string | null, analisando: string }} onde responder: o link do Responder a
+   *   proposta (null no Cliente, onde a proposta já está na página)
    */
-  function estadoDaAnaliseNoBloco(projeto, analise) {
+  function estadoDaAnaliseNoBloco(analise, { rotaNaApi, responder, analisando }) {
     const estado = estadoDaAnalise(analise);
     if (estado === 'nenhuma') return [];
     if (estado === 'proposta') {
       const linha = el('div', 'analise-vez');
-      linha.append(chip({ classe: 'vez', texto: 'Sua vez' }), el('p', '', `${tituloDaProposta(analise.proposta)}.`), link('Responder a proposta', 'link-acao', rotaDaFicha(projeto.nome)));
+      linha.append(chip({ classe: 'vez', texto: 'Sua vez' }), el('p', '', `${tituloDaProposta(analise.proposta)}.`));
+      if (responder) linha.append(link('Responder a proposta', 'link-acao', responder));
       return [linha];
     }
     const caixa = el('div', 'analise-caixa');
@@ -530,7 +534,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     if (estado === 'sem-entrega') {
       const acoes = el('div', 'bloco-acoes');
       acoes.append(link('Abrir o Detalhe', 'projeto-botao', rotaDoDetalhe(analise.estado.sessaoId)));
-      if (pode()) acoes.append(botao('Analisar de novo', '', analisar(projeto)));
+      if (pode()) acoes.append(botao('Analisar de novo', '', analisar(rotaNaApi)));
       caixa.append(
         el('p', 'analise-caixa-titulo', '↷ A Análise terminou sem entrega'),
         el('p', '', 'A sessão acabou o turno sem propor a Ficha. Veja o fim da conversa no Detalhe; você pode mandar uma mensagem para ela continuar ou analisar de novo.'),
@@ -538,7 +542,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       );
       return [caixa];
     }
-    const titulo = el('p', 'analise-caixa-titulo', 'Analisando o projeto');
+    const titulo = el('p', 'analise-caixa-titulo', analisando);
     titulo.prepend(el('span', 'proposta-modo', 'Análise'));
     caixa.append(titulo, el('p', '', textoRodando(analise, agora())));
     if (analise.sessaoId) caixa.append(link('Ver no Detalhe', 'link-acao', rotaDoDetalhe(analise.sessaoId)));
@@ -551,13 +555,14 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     const doProjeto = caixaDaFicha('Ficha do projeto', resumoDaFicha(ficha, true));
     const acoes = el('div', 'bloco-acoes');
     acoes.append(link(pode() ? 'Editar a ficha' : 'Ver a ficha', 'projeto-botao', rotaDaFicha(projeto.nome)));
-    if (pode() && ['nenhuma', 'respondida'].includes(estadoDaAnalise(analise))) acoes.append(botao('Analisar a ficha', '', analisar(projeto)));
+    const rotaNaApi = rotaDoProjetoNaApi(projeto.nome, '/analise');
+    if (pode() && ['nenhuma', 'respondida'].includes(estadoDaAnalise(analise))) acoes.append(botao('Analisar a ficha', '', analisar(rotaNaApi)));
     doProjeto.append(estadosDosBlocos(ficha), acoes);
     const doCliente = caixaDaFicha('Ficha do cliente', fichaDoCliente ? resumoDaFicha(fichaDoCliente) : '');
     doCliente.append(projeto.cliente
       ? link(`Abrir a Ficha da ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente))
       : el('p', 'projeto-nota', 'Sem cliente: as sessões recebem só a Ficha do projeto.'));
-    bloco.append(...estadoDaAnaliseNoBloco(projeto, analise), doProjeto, doCliente);
+    bloco.append(...estadoDaAnaliseNoBloco(analise, { rotaNaApi, responder: rotaDaFicha(projeto.nome), analisando: 'Analisando o projeto' }), doProjeto, doCliente);
     return bloco;
   }
 
@@ -801,10 +806,9 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     const esquerda = el('div', 'projeto-cabeca-esquerda');
     esquerda.append(voltar, nomes);
     cabeca.append(esquerda);
-    // O redesenho que vem depois de cada resposta (a página relê os dados) não tira o foco do Bloco em que ele estava.
-    const ativo = document.activeElement?.closest?.('[data-proposta]')?.dataset.proposta;
+    const ativo = proposta.ativo();
     raiz.replaceChildren(cabeca, ...proposta.nos({ proposta: dela, ficha, rota: rotaDoProjetoNaApi(projeto.nome, '/ficha/proposta'), pode: pode(), agora: agora() }));
-    if (!proposta.focar(raiz) && ativo) raiz.querySelector(`[data-proposta="${ativo}"]`)?.focus();
+    proposta.focar(raiz, ativo);
   }
 
   /** Um projeto do Cliente na lateral da página dele: o nome, Sua vez e as demandas abertas. */
@@ -821,8 +825,27 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return item;
   }
 
-  /** A página do Cliente (#233): a cabeça com Editar, a Ficha do cliente (#234) e os projetos dele. */
-  function pintarCliente({ cliente: dele, projetos, ficha, redes = [] }) {
+  /**
+   * O bloco Análise da ficha da página do Cliente (#249, Web-Cad-Cliente): o porquê e Analisar a ficha, ou o estado da
+   * Análise em curso, como no bloco Fichas do projeto.
+   */
+  function blocoDaAnaliseDoCliente(dele, analise) {
+    const bloco = secao('projeto-lado', 'Análise da ficha');
+    const rotaNaApi = rotaDoClienteNaApi(dele.nome, '/analise');
+    const estado = estadoDaAnalise(analise);
+    bloco.append(...estadoDaAnaliseNoBloco(analise, { rotaNaApi, responder: null, analisando: 'Analisando os projetos' }));
+    if (['nenhuma', 'respondida'].includes(estado)) {
+      bloco.append(el('p', 'projeto-nota', 'Lê os projetos do Cliente, sem mexer em nada, e propõe o texto de cada Bloco. Nada muda na Ficha até você aceitar, Bloco a Bloco.'));
+      if (pode()) bloco.append(botao('Analisar a ficha', '', analisar(rotaNaApi)));
+    }
+    return bloco;
+  }
+
+  /**
+   * A página do Cliente (#233): a cabeça com Editar, a Ficha do cliente (#234) e os projetos dele. Com a proposta da
+   * Análise da ficha esperando resposta (#249), a proposta fica no lugar da Ficha, como na subpágina do projeto.
+   */
+  function pintarCliente({ cliente: dele, projetos, ficha, redes = [], analise }) {
     const cabeca = el('header', 'projeto-cabeca');
     const voltar = link('‹', 'projeto-voltar', VOLTAR);
     voltar.setAttribute('aria-label', 'Voltar aos Projetos');
@@ -840,9 +863,13 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     bloco.append(...projetos.map(itemDoProjetoDoCliente));
     if (!projetos.length) bloco.append(el('p', 'projeto-resumo', 'Nenhum projeto deste Cliente ainda. Escolha o Cliente na página de um projeto, ou crie um em Novo projeto.'));
     const lado = el('aside', 'projeto-aside');
-    lado.append(bloco);
+    lado.append(blocoDaAnaliseDoCliente(dele, analise), bloco);
     const principal = el('div', 'projeto-principal');
-    principal.append(fichaDoCliente.secao({
+    const naProposta = estadoDaAnalise(analise) === 'proposta';
+    const ativo = proposta.ativo();
+    if (naProposta) {
+      principal.append(...proposta.nos({ proposta: analise.proposta, ficha, rota: rotaDoClienteNaApi(dele.nome, '/ficha/proposta'), pode: pode(), agora: agora() }));
+    } else principal.append(fichaDoCliente.secao({
       ficha,
       redes,
       rotaNaApi: rotaDoClienteNaApi(dele.nome),
@@ -855,7 +882,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     const corpo = el('div', 'projeto-corpo');
     corpo.append(principal, lado);
     raiz.replaceChildren(cabeca, corpo);
-    fichaDoCliente.focar(raiz);
+    if (!naProposta) fichaDoCliente.focar(raiz);
+    else proposta.focar(raiz, ativo);
   }
 
   function pintarFalha() {
@@ -895,10 +923,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       const doProjeto = doCliente ? null : daFicha ?? novo;
       if (doProjeto === nome && doCliente === cliente && Boolean(daFicha) === naFicha && (dados || falha)) return;
       // Da Ficha para a página do mesmo projeto (e de volta) os rascunhos ficam: o "‹" não perde o que se digitou.
-      if (doProjeto !== nome) {
-        fichaDoProjeto.limpar();
-        proposta.limpar();
-      }
+      if (doProjeto !== nome) fichaDoProjeto.limpar();
+      if (doProjeto !== nome || doCliente !== cliente) proposta.limpar();
       nome = doProjeto;
       naFicha = Boolean(daFicha);
       cliente = doCliente;

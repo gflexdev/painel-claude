@@ -10,7 +10,7 @@ import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
 import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 import { regrasDoPainel } from '../src/regras-painel.js';
-import { ROTEIRO_DA_ANALISE_DA_FICHA, ROTEIRO_DA_FILHA, ROTEIRO_DA_PRINCIPAL, roteiroDaFilha } from '../src/roteiros.js';
+import { ROTEIRO_DA_ANALISE_DA_FICHA, ROTEIRO_DA_ANALISE_DO_CLIENTE, ROTEIRO_DA_FILHA, ROTEIRO_DA_PRINCIPAL, roteiroDaFilha } from '../src/roteiros.js';
 import { BLOCOS_DO_PROJETO } from '../public/blocos.js';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1454,6 +1454,16 @@ test('Fichas: o projeto sem Cliente, ou com a Ficha do cliente vazia, recebe só
     await abrir(motor);
     assert.equal(regrasQueChegaram(abertas[0]), `${regrasDaLoja()}\n\n${soDoProjeto}`);
   }
+});
+
+test('Fichas: a Análise da ficha do cliente (#249) recebe a Ficha do cliente de hoje, sem a de um projeto, e o Roteiro dela no pedido', async () => {
+  const demanda = { ...DEMANDA, projeto: '', cliente: 'OAB-RJ', ficha: 'cliente' };
+  const { motor, abertas } = montar({ banco: bancoComFichas({ demanda }) });
+  await motor.abrir({ dono: daDemanda(demanda), modelo: 'opus', pedido: 'Analise o Cliente OAB-RJ', modo: 'analise', roteiro: ROTEIRO_DA_ANALISE_DO_CLIENTE });
+  await assentar();
+  const soDoCliente = FICHAS_ESPERADAS.slice(0, FICHAS_ESPERADAS.indexOf('\n\n# Ficha do projeto'));
+  assert.equal(regrasQueChegaram(abertas[0]), `${regrasDaLoja()}\n\n${soDoCliente}`);
+  assert.match(abertas[0].recebidas[0], /\[Roteiro da Análise da ficha do cliente\]/);
 });
 
 test('Fichas: editada no meio da sessão, a retomada segue com o texto da abertura e a sessão seguinte leva a nova', async () => {

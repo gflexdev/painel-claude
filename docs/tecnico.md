@@ -654,6 +654,13 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   `POST /api/projetos/:nome/ficha/proposta { entrega, chave, resposta: aceitar|descartar, texto? }`, que salva o
   Bloco aceito na Ficha (com o teto) e marca a entrega respondida quando todo Bloco proposto tem resposta. O
   `GET /api/projetos/:nome` traz a Análise mais nova em `analise`.
+- **Análise da ficha do cliente** (#249): `POST /api/clientes/:nome/analise` abre a mesma Demanda para a Ficha do
+  cliente (`demanda.ficha = 'cliente'`, `demanda.cliente` na migração 26, `demanda.projeto` vazio), na pasta do primeiro
+  projeto do Cliente com pasta no Mac; o pedido lista a pasta e os repositórios de cada projeto dele, e o
+  `ROTEIRO_DA_ANALISE_DO_CLIENTE` diz os cinco Blocos. A sessão recebe só a Ficha do cliente no system prompt. Nenhum
+  projeto com pasta no Mac dá 409. A resposta é `POST /api/clientes/:nome/ficha/proposta`, com o mesmo corpo e as
+  mesmas regras da do projeto; o `GET /api/clientes/:nome` traz a Análise mais nova em `analise`. Renomear o Cliente
+  leva `demanda.cliente` junto.
 - **Trocar, passar para Livre e concluir:** `trocarModo` grava o modo (a trava muda na hora) e manda a instrução
   pelo `enviar`; `passarParaLivre` abre a sessão Livre (herda a mãe e a vigia) e só então encerra a de leitura e, se a
   entrega foi anexada, a marca como respondida; um segundo

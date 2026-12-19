@@ -221,6 +221,9 @@ export const MIGRACOES = Object.freeze([
   `ALTER TABLE sessao ADD COLUMN origem TEXT;
    ALTER TABLE sessao ADD COLUMN remota TEXT;
    ALTER TABLE sessao ADD COLUMN remota_info TEXT;`,
+  // 26: a Análise da ficha do cliente (#249): o Cliente de quem a Demanda é a Análise (demanda.ficha = 'cliente'). A
+  // Demanda não é de um projeto (demanda.projeto fica ''); renomear o Cliente leva o nome junto.
+  `ALTER TABLE demanda ADD COLUMN cliente TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -244,7 +247,7 @@ const entregaDaLinha = (linha) => {
   const { ficha, ...resto } = linha;
   return ficha ? { ...resto, ficha: JSON.parse(ficha) } : resto;
 };
-const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec, ficha FROM demanda';
+const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec, ficha, cliente FROM demanda';
 const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
 const CLIENTE = 'SELECT nome, criado_em AS criadoEm, mudado_em AS mudadoEm FROM cliente';
 const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
@@ -342,9 +345,9 @@ export function createBanco({ arquivo }) {
     });
   }
 
-  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null, ficha = null }) {
-    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec, ficha) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(id, titulo, pasta, projeto, criadaEm, spec, ficha);
+  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null, ficha = null, cliente = null }) {
+    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec, ficha, cliente) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, titulo, pasta, projeto, criadaEm, spec, ficha, cliente);
   }
   function ligar({ sessaoId, demandaId, maquina, titulo, ligadaEm }) {
     db.prepare('INSERT INTO ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em) VALUES (?, ?, ?, ?, ?)')
@@ -523,6 +526,7 @@ export function createBanco({ arquivo }) {
         const { nome: antes } = db.prepare('SELECT nome FROM cliente WHERE nome = ?').get(nomeAtual);
         db.prepare('UPDATE cliente SET nome = ?, mudado_em = ? WHERE nome = ?').run(nome, agora, antes);
         db.prepare('UPDATE projeto SET cliente = ? WHERE cliente = ?').run(nome, antes);
+        db.prepare('UPDATE demanda SET cliente = ? WHERE cliente = ?').run(nome, antes);
       });
     },
     /** Os Blocos gravados da Ficha do cliente (#234); [] se o Cliente não existe. */
@@ -544,6 +548,8 @@ export function createBanco({ arquivo }) {
     apagarProjeto: (nome) => db.prepare('DELETE FROM projeto WHERE nome = ?').run(nome).changes > 0,
     /** As demandas do projeto, da mais nova para a mais velha (demanda.projeto guarda o nome como a pasta o tinha). */
     demandasDoProjeto: (nome) => db.prepare(`${DEMANDA} ORDER BY criada_em DESC, id`).all().map(plano).filter((d) => chave(d.projeto) === chave(nome)),
+    /** As Análises da ficha do Cliente (#249), da mais nova para a mais velha. */
+    analisesDoCliente: (nome) => db.prepare(`${DEMANDA} WHERE cliente = ? COLLATE NOCASE ORDER BY criada_em DESC, id`).all(nome).map(plano),
     demandasAbertas: () => db.prepare(`${DEMANDA} WHERE concluida_em IS NULL ORDER BY criada_em DESC, id`).all().map(plano),
     /** { chave do projeto: a marca mais nova entre a criação das demandas, as entregas e as ligações }. */
     ultimaAtividadePorProjeto() {
