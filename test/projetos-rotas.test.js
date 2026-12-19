@@ -269,6 +269,7 @@ test('Mapa da demanda: fechar um Ticket no GitHub libera, na próxima abertura, 
 test('Mapa da demanda: sem Spec, inválida ou inacessível, a resposta diz o motivo sem quebrar a página', async () => {
   const app = await montar({
     gh: (script) => {
+      if (script.includes("'torto'")) return 'aviso do gh, não JSON';
       if (script.includes("'nada'")) throw Object.assign(new Error('gh: Could not resolve to a Repository with the name nada.'), { codigo: 1 });
       throw Object.assign(new Error('gh: Could not resolve to an Issue with the number of 99999.'), { codigo: 1 });
     },
@@ -288,6 +289,8 @@ test('Mapa da demanda: sem Spec, inválida ou inacessível, a resposta diz o mot
     await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/nada#1' } });
     const semRepo = await app.pedir('/api/demandas/d1/mapa');
     assert.deepEqual([semRepo.status, semRepo.body.error], [502, 'o repositório de gflexdev/nada#1 não existe ou o gh do Mac não tem acesso a ele']);
+    await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/torto#1' } });
+    assert.equal((await app.pedir('/api/demandas/d1/mapa')).body.error, 'o gh do Mac respondeu algo que não é JSON');
     assert.equal((await app.pedir('/api/demandas/d1')).status, 200, 'a página segue de pé');
     assert.equal((await app.pedir('/api/demandas/nao-existe/mapa')).status, 404);
     assert.equal((await app.pedir('/api/demandas/d1/spec')).status, 405);

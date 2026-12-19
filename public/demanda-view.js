@@ -113,17 +113,19 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     pintar();
     try {
       await api.post(`/api/demandas/${encodeURIComponent(id)}/spec`, { spec: textoDaSpec });
-      trocando = false;
-      textoDaSpec = '';
-      todos = false;
-      ligandoSpec = false;
-      await Promise.all([carregar(), carregarMapa()]);
-      raiz.querySelector('#demanda-mapa-titulo')?.focus();
     } catch (error) {
       erroDaSpec = `Não liguei a Spec: ${error.message}.`;
       ligandoSpec = false;
       pintar();
+      return;
     }
+    trocando = false;
+    textoDaSpec = '';
+    todos = false;
+    ligandoSpec = false;
+    // carregar e carregarMapa guardam a própria falha: a Spec já está ligada.
+    await Promise.all([carregar(), carregarMapa()]);
+    raiz.querySelector('#demanda-mapa-titulo')?.focus();
   }
 
   function trocarSpec() {
@@ -466,6 +468,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
         trocando = false;
         textoDaSpec = '';
         erroDaSpec = '';
+        ligandoSpec = false;
         maisAberto = false;
         pintado = null;
         pintar();

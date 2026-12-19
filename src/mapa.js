@@ -30,7 +30,7 @@ export const enderecoDaSpec = (spec) => {
   return `https://github.com/${dono}/${repo}/issues/${numero}`;
 };
 
-// shortcut: uma página só (100 sub-issues, o teto do GitHub por issue; 50 bloqueios e 5 PRs por Ticket).
+// Uma página só basta: 100 sub-issues e 50 bloqueios por issue são os tetos do próprio GitHub. Dos PRs, 5 por Ticket.
 const CONSULTA = `query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { issue(number: $n) {
   number title url subIssues(first: 100) { nodes { number title url state stateReason repository { nameWithOwner }
   assignees(first: 10) { nodes { login } } blockedBy(first: 50) { nodes { number state repository { nameWithOwner } } }
@@ -81,11 +81,11 @@ export function motivoDoMapa(error, spec) {
 
 /** Lê o Mapa da Spec pelo runner, no Mac do painel. Lança Error com o motivo para a pessoa. */
 export async function lerMapa({ run, spec }) {
-  let saida;
+  let json;
   try {
-    saida = await run({ id: MAC_ID, tipo: 'mac' }, scriptDoMapa(spec), { timeout: LER_MS });
+    json = JSON.parse(await run({ id: MAC_ID, tipo: 'mac' }, scriptDoMapa(spec), { timeout: LER_MS }));
   } catch (error) {
-    throw new Error(motivoDoMapa(error, spec));
+    throw new Error(error instanceof SyntaxError ? 'o gh do Mac respondeu algo que não é JSON' : motivoDoMapa(error, spec));
   }
-  return mapaDoGitHub(JSON.parse(saida), spec);
+  return mapaDoGitHub(json, spec);
 }

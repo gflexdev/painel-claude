@@ -385,9 +385,9 @@ export function createBanco({ arquivo }) {
     /** Marca uma entrega pelo id (a anexada ao passar para Livre); true se mudou. */
     responderEntregaPorId: (id, quando) => db.prepare('UPDATE entrega SET respondida_em = ? WHERE id = ? AND respondida_em IS NULL')
       .run(quando, id).changes > 0,
-    /** true se mudou (a demanda não estava concluída). */
     /** Liga (ou troca) a Spec da demanda: `dono/repo#N`, já conferida (src/mapa.js). */
     ligarSpec: (id, spec) => db.prepare('UPDATE demanda SET spec = ? WHERE id = ?').run(spec, id).changes > 0,
+    /** true se mudou (a demanda não estava concluída). */
     concluirDemanda: (id, quando) => db.prepare('UPDATE demanda SET concluida_em = ? WHERE id = ? AND concluida_em IS NULL').run(quando, id).changes > 0,
     /** Grava o acumulado do `result` e a diferença para o turno anterior; devolve a diferença (o turno). */
     gravarTurno({ sessaoId, fim, duracaoMs, resultado, modo = 'livre', retrato }) {
