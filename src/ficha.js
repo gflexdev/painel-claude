@@ -81,7 +81,7 @@ function ambientesDoCorpo(valor) {
   if (valor.length > MAX_AMBIENTES) throw new Error(`no máximo ${MAX_AMBIENTES} ambientes`);
   const vistos = new Set();
   return valor.map((item) => {
-    const nome = linhaDoDado(item?.nome, 'o nome do ambiente', MAX_TITULO_DO_BLOCO);
+    const nome = linhaDoDado(item?.nome, 'o nome do ambiente');
     if (!nome) throw new Error('dê um nome a cada ambiente');
     if (vistos.has(semCaixa(nome))) throw new Error(`o ambiente "${nome}" aparece duas vezes`);
     vistos.add(semCaixa(nome));

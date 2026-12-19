@@ -110,7 +110,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       if (!editando) pintar();
     },
   });
-  const ocupada = () => editando || fichaDoCliente.aberta() || fichaDoProjeto.aberta();
+  // O rascunho da Ficha do projeto só segura a subpágina dela: fora, ele espera a volta sem travar a página do projeto.
+  const ocupada = () => editando || fichaDoCliente.aberta() || (naFicha && fichaDoProjeto.aberta());
   // A primeira pintura pode sair antes do snapshot (sem as features): quando o pode muda, pinta de novo.
   let pintadoCom = null;
 
@@ -486,7 +487,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return lista;
   }
 
-  function resumoDeFicha(titulo, resumo) {
+  function caixaDaFicha(titulo, resumo) {
     const caixa = el('div', 'ficha-resumo');
     const topo = el('div', 'ficha-resumo-topo');
     topo.append(el('b', '', titulo));
@@ -498,11 +499,11 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   /** O bloco Fichas, o primeiro da lateral: a Ficha do projeto Bloco a Bloco e o link para a do Cliente. */
   function blocoDasFichas(projeto, ficha, fichaDoCliente) {
     const bloco = secao('projeto-lado', 'Fichas');
-    const doProjeto = resumoDeFicha('Ficha do projeto', resumoDaFicha(ficha, true));
+    const doProjeto = caixaDaFicha('Ficha do projeto', resumoDaFicha(ficha, true));
     const acoes = el('div', 'bloco-acoes');
     acoes.append(link(pode() ? 'Editar a ficha' : 'Ver a ficha', 'projeto-botao', rotaDaFicha(projeto.nome)));
     doProjeto.append(estadosDosBlocos(ficha), acoes);
-    const doCliente = resumoDeFicha('Ficha do cliente', fichaDoCliente ? resumoDaFicha(fichaDoCliente) : '');
+    const doCliente = caixaDaFicha('Ficha do cliente', fichaDoCliente ? resumoDaFicha(fichaDoCliente) : '');
     doCliente.append(projeto.cliente
       ? link(`Abrir a Ficha da ${projeto.cliente}`, 'link-acao', rotaDoCliente(projeto.cliente))
       : el('p', 'projeto-nota', 'Sem cliente: as sessões recebem só a Ficha do projeto.'));

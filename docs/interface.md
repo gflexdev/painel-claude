@@ -402,8 +402,8 @@ botões) e só valores que já são tokens: nenhum token novo.
   depois dos fixos com "Bloco a mais" ao lado do título, e só ele tem **Tirar**. Tirar pede `confirmar()` ("Tirar o Bloco <título>?", Manter o Bloco ou
   Tirar o Bloco), porque o texto se perde (#234, fora do quadro). O Bloco a mais não tem "Nada específico":
   ele existe porque tem o que dizer, então sem texto é recusado e o que não serve se tira (#234).
-- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais e os
-  nomes dos bancos; #234): no alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
+- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais, os
+  nomes dos bancos, o papel e a stack dos repositórios e o nome e a URL dos ambientes; #234 e #236): no alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
   Bloco aberto diz "Este Bloco: N caracteres · cabem mais M na Ficha". Passou do teto: a barra e o número no erro, e o
   Bloco mostra "Passa do teto em N caracteres. Encurte este Bloco ou outro para salvar." com o Salvar `aria-disabled`.
   Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
@@ -432,8 +432,7 @@ botões) e só valores que já são tokens: nenhum token novo.
   Respondido, o Bloco fecha com "✓ Aceito" (no verde do parada) ou "Descartado: fica o de hoje"; o Bloco sem proposta
   diz isso e não pede resposta. No pé, o teto com o que já foi aceito.
 - **O que o #236 construiu, e como** (fora do quadro):
-  - O teto da Ficha do projeto conta também o papel e a stack de cada repositório e o nome e a URL de cada ambiente
-    (o que vai à sessão); o nome do repositório vem do cadastro e não conta. Papel, stack e nome do ambiente vão numa
+  - No teto, o nome do repositório não conta: vem do cadastro, não da Ficha. Papel, stack e nome do ambiente vão numa
     linha de até 80 caracteres; a URL, inteira (`http://` ou `https://`), até 200, e até 20 ambientes.
   - O Bloco Repositórios lido é uma linha por repositório com papel ou stack ("backend · Java 8"), como o Ambientes;
     o repositório que sai do cadastro sai do Bloco. Projeto sem repositório cadastrado mostra, na edição, só a ajuda e o

@@ -778,6 +778,7 @@ test('Ficha do projeto: os Ambientes guardam nome e URL e recusam URL inválida'
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'javascript:alert(1)' }] }), urlRuim('javascript:alert(1)'));
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: '' }] }), [400, 'dê a URL do ambiente "HML"']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: ' ', url: 'https://x.exemplo' }] }), [400, 'dê um nome a cada ambiente']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'n'.repeat(81), url: 'https://x.exemplo' }] }), [400, 'o nome do ambiente passa de 80 caracteres']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'https://a.exemplo' }, { nome: 'hml', url: 'https://b.exemplo' }] }), [400, 'o ambiente "hml" aparece duas vezes']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: 'https://x.exemplo' }), [400, 'os ambientes devem vir numa lista']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: Array.from({ length: 21 }, (_, i) => ({ nome: `a${i}`, url: 'https://x.exemplo' })) }), [400, 'no máximo 20 ambientes']);

@@ -86,7 +86,8 @@ export function rotuloDoTeto(caracteres, teto = TETO_DA_FICHA) {
   };
 }
 
-const linha = (valor = '') => valor.trim().replace(/\s+/g, ' ');
+/** Como o servidor grava uma linha de dado (src/ficha.js): NFC, sem espaço nas pontas nem repetido. */
+const linha = (valor = '') => valor.normalize('NFC').trim().replace(/\s+/g, ' ');
 
 /** As linhas de Ambientes com algo escrito: a vazia (um "+ Ambiente" sem uso) não vai ao servidor. */
 export const ambientesDoRascunho = (ambientes = []) => ambientes.filter((a) => a.nome.trim() || a.url.trim());

@@ -338,7 +338,7 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
 
 /* O bloco Fichas da página do projeto e a Ficha do cliente na lateral da Ficha do projeto (#236). */
 .ficha-resumo { display: flex; flex-direction: column; gap: var(--cb-esp-2); padding: var(--cb-esp-3) 0 var(--cb-esp-1); border-top: 1px solid var(--cb-linha); }
-.ficha-resumo:first-of-type { border-top: 0; padding-top: 0; }
+.projeto-secao-cabeca + .ficha-resumo { border-top: 0; padding-top: 0; }
 .ficha-resumo-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--cb-esp-2); }
 .ficha-resumo-topo b { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
 .estados-blocos { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
