@@ -1,7 +1,7 @@
 // public/analise-ficha.js
-// A Análise da ficha do projeto (#248) e a do Cliente (#249) na tela ( quadros Web-Cad-Analise, Cel-Cad-Analise, Web-Cad-Projeto e Cad-Estados):
-// o estado dela no bloco Fichas e os textos da proposta na subpágina da Ficha. Puro, sem DOM; a `analise` é a da
-// página do projeto (src/projetos-rotas.js).
+// A Análise da ficha do projeto (#248) e a do Cliente (#249) na tela (quadros Web-Cad-Analise, Cel-Cad-Analise,
+// Web-Cad-Projeto, Web-Cad-Cliente e Cad-Estados): o estado dela e os textos da proposta. Puro, sem DOM; a `analise` é
+// a da página do projeto ou do Cliente (src/projetos-rotas.js).
 import { milhar } from './blocos.js';
 import { quandoFoi } from './projetos.js';
 

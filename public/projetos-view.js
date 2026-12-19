@@ -806,10 +806,9 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     const esquerda = el('div', 'projeto-cabeca-esquerda');
     esquerda.append(voltar, nomes);
     cabeca.append(esquerda);
-    // O redesenho que vem depois de cada resposta (a página relê os dados) não tira o foco do Bloco em que ele estava.
-    const ativo = document.activeElement?.closest?.('[data-proposta]')?.dataset.proposta;
+    const ativo = proposta.ativo();
     raiz.replaceChildren(cabeca, ...proposta.nos({ proposta: dela, ficha, rota: rotaDoProjetoNaApi(projeto.nome, '/ficha/proposta'), pode: pode(), agora: agora() }));
-    if (!proposta.focar(raiz) && ativo) raiz.querySelector(`[data-proposta="${ativo}"]`)?.focus();
+    proposta.focar(raiz, ativo);
   }
 
   /** Um projeto do Cliente na lateral da página dele: o nome, Sua vez e as demandas abertas. */
@@ -867,8 +866,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     lado.append(blocoDaAnaliseDoCliente(dele, analise), bloco);
     const principal = el('div', 'projeto-principal');
     const naProposta = estadoDaAnalise(analise) === 'proposta';
-    // O redesenho que vem depois de cada resposta não tira o foco do Bloco em que ele estava.
-    const ativo = naProposta && document.activeElement?.closest?.('[data-proposta]')?.dataset.proposta;
+    const ativo = proposta.ativo();
     if (naProposta) {
       principal.append(...proposta.nos({ proposta: analise.proposta, ficha, rota: rotaDoClienteNaApi(dele.nome, '/ficha/proposta'), pode: pode(), agora: agora() }));
     } else principal.append(fichaDoCliente.secao({
@@ -885,7 +883,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     corpo.append(principal, lado);
     raiz.replaceChildren(cabeca, corpo);
     if (!naProposta) fichaDoCliente.focar(raiz);
-    else if (!proposta.focar(raiz) && ativo) raiz.querySelector(`[data-proposta="${ativo}"]`)?.focus();
+    else proposta.focar(raiz, ativo);
   }
 
   function pintarFalha() {

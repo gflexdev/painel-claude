@@ -196,12 +196,12 @@ export function createProjetosRoutes(deps) {
   /**
    * Abre a Análise da ficha no Mac do painel, onde a Sessão principal roda (ADR 0014), e conclui a anterior ainda
    * aberta (`anteriores()`, as Análises da mesma Ficha): a página mostra uma só, a mais nova. A sessão só lê (a trava do
-   * modo Análise) e entrega pelo tipo ficha.
+   * modo Análise) e entrega pelo tipo ficha. `daDemanda`: a pasta, de quem ela é, o pedido e o Roteiro; `de`, para o log.
    */
-  async function abrirAnalise(res, pedido, anteriores, de) {
+  async function abrirAnalise(res, daDemanda, anteriores, de) {
     let aberta;
     try {
-      aberta = await abrirDemanda({ titulo: 'Análise da ficha', ...pedido, maquina: MAC_ID, modelo: 'opus', modo: 'analise' });
+      aberta = await abrirDemanda({ titulo: 'Análise da ficha', ...daDemanda, maquina: MAC_ID, modelo: 'opus', modo: 'analise' });
     } catch (error) {
       return erro(res, error.status ?? 502, error.message);
     }
@@ -358,6 +358,8 @@ export function createProjetosRoutes(deps) {
     }
     // A conta acima vem da cópia em memória; o banco confere de novo e não apaga quem ganhou projeto no meio.
     if (!banco.apagarCliente(cliente.nome)) return erro(res, 409, 'outro pedido mudou os Clientes agora; tente de novo');
+    // A Análise aberta dele (#249) acaba junto: senão voltaria num Cliente novo de mesmo nome.
+    banco.analisesDoCliente(cliente.nome).filter((d) => !d.concluidaEm).forEach((d) => motor.concluir(d.id));
     log(`cliente apagado pelo painel: ${cliente.nome}`);
     return sendJson(res, 200, { success: true, data: { apagado: cliente.nome } });
   }

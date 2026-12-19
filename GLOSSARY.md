@@ -45,7 +45,8 @@ Um ajudante que uma **Sessão** chama dentro dela; não é uma **Sessão**, não
 _Evitar_: agente, filha
 
 **Demanda**:
-O trabalho que o dono pede ao painel, com título e projeto. Vive além das sessões que trabalham nela.
+O trabalho que o dono pede ao painel, com título e projeto (a **Análise da ficha** do **Cliente** é dele, sem projeto).
+Vive além das sessões que trabalham nela.
 _Evitar_: tarefa, ticket
 
 **Spec da demanda**:

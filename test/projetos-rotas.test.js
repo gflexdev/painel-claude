@@ -1338,7 +1338,7 @@ test('Análise da ficha do cliente: a resposta Bloco a Bloco grava só o aceito 
   }
 });
 
-test('Análise da ficha do cliente: sem projeto com pasta no Mac não abre; renomear o Cliente leva a Análise junto', async () => {
+test('Análise da ficha do cliente: sem projeto com pasta no Mac não abre; renomear o Cliente leva a Análise junto; apagar o Cliente a conclui', async () => {
   const app = await montar();
   try {
     await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'Onebeat' } });
@@ -1350,6 +1350,15 @@ test('Análise da ficha do cliente: sem projeto com pasta no Mac não abre; reno
     await app.pedir('/api/clientes/gflex/analise', { method: 'POST', body: {} });
     await app.pedir('/api/clientes/gflex', { method: 'POST', body: { nome: 'GFLEX Dev' } });
     assert.equal((await app.pedir('/api/clientes/gflex%20dev')).body.data.analise.demandaId, 'analise-1');
+    // A página da Demanda diz de que Cliente ela é, mesmo sem projeto.
+    const demanda = (await app.pedir('/api/demandas/analise-1')).body.data.demanda;
+    assert.deepEqual([demanda.projeto, demanda.cliente], ['', 'GFLEX Dev']);
+
+    // Apagar o Cliente (já sem projetos) conclui a Análise aberta dele: ela não volta num Cliente novo de mesmo nome.
+    await app.pedir('/api/clientes/onebeat/analise', { method: 'POST', body: {} });
+    app.banco.criarDemanda({ id: 'ob', titulo: 'Análise da ficha', pasta: '/u/dev/x', projeto: '', cliente: 'Onebeat', criadaEm: 50, ficha: 'cliente' });
+    assert.equal((await app.pedir('/api/clientes/onebeat/apagar', { method: 'POST', body: {} })).status, 200);
+    assert.deepEqual(app.concluidas, ['ob']);
   } finally {
     await app.close();
   }
