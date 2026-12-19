@@ -4,6 +4,7 @@
 // fim, acompanha o que chega se você está no fim (senão, "↓ N novas"); item novo entra sozinho, sem redesenhar a
 // lista, e os Passos abertos continuam abertos. Sessão de fora sem transcript fica com o resumo. Todo texto vai por
 // textContent (o markdown também).
+import { enderecoDaDemanda } from './demanda.js';
 import { el, marcaNova } from './format.js';
 import { passoDaFerramenta } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
@@ -280,7 +281,10 @@ export function createConversa({ rolavel, aoNovas = () => {}, aoMaisAntigas = ()
       }
       desenhar(data);
       if (data.motor !== true) return;
-      $('motor-demanda-nome').textContent = data.demanda?.titulo ?? '';
+      // O nome da Demanda leva à página dela (#242).
+      const nome = data.demanda ? el('a', 'motor-demanda-link', data.demanda.titulo) : '';
+      if (nome) nome.href = enderecoDaDemanda(data.demanda.id);
+      $('motor-demanda-nome').replaceChildren(nome);
       $('motor-demanda-modo').textContent = linhaDoModo(data.motorInfo);
       const { sessao, turno } = textoDaMedicao(data.medicao);
       $('motor-medicao').textContent = sessao;

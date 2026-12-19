@@ -1,0 +1,70 @@
+/*
+ * A página da Demanda (#242, quadros Web-Demanda e Cel-Demanda): um vidro com o cabeçalho e os blocos. As Sessões são
+ * uma tabela no largo e um cartão por Sessão no estreito (o painel ao lado do Detalhe ou o celular).
+ */
+.demanda { max-width: 1180px; }
+.demanda-corpo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--cb-esp-4); }
+.demanda-principal {
+  display: flex; flex: 999 1 600px; flex-direction: column; min-width: 0; overflow: hidden;
+  border: var(--cb-vidro-borda); border-radius: var(--cb-raio-xg); background: var(--cb-vidro-fundo); box-shadow: var(--cb-vidro-brilho);
+}
+.demanda-principal > .projeto-alerta { margin: var(--cb-esp-4) var(--cb-esp-6) 0; }
+
+/* ---------- cabeçalho ---------- */
+.demanda-cabeca {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--cb-esp-3-5);
+  padding: var(--cb-esp-5) var(--cb-esp-6) var(--cb-esp-4-5); border-bottom: 1px solid var(--cb-linha);
+}
+.demanda-cabeca-texto { display: flex; flex: 1 1 360px; flex-direction: column; align-items: flex-start; gap: var(--cb-esp-1-5); min-width: 0; }
+.demanda-voltar {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none;
+  color: var(--cb-tinta-suave); font: 600 var(--cb-letra) var(--cb-fonte-texto); cursor: pointer;
+}
+@media (hover: hover) { .demanda-voltar:hover { color: var(--cb-tinta-forte); } }
+.demanda-voltar:focus-visible, .demanda-link:focus-visible, .demanda-sessao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.demanda-titulo { margin: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font: 500 var(--cb-letra-titulo) / 1.3 var(--cb-fonte-titulo); }
+.demanda-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-1-5) var(--cb-esp-3); color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
+.demanda-meta .motor-pilula { margin: 0; }
+.demanda-link { color: var(--cb-link); }
+.demanda-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
+
+/* ---------- blocos ---------- */
+.demanda-blocos { display: flex; flex-direction: column; gap: var(--cb-esp-6); padding: var(--cb-esp-5) var(--cb-esp-6) var(--cb-esp-7); }
+.demanda-bloco { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+.demanda-secao { margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); font-weight: 600; }
+
+/* ---------- Sessões ---------- */
+.demanda-sessoes-cab, .demanda-sessao {
+  display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 1.3fr); gap: var(--cb-esp-3-5);
+}
+.demanda-sessoes-cab { padding: 0 15px; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; }
+.demanda-sessao {
+  align-items: center; padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-tinta) 8%, transparent);
+  border-radius: var(--cb-raio-ajuste); background: color-mix(in srgb, var(--cb-tinta) 4%, transparent); color: inherit; text-decoration: none;
+}
+@media (hover: hover) { .demanda-sessao:hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); } }
+.demanda-sessao.espera { border-color: color-mix(in srgb, var(--cb-esperando) 40%, transparent); background: color-mix(in srgb, var(--cb-esperando) 8%, transparent); }
+.demanda-sessao-quem { display: flex; align-items: center; gap: var(--cb-esp-2-5); min-width: 0; }
+.demanda-sessao .astro { --astro: 22px; flex: none; }
+.demanda-sessao .astro-anel { inset: -3px; }
+.demanda-sessao-nome, .demanda-sessao-ramo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.demanda-sessao-titulo, .demanda-sessao-nota, .demanda-sessao-branch { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.demanda-sessao-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); font-weight: 600; }
+.demanda-sessao-nota { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); }
+.demanda-sessao-maquina { color: var(--cb-tinta); font-size: var(--cb-letra); }
+.demanda-sessao-branch { color: var(--cb-tinta); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
+.demanda-sessao-situacao { color: var(--sit-texto); font-size: var(--cb-letra); font-weight: 600; }
+
+/* Estreito: o cartão do Cel-Demanda, com o Clawd à esquerda e as linhas uma embaixo da outra. */
+@container (max-width: 640px) {
+  .demanda-cabeca { padding: var(--cb-esp-4); }
+  .demanda-titulo { font-size: var(--cb-letra-sub); }
+  .demanda-acoes { width: 100%; }
+  .demanda-blocos { padding: var(--cb-esp-4); }
+  .demanda-sessoes-cab { display: none; }
+  .demanda-sessao { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: var(--cb-esp-3); }
+  .demanda-sessao > :not(.demanda-sessao-quem) { padding-left: calc(22px + var(--cb-esp-2-5)); }
+  .demanda-sessao-quem { align-items: flex-start; }
+  .demanda-sessao-titulo, .demanda-sessao-branch { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+  .demanda-sessao-ramo { flex-direction: row; flex-wrap: wrap; gap: 0 var(--cb-esp-2); }
+}

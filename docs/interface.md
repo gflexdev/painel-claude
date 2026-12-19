@@ -469,6 +469,17 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
   Mac do painel (o `nomeLocal`), num worktree novo de `origin/<base>`. Entra o campo **Spec da demanda** (opcional,
   `dono/repo#N`) antes do Modo. Projeto sem pasta no Mac do painel: o aviso no erro com **Cadastrar a pasta**, e o
   Abrir demanda fica `aria-disabled` até a pasta existir. A linha da rede diz de que Ficha ela vem.
+- **O que o #242 construiu, e como** (o resto entra com o Ticket de cada bloco):
+  - A linha da Nova demanda diz "num worktree novo a partir da branch padrão do GitHub" (o dono não lê `origin/<base>`)
+    e, na Investigação e na Análise, "lendo no clone, sem worktree", que é o que acontece nelas.
+  - O campo Spec entra com o #250, e a linha da rede segue vindo da escolha até o #235 (a Ficha). Os textos e os
+    estilos do cartão de Máquina ficam em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
+  - A página da Demanda é uma tela fora do menu (`demanda-view.js`): o menu segue marcando a visão de origem, e o
+    título do alto diz "Demanda". Do Detalhe, o ‹ diz "Sessão" e volta a ele. Entram depois: o Espera você (#243) antes
+    das Sessões, as Sobras (#246) depois delas e o Mapa (#250) na lateral `demanda-corpo`; o Abrir sessão filha (#243)
+    ao lado do Concluir demanda.
+  - As Sessões ainda não têm a coluna PR (nada no painel lê o PR de uma Sessão); o papel de toda Sessão do motor é
+    "principal" até a filha existir (#243), e a ligada diz "de fora, ligada à Demanda".
 
 ## Peças prontas
 

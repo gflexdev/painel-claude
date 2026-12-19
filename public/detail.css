@@ -554,6 +554,8 @@
   color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45;
 }
 .motor-demanda-nome { margin: 0; font-weight: 600; color: var(--cb-tinta-forte); }
+.motor-demanda-link { color: inherit; text-decoration-color: var(--cb-linha-forte); text-underline-offset: 3px; }
+.motor-demanda-link:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-mini); }
 
 /* ---------- A visão #/sessao/<id> no largo (ADR 0010, quadros Web-Sessao, Web-Sessao-Pedido e Sessao-Estados) ---------- */
 /* O vidro sai da caixa e fica só na conversa; a coluna da direita são blocos soltos sobre o céu (quadro Web-Sessao). */
