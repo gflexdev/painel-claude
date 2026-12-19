@@ -286,7 +286,7 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
   de cada cliente em texto um Cliente (a grafia do projeto mais antigo vence). A migração 19 (#234) põe em `cliente.ficha`
   os Blocos gravados da Ficha do cliente, em JSON (`[{ chave, titulo?, texto, nada, bancos? }]`, só os que não estão
   vazios); os fixos, o teto e a conta dos caracteres estão em `public/blocos.js`, que o servidor e a tela usam. A
-  migração 23 (#243) dá à `sessao` o `principal_id` (a filha aponta para a principal; o papel vem dele), o `titulo` (o
+  migração 24 (#243) dá à `sessao` o `principal_id` (a filha aponta para a principal; o papel vem dele), o `titulo` (o
   nome que a principal deu à filha) e o `ticket` (`dono/repo#N`, que entra no nome da branch e nas Regras).
 - **Sobras** (ADR 0015, #246): encerrar uma sessão com worktree roda o script de limpeza na Máquina dela
   (`src/worktree.js`), que remove o worktree e a branch local só se não há mudança sem commit e todo commit está no
