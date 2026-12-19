@@ -21,6 +21,7 @@ import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDo
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } from './motor-eventos.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
+import { regrasDoPainel } from './regras-painel.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
 import { describeTool } from './tools.js';
 import { ganchosDaTrava } from './trava-motor.js';
@@ -343,6 +344,17 @@ export function createMotor(deps) {
     if (!viva.encerrando) desligar(id, viva, falha);
   }
 
+  /** As Regras do painel da sessão: hoje toda sessão é a principal do dono dela (as filhas chegam com a Spec #223). */
+  function regrasDaSessao(id, pasta) {
+    const sessao = banco.sessao(id);
+    return regrasDoPainel({
+      dono: { tipo: sessao.acaoId ? 'acao' : 'demanda', titulo: titulos.get(id) },
+      // A Máquina remota que saiu dos Ajustes já recusou no maquinaDe: sem achar, é o Mac sem nomeLocal.
+      maquina: maquinas.find((m) => m.id === sessao.maquina)?.nome ?? MAQUINA_DO_MAC.nome,
+      pasta,
+    });
+  }
+
   /** Abre o processo (nova ou retomada) e confere a conta antes de qualquer pedido. Numa VPS, pelo ssh. */
   async function iniciar(id, { cwd, modelo, retomar }) {
     const maquina = maquinaDe(id);
@@ -361,6 +373,8 @@ export function createMotor(deps) {
         }),
         model: modelo,
         // Sem settingSources: valem as configurações do usuário, do projeto e locais, como no terminal.
+        // As Regras do painel no fim do system prompt: o mesmo texto na abertura e na retomada (src/regras-painel.js).
+        systemPrompt: { type: 'preset', preset: 'claude_code', append: regrasDaSessao(id, cwd) },
         env: ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }),
         canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => ingerir(id, evento) }),
         ...(ehLeitura(modoDe(id)) && opcoesDeLeitura(id)),

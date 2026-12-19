@@ -8,6 +8,7 @@ import { createPermissions } from '../src/permissions.js';
 import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
 import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
+import { regrasDoPainel } from '../src/regras-painel.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 };
 const PLANO = { apiKeySource: 'none', apiProvider: 'firstParty' };
@@ -1199,3 +1200,64 @@ test('abrir com dono Ação: a sessão grava a Ação, nenhuma Demanda, e leva o
   assert.equal(motor.titulo(id), 'Review #1015');
 });
 
+
+// Regras do painel (Ticket #237, ADR 0016): o texto fixo que chega ao SDK no fim do system prompt do Claude Code.
+const regrasQueChegaram = (q) => {
+  assert.equal(q.options.systemPrompt.type, 'preset');
+  assert.equal(q.options.systemPrompt.preset, 'claude_code');
+  return q.options.systemPrompt.append;
+};
+
+test('Regras do painel: a sessão nova da Demanda no Mac recebe o papel, a Demanda, a Máquina e a pasta', async () => {
+  const { motor, abertas } = montar({ maquinas: [{ id: 'mac', nome: 'mac-m4', tipo: 'mac' }, VPS] });
+  await abrir(motor);
+  await assentar();
+  assert.equal(regrasQueChegaram(abertas[0]), regrasDoPainel({ dono: { tipo: 'demanda', titulo: 'Filtro de período' }, maquina: 'mac-m4', pasta: '/u/dev/loja' }));
+  assert.match(abertas[0].options.systemPrompt.append, /Sessão principal da Demanda «Filtro de período».*na Máquina mac-m4\./);
+  assert.deepEqual(abertas[0].recebidas, ['Investigue a consulta'], 'as Regras não entram no pedido');
+});
+
+test('Regras do painel: sem o Mac na lista, a Máquina é "Mac"; na VPS, a pasta de lá e o nome dela', async () => {
+  const { motor, abertas } = montar();
+  await abrir(motor);
+  await abrirNaVps(motor);
+  assert.match(regrasQueChegaram(abertas[0]), /na Máquina Mac\.\n- Escreva só no seu worktree, a pasta desta sessão \(\/u\/dev\/loja\)/);
+  assert.match(regrasQueChegaram(abertas[1]), /na Máquina vps-dev\.\n- Escreva só no seu worktree, a pasta desta sessão \(\/home\/dev\/projects\/loja\)/);
+});
+
+test('Regras do painel: a sessão de uma Ação diz a Ação, não uma Demanda', async () => {
+  const { motor, abertas, banco } = montar();
+  registrarAcao(banco);
+  await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', modo: 'revisao' });
+  assert.match(regrasQueChegaram(abertas[0]), /^# Regras do painel\nVocê é a sessão da Ação «Review #1015» da Mesa, aberta pelo painel/);
+});
+
+test('Regras do painel: trocar de modo não as muda, nem com a sessão viva nem na retomada da Desligada', async () => {
+  const { motor, abertas } = montar();
+  const id = await abrirLeitura(motor);
+  const regras = regrasQueChegaram(abertas[0]);
+  abertas[0].empurrar(fim());
+  await assentar();
+  await motor.trocarModo(id, 'analise');
+  await assentar();
+  assert.equal(abertas.length, 1, 'a troca vai como mensagem no mesmo processo');
+  assert.equal(abertas[0].recebidas.at(-1), mensagemDeTroca('analise'), 'o modo segue como prefixo da mensagem');
+  abertas[0].cair();
+  await assentar();
+  await motor.trocarModo(id, 'investigacao');
+  await assentar();
+  assert.equal(abertas[1].options.resume, id);
+  assert.equal(regrasQueChegaram(abertas[1]), regras);
+  assert.doesNotMatch(regras, /Investigação|Análise/, 'o nome do modo fica fora das Regras');
+});
+
+test('Regras do painel: a sessão retomada depois de reiniciar o painel recebe o mesmo texto', async () => {
+  const primeiro = montar();
+  const id = await abrir(primeiro.motor);
+  const regras = regrasQueChegaram(primeiro.abertas[0]);
+  primeiro.motor.fecharTudo();
+  const depois = montar({ banco: primeiro.banco });
+  depois.motor.semear();
+  await depois.motor.enviar(id, 'continue');
+  assert.equal(regrasQueChegaram(depois.abertas[0]), regras);
+});
