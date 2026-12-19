@@ -365,6 +365,60 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   atalhos de uma tecla ligados e fora de campo, J e K trocam de Sessão na ordem da lista e M vai à mensagem (o M logo
   depois do G é a Mesa). Nada para Permitir ou Negar.
 
+## Cadastro: Clientes e Fichas (#224, quadros em `docs/redesign/cadastro/`)
+
+Quadros Web-Cad-* e Cel-Cad-* e Cad-Estados no canvas, aprovados pelo dono em 19/12 (Spec #223, ADRs 0013 a 0016).
+Cada quadro de celular mostra 320 e 390 px. As cópias usam as classes de `projetos.css` (lista, página, gaveta,
+botões) e só valores que já são tokens: nenhum token novo.
+
+- **Cliente com página própria** (`#/cliente/<nome>`), aberta pelo nome do grupo na lista (link com ›). Cabeça como a
+  do projeto ("Cliente" pequeno, o nome no título, ‹ de volta aos Projetos) e um só botão, **Editar** (nome e
+  **Apagar cliente**, como o Editar projeto). A Ficha do cliente ocupa a coluna larga; a lateral tem a Análise da
+  ficha (o porquê e **Analisar a ficha**) e os projetos do Cliente. Apagar confirma com `confirmar()`: os projetos dele ficam sem cliente,
+  com a rede internet, e a Ficha do cliente se perde. **Novo cliente** é uma janela só com o Nome (a moldura do
+  `#projeto-janela`); nome repetido, sem diferença de maiúsculas, é recusado ali. A Ficha se preenche depois, na página.
+- **Lista por Cliente:** a cabeça de cada grupo diz os projetos, a rede do Cliente e quantos Blocos fixos a Ficha tem
+  ("Ficha com 2 de 5 Blocos", "Ficha ainda vazia"), neutro. Cliente sem projeto aparece, com o grupo vazio dizendo
+  como criar. "Sem cliente" continua tracejado e sem link. **Novo cliente** é neutro, ao lado do Novo projeto.
+- **Ficha do projeto numa subpágina** (`#/projeto/<nome>/ficha`), com "‹" para o projeto e o teto no alto. Na página
+  do projeto fica o bloco **Fichas**, o primeiro da lateral: o estado de cada Bloco da Ficha do projeto (escrito,
+  "nada específico", falta; os de dados dizem a contagem: "2 ambientes", "oab-vpn"), **Editar a ficha** e
+  **Analisar a ficha**, e o link para a Ficha do cliente. A Ficha do cliente aparece também, só de leitura, na lateral
+  da subpágina, para não se repetir o que já está nela.
+- **Bloco** (a peça das duas Fichas e da proposta): título, texto livre e, nos Blocos que o painel lê, os campos de
+  dados acima do texto (a rede num `select` com as redes dos Ajustes e internet; os nomes do catálogo `db` em
+  etiquetas, nunca a senha; papel e stack de cada repositório já cadastrado no projeto; Ambientes com nome e URL,
+  "+ Ambiente"). Quatro estados: **ainda não escrito** (borda tracejada, com **Escrever** e **Nada específico**, que
+  marca num clique), **nada específico** (a frase, neutra), **escrito** e **editando** (borda no azul do foco, o texto
+  num campo, a caixa "Nada específico neste <Cliente|projeto>", e Cancelar e **Salvar o Bloco**, este cheio). Cada
+  Bloco se abre e se salva sozinho; outro Bloco aberto não trava este. O Bloco a mais tem o título num campo, fica
+  depois dos fixos com "Bloco a mais" ao lado do título, e só ele tem **Tirar**.
+- **Teto** (3 mil caracteres por Ficha): no alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
+  Bloco aberto diz "Este Bloco: N caracteres · cabem mais M na Ficha". Passou do teto: a barra e o número no erro, e o
+  Bloco mostra "Passa do teto em N caracteres. Encurte este Bloco ou outro para salvar." com o Salvar `aria-disabled`.
+  Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
+- **Escolha do Cliente na página do projeto:** o botão do Cliente vira uma lista (`role="listbox"`, a lista suspensa
+  das sugestões de pasta) com os Clientes e quantos projetos cada um tem, "Sem cliente" e, separado, "Novo cliente…".
+- **Aviso de projeto sem pasta no Mac do painel:** logo abaixo da cabeça do projeto, no mesmo tom do aviso da Nova
+  demanda (o erro em fundo leve, com ⚠), com o botão **Cadastrar a pasta**, que abre o Editar. Não bloqueia nada. Em
+  Pastas por máquina, o Mac do painel aparece primeiro, com "sem pasta".
+- **Gaveta Sem projeto:** a linha diz o que o log-job dá ("log-job: Onebeat") e, ao lado, "é o Cliente Onebeat" (no
+  verde do parada, só reforço do texto) ou "nenhum Cliente com esse nome". Com Cliente, o botão vira **Criar projeto
+  em <Cliente>**, que abre a janela com ele escolhido; sem, aparece antes o **Criar o Cliente <nome>** (cria só o
+  Cliente; a linha passa a dizer que casou). No estreito, os botões quebram em linhas de largura cheia.
+- **Proposta da Análise da ficha:** abre na subpágina da Ficha (o "Responder a proposta" do bloco Fichas e o da entrega
+  no Detalhe levam lá). No alto, a faixa no lilás do modo Análise ("A Análise propôs N Blocos", quando, o que fazer e
+  "N de M respondidos"); depois, "O que a Análise notou" (repositório sem `CLAUDE.md` ou com um que parece velho, com
+  a nota de que a Análise não mexe no repositório), neutro. Cada Bloco proposto mostra **Hoje** e **Proposto** lado a
+  lado (um embaixo do outro no celular), o Proposto com a borda lilás; os botões, na ordem **Aceitar** (cheio),
+  **Editar e aceitar** e **Descartar**. Editar troca o Proposto por um campo, com **Aceitar com a edição** e Cancelar.
+  Respondido, o Bloco fecha com "✓ Aceito" (no verde do parada) ou "Descartado: fica o de hoje"; o Bloco sem proposta
+  diz isso e não pede resposta. No pé, o teto com o que já foi aceito.
+- **Estados da Análise no bloco Fichas:** rodando (o selo Análise e "Ver no Detalhe"), **terminou sem entrega**
+  (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
+  proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
+  volta à sessão no mesmo turno e nunca aparece ao dono.
+
 ## Peças prontas
 
 Antes de criar, procure a peça que já existe e use do mesmo jeito.
