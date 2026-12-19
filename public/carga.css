@@ -134,6 +134,25 @@
   50% { box-shadow: 0 0 0 6px transparent; }
 }
 
+/* ---------- as Sobras de Demandas da Máquina (#246): neutras, no tracejado, sem botão ---------- */
+.carga-sobras {
+  display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding: var(--cb-esp-3-5) var(--cb-esp-4);
+  border: 1px dashed rgb(var(--cb-vidro-rgb) / .28); border-radius: var(--cb-raio-caixa);
+}
+.carga-sobras .carga-sec { margin: 0; }
+.carga-sobras-lista { margin: 0; padding: 0; list-style: none; }
+.carga-sobra {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: var(--cb-esp-2-5) 0;
+  border-top: 1px solid color-mix(in srgb, var(--cb-tinta) 8%, transparent);
+}
+.carga-sobra-demanda { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); font-weight: 600; text-decoration: none; }
+@media (hover: hover) { .carga-sobra-demanda:hover { text-decoration: underline; } }
+.carga-sobra-demanda:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.carga-sobra-caminho { max-width: 100%; overflow-wrap: anywhere; color: var(--cb-tinta-dim); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
+.carga-sobra-motivo { color: var(--cb-tinta); font-size: var(--cb-letra); }
+.carga-sobra-passo { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); line-height: 1.45; }
+.carga-sobras-nota { margin: 0; font-size: var(--cb-letra-p); }
+
 /* ---------- a Máquina aberta ---------- */
 .carga-aberta {
   display: grid;
@@ -392,6 +411,7 @@
   .carga-act { height: 44px; }
   .carga-limpar-btn { padding: 0 var(--cb-esp-3-5); }
   .carga-nota { margin: 0; font-size: var(--cb-letra-p); }
+  .carga-sobras { padding: var(--cb-esp-3-5); }
 
   /* As outras Máquinas: nome e o resumo curto ("Normal: proc. 0,6×, disco 212 GB"). */
   .carga-linha { grid-template-columns: 14px minmax(0, 1fr) 16px; gap: var(--cb-esp-3); padding: var(--cb-esp-3-5); background: var(--cb-fosco-fundo); }

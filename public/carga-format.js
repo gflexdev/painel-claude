@@ -124,9 +124,12 @@ const memCurta = (mem) => (mem.pressure ? `mem. ${PRESSAO[mem.pressure]}` : `mem
 /** Linha fechada no web: o subtítulo (sem os containers, para caber) e os três números com o nível. Sem leitura, só o motivo. */
 export function linhaFechada(maquina, now) {
   const m = maquina.medidas;
-  if (maquina.nivel === 'sem-leitura' || !m) return { sub: textoSemLeitura(maquina, now), numeros: [] };
+  // As Sobras vão na coluna do nome: os números são sempre três, alinhados entre as linhas.
+  const sobras = contaSobras(maquina);
+  if (maquina.nivel === 'sem-leitura' || !m) return { sub: textoSemLeitura(maquina, now), numeros: [], sobras };
   return {
     sub: subtitulo(maquina, { comContainers: false }),
+    sobras,
     numeros: [
       { texto: `proc. ${vezes(m.cpu.ratio)}`, nivel: m.cpu.nivel },
       { texto: memCurta(m.mem), nivel: m.mem.nivel },
@@ -135,12 +138,19 @@ export function linhaFechada(maquina, now) {
   };
 }
 
-/** Linha fechada no celular: "Normal: proc. 0,6×, disco 212 GB" (a memória sai quando a pressão é normal). */
+/** "1 Sobra", "2 Sobras" (#246): as Sobras de Demandas que a Máquina guarda; nenhuma, null. */
+const contaSobras = ({ sobras = [] }) => (sobras.length ? `${sobras.length} ${sobras.length === 1 ? 'Sobra' : 'Sobras'}` : null);
+
+/** Linha fechada no celular: "Normal: proc. 0,6×, disco 212 GB" (a memória sai quando a pressão é normal), e as Sobras. */
 export function resumoCurto(maquina, now) {
   const m = maquina.medidas;
-  if (maquina.nivel === 'sem-leitura' || !m) return maquina.lidoEm ? `Sem leitura ${ha(maquina.lidoEm, now)}` : textoSemLeitura(maquina, now);
+  const sobras = contaSobras(maquina);
+  if (maquina.nivel === 'sem-leitura' || !m) {
+    const sem = maquina.lidoEm ? `Sem leitura ${ha(maquina.lidoEm, now)}` : textoSemLeitura(maquina, now);
+    return sobras ? `${sem}, ${sobras}` : sem;
+  }
   const mem = m.mem.pressure === 'normal' ? null : memCurta(m.mem);
-  return `${maiuscula(NIVEL_PALAVRA[maquina.nivel])}: ${comVirgulas([`proc. ${vezes(m.cpu.ratio)}`, mem, `disco ${bytes(m.disco.freeBytes)}`])}`;
+  return `${maiuscula(NIVEL_PALAVRA[maquina.nivel])}: ${comVirgulas([`proc. ${vezes(m.cpu.ratio)}`, mem, `disco ${bytes(m.disco.freeBytes)}`, sobras])}`;
 }
 
 /** Título da lista do que pesa no web: containers da VPS, processos da VPS sem Docker, ou o que mais pesa no Mac. */

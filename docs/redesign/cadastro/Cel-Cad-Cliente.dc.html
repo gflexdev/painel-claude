@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular: Cliente OAB-RJ com a Ficha do cliente</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Unbounded:wght@500;600&amp;family=JetBrains+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+button,input,select,textarea,summary{font:inherit}
+a{color:#9FC2FF}
+.ceu{background:radial-gradient(70% 50% at 20% 0%,#1B1F4A 0%,#0E1024 60%,#080917 100%);font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA}
+.web{width:1280px;padding:32px 24px 48px}
+.palco{container-type:inline-size;width:100%}
+.projetos{display:flex;flex-direction:column;gap:24px;width:100%;max-width:1180px;margin:0 auto}
+.projetos.lista{max-width:1040px}
+/* celular: a moldura de 320 e a de 390 lado a lado */
+.cels{display:flex;align-items:flex-start;gap:56px;padding:32px 40px 48px}
+.cel-col{display:flex;flex-direction:column;gap:10px}
+.cel-rotulo{font-size:12px;color:#9C9BBC}
+.cel{container-type:inline-size;border:1px solid rgba(233,230,255,.16);border-radius:28px;overflow:hidden;padding:0 18px 28px}
+.cel-topo{display:flex;align-items:center;gap:8px;min-height:60px;margin:0 -8px 8px}
+.cel-topo h1{flex:1;min-width:0;margin:0;font:600 18px/1.2 'Unbounded',system-ui,sans-serif;color:#F4F2FF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icone-botao{display:grid;flex:none;place-items:center;width:44px;height:44px;border:0;border-radius:999px;background:transparent;color:#C8C6E4;cursor:pointer}
+.icone-botao svg{width:20px;height:20px}
+
+/* chips (projetos.css) */
+.projeto-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:1px solid rgba(233,230,255,.16);border-radius:999px;color:#C8C6E4;font-size:12px;font-weight:600;white-space:nowrap}
+.projeto-chip i{width:7px;height:7px;border-radius:999px;background:#FF6B7A}
+.projeto-chip.vez{border-color:#FF6B7A;color:#FF8A96;background:rgba(255,107,122,.16)}
+.projeto-chip.analise{border-color:#B79CFF;color:#CDB9FF}
+.projeto-chip.anda{border-color:#FFC24D;color:#FFC24D}
+
+/* lista (projetos.css) */
+.projetos-cabeca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.projetos-resumo{margin:0;color:#C8C6E4;font-size:14px}
+.projetos-resumo b{color:#FF8A96;font-weight:600}
+.projetos-cabeca-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.projetos-escondidos{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid rgba(233,230,255,.18);border-radius:999px;color:#C8C6E4;font-size:14px}
+.projetos-escondidos input{accent-color:#F0844C;margin:0}
+.projetos-escondidos span{color:#9798BA}
+.projetos-grupo{padding:16px 8px 8px;border:1px solid rgba(233,230,255,.18);border-radius:26px;background:linear-gradient(160deg,rgba(233,230,255,.12),rgba(233,230,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.projetos-grupo.sem-cliente{border-style:dashed;background:transparent;box-shadow:none}
+.grupo-cabeca{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 4px;padding:0 20px}
+.grupo-cabeca h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#9798BA}
+.grupo-cabeca h2 a{display:inline-flex;align-items:center;gap:4px;min-height:32px;color:#C8C6E4;text-decoration:none}
+.grupo-cabeca h2 a:hover{color:#F4F2FF;text-decoration:underline}
+.grupo-meta{color:#9C9BBC;font-size:12px}
+.grupo-ficha{margin-left:auto;color:#9C9BBC;font-size:12px}
+.projeto-linha{display:grid;grid-template-columns:minmax(0,1fr) auto auto 112px;align-items:center;gap:16px;min-height:64px;padding:12px 20px;border:1px solid transparent;border-radius:18px;color:#EDEBFA;text-decoration:none}
+.projeto-nome{overflow:hidden;color:#F4F2FF;font-size:16px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.projeto-conta{color:#C8C6E4;font-size:13px;white-space:nowrap}
+.projeto-conta b{color:#EDEBFA;font-weight:600}
+.projeto-vivo{display:inline-flex;align-items:center;gap:6px}
+.projeto-vivo i{width:7px;height:7px;border-radius:999px;background:#FFC24D}
+.projeto-quando{color:#B9B7D6;font-size:12px;text-align:right;white-space:nowrap}
+.projeto-curta{display:none}
+.grupo-vazio{margin:0;padding:8px 20px 14px;color:#B9B7D6;font-size:13px;line-height:1.45}
+
+/* gaveta Sem projeto (projetos.css) */
+.gaveta{border:1px dashed rgba(233,230,255,.16);border-radius:26px}
+.gaveta summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:56px;padding:0 20px;border-radius:26px;cursor:pointer;list-style:none}
+.gaveta summary::-webkit-details-marker{display:none}
+.gaveta summary::before{content:'›';color:#C8C6E4;transform:rotate(90deg)}
+.gaveta-titulo{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#9798BA}
+.gaveta-resumo{font-size:13px;color:#C8C6E4}
+.gaveta-dica{margin-left:auto;font-size:12px;color:#B9B7D6}
+.gaveta-linha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 96px auto;align-items:center;gap:16px;padding:14px 20px;border-top:1px solid rgba(233,230,255,.1)}
+.gaveta-nome{font:400 15px 'JetBrains Mono',monospace;color:#F4F2FF;overflow-wrap:anywhere}
+.gaveta-cliente{margin-top:3px;font-size:12px;line-height:1.4;color:#B9B7D6}
+.gaveta-cliente b{color:#C8C6E4;font-weight:600}
+.gaveta-cliente .casou{color:#7FE0B5}
+.gaveta-pastas{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gaveta-pasta{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:12px;color:#B9B7D6}
+.gaveta-pasta span{color:#C8C6E4}
+.gaveta-pasta code{font:12px/1.4 'JetBrains Mono',monospace;color:#C8C6E4;overflow-wrap:anywhere}
+.gaveta-acoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.gaveta-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 20px 14px;border-top:1px solid rgba(233,230,255,.1)}
+
+/* botões (projetos.css) */
+.projeto-botao{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid rgba(233,230,255,.16);border-radius:999px;background:transparent;color:#EDEBFA;font-size:13px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.projeto-botao:hover{background:rgba(237,235,250,.08)}
+.projeto-botao.laranja{border:0;background:#F0844C;color:#14132B;font-weight:700}
+.projeto-botao.cheio{border:0;background:#F4F2FF;color:#14132B;font-weight:600}
+.projeto-botao.tracejado{border-style:dashed;color:#C8C6E4}
+.projeto-botao[aria-disabled=true]{opacity:.5;cursor:default}
+.link-acao{display:inline-flex;align-items:center;min-height:44px;color:#9FC2FF;font-size:13px;text-decoration:none}
+.link-acao:hover{text-decoration:underline}
+
+/* página do projeto e do Cliente (projetos.css) */
+.projeto-cabeca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.projeto-cabeca-esquerda{display:flex;align-items:center;gap:12px;min-width:0}
+.projeto-voltar{display:grid;flex:none;place-items:center;width:44px;height:44px;border:1px solid rgba(233,230,255,.18);border-radius:999px;color:#C8C6E4;font-size:22px;text-decoration:none}
+.projeto-nomes{min-width:0}
+.projeto-cliente{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#B9B7D6;font-size:13px}
+.projeto-cliente b{color:#EDEBFA}
+.cliente-escolha{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid rgba(233,230,255,.16);border-radius:12px;background:transparent;color:#EDEBFA;font-size:13px;font-weight:600;cursor:pointer}
+.cliente-escolha svg{width:12px;height:12px;flex:none}
+.projeto-titulo{margin:4px 0 0;overflow-wrap:anywhere;color:#F4F2FF;font:600 22px/1.25 'Unbounded',system-ui,sans-serif}
+.projeto-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.projeto-corpo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px}
+.projeto-principal{display:flex;flex:999 1 600px;flex-direction:column;gap:20px;min-width:0}
+.projeto-aside{display:flex;flex:1 1 320px;flex-direction:column;gap:20px;min-width:0}
+.projeto-vidro,.projeto-lado{display:flex;flex-direction:column;gap:8px;padding:20px}
+.projeto-vidro{border:1px solid rgba(233,230,255,.18);border-radius:26px;background:linear-gradient(160deg,rgba(233,230,255,.12),rgba(233,230,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.projeto-lado{border:1px solid rgba(233,230,255,.1);border-radius:18px;background:rgba(237,235,250,.05)}
+.projeto-secao-cabeca{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px}
+.projeto-rotulo{margin:0;color:#9798BA;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.projeto-resumo{color:#B9B7D6;font-size:12px}
+.projeto-nota{margin:0;color:#9C9BBC;font-size:12px;line-height:1.45}
+.projeto-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 16px;border:1px solid rgba(233,230,255,.1);border-radius:18px;background:rgba(8,9,23,.35)}
+.projeto-item.vez{border-color:rgba(255,107,122,.35)}
+.projeto-item-texto{min-width:0}
+.projeto-item-titulo{color:#F4F2FF;font-size:15px;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.projeto-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:4px;color:#B9B7D6;font-size:12px}
+.projeto-meta b{color:#EDEBFA;font-weight:500}
+.projeto-pasta{display:flex;flex-direction:column;gap:2px}
+.projeto-pasta code{color:#C8C6E4;font:12px 'JetBrains Mono',monospace;word-break:break-all}
+.projeto-pasta.falta b{color:#E9A0FF}
+.projeto-pasta.falta span{color:#E9A0FF;font-size:12px}
+/* aviso de projeto sem pasta no Mac do painel: o mesmo do .launch-sem-pasta da Nova demanda */
+.aviso-sem-pasta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0;padding:12px 16px;border:1px solid rgba(224,112,255,.45);border-radius:14px;background:rgba(224,112,255,.1);color:#F4F2FF;font-size:13px;line-height:1.45}
+.aviso-sem-pasta p{flex:1 1 420px;min-width:0;margin:0}
+.aviso-sem-pasta b{color:#E9A0FF}
+
+/* Ficha e Bloco (novos) */
+.ficha-cabeca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px}
+.ficha-cabeca h2{margin:0;color:#9798BA;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.teto{display:flex;flex-direction:column;gap:6px;min-width:200px}
+.teto-texto{color:#C8C6E4;font-size:12px;white-space:nowrap}
+.teto-texto b{color:#F4F2FF;font-weight:600}
+.teto-barra{height:4px;border-radius:999px;background:rgba(233,230,255,.1);overflow:hidden}
+.teto-barra i{display:block;height:100%;border-radius:999px;background:#C8C6E4}
+.teto.passou .teto-texto{color:#E9A0FF}
+.teto.passou .teto-barra i{background:#E070FF}
+.ficha-sub{margin:0;color:#B9B7D6;font-size:13px;line-height:1.5}
+.blocos{display:flex;flex-direction:column;gap:12px}
+.bloco{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid rgba(233,230,255,.1);border-radius:18px;background:rgba(8,9,23,.35)}
+.bloco.vazio{border-style:dashed;background:transparent}
+.bloco.editando{border-color:#9FC2FF;background:rgba(8,9,23,.55)}
+.bloco-cabeca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:32px}
+.bloco-titulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-width:0;margin:0;color:#F4F2FF;font-size:15px;font-weight:600}
+.bloco-titulo small{color:#9C9BBC;font-size:12px;font-weight:400}
+.bloco-cabeca .link-acao{min-height:32px}
+.bloco-texto{margin:0;color:#EDEBFA;font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.bloco-nada{margin:0;color:#B9B7D6;font-size:13px}
+.bloco-vazio{margin:0;color:#B9B7D6;font-size:13px}
+.bloco-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bloco-acoes .empurra{margin-left:auto}
+.dados{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;color:#B9B7D6;font-size:12px}
+.dado{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid rgba(233,230,255,.16);border-radius:999px;color:#EDEBFA;font-size:12px;white-space:nowrap}
+.dado code,.mono{font:12px 'JetBrains Mono',monospace}
+.linhas{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.linhas li{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:4px 12px;font-size:13px;line-height:1.45;color:#EDEBFA}
+.linhas li code,.linhas li .nome{color:#F4F2FF;font:13px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.linhas li span{min-width:0;overflow-wrap:anywhere}
+.campo{display:flex;flex-direction:column;gap:6px;min-width:0;color:#C8C6E4;font-size:13px}
+.campo-linha{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.campo-linha .campo{flex:1 1 180px}
+.entrada{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(233,230,255,.16);border-radius:14px;background:rgba(8,9,23,.5);color:#EDEBFA;font-size:14px;line-height:1.45}
+textarea.entrada{min-height:120px;resize:vertical}
+select.entrada{appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,#C8C6E4 50%),linear-gradient(135deg,#C8C6E4 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.entrada:focus,.entrada.foco{outline:2px solid #9FC2FF;outline-offset:1px;border-color:transparent}
+.ajuda{color:#B9B7D6;font-size:12px;line-height:1.4}
+.contagem{color:#B9B7D6;font-size:12px}
+.marca{display:flex;align-items:center;gap:10px;min-height:44px;color:#EDEBFA;font-size:13px;cursor:pointer}
+.marca input{width:18px;height:18px;margin:0;accent-color:#F0844C}
+.repo{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) minmax(0,1.6fr);align-items:end;gap:8px 12px;padding-top:10px;border-top:1px solid rgba(233,230,255,.1)}
+.repo:first-of-type{border-top:0;padding-top:0}
+.repo .nome{padding-bottom:12px;color:#F4F2FF;font:13px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.etiquetas{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:46px;padding:6px 8px;border:1px solid rgba(233,230,255,.16);border-radius:14px;background:rgba(8,9,23,.5)}
+.etiqueta{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 4px 0 12px;border:1px solid rgba(233,230,255,.16);border-radius:999px;color:#EDEBFA;font:12px 'JetBrains Mono',monospace;white-space:nowrap}
+.etiqueta button{width:24px;height:24px;border:0;border-radius:999px;background:transparent;color:#B9B7D6;cursor:pointer}
+.etiquetas input{flex:1;min-width:120px;height:30px;border:0;background:transparent;color:#EDEBFA;outline:none;font-size:14px}
+.alerta{margin:0;padding:10px 12px;border:1px solid rgba(224,112,255,.45);border-radius:8px;background:rgba(224,112,255,.1);color:#F4F2FF;font-size:13px;line-height:1.45}
+.alerta b{color:#E9A0FF}
+
+/* resumo das Fichas na página do projeto (novo) */
+.ficha-resumo{display:flex;flex-direction:column;gap:8px;padding:12px 0 4px;border-top:1px solid rgba(233,230,255,.1)}
+.ficha-resumo:first-of-type{border-top:0;padding-top:0}
+.ficha-resumo-topo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px}
+.ficha-resumo-topo b{color:#F4F2FF;font-size:15px;font-weight:600}
+.estados-blocos{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.estados-blocos li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:#EDEBFA;font-size:13px}
+.estados-blocos li span{color:#9C9BBC;font-size:12px;white-space:nowrap}
+.estados-blocos li.falta span{color:#C8C6E4}
+.vez-linha{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid rgba(255,107,122,.35);border-radius:14px;font-size:13px;line-height:1.45}
+.vez-linha p{flex:1 1 160px;margin:0;min-width:0}
+
+/* proposta da Análise (novo) */
+.proposta-faixa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;padding:16px 20px;border:1px solid rgba(183,156,255,.45);border-radius:22px;background:linear-gradient(160deg,rgba(183,156,255,.14),rgba(183,156,255,.03))}
+.proposta-faixa h2{margin:0;color:#F4F2FF;font-size:16px;font-weight:600}
+.proposta-faixa p{margin:4px 0 0;color:#C8C6E4;font-size:13px;line-height:1.45}
+.modo{display:inline-flex;align-items:center;height:22px;margin-right:8px;padding:0 8px;border:1px solid #B79CFF;border-radius:999px;color:#CDB9FF;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;vertical-align:2px}
+.progresso{display:flex;flex-direction:column;gap:6px;min-width:180px}
+.achados{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid rgba(233,230,255,.1);border-radius:18px}
+.achados h3{margin:0;color:#9798BA;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.achados ul{display:flex;flex-direction:column;gap:6px;margin:0;padding:0 0 0 18px;color:#EDEBFA;font-size:13px;line-height:1.5}
+.lado-a-lado{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.versao{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border:1px solid rgba(233,230,255,.1);border-radius:14px}
+.versao h4{margin:0;color:#9798BA;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.versao.proposto{border-color:rgba(183,156,255,.45);background:rgba(183,156,255,.06)}
+.versao.proposto h4{color:#CDB9FF}
+.versao .bloco-texto{font-size:13px}
+.resposta{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#C8C6E4;white-space:nowrap}
+.resposta.aceito{color:#7FE0B5}
+.bloco.respondido{background:transparent}
+.estado-caixa{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px dashed rgba(233,230,255,.16);border-radius:18px;font-size:13px;line-height:1.5}
+.estado-caixa p{margin:0}
+.estado-caixa .titulo-estado{color:#F4F2FF;font-weight:600}
+
+/* janela (ajustes.css, #projeto-janela) e escolha do Cliente */
+.picker{width:min(420px,100%);padding:24px;border:1px solid rgba(233,230,255,.18);border-radius:26px;background:linear-gradient(170deg,rgba(233,230,255,.12),rgba(233,230,255,.035)),#0E1024;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:18px}
+.picker-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 12px}
+.picker-head h2{margin:0;font:500 22px/1.2 'Unbounded',system-ui,sans-serif;color:#F4F2FF}
+.picker-sub{grid-column:1/-1;margin:14px 0 0;font-size:14px;line-height:1.45;color:#B9B7D6}
+.fechar{width:44px;height:44px;border:0;border-radius:999px;background:transparent;color:#C8C6E4;font-size:20px}
+.picker-pe{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.lista-escolha{display:flex;flex-direction:column;gap:2px;width:280px;margin:0;padding:6px;list-style:none;border:1px solid rgba(233,230,255,.18);border-radius:14px;background:linear-gradient(170deg,rgba(42,45,92,.97),rgba(20,22,52,.98));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 24px 60px rgba(0,0,0,.5)}
+.lista-escolha li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;padding:0 10px;border-radius:8px;color:#E4E2F8;font-size:13px}
+.lista-escolha li[aria-selected=true]{background:rgba(240,132,76,.12);outline:1px solid rgba(240,132,76,.5)}
+.lista-escolha li.separa{border-top:1px solid rgba(233,230,255,.1);border-radius:0 0 8px 8px;margin-top:4px;padding-top:4px}
+.lista-escolha small{color:#B9B7D6;font-size:12px}
+.estados-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.estado-legenda{margin:0 0 8px;color:#9C9BBC;font-size:12px}
+.secao-titulo{margin:0 0 16px;font:600 18px/1.3 'Unbounded',system-ui,sans-serif;color:#F4F2FF}
+
+/* estreito (celular, como o @container de 640 e o @media de 720 de projetos.css) */
+@container (max-width: 640px){
+  .projeto-linha{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;min-height:56px;padding:8px 12px}
+  .projeto-linha .projeto-nome{font-size:15px}
+  .projeto-linha .projeto-curta{display:block;grid-column:1;color:#B9B7D6;font-size:12px}
+  .projeto-linha>.projeto-chip{grid-column:2;grid-row:1/3;width:10px;height:10px;padding:0;border:0;overflow:hidden;background:#FF6B7A;font-size:0}
+  .projeto-linha>.projeto-chip i{display:none}
+  .projeto-linha .projeto-conta,.projeto-linha .projeto-quando,.projeto-linha .projeto-sem-vez{display:none}
+  .projetos-grupo{padding:12px 4px 4px;border-radius:22px}
+  .grupo-cabeca{padding:0 12px}
+  .grupo-ficha{margin-left:0;flex-basis:100%}
+  .grupo-vazio{padding:4px 12px 10px}
+  .gaveta summary{padding:0 14px}
+  .gaveta-dica{margin-left:0}
+  .gaveta-linha{grid-template-columns:minmax(0,1fr) auto;padding:12px 14px}
+  .gaveta-pastas,.gaveta-acoes{grid-column:1/-1}
+  .gaveta-acoes{justify-content:flex-start}
+  .gaveta-acoes .projeto-botao{flex:1 1 auto}
+  .gaveta-pe{padding:12px 14px}
+  .projetos{gap:16px}
+  .projetos-cabeca-acoes{width:100%}
+  .projetos-cabeca-acoes .projeto-botao{flex:1 1 auto}
+  .projeto-titulo{font-size:16px}
+  .projeto-acoes{width:100%}
+  .projeto-acoes .projeto-botao{flex:1 1 auto}
+  .projeto-item{grid-template-columns:minmax(0,1fr)}
+  .projeto-vidro,.projeto-lado{padding:16px}
+  .projeto-vidro{border-radius:22px}
+  .lado-a-lado{grid-template-columns:minmax(0,1fr)}
+  .linhas li{grid-template-columns:minmax(0,1fr)}
+  .repo{grid-template-columns:minmax(0,1fr)}
+  .repo .nome{padding-bottom:0}
+  .bloco{padding:12px 14px}
+  .bloco-acoes .projeto-botao{flex:1 1 auto}
+  .bloco-acoes .empurra{margin-left:0}
+  .teto{min-width:0;width:100%}
+  .proposta-faixa{padding:14px 16px}
+  .progresso{width:100%}
+  .aviso-sem-pasta .projeto-botao{flex:1 1 auto}
+  .entrada{font-size:16px}
+}
+</style>
+</helmet>
+<div class="ceu cels" style="width: 880px; min-height: 2650px"><div class="cel-col"><span class="cel-rotulo">320 px</span><div class="cel ceu" style="width: 320px"><header class="cel-topo"><button class="icone-botao" type="button" aria-label="Abrir o menu"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"></path></svg></button><h1>Projetos</h1><button class="icone-botao" type="button" aria-label="Nova demanda"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"></path></svg></button></header><div class="projetos "><header class="projeto-cabeca"><div class="projeto-cabeca-esquerda"><a class="projeto-voltar" href="#" aria-label="Voltar aos Projetos">‹</a><div class="projeto-nomes"><div class="projeto-cliente">Cliente</div><h1 class="projeto-titulo">OAB-RJ</h1></div></div><div class="projeto-acoes"><button class="projeto-botao " type="button">Editar</button></div></header><div class="projeto-corpo"><div class="projeto-principal"><section class="projeto-vidro"><div class="ficha-cabeca"><h2>Ficha do cliente</h2><div class="teto "><span class="teto-texto"><b>2.252</b> de 3.000 caracteres</span><span class="teto-barra" aria-hidden="true"><i style="width: 75%"></i></span></div></div><p class="ficha-sub">Vai no começo de toda sessão que o painel abre nos projetos da OAB-RJ, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.</p><div class="blocos"><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Quem é</h3><a class="link-acao" href="#">Editar</a></div><p class="bloco-texto">Ordem dos Advogados do Brasil, seccional do Rio de Janeiro. O trabalho é para a TI da seccional: os sistemas internos (intranet, convênios, anuidades) e a área restrita do advogado.</p></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Pessoas</h3><a class="link-acao" href="#">Editar</a></div><p class="bloco-texto">Coordenação de TI: aprova o que vai para produção.
+Infraestrutura: cuida dos servidores, do Portainer e do Kong.
+O time de desenvolvimento trabalha nos mesmos repositórios, sem o painel.</p></section><section class="bloco editando"><div class="bloco-cabeca"><h3 class="bloco-titulo">Rede e acesso</h3><span class="projeto-resumo">editando</span></div><div class="campo-linha"><label class="campo">Rede<select class="entrada"><option>oab-vpn</option><option>onebeat-vpn</option><option>internet</option></select></label><span class="ajuda" style="flex: 1 1 220px; padding-bottom: 4px">O Teste de rede e a escolha da máquina usam esta rede em todos os projetos do Cliente. As redes vêm dos Ajustes.</span></div><label class="campo">Texto<textarea class="entrada foco">VPN Cisco AnyConnect. O mapa dos servidores, as rotas e o que fazer quando um host não responde estão na skill oab-servidores: carregue-a antes de entrar em qualquer servidor.
+Ler e investigar à vontade; mudar algo (restart, deploy, config) só com o OK do dono.</textarea></label><span class="contagem">Este Bloco: 312 caracteres · cabem mais 748 na Ficha</span><label class="marca"><input type="checkbox">Nada específico neste Cliente</label><div class="bloco-acoes"><span class="empurra"></span><button class="projeto-botao " type="button">Cancelar</button><button class="projeto-botao cheio" type="button">Salvar o Bloco</button></div></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Bancos</h3><a class="link-acao" href="#">Editar</a></div><div class="dados"><span class="dado"><code>oab-mysql-hml</code></span><span class="dado"><code>oab-mysql-prod</code></span></div><p class="bloco-texto">O de produção escreve em toda a OAB: ali, só db query. MySQL 5.7: use EXPLAIN FORMAT=JSON.</p></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Regras do cliente</h3><a class="link-acao" href="#">Editar</a></div><p class="bloco-nada">Nada específico.</p></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Janela de publicação <small>Bloco a mais</small></h3><span class="bloco-acoes"><a class="link-acao" href="#">Editar</a><a class="link-acao" href="#">Tirar</a></span></div><p class="bloco-texto">Produção só de terça a quinta, até as 16 h.</p></section></div><button class="projeto-botao tracejado" type="button"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"></path></svg>Bloco a mais</button></section></div><aside class="projeto-aside"><section class="projeto-lado"><div class="projeto-secao-cabeca"><h2 class="projeto-rotulo">Análise da ficha</h2></div><p class="projeto-nota">Lê os projetos do Cliente, sem mexer em nada, e propõe o texto de cada Bloco. Nada muda na Ficha até você aceitar, Bloco a Bloco.</p><button class="projeto-botao " type="button">Analisar a ficha</button></section><section class="projeto-lado"><div class="projeto-secao-cabeca"><h2 class="projeto-rotulo">Projetos</h2><span class="projeto-resumo">3</span></div><div class="projeto-item"><div class="projeto-item-texto"><a class="projeto-item-titulo" href="#">oabrj-recuperacao-anuidades</a><div class="projeto-meta"><span class="projeto-chip vez"><i></i>Sua vez</span>2 demandas abertas</div></div></div><div class="projeto-item"><div class="projeto-item-texto"><a class="projeto-item-titulo" href="#">intranet</a><div class="projeto-meta">1 demanda aberta · sem pasta no Mac do painel</div></div></div><div class="projeto-item"><div class="projeto-item-texto"><a class="projeto-item-titulo" href="#">oabrj-convenios</a><div class="projeto-meta">nenhuma demanda aberta</div></div></div></section></aside></div></div></div></div><div class="cel-col"><span class="cel-rotulo">390 px</span><div class="cel ceu" style="width: 390px"><header class="cel-topo"><button class="icone-botao" type="button" aria-label="Abrir o menu"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"></path></svg></button><h1>Projetos</h1><button class="icone-botao" type="button" aria-label="Nova demanda"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"></path></svg></button></header><div class="projetos "><header class="projeto-cabeca"><div class="projeto-cabeca-esquerda"><a class="projeto-voltar" href="#" aria-label="Voltar aos Projetos">‹</a><div class="projeto-nomes"><div class="projeto-cliente">Cliente</div><h1 class="projeto-titulo">OAB-RJ</h1></div></div><div class="projeto-acoes"><button class="projeto-botao " type="button">Editar</button></div></header><div class="projeto-corpo"><div class="projeto-principal"><section class="projeto-vidro"><div class="ficha-cabeca"><h2>Ficha do cliente</h2><div class="teto "><span class="teto-texto"><b>2.252</b> de 3.000 caracteres</span><span class="teto-barra" aria-hidden="true"><i style="width: 75%"></i></span></div></div><p class="ficha-sub">Vai no começo de toda sessão que o painel abre nos projetos da OAB-RJ, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.</p><div class="blocos"><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Quem é</h3><a class="link-acao" href="#">Editar</a></div><p class="bloco-texto">Ordem dos Advogados do Brasil, seccional do Rio de Janeiro. O trabalho é para a TI da seccional: os sistemas internos (intranet, convênios, anuidades) e a área restrita do advogado.</p></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Pessoas</h3><a class="link-acao" href="#">Editar</a></div><p class="bloco-texto">Coordenação de TI: aprova o que vai para produção.
+Infraestrutura: cuida dos servidores, do Portainer e do Kong.
+O time de desenvolvimento trabalha nos mesmos repositórios, sem o painel.</p></section><section class="bloco editando"><div class="bloco-cabeca"><h3 class="bloco-titulo">Rede e acesso</h3><span class="projeto-resumo">editando</span></div><div class="campo-linha"><label class="campo">Rede<select class="entrada"><option>oab-vpn</option><option>onebeat-vpn</option><option>internet</option></select></label><span class="ajuda" style="flex: 1 1 220px; padding-bottom: 4px">O Teste de rede e a escolha da máquina usam esta rede em todos os projetos do Cliente. As redes vêm dos Ajustes.</span></div><label class="campo">Texto<textarea class="entrada foco">VPN Cisco AnyConnect. O mapa dos servidores, as rotas e o que fazer quando um host não responde estão na skill oab-servidores: carregue-a antes de entrar em qualquer servidor.
+Ler e investigar à vontade; mudar algo (restart, deploy, config) só com o OK do dono.</textarea></label><span class="contagem">Este Bloco: 312 caracteres · cabem mais 748 na Ficha</span><label class="marca"><input type="checkbox">Nada específico neste Cliente</label><div class="bloco-acoes"><span class="empurra"></span><button class="projeto-botao " type="button">Cancelar</button><button class="projeto-botao cheio" type="button">Salvar o Bloco</button></div></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Bancos</h3><a class="link-acao" href="#">Editar</a></div><div class="dados"><span class="dado"><code>oab-mysql-hml</code></span><span class="dado"><code>oab-mysql-prod</code></span></div><p class="bloco-texto">O de produção escreve em toda a OAB: ali, só db query. MySQL 5.7: use EXPLAIN FORMAT=JSON.</p></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Regras do cliente</h3><a class="link-acao" href="#">Editar</a></div><p class="bloco-nada">Nada específico.</p></section><section class="bloco "><div class="bloco-cabeca"><h3 class="bloco-titulo">Janela de publicação <small>Bloco a mais</small></h3><span class="bloco-acoes"><a class="link-acao" href="#">Editar</a><a class="link-acao" href="#">Tirar</a></span></div><p class="bloco-texto">Produção só de terça a quinta, até as 16 h.</p></section></div><button class="projeto-botao tracejado" type="button"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"></path></svg>Bloco a mais</button></section></div><aside class="projeto-aside"><section class="projeto-lado"><div class="projeto-secao-cabeca"><h2 class="projeto-rotulo">Análise da ficha</h2></div><p class="projeto-nota">Lê os projetos do Cliente, sem mexer em nada, e propõe o texto de cada Bloco. Nada muda na Ficha até você aceitar, Bloco a Bloco.</p><button class="projeto-botao " type="button">Analisar a ficha</button></section><section class="projeto-lado"><div class="projeto-secao-cabeca"><h2 class="projeto-rotulo">Projetos</h2><span class="projeto-resumo">3</span></div><div class="projeto-item"><div class="projeto-item-texto"><a class="projeto-item-titulo" href="#">oabrj-recuperacao-anuidades</a><div class="projeto-meta"><span class="projeto-chip vez"><i></i>Sua vez</span>2 demandas abertas</div></div></div><div class="projeto-item"><div class="projeto-item-texto"><a class="projeto-item-titulo" href="#">intranet</a><div class="projeto-meta">1 demanda aberta · sem pasta no Mac do painel</div></div></div><div class="projeto-item"><div class="projeto-item-texto"><a class="projeto-item-titulo" href="#">oabrj-convenios</a><div class="projeto-meta">nenhuma demanda aberta</div></div></div></section></aside></div></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":2650}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

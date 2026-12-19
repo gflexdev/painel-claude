@@ -28,6 +28,8 @@ import { createDetailActions } from './session-actions.js';
 const REFRESH_AFTER_DECISION_MS = 1500;
 /** Depois de mandar, a conversa relê para a mensagem entrar no lugar dela (com a resposta, se veio). */
 const RELER_DEPOIS_DE_MANDAR_MS = 600;
+/** As linhas do bloco Sessão com caminho ou nome de branch: na letra de código. */
+const DE_CODIGO = new Set(['Pasta', 'Branch', 'Base', 'Worktree']);
 
 const $ = (id) => document.getElementById(id);
 const WIDE = '(min-width: 900px)';
@@ -184,20 +186,29 @@ export function createDetail({
     $('sessao-contexto-texto').textContent = contexto.usado;
   }
 
-  /** O bloco Sessão da coluna da direita: máquina, modelo, pasta e há quanto tempo está aberta. */
+  /**
+   * O bloco Sessão da coluna da direita: máquina, modelo, pasta, o worktree da sessão que escreve (branch, base e a
+   * pasta dele, ADR 0015) e há quanto tempo está aberta.
+   */
   function fillInfo(data) {
+    const { worktree, branch, base } = data.motorInfo ?? {};
     const dados = [
       // A Sessão do próprio Mac vem com a máquina vazia.
       ['Máquina', data.machine || nomeLocal()],
       ['Modelo', data.model],
-      ['Pasta', placeOf(data)],
+      ['Pasta', placeOf(data), data.cwd],
+      ['Branch', branch],
+      ['Base', base],
+      ['Worktree', worktree?.split('/').at(-1), worktree],
       ['Aberta há', Number.isFinite(data.startedAt) ? tempoFalado(data.startedAt, serverNow()) : ''],
     ].filter(([, valor]) => valor);
-    $('sessao-info-lista').replaceChildren(...dados.flatMap(([nome, valor]) => {
+    $('sessao-info-lista').replaceChildren(...dados.flatMap(([nome, valor, inteiro]) => {
       const dd = el('dd', '', valor);
-      // O valor corta numa linha (a coluna estreita tem 232 px): o inteiro fica no title; na Pasta, o caminho todo.
-      dd.title = nome === 'Pasta' && data.cwd ? data.cwd : valor;
-      dd.classList.toggle('sessao-pasta', nome === 'Pasta');
+      // O valor corta numa linha (a coluna estreita tem 232 px): o inteiro fica no title; na Pasta e no Worktree, o caminho todo.
+      dd.title = inteiro || valor;
+      dd.classList.toggle('sessao-pasta', DE_CODIGO.has(nome));
+      // Branch e Base quebram em vez de cortar: o title não chega no toque nem no teclado.
+      dd.classList.toggle('sessao-quebra', nome === 'Branch' || nome === 'Base');
       return [el('dt', '', nome), dd];
     }));
   }
@@ -294,11 +305,13 @@ export function createDetail({
   }
 
   /**
-   * O que pede decisão (decisão 5): o pedido, a faixa "Concluir a demanda?" ou a Proposta do Claude, nesta ordem. Os
+   * O que pede decisão (decisão 5): o pedido, o cartão de Máquina da filha, a faixa "Concluir a demanda?" ou a
+   * Proposta do Claude, nesta ordem. Os
    * botões do primeiro ficam no pé; a mensagem fica atrás do botão "Mensagem" (Web-Sessao-Pedido, Cel-Pedido).
    */
   function decisaoAberta() {
     if (shown) return 'pedido';
+    if (!$('motor-filha').hidden) return 'filha';
     if (!$('motor-faixa').hidden) return 'faixa';
     if (!$('motor-proposta').hidden) return 'proposta';
     return null;
@@ -309,6 +322,7 @@ export function createDetail({
     $('req-actions').hidden = decisao !== 'pedido';
     $('motor-faixa-botoes').hidden = decisao !== 'faixa';
     $('motor-proposta-botoes').hidden = decisao !== 'proposta';
+    $('motor-filha-botoes').hidden = decisao !== 'filha';
     $('sessao-pe-botoes').hidden = !decisao;
     const guardada = Boolean(decisao) && !('escrevendo' in dialog.dataset);
     $('act-message').hidden = !(guardada && chatBox.disponivel());

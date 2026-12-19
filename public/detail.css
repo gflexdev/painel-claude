@@ -554,6 +554,8 @@
   color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); line-height: 1.45;
 }
 .motor-demanda-nome { margin: 0; font-weight: 600; color: var(--cb-tinta-forte); }
+.motor-demanda-link { color: inherit; text-decoration-color: var(--cb-linha-forte); text-underline-offset: 3px; }
+.motor-demanda-link:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; border-radius: var(--cb-raio-mini); }
 
 /* ---------- A visão #/sessao/<id> no largo (ADR 0010, quadros Web-Sessao, Web-Sessao-Pedido e Sessao-Estados) ---------- */
 /* O vidro sai da caixa e fica só na conversa; a coluna da direita são blocos soltos sobre o céu (quadro Web-Sessao). */
@@ -638,7 +640,7 @@
 .sessao-pe-botoes > :not(#act-message) { margin-left: auto; }
 .sessao-pe-botoes .req-actions { display: flex; gap: var(--cb-esp-2); }
 .sessao-pe-botoes .req-btn { min-width: 112px; }
-.sessao-pe-botoes :is(.motor-faixa-botoes, .motor-proposta-botoes) { display: flex; gap: var(--cb-esp-2); }
+.sessao-pe-botoes :is(.motor-faixa-botoes, .motor-proposta-botoes, .motor-filha-botoes) { display: flex; gap: var(--cb-esp-2); }
 /* Continuar e Concluir, Agora não e a Proposta: neutros, o de aceitar cheio (divergência 3 do #192). */
 .detail .sessao-pe-botoes .act-btn { min-height: 48px; padding: 0 var(--cb-esp-5); border-radius: var(--cb-raio-m); font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto); }
 .detail .sessao-pe-botoes #act-message { background: none; }
@@ -716,6 +718,7 @@
 .sessao-dados dt { color: var(--cb-tinta-apagada); }
 .sessao-dados dd { margin: 0; color: var(--cb-tinta-forte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sessao-dados .sessao-pasta { font: var(--cb-letra-p) / 1.6 var(--cb-fonte-codigo); }
+.sessao-dados .sessao-quebra { white-space: normal; overflow-wrap: anywhere; }
 .sessao-contexto { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
 .sessao-contexto[hidden] { display: none; }
 .sessao-contexto-linha { display: flex; justify-content: space-between; margin: 0; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
@@ -890,6 +893,9 @@
   .sessao-pe { padding: var(--cb-esp-3) var(--cb-esp-3-5) calc(var(--cb-esp-3-5) + env(safe-area-inset-bottom)); }
   .sessao-pe-botoes { flex-wrap: nowrap; }
   .sessao-pe-botoes > :is(.req-actions, .motor-faixa-botoes, .motor-proposta-botoes) { flex: 1; min-width: 0; }
+  /* Os botões da filha não encolhem abaixo do texto: sem lugar ao lado de "Mensagem", descem para uma linha só deles. */
+  .sessao-pe-botoes:has(> .motor-filha-botoes:not([hidden])) { flex-wrap: wrap; }
+  .sessao-pe-botoes > .motor-filha-botoes { flex: 1; }
   .sessao-pe-botoes .req-btn { flex: 1; min-width: 0; }
   .sessao-pe-botoes .req-btn.allow { flex: 1.4; }
   .detail .sessao-pe-botoes .act-btn { flex: 1; padding: 0 var(--cb-esp-3); }

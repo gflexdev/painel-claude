@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular, Nova demanda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+.arc{position:absolute;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.ceu{font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F)}
+.vidro{border-radius:28px;background:linear-gradient(170deg,rgba(233,230,255,.1),rgba(233,230,255,.03));border:1px solid rgba(233,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.janela{border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.96),rgba(16,19,43,.98));border:1px solid rgba(233,230,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.55)}
+.bt{min-height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none;box-sizing:border-box}
+.bt:hover{background:rgba(233,230,255,.14);color:#F4F2FF}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent}
+.bt.g{min-height:48px;padding:0 20px;border-radius:14px;font-size:15px}
+.bt.toque{min-height:44px}
+.ico{width:36px;height:36px;border-radius:12px;border:1px solid rgba(233,230,255,.14);background:rgba(233,230,255,.04);color:#C8C6E4;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;padding:0}
+.bt:focus-visible,.ico:focus-visible,.mq:focus-within,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.rot{margin:0;font-size:12px;font-weight:600;letter-spacing:.02em;color:#9798BA}
+.secao{margin:0;font-size:14px;font-weight:600;color:#C8C6E4}
+.bloco{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)}
+.tracejado{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;border:1px dashed rgba(233,230,255,.28)}
+.aceso{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:22px;background:linear-gradient(160deg,rgba(255,107,122,.18),rgba(255,107,122,.04));border:1px solid rgba(255,107,122,.55)}
+.nota{font-size:12px;line-height:1.45;color:#9C9BBC}
+.texto{font-size:14px;line-height:1.45;color:#C8C6E4}
+.forte{color:#F4F2FF;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace;font-weight:400;font-size:12px;color:#B9B7D6;overflow-wrap:anywhere}
+.corta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pilula{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.campo{display:grid;gap:8px;min-width:0;font-size:14px;color:#C8C6E4}
+.inp{width:100%;min-height:46px;box-sizing:border-box;padding:11px 12px;border:1px solid rgba(233,230,255,.16);border-radius:14px;background:rgba(8,9,23,.5);color:#EDEBFA;font:400 16px/1.45 'Instrument Sans',sans-serif}
+.mqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0;padding:0;border:0;min-width:0}
+.mq{position:relative;display:flex;flex-direction:column;gap:6px;min-height:96px;box-sizing:border-box;padding:12px 14px;border:1px solid rgba(233,230,255,.2);border-radius:18px;background:rgba(8,9,23,.35);color:#C8C6E4;cursor:pointer;min-width:0}
+.mq input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.mq.marcada{border:2px solid #F0844C;background:rgba(240,132,76,.12);color:#F4F2FF}
+.mq.filtrada{border-style:dashed;background:transparent}
+.mq.marcada.filtrada{border-color:#E9A0FF;background:rgba(224,112,255,.08)}
+.mq-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mq-nome{font-size:15px;font-weight:600;color:#F4F2FF}
+.selo{padding:3px 8px;border-radius:999px;background:#F0844C;color:#14132B;font-size:11px;font-weight:700;white-space:nowrap}
+.mq-linha{font-size:13px;line-height:1.4;color:#C8C6E4}
+.mq-linha.alerta{color:#E9A0FF}
+.mq-rede{display:flex;align-items:center;gap:6px;font-size:12px;color:#B9B7D6}
+.ponto{flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#7FE0B5}
+.ponto.nao{background:transparent;border:1.5px solid #E9A0FF}
+.dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13px}
+.dl dt{color:#9C9BBC}.dl dd{margin:0;color:#EDEBFA;min-width:0}
+.ticket{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 10px;padding:9px 10px;border-radius:12px;align-items:start}
+.ticket .ic{grid-row:span 2;margin-top:2px;color:#9C9BBC}
+.ticket .tt{font-size:13px;color:#F4F2FF;line-height:1.35}
+.ticket .num{font-family:'JetBrains Mono',monospace;font-size:12px;color:#B9B7D6;margin-right:6px}
+.ticket .sub{font-size:12px;line-height:1.4;color:#9C9BBC;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.ticket.feito .tt{color:#B9B7D6}
+.ticket.livre{background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.12)}
+.sessao{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);align-items:center;gap:14px;padding:12px 14px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.08)}
+.sessao:hover{background:rgba(233,230,255,.08)}
+.sessao.espera{background:rgba(255,107,122,.08);border-color:rgba(255,107,122,.4)}
+.cab{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);gap:14px;padding:0 15px;font-size:12px;font-weight:600;color:#9798BA}
+.fone{position:relative;flex:none;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;border-radius:34px;border:1px solid rgba(233,230,255,.14);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.rotfone{font-size:13px;font-weight:600;color:#B9B7D6}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width:400px;box-sizing:border-box;padding:24px 40px;background:#080917;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA"><div style="display:flex;flex-direction:column;gap:10px"><span class="rotfone">320 px, a folha inteira rolada</span><div class="fone ceu" style="width:320px;min-height:1270px"><div style="display:flex;flex-direction:column;gap:20px;padding:14px 14px 24px">
+<header style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><h2 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:19px;line-height:1.3;color:#F4F2FF">Nova demanda</h2><p style="margin:0;font-size:14px;line-height:1.45;color:#B9B7D6">Abre a Sessão principal da Demanda. <b style="color:#EDEBFA">Livre</b>, você conduz; <b style="color:#EDEBFA">Investigação</b> e <b style="color:#EDEBFA">Análise</b> só leem e entregam à Demanda.</p></div><button type="button" class="ico" aria-label="Fechar" style="width:44px;height:44px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></header>
+<form style="display:flex;flex-direction:column;gap:18px">
+<label class="campo">Título<input class="inp" type="text" value="Clientes, Fichas e o trabalho pelo painel"></label>
+<div class="campo"><label for="np-c0">Projeto</label>
+<div id="np-c0" class="inp" style="display:flex;align-items:center;justify-content:space-between">painel-claude<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div>
+
+<span style="font-size:12px;color:#B9B7D6">Rede do projeto: <b style="color:#C8C6E4">internet</b>, pela Ficha da GFLEX</span></div>
+<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)"><span style="flex:none;color:#C8C6E4;margin-top:1px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg></span><span style="font-size:13px;line-height:1.45;color:#C8C6E4">A Sessão principal abre no <b style="color:#F4F2FF">mac-m4</b>, o Mac do painel, num worktree novo a partir de <span class="mono" style="font-size:12px">origin/main</span>. As filhas abrem onde você escolher, quando a principal propuser ou você pedir.</span></div>
+<label class="campo"><span>Spec da demanda <span style="color:#9C9BBC">(opcional)</span></span>
+<input class="inp mono" style="font-size:15px" type="text" value="gflexdev/painel-claude#223" placeholder="dono/repo#N" autocomplete="off">
+<span style="font-size:12px;line-height:1.45;color:#B9B7D6">A issue com os Tickets como sub-issues. Com ela, a página da Demanda mostra o Mapa.</span></label>
+<fieldset class="mqs" style="grid-template-columns:1fr"><legend class="rot" style="padding:0;margin-bottom:8px">Modo</legend><label class="mq marcada" style="min-height:0;border-color:#EDEBFA;background:rgba(237,235,250,.1)"><input type="radio" name="modo1" checked><span class="mq-nome" style="color:#F4F2FF">Livre</span><span class="mq-linha">Você conduz; escreve num worktree próprio.</span></label><label class="mq" style="min-height:0;"><input type="radio" name="modo1"><span class="mq-nome" style="color:#8FE6EE">Investigação</span><span class="mq-linha">Só lê e entrega à Demanda.</span></label><label class="mq" style="min-height:0;"><input type="radio" name="modo1"><span class="mq-nome" style="color:#CDB9FF">Análise</span><span class="mq-linha">Só lê e entrega um plano.</span></label></fieldset>
+<div class="campo"><span>Modelo</span><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="bt" aria-pressed="false" style="border-radius:999px">Sonnet 5.5</button><button type="button" class="bt cheio" aria-pressed="true" style="border-radius:999px">Opus 5.5</button></div></div>
+<label class="campo">Primeiro pedido<textarea class="inp" rows="3" style="resize:none">Levante a Spec #223 e proponha a ordem das filhas.</textarea></label>
+<label style="display:flex;min-height:44px;align-items:center;gap:12px;font-size:14px;color:#EDEBFA"><span aria-hidden="true" style="flex:none;width:40px;height:24px;border-radius:12px;background:#7FB2FF;position:relative"><span style="position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#14132B"></span></span><input type="checkbox" checked style="position:absolute;opacity:0;width:1px;height:1px"><span>Vigiar (avisar quando precisar de você)</span></label>
+<div style="display:flex;gap:10px"><button type="button" class="bt leve g" style="flex:1">Cancelar</button><button type="submit" class="bt cheio g" style="flex:2">Abrir demanda</button></div>
+</form>
+</div></div><p class="nota" style="margin:4px 0 0;width:320px">No celular a Nova demanda é o + do topo e abre em tela cheia.</p></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":1420}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

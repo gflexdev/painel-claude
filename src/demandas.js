@@ -4,7 +4,8 @@
 // O estado calculado (spec 3.8) vem do banco e do store, nunca marcado à mão: sobrevive ao painel reiniciar.
 // criarEstadoDe recebe o banco e o status de cada sessão por injeção; não faz I/O próprio.
 import { randomUUID } from 'node:crypto';
-import { MODOS, daMesa } from './modos.js';
+import { specDe } from './mapa.js';
+import { MODOS, daMesa, ehLeitura } from './modos.js';
 
 /** Lista fixa: o motor passa o apelido ao `claude`, que escolhe a versão mais nova de cada um. */
 export const MODELOS = Object.freeze(['opus', 'sonnet', 'haiku']);
@@ -15,7 +16,7 @@ const texto = (valor) => (typeof valor === 'string' ? valor.trim() : '');
 
 /**
  * Corpo de POST /api/demandas → campos limpos. Lança Error com a mensagem para a pessoa.
- * @param {object} corpo { titulo, pasta, modelo?, pedido, vigiar? }
+ * @param {object} corpo { titulo, pasta, modelo?, pedido, vigiar?, spec? } (spec: a issue `dono/repo#N`, #250)
  * @param {string[]} pastas pastas de projeto conhecidas (só nelas o painel abre sessão)
  */
 export function pedidoDeDemanda(corpo, pastas) {
@@ -30,7 +31,7 @@ export function pedidoDeDemanda(corpo, pastas) {
   if (!MODELOS.includes(modelo)) throw new Error('o modelo deve ser opus, sonnet ou haiku');
   const modo = corpo.modo ?? 'livre';
   if (typeof modo !== 'string' || !Object.hasOwn(MODOS, modo) || daMesa(modo)) throw new Error('o modo deve ser livre, investigacao ou analise');
-  return { titulo, pasta: corpo.pasta, modelo, modo, pedido, vigiar: corpo.vigiar === true };
+  return { titulo, pasta: corpo.pasta, modelo, modo, pedido, vigiar: corpo.vigiar === true, spec: specDe(corpo.spec) };
 }
 
 /** Corpo de POST /api/sessions/:id/livre → { pedido, comEntrega }. Lança Error com a mensagem para a pessoa. */
@@ -43,9 +44,12 @@ export function pedidoDeLivre(corpo) {
 
 /**
  * O estado da demanda, o primeiro que valer (spec 3.8). "Viva" é a sessão não encerrada, Desligada inclusive.
+ * "Terminou sem entrega" (#240): a sessão de leitura acabou o turno sem uma entrega nova depois do último pedido; o
+ * `sessaoId` leva ao Detalhe dela.
  * @param {{ demanda: object, sessoes: object[], entregas: object[] }} dados as sessões do banco com o `status` do
- *   store; as entregas da mais nova para a mais velha (basta a mais nova)
- * @returns {{ estado: 'concluida' | 'sua-vez' | 'em-andamento' | 'entregue' | 'parada', modo?: string }}
+ *   store e o `ultimoTurno` ({ fim, duracaoMs, modo }) do banco; as entregas da mais nova para a mais velha (basta a
+ *   mais nova)
+ * @returns {{ estado: 'concluida' | 'sua-vez' | 'em-andamento' | 'sem-entrega' | 'entregue' | 'parada', modo?: string, sessaoId?: string }}
  */
 export function estadoDaDemanda({ demanda, sessoes, entregas }) {
   if (demanda.concluidaEm) return { estado: 'concluida' };
@@ -56,8 +60,13 @@ export function estadoDaDemanda({ demanda, sessoes, entregas }) {
   }
   const trabalhando = vivas.find((sessao) => sessao.status === 'working');
   if (trabalhando) return { estado: 'em-andamento', modo: trabalhando.modo };
+  const semEntrega = vivas.find((sessao) => terminouSemEntrega(sessao.ultimoTurno, maisNova));
+  if (semEntrega) return { estado: 'sem-entrega', sessaoId: semEntrega.id };
   return { estado: entregas.length ? 'entregue' : 'parada' };
 }
+
+/** O último turno foi de leitura e nenhuma entrega nasceu desde o começo dele (o pedido que o abriu). */
+const terminouSemEntrega = (turno, entrega) => Boolean(turno) && ehLeitura(turno.modo) && !(entrega?.criadaEm >= turno.fim - turno.duracaoMs);
 
 /** Status de sessão ligada que não conta para o estado: ela já acabou. */
 const ACABOU = new Set(['ended', 'error']);
@@ -72,7 +81,7 @@ export function criarEstadoDe({ banco, statusAtual }) {
   return (demandaId) => {
     const demanda = demandaId ? banco.demanda(demandaId) : null;
     if (!demanda) return null;
-    const doMotor = banco.sessoesDaDemanda(demandaId).map((sessao) => ({ ...sessao, status: statusAtual(sessao.id) }));
+    const doMotor = banco.sessoesDaDemanda(demandaId).map((sessao) => ({ ...sessao, status: statusAtual(sessao.id), ultimoTurno: banco.ultimoTurno(sessao.id) }));
     const ligadas = banco.ligacoesDaDemanda(demandaId).map(({ sessaoId }) => {
       const status = statusAtual(sessaoId);
       return { id: sessaoId, status, encerradaEm: !status || ACABOU.has(status) ? 1 : null };
@@ -81,7 +90,10 @@ export function criarEstadoDe({ banco, statusAtual }) {
   };
 }
 
-/** O registro da demanda nova (o modo é da sessão; a demanda só tem título e projeto, o cadastrado, de quem chama). */
-export function novaDemanda({ titulo, pasta, projeto }, { agora = Date.now(), id = randomUUID() } = {}) {
-  return { id, titulo, pasta, projeto, criadaEm: agora };
+/**
+ * O registro da demanda nova (o modo é da sessão; a demanda tem título, projeto, o cadastrado, de quem chama, e a Spec).
+ * `ficha`: a Demanda é a Análise da Ficha do projeto ('projeto', #248) ou a do Cliente ('cliente', #249, com o `cliente`).
+ */
+export function novaDemanda({ titulo, pasta, projeto, spec = null, ficha = null, cliente = null }, { agora = Date.now(), id = randomUUID() } = {}) {
+  return { id, titulo, pasta, projeto, criadaEm: agora, spec, ...(ficha && { ficha }), ...(cliente && { cliente }) };
 }

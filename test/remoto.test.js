@@ -2,15 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { VARIAVEIS_PROIBIDAS } from '../src/ambiente.js';
+import { pastaDaSaida, scriptDaPasta } from '../src/cadastro.js';
 import { itensDoHistorico } from '../src/motor-eventos.js';
 import {
   BYTES_DO_HISTORICO, OPCOES_SSH, comandoRemoto, criarSpawnRemoto, mensagensDoJsonl, motivoDaSaida, scriptDoHistorico,
-  scriptDoPkill, scriptDoTranscript,
+  aspas, noSh, scriptDoPkill, scriptDoTranscript,
 } from '../src/remoto.js';
 
 const rodar = promisify(execFile);
@@ -29,7 +30,7 @@ const AMBIENTE = {
 
 test('comandoRemoto: cd na pasta de lá, tira cada variável proibida e repassa só as do painel e do SDK', () => {
   const comando = comandoRemoto({ pasta: '/home/dev/projects/loja', args: ['--output-format', 'stream-json'], env: AMBIENTE });
-  assert.match(comando, /^cd '\/home\/dev\/projects\/loja' && exec env /);
+  assert.match(comando, /^for V in LOG_JOB_URL LOG_JOB_API_KEY; do .*; done; cd '\/home\/dev\/projects\/loja' && exec env /);
   VARIAVEIS_PROIBIDAS.forEach((nome) => assert.ok(comando.includes(` -u ${nome} `), nome));
   assert.ok(comando.includes(" CLAUDE_CODE_ENTRYPOINT='sdk-ts' "));
   assert.ok(comando.includes(" CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS='1' "));
@@ -37,6 +38,13 @@ test('comandoRemoto: cd na pasta de lá, tira cada variável proibida e repassa 
   assert.ok(comando.includes(" PAINEL_MOTOR='1' "));
   ['PATH=', 'HOME=', 'nao-pode-ir', 'SEM_VALOR'].forEach((trecho) => assert.ok(!comando.includes(trecho), trecho));
   assert.ok(comando.endsWith(" claude '--output-format' 'stream-json'"));
+});
+
+test('comandoRemoto: o ambiente do Perfil do painel vai sempre, mesmo que o processo do painel já tenha o mesmo valor', () => {
+  const base = { ENABLE_CLAUDEAI_MCP_SERVERS: 'false', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
+  const comando = comandoRemoto({ pasta: '/p', args: [], env: { ...base, PAINEL_MOTOR: '1' }, base });
+  assert.ok(comando.includes(" ENABLE_CLAUDEAI_MCP_SERVERS='false' "), comando);
+  assert.ok(comando.includes(" CLAUDE_CODE_DISABLE_AUTO_MEMORY='1' "), comando);
 });
 
 test('comandoRemoto: do CLAUDE_CODE_* só vai o que o SDK somou ou mudou no spawn, não o herdado do processo pai', () => {
@@ -213,4 +221,14 @@ test('criarSpawnRemoto: o stderr do ssh vai ao aoSair, não cru ao servidor.log'
     ['a conexão ssh com a vps-dev caiu ou não abriu', 'Timeout, server vps-dev not responding.'],
     [null, ''],
   ]);
+});
+
+// O shell de login da vps-dev é o zsh: lá, um glob sem resultado é erro e derrubava o script da pasta (validação #252).
+test('noSh roda o script da pasta pelo /bin/sh mesmo de um zsh, numa pasta sem subpasta visível', { skip: !existsSync('/bin/zsh') && 'sem zsh' }, async () => {
+  const pasta = realpathSync(mkdtempSync(join(tmpdir(), 'nosh-')));
+  mkdirSync(join(pasta, '.git'));
+  const rodar = (script) => promisify(execFile)('/bin/zsh', ['-c', script]);
+  await assert.rejects(rodar(scriptDaPasta(pasta, aspas)), /no matches found/, 'o zsh puro quebra: o teste confere o caso certo');
+  const { stdout } = await rodar(noSh(scriptDaPasta(pasta, aspas)));
+  assert.deepEqual(pastaDaSaida(stdout), { existe: true, repositorio: true, repositorios: [] });
 });

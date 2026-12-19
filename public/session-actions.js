@@ -6,26 +6,27 @@ import { fecharAoTocarFora } from './fechar-fora.js';
 import { CONFIRMAR, DESFAZER, rotaDaSessao, textoFeito, verboDe } from './acoes.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
-import { avisoSemPasta, projetoDePartida } from './projetos.js';
+import { projetoDePartida } from './projetos.js';
 import {
-  MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, caminhoCurto, linhaDaCarga, maquinaDePartida, pedidoDaNovaDemanda,
-  partesDaRedeDoProjeto, textoDaRede, textoDoAbrir,
+  MODELOS, MODELO_DE_PARTIDA, VIGIAR_DE_PARTIDA, avisoSemPastaNoMac, partesDeOnde, pedidoDaNovaDemanda, partesDaRedeDoProjeto,
 } from './nova-demanda.js';
+import { nomeLocal } from './nome-local.js';
 import { AJUDA_DA_LEITURA, MODELO_DO_MODO, MODOS_DA_TELA, MODO_DE_PARTIDA, ehLeitura } from './modos.js';
 
 const $ = (id) => document.getElementById(id);
 /** Texto em partes ({ texto, forte? }, nova-demanda.js) → nós; o forte vira <b>. Sem HTML. */
 const pintar = (node, partes) => node.replaceChildren(...partes.map(({ texto, forte }) => (forte ? el('b', '', texto) : texto)));
 const SUB_NOVA = Object.freeze([
-  { texto: 'Abre uma sessão no modo que você escolher. ' }, { texto: 'Livre', forte: true }, { texto: ', você conduz; ' },
-  { texto: 'Investigação', forte: true }, { texto: ' e ' }, { texto: 'Análise', forte: true }, { texto: ' só leem e entregam à demanda.' },
+  { texto: 'Abre a Sessão principal da Demanda. ' }, { texto: 'Livre', forte: true }, { texto: ', você conduz; ' },
+  { texto: 'Investigação', forte: true }, { texto: ' e ' }, { texto: 'Análise', forte: true }, { texto: ' só leem e entregam à Demanda.' },
 ]);
 
 /**
- * Janela "Nova demanda": título, projeto, máquina (um cartão por máquina com a pasta do projeto, a sugerida já
- * marcada; GET /api/escolha), modo (os de leitura marcam Opus), modelo, primeiro pedido e Vigiar. Com `parent`, abre como filha na máquina e na
- * pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`). Sem projeto cadastrado, ou com o pedido sem pasta,
- * `aoCadastrar(nome | null)` abre o formulário de projeto (Novo ou Editar) e resolve com { projeto } quando ele salva.
+ * Janela "Nova demanda": título, projeto (a rede dele, de GET /api/escolha), onde a Sessão principal abre (sempre no
+ * Mac do painel, ADR 0014), modo (os de leitura marcam Opus), modelo, primeiro pedido e Vigiar. Com `parent`, abre como
+ * filha na máquina e na pasta da mãe. Aberta, a sessão nova abre no detalhe (`onOpened`). Sem projeto cadastrado, ou
+ * com o projeto sem pasta no Mac, `aoCadastrar(nome | null)` abre o formulário de projeto (Novo ou Editar) e resolve
+ * com { projeto } quando ele salva.
  */
 export function createLauncher({ api, onOpened = () => {}, features = () => ({}), aoCadastrar = async () => null }) {
   const dialog = $('launch');
@@ -39,13 +40,11 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
   const semPasta = $('launch-sem-pasta');
   const semPastaTexto = $('launch-sem-pasta-texto');
   const cadastrarPasta = $('launch-cadastrar');
-  const maquinaRow = $('launch-maquina-row');
-  const cartoes = $('launch-maquinas');
-  const porque = $('launch-porque');
-  const caminho = $('launch-caminho');
+  const onde = $('launch-onde');
   const modos = $('launch-modos');
   const modelos = $('launch-modelos');
   const prompt = $('launch-prompt');
+  const spec = $('launch-spec');
   const watch = $('launch-watch');
   const submit = $('launch-submit');
   const feedback = $('launch-feedback');
@@ -54,112 +53,63 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
   let busy = false;
   let modelo = MODELO_DE_PARTIDA;
   let modo = MODO_DE_PARTIDA;
-  /** A resposta de GET /api/escolha do projeto escolhido, e o id da máquina marcada. */
-  let escolha = null;
-  let maquina = null;
-  /** Só a última leitura vale: da escolha (trocar de projeto ou reabrir no meio) e dos projetos (reabrir no meio). */
+  /** Os projetos de GET /api/projects (com as pastas de cada máquina) e o pedido que não está entre eles. */
+  let lista = [];
+  let pedidoForaDaLista = null;
+  /** Só a última leitura vale: da rede (trocar de projeto ou reabrir no meio) e dos projetos (reabrir no meio). */
   let leitura = 0;
   let abertura = 0;
-  /** O projeto pedido que não tem pasta: o "Cadastrar a pasta" abre o Editar dele. */
+  /** O projeto sem pasta no Mac: o "Cadastrar a pasta" abre o Editar dele. */
   let pedidoSemPasta = null;
 
-  const marcada = () => escolha?.maquinas.find((m) => m.id === maquina) ?? null;
+  const escolhido = () => lista.find((p) => p.nome === project.value) ?? null;
+  const pastaNoMac = () => escolhido()?.pastas.mac ?? null;
   const sync = () => {
-    submit.disabled = busy || !titulo.value.trim() || !prompt.value.trim() || (!parent && !marcada());
+    submit.disabled = busy || !titulo.value.trim() || !prompt.value.trim() || (!parent && !project.value && !pedidoSemPasta);
+    // Sem pasta no Mac o Abrir fica no foco e diz o porquê (Web-Demanda-Nova), mas não abre.
+    const travado = !parent && Boolean(pedidoSemPasta);
+    if (travado) {
+      submit.setAttribute('aria-disabled', 'true');
+      submit.setAttribute('aria-describedby', 'launch-sem-pasta-texto');
+    } else {
+      submit.removeAttribute('aria-disabled');
+      submit.removeAttribute('aria-describedby');
+    }
     cancelar.disabled = busy;
-    // Durante o envio, a máquina e o projeto não mudam: o pedido já saiu com eles.
+    // Durante o envio o projeto não muda: o pedido já saiu com ele.
     project.disabled = busy;
-    cartoes.inert = busy;
   };
   const pintarModelos = () => {
     modelos.querySelectorAll('button').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.modelo === modelo)));
   };
+  const pintarOnde = () => pintar($('launch-onde-texto'), partesDeOnde({ mac: nomeLocal(), modo }));
 
-  function cartao(m) {
-    const botao = el('button', 'launch-maquina');
-    botao.type = 'button';
-    botao.dataset.maquina = m.id;
-    botao.dataset.filtrada = String(!m.elegivel);
-    const topo = el('span', 'launch-maquina-topo');
-    topo.append(el('span', 'launch-maquina-nome', m.nome));
-    if (m.id === escolha.sugerida) topo.append(el('span', 'launch-maquina-selo', 'Sugerida'));
-    const { partes, alerta } = linhaDaCarga(m);
-    const carga = el('span', 'launch-maquina-carga');
-    pintar(carga, partes);
-    carga.dataset.alerta = String(alerta);
-    botao.append(topo, carga);
-    const rede = textoDaRede(m.estadoRede, escolha.rede.rede);
-    if (rede) {
-      const linha = el('span', 'launch-maquina-rede', rede);
-      linha.dataset.estado = m.estadoRede;
-      botao.append(linha);
-    }
-    botao.addEventListener('click', () => {
-      if (busy) return;
-      maquina = m.id;
-      marcar();
-    });
-    return botao;
-  }
-
-  /** O GET da lista de comandos do pedido: a filha pela mãe, a demanda nova pela máquina e pela pasta marcadas. */
+  /** O GET da lista de comandos do pedido: a filha pela mãe, a demanda nova pela pasta do projeto no Mac. */
   function rotaDosComandos() {
     if (parent) return `/api/comandos?mae=${encodeURIComponent(parent.id)}`;
-    const escolhida = marcada();
-    return escolhida ? `/api/comandos?maquina=${encodeURIComponent(escolhida.id)}&pasta=${encodeURIComponent(escolhida.pasta)}` : null;
+    const pasta = pastaNoMac();
+    return pasta ? `/api/comandos?maquina=mac&pasta=${encodeURIComponent(pasta)}` : null;
   }
   const comandos = ligarComandos(prompt, {
     api,
     rota: rotaDosComandos,
-    maquina: () => (parent ? parent.machine ?? null : marcada()?.id ?? null),
+    maquina: () => (parent ? parent.machine ?? null : pastaNoMac() && 'mac'),
   });
 
-  /**
-   * Só troca a marcação (o foco fica no cartão tocado), o caminho da máquina marcada e o texto do botão. A lista de
-   * comandos vem de novo: a máquina ou a pasta mudou.
-   */
-  function marcar() {
-    const escolhida = marcada();
-    cartoes.querySelectorAll('.launch-maquina').forEach((botao) => botao.setAttribute('aria-pressed', String(botao.dataset.maquina === maquina)));
-    caminho.textContent = escolhida ? caminhoCurto(escolhida.pasta) : '';
-    submit.textContent = parent ? 'Abrir demanda' : textoDoAbrir(escolhida);
-    // Forçando uma máquina filtrada: o leitor de tela lê, no botão, o porquê (que traz o motivo de cada máquina).
-    if (escolhida && !escolhida.elegivel) submit.setAttribute('aria-describedby', 'launch-porque');
-    else submit.removeAttribute('aria-describedby');
-    sync();
-    comandos.atualizar();
-  }
-
-  function montarMaquinas() {
-    pintar(projectRede, escolha ? partesDaRedeDoProjeto(escolha.rede) : []);
-    cartoes.replaceChildren(...(escolha?.maquinas ?? []).map(cartao));
-    porque.textContent = escolha?.porque ?? '';
-    porque.dataset.alerta = String(Boolean(escolha) && !escolha.sugerida);
-    marcar();
-  }
-
-  async function carregarEscolha() {
+  /** A linha da rede debaixo do Projeto. Sem resposta, a linha some: ela só informa. */
+  async function carregarRede() {
     leitura += 1;
     const vez = leitura;
-    escolha = null;
-    maquina = null;
-    montarMaquinas();
-    // Sem projeto escolhido não há cartão de máquina: o campo inteiro some (só a abertura sem mãe chega aqui).
-    maquinaRow.hidden = !project.value;
+    projectRede.replaceChildren();
     if (!project.value) return;
-    porque.textContent = 'lendo as máquinas…';
     try {
       const lida = await api.get(`/api/escolha?projeto=${encodeURIComponent(project.value)}`);
-      if (vez !== leitura) return;
-      escolha = lida;
-      maquina = maquinaDePartida(lida);
-      montarMaquinas();
-    } catch (error) {
-      if (vez !== leitura) return;
-      porque.textContent = `Não consegui ler as máquinas (${error.message}).`;
-      porque.dataset.alerta = 'true';
+      if (vez === leitura) pintar(projectRede, partesDaRedeDoProjeto(lida.rede));
+    } catch {
+      // A rede não bloqueia nada: sem ela, a janela segue sem a linha.
     }
   }
+
   modelos.replaceChildren(...MODELOS.map(({ valor, texto }) => {
     const botao = el('button', 'launch-pilula', texto);
     botao.type = 'button';
@@ -175,6 +125,7 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
     modos.querySelectorAll('input').forEach((radio) => { radio.checked = radio.value === modo; });
     $('launch-modo-ajuda').hidden = !ehLeitura(modo);
     $('launch-modelo-ajuda').hidden = !ehLeitura(modo);
+    pintarOnde();
   };
   $('launch-modo-ajuda').textContent = AJUDA_DA_LEITURA;
   // Quadro NovaDemanda: um cartão por modo (rádio de verdade, as setas trocam); o de leitura marca Opus.
@@ -196,16 +147,23 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
     return cartao;
   }));
 
-  /** Sem projetos, o lugar do <select> é do "Cadastre seu primeiro projeto"; o aviso do pedido sem pasta fica logo abaixo. */
-  function mostrarProjeto({ semProjetos = false, nomeSemPasta = null } = {}) {
+  /**
+   * O projeto escolhido mudou (ou a lista chegou): o aviso do projeto sem pasta no Mac, logo abaixo do campo, a rede e
+   * os comandos. Sem projetos, o lugar do <select> é do "Cadastre seu primeiro projeto".
+   */
+  function mostrarProjeto({ semProjetos = false } = {}) {
     const pode = Boolean(features().launch);
+    const p = escolhido();
     project.hidden = semProjetos;
     primeiro.hidden = !semProjetos;
     primeiroBotao.hidden = !pode;
-    pedidoSemPasta = nomeSemPasta;
-    semPasta.hidden = !nomeSemPasta;
-    semPastaTexto.textContent = nomeSemPasta ? avisoSemPasta(nomeSemPasta) : '';
+    pedidoSemPasta = p ? (p.pastas.mac ? null : p.nome) : pedidoForaDaLista;
+    semPasta.hidden = !pedidoSemPasta;
+    semPastaTexto.textContent = pedidoSemPasta ? avisoSemPastaNoMac(pedidoSemPasta, nomeLocal()) : '';
     cadastrarPasta.hidden = !pode;
+    carregarRede();
+    comandos.atualizar();
+    sync();
   }
 
   /** A lista de projetos e o marcado (o pedido; sem pedido, o de antes). Só a resposta da abertura de agora vale. */
@@ -214,6 +172,7 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
     try {
       const { projects, canLaunch } = await api.get('/api/projects');
       if (vez !== abertura) return;
+      lista = projects;
       // O projeto já escolhido (a lista da abertura anterior fica no select até a resposta) continua escolhido.
       const antes = project.value;
       const vazio = el('option', '', 'Escolha um projeto');
@@ -228,9 +187,9 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
       const marcado = projetoDePartida(projects, pedido, antes);
       // Nada marcado: a opção vazia "Escolha um projeto", e o Abrir só volta quando você escolher um.
       project.value = marcado ?? '';
-      mostrarProjeto({ semProjetos: !projects.length, nomeSemPasta: pedido && !marcado ? pedido : null });
+      pedidoForaDaLista = pedido && !marcado ? pedido : null;
+      mostrarProjeto({ semProjetos: !projects.length });
       if (!canLaunch) feedback.textContent = 'O painel não achou o comando claude no Mac. Rode o instalador de novo.';
-      carregarEscolha();
     } catch (error) {
       if (vez !== abertura) return;
       feedback.textContent = `Não consegui ler os projetos (${error.message}).`;
@@ -238,7 +197,7 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
     sync();
   }
 
-  /** Cadastrar o primeiro projeto, ou a pasta do pedido: salvo, a lista vem de novo com ele marcado. */
+  /** Cadastrar o primeiro projeto, ou a pasta do projeto: salvo, a lista vem de novo com ele marcado. */
   async function cadastrar(nome) {
     let resultado;
     try {
@@ -261,21 +220,17 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
       ? [{ texto: 'Abre na máquina e na pasta de ' }, { texto: `"${parent.name}"`, forte: true }, { texto: ' e fica ligada a ela no painel.' }]
       : SUB_NOVA);
     projectRow.hidden = Boolean(parent);
-    maquinaRow.hidden = Boolean(parent);
+    onde.hidden = Boolean(parent);
     watch.checked = VIGIAR_DE_PARTIDA;
     modelo = MODELO_DE_PARTIDA;
     pintarModelos();
     modo = MODO_DE_PARTIDA;
     pintarModos();
     feedback.textContent = '';
-    mostrarProjeto();
     abertura += 1;
-    leitura += 1;
-    escolha = null;
-    maquina = null;
-    montarMaquinas();
+    pedidoForaDaLista = null;
+    mostrarProjeto();
     if (!dialog.open) dialog.showModal();
-    sync();
     if (!parent) await carregarProjetos(options.projeto);
     sync();
     titulo.focus();
@@ -284,25 +239,25 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
   const limpar = () => {
     titulo.value = '';
     prompt.value = '';
+    spec.value = '';
   };
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || submit.getAttribute('aria-disabled') === 'true') return;
     busy = true;
     feedback.textContent = 'abrindo a demanda…';
     sync();
     try {
-      const escolhida = marcada();
       const { sessionId } = await api.post('/api/demandas', pedidoDaNovaDemanda({
         titulo: titulo.value,
         pedido: prompt.value,
-        pasta: escolhida?.pasta,
-        maquina: escolhida?.id,
+        pasta: pastaNoMac(),
         modelo,
         modo,
         pai: parent?.id ?? null,
         vigiar: watch.checked,
+        spec: spec.value,
       }));
       limpar();
       feedback.textContent = '';
@@ -318,8 +273,8 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
   });
   [titulo, prompt].forEach((node) => node.addEventListener('input', sync));
   project.addEventListener('change', () => {
+    pedidoForaDaLista = null;
     mostrarProjeto();
-    carregarEscolha();
   });
   cancelar.addEventListener('click', () => dialog.close());
   // Durante o envio a janela não fecha (Esc, Cancelar ou o fundo): o retorno, até o erro, aparece nela.

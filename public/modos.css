@@ -31,6 +31,8 @@
 #launch .launch-modo-nome { font-size: var(--cb-letra-nome); font-weight: 600; }
 #launch .launch-modo-linha { font-size: var(--cb-letra); line-height: 1.4; color: var(--cb-tinta-dim); }
 #launch .launch-modo-ajuda { margin: 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-dim); }
+#launch .launch-spec { font-family: var(--cb-fonte-codigo); }
+#launch .launch-opcional { color: var(--cb-tinta-apagada); }
 
 /* ---------- Detalhe: pílulas, faixa, entrega, proposta ---------- */
 .motor-pilulas { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); margin: 0 0 var(--cb-esp-3); }
@@ -44,6 +46,7 @@
   color: var(--cb-tinta-suave);
 }
 .motor-pilula.estado-sua-vez { border-color: var(--cb-esperando); color: var(--cb-esperando-texto); }
+.motor-pilula.estado-sem-entrega { border-color: var(--cb-terminou); color: var(--cb-terminou-texto); }
 .motor-pilula.estado-concluida { border-color: var(--cb-parada); color: var(--cb-parada-texto); }
 .motor-pilula.modo-investigacao { border-color: var(--cb-investigacao); color: var(--cb-investigacao-texto); }
 .motor-pilula.modo-analise { border-color: var(--cb-analise); color: var(--cb-analise-texto); }
@@ -111,7 +114,7 @@
 .req-motivo { margin: 0; font-size: var(--cb-letra-m); line-height: 1.4; color: var(--cb-tinta-suave); }
 
 /* ---------- Passar para Livre (quadro Livre) ---------- */
-#livre.picker {
+:is(#livre, #filha-janela).picker {
   width: min(460px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
   border: var(--cb-vidro-borda);
@@ -121,10 +124,10 @@
   color: var(--cb-tinta);
   font-family: var(--cb-fonte-texto);
 }
-#livre.picker::backdrop { background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent); backdrop-filter: blur(6px); }
-#livre .picker-card { padding: var(--cb-esp-6); }
-#livre .picker-head h2 { font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
-#livre .picker-sub { margin-top: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
+:is(#livre, #filha-janela).picker::backdrop { background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent); backdrop-filter: blur(6px); }
+:is(#livre, #filha-janela) .picker-card { padding: var(--cb-esp-6); }
+:is(#livre, #filha-janela) .picker-head h2 { font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+:is(#livre, #filha-janela) .picker-sub { margin-top: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
 .livre-form { display: flex; flex-direction: column; gap: var(--cb-esp-4); }
 .livre-campo { display: flex; flex-direction: column; gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
 .livre-input {
@@ -144,13 +147,13 @@
 .livre-previa { margin: 0; max-height: 30vh; overflow: auto; overscroll-behavior: contain; }
 .livre-erro { margin: 0; padding: var(--cb-esp-2-5) var(--cb-esp-3); border-radius: var(--cb-raio-m); background: color-mix(in srgb, var(--cb-esperando) 14%, transparent); color: var(--cb-esperando-texto); font-size: var(--cb-letra-m); }
 .livre-botoes { display: flex; gap: var(--cb-esp-2-5); }
-#livre .launch-submit { flex: 2; height: 48px; border: 0; border-radius: var(--cb-raio-m); background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto); cursor: pointer; }
-#livre .launch-submit:disabled { opacity: 0.4; cursor: default; }
-#livre .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+:is(#livre, #filha-janela) .launch-submit { flex: 2; height: 48px; border: 0; border-radius: var(--cb-raio-m); background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto); cursor: pointer; }
+:is(#livre, #filha-janela) .launch-submit:is(:disabled, [aria-disabled='true']) { opacity: 0.4; cursor: default; }
+:is(#livre, #filha-janela) .launch-submit:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 @media (max-width: 899px) {
-  #livre.picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: var(--cb-raio-cartao); }
-  #livre .picker-card { padding: var(--cb-esp-5) var(--cb-esp-4-5) calc(var(--cb-esp-5) + env(safe-area-inset-bottom)); }
+  :is(#livre, #filha-janela).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: var(--cb-raio-cartao); }
+  :is(#livre, #filha-janela) .picker-card { padding: var(--cb-esp-5) var(--cb-esp-4-5) calc(var(--cb-esp-5) + env(safe-area-inset-bottom)); }
   .livre-input { font-size: var(--cb-letra-g); }
   .motor-faixa-botoes, .motor-proposta-botoes { width: 100%; }
   .motor-faixa-botoes .act-btn, .motor-proposta-botoes .act-btn { flex: 1; }

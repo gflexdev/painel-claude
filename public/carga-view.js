@@ -1,6 +1,7 @@
 // Peças do modal da Carga (quadros Web-Maquinas e Cel-Maquinas): a Máquina aberta (três medidas, o que pesa, limpar
 // disco) e as linhas fechadas. Só monta DOM a partir dos dados; quem pede ações é o carga.js (pelos callbacks).
 // Onde o celular diz outra coisa, as duas versões vão no DOM e o carga.css mostra uma (.carga-so-largo / .carga-so-celular).
+import { enderecoDaDemanda, textoDaSobra } from './demanda.js';
 import { el } from './format.js';
 import {
   NIVEL_PALAVRA, bytes, linhaFechada, memNota, notaCurta, notaDaCarga, pct, pontos, resumoCurto, rotuloDeLimpar, selo,
@@ -163,7 +164,30 @@ function limpar(maquina, { acoes, on }) {
   return row;
 }
 
-/** A Máquina aberta. `on` = { encerrar(g), reiniciar(c), limpar(l), verSessoes() }. */
+/**
+ * As Sobras de Demandas que a Máquina guarda (#246, quadros Web e Cel-Carga-Sobras): cada uma com o link à Demanda,
+ * o caminho, o motivo e o próximo passo. Sem leitura, a nota diz que a limpeza pendente refaz quando ela voltar.
+ */
+function sobrasDaMaquina(maquina, { now, on }) {
+  const section = el('section', 'carga-sobras');
+  const titulo = el('h4', 'carga-sec', `Sobras de Demandas, ${maquina.sobras.length}`);
+  titulo.id = `carga-sobras-${maquina.id}`;
+  section.setAttribute('aria-labelledby', titulo.id);
+  const lista = el('ul', 'carga-sobras-lista');
+  lista.append(...maquina.sobras.map((sobra) => {
+    const { caminho, motivo, passo } = textoDaSobra({ ...sobra, maquina: maquina.id }, { nomeLocal: maquina.nome, agora: now, naCarga: true });
+    const link = el('a', 'carga-sobra-demanda', `${sobra.titulo ?? 'Demanda'} ›`);
+    link.href = enderecoDaDemanda(sobra.demandaId);
+    link.addEventListener('click', () => on.verDemanda());
+    const li = el('li', 'carga-sobra');
+    li.append(link, el('code', 'carga-sobra-caminho', caminho), el('span', 'carga-sobra-motivo', motivo), el('span', 'carga-sobra-passo', passo));
+    return li;
+  }));
+  section.append(titulo, lista);
+  return section;
+}
+
+/** A Máquina aberta. `on` = { encerrar(g), reiniciar(c), limpar(l), verSessoes(), verDemanda() }. */
 export function maquinaAberta(maquina, { now, on }) {
   const art = el('article', 'carga-aberta');
   art.dataset.nivel = maquina.nivel;
@@ -174,6 +198,12 @@ export function maquinaAberta(maquina, { now, on }) {
   art.append(head);
   if (maquina.nivel === 'sem-leitura') art.append(el('p', 'carga-off', `${textoSemLeitura(maquina, now)}.`));
   if (maquina.medidas) art.append(medidas(maquina, now));
+  if (maquina.sobras?.length) {
+    art.append(sobrasDaMaquina(maquina, { now, on }));
+    if (maquina.nivel === 'sem-leitura' && maquina.sobras.some((s) => s.limpeza === 'pendente')) {
+      art.append(el('p', 'carga-nota carga-sobras-nota', `A ${maquina.nome} pode estar dormindo. Quando ela voltar, o painel lê a Carga e refaz a limpeza pendente.`));
+    }
+  }
   // Sem leitura o motivo já está dito; o que pesa não chega (o mesmo SSH) e não ganha outro aviso.
   if (maquina.nivel === 'sem-leitura' && !maquina.pesa) return art;
   if (maquina.erroDetalhe) {
@@ -199,13 +229,15 @@ export function maquinaFechada(maquina, onOpen, now = Date.now()) {
   b.type = 'button';
   b.setAttribute('aria-expanded', 'false');
   b.dataset.nivel = maquina.nivel;
-  const { sub, numeros } = linhaFechada(maquina, now);
+  const { sub, numeros, sobras } = linhaFechada(maquina, now);
   const name = el('span', 'carga-linha-nome');
   name.append(el('b', '', maquina.nome), ...largoECelular(sub, resumoCurto(maquina, now)).map((span) => {
     span.classList.add('carga-linha-sub');
     span.title = span.textContent; // um chip comprido corta com reticências
     return span;
   }));
+  // No celular o resumo curto já conta as Sobras (#246).
+  if (sobras) name.append(el('span', 'carga-linha-sub carga-so-largo', sobras));
   b.append(swatch(maquina.nivel), name);
   b.append(...numeros.map(({ texto, nivel }) => {
     const s = el('span', 'carga-linha-stat', texto);

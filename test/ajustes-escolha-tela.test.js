@@ -1,27 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEXTO_DO_ESTADO, corpoDosAjustes, descartadas, redesDosPadroes, textoDoUltimoTeste } from '../public/ajustes-escolha.js';
+import { TEXTO_DO_ESTADO, corpoDosAjustes, descartadas, linhasDasRedes, textoDoUltimoTeste } from '../public/ajustes-escolha.js';
 
-test('as redes do Teste de rede são as dos padrões, sem repetir e sem vazio', () => {
-  assert.deepEqual(redesDosPadroes([{ padrao: 'a', rede: 'oab-vpn' }, { padrao: 'b', rede: ' oab-vpn ' }, { padrao: 'c', rede: '' }, { padrao: 'd', rede: 'onebeat-vpn' }]), ['oab-vpn', 'onebeat-vpn']);
+test('as redes dos Ajustes são as do Teste de rede (#235): nome e host:porta, na ordem gravada', () => {
+  assert.deepEqual(linhasDasRedes({ 'oab-vpn': 'db.oab:3306', 'onebeat-vpn': '10.0.0.5:5432' }), [
+    { nome: 'oab-vpn', host: 'db.oab:3306' }, { nome: 'onebeat-vpn', host: '10.0.0.5:5432' },
+  ]);
 });
 
-test('corpoDosAjustes: linha vazia sai; teste só das redes dos padrões e preenchido; limite vazio sai, o resto vira número', () => {
+test('corpoDosAjustes: a linha toda vazia sai; a meio preenchida vai para o servidor recusar; limite vazio sai, o resto vira número', () => {
   const corpo = corpoDosAjustes({
-    padroes: [{ padrao: ' oabrj ', rede: 'oab-vpn' }, { padrao: '', rede: '' }],
-    testes: { 'oab-vpn': ' db.oab:3306 ', 'velha-vpn': 'x:1', 'onebeat-vpn': '' },
+    redes: [{ nome: ' oab-vpn ', host: ' db.oab:3306 ' }, { nome: '', host: ' ' }, { nome: 'onebeat-vpn', host: '' }],
     limites: { mac: '4', 'vps-dev': '' },
   });
   assert.deepEqual(corpo, {
-    padroesDeRede: [{ padrao: 'oabrj', rede: 'oab-vpn' }],
-    testesDeRede: { 'oab-vpn': 'db.oab:3306' },
+    testesDeRede: { 'oab-vpn': 'db.oab:3306', 'onebeat-vpn': '' },
     limiteDeSessoes: { mac: 4 },
   });
 });
 
 test('descartadas: quantas entradas o servidor tirou por inválidas', () => {
-  const corpo = { padroesDeRede: [{}, {}], testesDeRede: { a: 'x' }, limiteDeSessoes: { mac: 4 } };
-  assert.equal(descartadas(corpo, { padroesDeRede: [{}], testesDeRede: {}, limiteDeSessoes: { mac: 4 }, canChange: true }), 2);
+  const corpo = { testesDeRede: { a: 'x', b: 'y:1' }, limiteDeSessoes: { mac: 4 } };
+  assert.equal(descartadas(corpo, { testesDeRede: { b: 'y:1' }, limiteDeSessoes: {}, canChange: true }), 2);
   assert.equal(descartadas(corpo, corpo), 0);
 });
 

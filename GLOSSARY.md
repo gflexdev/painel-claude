@@ -36,7 +36,8 @@ A **Sessão** que abriu as outras de uma **Família**.
 _Evitar_: mãe, pai, raiz
 
 **Sessão filha**:
-Uma **Sessão** aberta por outra; tem **Situação** própria e pode ter filhas.
+Uma **Sessão** aberta por outra; tem **Situação** própria e pode ter filhas. Na **Demanda**, só a **Sessão principal**
+abre filhas, e a filha não abre outras (Spec #223).
 _Evitar_: filha (sozinho, quando houver dúvida), sub-sessão
 
 **Subagente**:
@@ -44,8 +45,30 @@ Um ajudante que uma **Sessão** chama dentro dela; não é uma **Sessão**, não
 _Evitar_: agente, filha
 
 **Demanda**:
-O trabalho que o dono pede ao painel, com título e projeto. Vive além das sessões que trabalham nela.
+O trabalho que o dono pede ao painel, com título e projeto (a **Análise da ficha** do **Cliente** é dele, sem projeto).
+Vive além das sessões que trabalham nela.
 _Evitar_: tarefa, ticket
+
+**Spec da demanda**:
+A issue do GitHub que descreve o que uma **Demanda** vai construir, com os **Tickets** como sub-issues. Opcional: a
+**Demanda** pequena não tem.
+_Evitar_: PRD, plano (é uma **Entrega** da **Análise**)
+
+**Ticket**:
+Uma sub-issue da **Spec da demanda**, um pedaço que se entrega sozinho, com os **Tickets** que o bloqueiam pela
+dependência nativa do GitHub. Livre quando todos os que o bloqueiam estão fechados. Mora no GitHub: o painel mostra e
+age, nunca guarda nem calcula o estado dele.
+_Evitar_: tarefa, item; e nunca "ticket" para a **Demanda** inteira
+
+**Sobra**:
+Um worktree, uma branch local ou uma branch remota que uma **Demanda** deixou numa **Máquina**. O painel limpa só as
+Sobras que ele mesmo criou; nunca as de trabalho que não subiu ao GitHub.
+_Evitar_: lixo, resto, órfão
+
+**Mapa da demanda**:
+A lateral da página de uma **Demanda** com **Spec**: os **Tickets** em ordem, feitos, livres ou bloqueados (e por
+quem), a **Sessão filha** de cada um e o PR. De um **Ticket** livre se abre a filha dele.
+_Evitar_: kanban, board, to-do
 
 **Change**:
 O trabalho em voo num repositório do fluxo do Dev-flow (Onebeat), do PR aberto até a entrega, identificado pelo
@@ -116,7 +139,7 @@ Como uma sessão trabalha numa demanda: **Livre**, **Investigação**, **Anális
 Implementação chega depois. Investigação e Análise trocam entre si na mesma sessão; de um deles para o Livre, numa sessão nova da demanda.
 
 **Livre**:
-O modo em que o dono conduz a sessão pelo painel, na pasta do projeto, sem worktree.
+O modo em que o dono conduz a sessão pelo painel, num worktree próprio, na **Máquina** dela.
 
 **Investigação**:
 Modo de só leitura que procura a causa e entrega achados e uma proposta de correção ou de receita. Também investiga
@@ -130,7 +153,8 @@ vermelho, PR recusado).
 _Evitar_: categoria, tipo de erro
 
 **Análise**:
-Modo de só leitura que entrega plano, spec ou decisões.
+Modo de só leitura que entrega plano, spec ou decisões. A **Análise da ficha** entrega, em vez disso, a proposta da
+**Ficha** (o tipo ficha) e não troca de modo.
 
 **Revisão**:
 Modo em que o dono, como Maintainer, revisa o PR de uma **Change** no clone, sem worktree, e publica o review com
@@ -148,9 +172,34 @@ _Evitar_: modo plan
 
 **Entrega**:
 O que uma sessão de leitura entrega à demanda pela ferramenta `entregar`: achados, proposta, plano, spec ou
-decisões. A mais nova sem resposta pede "Concluir a demanda?". Na **Investigação** de uma **Divergência**, ela leva às
+decisões. A mais nova sem resposta pede "Concluir a demanda?". A da **Análise da ficha** é a proposta da **Ficha**,
+**Bloco** a **Bloco**, e se responde na **Ficha**, não pela faixa de concluir. Na **Investigação** de uma **Divergência**, ela leva às
 duas saídas da **Divergência**.
 _Evitar_: relatório
+
+**Regras do painel**:
+O que toda **Sessão do motor** sabe desde o começo, igual em toda **Máquina**: o papel dela (principal ou filha), a
+**Demanda**, o **Ticket** e a **Máquina**; perguntar e entregar só pelas ferramentas do painel; escrever só no
+worktree dela. Não muda no meio da sessão.
+_Evitar_: prompt, instruções gerais
+
+**Perfil do painel**:
+O que uma **Sessão do motor** carrega no lugar da configuração da **Máquina**: os plugins e skills de trabalho, as
+**Regras do painel** e os **Roteiros**. Mora no código do painel, igual para toda **Máquina**; nada dele vai para o
+repositório de um **Projeto**. As sessões abertas à mão em cada **Máquina** seguem a configuração dela.
+_Evitar_: configuração, settings
+
+**Roteiro**:
+O passo a passo de um papel (ser **Sessão principal**, ser filha de um **Ticket**, fazer a **Análise da ficha**,
+investigar uma **Divergência**), versionado no painel e colado pelo painel no primeiro pedido da sessão. Nunca fica
+para o agente decidir se carrega.
+_Evitar_: skill (sozinho), prompt
+
+**Recado do painel**:
+O que o painel conta a uma **Sessão do motor** sem ser um pedido do dono, numa mensagem à parte que a conversa mostra
+recolhida, como o **Roteiro**: a **Sessão filha** que o dono abriu pela página da **Demanda** vai à **Sessão principal**
+assim (#245). Não é o **Aviso**, que vai ao aparelho do dono.
+_Evitar_: aviso, nota
 
 **Sessão do motor**:
 Sessão aberta e conduzida pelo próprio painel (pelo Agent SDK), com a conversa no detalhe.
@@ -280,7 +329,7 @@ na primeira que liberar. Dá para cancelar enquanto espera.
 _Evitar_: fila de jobs, backlog
 
 **Escolha da máquina**:
-A sugestão de onde abrir uma demanda nova: entre as **Máquinas** que têm a pasta do projeto, alcançam a rede dele
+A sugestão de onde abrir uma **Sessão filha** de uma demanda: entre as **Máquinas** que têm a pasta do projeto, alcançam a rede dele
 e não estão no limite de sessões nem com **Carga** crítica, a de menor **Ocupação**; no empate, o Mac. Dá para abrir
 em outra; o painel diz por que não a sugeriu.
 _Evitar_: balanceamento, roteamento
@@ -292,18 +341,41 @@ _Evitar_: uso, lotação
 
 **Teste de rede**:
 Uma conexão TCP de 2 s, a cada 30 s, de cada **Máquina** ao host de uma rede (a VPN de um cliente): alcança, não
-alcança ou não testada. A rede de um projeto vem de um padrão do caminho dele; internet não é testada.
+alcança ou não testada. A rede de um projeto é a do **Bloco** Rede e acesso da **Ficha do cliente** dele; internet não
+é testada.
 _Evitar_: ping, health check
 
 ### Projetos
 
+**Cliente**:
+Para quem é o trabalho (a OAB-RJ, a Onebeat, a própria GFLEX), com uma **Ficha do cliente**. É cadastro, não pasta:
+não precisa de pasta própria nas **Máquinas**.
+_Evitar_: empresa, conta
+
+**Ficha do cliente**:
+O que vale para todo **Projeto** de um **Cliente**, nos **Blocos** Quem é, Pessoas, Rede e acesso, Bancos (os nomes
+do catálogo `db`, nunca a senha) e Regras do cliente. Nunca se repete na **Ficha do projeto**.
+
 **Projeto**:
-Um trabalho que você cadastrou no painel, com nome, cliente, uma pasta em cada máquina onde existe e os repositórios
-de dentro que fazem parte dele. A demanda abre na pasta dele.
+Um trabalho que você cadastrou no painel, de um **Cliente**, com uma pasta em cada máquina onde existe e os
+repositórios de dentro que fazem parte dele. A demanda abre na pasta dele.
 _Evitar_: repositório (um projeto pode ter vários).
 
 **Pasta do projeto**:
 Onde o Claude abre numa máquina. Pode ser um repositório ou uma pasta-mãe com vários.
+
+**Ficha do projeto**:
+O que o painel sabe de um **Projeto** e o código não diz, nos **Blocos** O que é, Repositórios (papel e stack de
+cada um numa linha), Ambientes, Dependências, Como trabalhamos aqui e Pontos de atenção. É do dono, não do
+repositório, e vai curta para toda sessão que o painel abre no projeto. Como rodar, testar e a arquitetura interna
+ficam no repositório.
+_Evitar_: contexto (sozinho), descrição, metadados
+
+**Bloco**:
+Uma parte fixa de uma **Ficha**, com título e texto livre. Toda **Ficha** do mesmo tipo tem os mesmos **Blocos**, na
+mesma ordem; o que não se aplica diz "nada específico", para se saber que foi pensado. Depois dos fixos, a **Ficha**
+pode ter **Blocos** a mais, com o título que o dono der.
+_Evitar_: campo, seção
 
 **Apelido**:
 Um nome do log-job que pertence a um projeto sem ser repositório dele. Exemplo: `oabrj-intranet`.
@@ -385,6 +457,54 @@ _Evitar_: pendência, alerta
   container) só com o ajuste ligado no Mac, e só pelo painel web
 - Uma **Máquina** sem a rede do projeto, no limite ou com **Carga** crítica não é sugerida na **Escolha da
   máquina**, mas pode ser escolhida assim mesmo
+- A **Sessão principal** de uma **Demanda** roda sempre no **Mac do painel**: é a ponta fixa da **Demanda**, alcançável
+  de qualquer lugar, de onde o dono retoma o trabalho. As **Sessões filhas** rodam onde a **Escolha da máquina**
+  sugerir. Todo **Projeto** deve ter pasta no **Mac do painel**
+- Quando o **Mac do painel** não alcança a rede do **Cliente**, a **Sessão principal** pede o que depende dela (banco,
+  servidores) a uma **Sessão filha** numa **Máquina** que alcança
+- Uma **Sessão filha** de **Demanda** nasce de dois jeitos: a **Sessão principal** propõe, com o porquê, ou o dono
+  pede. Nos dois, o dono escolhe a **Máquina** num cartão, com a sugestão da **Escolha da máquina** marcada; nada abre
+  sem o clique dele
+- Quando uma **Sessão filha** acaba o turno, a **Sessão principal** acorda sozinha com o resumo dela (o que fez e o que
+  falta, pela ferramenta `relatar`), a branch e o commit. O turno sem relato chega como "terminou sem relato", com o fim
+  da resposta da filha
+- Toda sessão que escreve código tem worktree próprio, criado na **Máquina** dela a partir da branch base no GitHub;
+  **Revisão** e **Publicação** são as únicas no clone, sem worktree. Investigação e Análise só leem e não precisam
+- O worktree não passa de uma **Máquina** a outra; o que passa é a branch, pelo GitHub. Uma branch tem um escritor só
+  por vez, e quem continua um trabalho parte do commit que a sessão anterior subiu, não da pasta dela
+- O painel sabe de cada sessão a **Máquina**, o worktree, a branch e a base: é por eles que a página da **Demanda**
+  diz onde está cada pedaço do código
+- A sessão que escreve sobe a branch ao fim de cada turno, com o prefixo `painel/`, para outra **Máquina** poder
+  continuar e para nada se perder se a dela dormir
+- Encerrar uma **Sessão filha** limpa o worktree dela, se tudo subiu. Concluir a **Demanda** limpa as **Sobras** de
+  todas as **Máquinas**; a branch remota sem PR mergeado só sai com o OK do dono. **Sobra** com trabalho que não subiu
+  nunca se apaga: fica na página da **Demanda**. **Máquina** fora do ar fica com a limpeza pendente até voltar, e a
+  **Sobra** aparece também na **Carga** dela
+- Os transcripts das sessões não são **Sobra**: ficam, para a sessão poder ser retomada
+- Toda **Sessão do motor** começa com três camadas: as **Regras do painel**, as **Fichas** (do **Cliente** e do
+  **Projeto**) com o `CLAUDE.md` do repositório, e o **Roteiro** do papel dela. Nenhuma depende de o agente achar que
+  precisa; o **Modo** vem à parte, porque troca no meio da sessão
+
+- O que é do código (stack, comandos, arquitetura, convenções) mora no `CLAUDE.md`/`AGENTS.md` do repositório,
+  versionado, e chega igual a toda **Máquina** pelo git; a **Ficha do projeto** nunca repete isso. O repositório é de
+  outras pessoas também, que trabalham sem o painel; a **Ficha** é só do dono
+- Um **Projeto** com vários repositórios tem uma pasta-mãe que junta todos, para a **Sessão principal** enxergar os
+  repositórios juntos; o que é de todos eles (como se ligam, quem depende de quem) fica na **Ficha do projeto**. A
+  pasta-mãe nunca é um repositório: branch, commit, worktree e PR são sempre de um repositório de dentro. Uma
+  **Demanda** que mexe em dois repositórios tem branch e PR em cada um
+- O painel manda nos **Clientes** dele. O cliente que o log-job dá a um projeto só serve à sugestão de **Sem
+  projeto**: casa com o **Cliente** de mesmo nome (sem diferença de maiúsculas) ou sugere criá-lo; o log-job não muda
+- A **Análise da ficha** é uma **Demanda** no modo **Análise**: lê o projeto (ou, na do **Cliente**, os projetos dele) e entrega uma proposta por **Bloco**, que
+  o dono aceita, edita ou descarta **Bloco** a **Bloco**. Escreve só na **Ficha**, nunca no repositório, e roda só
+  quando o dono pede
+- O painel só enxerga o que a sessão devolve por uma ferramenta dele (`entregar`, `propor_modo`, `propor_saida`) ou
+  por um pedido do próprio Claude Code (permissão, pergunta, plano). Pergunta escrita no meio do texto não põe a
+  sessão em **esperando você**: para o painel, ela não existe
+- Uma sessão de **Demanda** ou de **Ação** que acaba o turno sem a **Entrega** que o modo pede aparece na página do
+  dono dela como "terminou sem entrega", com o caminho até o **Detalhe**; nunca fica parada em silêncio
+- As **Fichas** chegam à sessão só pelo painel, quando ele a abre. Nenhum arquivo do painel fica nas **Máquinas** nem
+  nos repositórios dos **Projetos**: o repositório é de outras pessoas também, e elas não saberiam que mexem em algo do
+  painel. A sessão aberta à mão, fora do painel, fica sem as **Fichas**
 
 ## Exemplo de conversa
 
