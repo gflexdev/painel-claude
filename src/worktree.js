@@ -41,7 +41,7 @@ function conferirBranch(branch) {
 
 /**
  * Cria o worktree da branch: parte de `origin/<branch>` se ela já está no remoto (outra Máquina continua o trabalho),
- * senão de `origin/<base>` (sem base, a branch padrão do origin). Imprime `<pasta absoluta>\t<base>`.
+ * senão de `origin/<base>` (sem base, a branch padrão do origin). Imprime `<pasta absoluta>\t<base>\t<URL do origin>`.
  */
 export function scriptDoWorktree({ repo, branch, base = '', pasta = PASTA_DOS_WORKTREES }) {
   conferirBranch(branch);
@@ -59,7 +59,7 @@ export function scriptDoWorktree({ repo, branch, base = '', pasta = PASTA_DOS_WO
     'mkdir -p "$DIR" || exit 1',
     `WT="$DIR/${nome}"`,
     'git worktree add --quiet --no-track -b "$BRANCH" "$WT" "$INICIO" >&2 || exit 1',
-    `cd "$WT" && printf '%s\\t%s\\n' "$(pwd -P)" "$BASE"`,
+    `cd "$WT" && printf '%s\\t%s\\t%s\\n' "$(pwd -P)" "$BASE" "$(git remote get-url origin)"`,
   ].join('\n');
 }
 
@@ -114,12 +114,12 @@ export function scriptDaLimpeza({ worktree, branch, repo = '' }) {
  */
 export function criarWorktrees({ run, pasta = PASTA_DOS_WORKTREES }) {
   return {
-    /** { worktree, branch, base }, ou null se a pasta não é um clone git com origin. Lança se o git falhar. */
+    /** { worktree, branch, base, origem }, ou null se a pasta não é um clone git com origin. Lança se o git falhar. */
     async criar(maquina, { repo, branch, base }) {
       try {
         const saida = await run(maquina, scriptDoWorktree({ repo, branch, base, pasta }), { timeout: GIT_MS });
-        const [worktree, baseUsada] = saida.trim().split('\n').at(-1).split('\t');
-        return { worktree, branch, base: baseUsada };
+        const [worktree, baseUsada, origem] = saida.trim().split('\n').at(-1).split('\t');
+        return { worktree, branch, base: baseUsada, origem };
       } catch (erro) {
         if (erro.codigo === SEM_GIT) return null;
         throw erro;

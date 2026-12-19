@@ -56,6 +56,30 @@
 .demanda-sessao-branch { color: var(--cb-tinta); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
 .demanda-sessao-situacao { color: var(--sit-texto); font-size: var(--cb-letra); font-weight: 600; }
 
+/* ---------- Espera você: as branches no GitHub sem PR mergeado (#247), no vidro aceso ---------- */
+.demanda-branches {
+  display: flex; flex-direction: column; gap: var(--cb-esp-3-5); padding: var(--cb-esp-4-5);
+  border: var(--cb-aceso-borda); border-radius: var(--cb-raio-cartao); background: var(--cb-aceso-fundo);
+  animation: cb-halo 1.6s ease-out infinite;
+}
+.demanda-branches-topo { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
+.demanda-branches-quando { color: var(--cb-esperando-texto); font-size: var(--cb-letra); font-weight: 600; }
+.demanda-branches-titulo { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-sub); font-weight: 600; line-height: 1.35; }
+.demanda-branches-texto { margin: 0; color: var(--cb-tinta); font-size: var(--cb-letra-m); line-height: 1.45; }
+.demanda-branches-lista { margin: 0; padding: 0; list-style: none; }
+.demanda-branch {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2-5) var(--cb-esp-3-5); padding: var(--cb-esp-3) 0;
+  border-top: 1px solid rgb(var(--cb-esperando-rgb) / .25);
+}
+.demanda-branch-texto { display: flex; flex: 1 1 260px; flex-direction: column; gap: 3px; min-width: 0; }
+.demanda-branch-nome { overflow-wrap: anywhere; color: var(--cb-tinta-forte); font: 400 var(--cb-letra) var(--cb-fonte-codigo); }
+.demanda-branch-nota, .demanda-branches-nota { color: var(--cb-tinta-suave); font-size: var(--cb-letra-p); line-height: 1.45; }
+.demanda-branches-nota { margin: 0; }
+.demanda-branch-botoes { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+@media (prefers-reduced-motion: reduce) {
+  .demanda-branches { animation: none; box-shadow: 0 0 0 2px rgb(var(--cb-esperando-rgb) / .35); }
+}
+
 /* ---------- Sobras (#246): neutras, no tracejado do "Rascunhos sem uso", sem botão ---------- */
 .demanda-sobras {
   gap: var(--cb-esp-2-5); padding: var(--cb-esp-3-5) var(--cb-esp-4); border: 1px dashed rgb(var(--cb-vidro-rgb) / .28); border-radius: var(--cb-raio-caixa);
@@ -165,6 +189,12 @@
   .demanda-sessao-titulo, .demanda-sessao-branch, .demanda-sessao-ramo .demanda-sessao-nota { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
   .demanda-sessao-ramo { flex-direction: row; flex-wrap: wrap; gap: 0 var(--cb-esp-2); }
   .demanda-sobras { padding: var(--cb-esp-3-5); }
+  /* As branches do Cel-Demanda-Concluida: o cartão mais justo e os dois botões dividindo a largura. */
+  .demanda-branches { padding: var(--cb-esp-3-5); }
+  .demanda-branches-titulo { font-size: var(--cb-letra-g); }
+  .demanda-branch-botoes { width: 100%; }
+  /* Sem largura para os dois lado a lado (o vidro no celular de 320 px), cada um fica com a linha toda. */
+  .demanda-branch-botoes > .projeto-botao { flex: 1 1 auto; justify-content: center; }
 }
 
 /* ---------- Espera você (#243): o cartão de Máquina da filha (cartao-maquina.css) e as perguntas das filhas ---------- */

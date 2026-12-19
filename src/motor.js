@@ -58,6 +58,8 @@ const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
  * boa; a que ficou espera o dono agir lá, e cada tentativa roda o git na Máquina.
  */
 const REFAZER_LIMPEZA_MS = Object.freeze({ pendente: 0, ficou: 10 * 60_000 });
+/** A branch remota que o gh do Mac não conseguiu ler ou apagar tenta de novo depois disto (#247). */
+const REFAZER_REMOTA_MS = 10 * 60_000;
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões', ficha: 'a proposta da Ficha' });
 const SEM_WORKTREE = 'Sem worktree: a pasta do projeto não é um clone git com origin, e a sessão abre nela.';
@@ -131,7 +133,7 @@ export function createMotor(deps) {
   const { lerLog = () => [], raiaDe = () => null, medicao = null } = deps;
   // A recomendação da Investigação (propor_saida) muda o cartão da Divergência: a Mesa relê.
   const { aoRecomendar = () => {} } = deps;
-  const { worktrees = null } = deps;
+  const { worktrees = null, branchesRemotas = null } = deps;
   /** O texto do settings.json do usuário do Mac: dele o Perfil só tira o log-job (src/perfil-painel.js). */
   const { settingsDoMac = () => readFileSync(join(homedir(), '.claude', 'settings.json'), 'utf8') } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
@@ -389,23 +391,57 @@ export function createMotor(deps) {
   /**
    * Encerrada: remove o worktree e a branch local se tudo subiu e grava o resultado (src/banco.js, `sobras`): limpa,
    * ficou (trabalho que não subiu, o git recusou ou a Máquina saiu dos Ajustes, com o motivo na conversa) ou pendente
-   * (a Máquina não respondeu). Nunca rejeita.
+   * (a Máquina não respondeu). Limpa e com a Demanda concluída, cuida da branch remota (#247). Tudo em série com o
+   * resto do git da sessão. Nunca rejeita.
    */
   function limparWorktree(id) {
+    if (!worktrees || !banco.sessao(id)?.worktree) return Promise.resolve();
+    return emSerie(id, async () => {
+      if (banco.sessao(id).limpeza !== 'limpa') await limparLocal(id);
+      await limparRemota(id);
+    });
+  }
+
+  async function limparLocal(id) {
     const sessao = banco.sessao(id);
-    if (!worktrees || !sessao?.worktree || sessao.limpeza === 'limpa') return Promise.resolve();
-    return emSerie(id, () => worktrees.limpar(maquinaDoGit(id), { ...sessao, repo: sessao.cwd })).then(({ removido, motivo }) => {
-      banco.gravarLimpeza(id, removido ? { limpeza: 'limpa' } : { limpeza: 'ficou', motivo }, agora());
-      // A nova tentativa que esbarra no mesmo motivo não repete o aviso.
-      if (!removido && (sessao.limpeza !== 'ficou' || sessao.limpezaMotivo !== motivo)) {
-        anotar(id, [{ tipo: 'aviso', texto: `O worktree ficou (${motivo}): ${sessao.worktree}`, em: agora() }]);
-      }
-    }, (erro) => {
+    let resultado;
+    try {
+      resultado = await worktrees.limpar(maquinaDoGit(id), { ...sessao, repo: sessao.cwd });
+    } catch (erro) {
       // A Máquina que saiu dos Ajustes não volta sozinha: a Sobra fica com o motivo, não "pendente".
       if (erro.code === 'sem-maquina') return banco.gravarLimpeza(id, { limpeza: 'ficou', motivo: erro.message }, agora());
       banco.gravarLimpeza(id, { limpeza: 'pendente', motivo: erro.message }, agora());
       if (sessao.limpeza !== 'pendente') onErro(`limpeza do worktree da sessão ${id.slice(0, 8)}`, erro);
-    });
+      return undefined;
+    }
+    const { removido, motivo } = resultado;
+    banco.gravarLimpeza(id, removido ? { limpeza: 'limpa' } : { limpeza: 'ficou', motivo }, agora());
+    // A nova tentativa que esbarra no mesmo motivo não repete o aviso.
+    if (!removido && (sessao.limpeza !== 'ficou' || sessao.limpezaMotivo !== motivo)) {
+      anotar(id, [{ tipo: 'aviso', texto: `O worktree ficou (${motivo}): ${sessao.worktree}`, em: agora() }]);
+    }
+    return undefined;
+  }
+
+  /**
+   * A branch remota da sessão, com a Demanda concluída e o worktree já limpo (antes disso, apagá-la deixaria o
+   * trabalho que não subiu sem remoto para conferir): com PR mergeado na ponta dela, sai do GitHub; sem, vira a
+   * pergunta da página da Demanda; o gh que falha deixa pendente, e a leitura da Carga do Mac tenta de novo.
+   */
+  async function limparRemota(id) {
+    const sessao = banco.sessao(id);
+    if (!branchesRemotas || sessao.limpeza !== 'limpa' || !sessao.branch || !['pendente', null].includes(sessao.remota)) return;
+    if (!banco.demanda(sessao.demandaId)?.concluidaEm) return;
+    try {
+      const lida = await branchesRemotas.ler(sessao);
+      if (!lida.existe) return banco.gravarRemota(id, 'fora');
+      if (!lida.mergeada) return banco.gravarRemota(id, 'pergunta', lida.info);
+      await branchesRemotas.apagar(sessao);
+      banco.gravarRemota(id, 'apagada');
+    } catch (erro) {
+      banco.gravarRemota(id, 'pendente', { motivo: erro.message, em: agora() });
+      if (sessao.remota !== 'pendente') onErro(`branch remota da sessão ${id.slice(0, 8)}`, erro);
+    }
   }
 
   function fechar(viva) {
@@ -939,7 +975,10 @@ export function createMotor(deps) {
     limparSobras(maquinaId) {
       const vez = banco.sobras().filter((s) => s.maquina === maquinaId && !gitEmCurso.has(s.sessaoId)
         && (!s.limpeza || agora() - s.limpezaEm >= REFAZER_LIMPEZA_MS[s.limpeza]));
-      return Promise.all(vez.map((s) => limparWorktree(s.sessaoId)));
+      // O gh das branches remotas roda no Mac: a leitura boa dele refaz as pendentes depois de dez minutos.
+      const remotas = maquinaId !== MAC_ID ? [] : banco.remotasPendentes().filter((s) => !gitEmCurso.has(s.id)
+        && (!s.remota || agora() - (s.remotaInfo?.em ?? 0) >= REFAZER_REMOTA_MS));
+      return Promise.all([...vez.map((s) => limparWorktree(s.sessaoId)), ...remotas.map((s) => limparWorktree(s.id))]);
     },
     /** Continuar (a faixa de concluir): a entrega mais nova fica respondida; a conversa segue aberta. */
     continuar(demandaId) {

@@ -11,6 +11,7 @@ import { sendJson } from '../src/http.js';
 import { projetoDe } from '../src/projetos.js';
 import { createProjetosRoutes } from '../src/projetos-rotas.js';
 import { projectOf } from '../src/state.js';
+import { githubFalso } from './fixtures/github-falso.js';
 
 const CARTAO = Object.freeze({ id: 'c1', titulo: 'Sonda', pedido: 'Sonde', repositorio: '.', modo: 'analise', porque: 'Limpar', ticket: null, desde: 12 });
 const TOKEN = 'token-de-teste';
@@ -148,6 +149,7 @@ const ROTAS = [
   ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
   ['POST', '/api/clientes/gflex/apagar'], ['POST', '/api/clientes/gflex/ficha'], ['POST', '/api/clientes/gflex/ficha/tirar'],
   ['GET', '/api/demandas/d1'], ['GET', '/api/demandas/d1/mapa'], ['POST', '/api/demandas/d1/spec'],
+  ['POST', '/api/demandas/d1/branches/b1/manter'], ['POST', '/api/demandas/d1/branches/b1/apagar'],
 ];
 
 test('todas as rotas novas: token só no cabeçalho (na URL é recusado); banco desligado dá 409', async () => {
@@ -272,6 +274,103 @@ test('GET /api/demandas/<id>: as Sobras (#246): o worktree que ficou ou ficou pe
     ]);
   } finally {
     await app.close();
+  }
+});
+
+// Branches remotas ao concluir (#247): a pergunta das sem PR mergeado, com o GitHub respondido pelo runner falso. A
+// conclusão que apaga a com PR mergeado e grava a pergunta está em test/motor.test.js.
+
+/** A Demanda d1 concluída, com duas branches que esperam o dono e uma que já saiu do GitHub. */
+function comBranches(app) {
+  const sessao = (id, maquina, remota, info) => {
+    app.banco.criarSessao({ id, demandaId: 'd1', modo: 'livre', maquina, modelo: 'opus', cwd: '/u/dev/Loja', abertaEm: 20 });
+    app.banco.gravarWorktree(id, { worktree: `/u/painel/worktrees/relatorio-${id}`, branch: `painel/relatorio-${id}`, base: 'main', origem: 'git@github.com:gflexdev/loja.git' });
+    app.banco.encerrarSessao(id, 40);
+    app.banco.gravarLimpeza(id, { limpeza: 'limpa' }, 50);
+    app.banco.gravarRemota(id, remota, info);
+  };
+  sessao('b1', 'mac', 'pergunta', { pr: null, aFrente: 4, ultimoEm: 33, oid: 'a1' });
+  sessao('b2', 'vps-dev', 'pergunta', { pr: { numero: 214, url: 'https://github.com/gflexdev/loja/pull/214', estado: 'CLOSED', depoisDoMerge: false }, aFrente: 1, ultimoEm: 34, oid: 'b1' });
+  sessao('b3', 'mac', 'apagada', null);
+  app.banco.concluirDemanda('d1', 60);
+}
+
+test('Branches sem PR mergeado (#247): a página pergunta por elas; Manter tira a pergunta e deixa a branch, Apagar a tira do GitHub', async () => {
+  const github = githubFalso({ 'painel/relatorio-b1': { oid: 'a1' }, 'painel/relatorio-b2': { oid: 'b1' } });
+  const app = await montar({ gh: (script) => github.run({ id: 'mac' }, script) });
+  try {
+    comBranches(app);
+    const pagina = await app.pedir('/api/demandas/d1');
+    assert.deepEqual(pagina.body.data.branches, [
+      { sessaoId: 'b1', branch: 'painel/relatorio-b1', base: 'main', papel: 'principal', maquina: 'mac', pr: null, aFrente: 4, ultimoEm: 33, oid: 'a1' },
+      { sessaoId: 'b2', branch: 'painel/relatorio-b2', base: 'main', papel: 'principal', maquina: 'vps-dev',
+        pr: { numero: 214, url: 'https://github.com/gflexdev/loja/pull/214', estado: 'CLOSED', depoisDoMerge: false }, aFrente: 1, ultimoEm: 34, oid: 'b1' },
+    ]);
+
+    const manteve = await app.pedir('/api/demandas/d1/branches/b1/manter', { method: 'POST' });
+    assert.deepEqual([manteve.status, manteve.body.data], [200, { remota: 'mantida' }]);
+    assert.deepEqual(github.scripts, [], 'Manter não fala com o GitHub');
+
+    const apagou = await app.pedir('/api/demandas/d1/branches/b2/apagar', { method: 'POST' });
+    assert.deepEqual([apagou.status, apagou.body.data], [200, { remota: 'apagada' }]);
+    assert.deepEqual(github.apagadas, ['painel/relatorio-b2']);
+    assert.deepEqual(github.scripts.map(([maquina, script]) => [maquina, script.split(' ').slice(0, 3).join(' ')]),
+      [['mac', 'gh api graphql'], ['mac', 'gh api -X']], 'pelo gh do Mac, relendo a branch antes de apagar');
+    assert.deepEqual((await app.pedir('/api/demandas/d1')).body.data.branches, []);
+    assert.ok(app.linhas.some((l) => l.includes('painel/relatorio-b2') && l.includes('apagada do GitHub')));
+
+    const deNovo = await app.pedir('/api/demandas/d1/branches/b2/apagar', { method: 'POST' });
+    assert.deepEqual([deNovo.status, deNovo.body.error], [409, 'esta branch não espera a sua resposta']);
+    assert.equal((await app.pedir('/api/demandas/d1/branches/b3/manter', { method: 'POST' })).status, 409, 'a que já saiu, também');
+    assert.equal((await app.pedir('/api/demandas/d2/branches/b1/apagar', { method: 'POST' })).status, 404, 'a sessão é de outra demanda');
+    assert.equal((await app.pedir('/api/demandas/d1/branches/zz/apagar', { method: 'POST' })).status, 404);
+    assert.equal((await app.pedir('/api/demandas/d1/branches/b1/apagar')).status, 405);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Branches sem PR mergeado (#247): Apagar relê a branch: com commit novo desde a pergunta, não apaga; mergeada ou sumida, sai', async () => {
+  const github = githubFalso({
+    'painel/relatorio-b1': { oid: 'a9', aFrente: 5 },
+    'painel/relatorio-b2': { oid: 'b9', prs: [{ number: 214, state: 'MERGED', headRefOid: 'b9' }] },
+  });
+  const app = await montar({ gh: (script) => github.run({ id: 'mac' }, script) });
+  try {
+    comBranches(app);
+    const mudou = await app.pedir('/api/demandas/d1/branches/b1/apagar', { method: 'POST' });
+    assert.deepEqual([mudou.status, mudou.body.error], [409, 'a branch mudou no GitHub depois da pergunta; confira de novo antes de apagar']);
+    assert.deepEqual(github.apagadas, []);
+    const pergunta = (await app.pedir('/api/demandas/d1')).body.data.branches.find((b) => b.sessaoId === 'b1');
+    assert.deepEqual([pergunta.oid, pergunta.aFrente], ['a9', 5], 'a pergunta mostra o que há agora');
+    assert.equal((await app.pedir('/api/demandas/d1/branches/b1/apagar', { method: 'POST' })).status, 200, 'conferida, apaga');
+
+    assert.equal((await app.pedir('/api/demandas/d1/branches/b2/apagar', { method: 'POST' })).status, 200);
+    assert.deepEqual(github.apagadas, ['painel/relatorio-b1', 'painel/relatorio-b2']);
+    delete github.branches['painel/relatorio-b1'];
+    app.banco.gravarRemota('b1', 'pergunta', { oid: 'a9' });
+    const sumida = await app.pedir('/api/demandas/d1/branches/b1/apagar', { method: 'POST' });
+    assert.deepEqual([sumida.status, sumida.body.data], [200, { remota: 'fora' }]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Branches sem PR mergeado (#247): o gh que falha ao apagar devolve o motivo e a pergunta fica; sem o Ajuste, nada', async () => {
+  const github = githubFalso({ 'painel/relatorio-b1': { oid: 'a1' } }, { falha: () => Object.assign(new Error('gh: HTTP 403: Resource not accessible'), { codigo: 1 }) });
+  const app = await montar({ gh: (script) => github.run({ id: 'mac' }, script) });
+  const desligado = await montar({ launch: false, gh: (script) => github.run({ id: 'mac' }, script) });
+  try {
+    comBranches(app);
+    const falhou = await app.pedir('/api/demandas/d1/branches/b1/apagar', { method: 'POST' });
+    assert.deepEqual([falhou.status, falhou.body.error], [502, 'HTTP 403: Resource not accessible']);
+    assert.equal((await app.pedir('/api/demandas/d1')).body.data.branches.length, 2);
+
+    comBranches(desligado);
+    assert.equal((await desligado.pedir('/api/demandas/d1/branches/b1/manter', { method: 'POST' })).status, 403);
+    assert.equal((await desligado.pedir('/api/demandas/d1')).body.data.branches.length, 2);
+  } finally {
+    await Promise.all([app.close(), desligado.close()]);
   }
 });
 

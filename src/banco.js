@@ -214,10 +214,18 @@ export const MIGRACOES = Object.freeze([
   `ALTER TABLE sessao ADD COLUMN principal_id TEXT REFERENCES sessao(id);
    ALTER TABLE sessao ADD COLUMN titulo TEXT;
    ALTER TABLE sessao ADD COLUMN ticket TEXT;`,
+  // 25 (#247): a URL do origin do worktree, para o `gh` achar o repositório da branch, e a branch remota ao concluir a
+  // Demanda: 'apagada' (PR mergeado, ou o dono mandou), 'pergunta' (sem PR mergeado: espera o dono), 'mantida', 'fora'
+  // (não estava no GitHub) ou 'pendente' (o gh falhou); remota_info, em JSON, o que a pergunta mostra ou o motivo e a
+  // hora da falha.
+  `ALTER TABLE sessao ADD COLUMN origem TEXT;
+   ALTER TABLE sessao ADD COLUMN remota TEXT;
+   ALTER TABLE sessao ADD COLUMN remota_info TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
 const plano = (linha) => (linha ? { ...linha } : null);
+const sessaoPlana = (linha) => (linha ? { ...linha, remotaInfo: linha.remotaInfo ? JSON.parse(linha.remotaInfo) : null } : null);
 const soMedicao = (linha) => Object.fromEntries(CAMPOS.map((campo) => [campo, linha[campo]]));
 const selecionar = (sufixo) => CAMPOS.map((campo) => `${COLUNA[campo]}${sufixo} AS ${campo}`).join(', ');
 const somar = (prefixo = '') => CAMPOS.map((campo) => `COALESCE(SUM(${prefixo}${COLUNA[campo]}_turno), 0) AS ${campo}`).join(', ');
@@ -226,7 +234,8 @@ const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo
 
 const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
   proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base,
-  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm, principal_id AS principalId, titulo, ticket FROM sessao`;
+  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm, principal_id AS principalId, titulo, ticket, origem, remota,
+  remota_info AS remotaInfo FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
   respondida_em AS respondidaEm, ficha FROM entrega`;
 /** A proposta da Análise da ficha (#248) vem lida do JSON; a entrega sem ela não ganha o campo. */
@@ -353,11 +362,18 @@ export function createBanco({ arquivo }) {
       db.prepare(`INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em, principal_id, titulo, ticket)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm, principalId, titulo, ticket);
     },
-    sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
+    sessao: (id) => sessaoPlana(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
     /** O worktree que o painel criou para a sessão (src/worktree.js). */
-    gravarWorktree(id, { worktree, branch, base }) {
-      db.prepare('UPDATE sessao SET worktree = ?, branch = ?, base = ? WHERE id = ?').run(worktree, branch, base, id);
+    gravarWorktree(id, { worktree, branch, base, origem = null }) {
+      db.prepare('UPDATE sessao SET worktree = ?, branch = ?, base = ?, origem = ? WHERE id = ?').run(worktree, branch, base, origem, id);
     },
+    /** A branch remota ao concluir (#247): 'apagada', 'pergunta', 'mantida', 'fora' ou 'pendente', com o que mostrar. */
+    gravarRemota(id, remota, info = null) {
+      db.prepare('UPDATE sessao SET remota = ?, remota_info = ? WHERE id = ?').run(remota, info && JSON.stringify(info), id);
+    },
+    /** As branches remotas que esperam o gh do Mac: Demanda concluída, worktree limpo, e nada ainda ou o gh falhou. */
+    remotasPendentes: () => db.prepare(`${SESSAO} WHERE demanda_id IN (SELECT id FROM demanda WHERE concluida_em IS NOT NULL)
+      AND branch IS NOT NULL AND limpeza = 'limpa' AND (remota IS NULL OR remota = 'pendente') ORDER BY encerrada_em, id`).all().map(sessaoPlana),
     /** O resultado da última tentativa de limpar o worktree: 'limpa', 'ficou' ou 'pendente', com o motivo. */
     gravarLimpeza(id, { limpeza, motivo = null }, quando) {
       db.prepare('UPDATE sessao SET limpeza = ?, limpeza_motivo = ?, limpeza_em = ? WHERE id = ?').run(limpeza, motivo, quando, id);
@@ -366,11 +382,11 @@ export function createBanco({ arquivo }) {
     sobras: () => db.prepare(`SELECT s.id AS sessaoId, s.demanda_id AS demandaId, d.titulo, s.maquina, s.worktree, s.branch, s.limpeza,
       s.limpeza_motivo AS limpezaMotivo, s.limpeza_em AS limpezaEm FROM sessao s LEFT JOIN demanda d ON d.id = s.demanda_id
       WHERE s.encerrada_em IS NOT NULL AND s.worktree IS NOT NULL AND s.limpeza IS NOT 'limpa' ORDER BY s.encerrada_em, s.id`).all().map(plano),
-    sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),
+    sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(sessaoPlana),
     /** Todas as sessões da demanda, abertas e encerradas, da mais velha para a mais nova. */
     /** As sessões da Ação, da mais velha para a mais nova. */
-    sessoesDaAcao: (acaoId) => db.prepare(`${SESSAO} WHERE acao_id = ? ORDER BY aberta_em, id`).all(acaoId).map(plano),
-    sessoesDaDemanda: (demandaId) => db.prepare(`${SESSAO} WHERE demanda_id = ? ORDER BY aberta_em, id`).all(demandaId).map(plano),
+    sessoesDaAcao: (acaoId) => db.prepare(`${SESSAO} WHERE acao_id = ? ORDER BY aberta_em, id`).all(acaoId).map(sessaoPlana),
+    sessoesDaDemanda: (demandaId) => db.prepare(`${SESSAO} WHERE demanda_id = ? ORDER BY aberta_em, id`).all(demandaId).map(sessaoPlana),
     /** true se mudou (a sessão estava aberta). Encerrar limpa a proposta de modo: ela só vale em sessão viva. */
     encerrarSessao: (id, quando) => db.prepare(`UPDATE sessao SET encerrada_em = ?, proposta_modo = NULL, proposta_motivo = NULL
       WHERE id = ? AND encerrada_em IS NULL`).run(quando, id).changes > 0,

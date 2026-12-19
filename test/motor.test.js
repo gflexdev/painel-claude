@@ -16,6 +16,8 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRunner } from '../src/carga-rotas.js';
 import { criarWorktrees } from '../src/worktree.js';
+import { createBranchesRemotas } from '../src/branch-remota.js';
+import { githubFalso } from './fixtures/github-falso.js';
 import { git, repositorioDeTeste } from './fixtures/git-real.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 };
@@ -135,7 +137,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar, worktrees, settingsDoMac = () => '{}', agora = () => 1000 } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar, worktrees, branchesRemotas, settingsDoMac = () => '{}', agora = () => 1000 } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -170,6 +172,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     medicao,
     aoRecomendar,
     worktrees,
+    branchesRemotas,
   });
   return { motor, abertas, store, banco: db, permissions, run, spawn, ferramentas };
 }
@@ -205,7 +208,7 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.deepEqual(recebidas, [comRoteiro('Investigue a consulta')]);
     assert.deepEqual(banco.sessao(id), {
       id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
-      propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null, limpeza: null, limpezaMotivo: null, limpezaEm: null, principalId: null, titulo: null, ticket: null,
+      propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null, limpeza: null, limpezaMotivo: null, limpezaEm: null, principalId: null, titulo: null, ticket: null, origem: null, remota: null, remotaInfo: null,
     });
     assert.equal('hooks' in options, false, 'Livre abre como antes, sem a trava');
     assert.deepEqual(options.mcpServers.painel.tools.map((t) => t.nome), ['abrir_filha'], 'e, sendo a principal, só com a abrir_filha');
@@ -1801,7 +1804,7 @@ test('a filha de leitura que passa para Livre continua filha, na pasta e na Máq
 // vps-dev é o clone B rodando aqui mesmo pelo runner da Carga; "desligada", o runner dela falha como o ssh falharia.
 
 /** O motor sobre o clone A (o Mac) e uma sessão aberta na vps-dev, com o worktree dela criado no clone B. */
-async function comSessaoNaVps(t) {
+async function comSessaoNaVps(t, extra = {}) {
   const estado = { vpsDesligada: false, agora: 1000 };
   const repo = repositorioDeTeste(t);
   const runDeVerdade = createRunner({ controlDir: join(repo.raiz, 'ssh') });
@@ -1811,7 +1814,7 @@ async function comSessaoNaVps(t) {
   };
   const banco = createBanco({ arquivo: ':memory:' });
   banco.criarDemanda({ ...DEMANDA, pasta: repo.a });
-  const montado = montar({ banco, worktrees: criarWorktrees({ run, pasta: repo.pastaA }), agora: () => estado.agora });
+  const montado = montar({ banco, worktrees: criarWorktrees({ run, pasta: repo.pastaA }), agora: () => estado.agora, ...extra });
   const abrirLivre = () => montado.motor.abrir({ dono: daDemanda({ ...DEMANDA, pasta: repo.a }), modelo: 'haiku', pedido: 'Faça o filtro' });
   // A sessão da vps-dev: o banco como o motor deixaria depois de abrir lá (o claude por ssh fica fora deste teste).
   const naVps = await criarWorktrees({ run, pasta: repo.pastaB }).criar(VPS, { repo: repo.b, branch: 'painel/filtro-de-periodo-vps00001' });
@@ -1898,6 +1901,93 @@ test('concluir: a sessão numa Máquina que saiu dos Ajustes vira Sobra com o mo
   await Promise.all([motor.gitDaSessao('sumida01'), motor.gitDaSessao('vps00001')]);
   assert.deepEqual(banco.sobras().map((s) => [s.sessaoId, s.limpeza, s.limpezaMotivo]), [['sumida01', 'ficou', 'a máquina macbook não está mais nos Ajustes']]);
   assert.equal(existsSync(naVps.worktree), false);
+});
+
+// Branches remotas ao concluir (#247, ADR 0015): o git local de verdade, e o GitHub respondido pelo runner falso do
+// `gh` do Mac (test/fixtures/github-falso.js). A branch com PR mergeado sai; a sem PR vira uma pergunta ao dono.
+
+const DO_MAC = 'painel/filtro-de-periodo-sessao-1';
+const DA_VPS = 'painel/filtro-de-periodo-vps00001';
+
+/** comSessaoNaVps com o GitHub falso; `branches` é o estado do GitHub (veja a fixture). */
+async function comGitHub(t, branches, opcoes) {
+  const github = githubFalso(branches, opcoes);
+  const montado = await comSessaoNaVps(t, { branchesRemotas: createBranchesRemotas({ run: github.run }) });
+  const id = await montado.abrirLivre();
+  await assentar();
+  const concluir = async () => {
+    montado.motor.concluir(DEMANDA.id);
+    await Promise.all([montado.motor.gitDaSessao(id), montado.motor.gitDaSessao('vps00001')]);
+  };
+  return { ...montado, github, id, concluir };
+}
+
+test('branches remotas: concluir apaga do GitHub a branch com PR mergeado e pergunta pela sem PR', async (t) => {
+  const { banco, github, id, concluir } = await comGitHub(t, {
+    [DO_MAC]: { oid: 'a1', prs: [{ number: 7, state: 'MERGED', headRefOid: 'a1' }] },
+    [DA_VPS]: { oid: 'b2', aFrente: 4, data: '2026-12-17T10:00:00Z', prs: [] },
+  });
+  await concluir();
+  assert.deepEqual(github.apagadas, [DO_MAC]);
+  assert.ok(github.scripts.every(([maquina]) => maquina === 'mac'), 'o gh roda no Mac do painel');
+  assert.equal(banco.sessao(id).remota, 'apagada');
+  assert.equal(banco.sessao('vps00001').remota, 'pergunta');
+  assert.deepEqual(banco.sessao('vps00001').remotaInfo, { pr: null, aFrente: 4, ultimoEm: Date.parse('2026-12-17T10:00:00Z'), oid: 'b2' });
+});
+
+test('branches remotas: o PR fechado sem merge e o commit depois do merge viram pergunta; a branch que não está no GitHub, nada', async (t) => {
+  const { banco, github, id, concluir } = await comGitHub(t, {
+    [DO_MAC]: { oid: 'a2', prs: [{ number: 7, state: 'MERGED', headRefOid: 'a1' }] },
+  });
+  await concluir();
+  assert.deepEqual(github.apagadas, []);
+  assert.equal(banco.sessao(id).remota, 'pergunta');
+  assert.deepEqual(banco.sessao(id).remotaInfo.pr, { numero: 7, url: 'https://github.com/gflexdev/loja/pull/7', estado: 'MERGED', depoisDoMerge: true });
+  assert.equal(banco.sessao('vps00001').remota, 'fora');
+
+  const fechado = await comGitHub(t, { [DA_VPS]: { oid: 'b1', prs: [{ number: 9, state: 'CLOSED', headRefOid: 'b1' }] } });
+  await fechado.concluir();
+  assert.deepEqual(fechado.banco.sessao('vps00001').remotaInfo.pr, { numero: 9, url: 'https://github.com/gflexdev/loja/pull/9', estado: 'CLOSED', depoisDoMerge: false });
+  assert.deepEqual(fechado.github.apagadas, []);
+});
+
+test('branches remotas: o worktree que ficou segura a branch remota até ele sair', async (t) => {
+  const { motor, banco, github, id, estado, concluir } = await comGitHub(t, {
+    [DO_MAC]: { oid: 'a1', prs: [{ number: 7, state: 'MERGED', headRefOid: 'a1' }] },
+  });
+  const { worktree } = banco.sessao(id);
+  writeFileSync(join(worktree, 'rascunho.txt'), 'não salvo\n');
+  await concluir();
+  assert.deepEqual(github.apagadas, []);
+  assert.equal(banco.sessao(id).remota, null);
+  assert.equal(github.scripts.some(([, script]) => script.includes(DO_MAC)), false, 'nem pergunta ao GitHub');
+
+  git(worktree, 'clean', '--quiet', '-f');
+  estado.agora += 10 * 60_000;
+  await motor.limparSobras('mac');
+  assert.equal(banco.sessao(id).limpeza, 'limpa');
+  assert.deepEqual(github.apagadas, [DO_MAC]);
+});
+
+test('branches remotas: o gh que falha deixa pendente, e a leitura da Carga do Mac tenta de novo depois de 10 min', async (t) => {
+  const quebrado = { gh: true };
+  const { motor, banco, github, id, estado, concluir } = await comGitHub(t, {
+    [DO_MAC]: { oid: 'a1', prs: [{ number: 7, state: 'MERGED', headRefOid: 'a1' }] },
+  }, { falha: () => (quebrado.gh ? new Error('gh: error connecting to api.github.com') : null) });
+  await concluir();
+  assert.equal(banco.sessao(id).remota, 'pendente');
+  assert.match(banco.sessao(id).remotaInfo.motivo, /error connecting/);
+
+  quebrado.gh = false;
+  await motor.limparSobras('mac');
+  assert.deepEqual(github.apagadas, [], 'logo depois, ainda não');
+  await motor.limparSobras('vps-dev');
+  estado.agora += 10 * 60_000;
+  await motor.limparSobras('vps-dev');
+  assert.deepEqual(github.apagadas, [], 'a leitura de outra Máquina não, que o gh é do Mac');
+  await motor.limparSobras('mac');
+  assert.deepEqual(github.apagadas, [DO_MAC]);
+  assert.equal(banco.sessao(id).remota, 'apagada');
 });
 
 // A Análise da ficha (#248): a Demanda no modo Análise com o Roteiro dela, a trava de leitura e o `entregar` do tipo

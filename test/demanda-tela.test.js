@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
-  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, opcoesDoRepositorio, podePedirFilha,
+  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, opcoesDoRepositorio, podePedirFilha, cabecaDasBranches, linhaDaBranch, desdeAConclusao, confirmacaoDeApagar,
 } from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -95,6 +95,35 @@ test('Mapa: a contagem no alto, no singular e no plural, e quando foi lido', () 
   assert.equal(lidoDoGitHub(1000, 21_000), 'lido do GitHub agora');
   assert.equal(lidoDoGitHub(0, 5 * 60 * 1000), 'lido do GitHub há 5\u00a0min');
   assert.equal(textoDoVerTodos(21), 'Ver os 21 Tickets, em ordem');
+});
+
+test('branches sem PR mergeado (#247): o título no singular e no plural, e desde quando esperam', () => {
+  assert.equal(cabecaDasBranches(1), '1 branch no GitHub sem PR mergeado');
+  assert.equal(cabecaDasBranches(2), '2 branches no GitHub sem PR mergeado');
+  assert.equal(desdeAConclusao(0, 2 * DIA), 'Ao concluir, esperando há 2 dias');
+  assert.equal(desdeAConclusao(0, 10), 'Ao concluir, esperando desde agora');
+});
+
+test('branches sem PR mergeado (#247): a linha diz quem a criou e por que não saiu, como no quadro', () => {
+  const branch = { papel: 'principal', maquina: 'mac', base: 'main', pr: null, aFrente: 4, ultimoEm: 0 };
+  const opcoes = { nomeLocal: 'mac-m4', agora: 2 * DIA };
+  assert.equal(linhaDaBranch(branch, opcoes), 'principal, mac-m4, 4 commits à frente de main, o último há 2 dias, sem PR');
+  assert.equal(linhaDaBranch({ ...branch, aFrente: 1 }, opcoes), 'principal, mac-m4, 1 commit à frente de main, o último há 2 dias, sem PR');
+  assert.equal(linhaDaBranch({ ...branch, aFrente: 0 }, opcoes), 'principal, mac-m4, nada à frente de main, sem PR');
+  assert.equal(linhaDaBranch({ ...branch, aFrente: null, ultimoEm: null }, opcoes), 'principal, mac-m4, sem PR');
+  const pr = (estado, depoisDoMerge = false) => ({ ...branch, maquina: 'macbook', pr: { numero: 214, url: 'u', estado, depoisDoMerge } });
+  assert.equal(linhaDaBranch(pr('CLOSED'), opcoes), 'principal, macbook, PR #214 fechado sem merge');
+  assert.equal(linhaDaBranch(pr('OPEN'), opcoes), 'principal, macbook, PR #214 aberto');
+  assert.equal(linhaDaBranch(pr('MERGED', true), opcoes), 'principal, macbook, commits depois do merge do PR #214');
+});
+
+test('branches sem PR mergeado (#247): Apagar confirma com a branch no título e o verbo no botão', () => {
+  assert.deepEqual(confirmacaoDeApagar('painel/pix-1234abcd'), {
+    titulo: 'Apagar a branch painel/pix-1234abcd do GitHub?',
+    texto: 'O painel não a traz de volta. O que só está nela sai do GitHub junto.',
+    manter: 'Manter',
+    botao: 'Apagar a branch',
+  });
 });
 
 test('Abrir sessão filha (#245): só na Demanda aberta que tem a principal aberta', () => {
