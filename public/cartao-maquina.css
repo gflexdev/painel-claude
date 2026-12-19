@@ -1,0 +1,118 @@
+/*
+ * O cartão de Máquina da filha (#243; quadros Web-Demanda-Cartao e Cel-Demanda-Cartao): a peça comum da página da
+ * Demanda (Espera você) e do fim da conversa da principal no Detalhe. Vidro coral com o halo, como tudo que espera você.
+ * Uma Máquina por cartão: laranja = marcada; tracejado = filtrada; rosa = filtrada marcada.
+ */
+.cartao-filha {
+  display: flex; flex-direction: column; gap: var(--cb-esp-3-5); min-width: 0; padding: var(--cb-esp-4-5);
+  border: var(--cb-aceso-borda); border-radius: var(--cb-raio-cartao); background: var(--cb-aceso-fundo);
+  --halo-cor: var(--cb-esperando);
+  animation: cb-halo 1.6s ease-out infinite;
+}
+.cartao-filha-topo { display: flex; flex-direction: column; gap: 2px; }
+.cartao-filha-cabeca { color: var(--cb-esperando-texto); font-size: var(--cb-letra); font-weight: 600; }
+.cartao-filha-titulo { margin: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font-size: var(--cb-letra-sub); font-weight: 600; line-height: 1.35; }
+.cartao-filha-pedido, .cartao-filha-texto { margin: 0; overflow-wrap: anywhere; font-size: var(--cb-letra-m); line-height: 1.45; white-space: pre-wrap; }
+.cartao-filha-pedido { color: var(--cb-tinta); }
+.cartao-filha-texto, .cartao-filha-nota { color: var(--cb-tinta-suave); }
+.cartao-filha-nota { margin: 0; font-size: var(--cb-letra); }
+.cartao-filha-porque { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
+.cartao-filha-rotulo { padding: 0; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.02em; }
+.cartao-filha-dados { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--cb-esp-1-5) var(--cb-esp-3-5); margin: 0; font-size: var(--cb-letra); }
+.cartao-filha-dados dt { color: var(--cb-tinta-rotulo); }
+.cartao-filha-dados dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta); }
+.cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
+
+/* As Máquinas: rádios escondidos sobre o cartão inteiro, para o clique e o teclado (setas) do grupo nativo. */
+:is(.cartao-filha, #filha-janela) .mqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cb-esp-2-5); min-width: 0; margin: 0; padding: 0; border: 0; }
+:is(.cartao-filha, #filha-janela) .mqs legend { margin-bottom: var(--cb-esp-2); }
+:is(.cartao-filha, #filha-janela) .mq {
+  position: relative; display: flex; flex-direction: column; gap: var(--cb-esp-1-5); min-width: 0; min-height: 96px; box-sizing: border-box;
+  padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent);
+  border-radius: var(--cb-raio-g); background: color-mix(in srgb, var(--cb-ceu-fundo) 35%, transparent); color: var(--cb-tinta-suave);
+  cursor: pointer; transition: background var(--cb-rapido), border-color var(--cb-rapido);
+}
+:is(.cartao-filha, #filha-janela) .mq input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+:is(.cartao-filha, #filha-janela) .mq:has(input:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (hover: hover) { :is(.cartao-filha, #filha-janela) .mq:hover { background: var(--cb-fosco-fundo); } }
+:is(.cartao-filha, #filha-janela) .mq.filtrada { border-style: dashed; background: transparent; }
+:is(.cartao-filha, #filha-janela) .mq.marcada { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
+:is(.cartao-filha, #filha-janela) .mq.marcada.filtrada { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
+:is(.cartao-filha, #filha-janela) .mq-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--cb-esp-2); }
+:is(.cartao-filha, #filha-janela) .mq-nome { min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
+:is(.cartao-filha, #filha-janela) .mq-selo {
+  flex: none; padding: 3px var(--cb-esp-2); border-radius: var(--cb-raio-pilula); background: var(--cb-marca);
+  color: var(--cb-tinta-sobre-claro); font-size: var(--cb-letra-mini); font-weight: 700; white-space: nowrap;
+}
+:is(.cartao-filha, #filha-janela) .mq-linha { color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.4; }
+:is(.cartao-filha, #filha-janela) .mq-linha.alerta { color: var(--cb-erro-texto); }
+:is(.cartao-filha, #filha-janela) .mq-rede { display: flex; align-items: center; gap: var(--cb-esp-1-5); color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
+:is(.cartao-filha, #filha-janela) .mq-rede::before {
+  content: ''; flex: none; width: 7px; height: 7px; box-sizing: border-box; border-radius: var(--cb-raio-pilula); background: var(--cb-parada-texto);
+}
+:is(.cartao-filha, #filha-janela) .mq-rede.nao::before { border: 1.5px solid var(--cb-erro-texto); background: transparent; }
+
+/* O porquê fora da sugerida e o erro do pedido: a faixa rosa do quadro. */
+.cartao-filha-aviso {
+  margin: 0; padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-erro) 45%, transparent);
+  border-radius: var(--cb-raio-m); background: color-mix(in srgb, var(--cb-erro) 10%, transparent);
+  color: var(--cb-tinta-forte); font-size: var(--cb-letra); line-height: 1.45;
+}
+.cartao-filha-campo { display: grid; gap: var(--cb-esp-2); min-width: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); }
+.cartao-filha-motivo {
+  width: 100%; min-height: 46px; box-sizing: border-box; padding: var(--cb-esp-3); resize: none;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 16%, transparent); border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-ceu-fundo) 50%, transparent); color: var(--cb-tinta); font: 400 var(--cb-letra-g) / 1.45 var(--cb-fonte-texto);
+}
+.cartao-filha-motivo:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+
+/* Botões neutros, como a Proposta: Recusar… leve e Abrir cheio. */
+.cartao-filha-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cb-esp-2-5); }
+.cartao-filha-botao {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; box-sizing: border-box; padding: 0 var(--cb-esp-5);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 18%, transparent); border-radius: var(--cb-raio-m); background: transparent;
+  color: var(--cb-tinta); font: 600 var(--cb-letra-nome) var(--cb-fonte-texto); cursor: pointer;
+}
+.cartao-filha-botao.cheio { border-color: var(--cb-tinta); background: var(--cb-tinta); color: var(--cb-tinta-sobre-claro); }
+.cartao-filha-botao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.cartao-filha-botao[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+
+/* Estreito (Cel-Demanda-Cartao): uma Máquina por linha; os botões dividem a largura (Abrir com o dobro) e, sem lugar, um por linha. */
+@container (max-width: 640px) {
+  .cartao-filha { gap: var(--cb-esp-3); padding: var(--cb-esp-3-5); }
+  .cartao-filha-titulo { font-size: var(--cb-letra-g); }
+  :is(.cartao-filha, #filha-janela) .mqs { grid-template-columns: minmax(0, 1fr); }
+  .cartao-filha-botao { flex: 1 1 auto; max-width: 100%; padding: 0 var(--cb-esp-3-5); text-align: center; }
+  .cartao-filha-botao.cheio { flex-grow: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .cartao-filha { animation: none; } }
+
+/* A janela Abrir sessão filha (#245, filha-janela.js): a moldura do Passar para Livre (modos.css) e as Máquinas do cartão. */
+.filha-janela-modos { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+/* O link da issue na janela da filha de um Ticket (#251): uma linha abaixo do subtítulo. */
+.filha-janela-issue { display: inline-block; margin-top: var(--cb-esp-2); overflow-wrap: anywhere; }
+#filha-janela .cartao-filha-aviso[hidden] { display: none; }
+#filha-janela :is(.launch-cancelar, .close)[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+#filha-janela select.cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
+/* O pedido com as três linhas do quadro (rows), não as quatro do Passar para Livre. */
+#filha-janela .livre-input { min-height: 0; }
+
+/* No Detalhe da principal: o cartão no fim da conversa e os botões no pé (como a Proposta). */
+.motor-filha { margin-top: var(--cb-esp-3); }
+.sessao-pe-botoes .motor-filha-botoes .cartao-filha-botoes { flex: 1; flex-wrap: nowrap; }
+@media (max-width: 899px) {
+  .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botao { flex: 1; padding: 0 var(--cb-esp-3); }
+  .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botao.cheio { flex: 2; }
+}
+
+/* A resposta ao cartão na conversa da principal: a filha aberta (link ao Detalhe dela) ou a recusa, tracejada. */
+.motor-filha-linha {
+  display: block; margin: 0; padding: var(--cb-esp-2-5) var(--cb-esp-3-5); overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 10%, transparent); border-radius: var(--cb-raio-m);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 4%, transparent); color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); text-decoration: none;
+}
+.motor-filha-linha b { color: var(--cb-tinta-forte); font-weight: 400; }
+a.motor-filha-linha b:first-child { font-weight: 700; }
+a.motor-filha-linha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (hover: hover) { a.motor-filha-linha:hover { background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); } }
+.motor-filha-linha.recusa { border: 1px dashed color-mix(in srgb, var(--cb-vidro-tinta) 22%, transparent); background: none; }

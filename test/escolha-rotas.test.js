@@ -2,18 +2,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { PADROES_DE_PARTIDA, normalizeEscolha } from '../src/config.js';
+import { normalizeEscolha } from '../src/config.js';
 import { createEscolhaRoutes } from '../src/escolha-rotas.js';
 import { sendJson } from '../src/http.js';
 
 const TOKEN = 'token-de-teste';
-const PROJETO = Object.freeze({ nome: 'oabrj-convenios', pastas: { mac: '/u/oabrj-convenios', 'vps-dev': '/home/dev/projects/oabrj-convenios' } });
+// O caminho não diz a rede (#235): ela vem do Bloco Rede e acesso da Ficha do cliente.
+const PROJETO = Object.freeze({ nome: 'oabrj-convenios', cliente: 'OAB-RJ', pastas: { mac: '/u/convenios', 'vps-dev': '/home/dev/projects/convenios' } });
+const SEM_CLIENTE = Object.freeze({ nome: 'oabrj-solto', cliente: null, pastas: { mac: '/u/oabrj-solto' } });
 
 async function montar({ launch = true, loopback = true } = {}) {
   let ajustes = normalizeEscolha({});
   const rodadas = [];
+  const fichas = { 'OAB-RJ': [{ chave: 'rede', texto: 'VPN Cisco', nada: false, rede: 'oab-vpn' }] };
   const routes = createEscolhaRoutes({
-    projetos: () => [PROJETO],
+    projetos: () => [PROJETO, SEM_CLIENTE],
+    fichaDoCliente: (nome) => fichas[nome] ?? [],
     maquinas: () => [{ id: 'mac', nome: 'Mac', tipo: 'mac' }, { id: 'vps-dev', nome: 'vps-dev', tipo: 'linux', ssh: 'vps-dev' }],
     // O Mac no limite (4 de 4).
     sessoes: () => [{ status: 'working' }, { status: 'idle' }, { status: 'idle' }, { status: 'waiting' }],
@@ -39,7 +43,7 @@ async function montar({ launch = true, loopback = true } = {}) {
     return { status: resposta.status, body: await resposta.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
-  return { pedir, rodadas, close };
+  return { pedir, rodadas, fichas, close };
 }
 
 test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac mais cheio manda para a vps-dev', async () => {
@@ -51,7 +55,7 @@ test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac 
     const { status, body } = await app.pedir('/api/escolha?projeto=oabrj-convenios');
     assert.equal(status, 200);
     assert.equal(body.data.sugerida, 'vps-dev');
-    assert.deepEqual(body.data.rede, { rede: 'oab-vpn', padrao: 'oabrj' });
+    assert.deepEqual(body.data.rede, { rede: 'oab-vpn', cliente: 'OAB-RJ' }, 'a rede é a da Ficha do cliente, não a do caminho');
     assert.deepEqual([body.data.maquinas.find((m) => m.id === 'mac').elegivel, body.data.maquinas.find((m) => m.id === 'mac').resumo.split(' · ')[0]], [true, '4 de 4 sessões']);
   } finally {
     await app.close();
@@ -64,12 +68,27 @@ test('GET /api/escolha: token, chave "abrir sessões", projeto conhecido; o Mac 
   }
 });
 
-test('GET /api/ajustes/escolha: as três chaves, as máquinas, o último teste e se muda daqui', async () => {
+test('GET /api/escolha: trocar a rede do Cliente muda a do projeto; projeto sem Cliente fica com internet', async () => {
+  const app = await montar();
+  try {
+    app.fichas['OAB-RJ'] = [{ chave: 'rede', texto: '', nada: false, rede: 'onebeat-vpn' }];
+    assert.deepEqual((await app.pedir('/api/escolha?projeto=oabrj-convenios')).body.data.rede, { rede: 'onebeat-vpn', cliente: 'OAB-RJ' });
+    app.fichas['OAB-RJ'] = [{ chave: 'rede', texto: '', nada: true }];
+    assert.deepEqual((await app.pedir('/api/escolha?projeto=oabrj-convenios')).body.data.rede, { rede: 'internet', cliente: 'OAB-RJ' }, 'nada específico é internet');
+    const solto = (await app.pedir('/api/escolha?projeto=oabrj-solto')).body.data;
+    assert.deepEqual(solto.rede, { rede: 'internet', cliente: null }, 'sem Cliente, internet, mesmo com oabrj no caminho');
+    assert.equal(solto.maquinas[0].estadoRede, null, 'internet não é testada');
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /api/ajustes/escolha: as duas chaves, as máquinas, o último teste e se muda daqui', async () => {
   const app = await montar({ loopback: false });
   try {
     const { status, body } = await app.pedir('/api/ajustes/escolha');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.padroesDeRede, PADROES_DE_PARTIDA);
+    assert.equal('padroesDeRede' in body.data, false, 'o padrão do caminho saiu (#235)');
     assert.deepEqual(body.data.maquinas, [{ id: 'mac', nome: 'Mac' }, { id: 'vps-dev', nome: 'vps-dev' }]);
     assert.deepEqual(body.data.teste, { testadoEm: 5, redes: {} });
     assert.equal(body.data.canChange, false);
@@ -91,7 +110,8 @@ test('POST /api/ajustes/escolha: só do próprio Mac; grava, testa a rede de nov
     assert.equal((await app.pedir('/api/ajustes/escolha', { method: 'POST', body: { outra: 1 } })).status, 400);
     const quebrado = await app.pedir('/api/ajustes/escolha', { method: 'POST', cru: '{"limiteDeSessoes":' });
     assert.deepEqual([quebrado.status, quebrado.body.error], [400, 'JSON inválido']);
-    for (const errado of [{ padroesDeRede: {} }, { testesDeRede: [] }, { limiteDeSessoes: 'mac' }, { testesDeRede: null }]) {
+    assert.equal((await app.pedir('/api/ajustes/escolha', { method: 'POST', body: { padroesDeRede: [] } })).status, 400, 'padroesDeRede não é mais um Ajuste');
+    for (const errado of [{ testesDeRede: [] }, { limiteDeSessoes: 'mac' }, { testesDeRede: null }]) {
       assert.equal((await app.pedir('/api/ajustes/escolha', { method: 'POST', body: errado })).status, 400, JSON.stringify(errado));
     }
     assert.equal(app.rodadas.length, 0);
@@ -99,7 +119,6 @@ test('POST /api/ajustes/escolha: só do próprio Mac; grava, testa a rede de nov
     assert.equal(status, 200);
     assert.deepEqual(body.data.limiteDeSessoes, { mac: 2 });
     assert.deepEqual(body.data.testesDeRede, { 'oab-vpn': 'db.oab:3306' });
-    assert.deepEqual(body.data.padroesDeRede, PADROES_DE_PARTIDA);
     assert.equal(app.rodadas.length, 1);
   } finally {
     await app.close();

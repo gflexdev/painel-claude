@@ -5,6 +5,7 @@ import { nomeDoModo, pilulaDoEstado } from './modos.js';
 import { nomeLocal } from './nome-local.js';
 
 const PREFIXO = '#/projeto/';
+const PREFIXO_DO_CLIENTE = '#/cliente/';
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
@@ -12,15 +13,43 @@ const DIA = 24 * HORA;
 /** O endereço da página do projeto. */
 export const rotaDoProjeto = (nome) => `${PREFIXO}${encodeURIComponent(nome)}`;
 
-/** "#/projeto/<nome>" → o nome; outro endereço, ou malformado, → null. */
-export function projetoDoEndereco(hash) {
-  if (!String(hash ?? '').startsWith(PREFIXO)) return null;
+function nomeDoEndereco(hash, prefixo) {
+  if (!String(hash ?? '').startsWith(prefixo)) return null;
   try {
-    return decodeURIComponent(hash.slice(PREFIXO.length)) || null;
+    return decodeURIComponent(hash.slice(prefixo.length)) || null;
   } catch {
     return null;
   }
 }
+
+const SUFIXO_DA_FICHA = '/ficha';
+
+/** "#/projeto/<nome>" → o nome; outro endereço, ou malformado, → null. O nome do projeto nunca tem barra. */
+export function projetoDoEndereco(hash) {
+  const nome = nomeDoEndereco(hash, PREFIXO);
+  return nome && !nome.includes('/') ? nome : null;
+}
+
+/** O endereço da subpágina da Ficha do projeto (#236). */
+export const rotaDaFicha = (nome) => `${rotaDoProjeto(nome)}${SUFIXO_DA_FICHA}`;
+
+/** "#/projeto/<nome>/ficha" → o nome; outro endereço → null. */
+export function fichaDoEndereco(hash) {
+  const resto = nomeDoEndereco(hash, PREFIXO);
+  const nome = resto?.endsWith(SUFIXO_DA_FICHA) ? resto.slice(0, -SUFIXO_DA_FICHA.length) : '';
+  return nome && !nome.includes('/') ? nome : null;
+}
+
+/** O endereço da página do Cliente (#233). */
+export const rotaDoCliente = (nome) => `${PREFIXO_DO_CLIENTE}${encodeURIComponent(nome)}`;
+
+/** A rota do Cliente na API (GET a página, POST renomeia, `/apagar`). */
+export const rotaDoClienteNaApi = (nome, resto = '') => `/api/clientes/${encodeURIComponent(nome)}${resto}`;
+/** Onde se responde a proposta da Análise da ficha: a subpágina da Ficha do projeto, ou a página do Cliente (#249). */
+export const rotaDaProposta = (demanda) => (demanda.cliente ? rotaDoCliente(demanda.cliente) : rotaDaFicha(demanda.projeto));
+
+/** "#/cliente/<nome>" → o nome; outro endereço, ou malformado, → null. */
+export const clienteDoEndereco = (hash) => nomeDoEndereco(hash, PREFIXO_DO_CLIENTE);
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
@@ -39,13 +68,17 @@ export function quandoFoi(marca, agora) {
 
 const todos = (grupos) => grupos.flatMap((g) => g.projetos);
 
-/** O topo da lista: "11 projetos · 2 esperando você · 4 sessões rodando" (o que é zero não aparece). */
+/**
+ * O topo da lista: "11 projetos de 4 Clientes · 2 esperando você · 4 sessões rodando" (o que é zero não aparece; sem
+ * Cliente cadastrado, só os projetos).
+ */
 export function resumoDaLista(grupos) {
   const projetos = todos(grupos);
   const esperando = projetos.filter((p) => p.suaVez).length;
   const rodando = projetos.reduce((soma, p) => soma + p.rodando, 0);
+  const clientes = grupos.filter((g) => g.cliente).length;
   return [
-    { texto: contar(projetos.length, 'projeto', 'projetos') },
+    { texto: contar(projetos.length, 'projeto', 'projetos') + (clientes ? ` de ${contar(clientes, 'Cliente', 'Clientes')}` : '') },
     esperando && { texto: `${esperando} esperando você`, forte: true },
     rodando && { texto: contar(rodando, 'sessão rodando', 'sessões rodando') },
   ].filter(Boolean);
@@ -53,9 +86,29 @@ export function resumoDaLista(grupos) {
 
 export const nomeDoGrupo = (cliente) => cliente ?? 'Sem cliente';
 
-export function subtituloDoGrupo({ cliente, projetos }) {
-  const quantos = contar(projetos.length, 'projeto', 'projetos');
-  return cliente ? quantos : `${quantos} · o cliente se escolhe na página do projeto`;
+/** "3 projetos · rede oab-vpn": o grupo de um Cliente diz a rede dele (#235); internet é dita sem "rede". */
+export function subtituloDoGrupo({ cliente, projetos, rede = 'internet' }) {
+  const quantos = projetos.length ? contar(projetos.length, 'projeto', 'projetos') : 'nenhum projeto';
+  if (!cliente) return `${quantos} · o Cliente se escolhe na página do projeto`;
+  return `${quantos} · ${rede === 'internet' ? rede : `rede ${rede}`}`;
+}
+
+/** Cada opção da escolha do Cliente na página do projeto: os Clientes com a conta, o "Sem cliente" e o "Novo cliente…". */
+export function opcoesDoCliente(clientes, atual) {
+  const marcada = (nome) => (nome === null ? atual == null : String(atual ?? '').toLowerCase() === nome.toLowerCase());
+  return [
+    ...clientes.map((c) => ({ valor: c.nome, texto: c.nome, conta: c.projetos ? contar(c.projetos, 'projeto', 'projetos') : 'nenhum', marcada: marcada(c.nome) })),
+    { valor: null, texto: 'Sem cliente', conta: '', marcada: marcada(null) },
+    { novo: true, texto: 'Novo cliente…', conta: '', marcada: false },
+  ];
+}
+
+/** O Apagar cliente com projetos não pede confirmação: diz por que não dá (o servidor recusa também). */
+export function recusaDoApagarCliente(nome, projetos) {
+  if (!projetos) return null;
+  return projetos === 1
+    ? `O Cliente ${nome} ainda tem 1 projeto. Troque o Cliente dele na página do projeto antes de apagar.`
+    : `O Cliente ${nome} ainda tem ${projetos} projetos. Troque o Cliente deles na página de cada um antes de apagar.`;
 }
 
 /** A conta de um projeto na lista larga, com os números em destaque. */
@@ -106,12 +159,18 @@ export function resumoDasSessoes(sessoes) {
   return rodando ? `${sessoes.length} · ${rodando} rodando` : String(sessoes.length);
 }
 
-const CLASSE_DO_ESTADO = Object.freeze({ 'sua-vez': 'vez', 'em-andamento': 'anda', entregue: 'entregue', parada: 'parada' });
+// "Terminou sem entrega" (#240) usa a cor do terminou: a sessão terminou; o texto diz o que faltou.
+const CLASSE_DO_ESTADO = Object.freeze({
+  'sua-vez': 'vez', 'em-andamento': 'anda', 'sem-entrega': 'entregue', entregue: 'entregue', parada: 'parada',
+});
 
 /** O chip do estado da demanda: "Sua vez · entrega nova" quando a vez é pela entrega sem resposta. */
 export function chipDoEstado(estado, entregaNova) {
   return { classe: CLASSE_DO_ESTADO[estado?.estado] ?? 'parada', texto: pilulaDoEstado(estado, entregaNova ? { respondidaEm: null } : null) };
 }
+
+/** O caminho até o Detalhe da sessão que terminou sem entrega; null nos outros estados. */
+export const detalheDoEstado = (estado) => (estado?.estado === 'sem-entrega' ? `#sessao=${encodeURIComponent(estado.sessaoId)}` : null);
 
 // As Ações da Mesa (spec da Mesa com Ações, 3.9): no lugar das Demandas que a Mesa abria. A cor segue a do selo na Mesa.
 const CHIP_DA_ACAO = {
@@ -192,12 +251,6 @@ export function estadoDaPasta(leitura) {
   return { estado: 'achou', texto: n ? `pasta encontrada · ${contar(n, 'repositório', 'repositórios')}` : 'pasta encontrada', proprio: leitura.repositorio };
 }
 
-/** Os clientes para os chips do Novo projeto: os da lista e os do log-job na gaveta, sem repetir (a grafia que veio primeiro). */
-export function clientesConhecidos(grupos, linhasDaGaveta) {
-  const todos = [...grupos.map((g) => g.cliente), ...linhasDaGaveta.map((l) => l.cliente)].filter(Boolean);
-  return todos.filter((c, i) => todos.findIndex((d) => d.toLowerCase() === c.toLowerCase()) === i);
-}
-
 /** Um apelido a mais: o texto limpo (sem a vírgula de quem digitou), sem repetir sem diferença de maiúsculas. */
 export function comApelido(apelidos, texto) {
   const novo = String(texto).trim().replace(/,+$/, '').trim();
@@ -216,19 +269,28 @@ export const avisoDaGaveta = (aviso) => (aviso === 'desligado'
   ? 'Só as pastas: o log-job não está ligado neste painel.'
   : `Só as pastas: o log-job não respondeu (${aviso}). Os nomes dele voltam quando ele responder.`);
 
-/** A linha de baixo do nome na gaveta, em partes ({ texto, forte? }). */
+/** A linha de baixo do nome na gaveta, em partes ({ texto, forte?, casou? }): o cliente do log-job e se ele é um Cliente. */
 export function clienteDaGaveta(linha, aviso) {
   if (aviso) return [{ texto: 'cliente do log-job indisponível' }];
-  return linha.cliente ? [{ texto: 'log-job: ' }, { texto: linha.cliente, forte: true }] : [{ texto: 'sem cliente no log-job' }];
+  if (!linha.cliente) return [{ texto: 'o log-job não diz o cliente' }];
+  const doLogJob = [{ texto: 'log-job: ' }, { texto: linha.cliente, forte: true }];
+  return linha.clienteCadastrado
+    ? [...doLogJob, { texto: ' · ' }, { texto: `é o Cliente ${linha.clienteCadastrado}`, casou: true }]
+    : [...doLogJob, { texto: ' · nenhum Cliente com esse nome' }];
 }
 
-/** O Novo projeto que "Criar projeto" abre, a partir de uma linha da gaveta. */
-export const projetoDaGaveta = (linha) => ({
-  nome: linha.nome, cliente: linha.cliente, pastas: Object.fromEntries(linha.pastas.map((p) => [p.maquina, p.caminho])), repositorios: [], apelidos: [],
-});
+/** Os botões de uma linha da gaveta: com o Cliente cadastrado, o projeto nasce nele; sem, a gaveta oferece criá-lo. */
+export function botoesDaGaveta(linha, aviso) {
+  const ligar = { acao: 'ligar', texto: 'Ligar a…' };
+  if (linha.clienteCadastrado) return [{ acao: 'projeto', texto: `Criar projeto em ${linha.clienteCadastrado}` }, ligar];
+  const criarCliente = linha.cliente && !aviso ? [{ acao: 'cliente', texto: `Criar o Cliente ${linha.cliente}` }] : [];
+  return [...criarCliente, { acao: 'projeto', texto: 'Criar projeto' }, ligar];
+}
 
-/** O aviso da Nova demanda para o projeto pedido que não tem pasta em nenhuma máquina da escolha. */
-export const avisoSemPasta = (nome) => `O projeto "${nome}" ainda não tem pasta em nenhuma máquina.`;
+/** O Novo projeto que "Criar projeto" abre, a partir de uma linha da gaveta: com o Cliente só se ele está cadastrado. */
+export const projetoDaGaveta = (linha) => ({
+  nome: linha.nome, cliente: linha.clienteCadastrado ?? null, pastas: Object.fromEntries(linha.pastas.map((p) => [p.maquina, p.caminho])), repositorios: [], apelidos: [],
+});
 
 // ---------- bloco Dev-flow (PR 8, 3.13) ----------
 

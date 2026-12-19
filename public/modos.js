@@ -4,9 +4,9 @@
 import { nomeLocal } from './nome-local.js';
 
 export const MODOS_DA_TELA = Object.freeze([
-  Object.freeze({ valor: 'livre', nome: 'Livre', leitura: false, linha: 'Mexe no que você pedir, como no app.' }),
-  Object.freeze({ valor: 'investigacao', nome: 'Investigação', leitura: true, linha: 'Só lê: código, db query, servidores. Entrega achados e uma proposta.' }),
-  Object.freeze({ valor: 'analise', nome: 'Análise', leitura: true, linha: 'Só lê. Entrega plano, spec ou decisões.' }),
+  Object.freeze({ valor: 'livre', nome: 'Livre', leitura: false, linha: 'Você conduz; escreve num worktree próprio.' }),
+  Object.freeze({ valor: 'investigacao', nome: 'Investigação', leitura: true, linha: 'Só lê e entrega à Demanda.' }),
+  Object.freeze({ valor: 'analise', nome: 'Análise', leitura: true, linha: 'Só lê e entrega um plano.' }),
 ]);
 export const MODO_DE_PARTIDA = 'livre';
 /** O modelo que a escolha do modo marca (você pode trocar depois): Opus nos de leitura; o Livre não mexe. */
@@ -36,7 +36,8 @@ export const rotaDaDemanda = (id, acao) => `/api/demandas/${encodeURIComponent(i
 export const outroModo = (modo) => ({ investigacao: 'analise', analise: 'investigacao' })[modo] ?? null;
 
 const PALAVRA_DO_ESTADO = Object.freeze({
-  'sua-vez': 'Sua vez', 'em-andamento': 'Em andamento', entregue: 'Entregue', concluida: 'Concluída', parada: 'Parada',
+  'sua-vez': 'Sua vez', 'em-andamento': 'Em andamento', 'sem-entrega': 'Terminou sem entrega', entregue: 'Entregue', concluida: 'Concluída',
+  parada: 'Parada',
 });
 
 /** A pílula do estado da demanda: "Sua vez · entrega nova" quando a vez é pela entrega sem resposta. */
@@ -57,8 +58,8 @@ export function linhaDaDemanda({ estado, sessoes, entregas }) {
     .filter(Boolean).join(', ');
 }
 
-export const ROTULO_DA_ENTREGA = Object.freeze({ achados: 'Achados', proposta: 'Proposta', plano: 'Plano', spec: 'Spec', decisoes: 'Decisões' });
-const NA_FRASE = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
+export const ROTULO_DA_ENTREGA = Object.freeze({ achados: 'Achados', proposta: 'Proposta', plano: 'Plano', spec: 'Spec', decisoes: 'Decisões', ficha: 'Ficha' });
+const NA_FRASE = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões', ficha: 'a proposta da Ficha' });
 
 const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -79,9 +80,19 @@ export const fraseDaFaixa = (entrega) => `A ${nomeDoModo(entrega.modo)} entregou
  * Investigação de uma Divergência: fica no modo Investigação (ADR 0008), então ele some.
  */
 export const mostraBlocoDoModo = (data) => data.motor === true && Boolean(data.motorInfo) && data.status !== 'ended'
-  && ehLeitura(data.motorInfo.modo) && Boolean(data.demanda);
-/** A faixa de concluir aparece com a entrega mais nova sem resposta, numa demanda ainda aberta. */
-export const mostraFaixa = ({ entrega, estado }) => Boolean(entrega && !entrega.respondidaEm && estado?.estado !== 'concluida');
+  && ehLeitura(data.motorInfo.modo) && Boolean(data.demanda) && !data.demanda.ficha;
+/**
+ * A faixa de concluir aparece com a entrega mais nova sem resposta, numa demanda ainda aberta. A proposta da Análise da
+ * ficha (#248) não: ela se responde Bloco a Bloco na Ficha, pelo "Responder a proposta" da entrega.
+ */
+export const mostraFaixa = ({ entrega, estado }) => Boolean(entrega && !entrega.respondidaEm && entrega.tipo !== 'ficha' && estado?.estado !== 'concluida');
+
+/**
+ * O "Responder a proposta" da entrega no Detalhe: a demanda da proposta da Ficha sem resposta, ainda aberta, de um
+ * projeto ou de um Cliente (#249; a rota é rotaDaProposta, public/projetos.js); null nas outras.
+ */
+export const respondeNaFicha = ({ entrega, estado, demanda }) => (entrega?.tipo === 'ficha' && !entrega.respondidaEm && estado?.estado !== 'concluida'
+  && (demanda?.projeto || demanda?.cliente) && demanda) || null;
 
 /** O cartão da proposta: a frase em partes ({ texto, forte? }) e o botão de aceitar. */
 export function textoDaProposta({ modo, motivo }) {

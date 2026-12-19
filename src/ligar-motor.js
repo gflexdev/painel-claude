@@ -8,7 +8,9 @@ export const MOTOR_DESLIGADO = Object.freeze({
   modo: () => undefined,
   seq: () => 0,
   titulo: () => undefined,
+  cartaoDaFilha: () => null,
   fonteDeComandos: async () => null,
+  limparSobras: async () => {},
   semear() {},
   fecharTudo() {},
 });

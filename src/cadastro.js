@@ -116,6 +116,22 @@ function pastasDoCorpo(corpoPastas, atual, maquinas) {
 }
 
 /**
+ * Corpo de POST /api/clientes (criar) ou /api/clientes/<nome> (renomear) → o nome a gravar (#233). O nome não
+ * diferencia maiúsculas; trocar só a grafia do próprio Cliente vale. Lança Error com a mensagem para a pessoa.
+ * @param {object} corpo { nome }
+ * @param {{ nome: string } | null} atual o Cliente gravado (renomear) ou null (criar)
+ * @param {{ nome: string }[]} clientes todos (banco.clientes())
+ */
+export function cadastroDoCliente(corpo, atual, clientes) {
+  const nome = texto(corpo.nome);
+  if (!nome) throw new Error('dê um nome ao Cliente');
+  if (nome.length > MAX_CLIENTE) throw new Error(`o nome passa de ${MAX_CLIENTE} caracteres`);
+  const outro = clientes.find((c) => chave(c.nome) === chave(nome) && (!atual || chave(c.nome) !== chave(atual.nome)));
+  if (outro) throw new Error(`já existe o Cliente "${outro.nome}"`);
+  return nome;
+}
+
+/**
  * Corpo de POST /api/projetos (criar, inteiro) ou /api/projetos/<nome> (editar: o campo ausente fica como está) →
  * o projeto a gravar. Confere o resultado da junção com o atual contra os outros projetos do cadastro. Lança Error
  * com a mensagem para a pessoa.
@@ -123,8 +139,9 @@ function pastasDoCorpo(corpoPastas, atual, maquinas) {
  * @param {object | null} atual o projeto gravado (editar) ou null (criar)
  * @param {object[]} cadastro todos os projetos (banco.cadastro())
  * @param {string[]} maquinas os ids da escolha
+ * @param {{ nome: string }[]} clientes os Clientes cadastrados: o projeto aponta para um deles, na grafia dele
  */
-export function cadastroDoProjeto(corpo, atual, cadastro, maquinas) {
+export function cadastroDoProjeto(corpo, atual, cadastro, maquinas, clientes) {
   const tem = (campo) => Object.hasOwn(corpo, campo) || !atual;
   const nome = tem('nome') ? texto(corpo.nome) : atual.nome;
   if (!nome) throw new Error('dê um nome ao projeto');
@@ -138,6 +155,11 @@ export function cadastroDoProjeto(corpo, atual, cadastro, maquinas) {
     if (corpo.cliente != null && typeof corpo.cliente !== 'string') throw new Error('o cliente deve ser um texto ou null');
     cliente = texto(corpo.cliente) || null;
     if (cliente && cliente.length > MAX_CLIENTE) throw new Error(`o cliente passa de ${MAX_CLIENTE} caracteres`);
+    if (cliente) {
+      const cadastrado = clientes.find((c) => chave(c.nome) === chave(cliente));
+      if (!cadastrado) throw new Error(`o Cliente "${cliente}" não está cadastrado; crie-o antes`);
+      cliente = cadastrado.nome;
+    }
   }
   let escondido = atual?.escondido ?? false;
   if (Object.hasOwn(corpo, 'escondido')) {

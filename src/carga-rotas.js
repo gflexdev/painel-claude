@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { encerrarGrupo, scriptDaLimpeza, scriptDoReinicio } from './carga-acoes.js';
 import { MAC_PS, parseProcesses, scriptPath } from './carga-ler.js';
 import { readBody, sendJson } from './http.js';
-import { noShDoMac } from './remoto.js';
+import { noSh, noShDoMac } from './remoto.js';
 import { dormiu } from './sono.js';
 
 const MAX_BODY = 4 * 1024;
@@ -32,7 +32,7 @@ function socketDir(wanted) {
 
 /**
  * Roda um script fixo: no Mac por /bin/sh, numa Máquina remota pelo ssh com uma conexão que fica aberta (ControlMaster);
- * num Mac remoto, pelo /bin/sh de lá (src/remoto.js, noShDoMac).
+ * numa remota, pelo /bin/sh de lá (src/remoto.js, noSh e noShDoMac): o shell de login pode ser o zsh.
  * Endereço, usuário e chave vêm do ~/.ssh/config; ClearAllForwardings evita brigar com os túneis do alias.
  */
 export function createRunner({ controlDir: wanted, agora = Date.now }) {
@@ -71,7 +71,7 @@ export function createRunner({ controlDir: wanted, agora = Date.now }) {
       '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ClearAllForwardings=yes',
       '-o', 'ControlMaster=auto', '-o', `ControlPath=${join(controlDir, '%C')}`, '-o', 'ControlPersist=120',
       '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',
-      '--', maquina.ssh, maquina.tipo === 'mac-remoto' ? noShDoMac(script) : script,
+      '--', maquina.ssh, maquina.tipo === 'mac-remoto' ? noShDoMac(script) : noSh(script),
     ], timeout, input);
   };
 }
@@ -89,11 +89,30 @@ async function readJson(req) {
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 /**
- * @param {{ carga: object, run: Function, isOn: () => boolean, hasToken: Function, log: Function,
- *   ownUid?: number, selfPid?: number, kill?: Function, sleep?: Function }} deps
+ * @param {{ carga: object, run: Function, isOn: () => boolean, hasToken: Function, log: Function, sobras?: () => object[],
+ *   ownUid?: number, selfPid?: number, kill?: Function, sleep?: Function }} deps `sobras`: as do banco (src/banco.js), que o
+ *   resumo de cada Máquina mostra (#246)
  */
-export function createCargaRoutes({ carga, run, isOn, hasToken, log, ownUid = process.getuid?.() ?? -1, selfPid = process.pid, kill = process.kill.bind(process), sleep }) {
+export function createCargaRoutes({
+  carga, run, isOn, hasToken, log, sobras = () => [], ownUid = process.getuid?.() ?? -1, selfPid = process.pid, kill = process.kill.bind(process), sleep,
+}) {
   const ocupadas = new Set();
+
+  /** O resumo com as Sobras de Demandas de cada Máquina. */
+  function resumoComSobras() {
+    const todas = sobras();
+    const view = carga.view();
+    return {
+      ...view,
+      maquinas: view.maquinas.map((m) => ({
+        ...m,
+        sobras: todas.filter((s) => s.maquina === m.id).map((s) => ({
+          sessaoId: s.sessaoId, demandaId: s.demandaId, titulo: s.titulo, worktree: s.worktree, limpeza: s.limpeza ?? 'limpando',
+          motivo: s.limpezaMotivo, em: s.limpezaEm,
+        })),
+      })),
+    };
+  }
 
   const livreDe = (id) => carga.view().maquinas.find((m) => m.id === id)?.medidas?.disco?.freeBytes ?? null;
 
@@ -182,7 +201,7 @@ export function createCargaRoutes({ carga, run, isOn, hasToken, log, ownUid = pr
         return true;
       }
       if (!id) {
-        sendJson(res, 200, { success: true, data: { ...carga.view(), acoes: isOn() } });
+        sendJson(res, 200, { success: true, data: { ...resumoComSobras(), acoes: isOn() } });
         return true;
       }
       const data = await carga.detalhe(id);

@@ -47,6 +47,11 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   fora também é neutro, com a borda tracejada, no Andamento e na Ficha. O selo sempre
   traz o texto (o Efeito esperado ou o estado), nunca só a cor. A pílula ⚠ N do topo da Mesa usa o erro e não tem o
   halo do coral: a Divergência pede atenção, mas não é "espera você".
+- O estado **Terminou sem entrega** da Demanda (#240: a sessão de leitura acabou o turno sem entregar) usa a cor do
+  terminou no chip da página do Projeto e na pílula do Detalhe, com o texto inteiro: a sessão terminou, e o texto diz
+  o que faltou. Não é "espera você" (sem o coral nem o destaque do item). Na página do Projeto ele vem logo depois da
+  sua vez, e o item ganha **Ver no Detalhe**, que abre a sessão que terminou. Sem quadro no canvas: usa as peças da
+  página do Projeto (chip, botão do item).
 - A Sincronia da Raia (o selo na coluna do nome e a nota do cartão no celular, Web-Mesa-Acoes e Cel-Mesa-Acoes) é a
   outra exceção: "sincronizando…" usa o terminou (como o selo vigiado), "desatualizada · motivo" o rodando-claro, com a
   borda âmbar no cartão do celular, e "sincronizado há X" fica neutro. O texto diz o estado; a cor só o reforça.
@@ -364,6 +369,252 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
 - **Teclado** (só no largo, com o Detalhe aberto): Esc fecha o ⋯, sai do campo e, fora dele, volta à visão. Com os
   atalhos de uma tecla ligados e fora de campo, J e K trocam de Sessão na ordem da lista e M vai à mensagem (o M logo
   depois do G é a Mesa). Nada para Permitir ou Negar.
+
+## Cadastro: Clientes e Fichas (#224, quadros em `docs/redesign/cadastro/`)
+
+Quadros Web-Cad-* e Cel-Cad-* e Cad-Estados no canvas, aprovados pelo dono em 19/12 (Spec #223, ADRs 0013 a 0016).
+Cada quadro de celular mostra 320 e 390 px. As cópias usam as classes de `projetos.css` (lista, página, gaveta,
+botões) e só valores que já são tokens: nenhum token novo.
+
+- **Cliente com página própria** (`#/cliente/<nome>`), aberta pelo nome do grupo na lista (link com ›). Cabeça como a
+  do projeto ("Cliente" pequeno, o nome no título, ‹ de volta aos Projetos) e um só botão, **Editar** (nome e
+  **Apagar cliente**, como o Editar projeto). A Ficha do cliente ocupa a coluna larga; a lateral tem a Análise da
+  ficha (o porquê e **Analisar a ficha**) e os projetos do Cliente. Apagar um Cliente que ainda tem projetos é
+  recusado com o motivo (decisão do dono no #233, no lugar do quadro, que deixava os projetos sem cliente): a janela
+  diz quantos são e que o Cliente deles se troca antes. Sem projetos, Apagar confirma com `confirmar()`, e a Ficha do
+  cliente se perde. **Novo cliente** é uma janela só com o Nome (a moldura do
+  `#projeto-janela`); nome repetido, sem diferença de maiúsculas, é recusado ali. A Ficha se preenche depois, na página.
+- **Lista por Cliente:** a cabeça de cada grupo diz os projetos, a rede do Cliente e quantos Blocos fixos a Ficha tem
+  ("Ficha com 2 de 5 Blocos", "Ficha ainda vazia"), neutro. Cliente sem projeto aparece, com o grupo vazio dizendo
+  como criar. "Sem cliente" continua tracejado e sem link. **Novo cliente** é neutro, ao lado do Novo projeto.
+- **Ficha do projeto numa subpágina** (`#/projeto/<nome>/ficha`), com "‹" para o projeto e o teto no alto. Na página
+  do projeto fica o bloco **Fichas**, o primeiro da lateral: o estado de cada Bloco da Ficha do projeto (escrito,
+  "nada específico", falta; os de dados dizem a contagem: "2 ambientes", "oab-vpn"), **Editar a ficha** e
+  **Analisar a ficha**, e o link para a Ficha do cliente. A Ficha do cliente aparece também, só de leitura, na lateral
+  da subpágina, para não se repetir o que já está nela.
+- **Bloco** (a peça das duas Fichas e da proposta): título, texto livre e, nos Blocos que o painel lê, os campos de
+  dados acima do texto (a rede num `select` com as redes dos Ajustes e internet; os nomes do catálogo `db` em
+  etiquetas, nunca a senha; papel e stack de cada repositório já cadastrado no projeto; Ambientes com nome e URL,
+  "+ Ambiente"). Quatro estados: **ainda não escrito** (borda tracejada, com **Escrever** e **Nada específico**, que
+  marca num clique), **nada específico** (a frase, neutra), **escrito** e **editando** (borda no azul do foco, o texto
+  num campo, a caixa "Nada específico neste <Cliente|projeto>", e Cancelar e **Salvar o Bloco**, este cheio). Cada
+  Bloco se abre e se salva sozinho; outro Bloco aberto não trava este. O Bloco a mais tem o título num campo, fica
+  depois dos fixos com "Bloco a mais" ao lado do título, e só ele tem **Tirar**. Tirar pede `confirmar()` ("Tirar o Bloco <título>?", Manter o Bloco ou
+  Tirar o Bloco), porque o texto se perde (#234, fora do quadro). O Bloco a mais não tem "Nada específico":
+  ele existe porque tem o que dizer, então sem texto é recusado e o que não serve se tira (#234).
+- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais, os
+  nomes dos bancos, a rede, o papel e a stack dos repositórios e o nome e a URL dos ambientes; #234, #235 e #236): no
+  alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
+  Bloco aberto diz "Este Bloco: N caracteres · cabem mais M na Ficha". Passou do teto: a barra e o número no erro, e o
+  Bloco mostra "Passa do teto em N caracteres. Encurte este Bloco ou outro para salvar." com o Salvar `aria-disabled`.
+  Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
+- **Escolha do Cliente na página do projeto:** o botão do Cliente vira uma lista (`role="listbox"`, a lista suspensa
+  das sugestões de pasta) com os Clientes e quantos projetos cada um tem, "Sem cliente" e, separado, "Novo cliente…".
+  A lista abre no fluxo da página, embaixo do botão (empurra o título), e não por cima: no estreito o botão fica
+  perto da borda direita e a lista por cima passaria dela (#233). O foco vai à lista; setas, Home e End andam, Enter
+  ou espaço escolhem, Esc fecha e devolve o foco ao botão.
+- **Cliente no Novo e no Editar projeto:** um `<select>` com "Sem cliente" e os Clientes cadastrados, no lugar do
+  texto livre com os clientes sugeridos (#233: o projeto só aponta para um Cliente cadastrado). Não tem "Novo
+  cliente…": a janela é a mesma da do Cliente. O Cliente novo se cria antes, em Novo cliente na lista ou em "Criar o
+  Cliente" na gaveta, que passa a oferecer "Criar projeto em <Cliente>", com ele já escolhido.
+- **Aviso de projeto sem pasta no Mac do painel:** logo abaixo da cabeça do projeto, no mesmo tom do aviso da Nova
+  demanda (o erro em fundo leve, com ⚠), com o botão **Cadastrar a pasta**, que abre o Editar. Não bloqueia nada. Em
+  Pastas por máquina, o Mac do painel aparece primeiro, com "sem pasta".
+- **Gaveta Sem projeto:** a linha diz o que o log-job dá ("log-job: Onebeat") e, ao lado, "é o Cliente Onebeat" (no
+  verde do parada, só reforço do texto) ou "nenhum Cliente com esse nome". Com Cliente, o botão vira **Criar projeto
+  em <Cliente>**, que abre a janela com ele escolhido; sem, aparece antes o **Criar o Cliente <nome>** (cria só o
+  Cliente; a linha passa a dizer que casou). No estreito, os botões quebram em linhas de largura cheia.
+- **Proposta da Análise da ficha:** abre na subpágina da Ficha (o "Responder a proposta" do bloco Fichas e o da entrega
+  no Detalhe levam lá). No alto, a faixa no lilás do modo Análise ("A Análise propôs N Blocos", quando, o que fazer e
+  "N de M respondidos"); depois, "O que a Análise notou" (repositório sem `CLAUDE.md` ou com um que parece velho, com
+  a nota de que a Análise não mexe no repositório), neutro. Cada Bloco proposto mostra **Hoje** e **Proposto** lado a
+  lado (um embaixo do outro no celular), o Proposto com a borda lilás; os botões, na ordem **Aceitar** (cheio),
+  **Editar e aceitar** e **Descartar**. Editar troca o Proposto por um campo, com **Aceitar com a edição** e Cancelar.
+  Respondido, o Bloco fecha com "✓ Aceito" (no verde do parada) ou "Descartado: fica o de hoje"; o Bloco sem proposta
+  diz isso e não pede resposta. No pé, o teto com o que já foi aceito.
+- **A rede do Cliente (#235):** o Bloco Rede e acesso tem o campo **Rede** (um `select` com as redes dos Ajustes e
+  internet, o porquê ao lado, como no quadro). Internet é a falta de escolha: não se guarda e não deixa o Bloco escrito
+  sozinho. A rede gravada que saiu dos Ajustes continua no `select`, marcada, com "(fora dos Ajustes)". Lido, o Bloco
+  mostra a rede numa etiqueta ("rede `oab-vpn`") acima do texto, como os bancos. A cabeça do grupo na lista diz
+  "N projetos · rede oab-vpn" ou "· internet".
+- **As redes nos Ajustes (#235, sem quadro):** a seção dos padrões ("Rede de cada projeto") saiu com o cálculo da rede
+  pelo caminho. As redes passam a ser as do **Redes e Teste de rede**: cada cartão tem o nome da rede e o ✕ numa linha,
+  o host:porta embaixo e o estado de cada máquina; **+ Rede** acrescenta. Rede sem host:porta não se grava (o
+  servidor a descarta e o "Salvo." conta as que ficaram de fora).
+- **O que o #236 construiu, e como** (fora do quadro):
+  - No teto, o nome do repositório não conta: vem do cadastro, não da Ficha. Papel, stack e nome do ambiente vão numa
+    linha de até 80 caracteres; a URL, inteira (`http://` ou `https://`), até 200, e até 20 ambientes.
+  - O Bloco Repositórios lido é uma linha por repositório com papel ou stack ("backend · Java 8"), como o Ambientes;
+    o repositório que sai do cadastro sai do Bloco. Projeto sem repositório cadastrado mostra, na edição, só a ajuda e o
+    texto. A linha de Ambientes em branco (o "+ Ambiente" sem uso) não vai ao servidor.
+  - O Bloco ainda não escrito usa a classe `nao-escrito`: `.vazio` é a tela vazia do painel (`vazio.css`) e encolhia o
+    Bloco nas duas Fichas.
+  - Entra depois: a Análise da ficha (o bloco da lateral, **Analisar a ficha** e o Sua vez, #248). A rede do #235 entra
+    no teto e deixa o Bloco Rede e acesso escrito, como os dados do #236. Projeto sem Cliente diz no bloco Fichas que as
+    sessões recebem só a Ficha do projeto.
+- **Estados da Análise no bloco Fichas:** rodando (o selo Análise e "Ver no Detalhe"), **terminou sem entrega**
+  (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
+  proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
+  volta à sessão no mesmo turno e nunca aparece ao dono.
+- **O que a Análise da ficha decidiu fora dos quadros (#248):** a proposta traz só o texto de cada Bloco; aceitar
+  mantém os dados que o painel lê (repositórios, ambientes) como estão hoje, e o "Hoje" mostra esses dados numa linha
+  cada, antes do texto. O teto vale ao aceitar, no Bloco, não na entrega. Enquanto há proposta sem resposta, a
+  subpágina da Ficha é a proposta (sem a lateral; o teto vai no pé); quando todo Bloco proposto tem resposta, a Ficha
+  volta. **Analisar a ficha** fica ao lado de Editar a ficha quando não há Análise em curso, e analisar de novo
+  conclui a Análise anterior ainda aberta. No Detalhe, a entrega do tipo Ficha não abre a faixa "Concluir a
+  demanda?": ela traz o link **Responder a proposta**, que leva à subpágina.
+- **A Análise da ficha do Cliente (#249):** o bloco **Análise da ficha** é o primeiro da lateral da página do Cliente,
+  como no Web-Cad-Cliente: o porquê e **Analisar a ficha**, ou o estado da Análise em curso com as caixas do bloco
+  Fichas ("Analisando os projetos", terminou sem entrega, Sua vez, respondida). A Ficha do cliente não tem subpágina:
+  com a proposta sem resposta, a proposta fica no lugar da Ficha, na coluna larga da página, e a lateral continua (a
+  Análise com o Sua vez, sem o link Responder a proposta, porque a proposta já está ali, e os projetos). O "Hoje" dos
+  Blocos de dados mostra a rede ("rede oab-vpn") e os nomes do catálogo `db` numa linha cada, antes do texto. No
+  Detalhe, o Responder a proposta leva à página do Cliente.
+
+## Demanda (#225, quadros em `docs/redesign/demanda/`, aprovados em 19/12)
+
+Os quadros Web-Demanda, Web-Demanda-Concluida, Web-Demanda-Nova, Web-Demanda-Cartao e Web-Carga-Sobras, cada um com o
+Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
+
+- **Página da Demanda, visão própria** (decidido com o dono em 19/12): o endereço `#/demanda/<id>`, não o Detalhe da
+  principal. O título no bloco Demanda do Detalhe leva a ela; o "‹ <visão>" do alto volta de onde veio, como no
+  Detalhe. Clicar numa Sessão abre o Detalhe dela. Ordem: o cabeçalho (título, a pílula de estado que já existe,
+  `pilulaDoEstado`, o projeto com o Cliente e a Spec), **Espera você**, **Sessões**, **Sobras** e, na lateral de 340 px,
+  o **Mapa da demanda**. Espera você e Sobras só aparecem quando têm algo. Sem largura para a lateral (o vidro abaixo
+  de 600 px), o Mapa desce para depois das Sobras. No celular: tela cheia com ‹ e ⋯ (Concluir demanda, Trocar a Spec)
+  no topo e o **Abrir sessão filha** na largura toda, acima do Espera você.
+- **Espera você** usa o coral (é a vez do dono): o cartão de Máquina, a pergunta de uma filha (uma linha que leva ao
+  Detalhe dela, com Responder) e, depois de concluir, as branches sem PR. Fica na página e, o cartão, também no fim da
+  conversa da principal, com os botões no pé, como a Proposta.
+- **Cartão de Máquina da filha:** o mesmo cartão de Máquina da antiga Nova demanda (laranja = marcada, selo "sugerida",
+  tracejado = filtrada, rosa = marcada mesmo filtrada); os estilos saem de `#launch` para uma peça comum. Traz o pedido,
+  o porquê da principal, o repositório, o modo e o Ticket, quando há. Botões neutros, como a Proposta: **Recusar…**
+  leve e **Abrir na <Máquina>** cheio, com "mesmo assim" e o porquê no erro quando a marcada não é a sugerida.
+  Recusar troca os botões pelo campo do motivo ("Manter o cartão" e "Recusar a filha"); o motivo vai à principal.
+  Depois, a conversa da principal guarda uma linha: a filha aberta (link ao Detalhe dela) ou a recusa (tracejada, com
+  o motivo).
+- **Abrir sessão filha** (o botão da página) abre o mesmo cartão numa janela (`<dialog class="picker">`; tela cheia no
+  celular), com Pedido, Repositório (os da Pasta do projeto) e Modo. Do Ticket livre do Mapa, o título é "#N · título",
+  com o link da issue embaixo e o pedido já escrito.
+- **Sessões:** uma linha por Sessão, inteira um link: o nome com o papel embaixo ("principal, Livre", "filha,
+  Investigação", "relatou há 12 min"), a Máquina, a branch (`painel/…`, em código, com "de main" ou o resultado da
+  limpeza embaixo; sem worktree, "no clone, sem branch"), a Situação na cor dela e o PR. O push que falhou fica embaixo
+  da branch, no erro com ⚠ (atenção, não "espera você"). No celular, um cartão por Sessão.
+- **Mapa da demanda:** os Tickets em ordem, sem cor de Situação: feito, livre e bloqueado vêm em ícone e texto ("feito,
+  PR #253", "bloqueado por #233 e #237"). Só a filha de um Ticket leva a cor da Situação dela, com o Clawd. O livre sem
+  filha tem o **Abrir filha** (nome acessível "Abrir filha do #N"). No alto, a Spec (link), a contagem e "lido do
+  GitHub há". No celular, só os livres (com ou sem filha) e "Ver os 21 Tickets, em ordem". Sem Spec, o bloco pede a
+  issue (`dono/repo#N`) com **Ligar a Spec**. Sem quadro: a falha ao ler o GitHub fica no bloco, no erro com ⚠ e
+  Tentar de novo, como a falha do Detalhe.
+- **Branches sem PR mergeado** (ao concluir): uma linha por branch, com quem a criou e o porquê de não ter saído, e os
+  botões neutros **Manter** e **Apagar do GitHub**; o apagar confirma com `confirmar()` ("Apagar a branch … do
+  GitHub?", "Manter", "Apagar a branch"). No celular, os dois botões dividem a largura.
+- **Sobras:** neutras, no tracejado do "Rascunhos sem uso": a Máquina, o caminho (em código, quebra em qualquer
+  ponto), o motivo e o próximo passo, sem botão (o painel nunca apaga trabalho que não subiu). Na **Carga**, a Máquina
+  aberta ganha o bloco "Sobras de Demandas, N", cada uma com o link à Demanda; a linha fechada conta "N Sobras".
+- **Nova demanda:** sai o campo Máquina (e o caminho da pasta); no lugar, uma linha neutra diz que a principal abre no
+  Mac do painel (o `nomeLocal`), num worktree novo de `origin/<base>`. Entra o campo **Spec da demanda** (opcional,
+  `dono/repo#N`) antes do Modo. Projeto sem pasta no Mac do painel: o aviso no erro com **Cadastrar a pasta**, e o
+  Abrir demanda fica `aria-disabled` até a pasta existir. A linha da rede diz de que Ficha ela vem.
+- **O que o #242 construiu, e como** (o resto entra com o Ticket de cada bloco):
+  - A linha da Nova demanda diz "num worktree novo a partir da branch padrão do GitHub" (o dono não lê `origin/<base>`)
+    e, na Investigação e na Análise, "lendo no clone, sem worktree", que é o que acontece nelas.
+  - O campo Spec entra com o #250. A linha da rede vem da Ficha desde o #235: "Rede do projeto: **oab-vpn**, da Ficha
+    do cliente OAB-RJ", ou ", porque o projeto não tem Cliente" (internet). Os textos e os
+    estilos do cartão de Máquina ficaram em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
+  - A página da Demanda é uma tela fora do menu (`demanda-view.js`): o menu segue marcando a visão de origem, e o
+    título do alto diz "Demanda". Do Detalhe, o ‹ diz "Sessão" e volta a ele. Entram depois: o Espera você (#243) antes
+    das Sessões, as Sobras (#246) depois delas e o Mapa (#250) na lateral `demanda-corpo`; o Abrir sessão filha (#243)
+    ao lado do Concluir demanda. No celular o Concluir demanda ainda é um botão na largura toda, não o ⋯ do topo: o
+    menu entra com o Trocar a Spec (#250), quando tiver mais de uma ação.
+  - As Sessões ainda não têm a coluna PR (nada no painel lê o PR de uma Sessão); o papel de toda Sessão do motor é
+    "principal" até a filha existir (#243), e a ligada diz "de fora, ligada à Demanda".
+- **O que o #246 construiu, e como** (as Sobras):
+  - O caminho é o de verdade, `~/.local/share/painel-claude/worktrees/…` (o quadro abreviou como `~/.painel/…`).
+  - O motivo da Sobra é o que o script de limpeza diz ("Mudança sem commit", "Commit sem push"), sem a conta dos
+    arquivos do quadro ("em 2 arquivos"). O git que a Máquina recusou mostra a frase dele, com "Resolva na <Máquina>; o
+    painel tenta de novo quando lê a Carga dela".
+  - A Sobra pendente diz "a <Máquina> não respondeu há 2 h" (a hora da última tentativa), não "está sem leitura": a
+    página da Demanda não lê a Carga. A Sobra cuja limpeza ainda não voltou diz "Limpando agora".
+  - Na Carga, no largo, o "1 Sobra" vai numa linha embaixo do subtítulo da linha fechada, não como um quarto número:
+    os três números seguem alinhados entre as linhas. No celular vai no fim do resumo curto, como no quadro, e corta
+    com reticências como o resto dele.
+  - A nota da limpeza embaixo da branch, no cartão do celular, quebra linha em vez de cortar.
+- **O que o #247 construiu, e como** (as branches sem PR mergeado):
+  - **A pergunta fica no Espera você do #243.** O `blocoDaEspera` de `demanda-view.js` junta os cartões de Máquina,
+    as perguntas das filhas e, por último, o cartão das branches; o "Espera você, N" conta cada um (o cartão das
+    branches conta 1, e o título dele diz quantas são).
+  - Uma branch por linha, com o motivo do quadro: sem PR, "N commits à frente de main, o último há 2 dias"; com PR,
+    "PR #N fechado sem merge", "PR #N aberto" ou "commits depois do merge do PR #N" (o PR mergeado com commit novo na
+    branch não sai sozinho). O papel vem da sessão: "principal" ou "filha" (#243).
+  - A branch com PR aberto também pergunta: apagá-la fecharia o PR, então só sai com o OK do dono.
+  - O título do cartão é um `h3` (o quadro usa `h2`), porque fica dentro da seção "Espera você".
+  - No celular, os dois botões dividem a largura quando cabem; no vidro de 320 px "Manter" e "Apagar do GitHub" não
+    cabem lado a lado, e cada um fica com a linha toda.
+  - Com o Ajuste Abrir sessões desligado, a pergunta aparece sem os botões, como o Concluir demanda some.
+  - Respondida uma branch, o foco vai ao Manter da próxima ou, sem mais nenhuma, ao ‹ do alto.
+  - A confirmação do Apagar: "Apagar a branch … do GitHub?", "O painel não a traz de volta. O que só está nela sai do
+    GitHub junto.", Manter e Apagar a branch.
+- **O que o #250 construiu, e como** (o Mapa e a Spec):
+  - O Mapa é lido do GitHub só ao abrir a página, ao ligar a Spec e no Tentar de novo, nunca a cada snapshot; o "lido
+    do GitHub" diz o minuto ("agora", "há 2 min"), não os segundos do quadro, para a página não repintar a cada segundo.
+  - Os Tickets fechados como não planejados ou duplicados saem do Mapa e da contagem (o quadro conta 21 dos 27 da
+    #223). O PR de um Ticket é o que fecha a issue (o mergeado, senão o aberto); o da branch da filha e a linha da filha
+    entram com o #251. Até lá, o livre sem responsável diz "livre, sem filha" e não tem o Abrir filha.
+  - **Trocar a Spec no largo** (o quadro Web não desenha): o ⋯ ao lado do Concluir demanda, só com o Trocar a Spec; sem
+    Spec ele some. No estreito o ⋯ fica no alto, à direita, com o Concluir demanda e o Trocar a Spec, como no Cel.
+    Trocar abre no bloco do Mapa o mesmo campo do Ligar a Spec, já preenchido, com Cancelar.
+  - A Spec no cabeçalho é um link para a issue, em código. A recusa do formato e a falha do GitHub usam o erro do bloco;
+    a do GitHub leva ⚠ e Tentar de novo.
+- **O que o #243 construiu, e como:**
+  - O cartão de Máquina é a peça comum `cartao-maquina.js` (os textos, puros) com `cartao-maquina-view.js` (o DOM, que
+    lê a escolha e responde em `POST /api/sessions/<principal>/filha`) e `cartao-maquina.css`. Saíram de
+    `nova-demanda.js` e de `#launch` os textos e os estilos da escolha de Máquina.
+  - Cada Máquina é um rádio (o grupo nativo anda com as setas) sob o cartão inteiro. As linhas são as do quadro:
+    "Ocupação: N de M sessões", a Carga da sugerida, "Não sugerida: mais ocupada" ou o motivo do filtro em rosa, e a
+    rede ("alcança a rede: …", "sem … agora", "rede não conferida"). "Sem leitura há N min / Pode estar dormindo" do
+    quadro ainda não existe: a filtrada sem leitura diz o motivo da escolha.
+  - No estreito os botões dividem a largura (Abrir com o dobro) e, sem lugar, cada um vai para a sua linha: a 320 px
+    "Abrir na macbook mesmo assim" não cabe ao lado do Recusar….
+  - No Detalhe da principal o cartão fica no fim da conversa e os botões no pé (`motor-filha-botoes`), como a
+    Proposta. A linha da conversa depois da escolha não leva o Clawd nem o ↩ do quadro, só o texto e o tracejado da
+    recusa.
+  - A pergunta de uma filha no Espera você leva o Ticket, o título e a Máquina ("#237 · Regras do painel, na macbook,
+    pergunta"), a frase da Situação dela e Responder, que abre o Detalhe dela.
+  - O botão **Abrir sessão filha** da página entrou com o #245 (abaixo).
+- **O que o #245 construiu, e como** (o Abrir sessão filha):
+  - O botão aparece com o Abrir sessões ligado, na Demanda aberta que tem a principal aberta. É um `projeto-botao`
+    (pílula, como o Concluir demanda ao lado), não o canto de 12 px do quadro; no estreito vai na largura toda.
+  - A janela `#filha-janela` usa a moldura do Passar para Livre (`#livre` em modos.css) e as Máquinas do cartão
+    (`maquinaNaEscolha`, em cartao-maquina-view.js). O título fica no tamanho do Passar para Livre: a 320 px ele quebra
+    em duas linhas (o Cel do quadro tem 19 px, sem token; com 18 ou 20 px quebraria também). O Pedido tem três linhas
+    também no celular (o Cel desenha cinco).
+  - O Modo são pílulas `projeto-botao` com `aria-pressed`, na altura de toque de 44 px (o quadro tem 36).
+  - A janela não tem campo de título, como o quadro: o título da filha é a primeira linha do pedido, até 60 caracteres.
+  - "Tela cheia no celular" é a folha do Passar para Livre, com 10 px de margem, como o Cel-Demanda-Cartao desenha.
+    O ✕, o Cancelar, o Esc e o toque fora não fecham a janela com o pedido indo; o Esc e o toque fora também não a
+    fecham com o Pedido escrito.
+  - A principal fica sabendo pela conversa (decidido com o dono em 19/12): a linha "Filha aberta na <Máquina> por você"
+    do cartão e um **Recado do painel** (GLOSSARY), um item recolhido à parte como o Roteiro, com o id, o título, o
+    modo, a branch e o pedido da filha. Ele entra no turno em curso; com a principal parada, abre um turno; Desligada,
+    religa. A resposta ao dono não espera o recado; o recado que falha fica na conversa da principal, para o dono
+    contar a ela.
+- **O que o #251 construiu, e como** (a filha de cada Ticket):
+  - A linha da filha vem das Sessões da página (o Ticket gravado nela), ao vivo, e não do GitHub: "filha na vps-dev,
+    terminou", na cor da Situação e com o Clawd, um link ao Detalhe dela. O Ticket feito segue dizendo "feito".
+  - O **Abrir filha** aparece no livre sem filha viva, com ou sem responsável no GitHub (o #240 do quadro), nas mesmas
+    condições do Abrir sessão filha. A filha encerrada de um livre deixa a linha dela e devolve o botão. Ticket
+    bloqueado ou feito não tem o botão.
+  - O livre com filha viva troca o círculo pelo tracejado com o ponto do quadro.
+  - A janela é a `#filha-janela` do #245, com o Ticket (o estado 4 do Web-Demanda-Cartao): o título "#N · título", a
+    linha "Filha de Ticket…", o link da issue e o Pedido já escrito com o link dela. Ela vai à mesma rota, com `ticket`
+    e `titulo`.
+  - Abrir a Livre assume a issue no GitHub pelo `gh` do Mac antes de a filha nascer (se não assumir, nada abre e o erro
+    fica na janela); o Roteiro da filha de Ticket (o da Sessão filha, com assumir e fechar a issue) também manda
+    assumir, para a filha que a principal abre pela `abrir_filha`. A filha de leitura (Investigação, Análise) não assume
+    e leva só o Roteiro da Sessão filha: ela não entrega PR.
+  - O bloqueado com filha (a que a principal abriu) mostra a linha dela e também "bloqueado por …".
+  - O PR do Ticket é o da branch da filha dele; sem PR na branch, o que fecha o Ticket.
 
 ## Peças prontas
 

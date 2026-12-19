@@ -26,6 +26,9 @@ const MODO = Object.freeze({
 });
 const UM_PR = new Set(['publicar_review', 'release', 'reexecutar_pipeline', 'conferir', 'validar', 'reprovar']);
 const VALIDACAO = new Set(['validar', 'reprovar']);
+/** Os estados do jp em que se valida ou reprova; no 5c e no 7c, o Pipeline do ambiente ainda roda. */
+const VALIDAVEL = new Set(['6', '6p']);
+const NO_PIPELINE = Object.freeze({ '5c': 'Staging', '7c': 'Production' });
 /** A nota que o validar leva quando você não escreve uma: o `--note` diz o que foi validado. */
 const NOTA_DO_VALIDAR = 'validado pela Mesa';
 const VENCIDO = 'o login do Dev-flow venceu';
@@ -412,6 +415,12 @@ export function createMesaAcoes(deps) {
       : VALIDACAO.has(a.tipo) ? [a.tipo, { pr, nota: a.nota ?? NOTA_DO_VALIDAR }]
         : [a.contexto.chamada, a.contexto.extra];
     try {
+      // A Ação que esperou o Dev-flow voltar confere o estado de novo: ele pode ter mudado desde o pedido.
+      const recusa = VALIDACAO.has(a.tipo) ? await recusaDaValidacao(raia, a.changes[0].change) : null;
+      if (recusa) {
+        aplicarNaAcao(a.id, { tipo: 'falhou', texto: recusa, porQue: `o estado medido agora recusa: ${recusa}` });
+        return;
+      }
       await medicao.rodar(raia.id, a.maquina, chamada, extra);
     } catch (error) {
       if (error.tipo === 'fora') {
@@ -426,6 +435,17 @@ export function createMesaAcoes(deps) {
     aplicarNaAcao(a.id, { tipo: 'saiu', codigo: 0 });
     medicao.pedir(raia.id, 'passos');
     log(`mesa: ${chamada} em ${raia.id} (${a.maquina})`);
+  }
+
+  /**
+   * O `flow validate` e o `flow reject` do jp só gravam com a Change no 6 (6p no ambiente único), medida na hora pela
+   * Ficha: a caixa da última Fila pode ter 20 min. O texto da recusa, ou null. Lança o erro da Ficha.
+   */
+  async function recusaDaValidacao(raia, change) {
+    const { state } = await medicao.ficha(raia.id, change);
+    if (VALIDAVEL.has(state.state)) return null;
+    if (NO_PIPELINE[state.state]) return `o Pipeline de ${NO_PIPELINE[state.state]} do #${change} ainda não terminou: valide ou reprove depois dele`;
+    return `o #${change} está em ${state.state}${state.label ? ` (${state.label})` : ''}, fora da Validação: meça de novo`;
   }
 
   /** O endereço da execução do Pipeline do PR do ambiente, pela Ficha da Change. */
@@ -524,6 +544,13 @@ export function createMesaAcoes(deps) {
     if (corpo.acao === 'reexecutar_pipeline') {
       for (const { change, pr } of novas) {
         const motivo = await execucaoDe(raia, change, pr).then((url) => url && woodpecker.antigo(url)).catch(() => null);
+        if (motivo) throw falha(409, motivo);
+      }
+    }
+    // Validar e reprovar fora do 6 se recusam antes de gravar. Sem a Ficha agora (o Dev-flow fora), a execução confere.
+    if (VALIDACAO.has(corpo.acao)) {
+      for (const { change } of novas) {
+        const motivo = await recusaDaValidacao(raia, change).catch(() => null);
         if (motivo) throw falha(409, motivo);
       }
     }

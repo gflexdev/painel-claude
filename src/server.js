@@ -11,10 +11,10 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
+import { createAbrirDemanda, createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
-import { createTesteDeRede } from './redes.js';
+import { createTesteDeRede, redeDoProjeto } from './redes.js';
 import { escolhaDoProjeto, maquinasDaEscolha, sessoesPorMaquina } from './escolha-maquina.js';
 import { createStore } from './store.js';
 import { readSummary } from './transcript.js';
@@ -61,6 +61,8 @@ import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
 import { createDespertar } from './sono.js';
+import { criarWorktrees } from './worktree.js';
+import { createBranchesRemotas } from './branch-remota.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -161,9 +163,10 @@ const coresDosProjetos = createCoresDeProjeto({
 const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProjetos.corDe(session.project) });
 /**
  * O status de agora de uma sessão: esperando se há pedido aberto (a mesma correção do withPermission, sem passar pelo
- * decorate, que chamaria a si mesmo), senão o do store. Vale para as do motor e as de fora ligadas.
+ * decorate, que chamaria a si mesmo) ou um cartão de Máquina da filha (#243), senão o do store. Vale para as do motor
+ * e as de fora ligadas.
  */
-const statusAtual = (id) => (permissions.forSession(id).length ? STATUS.WAITING : store.get(id)?.status);
+const statusAtual = (id) => (permissions.forSession(id).length || motor.cartaoDaFilha(id) ? STATUS.WAITING : store.get(id)?.status);
 /** O estado de uma demanda pelo id (src/demandas.js#criarEstadoDe); null sem banco. Ligado depois do ligarMotor. */
 let estadoDe = () => null;
 /** A demanda a que uma sessão de fora está ligada ({ id, titulo }) ou null. Ligado depois do ligarMotor. */
@@ -284,7 +287,10 @@ const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange:
  * também lê o transcript e encerra o claude que sobrou das sessões do motor nas VPSs.
  */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
-const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas, config.nomeLocal), run: cargaRun, onError: logError, registrar });
+// Cada leitura boa refaz a limpeza das Sobras daquela Máquina (#246); o motor nasce logo abaixo.
+const carga = createCarga({
+  maquinas: listaDeMaquinas(config.maquinas, config.nomeLocal), run: cargaRun, onError: logError, registrar, aoLer: (id) => motor.limparSobras(id),
+});
 /**
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
@@ -297,6 +303,10 @@ const { banco, motor, query, ferramentas } = await ligarMotor({
   transcriptOf,
   maquinas: carga.maquinas,
   run: cargaRun,
+  // O worktree próprio da Livre, na Máquina dela, pelo mesmo runner (ADR 0015).
+  worktrees: criarWorktrees({ run: cargaRun }),
+  // A branch remota ao concluir a Demanda, pelo gh do Mac (#247).
+  branchesRemotas: createBranchesRemotas({ run: cargaRun }),
   // O cwd do query das sessões de VPS: uma pasta do Mac (a de lá vai no comando do ssh).
   pastaLocal: DATA_DIR,
   // A Investigação de uma Divergência lê o log do painel na janela da Ação, filtrado pela Raia dela (src/investigacao.js).
@@ -386,14 +396,19 @@ const pairingRoutes = createPairingRoutes({
 });
 
 /** Rotas da Carga das Máquinas: agir pede o ajuste "machines". */
-const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
+const cargaRoutes = createCargaRoutes({
+  carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log, sobras: () => banco?.sobras() ?? [],
+});
 /** Máquinas da escolha (src/escolha-maquina.js): a lista da Carga é fixa até o painel reiniciar. */
 const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
 /** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */
 let ajustesDaEscolha = config.escolha;
+/** Os Blocos da Ficha de um Cliente, para a rede dele (src/redes.js); sem banco (motor desligado), nenhum: internet. */
+const fichaDoCliente = (nome) => banco?.fichaDoCliente(nome) ?? [];
 const redes = createTesteDeRede({ maquinas: maquinasEscolha, run: cargaRun, testes: () => ajustesDaEscolha.testesDeRede, onErro: logError });
 const escolhaRoutes = createEscolhaRoutes({
   projetos: () => projetosDaEscolha(cadastroEmMemoria, maquinasEscolha.map((m) => m.id)),
+  fichaDoCliente,
   maquinas: () => maquinasEscolha,
   sessoes: () => store.all(),
   niveis: () => Object.fromEntries(carga.view().maquinas.map(({ id, nivel, puxou }) => [id, { nivel, puxou }])),
@@ -451,6 +466,8 @@ const actions = createActionRoutes({
   isLoopback,
   isHookCaller,
   hasToken: hasDisplayToken,
+  // O `gh` do Mac lê o Mapa e assume o Ticket da filha aberta por ele (#251).
+  run: cargaRun,
   logError,
   log,
 });
@@ -505,6 +522,11 @@ const projetosRoutes = createProjetosRoutes({
   sessoes: () => store.view().sessions,
   estadoDe: (id) => estadoDe(id),
   maquinas: () => maquinasEscolha.map((m) => m.id),
+  run: cargaRun,
+  // A Análise da ficha (#248) abre uma Demanda como a Nova demanda; o cadastro sobe depois, chamado só num pedido.
+  abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho), vigia, log }),
+  // As redes que um Cliente pode escolher: as que têm Teste de rede nos Ajustes (#235).
+  redes: () => Object.keys(ajustesDaEscolha.testesDeRede),
   isOn: (chave) => features[chave] === true,
   hasToken,
   log,
@@ -555,7 +577,7 @@ const modeloDaMesa = (() => {
 /** A Escolha da Mesa: a mesma da Nova demanda, com o clone de cada máquina no lugar da pasta cadastrada. */
 const escolherParaMesa = (raia, { recusas }) => escolhaDoProjeto({
   projeto: { nome: raia.projeto, pastas: raia.clones },
-  padroes: ajustesDaEscolha.padroesDeRede,
+  rede: redeDoProjeto(cadastroEmMemoria.find((p) => p.nome.toLowerCase() === String(raia.projeto).toLowerCase())?.cliente, fichaDoCliente),
   maquinas: maquinasEscolha,
   contagem: sessoesPorMaquina(store.all()),
   limites: ajustesDaEscolha.limiteDeSessoes,
@@ -806,9 +828,10 @@ async function detalheDoMotor(id, pular, paginas) {
     entrega: demanda && banco.ultimaEntrega(demanda.id),
     entregas: demanda ? banco.contarEntregas(demanda.id) : 0,
     sessoesDaDemanda: demanda ? banco.sessoesDaDemanda(demanda.id).length : 1,
+    cartaoFilha: motor.cartaoDaFilha(id),
     proposta: sessao.propostaModo ? { modo: sessao.propostaModo, motivo: sessao.propostaMotivo } : null,
     medicao: banco.medicao(id),
-    motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina },
+    motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina, worktree: sessao.worktree, branch: sessao.branch, base: sessao.base },
   };
 }
 

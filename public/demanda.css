@@ -1,0 +1,232 @@
+/*
+ * A página da Demanda (#242, quadros Web-Demanda e Cel-Demanda): um vidro com o cabeçalho e os blocos. As Sessões são
+ * uma tabela no largo e um cartão por Sessão no estreito (o painel ao lado do Detalhe ou o celular).
+ */
+.demanda { max-width: 1180px; }
+.demanda-corpo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--cb-esp-4); }
+.demanda-principal {
+  display: flex; flex: 999 1 600px; flex-direction: column; min-width: 0; overflow: hidden;
+  border: var(--cb-vidro-borda); border-radius: var(--cb-raio-xg); background: var(--cb-vidro-fundo); box-shadow: var(--cb-vidro-brilho);
+}
+.demanda-principal > .projeto-alerta { margin: var(--cb-esp-4) var(--cb-esp-6) 0; }
+
+/* ---------- cabeçalho ---------- */
+.demanda-cabeca {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--cb-esp-3-5);
+  padding: var(--cb-esp-5) var(--cb-esp-6) var(--cb-esp-4-5); border-bottom: 1px solid var(--cb-linha);
+}
+.demanda-cabeca-texto { display: flex; flex: 1 1 360px; flex-direction: column; align-items: flex-start; gap: var(--cb-esp-1-5); min-width: 0; }
+.demanda-voltar {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--cb-tinta-suave); font: 600 var(--cb-letra) var(--cb-fonte-texto); cursor: pointer;
+}
+@media (hover: hover) { .demanda-voltar:hover { color: var(--cb-tinta-forte); } }
+.demanda-voltar:focus-visible, .demanda-link:focus-visible, .demanda-sessao:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.demanda-titulo { margin: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font: 500 var(--cb-letra-titulo) / 1.3 var(--cb-fonte-titulo); }
+.demanda-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-1-5) var(--cb-esp-3); color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
+.demanda-meta .motor-pilula { margin: 0; }
+.demanda-link { color: var(--cb-link); }
+.demanda-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
+.demanda-filha { gap: var(--cb-esp-1-5); }
+
+/* ---------- blocos ---------- */
+.demanda-blocos { display: flex; flex-direction: column; gap: var(--cb-esp-6); padding: var(--cb-esp-5) var(--cb-esp-6) var(--cb-esp-7); }
+.demanda-bloco { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+.demanda-secao { margin: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); font-weight: 600; }
+
+/* ---------- Sessões ---------- */
+.demanda-sessoes-cab, .demanda-sessao {
+  display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 1.3fr); gap: var(--cb-esp-3-5);
+}
+.demanda-sessoes-cab { padding: 0 calc(var(--cb-esp-3-5) + 1px); color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; }
+.demanda-sessao {
+  align-items: center; padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-tinta) 8%, transparent);
+  border-radius: var(--cb-raio-ajuste); background: color-mix(in srgb, var(--cb-tinta) 4%, transparent); color: inherit; text-decoration: none;
+}
+@media (hover: hover) { .demanda-sessao:hover { background: color-mix(in srgb, var(--cb-tinta) 8%, transparent); } }
+.demanda-sessao.espera { border-color: color-mix(in srgb, var(--cb-esperando) 40%, transparent); background: color-mix(in srgb, var(--cb-esperando) 8%, transparent); }
+.demanda-sessao-quem { display: flex; align-items: center; gap: var(--cb-esp-2-5); min-width: 0; }
+.demanda-sessao .astro { --astro: 22px; flex: none; }
+.demanda-sessao .astro-anel { inset: -3px; }
+.demanda-sessao-nome, .demanda-sessao-ramo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.demanda-sessao-titulo, .demanda-sessao-nota { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.demanda-sessao-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); font-weight: 600; }
+.demanda-sessao-nota { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); }
+.demanda-sessao-maquina { color: var(--cb-tinta); font-size: var(--cb-letra); }
+/* A branch não corta: o nome inteiro não aparece em outro lugar da linha. */
+.demanda-sessao-branch { min-width: 0; color: var(--cb-tinta); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); overflow-wrap: anywhere; }
+.demanda-sessao-situacao { color: var(--sit-texto); font-size: var(--cb-letra); font-weight: 600; }
+
+/* ---------- Espera você: as branches no GitHub sem PR mergeado (#247), no vidro aceso ---------- */
+.demanda-branches {
+  display: flex; flex-direction: column; gap: var(--cb-esp-3-5); padding: var(--cb-esp-4-5);
+  border: var(--cb-aceso-borda); border-radius: var(--cb-raio-cartao); background: var(--cb-aceso-fundo);
+  animation: cb-halo 1.6s ease-out infinite;
+}
+.demanda-branches-topo { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
+.demanda-branches-quando { color: var(--cb-esperando-texto); font-size: var(--cb-letra); font-weight: 600; }
+.demanda-branches-titulo { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-sub); font-weight: 600; line-height: 1.35; }
+.demanda-branches-texto { margin: 0; color: var(--cb-tinta); font-size: var(--cb-letra-m); line-height: 1.45; }
+.demanda-branches-lista { margin: 0; padding: 0; list-style: none; }
+.demanda-branch {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2-5) var(--cb-esp-3-5); padding: var(--cb-esp-3) 0;
+  border-top: 1px solid rgb(var(--cb-esperando-rgb) / .25);
+}
+.demanda-branch-texto { display: flex; flex: 1 1 260px; flex-direction: column; gap: 3px; min-width: 0; }
+.demanda-branch-nome { overflow-wrap: anywhere; color: var(--cb-tinta-forte); font: 400 var(--cb-letra) var(--cb-fonte-codigo); }
+.demanda-branch-nota, .demanda-branches-nota { color: var(--cb-tinta-suave); font-size: var(--cb-letra-p); line-height: 1.45; }
+.demanda-branches-nota { margin: 0; }
+.demanda-branch-botoes { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+@media (prefers-reduced-motion: reduce) {
+  .demanda-branches { animation: none; box-shadow: 0 0 0 2px rgb(var(--cb-esperando-rgb) / .35); }
+}
+
+/* ---------- Sobras (#246): neutras, no tracejado do "Rascunhos sem uso", sem botão ---------- */
+.demanda-sobras {
+  gap: var(--cb-esp-2-5); padding: var(--cb-esp-3-5) var(--cb-esp-4); border: 1px dashed rgb(var(--cb-vidro-rgb) / .28); border-radius: var(--cb-raio-caixa);
+}
+.demanda-sobras-lista { margin: 0; padding: 0; list-style: none; }
+.demanda-sobra {
+  display: flex; flex-direction: column; gap: 3px; padding: var(--cb-esp-2-5) 0; border-top: 1px solid color-mix(in srgb, var(--cb-tinta) 8%, transparent);
+}
+.demanda-sobra-onde { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-1) var(--cb-esp-2-5); min-width: 0; }
+.demanda-sobra-maquina { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); font-weight: 600; }
+.demanda-sobra-caminho { min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta-dim); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
+.demanda-sobra-motivo { color: var(--cb-tinta); font-size: var(--cb-letra); }
+.demanda-sobra-passo { margin: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); line-height: 1.45; }
+
+/* ---------- Spec no cabeçalho e o ⋯ ---------- */
+.demanda-codigo { font-family: var(--cb-fonte-codigo); overflow-wrap: anywhere; }
+.demanda-spec { min-width: 0; }
+.demanda-spec .demanda-codigo { font-size: var(--cb-letra-p); }
+.demanda-cabeca { position: relative; }
+.demanda-mais { position: relative; }
+.demanda-mais-botao {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--cb-raio-item);
+  background: none; color: var(--cb-tinta-suave); cursor: pointer;
+}
+@media (hover: hover) { .demanda-mais-botao:hover { color: var(--cb-tinta-forte); } }
+.demanda-mais-menu {
+  position: absolute; top: calc(100% + var(--cb-esp-1-5)); right: 0; z-index: 6; display: flex; flex-direction: column; gap: var(--cb-esp-1);
+  min-width: 200px; padding: var(--cb-esp-1-5); border: var(--cb-vidro-borda); border-radius: var(--cb-raio-g);
+  background: color-mix(in srgb, var(--cb-ceu) 94%, transparent); box-shadow: 0 20px 40px rgb(var(--cb-sombra-rgb) / 0.45);
+}
+.demanda-mais-menu[hidden] { display: none; }
+.demanda-mais-item {
+  min-height: 44px; padding: 0 var(--cb-esp-3); border: 0; border-radius: var(--cb-raio-item); background: none;
+  color: var(--cb-tinta); font: 400 var(--cb-letra) var(--cb-fonte-texto); text-align: left; cursor: pointer;
+}
+@media (hover: hover) { .demanda-mais-item:hover { background: rgb(var(--cb-vidro-rgb) / 0.06); } }
+.demanda-mais-item[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+.demanda-mais-botao:focus-visible, .demanda-mais-item:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+/* No largo o Concluir demanda fica à vista; o ⋯ só leva o Trocar a Spec (e some sem ele). */
+.demanda-so-estreito { display: none; }
+.demanda-mais:not(:has(.demanda-mais-menu > :not(.demanda-so-estreito))) { display: none; }
+
+/* ---------- Mapa da demanda (a lateral de 340 px; quadro Web-Demanda) ---------- */
+.demanda-mapa {
+  display: flex; flex: 1 1 340px; flex-direction: column; gap: var(--cb-esp-3); min-width: 0; padding: var(--cb-esp-3-5) var(--cb-esp-4);
+  border: 1px solid var(--cb-linha); border-radius: var(--cb-raio-caixa); background: color-mix(in srgb, var(--cb-tinta) 5%, transparent);
+}
+.demanda-mapa-rotulo { margin: 0; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.02em; }
+.demanda-mapa-rotulo:focus { outline: none; }
+.demanda-mapa-cabeca { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
+.demanda-mapa-spec {
+  display: inline-flex; align-items: flex-start; gap: var(--cb-esp-1-5); color: var(--cb-tinta-forte); font-size: var(--cb-letra-m);
+  font-weight: 600; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere;
+}
+.demanda-mapa-fora { flex: none; margin-top: 2px; color: var(--cb-tinta-apagada); }
+.demanda-mapa-conta { color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
+.demanda-nota { margin: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); line-height: 1.45; }
+.demanda-erro { margin: 0; color: var(--cb-erro-texto); font-size: var(--cb-letra); line-height: 1.45; overflow-wrap: anywhere; }
+.demanda-erro[hidden] { display: none; }
+.demanda-tickets { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.demanda-ticket {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: var(--cb-esp-1) var(--cb-esp-2-5);
+  padding: var(--cb-esp-2) var(--cb-esp-2-5); border: 1px solid transparent; border-radius: var(--cb-raio-item);
+}
+.demanda-ticket.livre { border-color: color-mix(in srgb, var(--cb-tinta) 12%, transparent); background: color-mix(in srgb, var(--cb-tinta) 5%, transparent); }
+.demanda-ticket-ic { grid-row: span 2; margin-top: 2px; color: var(--cb-tinta-apagada); }
+.demanda-ticket.livre .demanda-ticket-ic { color: var(--cb-tinta); }
+.demanda-ticket-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra); line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.demanda-ticket.feito .demanda-ticket-titulo { color: var(--cb-tinta-dim); }
+.demanda-ticket-num { margin-right: var(--cb-esp-1-5); color: var(--cb-tinta-dim); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
+.demanda-mapa-spec .demanda-ticket-num { margin-right: 0; }
+.demanda-ticket-sub {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-1) var(--cb-esp-2); color: var(--cb-tinta-apagada);
+  font-size: var(--cb-letra-p); line-height: 1.4;
+}
+/* A filha do Ticket (#251): link ao Detalhe dela, na cor da Situação, com o Clawd; e o Abrir filha do livre sem filha. */
+.demanda-ticket-sub.com-botao { justify-content: space-between; }
+.demanda-ticket-filha { display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); min-width: 0; color: var(--sit-texto); font-weight: 600; text-decoration: none; }
+.demanda-ticket-filha .astro { --astro: 16px; flex: none; }
+.demanda-ticket-filha .astro-anel { inset: -3px; }
+.demanda-abrir-filha {
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); min-height: 32px; padding: 0 var(--cb-esp-2-5);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 18%, transparent); border-radius: var(--cb-raio-item);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); color: var(--cb-tinta); font: 600 var(--cb-letra) var(--cb-fonte-texto);
+  white-space: nowrap; cursor: pointer;
+}
+@media (hover: hover) {
+  .demanda-ticket-filha:hover { text-decoration: underline; }
+  .demanda-abrir-filha:hover { background: color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent); color: var(--cb-tinta-forte); }
+}
+.demanda-ticket-filha:focus-visible, .demanda-abrir-filha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (hover: hover) { .demanda-mapa-spec:hover, .demanda-ticket-titulo:hover { text-decoration: underline; } }
+.demanda-mapa-spec:focus-visible, .demanda-ticket-titulo:focus-visible, .demanda-ticket-sub a:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.demanda-ver-todos { display: none; justify-content: center; width: 100%; }
+.demanda-leve { color: var(--cb-tinta-suave); }
+.demanda-spec-form { display: flex; flex-direction: column; gap: var(--cb-esp-2); }
+.demanda-spec-campo { display: grid; gap: var(--cb-esp-1-5); color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
+.demanda-spec-botoes { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+
+/* Estreito: o cartão do Cel-Demanda, com o Clawd à esquerda e as linhas uma embaixo da outra. */
+@container (max-width: 640px) {
+  .demanda-cabeca { padding: var(--cb-esp-4); }
+  .demanda-titulo { font-size: var(--cb-letra-sub); }
+  .demanda-acoes { width: 100%; }
+  /* Só com o ⋯ (que vai para o alto), a linha das ações some sem levar ele junto. */
+  .demanda-acoes:not(:has(> :not(.demanda-so-largo, .demanda-mais))) { display: contents; }
+  .demanda-so-largo { display: none; }
+  .demanda-so-estreito { display: block; }
+  /* Cel-Demanda: o Abrir sessão filha na largura toda, acima do Espera você. */
+  .demanda-filha { flex: 1 1 100%; justify-content: center; }
+  .demanda-mais { position: absolute; top: var(--cb-esp-2); right: var(--cb-esp-2); }
+  .demanda-mais:not(:has(.demanda-mais-menu > :not(.demanda-so-estreito))) { display: block; }
+  /* O Mapa do celular: só os livres, até o "Ver os N Tickets". */
+  .demanda-mapa { padding: var(--cb-esp-3-5); }
+  .demanda-tickets { gap: var(--cb-esp-1); }
+  .demanda-tickets:not(.todos) .demanda-ticket:not(.livre) { display: none; }
+  .demanda-ver-todos { display: inline-flex; }
+  .demanda-blocos { padding: var(--cb-esp-4); }
+  .demanda-sessoes-cab { display: none; }
+  .demanda-sessao { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: var(--cb-esp-3); }
+  .demanda-sessao > :not(.demanda-sessao-quem) { padding-left: calc(22px + var(--cb-esp-2-5)); }
+  .demanda-sessao-quem { align-items: flex-start; }
+  .demanda-sessao-titulo, .demanda-sessao-branch, .demanda-sessao-ramo .demanda-sessao-nota { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+  .demanda-sessao-ramo { flex-direction: row; flex-wrap: wrap; gap: 0 var(--cb-esp-2); }
+  .demanda-sobras { padding: var(--cb-esp-3-5); }
+  /* As branches do Cel-Demanda-Concluida: o cartão mais justo e os dois botões dividindo a largura. */
+  .demanda-branches { padding: var(--cb-esp-3-5); }
+  .demanda-branches-titulo { font-size: var(--cb-letra-g); }
+  .demanda-branch-botoes { width: 100%; }
+  /* Sem largura para os dois lado a lado (o vidro no celular de 320 px), cada um fica com a linha toda. */
+  .demanda-branch-botoes > .projeto-botao { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---------- Espera você (#243): o cartão de Máquina da filha (cartao-maquina.css) e as perguntas das filhas ---------- */
+.demanda-espera { color: var(--cb-esperando-texto); }
+.demanda-pergunta {
+  display: flex; align-items: center; gap: var(--cb-esp-3); padding: var(--cb-esp-3) var(--cb-esp-3-5);
+  border: var(--cb-aceso-borda); border-radius: var(--cb-raio-cartao); background: var(--cb-aceso-fundo); color: inherit; text-decoration: none;
+}
+.demanda-pergunta:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.demanda-pergunta .astro { --astro: 24px; flex: none; }
+.demanda-pergunta-texto { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.demanda-pergunta-cabeca { color: var(--cb-esperando-texto); font-size: var(--cb-letra); font-weight: 600; overflow-wrap: anywhere; }
+.demanda-pergunta-frase { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); overflow-wrap: anywhere; }
+.demanda-pergunta-botao {
+  display: inline-flex; flex: none; align-items: center; min-height: 36px; padding: 0 var(--cb-esp-3-5);
+  border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 18%, transparent); border-radius: var(--cb-raio-item);
+  background: color-mix(in srgb, var(--cb-vidro-tinta) 8%, transparent); color: var(--cb-tinta); font-size: var(--cb-letra); font-weight: 600;
+}

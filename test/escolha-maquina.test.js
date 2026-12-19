@@ -1,7 +1,6 @@
 // test/escolha-maquina.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PADROES_DE_PARTIDA } from '../src/config.js';
 import {
   escolhaDoProjeto, escolherMaquina, linhaDoPorque, maquinasDaEscolha, sessoesPorMaquina, textoDaCarga,
 } from '../src/escolha-maquina.js';
@@ -91,17 +90,17 @@ test('linhaDoPorque: a sugerida e como estão as outras; sem sugestão, o motivo
   assert.equal(linhaDoPorque([mac], 'mac'), null);
 });
 
-test('escolhaDoProjeto: rede pelas pastas de todas as máquinas, só as máquinas com a pasta, limite 4 sem Ajuste', () => {
+test('escolhaDoProjeto: a rede do Cliente filtra as máquinas, só as máquinas com a pasta, limite 4 sem Ajuste', () => {
   const escolha = escolhaDoProjeto({
     projeto: { nome: 'oabrj-convenios', pastas: { mac: '/u/dev/gflex/oabrj/oabrj-convenios', 'vps-dev': '/home/dev/projects/oabrj-convenios' } },
-    padroes: PADROES_DE_PARTIDA,
+    rede: { rede: 'oab-vpn', cliente: 'OAB-RJ' },
     maquinas: [{ id: 'mac', nome: 'Mac', tipo: 'mac' }, { id: 'vps-dev', nome: 'vps-dev', tipo: 'linux' }, { id: 'vps-b', nome: 'vps-b', tipo: 'linux' }],
     contagem: { mac: 3, 'vps-dev': 1 },
     limites: { 'vps-dev': 6 },
     niveis: { mac: { nivel: 'alta', puxou: 'mem' }, 'vps-dev': NORMAL },
-    estadoDaRede: () => 'alcanca',
+    estadoDaRede: (maquina, rede) => (rede === 'oab-vpn' ? 'alcanca' : assert.fail(`testou ${rede}`)),
   });
-  assert.deepEqual(escolha.rede, { rede: 'oab-vpn', padrao: 'oabrj' });
+  assert.deepEqual(escolha.rede, { rede: 'oab-vpn', cliente: 'OAB-RJ' });
   assert.equal(escolha.sugerida, 'vps-dev');
   assert.deepEqual(escolha.maquinas.map((m) => [m.id, m.pasta, m.resumo, m.estadoRede]), [
     ['mac', '/u/dev/gflex/oabrj/oabrj-convenios', '3 de 4 sessões · memória alta', 'alcanca'],
@@ -109,7 +108,7 @@ test('escolhaDoProjeto: rede pelas pastas de todas as máquinas, só as máquina
   ]);
   assert.equal(escolha.porque, 'Sugerida a vps-dev: é a menos ocupada. O Mac está com 3 de 4 sessões e memória alta.');
   const loja = escolhaDoProjeto({
-    projeto: { nome: 'loja', pastas: { mac: '/u/dev/loja' } }, padroes: PADROES_DE_PARTIDA, maquinas: [{ id: 'mac', nome: 'Mac', tipo: 'mac' }],
+    projeto: { nome: 'loja', pastas: { mac: '/u/dev/loja' } }, rede: { rede: 'internet', cliente: null }, maquinas: [{ id: 'mac', nome: 'Mac', tipo: 'mac' }],
     contagem: {}, limites: {}, niveis: {}, estadoDaRede: () => 'alcanca',
   });
   assert.deepEqual([loja.rede.rede, loja.sugerida, loja.maquinas[0].estadoRede, loja.maquinas[0].resumo, loja.porque], ['internet', 'mac', null, '0 de 4 sessões · sem leitura da Carga', null]);
@@ -118,7 +117,7 @@ test('escolhaDoProjeto: rede pelas pastas de todas as máquinas, só as máquina
 test('escolhaDoProjeto: a recusa por máquina (o login do Dev-flow vencido) tira a máquina com o motivo', () => {
   const base = {
     projeto: { nome: 'BETA', pastas: { mac: '/u/dev/jaguar-beta', 'vps-dev': '/home/dev/projects/jaguar-beta' } },
-    padroes: PADROES_DE_PARTIDA,
+    rede: { rede: 'onebeat-vpn', cliente: 'Onebeat' },
     maquinas: [{ id: 'mac', nome: 'Mac', tipo: 'mac' }, { id: 'vps-dev', nome: 'vps-dev', tipo: 'linux' }],
     contagem: { mac: 3 }, limites: {}, niveis: { mac: NORMAL, 'vps-dev': NORMAL }, estadoDaRede: () => 'alcanca',
   };

@@ -32,6 +32,7 @@ test('pílulas: o modo (só leitura no largo) e o estado da demanda', () => {
   assert.equal(pilulaDoEstado({ estado: 'em-andamento', modo: 'analise' }, null), 'Em andamento · Análise');
   assert.equal(pilulaDoEstado({ estado: 'concluida' }, ENTREGA), 'Concluída');
   assert.equal(pilulaDoEstado(null, null), '');
+  assert.equal(pilulaDoEstado({ estado: 'sem-entrega', sessaoId: 's1' }, null), 'Terminou sem entrega');
 });
 
 test('bloco Modo e bloco Demanda', () => {
@@ -46,6 +47,7 @@ test('o bloco Modo (Trocar e Passar para Livre): só na sessão de leitura viva 
   const sessao = { status: 'idle', motor: true, conversa: [], motorInfo: { modo: 'investigacao' }, demanda: { id: 'd1' } };
   assert.equal(mostraBlocoDoModo(sessao), true);
   assert.equal(mostraBlocoDoModo({ ...sessao, demanda: null }), false, 'a da Ação');
+  assert.equal(mostraBlocoDoModo({ ...sessao, demanda: { ...sessao.demanda, ficha: 'projeto' } }), false, 'a Análise da ficha não troca de modo (#248)');
   assert.equal(mostraBlocoDoModo({ ...sessao, status: 'ended' }), false);
   assert.equal(mostraBlocoDoModo({ ...sessao, motorInfo: { modo: 'livre' } }), false);
   assert.equal(mostraBlocoDoModo({ status: 'idle', conversa: [], cortada: false }), false, 'sessão de fora, que também traz a conversa');
@@ -71,4 +73,19 @@ test('proposta e Passar para Livre', () => {
     'Abre uma sessão Livre nesta demanda, no Mac, na mesma pasta e com Opus. A Investigação é encerrada quando a nova abrir.');
   assert.match(textoDoLivre({ modo: 'analise', maquina: 'vps-dev', modelo: 'sonnet' }), /na vps-dev, na mesma pasta e com Sonnet\. A Análise/);
   assert.equal(erroDoLivre('investigacao', 'o claude não abriu'), 'A sessão Livre não abriu: o claude não abriu. A Investigação continua aberta.');
+});
+
+test('a proposta da Análise da ficha não abre a faixa de concluir: a entrega leva ao "Responder a proposta" da Ficha', async () => {
+  const { mostraFaixa, respondeNaFicha, cabecaDaEntrega } = await import('../public/modos.js');
+  const aberta = { estado: { estado: 'sua-vez' }, demanda: { projeto: 'Loja' } };
+  const ficha = { id: 1, tipo: 'ficha', modo: 'analise', criadaEm: 0, respondidaEm: null };
+  assert.equal(mostraFaixa({ ...aberta, entrega: ficha }), false);
+  assert.deepEqual(respondeNaFicha({ ...aberta, entrega: ficha }), { projeto: 'Loja' });
+  const doCliente = { projeto: '', cliente: 'Gflex' };
+  assert.deepEqual(respondeNaFicha({ ...aberta, demanda: doCliente, entrega: ficha }), doCliente, 'a Análise do Cliente (#249) também');
+  assert.equal(respondeNaFicha({ ...aberta, demanda: { projeto: '' }, entrega: ficha }), null);
+  assert.equal(respondeNaFicha({ ...aberta, entrega: { ...ficha, respondidaEm: 5 } }), null);
+  assert.equal(respondeNaFicha({ ...aberta, entrega: { ...ficha, tipo: 'plano' } }), null);
+  assert.equal(mostraFaixa({ ...aberta, entrega: { ...ficha, tipo: 'plano' } }), true);
+  assert.equal(cabecaDaEntrega(ficha, 1).rotulo, 'Ficha');
 });

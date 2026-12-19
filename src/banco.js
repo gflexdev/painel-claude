@@ -179,10 +179,56 @@ export const MIGRACOES = Object.freeze([
    ALTER TABLE investigacao ADD COLUMN nota_do_dono TEXT;
    ALTER TABLE investigacao ADD COLUMN saiu_em INTEGER;
    CREATE INDEX investigacao_saiu ON investigacao (saiu_em);`,
+  // 17: o worktree próprio da sessão que escreve (ADR 0015; #241): a pasta na Máquina dela, a branch `painel/…` e a
+  // base de onde ela nasceu. As de leitura e as antigas ficam sem.
+  `ALTER TABLE sessao ADD COLUMN worktree TEXT;
+   ALTER TABLE sessao ADD COLUMN branch TEXT;
+   ALTER TABLE sessao ADD COLUMN base TEXT;`,
+  // 18: o Cliente cadastrado (#233, ADR 0013). O projeto aponta para ele pelo nome (projeto.cliente, sem chave: quem
+  // renomeia leva os projetos junto). Cada cliente em texto de hoje vira um Cliente, sem diferença de maiúsculas, e o
+  // projeto passa a ter a grafia dele.
+  `CREATE TABLE cliente (nome TEXT PRIMARY KEY COLLATE NOCASE, criado_em INTEGER NOT NULL, mudado_em INTEGER NOT NULL);
+   UPDATE projeto SET cliente = NULL WHERE trim(cliente) = '';
+   INSERT OR IGNORE INTO cliente (nome, criado_em, mudado_em)
+     SELECT cliente, criado_em, criado_em FROM projeto WHERE cliente IS NOT NULL ORDER BY criado_em;
+   UPDATE projeto SET cliente = (SELECT c.nome FROM cliente c WHERE c.nome = projeto.cliente) WHERE cliente IS NOT NULL;`,
+  // 19: a Ficha do cliente (#234): os Blocos gravados, em JSON (public/blocos.js diz os fixos). Vai junto quando o
+  // Cliente muda de nome.
+  `ALTER TABLE cliente ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
+  // 20: a Spec da demanda (#250): a issue `dono/repo#N` com os Tickets. Opcional; o Mapa é lido do GitHub, nunca guardado.
+  `ALTER TABLE demanda ADD COLUMN spec TEXT;`,
+  // 21: a limpeza do worktree da sessão encerrada (#246): 'limpa', 'ficou' (trabalho que não subiu) ou 'pendente' (a
+  // Máquina não respondeu), o motivo e a hora da última tentativa. Encerrada com worktree e sem 'limpa' é Sobra.
+  `ALTER TABLE sessao ADD COLUMN limpeza TEXT;
+   ALTER TABLE sessao ADD COLUMN limpeza_motivo TEXT;
+   ALTER TABLE sessao ADD COLUMN limpeza_em INTEGER;`,
+  // 22: a Ficha do projeto (#236): os Blocos gravados, em JSON, como a do cliente. Vai junto quando o projeto muda de
+  // nome e sai quando ele é apagado.
+  `ALTER TABLE projeto ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
+  // 23: a Análise da ficha (#248): a Ficha que a Demanda analisa e a proposta Bloco por Bloco na entrega. Fica na 23
+  // porque o banco do painel instalado no mac-m4 já a recebeu nesta posição (19/12); a da filha passou para a 24.
+  `ALTER TABLE demanda ADD COLUMN ficha TEXT;
+   ALTER TABLE entrega ADD COLUMN ficha TEXT;`,
+  // 24: a Sessão filha (#243, ADR 0014): a principal de quem ela é filha (sem ela, a sessão é a principal da Demanda),
+  // o título que a principal deu a ela e o Ticket (dono/repo#N), se houver.
+  `ALTER TABLE sessao ADD COLUMN principal_id TEXT REFERENCES sessao(id);
+   ALTER TABLE sessao ADD COLUMN titulo TEXT;
+   ALTER TABLE sessao ADD COLUMN ticket TEXT;`,
+  // 25 (#247): a URL do origin do worktree, para o `gh` achar o repositório da branch, e a branch remota ao concluir a
+  // Demanda: 'apagada' (PR mergeado, ou o dono mandou), 'pergunta' (sem PR mergeado: espera o dono), 'mantida', 'fora'
+  // (não estava no GitHub) ou 'pendente' (o gh falhou); remota_info, em JSON, o que a pergunta mostra ou o motivo e a
+  // hora da falha.
+  `ALTER TABLE sessao ADD COLUMN origem TEXT;
+   ALTER TABLE sessao ADD COLUMN remota TEXT;
+   ALTER TABLE sessao ADD COLUMN remota_info TEXT;`,
+  // 26: a Análise da ficha do cliente (#249): o Cliente de quem a Demanda é a Análise (demanda.ficha = 'cliente'). A
+  // Demanda não é de um projeto (demanda.projeto fica ''); renomear o Cliente leva o nome junto.
+  `ALTER TABLE demanda ADD COLUMN cliente TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
 const plano = (linha) => (linha ? { ...linha } : null);
+const sessaoPlana = (linha) => (linha ? { ...linha, remotaInfo: linha.remotaInfo ? JSON.parse(linha.remotaInfo) : null } : null);
 const soMedicao = (linha) => Object.fromEntries(CAMPOS.map((campo) => [campo, linha[campo]]));
 const selecionar = (sufixo) => CAMPOS.map((campo) => `${COLUNA[campo]}${sufixo} AS ${campo}`).join(', ');
 const somar = (prefixo = '') => CAMPOS.map((campo) => `COALESCE(SUM(${prefixo}${COLUNA[campo]}_turno), 0) AS ${campo}`).join(', ');
@@ -190,11 +236,20 @@ const COLUNAS_GRAVADAS = CAMPOS.flatMap((campo) => [COLUNA[campo], `${COLUNA[cam
 const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo], turno[campo]]);
 
 const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
-  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId FROM sessao`;
+  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base,
+  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm, principal_id AS principalId, titulo, ticket, origem, remota,
+  remota_info AS remotaInfo FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
-  respondida_em AS respondidaEm FROM entrega`;
-const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
+  respondida_em AS respondidaEm, ficha FROM entrega`;
+/** A proposta da Análise da ficha (#248) vem lida do JSON; a entrega sem ela não ganha o campo. */
+const entregaDaLinha = (linha) => {
+  if (!linha) return null;
+  const { ficha, ...resto } = linha;
+  return ficha ? { ...resto, ficha: JSON.parse(ficha) } : resto;
+};
+const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec, ficha, cliente FROM demanda';
 const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
+const CLIENTE = 'SELECT nome, criado_em AS criadoEm, mudado_em AS mudadoEm FROM cliente';
 const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
 const projetoDaLinha = (linha) => (linha ? { ...linha, escondido: linha.escondido === 1 } : null);
 const PASTAS = 'SELECT projeto, maquina, caminho FROM projeto_pasta';
@@ -290,8 +345,9 @@ export function createBanco({ arquivo }) {
     });
   }
 
-  function criarDemanda({ id, titulo, pasta, projeto, criadaEm }) {
-    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm);
+  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null, ficha = null, cliente = null }) {
+    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec, ficha, cliente) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, titulo, pasta, projeto, criadaEm, spec, ficha, cliente);
   }
   function ligar({ sessaoId, demandaId, maquina, titulo, ligadaEm }) {
     db.prepare('INSERT INTO ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em) VALUES (?, ?, ?, ?, ?)')
@@ -301,17 +357,39 @@ export function createBanco({ arquivo }) {
   return {
     criarDemanda,
     demanda: (id) => plano(db.prepare(`${DEMANDA} WHERE id = ?`).get(id)),
-    /** O dono é a Demanda (demandaId) ou a Ação (acaoId), um só: o CHECK da tabela recusa nenhum e os dois. */
-    criarSessao({ id, demandaId = null, acaoId = null, modo, maquina, modelo, cwd, abertaEm }) {
-      db.prepare('INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm);
+    /**
+     * O dono é a Demanda (demandaId) ou a Ação (acaoId), um só: o CHECK da tabela recusa nenhum e os dois. A filha
+     * (#243) leva a principal, o título dela e o Ticket.
+     */
+    criarSessao({ id, demandaId = null, acaoId = null, modo, maquina, modelo, cwd, abertaEm, principalId = null, titulo = null, ticket = null }) {
+      db.prepare(`INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em, principal_id, titulo, ticket)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm, principalId, titulo, ticket);
     },
-    sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
-    sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),
+    sessao: (id) => sessaoPlana(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
+    /** O worktree que o painel criou para a sessão (src/worktree.js). */
+    gravarWorktree(id, { worktree, branch, base, origem = null }) {
+      db.prepare('UPDATE sessao SET worktree = ?, branch = ?, base = ?, origem = ? WHERE id = ?').run(worktree, branch, base, origem, id);
+    },
+    /** A branch remota ao concluir (#247): 'apagada', 'pergunta', 'mantida', 'fora' ou 'pendente', com o que mostrar. */
+    gravarRemota(id, remota, info = null) {
+      db.prepare('UPDATE sessao SET remota = ?, remota_info = ? WHERE id = ?').run(remota, info && JSON.stringify(info), id);
+    },
+    /** As branches remotas que esperam o gh do Mac: Demanda concluída, worktree limpo, e nada ainda ou o gh falhou. */
+    remotasPendentes: () => db.prepare(`${SESSAO} WHERE demanda_id IN (SELECT id FROM demanda WHERE concluida_em IS NOT NULL)
+      AND branch IS NOT NULL AND limpeza = 'limpa' AND (remota IS NULL OR remota = 'pendente') ORDER BY encerrada_em, id`).all().map(sessaoPlana),
+    /** O resultado da última tentativa de limpar o worktree: 'limpa', 'ficou' ou 'pendente', com o motivo. */
+    gravarLimpeza(id, { limpeza, motivo = null }, quando) {
+      db.prepare('UPDATE sessao SET limpeza = ?, limpeza_motivo = ?, limpeza_em = ? WHERE id = ?').run(limpeza, motivo, quando, id);
+    },
+    /** As Sobras (GLOSSARY): as sessões encerradas com worktree que não foi limpo, com o título da Demanda. */
+    sobras: () => db.prepare(`SELECT s.id AS sessaoId, s.demanda_id AS demandaId, d.titulo, s.maquina, s.worktree, s.branch, s.limpeza,
+      s.limpeza_motivo AS limpezaMotivo, s.limpeza_em AS limpezaEm FROM sessao s LEFT JOIN demanda d ON d.id = s.demanda_id
+      WHERE s.encerrada_em IS NOT NULL AND s.worktree IS NOT NULL AND s.limpeza IS NOT 'limpa' ORDER BY s.encerrada_em, s.id`).all().map(plano),
+    sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(sessaoPlana),
     /** Todas as sessões da demanda, abertas e encerradas, da mais velha para a mais nova. */
     /** As sessões da Ação, da mais velha para a mais nova. */
-    sessoesDaAcao: (acaoId) => db.prepare(`${SESSAO} WHERE acao_id = ? ORDER BY aberta_em, id`).all(acaoId).map(plano),
-    sessoesDaDemanda: (demandaId) => db.prepare(`${SESSAO} WHERE demanda_id = ? ORDER BY aberta_em, id`).all(demandaId).map(plano),
+    sessoesDaAcao: (acaoId) => db.prepare(`${SESSAO} WHERE acao_id = ? ORDER BY aberta_em, id`).all(acaoId).map(sessaoPlana),
+    sessoesDaDemanda: (demandaId) => db.prepare(`${SESSAO} WHERE demanda_id = ? ORDER BY aberta_em, id`).all(demandaId).map(sessaoPlana),
     /** true se mudou (a sessão estava aberta). Encerrar limpa a proposta de modo: ela só vale em sessão viva. */
     encerrarSessao: (id, quando) => db.prepare(`UPDATE sessao SET encerrada_em = ?, proposta_modo = NULL, proposta_motivo = NULL
       WHERE id = ? AND encerrada_em IS NULL`).run(quando, id).changes > 0,
@@ -327,10 +405,13 @@ export function createBanco({ arquivo }) {
       db.prepare('UPDATE sessao SET proposta_modo = NULL, proposta_motivo = NULL WHERE id = ?').run(id);
     },
     /** Devolve o id da entrega nova. */
-    gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm }) {
-      return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(demandaId, sessaoId, modo, tipo, texto, criadaEm).lastInsertRowid);
+    gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm, ficha = null }) {
+      return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em, ficha) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(demandaId, sessaoId, modo, tipo, texto, criadaEm, ficha && JSON.stringify(ficha)).lastInsertRowid);
     },
+    entrega: (id) => entregaDaLinha(db.prepare(`${ENTREGA} WHERE id = ?`).get(id)),
+    /** As respostas do dono à proposta da Análise da ficha: a proposta inteira de novo, com elas. */
+    gravarProposta: (id, ficha) => db.prepare('UPDATE entrega SET ficha = ? WHERE id = ?').run(JSON.stringify(ficha), id),
     /**
      * Grava a recomendação de um propor_saida, com a regra da Divergência e o custo da sessão até ali (o registro da
      * Investigação). Uma linha por chamada; só a saída do dono muda a mais recente depois.
@@ -354,7 +435,7 @@ export function createBanco({ arquivo }) {
       return recomendacaoDa(acaoId);
     },
     /** A entrega mais nova da demanda, ou null. */
-    ultimaEntrega: (demandaId) => plano(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
+    ultimaEntrega: (demandaId) => entregaDaLinha(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
     contarEntregas: (demandaId) => db.prepare('SELECT COUNT(*) AS n FROM entrega WHERE demanda_id = ?').get(demandaId).n,
     /** Marca a entrega mais nova como respondida (Concluir ou Continuar); true se mudou. */
     responderEntrega: (demandaId, quando) => db.prepare(`UPDATE entrega SET respondida_em = ?
@@ -362,6 +443,8 @@ export function createBanco({ arquivo }) {
     /** Marca uma entrega pelo id (a anexada ao passar para Livre); true se mudou. */
     responderEntregaPorId: (id, quando) => db.prepare('UPDATE entrega SET respondida_em = ? WHERE id = ? AND respondida_em IS NULL')
       .run(quando, id).changes > 0,
+    /** Liga (ou troca) a Spec da demanda: `dono/repo#N`, já conferida (src/mapa.js). */
+    ligarSpec: (id, spec) => db.prepare('UPDATE demanda SET spec = ? WHERE id = ?').run(spec, id).changes > 0,
     /** true se mudou (a demanda não estava concluída). */
     concluirDemanda: (id, quando) => db.prepare('UPDATE demanda SET concluida_em = ? WHERE id = ? AND concluida_em IS NULL').run(quando, id).changes > 0,
     /** Grava o acumulado do `result` e a diferença para o turno anterior; devolve a diferença (o turno). */
@@ -376,6 +459,9 @@ export function createBanco({ arquivo }) {
       });
       return turno;
     },
+    /** O fim, a duração e o modo do último turno da sessão (o estado "terminou sem entrega"); null sem turno. */
+    ultimoTurno: (sessaoId) => plano(db.prepare('SELECT fim, duracao_ms AS duracaoMs, modo FROM turno WHERE sessao_id = ? ORDER BY id DESC LIMIT 1')
+      .get(sessaoId)),
     /** Soma dos turnos da sessão, o último turno e o total por modelo. */
     medicao(sessaoId) {
       const total = db.prepare(`SELECT COUNT(*) AS turnos, ${somar()} FROM turno WHERE sessao_id = ?`).get(sessaoId);
@@ -423,10 +509,47 @@ export function createBanco({ arquivo }) {
         apelidos.forEach((apelido) => nomeDoProjeto.run(apelido, nome, 'apelido'));
       });
     },
+    /** Os Clientes cadastrados (#233), em ordem de nome. */
+    clientes: () => db.prepare(`${CLIENTE} ORDER BY nome`).all().map(plano),
+    /** O Cliente pelo nome, sem diferença de maiúsculas; null se não existe. */
+    cliente: (nome) => plano(db.prepare(`${CLIENTE} WHERE nome = ?`).get(nome)),
+    /**
+     * Cria (nomeAtual null) ou renomeia o Cliente; renomear leva os projetos dele, numa transação. Quem chama já
+     * conferiu o nome (src/cadastro.js); o banco recusa o repetido (UNIQUE).
+     */
+    salvarCliente(nomeAtual, nome, agora = Date.now()) {
+      transacao(db, () => {
+        if (nomeAtual === null) {
+          db.prepare('INSERT INTO cliente (nome, criado_em, mudado_em) VALUES (?, ?, ?)').run(nome, agora, agora);
+          return;
+        }
+        const { nome: antes } = db.prepare('SELECT nome FROM cliente WHERE nome = ?').get(nomeAtual);
+        db.prepare('UPDATE cliente SET nome = ?, mudado_em = ? WHERE nome = ?').run(nome, agora, antes);
+        db.prepare('UPDATE projeto SET cliente = ? WHERE cliente = ?').run(nome, antes);
+        db.prepare('UPDATE demanda SET cliente = ? WHERE cliente = ?').run(nome, antes);
+      });
+    },
+    /** Os Blocos gravados da Ficha do cliente (#234); [] se o Cliente não existe. */
+    fichaDoCliente: (nome) => JSON.parse(db.prepare('SELECT ficha FROM cliente WHERE nome = ?').get(nome)?.ficha ?? '[]'),
+    /** Troca os Blocos da Ficha do cliente; quem chama já conferiu (src/ficha.js). */
+    salvarFichaDoCliente(nome, blocos, agora = Date.now()) {
+      db.prepare('UPDATE cliente SET ficha = ?, mudado_em = ? WHERE nome = ?').run(JSON.stringify(blocos), agora, nome);
+    },
+    /** Os Blocos gravados da Ficha do projeto (#236); [] se o projeto não existe. */
+    fichaDoProjeto: (nome) => JSON.parse(db.prepare('SELECT ficha FROM projeto WHERE nome = ?').get(nome)?.ficha ?? '[]'),
+    /** Troca os Blocos da Ficha do projeto; quem chama já conferiu (src/ficha.js). */
+    salvarFichaDoProjeto(nome, blocos, agora = Date.now()) {
+      db.prepare('UPDATE projeto SET ficha = ?, mudado_em = ? WHERE nome = ?').run(JSON.stringify(blocos), agora, nome);
+    },
+    /** Tira o Cliente sem projeto. true se apagou; false se não existe ou ainda tem projeto. */
+    apagarCliente: (nome) => db.prepare(`DELETE FROM cliente WHERE nome = ?
+      AND NOT EXISTS (SELECT 1 FROM projeto WHERE projeto.cliente = cliente.nome COLLATE NOCASE)`).run(nome).changes > 0,
     /** Tira o projeto, as pastas e os nomes; as demandas guardam o texto. true se existia. */
     apagarProjeto: (nome) => db.prepare('DELETE FROM projeto WHERE nome = ?').run(nome).changes > 0,
     /** As demandas do projeto, da mais nova para a mais velha (demanda.projeto guarda o nome como a pasta o tinha). */
     demandasDoProjeto: (nome) => db.prepare(`${DEMANDA} ORDER BY criada_em DESC, id`).all().map(plano).filter((d) => chave(d.projeto) === chave(nome)),
+    /** As Análises da ficha do Cliente (#249), da mais nova para a mais velha. */
+    analisesDoCliente: (nome) => db.prepare(`${DEMANDA} WHERE cliente = ? COLLATE NOCASE ORDER BY criada_em DESC, id`).all(nome).map(plano),
     demandasAbertas: () => db.prepare(`${DEMANDA} WHERE concluida_em IS NULL ORDER BY criada_em DESC, id`).all().map(plano),
     /** { chave do projeto: a marca mais nova entre a criação das demandas, as entregas e as ligações }. */
     ultimaAtividadePorProjeto() {

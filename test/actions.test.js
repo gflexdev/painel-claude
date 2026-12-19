@@ -5,6 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createAbrirDemanda, createActionRoutes, pastaVistaDe } from '../src/actions.js';
+import { createBanco } from '../src/banco.js';
 import { createChat } from '../src/chat.js';
 import { createPanelData } from '../src/panel-data.js';
 import { normalizeFeatures } from '../src/config.js';
@@ -21,7 +22,7 @@ const CADASTRO = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null, daDemanda = [{ id: 'm1', principalId: null, encerradaEm: null }], concluida = false, bancoReal = null, run = null } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -50,9 +51,9 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
   const motor = {
     disponivel: () => !semClaude,
     conhece: (id) => doMotor.has(id),
-    abrir: async ({ dono, modelo, pedido, maquina, modo }) => {
+    abrir: async ({ dono, modelo, pedido, maquina, modo, roteiro }) => {
       if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
-      calls.push(['abrir', { pasta: dono.pasta, titulo: dono.titulo, modelo, pedido, maquina, modo }]);
+      calls.push(['abrir', { pasta: dono.pasta, titulo: dono.titulo, modelo, pedido, maquina, modo, roteiro }]);
       doMotor.add('nova-1');
       return 'nova-1';
     },
@@ -76,9 +77,28 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     },
     descartarProposta: (id) => calls.push(['descartarProposta', id]),
     concluir: (id) => { calls.push(['concluir', id]); return true; },
+    cartaoDaFilha: (id) => (id === 'm1' ? cartao : null),
+    abrirFilha: async (id, escolha) => {
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
+      calls.push(['abrirFilha', id, escolha]);
+      doMotor.add('filha-1');
+      return 'filha-1';
+    },
+    recusarFilha: (id, recusa) => calls.push(['recusarFilha', id, recusa]),
+    abrirFilhaDoDono: async (id, pedido) => {
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
+      calls.push(['abrirFilhaDoDono', id, pedido]);
+      doMotor.add('filha-2');
+      return 'filha-2';
+    },
     continuar: (id) => { calls.push(['continuar', id]); return false; },
   };
-  const banco = { criarDemanda: (demanda) => demandas.push(demanda), demanda: (id) => (id === 'd1' ? { id } : null) };
+  const banco = {
+    criarDemanda: (demanda) => demandas.push(demanda),
+    demanda: (id) => (id === 'd1' ? { id, projeto: 'Projeto', concluidaEm: concluida ? 5 : null } : null),
+    sessoesDaDemanda: (id) => (id === 'd1' ? daDemanda : []),
+    sessao: (id) => (doMotor.has(id) ? { id, demandaId: 'd1' } : null),
+  };
   const discovery = { latest: () => agents, refresh: async () => agents };
   const vigia = createVigia({ file: join(mkdtempSync(join(tmpdir(), 'painel-acoes-vigia-')), 'vigia.json') });
   const errors = [];
@@ -89,8 +109,9 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     control,
     discovery,
     motor,
-    banco: semBanco ? null : banco,
+    banco: semBanco ? null : (bancoReal ?? banco),
     cadastro: () => cadastro,
+    run,
     maquinas: () => ['mac', 'vps-dev'],
     pastaExiste: async (maquina, caminho) => {
       if (maquinaMuda) throw new Error('ssh: tempo esgotado');
@@ -127,12 +148,11 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
 }
 
 test('Nova demanda: só abre na pasta que existe na máquina; a filha não confere', async () => {
-  const ausente = await setup({ features: { launch: true }, pastasAusentes: [NA_VPS] });
+  const ausente = await setup({ features: { launch: true }, pastasAusentes: [PROJECT] });
   try {
-    const naVps = await ausente.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' });
-    assert.deepEqual([naVps.status, naVps.body.error], [400, `a pasta ${NA_VPS} não existe na vps-dev; clone antes ou escolha outra máquina`]);
+    const noMac = await ausente.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
+    assert.deepEqual([noMac.status, noMac.body.error], [400, `a pasta ${PROJECT} não existe no Mac; clone antes`]);
     assert.equal(ausente.demandas.length, 0, 'nada é criado');
-    assert.equal((await ausente.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' })).status, 200);
   } finally {
     await ausente.close();
   }
@@ -257,9 +277,13 @@ test('Nova demanda: só em pasta de projeto conhecida e com modelo da lista; fil
     assert.equal(aberta.body.data.sessionId, 'nova-1');
     assert.equal(aberta.body.data.demandaId, app.demandas[0].id);
     assert.deepEqual([app.demandas[0].titulo, app.demandas[0].projeto], ['Filtro', 'Projeto'], 'o nome é o do cadastro, não o da pasta');
+    assert.equal(app.demandas[0].spec, null, 'a Spec é opcional');
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', spec: 'issue 223' })).status, 400, 'Spec fora do formato');
+    assert.equal((await app.post('/api/demandas', { titulo: 'Com Spec', pasta: PROJECT, pedido: 'x', spec: ' gflexdev/painel-claude#223 ' })).status, 200);
+    assert.equal(app.demandas[1].spec, 'gflexdev/painel-claude#223');
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'testes' })).status, 200);
     assert.equal((await app.post('/api/demandas', { titulo: 'X', parentId: 'remota', pedido: 'x' })).status, 404);
-    assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido, args.modo]), [[PROJECT, 'haiku', 'investigue', 'livre'], [PROJECT, 'opus', 'testes', 'livre']]);
+    assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido, args.modo]), [[PROJECT, 'haiku', 'investigue', 'livre'], [PROJECT, 'opus', 'x', 'livre'], [PROJECT, 'opus', 'testes', 'livre']]);
     assert.equal(app.panel.parentOf('nova-1'), 's1');
   } finally {
     await app.close();
@@ -294,7 +318,7 @@ test('GET /api/projects: os projetos cadastrados, com a pasta de cada máquina',
   try {
     const { status, body } = await app.get('/api/projects');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.projects, [{ nome: 'Projeto', pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
+    assert.deepEqual(body.data.projects, [{ nome: 'Projeto', cliente: null, pastas: { mac: PROJECT, 'vps-dev': NA_VPS } }]);
   } finally {
     await app.close();
   }
@@ -306,16 +330,15 @@ test('GET /api/projects: os projetos cadastrados, com a pasta de cada máquina',
   }
 });
 
-test('Nova demanda numa VPS: a pasta tem de ser a cadastrada naquela máquina; a filha abre na máquina da mãe', async () => {
+test('Nova demanda: a Sessão principal abre sempre no Mac do painel, na pasta do projeto lá; a filha abre na máquina da mãe', async () => {
   const app = await setup({ features: { launch: true } });
   try {
-    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', maquina: 'vps-dev' })).status, 400);
-    const semMaquina = await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-x' });
-    assert.deepEqual([semMaquina.status, semMaquina.body.error], [400, 'escolha uma máquina da lista']);
-    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' })).status, 200);
+    const daVps = await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' });
+    assert.deepEqual([daVps.status, daVps.body.error], [400, 'escolha uma pasta de projeto da lista'], 'a pasta de outra Máquina não serve');
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', maquina: 'vps-dev' })).status, 200, 'a Máquina pedida não conta');
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 'mv', pedido: 'x' })).status, 200);
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'x', maquina: 'vps-dev' })).status, 200);
-    assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta]), [['vps-dev', NA_VPS], ['vps-dev', NA_VPS], ['mac', PROJECT]]);
+    assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta, a.roteiro]), [['mac', PROJECT, true], ['vps-dev', NA_VPS, false], ['mac', PROJECT, false]], 'só a principal leva o Roteiro');
   } finally {
     await app.close();
   }
@@ -572,7 +595,196 @@ test('abrirDemanda: a pasta, a máquina e o claude conferidos; o caminho bom gra
   assert.equal(demandas[0].id, aberta.demandaId);
   assert.deepEqual(chamadas[0].dono, { tipo: 'demanda', ...demandas[0] });
   assert.deepEqual({ ...chamadas[0], dono: undefined }, {
-    dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao',
+    dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao', roteiro: true,
   });
   assert.deepEqual(vigiadas, ['sessao-1']);
+});
+
+const CARTAO_DA_FILHA = Object.freeze({ id: 'c1', titulo: 'Sonda', pedido: 'Sonde', repositorio: '.', modo: 'livre', porque: 'Limpar o contexto', ticket: null, desde: 1 });
+
+test('cartão da filha: escolher confere a pasta do projeto naquela Máquina e abre lá; a filha herda a vigia e fica na Família da principal', async () => {
+  const app = await setup({ features: { launch: true }, cartao: CARTAO_DA_FILHA });
+  try {
+    app.vigia.watch('m1');
+    const aberta = await app.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' });
+    assert.deepEqual([aberta.status, aberta.body.data.sessionId], [200, 'filha-1']);
+    assert.deepEqual(app.calls, [['abrirFilha', 'm1', { cartao: 'c1', maquina: 'vps-dev', pasta: NA_VPS }]]);
+    assert.equal(app.panel.parentOf('filha-1'), 'm1');
+    assert.equal(app.vigia.isWatched('filha-1'), true);
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c0', maquina: 'vps-dev' })).status, 409, 'cartão já respondido');
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'macbook' })).status, 400, 'Máquina fora da escolha');
+    assert.equal((await app.post('/api/sessions/s1/filha', { cartao: 'c1', maquina: 'mac' })).status, 409, 'só sessões do motor');
+  } finally {
+    await app.close();
+  }
+  const subpasta = await setup({ features: { launch: true }, cartao: { ...CARTAO_DA_FILHA, repositorio: 'api' }, pastasAusentes: [`${NA_VPS}/api`] });
+  try {
+    const recusada = await subpasta.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' });
+    assert.deepEqual([recusada.status, recusada.body.error], [400, `a pasta ${NA_VPS}/api não existe na vps-dev; clone antes ou escolha outra máquina`]);
+    assert.deepEqual(subpasta.calls, [], 'nada abre');
+  } finally {
+    await subpasta.close();
+  }
+  const semPasta = await setup({ features: { launch: true }, cartao: CARTAO_DA_FILHA, cadastro: [{ ...CADASTRO[0], pastas: { mac: PROJECT } }] });
+  try {
+    const recusada = await semPasta.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' });
+    assert.deepEqual([recusada.status, recusada.body.error], [400, 'o projeto Projeto não tem pasta na vps-dev']);
+  } finally {
+    await semPasta.close();
+  }
+});
+
+test('cartão da filha: recusar leva o motivo à principal, mesmo com o Abrir sessões desligado; escolher, não', async () => {
+  const app = await setup({ cartao: CARTAO_DA_FILHA });
+  try {
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' })).status, 403);
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', recusar: true, motivo: ' ' })).status, 400);
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', recusar: true, motivo: 'Faça aí mesmo.' })).status, 200);
+    assert.deepEqual(app.calls, [['recusarFilha', 'm1', { cartao: 'c1', motivo: 'Faça aí mesmo.' }]]);
+  } finally {
+    await app.close();
+  }
+});
+
+const PEDIDO_DO_DONO = Object.freeze({ pedido: 'Sonde se o SDK por ssh liga só os plugins do Perfil.\nSó leia.', repositorio: '.', modo: 'investigacao', maquina: 'vps-dev' });
+
+test('filha pedida pelo dono (#245): abre na Máquina escolhida como filha da principal aberta da Demanda, com o título tirado do pedido', async () => {
+  const app = await setup({ features: { launch: true }, daDemanda: [{ id: 'velha', principalId: null, encerradaEm: 3 }, { id: 'm1', principalId: null, encerradaEm: null }, { id: 'f0', principalId: 'm1', encerradaEm: null }] });
+  try {
+    app.vigia.watch('m1');
+    const aberta = await app.post('/api/demandas/d1/filha', PEDIDO_DO_DONO);
+    assert.deepEqual([aberta.status, aberta.body.data.sessionId], [200, 'filha-2']);
+    assert.deepEqual(app.calls, [['abrirFilhaDoDono', 'm1', {
+      titulo: 'Sonde se o SDK por ssh liga só os plugins do Perfil.', pedido: PEDIDO_DO_DONO.pedido, repositorio: '.', modo: 'investigacao', ticket: null, maquina: 'vps-dev', pasta: NA_VPS,
+    }]]);
+    assert.equal(app.panel.parentOf('filha-2'), 'm1', 'entra na Família da principal');
+    assert.equal(app.vigia.isWatched('filha-2'), true, 'e herda a vigia dela');
+    const recusa = async (corpo, status, erro) => {
+      const r = await app.post('/api/demandas/d1/filha', { ...PEDIDO_DO_DONO, ...corpo });
+      assert.deepEqual([r.status, r.body.error], [status, erro], JSON.stringify(corpo));
+    };
+    await recusa({ pedido: '  ' }, 400, 'escreva o pedido da filha');
+    await recusa({ modo: 'revisao' }, 400, 'modo deve ser livre, investigacao, analise');
+    await recusa({ repositorio: '../x' }, 400, 'repositorio deve ser "." (a Pasta do projeto)');
+    await recusa({ maquina: 'macbook' }, 400, 'escolha uma das Máquinas do cartão');
+    assert.equal((await app.post('/api/demandas/d9/filha', PEDIDO_DO_DONO)).status, 404);
+    assert.equal(app.calls.length, 1, 'nada mais abriu');
+  } finally {
+    await app.close();
+  }
+  const longo = await setup({ features: { launch: true } });
+  try {
+    await longo.post('/api/demandas/d1/filha', { ...PEDIDO_DO_DONO, pedido: `${'palavra '.repeat(20)}fim` });
+    assert.equal(longo.calls[0][2].titulo, `${'palavra '.repeat(7)}pal…`, 'o título corta em 60 caracteres');
+  } finally {
+    await longo.close();
+  }
+});
+
+test('filha pedida pelo dono: só com o Abrir sessões ligado, a Demanda aberta e uma principal aberta', async () => {
+  const desligado = await setup();
+  try {
+    assert.equal((await desligado.post('/api/demandas/d1/filha', PEDIDO_DO_DONO)).status, 403);
+  } finally {
+    await desligado.close();
+  }
+  for (const [opcoes, erro] of [
+    [{ concluida: true }, 'a Demanda já foi concluída'],
+    [{ daDemanda: [{ id: 'm1', principalId: null, encerradaEm: 3 }] }, 'a Demanda não tem Sessão principal aberta'],
+  ]) {
+    const app = await setup({ features: { launch: true }, ...opcoes });
+    try {
+      const r = await app.post('/api/demandas/d1/filha', PEDIDO_DO_DONO);
+      assert.deepEqual([r.status, r.body.error, app.calls], [409, erro, []]);
+    } finally {
+      await app.close();
+    }
+  }
+});
+
+// ---------- A filha de um Ticket pelo Mapa (#251): banco em memória e o GitHub pelo runner falso ----------
+
+/** O GraphQL da Spec #223 com um livre (#241), um bloqueado (#239) e um feito (#224). */
+const MAPA_DO_GITHUB = JSON.stringify({ data: { repository: { issue: {
+  number: 223, title: 'Spec', url: 'https://github.com/gflexdev/painel-claude/issues/223',
+  subIssues: { nodes: [
+    [224, 'Layout do cadastro', 'CLOSED', []], [241, 'Worktree próprio, com push a cada turno', 'OPEN', []], [239, 'As Fichas chegam', 'OPEN', [[236, 'OPEN']]],
+  ].map(([number, title, state, bloqueios]) => ({
+    number, title, url: `https://github.com/gflexdev/painel-claude/issues/${number}`, state, stateReason: state === 'CLOSED' ? 'COMPLETED' : null,
+    repository: { nameWithOwner: 'gflexdev/painel-claude' }, assignees: { nodes: [] },
+    blockedBy: { nodes: bloqueios.map(([n, estado]) => ({ number: n, state: estado, repository: { nameWithOwner: 'gflexdev/painel-claude' } })) },
+    closedByPullRequestsReferences: { nodes: [] },
+  })) },
+} } } });
+
+/** A Demanda d1 com a Spec e a principal m1 no banco em memória; o runner responde o `gh` e guarda cada script. */
+function comMapa({ assumir = () => '' } = {}) {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ id: 'd1', titulo: 'Clientes e Fichas', pasta: PROJECT, projeto: 'Projeto', criadaEm: 1 });
+  banco.ligarSpec('d1', 'gflexdev/painel-claude#223');
+  banco.criarSessao({ id: 'm1', demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'opus', cwd: PROJECT, abertaEm: 2 });
+  const scripts = [];
+  const run = async (maquina, script) => {
+    scripts.push([maquina.id, script]);
+    return script.startsWith('gh issue edit') ? assumir(script) : MAPA_DO_GITHUB;
+  };
+  return { banco, run, scripts };
+}
+const DO_TICKET = Object.freeze({ ticket: 'gflexdev/painel-claude#241', pedido: 'Implemente a issue gflexdev/painel-claude#241 e feche-a pelo PR.', repositorio: '.', modo: 'livre', maquina: 'vps-dev' });
+
+test('filha de um Ticket livre pelo Mapa: o painel assume a issue no GitHub e abre a filha "#N · título" na Máquina escolhida', async () => {
+  const { banco, run, scripts } = comMapa();
+  const app = await setup({ features: { launch: true }, bancoReal: banco, run });
+  try {
+    app.vigia.watch('m1');
+    const aberta = await app.post('/api/demandas/d1/filha', DO_TICKET);
+    assert.deepEqual([aberta.status, aberta.body.data?.sessionId], [200, 'filha-2'], JSON.stringify(aberta.body));
+    assert.deepEqual(scripts.map(([maquina, script]) => [maquina, script.split(' ').slice(0, 3).join(' ')]), [['mac', 'gh api graphql'], ['mac', 'gh issue edit']], 'lê o Ticket e o assume, pelo Mac');
+    assert.equal(scripts[1][1], "gh issue edit 241 --repo 'gflexdev/painel-claude' --add-assignee @me");
+    assert.deepEqual(app.calls, [['abrirFilhaDoDono', 'm1', {
+      titulo: '#241 · Worktree próprio, com push a cada turno', pedido: DO_TICKET.pedido, repositorio: '.', modo: 'livre', ticket: 'gflexdev/painel-claude#241', maquina: 'vps-dev', pasta: NA_VPS,
+    }]]);
+    assert.equal(app.panel.parentOf('filha-2'), 'm1', 'na Família da principal');
+    assert.equal(app.vigia.isWatched('filha-2'), true);
+  } finally {
+    await app.close();
+  }
+});
+
+test('filha de um Ticket pelo Mapa: bloqueado, feito, fora da Spec, já com filha ou sem assumir a issue, nada abre', async () => {
+  const { banco, run, scripts } = comMapa({ assumir: () => { throw Object.assign(new Error('gh: To get started with GitHub CLI, please run: gh auth login'), { codigo: 4 }); } });
+  const app = await setup({ features: { launch: true }, bancoReal: banco, run });
+  const pedir = (extra) => app.post('/api/demandas/d1/filha', { ...DO_TICKET, ...extra });
+  try {
+    const bloqueado = await pedir({ ticket: 'gflexdev/painel-claude#239' });
+    assert.deepEqual([bloqueado.status, bloqueado.body.error], [409, 'o #239 está bloqueado por #236']);
+    assert.deepEqual([(await pedir({ ticket: 'gflexdev/painel-claude#224' })).body.error], ['o #224 já está feito']);
+    assert.equal((await pedir({ ticket: 'gflexdev/painel-claude#9' })).status, 400, 'fora da Spec');
+    assert.equal((await pedir({ modo: 'revisao' })).status, 400, 'modo fora dos da filha');
+    assert.equal((await pedir({ maquina: 'macbook' })).status, 400);
+    assert.equal((await pedir({ ticket: 241 })).status, 400, 'o Ticket é dono/repo#N');
+    const semAssumir = await pedir({});
+    assert.deepEqual([semAssumir.status, semAssumir.body.error], [502, 'não consegui assumir a issue gflexdev/painel-claude#241: o gh do Mac está sem login; rode gh auth login no Mac e tente de novo']);
+    assert.deepEqual(app.calls, [], 'nada abriu');
+    const leitura = await pedir({ modo: 'investigacao' });
+    assert.equal(leitura.status, 200, 'a de leitura não assume a issue: abre mesmo sem o gh poder assumir');
+    assert.equal(app.calls.at(-1)[2].modo, 'investigacao');
+    banco.criarSessao({ id: 'f1', demandaId: 'd1', modo: 'livre', maquina: 'vps-dev', modelo: 'opus', cwd: NA_VPS, abertaEm: 3, principalId: 'm1', titulo: '#241 · Worktree', ticket: 'gflexdev/painel-claude#241' });
+    const lidos = scripts.length;
+    const repetida = await pedir({});
+    assert.deepEqual([repetida.status, repetida.body.error], [409, 'o gflexdev/painel-claude#241 já tem a filha «#241 · Worktree»']);
+    assert.equal(scripts.length, lidos, 'sem ler o GitHub');
+    banco.encerrarSessao('f1', 4);
+    banco.encerrarSessao('m1', 4);
+    const encerrada = await pedir({});
+    assert.deepEqual([encerrada.status, encerrada.body.error], [409, 'a Demanda não tem Sessão principal aberta']);
+  } finally {
+    await app.close();
+  }
+  const desligado = await setup({ bancoReal: comMapa().banco, run });
+  try {
+    assert.equal((await desligado.post('/api/demandas/d1/filha', DO_TICKET)).status, 403, 'pede o Abrir sessões');
+  } finally {
+    await desligado.close();
+  }
 });
