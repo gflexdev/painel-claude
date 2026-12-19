@@ -37,6 +37,24 @@ export function pedidoDaFilha({ titulo, pedido, repositorio, modo, porque, ticke
   return { titulo: titulo.trim().replace(/\s+/g, ' '), pedido: pedido.trim(), repositorio, modo, porque: porque.trim(), ticket: ticket ?? null };
 }
 
+const MAX_TITULO_DO_PEDIDO = 60;
+/** O título da filha que o dono pede: a primeira linha do pedido, cortada em 60 caracteres. */
+const tituloDoPedido = (pedido) => {
+  const linha = pedido.trim().split('\n')[0].replace(/\s+/g, ' ');
+  return linha.length > MAX_TITULO_DO_PEDIDO ? `${linha.slice(0, MAX_TITULO_DO_PEDIDO - 1).trimEnd()}…` : linha;
+};
+
+/**
+ * O corpo do Abrir sessão filha da página da Demanda (#245) → o pedido limpo, sem o porquê (quem pede é o dono) e sem
+ * Ticket. O título é a primeira linha do pedido. Lança Error com a mensagem para a pessoa.
+ * @param {object} corpo { pedido, repositorio, modo }
+ */
+export function pedidoDoDono({ pedido, repositorio, modo }, projeto) {
+  if (!texto(pedido, MAX_PEDIDO)) throw new Error('escreva o pedido da filha');
+  const { porque, ...limpo } = pedidoDaFilha({ titulo: tituloDoPedido(pedido), pedido, repositorio, modo, porque: 'pedida pelo dono' }, projeto);
+  return limpo;
+}
+
 /** O motivo da recusa do dono, limpo. Lança Error com a mensagem para a pessoa. */
 export function motivoDaRecusa(motivo) {
   if (!texto(motivo, MAX_MOTIVO_DA_RECUSA)) throw new Error(`diga por que recusa (até ${MAX_MOTIVO_DA_RECUSA} caracteres)`);

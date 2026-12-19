@@ -1658,6 +1658,63 @@ test('abrir_filha põe o cartão de Máquina e espera o dono: nada abre sem a es
   motor.fecharTudo();
 });
 
+test('a filha pedida pelo dono (#245) abre na Máquina escolhida como filha da principal, e a principal recebe o recado', async () => {
+  const { motor, abertas, banco } = montarComProjeto();
+  const principal = await abrir(motor);
+  const filha = await motor.abrirFilhaDoDono(principal, {
+    titulo: 'Sonda do Perfil', pedido: 'Sonde o Perfil.', modo: 'investigacao', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja',
+  });
+  await assentar();
+  const s = banco.sessao(filha);
+  assert.deepEqual([s.demandaId, s.principalId, s.maquina, s.cwd, s.modo, s.modelo, s.titulo], ['d1', principal, 'vps-dev', '/home/dev/loja', 'investigacao', 'haiku', 'Sonda do Perfil']);
+  assert.equal(abertas[1].recebidas.length, 1, 'a filha recebe o pedido');
+  assert.ok(abertas[1].recebidas[0].endsWith('Sonde o Perfil.'));
+  const recado = abertas[0].recebidas.at(-1);
+  assert.ok(recado.startsWith('[Recado do painel]\n'), 'o recado vai à principal num bloco próprio');
+  assert.match(recado, new RegExp(`O dono abriu pela página da Demanda uma filha na vps-dev: ${filha} \\(«Sonda do Perfil», Investigação\\)`));
+  assert.match(recado, /Pedido: «Sonde o Perfil\.»/);
+  const conversa = await motor.conversa(principal);
+  assert.deepEqual(conversa.slice(-2).map((i) => [i.tipo, i.titulo]), [['filha', 'Sonda do Perfil'], ['instrucao', 'Recado do painel']]);
+  assert.equal(conversa.at(-2).filhaId, filha);
+  motor.fecharTudo();
+});
+
+test('a filha pedida pelo dono com o cartão da principal esperando: o recado diz que o cartão segue esperando', async () => {
+  const { motor, abertas, ferramentas } = montarComProjeto();
+  const principal = await abrir(motor);
+  ferramentas.registradas.abrir_filha(PEDIDO_DA_FILHA);
+  await assentar();
+  await motor.abrirFilhaDoDono(principal, { titulo: 'Outra', pedido: 'Faça outra coisa.', modo: 'livre', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  await assentar();
+  assert.match(abertas[0].recebidas.at(-1), /Ela não responde ao seu cartão de Máquina, que segue esperando o dono\./);
+  assert.ok(motor.cartaoDaFilha(principal), 'o cartão da principal continua');
+  motor.fecharTudo();
+});
+
+test('o recado que não chega à principal não desfaz a filha nem segura a resposta: a conversa da principal guarda a falha', async () => {
+  const erros = [];
+  let contas = 0;
+  // A terceira conferência da conta é a da principal religando para o recado: ela falha.
+  const conta = async () => { contas += 1; if (contas === 3) throw new Error('sem rede'); return PLANO; };
+  const { motor, banco, abertas } = montarComProjeto({ conta, onErro: (contexto) => erros.push(contexto) });
+  const principal = await abrir(motor);
+  abertas[0].cair();
+  await assentar();
+  const filha = await motor.abrirFilhaDoDono(principal, { titulo: 'Sonda', pedido: 'Sonde.', modo: 'livre', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  assert.equal(banco.sessao(filha).principalId, principal, 'a filha abriu');
+  await assentar();
+  assert.ok(erros.some((e) => /recado/.test(e)), 'a falha vai ao log');
+  assert.ok((await motor.conversa(principal)).some((i) => /Não consegui passar à principal o recado da filha Sonda/.test(i.texto ?? '')));
+  motor.fecharTudo();
+});
+
+test('a filha pedida pelo dono não abre sem principal aberta', async () => {
+  const { motor } = montarComProjeto();
+  const principal = await abrir(motor);
+  motor.encerrar(principal);
+  await assert.rejects(motor.abrirFilhaDoDono(principal, { titulo: 'x', pedido: 'y', modo: 'livre', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja' }), (erro) => erro.code === 'nao-encontrada');
+});
+
 test('a filha Livre numa Máquina remota abre num worktree próprio criado lá, com a branch da Demanda e do Ticket', async () => {
   const criados = [];
   const worktrees = {

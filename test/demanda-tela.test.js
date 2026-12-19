@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
-  lidoDoGitHub, linhaDoTicket, textoDoVerTodos,
+  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, opcoesDoRepositorio, podePedirFilha,
 } from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -95,4 +95,17 @@ test('Mapa: a contagem no alto, no singular e no plural, e quando foi lido', () 
   assert.equal(lidoDoGitHub(1000, 21_000), 'lido do GitHub agora');
   assert.equal(lidoDoGitHub(0, 5 * 60 * 1000), 'lido do GitHub há 5\u00a0min');
   assert.equal(textoDoVerTodos(21), 'Ver os 21 Tickets, em ordem');
+});
+
+test('Abrir sessão filha (#245): só na Demanda aberta que tem a principal aberta', () => {
+  const principal = { papel: 'principal', status: 'idle' };
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [principal] }), true);
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: 9 }, sessoes: [principal] }), false, 'concluída');
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [{ ...principal, status: 'ended' }, { papel: 'filha', status: 'idle' }] }), false, 'sem principal aberta');
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [{ papel: null, status: 'idle', deFora: true }] }), false, 'a de fora não conta');
+});
+
+test('o Repositório da filha: a Pasta do projeto pelo nome dele e os repositórios de dentro', () => {
+  assert.deepEqual(opcoesDoRepositorio('loja', ['api', 'web']), [{ valor: '.', texto: 'loja' }, { valor: 'api', texto: 'api' }, { valor: 'web', texto: 'web' }]);
+  assert.deepEqual(opcoesDoRepositorio('painel-claude', []), [{ valor: '.', texto: 'painel-claude' }]);
 });

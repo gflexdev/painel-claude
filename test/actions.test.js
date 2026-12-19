@@ -21,7 +21,7 @@ const CADASTRO = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null, daDemanda = [{ id: 'm1', principalId: null, encerradaEm: null }], concluida = false } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -84,10 +84,18 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
       return 'filha-1';
     },
     recusarFilha: (id, recusa) => calls.push(['recusarFilha', id, recusa]),
+    abrirFilhaDoDono: async (id, pedido) => {
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
+      calls.push(['abrirFilhaDoDono', id, pedido]);
+      doMotor.add('filha-2');
+      return 'filha-2';
+    },
     continuar: (id) => { calls.push(['continuar', id]); return false; },
   };
   const banco = {
-    criarDemanda: (demanda) => demandas.push(demanda), demanda: (id) => (id === 'd1' ? { id, projeto: 'Projeto' } : null),
+    criarDemanda: (demanda) => demandas.push(demanda),
+    demanda: (id) => (id === 'd1' ? { id, projeto: 'Projeto', concluidaEm: concluida ? 5 : null } : null),
+    sessoesDaDemanda: (id) => (id === 'd1' ? daDemanda : []),
     sessao: (id) => (doMotor.has(id) ? { id, demandaId: 'd1' } : null),
   };
   const discovery = { latest: () => agents, refresh: async () => agents };
@@ -633,5 +641,61 @@ test('cartão da filha: recusar leva o motivo à principal, mesmo com o Abrir se
     assert.deepEqual(app.calls, [['recusarFilha', 'm1', { cartao: 'c1', motivo: 'Faça aí mesmo.' }]]);
   } finally {
     await app.close();
+  }
+});
+
+const PEDIDO_DO_DONO = Object.freeze({ pedido: 'Sonde se o SDK por ssh liga só os plugins do Perfil.\nSó leia.', repositorio: '.', modo: 'investigacao', maquina: 'vps-dev' });
+
+test('filha pedida pelo dono (#245): abre na Máquina escolhida como filha da principal aberta da Demanda, com o título tirado do pedido', async () => {
+  const app = await setup({ features: { launch: true }, daDemanda: [{ id: 'velha', principalId: null, encerradaEm: 3 }, { id: 'm1', principalId: null, encerradaEm: null }, { id: 'f0', principalId: 'm1', encerradaEm: null }] });
+  try {
+    app.vigia.watch('m1');
+    const aberta = await app.post('/api/demandas/d1/filha', PEDIDO_DO_DONO);
+    assert.deepEqual([aberta.status, aberta.body.data.sessionId], [200, 'filha-2']);
+    assert.deepEqual(app.calls, [['abrirFilhaDoDono', 'm1', {
+      titulo: 'Sonde se o SDK por ssh liga só os plugins do Perfil.', pedido: PEDIDO_DO_DONO.pedido, repositorio: '.', modo: 'investigacao', ticket: null, maquina: 'vps-dev', pasta: NA_VPS,
+    }]]);
+    assert.equal(app.panel.parentOf('filha-2'), 'm1', 'entra na Família da principal');
+    assert.equal(app.vigia.isWatched('filha-2'), true, 'e herda a vigia dela');
+    const recusa = async (corpo, status, erro) => {
+      const r = await app.post('/api/demandas/d1/filha', { ...PEDIDO_DO_DONO, ...corpo });
+      assert.deepEqual([r.status, r.body.error], [status, erro], JSON.stringify(corpo));
+    };
+    await recusa({ pedido: '  ' }, 400, 'escreva o pedido da filha');
+    await recusa({ modo: 'revisao' }, 400, 'modo deve ser livre, investigacao, analise');
+    await recusa({ repositorio: '../x' }, 400, 'repositorio deve ser "." (a Pasta do projeto)');
+    await recusa({ maquina: 'macbook' }, 400, 'escolha uma das Máquinas do cartão');
+    assert.equal((await app.post('/api/demandas/d9/filha', PEDIDO_DO_DONO)).status, 404);
+    assert.equal(app.calls.length, 1, 'nada mais abriu');
+  } finally {
+    await app.close();
+  }
+  const longo = await setup({ features: { launch: true } });
+  try {
+    await longo.post('/api/demandas/d1/filha', { ...PEDIDO_DO_DONO, pedido: `${'palavra '.repeat(20)}fim` });
+    assert.equal(longo.calls[0][2].titulo, `${'palavra '.repeat(7)}pal…`, 'o título corta em 60 caracteres');
+  } finally {
+    await longo.close();
+  }
+});
+
+test('filha pedida pelo dono: só com o Abrir sessões ligado, a Demanda aberta e uma principal aberta', async () => {
+  const desligado = await setup();
+  try {
+    assert.equal((await desligado.post('/api/demandas/d1/filha', PEDIDO_DO_DONO)).status, 403);
+  } finally {
+    await desligado.close();
+  }
+  for (const [opcoes, erro] of [
+    [{ concluida: true }, 'a Demanda já foi concluída'],
+    [{ daDemanda: [{ id: 'm1', principalId: null, encerradaEm: 3 }] }, 'a Demanda não tem Sessão principal aberta'],
+  ]) {
+    const app = await setup({ features: { launch: true }, ...opcoes });
+    try {
+      const r = await app.post('/api/demandas/d1/filha', PEDIDO_DO_DONO);
+      assert.deepEqual([r.status, r.body.error, app.calls], [409, erro, []]);
+    } finally {
+      await app.close();
+    }
   }
 });
