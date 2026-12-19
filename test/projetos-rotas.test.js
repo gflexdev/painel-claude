@@ -91,6 +91,7 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
 const ROTAS = [
   ['GET', '/api/projetos'], ['POST', '/api/projetos'], ['GET', '/api/projetos/sem-projeto'], ['GET', '/api/projetos/loja'],
   ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'], ['POST', '/api/projetos/loja/apagar'],
+  ['POST', '/api/projetos/loja/ficha'], ['POST', '/api/projetos/loja/ficha/tirar'],
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
   ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
   ['POST', '/api/clientes/gflex/apagar'], ['POST', '/api/clientes/gflex/ficha'], ['POST', '/api/clientes/gflex/ficha/tirar'],
@@ -636,6 +637,171 @@ test('Ficha do cliente: a lista diz em cada grupo quantos Blocos fixos já foram
     await salvarBloco(app, 'gflex', { chave: 'regras', nada: true });
     await salvarBloco(app, 'gflex', { titulo: 'Extra', texto: 'não conta' });
     assert.deepEqual(await fichas(), [['Gflex', 2], [null, undefined]]);
+  } finally {
+    await app.close();
+  }
+});
+
+// ---------- Ficha do projeto (#236) ----------
+
+const salvarNoProjeto = (app, projeto, corpo, rota = 'ficha') => app.pedir(`/api/projetos/${projeto}/${rota}`, { method: 'POST', body: corpo });
+const repositoriosDaLoja = (app) => app.pedir('/api/projetos/loja', { method: 'POST', body: { repositorios: ['loja-api', 'Loja-Web'] } });
+
+test('Ficha do projeto: a página traz os seis Blocos fixos, cada repositório cadastrado no Bloco Repositórios e a Ficha do cliente', async () => {
+  const app = await montar();
+  try {
+    await repositoriosDaLoja(app);
+    await salvarBloco(app, 'gflex', { chave: 'quem-e', texto: 'A GFLEX.' });
+    const { ficha, fichaDoCliente } = (await app.pedir('/api/projetos/loja')).body.data;
+    assert.deepEqual(resumoDosBlocos(ficha), [
+      ['o-que-e', 'O que é', 'vazio'], ['repositorios', 'Repositórios', 'vazio'], ['ambientes', 'Ambientes', 'vazio'],
+      ['dependencias', 'Dependências', 'vazio'], ['como-trabalhamos', 'Como trabalhamos aqui', 'vazio'], ['atencao', 'Pontos de atenção', 'vazio'],
+    ]);
+    assert.deepEqual(ficha.blocos[1].repositorios, [{ nome: 'loja-api', papel: '', stack: '' }, { nome: 'Loja-Web', papel: '', stack: '' }]);
+    assert.deepEqual(ficha.blocos[2].ambientes, []);
+    assert.deepEqual([ficha.caracteres, ficha.teto], [0, 3000]);
+    assert.deepEqual(fichaDoCliente.blocos.map((b) => b.estado), ['escrito', 'vazio', 'vazio', 'vazio', 'vazio']);
+    // Projeto sem Cliente: sem Ficha do cliente.
+    assert.equal((await app.pedir('/api/projetos/site')).body.data.fichaDoCliente, null);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: sem pasta no Mac do painel a página avisa, e o projeto grava assim mesmo', async () => {
+  const app = await montar();
+  try {
+    assert.equal((await app.pedir('/api/projetos/loja')).body.data.semPastaNoMac, false);
+    const salvo = await app.pedir('/api/projetos/loja', { method: 'POST', body: { pastas: { 'vps-dev': '/home/dev/projects/loja' } } });
+    assert.equal(salvo.status, 200);
+    const pagina = (await app.pedir('/api/projetos/loja')).body.data;
+    assert.equal(pagina.semPastaNoMac, true);
+    assert.deepEqual(pagina.pastas, [{ maquina: 'vps-dev', caminho: '/home/dev/projects/loja' }]);
+    const criado = await app.pedir('/api/projetos', { method: 'POST', body: { nome: 'Fora', pastas: { 'vps-dev': '/home/dev/fora' } } });
+    assert.equal(criado.status, 200);
+    assert.equal((await app.pedir('/api/projetos/fora')).body.data.semPastaNoMac, true);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: cada Bloco se salva sozinho, com as regras da Ficha do cliente; sem Abrir sessões, 403; vai junto ao renomear', async () => {
+  const desligado = await montar({ launch: false });
+  try {
+    assert.equal((await salvarNoProjeto(desligado, 'loja', { chave: 'o-que-e', texto: 'x' })).status, 403);
+  } finally {
+    await desligado.close();
+  }
+  const app = await montar();
+  try {
+    const salvo = await salvarNoProjeto(app, 'LOJA', { chave: 'o-que-e', texto: ' A loja virtual. ' });
+    assert.equal(salvo.status, 200);
+    assert.deepEqual(salvo.body.data.ficha.blocos[0], {
+      chave: 'o-que-e', titulo: 'O que é', texto: 'A loja virtual.', nada: false, fixo: true, estado: 'escrito', caracteres: 15,
+    });
+    await salvarNoProjeto(app, 'loja', { chave: 'atencao', nada: true });
+    await salvarNoProjeto(app, 'loja', { titulo: 'Contratos', texto: 'Mensal.' });
+    const recusa = async (corpo, rota) => {
+      const r = await salvarNoProjeto(app, 'loja', corpo, rota);
+      return [r.status, r.body.error];
+    };
+    assert.deepEqual(await recusa({ chave: 'quem-e', texto: 'x' }), [400, 'Bloco desconhecido']);
+    assert.deepEqual(await recusa({ chave: 'o-que-e', bancos: ['oab-mysql-hml'] }), [400, 'só o Bloco Bancos guarda nomes do catálogo db']);
+    assert.deepEqual(await recusa({ chave: 'atencao' }, 'ficha/tirar'), [400, 'só um Bloco a mais pode ser tirado']);
+    assert.equal((await salvarNoProjeto(app, 'loja', { chave: 'mais-1' }, 'ficha/tirar')).status, 200);
+    await app.pedir('/api/projetos/loja', { method: 'POST', body: { nome: 'Loja Nova' } });
+    const { ficha } = (await app.pedir('/api/projetos/loja%20nova')).body.data;
+    assert.deepEqual(ficha.blocos.map((b) => b.estado), ['escrito', 'vazio', 'vazio', 'vazio', 'vazio', 'nada']);
+    // A Ficha do cliente não muda com a do projeto.
+    assert.equal((await app.pedir('/api/clientes/gflex')).body.data.ficha.caracteres, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: o Bloco Repositórios dá papel e stack numa linha a cada repositório cadastrado, e só a eles', async () => {
+  const app = await montar();
+  try {
+    await repositoriosDaLoja(app);
+    const recusa = async (corpo) => {
+      const r = await salvarNoProjeto(app, 'loja', corpo);
+      return [r.status, r.body.error];
+    };
+    const salvo = await salvarNoProjeto(app, 'loja', {
+      chave: 'repositorios',
+      texto: 'O loja-api é do time do cliente.',
+      repositorios: [{ nome: 'LOJA-API', papel: ' backend ', stack: 'Node  20,\nFastify' }, { nome: 'loja-web', papel: '', stack: '' }],
+    });
+    assert.equal(salvo.status, 200);
+    assert.deepEqual(salvo.body.data.ficha.blocos[1], {
+      chave: 'repositorios', titulo: 'Repositórios', texto: 'O loja-api é do time do cliente.', nada: false, fixo: true, estado: 'escrito',
+      repositorios: [{ nome: 'loja-api', papel: 'backend', stack: 'Node 20, Fastify' }, { nome: 'Loja-Web', papel: '', stack: '' }],
+      caracteres: 32 + 7 + 16,
+    });
+    // Só o papel de um repositório já escreve o Bloco.
+    await salvarNoProjeto(app, 'loja', { chave: 'repositorios', repositorios: [{ nome: 'loja-web', papel: 'frontend', stack: '' }] });
+    let bloco = (await app.pedir('/api/projetos/loja')).body.data.ficha.blocos[1];
+    assert.deepEqual([bloco.estado, bloco.repositorios.map((r) => r.papel)], ['escrito', ['', 'frontend']]);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'outro', papel: 'x' }] }), [400, 'o repositório "outro" não está cadastrado no projeto']);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'x' }, { nome: 'Loja-Api', papel: 'y' }] }), [400, 'o repositório "Loja-Api" aparece duas vezes']);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'x'.repeat(81) }] }), [400, 'o papel do loja-api passa de 80 caracteres']);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: 'loja-api' }), [400, 'os repositórios devem vir numa lista']);
+    assert.deepEqual(await recusa({ chave: 'o-que-e', repositorios: [] }), [400, 'só o Bloco Repositórios guarda papel e stack']);
+    // O repositório que sai do cadastro sai do Bloco; o que entra aparece para receber papel e stack.
+    await app.pedir('/api/projetos/loja', { method: 'POST', body: { repositorios: ['loja-api', 'loja-admin'] } });
+    bloco = (await app.pedir('/api/projetos/loja')).body.data.ficha.blocos[1];
+    assert.deepEqual([bloco.estado, bloco.repositorios], ['vazio', [{ nome: 'loja-admin', papel: '', stack: '' }, { nome: 'loja-api', papel: '', stack: '' }]]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: os Ambientes guardam nome e URL e recusam URL inválida', async () => {
+  const app = await montar();
+  try {
+    const recusa = async (corpo) => {
+      const r = await salvarNoProjeto(app, 'loja', corpo);
+      return [r.status, r.body.error];
+    };
+    const salvo = await salvarNoProjeto(app, 'loja', {
+      chave: 'ambientes', texto: '', ambientes: [{ nome: ' HML ', url: ' https://loja-hml.exemplo ' }, { nome: 'Produção', url: 'https://loja.exemplo/app' }],
+    });
+    assert.equal(salvo.status, 200);
+    assert.deepEqual(salvo.body.data.ficha.blocos[2], {
+      chave: 'ambientes', titulo: 'Ambientes', texto: '', nada: false, fixo: true, estado: 'escrito',
+      ambientes: [{ nome: 'HML', url: 'https://loja-hml.exemplo' }, { nome: 'Produção', url: 'https://loja.exemplo/app' }],
+      caracteres: 3 + 24 + 8 + 24,
+    });
+    const urlRuim = (url) => [400, `a URL do ambiente "HML" não vale: escreva o endereço inteiro, com https:// (${url})`];
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'loja-hml.exemplo' }] }), urlRuim('loja-hml.exemplo'));
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'ftp://loja.exemplo' }] }), urlRuim('ftp://loja.exemplo'));
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'javascript:alert(1)' }] }), urlRuim('javascript:alert(1)'));
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: '' }] }), [400, 'dê a URL do ambiente "HML"']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: ' ', url: 'https://x.exemplo' }] }), [400, 'dê um nome a cada ambiente']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'https://a.exemplo' }, { nome: 'hml', url: 'https://b.exemplo' }] }), [400, 'o ambiente "hml" aparece duas vezes']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: 'https://x.exemplo' }), [400, 'os ambientes devem vir numa lista']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: Array.from({ length: 21 }, (_, i) => ({ nome: `a${i}`, url: 'https://x.exemplo' })) }), [400, 'no máximo 20 ambientes']);
+    assert.deepEqual(await recusa({ chave: 'o-que-e', ambientes: [] }), [400, 'só o Bloco Ambientes guarda nome e URL']);
+    // A recusa não muda o que estava gravado; "nada específico" tira os ambientes.
+    assert.equal((await app.pedir('/api/projetos/loja')).body.data.ficha.blocos[2].ambientes.length, 2);
+    await salvarNoProjeto(app, 'loja', { chave: 'ambientes', nada: true, ambientes: [{ nome: 'HML', url: 'https://x.exemplo' }] });
+    const { blocos } = (await app.pedir('/api/projetos/loja')).body.data.ficha;
+    assert.deepEqual([blocos[2].estado, blocos[2].ambientes], ['nada', []]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do projeto: o teto de 3.000 caracteres conta os textos, o papel e a stack e os ambientes', async () => {
+  const app = await montar();
+  try {
+    await repositoriosDaLoja(app);
+    await salvarNoProjeto(app, 'loja', { chave: 'o-que-e', texto: 'o'.repeat(2900) });
+    await salvarNoProjeto(app, 'loja', { chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'p'.repeat(40), stack: 's'.repeat(40) }] });
+    const passou = await salvarNoProjeto(app, 'loja', { chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'https://loja-hml.exemplo' }] });
+    assert.deepEqual([passou.status, passou.body.error], [400, 'a Ficha passa do teto de 3.000 caracteres em 7; neste Bloco cabem 20']);
+    const { ficha } = (await app.pedir('/api/projetos/loja')).body.data;
+    assert.deepEqual([ficha.caracteres, ficha.blocos[1].caracteres], [2980, 80]);
   } finally {
     await app.close();
   }

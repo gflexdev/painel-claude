@@ -1,11 +1,15 @@
 // src/ficha.js
-// A gravação de um Bloco de uma Ficha (#234): confere o que chega pela rota e devolve os Blocos a gravar. Puro: o
+// A gravação de um Bloco de uma Ficha (#234; a do projeto, #236): confere o que chega pela rota e devolve os Blocos a gravar. Puro: o
 // banco é de quem chama (src/projetos-rotas.js). Os fixos e a conta do teto são os de public/blocos.js.
 
 import { caracteresDoBloco, fichaParaVer, milhar, TETO_DA_FICHA } from '../public/blocos.js';
 
 export const MAX_TITULO_DO_BLOCO = 60;
 export const MAX_BANCOS = 30;
+/** Papel e stack de um repositório, nome e URL de um ambiente: uma linha cada (#236). */
+export const MAX_LINHA_DO_DADO = 80;
+export const MAX_AMBIENTES = 20;
+export const MAX_URL = 200;
 const MAIS = 'mais-';
 /** Um nome do catálogo `db` (oab-mysql-hml): sem espaço, `:`, `/`, `@` nem `=`, então nunca uma URL nem uma senha. */
 const NOME_DO_CATALOGO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/;
@@ -46,16 +50,74 @@ function bancosDoCorpo(valor) {
   return [...new Set(nomes)];
 }
 
+/** Uma linha de dado: texto, curta, sem quebra (o que vier quebrado vira espaço). */
+function linhaDoDado(valor, rotulo, max = MAX_LINHA_DO_DADO) {
+  if (valor != null && typeof valor !== 'string') throw new Error(`${rotulo} deve ser um texto`);
+  const texto = linha(valor);
+  if (texto.length > max) throw new Error(`${rotulo} passa de ${max} caracteres`);
+  return texto;
+}
+
+/** A URL de um ambiente: inteira, http ou https, como foi escrita (sem espaço nas pontas). */
+function urlDoAmbiente(valor, nome) {
+  const url = typeof valor === 'string' ? valor.trim() : '';
+  if (!url) throw new Error(`dê a URL do ambiente "${nome}"`);
+  if (url.length > MAX_URL) throw new Error(`a URL do ambiente "${nome}" passa de ${MAX_URL} caracteres`);
+  let lida = null;
+  try {
+    lida = new URL(url);
+  } catch {
+    // cai na recusa de baixo
+  }
+  if (/\s/.test(url) || !['http:', 'https:'].includes(lida?.protocol) || !lida.hostname) {
+    throw new Error(`a URL do ambiente "${nome}" não vale: escreva o endereço inteiro, com https:// (${url})`);
+  }
+  return url;
+}
+
+/** Nome e URL de cada ambiente do Bloco Ambientes, na ordem dada. */
+function ambientesDoCorpo(valor) {
+  if (!Array.isArray(valor)) throw new Error('os ambientes devem vir numa lista');
+  if (valor.length > MAX_AMBIENTES) throw new Error(`no máximo ${MAX_AMBIENTES} ambientes`);
+  const vistos = new Set();
+  return valor.map((item) => {
+    const nome = linhaDoDado(item?.nome, 'o nome do ambiente', MAX_TITULO_DO_BLOCO);
+    if (!nome) throw new Error('dê um nome a cada ambiente');
+    if (vistos.has(semCaixa(nome))) throw new Error(`o ambiente "${nome}" aparece duas vezes`);
+    vistos.add(semCaixa(nome));
+    return { nome, url: urlDoAmbiente(item.url, nome) };
+  });
+}
+
+/**
+ * Papel e stack de cada repositório do Bloco Repositórios, só dos cadastrados no projeto (o nome fica na grafia do
+ * cadastro). Os sem papel nem stack não se guardam: a página os mostra a partir do cadastro.
+ */
+function repositoriosDoCorpo(valor, cadastrados) {
+  if (!Array.isArray(valor)) throw new Error('os repositórios devem vir numa lista');
+  const vistos = new Set();
+  return valor.flatMap((item) => {
+    const pedido = typeof item?.nome === 'string' ? item.nome.trim() : '';
+    const nome = cadastrados.find((n) => semCaixa(n) === semCaixa(pedido));
+    if (!nome) throw new Error(`o repositório "${pedido}" não está cadastrado no projeto`);
+    if (vistos.has(semCaixa(nome))) throw new Error(`o repositório "${pedido}" aparece duas vezes`);
+    vistos.add(semCaixa(nome));
+    const papel = linhaDoDado(item.papel, `o papel do ${nome}`);
+    const stack = linhaDoDado(item.stack, `a stack do ${nome}`);
+    return papel || stack ? [{ nome, papel, stack }] : [];
+  });
+}
+
 /** Troca o Bloco no lugar dele (ou põe no fim); o que ficou vazio sai. */
 function trocar(gravados, bloco) {
-  const fica = bloco.nada || bloco.texto || bloco.bancos?.length;
+  const fica = bloco.nada || bloco.texto || bloco.bancos?.length || bloco.repositorios?.length || bloco.ambientes?.length;
   const achou = gravados.some((b) => b.chave === bloco.chave);
   if (!achou) return fica ? [...gravados, bloco] : gravados;
   return gravados.flatMap((b) => (b.chave !== bloco.chave ? [b] : fica ? [bloco] : []));
 }
 
 /** O Bloco a gravar, conferido; o teto é de quem chama. */
-function blocoDoCorpo(gravados, corpo, fixos) {
+function blocoDoCorpo(gravados, corpo, fixos, repositorios) {
   if (corpo.chave != null && typeof corpo.chave !== 'string') throw new Error('Bloco desconhecido');
   if (corpo.texto != null && typeof corpo.texto !== 'string') throw new Error('o texto do Bloco deve ser um texto');
   if (corpo.nada != null && typeof corpo.nada !== 'boolean') throw new Error('nada deve ser true ou false');
@@ -63,9 +125,15 @@ function blocoDoCorpo(gravados, corpo, fixos) {
   const mais = corpo.chave == null || (corpo.chave.startsWith(MAIS) && gravados.some((b) => b.chave === corpo.chave));
   if (!fixo && !mais) throw new Error('Bloco desconhecido');
   if (corpo.bancos != null && corpo.chave !== 'bancos') throw new Error('só o Bloco Bancos guarda nomes do catálogo db');
+  if (corpo.repositorios != null && fixo?.chave !== 'repositorios') throw new Error('só o Bloco Repositórios guarda papel e stack');
+  if (corpo.ambientes != null && fixo?.chave !== 'ambientes') throw new Error('só o Bloco Ambientes guarda nome e URL');
   const nada = corpo.nada === true;
   const texto = nada ? '' : textoDoBloco(corpo.texto);
   if (fixo?.chave === 'bancos') return { chave: fixo.chave, texto, nada, bancos: nada ? [] : bancosDoCorpo(corpo.bancos) };
+  if (fixo?.chave === 'repositorios') {
+    return { chave: fixo.chave, texto, nada, repositorios: nada || corpo.repositorios == null ? [] : repositoriosDoCorpo(corpo.repositorios, repositorios) };
+  }
+  if (fixo?.chave === 'ambientes') return { chave: fixo.chave, texto, nada, ambientes: nada || corpo.ambientes == null ? [] : ambientesDoCorpo(corpo.ambientes) };
   if (fixo) return { chave: fixo.chave, texto, nada };
 
   const titulo = tituloDoMais(corpo, gravados, fixos);
@@ -79,11 +147,12 @@ function blocoDoCorpo(gravados, corpo, fixos) {
  * @param {object[]} gravados os Blocos de hoje
  * @param {{ chave?: string, titulo?: string, texto?: string, nada?: boolean }} corpo
  * @param {{ chave: string, titulo: string }[]} fixos
+ * @param {string[]} [repositorios] os repositórios cadastrados no projeto (Ficha do projeto)
  */
-export function salvarNaFicha(gravados, corpo, fixos) {
-  const bloco = blocoDoCorpo(gravados, corpo, fixos);
+export function salvarNaFicha(gravados, corpo, fixos, repositorios = []) {
+  const bloco = blocoDoCorpo(gravados, corpo, fixos, repositorios);
   const novos = trocar(gravados, bloco);
-  const total = fichaParaVer(novos, fixos).caracteres;
+  const total = fichaParaVer(novos, fixos, repositorios).caracteres;
   if (total > TETO_DA_FICHA) {
     const cabem = TETO_DA_FICHA - (total - caracteresDoBloco(bloco, fixos.some((f) => f.chave === bloco.chave)));
     throw new Error(`a Ficha passa do teto de ${milhar(TETO_DA_FICHA)} caracteres em ${milhar(total - TETO_DA_FICHA)}; neste Bloco cabem ${milhar(cabem)}`);

@@ -14,18 +14,43 @@ export const BLOCOS_DO_CLIENTE = Object.freeze([
   { chave: 'regras', titulo: 'Regras do cliente' },
 ]);
 
+/**
+ * Os Blocos fixos da Ficha do projeto (#236). Repositórios guarda papel e stack de cada repositório cadastrado no
+ * projeto; Ambientes, nome e URL de cada ambiente.
+ */
+export const BLOCOS_DO_PROJETO = Object.freeze([
+  { chave: 'o-que-e', titulo: 'O que é' },
+  { chave: 'repositorios', titulo: 'Repositórios' },
+  { chave: 'ambientes', titulo: 'Ambientes' },
+  { chave: 'dependencias', titulo: 'Dependências' },
+  { chave: 'como-trabalhamos', titulo: 'Como trabalhamos aqui' },
+  { chave: 'atencao', titulo: 'Pontos de atenção' },
+]);
+
 /** 3000 → "3.000". */
 export const milhar = (n) => n.toLocaleString('pt-BR');
 
-/** O texto que o Bloco põe na sessão: o texto, o título do Bloco a mais e os nomes do catálogo `db`. */
-export function caracteresDoBloco({ texto = '', titulo = '', bancos = [] }, fixo) {
-  return texto.length + (fixo ? 0 : titulo.length) + bancos.reduce((soma, nome) => soma + nome.length, 0);
+const somar = (lista, conta) => lista.reduce((soma, item) => soma + conta(item), 0);
+
+/**
+ * O texto que o Bloco põe na sessão: o texto, o título do Bloco a mais, os nomes do catálogo `db`, o papel e a stack
+ * de cada repositório e o nome e a URL de cada ambiente. O nome do repositório vem do cadastro, não da Ficha.
+ */
+export function caracteresDoBloco({ texto = '', titulo = '', bancos = [], repositorios = [], ambientes = [] }, fixo) {
+  return texto.length + (fixo ? 0 : titulo.length) + somar(bancos, (nome) => nome.length)
+    + somar(repositorios, (r) => r.papel.length + r.stack.length) + somar(ambientes, (a) => a.nome.length + a.url.length);
 }
 
 /** 'nada' (pensado, não se aplica), 'escrito' ou 'vazio' (ainda não pensado). */
-export function estadoDoBloco({ nada = false, texto = '', bancos = [] }) {
+export function estadoDoBloco({ nada = false, texto = '', bancos = [], repositorios = [], ambientes = [] }) {
   if (nada) return 'nada';
-  return texto || bancos.length ? 'escrito' : 'vazio';
+  return texto || bancos.length || ambientes.length || repositorios.some((r) => r.papel || r.stack) ? 'escrito' : 'vazio';
+}
+
+/** Papel e stack de cada repositório cadastrado no projeto, na ordem do cadastro; o de um repositório que saiu some. */
+function repositoriosDoBloco(gravados = [], cadastrados) {
+  const dele = (nome) => gravados.find((r) => r.nome.toLowerCase() === nome.toLowerCase());
+  return cadastrados.map((nome) => ({ nome, papel: dele(nome)?.papel ?? '', stack: dele(nome)?.stack ?? '' }));
 }
 
 /**
@@ -33,12 +58,15 @@ export function estadoDoBloco({ nada = false, texto = '', bancos = [] }) {
  * com o estado e os caracteres, e o total.
  * @param {{ chave: string, titulo?: string, texto?: string, nada?: boolean, bancos?: string[] }[]} gravados
  * @param {{ chave: string, titulo: string }[]} fixos
+ * @param {string[]} [repositorios] os repositórios cadastrados no projeto (Ficha do projeto)
  */
-export function fichaParaVer(gravados, fixos) {
+export function fichaParaVer(gravados, fixos, repositorios = []) {
   const doFixo = (chave) => gravados.find((b) => b.chave === chave) ?? {};
   const bloco = (gravado, fixo, titulo) => {
     const completo = { texto: '', nada: false, ...gravado, titulo };
     if (completo.chave === 'bancos' || gravado.bancos) completo.bancos = gravado.bancos ?? [];
+    if (fixo && completo.chave === 'repositorios') completo.repositorios = repositoriosDoBloco(gravado.repositorios, repositorios);
+    if (fixo && completo.chave === 'ambientes') completo.ambientes = gravado.ambientes ?? [];
     return { ...completo, fixo, estado: estadoDoBloco(completo), caracteres: caracteresDoBloco(completo, fixo) };
   };
   const blocos = [

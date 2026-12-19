@@ -195,6 +195,9 @@ export const MIGRACOES = Object.freeze([
   // 19: a Ficha do cliente (#234): os Blocos gravados, em JSON (public/blocos.js diz os fixos). Vai junto quando o
   // Cliente muda de nome.
   `ALTER TABLE cliente ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
+  // 20: a Ficha do projeto (#236): os Blocos gravados, em JSON, como a do cliente. Vai junto quando o projeto muda de
+  // nome e sai quando ele é apagado.
+  `ALTER TABLE projeto ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -471,6 +474,12 @@ export function createBanco({ arquivo }) {
     /** Troca os Blocos da Ficha do cliente; quem chama já conferiu (src/ficha.js). */
     salvarFichaDoCliente(nome, blocos, agora = Date.now()) {
       db.prepare('UPDATE cliente SET ficha = ?, mudado_em = ? WHERE nome = ?').run(JSON.stringify(blocos), agora, nome);
+    },
+    /** Os Blocos gravados da Ficha do projeto (#236); [] se o projeto não existe. */
+    fichaDoProjeto: (nome) => JSON.parse(db.prepare('SELECT ficha FROM projeto WHERE nome = ?').get(nome)?.ficha ?? '[]'),
+    /** Troca os Blocos da Ficha do projeto; quem chama já conferiu (src/ficha.js). */
+    salvarFichaDoProjeto(nome, blocos, agora = Date.now()) {
+      db.prepare('UPDATE projeto SET ficha = ?, mudado_em = ? WHERE nome = ?').run(JSON.stringify(blocos), agora, nome);
     },
     /** Tira o Cliente sem projeto. true se apagou; false se não existe ou ainda tem projeto. */
     apagarCliente: (nome) => db.prepare(`DELETE FROM cliente WHERE nome = ?
