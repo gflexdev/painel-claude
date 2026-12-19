@@ -5,14 +5,17 @@
 // SDK; o esquema zod é a primeira validação e as ações conferem de novo. Na Investigação de uma Divergência, a
 // `propor_saida` guarda a saída recomendada, que o cartão da Divergência mostra; quem sai dela é o dono (ADR 0008).
 // A Sessão principal de uma Demanda, em qualquer modo, tem a `abrir_filha` (#243): a chamada espera o dono escolher a
-// Máquina no cartão (ou recusar) e devolve a resposta dele.
+// Máquina no cartão (ou recusar) e devolve a resposta dele. A Sessão filha tem a `relatar` (#244): guarda o que ela fez e
+// o que falta, e o motor manda à principal no fim do turno, com a branch e o commit.
 import { z } from 'zod';
 import { MAX_PEDIDO, MAX_TITULO } from './demandas.js';
 import { MAX_PORQUE_DA_FILHA, MODOS_DA_FILHA, pedidoDaFilha } from './filha.js';
 import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
-import { FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
+import { FIXOS_DA_FICHA, propostaDaFicha, textoDaProposta } from './ficha.js';
+import { FICA_NA_ANALISE, FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
 
-export const TIPOS_DE_ENTREGA = Object.freeze(['achados', 'proposta', 'plano', 'spec', 'decisoes']);
+/** 'ficha': a proposta da Análise da ficha (#248), com os Blocos como dados e não como texto. */
+export const TIPOS_DE_ENTREGA = Object.freeze(['achados', 'proposta', 'plano', 'spec', 'decisoes', 'ficha']);
 export const MAX_ENTREGA = 100_000;
 export const MAX_MOTIVO = 500;
 const MODOS_PROPOSTOS = Object.freeze(['investigacao', 'analise', 'livre']);
@@ -28,6 +31,11 @@ export const MAX_FALTA = 2000;
 /** O nome completo da ferramenta da principal, para o `allowedTools` (o modo auto não a barra). */
 export const ABRIR_FILHA = 'mcp__painel__abrir_filha';
 export const SO_A_PRINCIPAL = 'só a Sessão principal de uma Demanda abre filhas';
+/** O nome completo da ferramenta da filha, para o `allowedTools`. */
+export const RELATAR = 'mcp__painel__relatar';
+export const MAX_RELATO = 4000;
+export const SO_A_FILHA = 'só uma Sessão filha relata: a principal fala com o dono';
+export const RELATO_GUARDADO = 'relato guardado: vai à principal quando o turno acabar, com a branch e o commit. Se fizer mais neste turno, relate de novo: vale o último';
 export const SAIDA_PROPOSTA = 'recomendação no cartão da Divergência; quem sai dela é o dono. Se ler algo novo, chame de novo: vale a última';
 
 const textoValido = (valor, max) => typeof valor === 'string' && valor.trim().length > 0 && valor.length <= max;
@@ -35,23 +43,30 @@ const textoValido = (valor, max) => typeof valor === 'string' && valor.trim().le
 /**
  * As ações das ferramentas do painel. Lançam Error com a mensagem para o agente.
  * @param {{ id: string, banco: object, agora: () => number, aoMudar: (oQue: object) => void,
- *   aoPedirFilha?: (pedido: object, sinal?: AbortSignal) => Promise<string> }} deps
+ *   aoPedirFilha?: (pedido: object, sinal?: AbortSignal) => Promise<string>, aoRelatar?: (relato: object) => void }} deps
  *   `aoMudar` avisa o motor (o detalhe relê; a entrega vira um item na conversa); `aoPedirFilha` põe o cartão de
- *   Máquina e resolve com a resposta do dono
+ *   Máquina e resolve com a resposta do dono; `aoRelatar` guarda o relato da filha até o fim do turno
  */
-export function acoesDoPainel({ id, banco, agora, aoMudar, aoPedirFilha }) {
+export function acoesDoPainel({ id, banco, agora, aoMudar, aoPedirFilha, aoRelatar }) {
   const sessaoViva = () => {
     const sessao = banco.sessao(id);
     if (!sessao || sessao.encerradaEm) throw new Error('a sessão foi encerrada');
     return sessao;
   };
   return {
-    entregar({ tipo, texto }) {
+    entregar({ tipo, texto, blocos, notou }) {
       if (!TIPOS_DE_ENTREGA.includes(tipo)) throw new Error(`tipo deve ser ${TIPOS_DE_ENTREGA.join(', ')}`);
-      if (!textoValido(texto, MAX_ENTREGA)) throw new Error(`texto de 1 a ${MAX_ENTREGA} caracteres`);
+      if (tipo !== 'ficha' && !textoValido(texto, MAX_ENTREGA)) throw new Error(`texto de 1 a ${MAX_ENTREGA} caracteres`);
       const sessao = sessaoViva();
       if (!sessao.demandaId) throw new Error('a sessão é de uma Ação, sem Demanda: não há onde guardar a entrega');
-      banco.gravarEntrega({ demandaId: sessao.demandaId, sessaoId: id, modo: sessao.modo, tipo, texto, criadaEm: agora() });
+      // A Análise da ficha entrega só a proposta, e a proposta só nela: o dono a responde Bloco a Bloco na Ficha.
+      const daFicha = banco.demanda(sessao.demandaId)?.ficha;
+      if (daFicha && tipo !== 'ficha') throw new Error('esta é a Análise da ficha: entregue a proposta com o tipo ficha, Bloco a Bloco');
+      if (!daFicha && tipo === 'ficha') throw new Error('o tipo ficha é só da Análise da ficha; aqui, entregue em texto');
+      const ficha = daFicha ? propostaDaFicha({ blocos, notou }, FIXOS_DA_FICHA[daFicha]) : null;
+      banco.gravarEntrega({
+        demandaId: sessao.demandaId, sessaoId: id, modo: sessao.modo, tipo, texto: ficha ? textoDaProposta(ficha, FIXOS_DA_FICHA[daFicha]) : texto, criadaEm: agora(), ficha,
+      });
       aoMudar({ entrega: tipo });
       return ENTREGUE;
     },
@@ -60,6 +75,7 @@ export function acoesDoPainel({ id, banco, agora, aoMudar, aoPedirFilha }) {
       if (!textoValido(motivo, MAX_MOTIVO)) throw new Error(`motivo de 1 a ${MAX_MOTIVO} caracteres`);
       const sessao = sessaoViva();
       if (sessao.acaoId) throw new Error(FICA_NA_INVESTIGACAO);
+      if (sessao.demandaId && banco.demanda(sessao.demandaId)?.ficha) throw new Error(FICA_NA_ANALISE);
       if (sessao.modo === modo) throw new Error(`a sessão já está no modo ${nomeDoModo(modo)}`);
       banco.proporModo(id, { modo, motivo: motivo.trim() });
       aoMudar({ proposta: modo });
@@ -89,6 +105,13 @@ export function acoesDoPainel({ id, banco, agora, aoMudar, aoPedirFilha }) {
       if (demanda.concluidaEm) throw new Error('a Demanda foi concluída');
       return aoPedirFilha(pedidoDaFilha(args, banco.projeto(demanda.projeto)), sinal);
     },
+    relatar({ feito, falta }) {
+      if (!textoValido(feito, MAX_RELATO)) throw new Error(`feito de 1 a ${MAX_RELATO} caracteres: diga o que fez neste turno`);
+      if (!textoValido(falta, MAX_RELATO)) throw new Error(`falta de 1 a ${MAX_RELATO} caracteres: diga o que falta, ou "nada"`);
+      if (!sessaoViva().principalId) throw new Error(SO_A_FILHA);
+      aoRelatar({ feito: feito.trim(), falta: falta.trim() });
+      return RELATO_GUARDADO;
+    },
   };
 }
 
@@ -113,12 +136,12 @@ const comoLeitura = (ler) => async () => {
 /**
  * O servidor `painel` de uma sessão, para `options.mcpServers`. A de leitura ganha `entregar` e `propor_modo`; na
  * Investigação de uma Divergência, `leituras` (src/investigacao.js) acrescenta as leituras da Ação, sem argumento, e a
- * `propor_saida` (#176) entra junto delas. A principal de uma Demanda ganha a `abrir_filha`.
+ * `propor_saida` (#176) entra junto delas. A principal de uma Demanda ganha a `abrir_filha`; a filha, a `relatar`.
  * @param {{ createSdkMcpServer: Function, tool: Function }} sdk as duas funções do Agent SDK
  * @param {ReturnType<typeof acoesDoPainel>} acoes
- * @param {{ leituras?: Record<string, () => object | Promise<object>> | null, deLeitura?: boolean, principal?: boolean }} [quais]
+ * @param {{ leituras?: Record<string, () => object | Promise<object>> | null, deLeitura?: boolean, principal?: boolean, filha?: boolean }} [quais]
  */
-export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, { leituras = null, deLeitura = true, principal = false } = {}) {
+export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, { leituras = null, deLeitura = true, principal = false, filha = false } = {}) {
   return createSdkMcpServer({
     name: 'painel',
     version: '1.0.0',
@@ -136,10 +159,25 @@ export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, { leituras
         },
         comoResultado(acoes.abrirFilha),
       )] : []),
+      ...(filha ? [tool(
+        'relatar',
+        'Relata à Sessão principal o que você fez neste turno e o que falta. Chame ao fim de cada turno: quando o turno acaba, o painel sobe a branch e manda o relato à principal, com a branch e o commit, e ela acorda. Vale o último relato do turno.',
+        {
+          feito: z.string().min(1).max(MAX_RELATO).describe('o que você fez neste turno, com o que a principal precisa conferir'),
+          falta: z.string().min(1).max(MAX_RELATO).describe('o que falta para o pedido ficar pronto, ou "nada"'),
+        },
+        comoResultado(acoes.relatar),
+      )] : []),
       ...(deLeitura ? [tool(
         'entregar',
-        `Guarda na demanda o que este modo entrega (${Object.values(MODOS).filter((m) => m.entrega).map((m) => `${m.nome}: ${m.entrega}`).join('; ')}), em markdown.`,
-        { tipo: z.enum(TIPOS_DE_ENTREGA), texto: z.string().min(1).max(MAX_ENTREGA) },
+        `Guarda na demanda o que este modo entrega (${Object.values(MODOS).filter((m) => m.entrega).map((m) => `${m.nome}: ${m.entrega}`).join('; ')}), em markdown no texto. Na Análise da ficha, o tipo ficha, com os Blocos em blocos e sem texto.`,
+        {
+          tipo: z.enum(TIPOS_DE_ENTREGA),
+          texto: z.string().max(MAX_ENTREGA).optional().describe('a entrega em markdown; no tipo ficha, deixe de fora'),
+          blocos: z.array(z.object({ chave: z.string(), texto: z.string() })).optional()
+            .describe("tipo ficha: um item por Bloco fixo, { chave, texto }, com texto '' no Bloco sem proposta"),
+          notou: z.array(z.string()).optional().describe('tipo ficha: repositório sem CLAUDE.md, ou com um que parece velho, uma linha cada'),
+        },
         comoResultado(acoes.entregar),
       ), tool(
         'propor_modo',

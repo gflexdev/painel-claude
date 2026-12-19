@@ -9,14 +9,14 @@
 // estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
 import { aparenciaDe } from './aparencia.js';
 import { criarCartaoDaFilha } from './cartao-maquina-view.js';
+import { createFilhaJanela } from './filha-janela.js';
 import { astroDe } from './clawd-estrelas.js';
 import {
   branchDaSessao, cabecaDaPerguntaDaFilha, contagemDoMapa, filhaDoTicket, lidoDoGitHub, linhaDaDemandaNaPagina, linhaDaFilhaDoTicket, linhaDoTicket,
-  maquinaDaSessao, papelDaSessao, podeAbrirFilha, principalViva, textoDaSobra, textoDoVerTodos,
+  maquinaDaSessao, papelDaSessao, podeAbrirFilha, podePedirFilha, textoDaSobra, textoDoVerTodos,
 } from './demanda.js';
 import { el, pintarSituacao } from './format.js';
 import { icone } from './icone.js';
-import { abrirJanelaDaFilha } from './janela-filha-view.js';
 import { fraseDaLinha } from './linha-sessao.js';
 import { pilulaDoEstado, rotaDaDemanda } from './modos.js';
 import { nomeLocal } from './nome-local.js';
@@ -33,9 +33,9 @@ const ICONES_DO_TICKET = Object.freeze({
   // O livre com filha viva (#251): o círculo tracejado com o ponto.
   comFilha: [['circle', { cx: 12, cy: 12, r: 9, 'stroke-dasharray': '3 3' }], ['circle', { cx: 12, cy: 12, r: 3, fill: 'currentColor' }]],
 });
-/** O Abrir filha do Ticket livre (quadro Web-Demanda): a branch que sai de outra. */
-const FILHA = [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 18, r: 2.5 }], ['path', { d: 'M6 8.5v3a4 4 0 0 0 4 4h5.5' }]];
 const FORA = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
+/** A bifurcação do Abrir sessão filha (quadros Web-Demanda e Cel-Demanda). */
+const FILHA = [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 18, r: 2.5 }], ['path', { d: 'M6 8.5v3a4 4 0 0 0 4 4h5.5' }]];
 const MAIS = [['circle', { cx: 5, cy: 12, r: 1.8, fill: 'currentColor' }], ['circle', { cx: 12, cy: 12, r: 1.8, fill: 'currentColor' }],
   ['circle', { cx: 19, cy: 12, r: 1.8, fill: 'currentColor' }]];
 
@@ -51,10 +51,12 @@ function linkDeFora(classe, url, ...filhos) {
 
 /**
  * @param {{ raiz: HTMLElement, api: object, agora: () => number, features: () => object, sessoes: () => object[],
- *   nomeDoVoltar: () => string, aoAbrir: (id: string) => void, aoVoltar: () => void }} opcoes `sessoes`: as do
- *   snapshot; `nomeDoVoltar`: a visão de onde a página abriu ("Agora"), para onde o ‹ volta; `aoAbrir`: o Detalhe
+ *   nomeDoVoltar: () => string, aoAbrir: (id: string) => void, aoVoltar: () => void, janelaDaFilha: HTMLDialogElement }} opcoes
+ *   `sessoes`: as do snapshot; `nomeDoVoltar`: a visão de onde a página abriu ("Agora"), para onde o ‹ volta; `aoAbrir`:
+ *   o Detalhe; `janelaDaFilha`: o <dialog> do Abrir sessão filha (#245)
  */
-export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoVoltar, aoAbrir, aoVoltar }) {
+export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoVoltar, aoAbrir, aoVoltar, janelaDaFilha }) {
+  const filhaJanela = createFilhaJanela({ dialog: janelaDaFilha, api });
   let id = null;
   let dados = null;
   let falha = null;
@@ -214,6 +216,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
       features().launch && demanda.spec && itemDoMais('Trocar a Spec', 'mais-trocar', () => { maisAberto = false; trocarSpec(); }),
     ].filter(Boolean);
     const acoes = el('div', 'demanda-acoes');
+    if (features().launch && podePedirFilha(dados)) acoes.append(botaoDaFilha());
     if (podeConcluir) acoes.append(botaoConcluir('projeto-botao demanda-so-largo', 'concluir'));
     if (itens.length) acoes.append(menuMais(itens));
     if (acoes.childElementCount) no.append(acoes);
@@ -227,6 +230,23 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
       e.preventDefault();
       aoAbrir(sessaoId);
     });
+  }
+
+  /** Abrir sessão filha (#245): a janela com o cartão de Máquina; aberta a filha, a página relê e mostra a linha dela. */
+  function botaoDaFilha() {
+    const botao = el('button', 'projeto-botao demanda-filha');
+    botao.type = 'button';
+    botao.dataset.foco = 'filha';
+    botao.setAttribute('aria-haspopup', 'dialog');
+    botao.append(icone(FILHA, 15), 'Abrir sessão filha');
+    botao.addEventListener('click', async () => {
+      const { demanda } = dados;
+      const filha = await filhaJanela.abrir({ demandaId: demanda.id, projeto: demanda.projeto, repositorios: demanda.repositorios ?? [] });
+      if (filha) await carregar();
+      // A página pode ter repintado com a janela aberta: o foco volta ao botão novo.
+      raiz.querySelector('[data-foco="filha"]')?.focus();
+    });
+    return botao;
   }
 
   function botaoConcluir(classe, foco) {
@@ -502,10 +522,9 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     if (filha && ticket.estado !== 'feito') sub.append(linhaDaFilha(filha));
     if (!filha || ticket.estado !== 'livre') sub.append(el('span', '', texto));
     if (pr) sub.append(linkDeFora('demanda-link', pr.url, pr.texto));
-    const principal = principalViva(dados.sessoes);
-    if (podeAbrirFilha(ticket, filha) && principal && features().launch && !dados.demanda.concluidaEm) {
+    if (podeAbrirFilha(ticket, filha) && features().launch && podePedirFilha(dados)) {
       sub.classList.add('com-botao');
-      sub.append(botaoAbrirFilha(ticket, principal.id));
+      sub.append(botaoAbrirFilha(ticket));
     }
     item.append(ic, titulo, sub);
     return item;
@@ -523,17 +542,21 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     return link;
   }
 
-  function botaoAbrirFilha(ticket, principalId) {
+  /** A filha do Ticket livre (#251): a janela do Abrir sessão filha com o Ticket; aberta, a página e o Mapa releem. */
+  function botaoAbrirFilha(ticket) {
     const botao = el('button', 'demanda-abrir-filha');
     botao.type = 'button';
     botao.dataset.foco = `abrir-filha:${ticket.ref}`;
+    botao.setAttribute('aria-haspopup', 'dialog');
     botao.setAttribute('aria-label', `Abrir filha do ${ticket.rotulo}`);
     botao.append(icone(FILHA, 14), 'Abrir filha');
-    botao.addEventListener('click', () => abrirJanelaDaFilha({
-      api, principalId, ticket, projeto: dados.demanda.projeto, repositorios: dados.demanda.repositorios ?? [],
+    botao.addEventListener('click', async () => {
+      const { demanda } = dados;
+      const filha = await filhaJanela.abrir({ demandaId: demanda.id, projeto: demanda.projeto, repositorios: demanda.repositorios ?? [], ticket });
       // A filha nasce nas Sessões; o Mapa relê o GitHub (o responsável e o PR).
-      aoAbrir: () => { carregar(); carregarMapa(); },
-    }));
+      if (filha) await Promise.all([carregar(), carregarMapa()]);
+      raiz.querySelector(`[data-foco="${CSS.escape(botao.dataset.foco)}"], [data-foco="filha:${filha}"]`)?.focus();
+    });
     return botao;
   }
 

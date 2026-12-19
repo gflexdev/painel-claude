@@ -27,6 +27,7 @@
 .demanda-meta .motor-pilula { margin: 0; }
 .demanda-link { color: var(--cb-link); }
 .demanda-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); }
+.demanda-filha { gap: var(--cb-esp-1-5); }
 
 /* ---------- blocos ---------- */
 .demanda-blocos { display: flex; flex-direction: column; gap: var(--cb-esp-6); padding: var(--cb-esp-5) var(--cb-esp-6) var(--cb-esp-7); }
@@ -163,6 +164,8 @@
   .demanda-acoes:not(:has(> :not(.demanda-so-largo, .demanda-mais))) { display: contents; }
   .demanda-so-largo { display: none; }
   .demanda-so-estreito { display: block; }
+  /* Cel-Demanda: o Abrir sessão filha na largura toda, acima do Espera você. */
+  .demanda-filha { flex: 1 1 100%; justify-content: center; }
   .demanda-mais { position: absolute; top: var(--cb-esp-2); right: var(--cb-esp-2); }
   .demanda-mais:not(:has(.demanda-mais-menu > :not(.demanda-so-estreito))) { display: block; }
   /* O Mapa do celular: só os livres, até o "Ver os N Tickets". */

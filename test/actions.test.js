@@ -22,7 +22,7 @@ const CADASTRO = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null, bancoReal = null, run = null } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null, daDemanda = [{ id: 'm1', principalId: null, encerradaEm: null }], concluida = false, bancoReal = null, run = null } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -88,13 +88,15 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     abrirFilhaDoDono: async (id, pedido) => {
       if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
       calls.push(['abrirFilhaDoDono', id, pedido]);
-      doMotor.add('filha-1');
-      return 'filha-1';
+      doMotor.add('filha-2');
+      return 'filha-2';
     },
     continuar: (id) => { calls.push(['continuar', id]); return false; },
   };
   const banco = {
-    criarDemanda: (demanda) => demandas.push(demanda), demanda: (id) => (id === 'd1' ? { id, projeto: 'Projeto' } : null),
+    criarDemanda: (demanda) => demandas.push(demanda),
+    demanda: (id) => (id === 'd1' ? { id, projeto: 'Projeto', concluidaEm: concluida ? 5 : null } : null),
+    sessoesDaDemanda: (id) => (id === 'd1' ? daDemanda : []),
     sessao: (id) => (doMotor.has(id) ? { id, demandaId: 'd1' } : null),
   };
   const discovery = { latest: () => agents, refresh: async () => agents };
@@ -644,6 +646,62 @@ test('cartão da filha: recusar leva o motivo à principal, mesmo com o Abrir se
   }
 });
 
+const PEDIDO_DO_DONO = Object.freeze({ pedido: 'Sonde se o SDK por ssh liga só os plugins do Perfil.\nSó leia.', repositorio: '.', modo: 'investigacao', maquina: 'vps-dev' });
+
+test('filha pedida pelo dono (#245): abre na Máquina escolhida como filha da principal aberta da Demanda, com o título tirado do pedido', async () => {
+  const app = await setup({ features: { launch: true }, daDemanda: [{ id: 'velha', principalId: null, encerradaEm: 3 }, { id: 'm1', principalId: null, encerradaEm: null }, { id: 'f0', principalId: 'm1', encerradaEm: null }] });
+  try {
+    app.vigia.watch('m1');
+    const aberta = await app.post('/api/demandas/d1/filha', PEDIDO_DO_DONO);
+    assert.deepEqual([aberta.status, aberta.body.data.sessionId], [200, 'filha-2']);
+    assert.deepEqual(app.calls, [['abrirFilhaDoDono', 'm1', {
+      titulo: 'Sonde se o SDK por ssh liga só os plugins do Perfil.', pedido: PEDIDO_DO_DONO.pedido, repositorio: '.', modo: 'investigacao', ticket: null, maquina: 'vps-dev', pasta: NA_VPS,
+    }]]);
+    assert.equal(app.panel.parentOf('filha-2'), 'm1', 'entra na Família da principal');
+    assert.equal(app.vigia.isWatched('filha-2'), true, 'e herda a vigia dela');
+    const recusa = async (corpo, status, erro) => {
+      const r = await app.post('/api/demandas/d1/filha', { ...PEDIDO_DO_DONO, ...corpo });
+      assert.deepEqual([r.status, r.body.error], [status, erro], JSON.stringify(corpo));
+    };
+    await recusa({ pedido: '  ' }, 400, 'escreva o pedido da filha');
+    await recusa({ modo: 'revisao' }, 400, 'modo deve ser livre, investigacao, analise');
+    await recusa({ repositorio: '../x' }, 400, 'repositorio deve ser "." (a Pasta do projeto)');
+    await recusa({ maquina: 'macbook' }, 400, 'escolha uma das Máquinas do cartão');
+    assert.equal((await app.post('/api/demandas/d9/filha', PEDIDO_DO_DONO)).status, 404);
+    assert.equal(app.calls.length, 1, 'nada mais abriu');
+  } finally {
+    await app.close();
+  }
+  const longo = await setup({ features: { launch: true } });
+  try {
+    await longo.post('/api/demandas/d1/filha', { ...PEDIDO_DO_DONO, pedido: `${'palavra '.repeat(20)}fim` });
+    assert.equal(longo.calls[0][2].titulo, `${'palavra '.repeat(7)}pal…`, 'o título corta em 60 caracteres');
+  } finally {
+    await longo.close();
+  }
+});
+
+test('filha pedida pelo dono: só com o Abrir sessões ligado, a Demanda aberta e uma principal aberta', async () => {
+  const desligado = await setup();
+  try {
+    assert.equal((await desligado.post('/api/demandas/d1/filha', PEDIDO_DO_DONO)).status, 403);
+  } finally {
+    await desligado.close();
+  }
+  for (const [opcoes, erro] of [
+    [{ concluida: true }, 'a Demanda já foi concluída'],
+    [{ daDemanda: [{ id: 'm1', principalId: null, encerradaEm: 3 }] }, 'a Demanda não tem Sessão principal aberta'],
+  ]) {
+    const app = await setup({ features: { launch: true }, ...opcoes });
+    try {
+      const r = await app.post('/api/demandas/d1/filha', PEDIDO_DO_DONO);
+      assert.deepEqual([r.status, r.body.error, app.calls], [409, erro, []]);
+    } finally {
+      await app.close();
+    }
+  }
+});
+
 // ---------- A filha de um Ticket pelo Mapa (#251): banco em memória e o GitHub pelo runner falso ----------
 
 /** O GraphQL da Spec #223 com um livre (#241), um bloqueado (#239) e um feito (#224). */
@@ -679,15 +737,15 @@ test('filha de um Ticket livre pelo Mapa: o painel assume a issue no GitHub e ab
   const app = await setup({ features: { launch: true }, bancoReal: banco, run });
   try {
     app.vigia.watch('m1');
-    const aberta = await app.post('/api/sessions/m1/filha', DO_TICKET);
-    assert.deepEqual([aberta.status, aberta.body.data?.sessionId], [200, 'filha-1'], JSON.stringify(aberta.body));
+    const aberta = await app.post('/api/demandas/d1/filha', DO_TICKET);
+    assert.deepEqual([aberta.status, aberta.body.data?.sessionId], [200, 'filha-2'], JSON.stringify(aberta.body));
     assert.deepEqual(scripts.map(([maquina, script]) => [maquina, script.split(' ').slice(0, 3).join(' ')]), [['mac', 'gh api graphql'], ['mac', 'gh issue edit']], 'lê o Ticket e o assume, pelo Mac');
     assert.equal(scripts[1][1], "gh issue edit 241 --repo 'gflexdev/painel-claude' --add-assignee @me");
     assert.deepEqual(app.calls, [['abrirFilhaDoDono', 'm1', {
-      titulo: '#241 · Worktree próprio, com push a cada turno', pedido: DO_TICKET.pedido, modo: 'livre', ticket: 'gflexdev/painel-claude#241', maquina: 'vps-dev', pasta: NA_VPS,
+      titulo: '#241 · Worktree próprio, com push a cada turno', pedido: DO_TICKET.pedido, repositorio: '.', modo: 'livre', ticket: 'gflexdev/painel-claude#241', maquina: 'vps-dev', pasta: NA_VPS,
     }]]);
-    assert.equal(app.panel.parentOf('filha-1'), 'm1', 'na Família da principal');
-    assert.equal(app.vigia.isWatched('filha-1'), true);
+    assert.equal(app.panel.parentOf('filha-2'), 'm1', 'na Família da principal');
+    assert.equal(app.vigia.isWatched('filha-2'), true);
   } finally {
     await app.close();
   }
@@ -696,7 +754,7 @@ test('filha de um Ticket livre pelo Mapa: o painel assume a issue no GitHub e ab
 test('filha de um Ticket pelo Mapa: bloqueado, feito, fora da Spec, já com filha ou sem assumir a issue, nada abre', async () => {
   const { banco, run, scripts } = comMapa({ assumir: () => { throw Object.assign(new Error('gh: To get started with GitHub CLI, please run: gh auth login'), { codigo: 4 }); } });
   const app = await setup({ features: { launch: true }, bancoReal: banco, run });
-  const pedir = (extra) => app.post('/api/sessions/m1/filha', { ...DO_TICKET, ...extra });
+  const pedir = (extra) => app.post('/api/demandas/d1/filha', { ...DO_TICKET, ...extra });
   try {
     const bloqueado = await pedir({ ticket: 'gflexdev/painel-claude#239' });
     assert.deepEqual([bloqueado.status, bloqueado.body.error], [409, 'o #239 está bloqueado por #236']);
@@ -719,13 +777,13 @@ test('filha de um Ticket pelo Mapa: bloqueado, feito, fora da Spec, já com filh
     banco.encerrarSessao('f1', 4);
     banco.encerrarSessao('m1', 4);
     const encerrada = await pedir({});
-    assert.deepEqual([encerrada.status, encerrada.body.error], [409, 'só a principal viva de uma Demanda abre filhas']);
+    assert.deepEqual([encerrada.status, encerrada.body.error], [409, 'a Demanda não tem Sessão principal aberta']);
   } finally {
     await app.close();
   }
   const desligado = await setup({ bancoReal: comMapa().banco, run });
   try {
-    assert.equal((await desligado.post('/api/sessions/m1/filha', DO_TICKET)).status, 403, 'pede o Abrir sessões');
+    assert.equal((await desligado.post('/api/demandas/d1/filha', DO_TICKET)).status, 403, 'pede o Abrir sessões');
   } finally {
     await desligado.close();
   }

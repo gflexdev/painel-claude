@@ -215,7 +215,7 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
     demanda: {
       id: demanda.id, titulo: demanda.titulo, projeto: demanda.projeto, cliente: projeto?.cliente ?? null, criadaEm: demanda.criadaEm,
       concluidaEm: demanda.concluidaEm ?? null, spec: demanda.spec ?? null, specUrl: demanda.spec ? enderecoDaSpec(demanda.spec) : null,
-      // Os repositórios da Pasta do projeto, para a janela da filha de um Ticket (#251).
+      // Os do cadastro, para o Repositório do Abrir sessão filha (#245, e a de um Ticket pelo Mapa, #251).
       repositorios: projeto?.repositorios ?? [],
     },
     estado,

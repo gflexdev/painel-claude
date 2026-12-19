@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
-  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, filhaDoTicket, podeAbrirFilha, linhaDaFilhaDoTicket, principalViva, tituloDaFilhaDoTicket,
-  pedidoDaFilhaDoTicket,
+  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, filhaDoTicket, podeAbrirFilha, linhaDaFilhaDoTicket, tituloDaFilhaDoTicket,
+  pedidoDaFilhaDoTicket, opcoesDoRepositorio, podePedirFilha,
 } from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -99,7 +99,7 @@ test('Mapa: a contagem no alto, no singular e no plural, e quando foi lido', () 
 });
 
 test('Mapa: a filha de cada Ticket vem das Sessões da página; o Abrir filha só no livre sem filha viva (#251)', () => {
-  const ticket = T('livre', { rotulo: '#241', ref: 'gflexdev/painel-claude#241', titulo: 'Worktree próprio' });
+  const ticket = T('livre', { rotulo: '#241', ref: 'gflexdev/painel-claude#241', titulo: 'Worktree próprio', url: 'https://github.com/gflexdev/painel-claude/issues/241' });
   const sessoes = [
     { id: 'p', papel: 'principal', status: 'ended', ticket: null },
     { id: 'p2', papel: 'principal', status: 'idle', ticket: null },
@@ -116,8 +116,19 @@ test('Mapa: a filha de cada Ticket vem das Sessões da página; o Abrir filha s�
   assert.equal(podeAbrirFilha(T('feito', { ref: 'o/r#1' }), null), false);
   assert.equal(linhaDaFilhaDoTicket(sessoes[2], 'terminou', 'mac-m4'), 'filha na vps-dev, terminou');
   assert.equal(linhaDaFilhaDoTicket(sessoes[3], 'rodando', 'mac-m4'), 'filha no mac-m4, rodando');
-  assert.equal(principalViva(sessoes).id, 'p2');
-  assert.equal(principalViva(sessoes.slice(0, 1)), null);
   assert.equal(tituloDaFilhaDoTicket(ticket), '#241 · Worktree próprio');
-  assert.equal(pedidoDaFilhaDoTicket(ticket), 'Implemente a issue gflexdev/painel-claude#241 e feche-a pelo PR.');
+  assert.equal(pedidoDaFilhaDoTicket(ticket), 'Implemente a issue gflexdev/painel-claude#241 (https://github.com/gflexdev/painel-claude/issues/241) e feche-a pelo PR.');
+});
+
+test('Abrir sessão filha (#245): só na Demanda aberta que tem a principal aberta', () => {
+  const principal = { papel: 'principal', status: 'idle' };
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [principal] }), true);
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: 9 }, sessoes: [principal] }), false, 'concluída');
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [{ ...principal, status: 'ended' }, { papel: 'filha', status: 'idle' }] }), false, 'sem principal aberta');
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [{ papel: null, status: 'idle', deFora: true }] }), false, 'a de fora não conta');
+});
+
+test('o Repositório da filha: a Pasta do projeto pelo nome dele e os repositórios de dentro', () => {
+  assert.deepEqual(opcoesDoRepositorio('loja', ['api', 'web']), [{ valor: '.', texto: 'loja' }, { valor: 'api', texto: 'api' }, { valor: 'web', texto: 'web' }]);
+  assert.deepEqual(opcoesDoRepositorio('painel-claude', []), [{ valor: '.', texto: 'painel-claude' }]);
 });

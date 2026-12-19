@@ -453,6 +453,7 @@ const demanda = createDemandaView({
   sessoes: () => snapshot.sessions,
   nomeDoVoltar: () => (history.state?.demandaDe === 'sessao' ? 'Sessão' : VISOES.find((v) => v.id === menu.atual()).nome),
   aoAbrir: openSession,
+  janelaDaFilha: $('filha-janela'),
   aoVoltar: () => {
     if (history.state?.demandaDe) return history.back();
     history.replaceState(null, '', location.pathname + location.search);

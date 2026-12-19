@@ -10,7 +10,8 @@ import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
 import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 import { regrasDoPainel } from '../src/regras-painel.js';
-import { ROTEIRO_DA_PRINCIPAL, roteiroDaFilhaDeTicket } from '../src/roteiros.js';
+import { ROTEIRO_DA_ANALISE_DA_FICHA, ROTEIRO_DA_FILHA, ROTEIRO_DA_PRINCIPAL, roteiroDaFilha } from '../src/roteiros.js';
+import { BLOCOS_DO_PROJETO } from '../public/blocos.js';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRunner } from '../src/carga-rotas.js';
@@ -1372,6 +1373,112 @@ test('Regras do painel: a sessão retomada depois de reiniciar o painel recebe o
   assert.equal(regrasQueChegaram(depois.abertas[0]), regras);
 });
 
+// As Fichas na sessão (Ticket #239, ADR 0013): somadas às Regras do painel, no mesmo texto que chega ao SDK.
+
+const FICHA_DO_CLIENTE = Object.freeze([
+  { chave: 'quem-e', texto: 'Ordem dos Advogados, seccional do Rio.', nada: false },
+  { chave: 'pessoas', texto: '', nada: true },
+  { chave: 'rede', texto: 'Servidores: ver a skill oab-servidores.', nada: false, rede: 'oab-vpn' },
+  { chave: 'bancos', texto: '', nada: false, bancos: ['oab-mysql-hml', 'oab-mysql-prod'] },
+]);
+const FICHA_DO_PROJETO = Object.freeze([
+  { chave: 'o-que-e', texto: 'Loja virtual da seccional.', nada: false },
+  { chave: 'repositorios', texto: '', nada: false, repositorios: [{ nome: 'loja-api', papel: 'backend', stack: 'Java 17' }] },
+  { chave: 'ambientes', texto: '', nada: false, ambientes: [{ nome: 'HML', url: 'https://hml.loja.example' }] },
+  { chave: 'dependencias', texto: '', nada: true },
+  { chave: 'mais-1', titulo: 'Glossário', texto: 'Anuidade é a taxa do ano.', nada: false },
+]);
+const FICHAS_ESPERADAS = [
+  '# Ficha do cliente «OAB-RJ»',
+  'O que o dono sabe do cliente e vale para todo projeto dele. Vem do painel: não há arquivo dela.',
+  '',
+  '## Quem é',
+  'Ordem dos Advogados, seccional do Rio.',
+  '',
+  '## Pessoas: nada específico',
+  '',
+  '## Rede e acesso',
+  'Rede: oab-vpn',
+  'Servidores: ver a skill oab-servidores.',
+  '',
+  '## Bancos',
+  'Bancos do catálogo db: oab-mysql-hml, oab-mysql-prod',
+  '',
+  '# Ficha do projeto «loja»',
+  'O que o dono sabe do projeto e o código não diz; o do código está no CLAUDE.md do repositório. Vem do painel: não há arquivo dela.',
+  '',
+  '## O que é',
+  'Loja virtual da seccional.',
+  '',
+  '## Repositórios',
+  '- loja-api: backend · Java 17',
+  '',
+  '## Ambientes',
+  '- HML: https://hml.loja.example',
+  '',
+  '## Dependências: nada específico',
+  '',
+  '## Glossário',
+  'Anuidade é a taxa do ano.',
+].join('\n');
+
+/** O banco com o projeto loja (dois repositórios), a Ficha dele, o Cliente (se houver) com a dele e a Demanda. */
+function bancoComFichas({ cliente = 'OAB-RJ', fichaDoCliente = FICHA_DO_CLIENTE, demanda = DEMANDA } = {}) {
+  const banco = createBanco({ arquivo: ':memory:' });
+  if (cliente) {
+    banco.salvarCliente(null, cliente);
+    banco.salvarFichaDoCliente(cliente, fichaDoCliente);
+  }
+  banco.salvarProjeto(null, { nome: 'loja', cliente, pastas: { mac: demanda.pasta }, repositorios: ['loja-api', 'loja-web'], apelidos: [] });
+  banco.salvarFichaDoProjeto('loja', FICHA_DO_PROJETO);
+  banco.criarDemanda(demanda);
+  return banco;
+}
+const regrasDaLoja = (pasta = '/u/dev/loja') => regrasDoPainel({ dono: { tipo: 'demanda', titulo: 'Filtro de período' }, maquina: 'Mac', pasta });
+
+test('Fichas: a Demanda de um projeto com Cliente recebe as duas Fichas depois das Regras, e o pedido fica sem elas', async () => {
+  const { motor, abertas } = montar({ banco: bancoComFichas() });
+  await abrir(motor);
+  await assentar();
+  assert.equal(regrasQueChegaram(abertas[0]), `${regrasDaLoja()}\n\n${FICHAS_ESPERADAS}`);
+  assert.deepEqual(abertas[0].recebidas, [comRoteiro('Investigue a consulta')]);
+});
+
+test('Fichas: o projeto sem Cliente, ou com a Ficha do cliente vazia, recebe só a Ficha do projeto', async () => {
+  const soDoProjeto = FICHAS_ESPERADAS.slice(FICHAS_ESPERADAS.indexOf('# Ficha do projeto'));
+  for (const banco of [bancoComFichas({ cliente: null }), bancoComFichas({ fichaDoCliente: [] })]) {
+    const { motor, abertas } = montar({ banco });
+    await abrir(motor);
+    assert.equal(regrasQueChegaram(abertas[0]), `${regrasDaLoja()}\n\n${soDoProjeto}`);
+  }
+});
+
+test('Fichas: editada no meio da sessão, a retomada segue com o texto da abertura e a sessão seguinte leva a nova', async () => {
+  const { motor, abertas, banco } = montar({ banco: bancoComFichas() });
+  const id = await abrir(motor);
+  const doComeco = regrasQueChegaram(abertas[0]);
+  banco.salvarFichaDoProjeto('loja', [{ chave: 'o-que-e', texto: 'Loja nova.', nada: false }]);
+  abertas[0].cair();
+  await assentar();
+  await motor.enviar(id, 'continue');
+  assert.equal(abertas[1].options.resume, id);
+  assert.equal(regrasQueChegaram(abertas[1]), doComeco, 'o texto não muda na sessão: o cache vale');
+  await abrir(motor);
+  assert.match(regrasQueChegaram(abertas[2]), /## O que é\nLoja nova\.$/);
+});
+
+test('Fichas: a Livre num projeto com Fichas não deixa arquivo no git status do clone nem do worktree', async (t) => {
+  const repo = repositorioDeTeste(t);
+  const demanda = { ...DEMANDA, pasta: repo.a };
+  const banco = bancoComFichas({ demanda });
+  const run = createRunner({ controlDir: join(repo.raiz, 'ssh') });
+  const { motor, abertas } = montar({ banco, worktrees: criarWorktrees({ run, pasta: repo.pastaA }) });
+  const id = await motor.abrir({ dono: daDemanda(demanda), modelo: 'haiku', pedido: 'Faça o filtro' });
+  assert.match(regrasQueChegaram(abertas[0]), /# Ficha do projeto «loja»/);
+  assert.equal(git(repo.a, 'status', '--porcelain', '--ignored'), '');
+  assert.equal(git(banco.sessao(id).worktree, 'status', '--porcelain', '--ignored'), '');
+});
+
 // Worktree próprio da Livre (#241, ADR 0015): o motor com git de verdade (test/fixtures/git-real.js) e o runner da Carga.
 
 /** O motor sobre o clone A, com a Demanda apontando para ele e os worktrees na pasta temporária. */
@@ -1542,13 +1649,70 @@ test('abrir_filha põe o cartão de Máquina e espera o dono: nada abre sem a es
   assert.equal(motor.titulo(filha), 'Sonda do Perfil', 'o nome da filha no painel é o título que a principal deu');
   const q = abertas[1];
   assert.ok(q.options.spawnClaudeCodeProcess, 'na vps-dev, pelo ssh');
-  assert.deepEqual(q.recebidas, [primeiroPedido('livre', PEDIDO_DA_FILHA.pedido, { roteiro: roteiroDaFilhaDeTicket('gflexdev/loja#241') })], 'a filha de Ticket leva o Roteiro dela, não o da principal');
+  assert.deepEqual(q.recebidas, [primeiroPedido('livre', PEDIDO_DA_FILHA.pedido, { roteiro: roteiroDaFilha('gflexdev/loja#241', 'livre') })], 'a filha de Ticket leva o Roteiro dela, não o da principal');
   assert.match(q.options.systemPrompt.append, /Você é a Sessão filha da Demanda «Filtro de período», no Ticket gflexdev\/loja#241, aberta pelo painel \(Clawdboard\) na Máquina vps-dev/);
-  assert.deepEqual(ferramentasDe(q), [], 'uma filha não recebe a abrir_filha');
-  assert.equal(q.options.allowedTools, undefined);
+  assert.deepEqual(ferramentasDe(q), ['relatar'], 'uma filha não recebe a abrir_filha');
+  assert.deepEqual(q.options.allowedTools, ['mcp__painel__relatar']);
   const linha = (await motor.conversa(principal)).at(-1);
   assert.deepEqual([linha.tipo, linha.filhaId, linha.maquina, linha.titulo, linha.recusa], ['filha', filha, 'vps-dev', 'Sonda do Perfil', false]);
   motor.fecharTudo();
+});
+
+test('a filha pedida pelo dono (#245) abre na Máquina escolhida como filha da principal, e a principal recebe o recado', async () => {
+  const { motor, abertas, banco } = montarComProjeto();
+  const principal = await abrir(motor);
+  const filha = await motor.abrirFilhaDoDono(principal, {
+    titulo: 'Sonda do Perfil', pedido: 'Sonde o Perfil.', modo: 'investigacao', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja',
+  });
+  await assentar();
+  const s = banco.sessao(filha);
+  assert.deepEqual([s.demandaId, s.principalId, s.maquina, s.cwd, s.modo, s.modelo, s.titulo], ['d1', principal, 'vps-dev', '/home/dev/loja', 'investigacao', 'haiku', 'Sonda do Perfil']);
+  assert.equal(abertas[1].recebidas.length, 1, 'a filha recebe o pedido');
+  assert.ok(abertas[1].recebidas[0].endsWith('Sonde o Perfil.'));
+  const recado = abertas[0].recebidas.at(-1);
+  assert.ok(recado.startsWith('[Recado do painel]\n'), 'o recado vai à principal num bloco próprio');
+  assert.match(recado, new RegExp(`O dono abriu pela página da Demanda uma filha na vps-dev: ${filha} \\(«Sonda do Perfil», Investigação\\)`));
+  assert.match(recado, /Pedido: «Sonde o Perfil\.»/);
+  const conversa = await motor.conversa(principal);
+  assert.deepEqual(conversa.slice(-2).map((i) => [i.tipo, i.titulo]), [['filha', 'Sonda do Perfil'], ['instrucao', 'Recado do painel']]);
+  assert.equal(conversa.at(-2).filhaId, filha);
+  motor.fecharTudo();
+});
+
+test('a filha pedida pelo dono com o cartão da principal esperando: o recado diz que o cartão segue esperando', async () => {
+  const { motor, abertas, ferramentas } = montarComProjeto();
+  const principal = await abrir(motor);
+  ferramentas.registradas.abrir_filha(PEDIDO_DA_FILHA);
+  await assentar();
+  await motor.abrirFilhaDoDono(principal, { titulo: 'Outra', pedido: 'Faça outra coisa.', modo: 'livre', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  await assentar();
+  assert.match(abertas[0].recebidas.at(-1), /Ela não responde ao seu cartão de Máquina, que segue esperando o dono\./);
+  assert.ok(motor.cartaoDaFilha(principal), 'o cartão da principal continua');
+  motor.fecharTudo();
+});
+
+test('o recado que não chega à principal não desfaz a filha nem segura a resposta: a conversa da principal guarda a falha', async () => {
+  const erros = [];
+  let contas = 0;
+  // A terceira conferência da conta é a da principal religando para o recado: ela falha.
+  const conta = async () => { contas += 1; if (contas === 3) throw new Error('sem rede'); return PLANO; };
+  const { motor, banco, abertas } = montarComProjeto({ conta, onErro: (contexto) => erros.push(contexto) });
+  const principal = await abrir(motor);
+  abertas[0].cair();
+  await assentar();
+  const filha = await motor.abrirFilhaDoDono(principal, { titulo: 'Sonda', pedido: 'Sonde.', modo: 'livre', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  assert.equal(banco.sessao(filha).principalId, principal, 'a filha abriu');
+  await assentar();
+  assert.ok(erros.some((e) => /recado/.test(e)), 'a falha vai ao log');
+  assert.ok((await motor.conversa(principal)).some((i) => /Não consegui passar à principal o recado da filha Sonda/.test(i.texto ?? '')));
+  motor.fecharTudo();
+});
+
+test('a filha pedida pelo dono não abre sem principal aberta', async () => {
+  const { motor } = montarComProjeto();
+  const principal = await abrir(motor);
+  motor.encerrar(principal);
+  await assert.rejects(motor.abrirFilhaDoDono(principal, { titulo: 'x', pedido: 'y', modo: 'livre', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja' }), (erro) => erro.code === 'nao-encontrada');
 });
 
 test('a filha de um Ticket pelo Mapa: o dono a abre sem cartão, com o Roteiro de assumir a issue e fechá-la pelo PR', async () => {
@@ -1566,12 +1730,15 @@ test('a filha de um Ticket pelo Mapa: o dono a abre sem cartão, com o Roteiro d
   assert.match(primeiro, /"Closes gflexdev\/loja#241"/, 'e fechá-la pelo PR');
   assert.ok(primeiro.endsWith(pedido));
   assert.deepEqual((await motor.conversa(filha)).slice(0, 2).map((i) => i.titulo ?? i.tipo), ['Roteiro da filha de Ticket', 'voce'], 'à parte na conversa');
-  assert.deepEqual(ferramentasDe(abertas[1]), [], 'a filha não abre filhas');
-  const linha = (await motor.conversa(principal)).at(-1);
-  assert.deepEqual([linha.tipo, linha.filhaId, linha.maquina, linha.texto], ['filha', filha, 'vps-dev', 'Filha aberta na vps-dev por você: #241 · Worktree próprio']);
+  assert.match(primeiro, /mcp__painel__relatar/, 'e relata como toda filha (#244)');
+  assert.deepEqual(ferramentasDe(abertas[1]), ['relatar'], 'a filha não abre filhas');
+  const linha = (await motor.conversa(principal)).find((i) => i.tipo === 'filha');
+  assert.deepEqual([linha.filhaId, linha.maquina, linha.texto], [filha, 'vps-dev', 'Filha aberta na vps-dev por você: #241 · Worktree próprio']);
   assert.equal(motor.cartaoDaFilha(principal), null, 'nenhum cartão: a principal não espera nada');
   const leitura = await motor.abrirFilhaDoDono(principal, { titulo: '#242', pedido: 'Leia', modo: 'investigacao', ticket: 'gflexdev/loja#242', maquina: 'mac', pasta: '/u/dev/loja' });
-  assert.doesNotMatch(abertas.at(-1).recebidas[0], /Roteiro da filha de Ticket/, 'a de leitura não entrega PR: sem o Roteiro');
+  await assentar();
+  const daLeitura = abertas.find((a) => a.recebidas[0]?.endsWith('Leia')).recebidas[0];
+  assert.ok(daLeitura.includes('[Roteiro da Sessão filha]\n') && !daLeitura.includes('Roteiro da filha de Ticket'), 'a de leitura não entrega PR: o Roteiro da filha, sem o do Ticket');
   assert.equal(banco.sessao(leitura).ticket, 'gflexdev/loja#242');
   motor.encerrar(principal);
   await assert.rejects(motor.abrirFilhaDoDono(principal, { titulo: 'x', pedido: 'x', modo: 'livre', ticket: null, maquina: 'mac', pasta: '/u/dev/loja' }), (e) => e.code === 'encerrada' || e.code === 'nao-encontrada');
@@ -1646,7 +1813,9 @@ test('a filha de leitura que passa para Livre continua filha, na pasta e na Máq
   ferramentas.registradas.abrir_filha({ ...PEDIDO_DA_FILHA, modo: 'investigacao' });
   await assentar();
   const filha = await motor.abrirFilha(principal, { cartao: motor.cartaoDaFilha(principal).id, maquina: 'vps-dev', pasta: '/home/dev/loja' });
-  assert.deepEqual(ferramentasDe(abertas[1]), [], 'a filha de leitura não entrega à Demanda nem propõe modo');
+  assert.deepEqual(ferramentasDe(abertas[1]), ['relatar'], 'a filha de leitura não entrega à Demanda nem propõe modo: relata');
+  await assentar();
+  assert.match(abertas[1].recebidas[0], /Roteiro da Sessão filha/);
   assert.ok(abertas[1].options.hooks, 'e tem a trava');
   const livre = await motor.passarParaLivre(filha, { pedido: 'Corrija', comEntrega: false });
   const s = banco.sessao(livre);
@@ -1759,4 +1928,178 @@ test('concluir: a sessão numa Máquina que saiu dos Ajustes vira Sobra com o mo
   await Promise.all([motor.gitDaSessao('sumida01'), motor.gitDaSessao('vps00001')]);
   assert.deepEqual(banco.sobras().map((s) => [s.sessaoId, s.limpeza, s.limpezaMotivo]), [['sumida01', 'ficou', 'a máquina macbook não está mais nos Ajustes']]);
   assert.equal(existsSync(naVps.worktree), false);
+});
+
+// A Análise da ficha (#248): a Demanda no modo Análise com o Roteiro dela, a trava de leitura e o `entregar` do tipo
+// "ficha" que devolve o malformado à sessão, no mesmo turno, sem nada chegar ao dono.
+test('Análise da ficha: Roteiro no primeiro pedido, só leitura, e a entrega malformada volta à sessão sem chegar ao dono', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  const ANALISE = { ...DEMANDA, titulo: 'Análise da ficha', ficha: 'projeto' };
+  banco.criarDemanda(ANALISE);
+  const { motor, abertas, store, ferramentas } = montar({ banco });
+  const estadoDe = criarEstadoDe({ banco, statusAtual: (id) => store.get(id)?.status });
+  const id = await motor.abrir({ dono: daDemanda(ANALISE), modelo: 'opus', pedido: 'Analise o projeto loja', modo: 'analise', roteiro: ROTEIRO_DA_ANALISE_DA_FICHA });
+  await assentar();
+  const [q] = abertas;
+  assert.equal(q.recebidas[0], primeiroPedido('analise', 'Analise o projeto loja', { roteiro: ROTEIRO_DA_ANALISE_DA_FICHA, ficha: true }));
+  assert.match(q.recebidas[0], /\[Roteiro da Análise da ficha\]\n/);
+  assert.match(q.recebidas[0], /\(tipo ficha, Bloco a Bloco/, 'a instrução do modo pede o mesmo tipo do Roteiro');
+  assert.doesNotMatch(q.recebidas[0], /tipo plano|propor_modo/);
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Escreva o CLAUDE.md', comEntrega: false }), /a Análise da ficha fica no modo Análise/);
+  await assert.rejects(motor.trocarModo(id, 'investigacao'), /a Análise da ficha fica no modo Análise/);
+  assert.equal(ferramentas.registradas.abrir_filha, undefined, 'a Análise da ficha não abre filhas: uma Livre escreveria no repositório');
+  assert.equal(banco.sessao(id).worktree, null, 'sem worktree: lê no clone');
+  const editar = await gancho(q)({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: '/u/dev/loja/CLAUDE.md' } }, 't1', sinal());
+  assert.equal(editar.hookSpecificOutput.permissionDecision, 'deny', 'a Análise nunca escreve no repositório');
+
+  const blocos = BLOCOS_DO_PROJETO.map(({ chave }) => ({ chave, texto: chave === 'o-que-e' ? 'A loja virtual.' : '' }));
+  const recusada = await ferramentas.registradas.entregar({ tipo: 'ficha', blocos: [...blocos, { chave: 'stack', texto: 'Node' }] });
+  assert.equal(recusada.isError, true);
+  assert.match(recusada.content[0].text, /Bloco desconhecido: "stack"/);
+  const faltando = await ferramentas.registradas.entregar({ tipo: 'ficha', blocos: blocos.slice(1) });
+  assert.match(faltando.content[0].text, /faltam os Blocos o-que-e/);
+  const repetida = await ferramentas.registradas.entregar({ tipo: 'ficha', blocos: [...blocos, blocos[0]] });
+  assert.match(repetida.content[0].text, /aparece duas vezes/);
+  assert.equal(banco.ultimaEntrega(ANALISE.id), null, 'nada chegou ao dono');
+  assert.notEqual(estadoDe(ANALISE.id).estado, 'sua-vez');
+
+  assert.equal((await ferramentas.registradas.entregar({ tipo: 'ficha', blocos })).isError, undefined);
+  assert.equal(banco.ultimaEntrega(ANALISE.id).ficha.blocos[0].texto, 'A loja virtual.');
+  assert.deepEqual(estadoDe(ANALISE.id), { estado: 'sua-vez' });
+  assert.equal((await motor.conversa(id)).at(-1).texto, 'Entregou a proposta da Ficha à demanda');
+});
+
+// ---------- A filha relata e a principal acorda (#244) ----------
+
+/** Worktrees de mentira: a filha remota ganha um worktree lá, e o fim do turno devolve o commit que subiu (ou falha). */
+const worktreesFalsos = (subir = async () => '4f2c9e1') => ({
+  criar: async (maquina, pedido) => ({ worktree: `/home/dev/wt/${pedido.branch.slice(7)}`, branch: pedido.branch, base: 'main' }),
+  subir,
+  limpar: async () => ({ removido: true }),
+});
+
+/** A principal aberta no Mac e uma filha aberta na vps-dev pelo cartão. */
+async function comFilha(extra = {}, pedido = {}) {
+  const montado = montarComProjeto(extra);
+  const { motor, ferramentas, abertas } = montado;
+  const principal = await abrir(motor);
+  ferramentas.registradas.abrir_filha({ ...PEDIDO_DA_FILHA, ...pedido });
+  await assentar();
+  const filha = await motor.abrirFilha(principal, { cartao: motor.cartaoDaFilha(principal).id, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  return { ...montado, principal, filha, qPrincipal: abertas[0], qFilha: abertas[1] };
+}
+
+/** Fim do turno da filha: o result, o git do fim do turno e o recado à principal. */
+async function acabarTurno(motor, q, id, result = 'Pronto.') {
+  q.empurrar(fim({ result }));
+  await assentar();
+  await motor.gitDaSessao(id);
+  await assentar();
+}
+
+test('a filha relata pela relatar e, no fim do turno, a principal acorda com o título, o que fez, o que falta, a branch e o commit', async () => {
+  const { motor, banco, ferramentas, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  assert.deepEqual(ferramentasDe(qFilha), ['relatar'], 'a filha ganha a relatar, e só ela');
+  assert.deepEqual(qFilha.options.allowedTools, ['mcp__painel__relatar'], 'o modo auto não a barra');
+  const r = await ferramentas.registradas.relatar({ feito: 'Sondei: settingSources project basta.', falta: 'Nada.' });
+  assert.equal(r.isError, undefined, r.content[0].text);
+  assert.equal(qPrincipal.recebidas.length, 1, 'relatar não acorda a principal antes do fim do turno');
+
+  await acabarTurno(motor, qFilha, filha);
+  const { branch } = banco.sessao(filha);
+  assert.deepEqual(qPrincipal.recebidas.slice(1), [[
+    'A filha «Sonda do Perfil», na vps-dev, acabou o turno e relatou.',
+    'Feito: Sondei: settingSources project basta.',
+    'Falta: Nada.',
+    `Branch ${branch}, no commit 4f2c9e1.`,
+  ].join('\n')]);
+  motor.fecharTudo();
+});
+
+test('turno da filha sem relatar acorda a principal com "terminou sem relato" e o fim da resposta; o relato vale só para o turno dele', async () => {
+  const { motor, banco, ferramentas, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  await ferramentas.registradas.relatar({ feito: 'Li o motor.', falta: 'Escrever a sonda.' });
+  await acabarTurno(motor, qFilha, filha);
+  await motor.enviar(filha, 'Continue');
+  await acabarTurno(motor, qFilha, filha, `${'x'.repeat(700)}Parei aqui: o ssh caiu.`);
+  const { branch } = banco.sessao(filha);
+  assert.equal(qPrincipal.recebidas.length, 3, 'um recado por turno da filha');
+  assert.equal(qPrincipal.recebidas.at(-1), [
+    'A filha «Sonda do Perfil», na vps-dev, terminou sem relato.',
+    `O fim da resposta dela: «…${'x'.repeat(577)}Parei aqui: o ssh caiu.»`,
+    `Branch ${branch}, no commit 4f2c9e1.`,
+  ].join('\n'));
+  motor.fecharTudo();
+});
+
+test('o recado diz quando o push da filha falhou; a filha de leitura, sem branch, também acorda a principal', async () => {
+  const subir = async () => { throw new Error('remote: Permission denied'); };
+  const comPush = await comFilha({ worktrees: worktreesFalsos(subir), onErro: () => {} });
+  await acabarTurno(comPush.motor, comPush.qFilha, comPush.filha);
+  const { branch } = comPush.banco.sessao(comPush.filha);
+  assert.equal(comPush.qPrincipal.recebidas.at(-1).split('\n').at(-1), `Branch ${branch}: o push falhou (remote: Permission denied), e o que ela fez ficou só na Máquina dela.`);
+  comPush.motor.fecharTudo();
+
+  const leitura = await comFilha({}, { modo: 'investigacao' });
+  await leitura.ferramentas.registradas.relatar({ feito: 'Achei a causa.', falta: 'Corrigir.' });
+  await acabarTurno(leitura.motor, leitura.qFilha, leitura.filha);
+  assert.equal(leitura.qPrincipal.recebidas.at(-1), [
+    'A filha «Sonda do Perfil», na vps-dev, acabou o turno e relatou.', 'Feito: Achei a causa.', 'Falta: Corrigir.', 'Sem branch: a filha não tem worktree.',
+  ].join('\n'));
+  leitura.motor.fecharTudo();
+});
+
+test('com a principal encerrada, o fim do turno da filha não manda nada nem a reabre', async () => {
+  const { motor, abertas, principal, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  motor.encerrar(principal);
+  await acabarTurno(motor, qFilha, filha);
+  assert.equal(qPrincipal.recebidas.length, 1);
+  assert.equal(abertas.length, 2, 'nenhum processo novo para a principal');
+  motor.fecharTudo();
+});
+
+test('a principal Desligada acorda com o recado da filha: o painel a retoma e entrega o relato', async () => {
+  const { motor, abertas, ferramentas, principal, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  qPrincipal.cair();
+  await assentar();
+  await ferramentas.registradas.relatar({ feito: 'Fiz a sonda.', falta: 'nada' });
+  await acabarTurno(motor, qFilha, filha);
+  assert.equal(abertas.length, 3, 'um processo novo para a principal');
+  assert.equal(abertas[2].options.resume, principal);
+  assert.match(abertas[2].recebidas.at(-1), /^A filha «Sonda do Perfil», na vps-dev, acabou o turno e relatou\./);
+  motor.fecharTudo();
+});
+
+test('Interromper a filha não acorda a principal e descarta o relato do turno cortado; o turno seguinte acorda', async () => {
+  const { motor, ferramentas, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  await ferramentas.registradas.relatar({ feito: 'Comecei a sonda.', falta: 'Terminar.' });
+  await motor.interromper(filha);
+  await acabarTurno(motor, qFilha, filha, undefined);
+  assert.equal(qPrincipal.recebidas.length, 1, 'o dono cortou o turno: a principal segue dormindo');
+  await motor.enviar(filha, 'Faça só a parte do Mac');
+  await acabarTurno(motor, qFilha, filha, 'Feito no Mac.');
+  assert.match(qPrincipal.recebidas.at(-1), /terminou sem relato\.\nO fim da resposta dela: «Feito no Mac\.»/);
+  motor.fecharTudo();
+});
+
+test('o relato de um turno que caiu antes do fim não vale para o turno da retomada', async () => {
+  const { motor, abertas, ferramentas, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  await ferramentas.registradas.relatar({ feito: 'Comecei.', falta: 'Tudo.' });
+  qFilha.cair();
+  await assentar();
+  await motor.enviar(filha, 'Continue');
+  await acabarTurno(motor, abertas[2], filha, 'Continuei.');
+  assert.match(qPrincipal.recebidas.at(-1), /terminou sem relato/);
+  motor.fecharTudo();
+});
+
+test('turno da filha que acaba em erro, sem result, leva o último texto dela no "terminou sem relato"', async () => {
+  const { motor, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  qFilha.empurrar({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Fiquei sem turnos no meio da sonda.' }] } });
+  qFilha.empurrar(fim({ subtype: 'error_max_turns', is_error: true }));
+  await assentar();
+  await motor.gitDaSessao(filha);
+  await assentar();
+  assert.match(qPrincipal.recebidas.at(-1), /O fim da resposta dela: «Fiquei sem turnos no meio da sonda\.»/);
+  motor.fecharTudo();
 });

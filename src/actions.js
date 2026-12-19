@@ -10,7 +10,7 @@ import { projectOf, projectRoot } from './state.js';
 import { cleanMessage, wrapMessage } from './chat.js';
 import { FEATURE_KEYS, MAC_ID } from './config.js';
 import { MAX_TITULO, novaDemanda, pedidoDeDemanda, pedidoDeLivre } from './demandas.js';
-import { motivoDaRecusa, pastaDaFilha, pedidoDaFilha } from './filha.js';
+import { motivoDaRecusa, pastaDaFilha, pedidoDoDono } from './filha.js';
 import { assumirTicket, lerMapa } from './mapa.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
 import { chave, projetoPelaPasta, projetosDaEscolha } from './projetos.js';
@@ -36,7 +36,7 @@ const sendMotorError = (res, error) => {
 };
 
 const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove|modo|livre|proposta|filha)$/;
-const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar)$/;
+const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar|filha)$/;
 
 /** Sessão que ganhou pasta agora (nova, ou o cwd mudou) → a raiz do projeto naquela máquina; senão null. */
 export function pastaVistaDe(antes, depois, agora) {
@@ -83,9 +83,9 @@ const falha = (status, texto) => Object.assign(new Error(texto), { status });
  * @param {object} deps banco, motor, pastaExiste(maquina, caminho), vigia ({ watch }), log(linha)
  */
 export function createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }) {
-  return async function abrirDemanda({ titulo, pasta, projeto, spec, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, roteiro = true, aoAbrir }) {
+  return async function abrirDemanda({ titulo, pasta, projeto, spec, ficha, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, roteiro = true, aoAbrir }) {
     await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta, conferirPasta);
-    const demanda = novaDemanda({ titulo, pasta, projeto, spec });
+    const demanda = novaDemanda({ titulo, pasta, projeto, spec, ficha });
     banco.criarDemanda(demanda);
     const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo, roteiro });
     aoAbrir?.(sessionId);
@@ -320,7 +320,6 @@ export function createActionRoutes(deps) {
   async function handleFilha(req, res, id) {
     const body = await readJson(req, res);
     if (!body) return undefined;
-    if (body.cartao === undefined && body.ticket !== undefined) return handleFilhaDoTicket(res, id, body);
     if (body.recusar === true) {
       try {
         motor.recusarFilha(id, { cartao: body.cartao, motivo: motivoDaRecusa(body.motivo) });
@@ -335,16 +334,24 @@ export function createActionRoutes(deps) {
     if (!cartao || cartao.id !== body.cartao) return sendJson(res, 409, { success: false, error: 'o cartão já foi respondido' });
     if (!maquinas().includes(body.maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma das Máquinas do cartão' });
     const demanda = banco.demanda(banco.sessao(id)?.demandaId);
+    return abrirAFilha(res, id, demanda, body.maquina, cartao.repositorio, cartao.modo, (pasta) => motor.abrirFilha(id, { cartao: cartao.id, maquina: body.maquina, pasta }));
+  }
+
+  /**
+   * A filha numa Máquina (do cartão ou do Abrir sessão filha): a pasta do projeto de lá (ou o repositório dentro dela),
+   * conferida como na Nova demanda; `abrirNoMotor(pasta)` a abre. A filha entra na Família da principal e herda a vigia.
+   */
+  async function abrirAFilha(res, principalId, demanda, maquina, repositorio, modo, abrirNoMotor) {
     const projeto = demanda && cadastro().find((p) => chave(p.nome) === chave(demanda.projeto));
-    const raiz = projeto?.pastas[body.maquina];
-    if (!raiz) return sendJson(res, 400, { success: false, error: `o projeto ${demanda?.projeto ?? ''} não tem pasta na ${body.maquina}` });
-    const pasta = pastaDaFilha(raiz, cartao.repositorio);
+    const raiz = projeto?.pastas[maquina];
+    if (!raiz) return sendJson(res, 400, { success: false, error: `o projeto ${demanda?.projeto ?? ''} não tem pasta na ${maquina}` });
+    const pasta = pastaDaFilha(raiz, repositorio);
     try {
-      await conferirAbertura({ motor, pastaExiste, log }, body.maquina, pasta);
-      const sessionId = await motor.abrirFilha(id, { cartao: cartao.id, maquina: body.maquina, pasta });
-      panel.adopt(sessionId, { parentId: id });
-      if (vigia.isWatched(id)) vigia.watch(sessionId);
-      log(`filha aberta pelo painel: ${id.slice(0, 8)} → ${sessionId.slice(0, 8)} (${cartao.modo}, ${body.maquina})`);
+      await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta);
+      const sessionId = await abrirNoMotor(pasta);
+      panel.adopt(sessionId, { parentId: principalId });
+      if (vigia.isWatched(principalId)) vigia.watch(sessionId);
+      log(`filha aberta pelo painel: ${principalId.slice(0, 8)} → ${sessionId.slice(0, 8)} (${modo}, ${maquina})`);
       return sendJson(res, 200, { success: true, data: { sessionId } });
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { success: false, error: error.message });
@@ -357,28 +364,48 @@ export function createActionRoutes(deps) {
   const ticketsAbrindo = new Set();
 
   /**
-   * A filha de um Ticket livre, pedida pelo dono no Mapa (#251): { ticket, pedido, repositorio, modo, maquina } na
-   * principal `id`, sem cartão. O Ticket tem de ser da Spec da Demanda e estar livre no GitHub agora, e não ter filha
-   * viva. O título é "#N · título"; na Livre, o painel assume a issue pelo `gh` do Mac antes de abrir. Pede o Abrir sessões.
+   * Abrir sessão filha (#245): o dono pede, na página da Demanda, uma filha da principal aberta dela, na Máquina que
+   * escolheu ({ pedido, repositorio, modo, maquina, titulo? }). O mesmo Ajuste da Nova demanda. A principal recebe o
+   * Recado do painel (src/motor.js, abrirFilhaDoDono). Com `ticket`, a filha de um Ticket livre pelo Mapa (#251).
    */
-  async function handleFilhaDoTicket(res, id, body) {
-    if (!isOn('launch')) return forbidden(res);
-    const principal = banco.sessao(id);
-    if (!principal?.demandaId || principal.principalId || principal.encerradaEm) {
-      return sendJson(res, 409, { success: false, error: 'só a principal viva de uma Demanda abre filhas' });
+  async function handleFilhaDoDono(req, res, demandaId) {
+    if (!isOn('launch')) {
+      req.resume();
+      return forbidden(res);
     }
-    const demanda = banco.demanda(principal.demandaId);
-    if (demanda.concluidaEm) return sendJson(res, 409, { success: false, error: 'a demanda já foi concluída' });
-    if (!demanda.spec) return sendJson(res, 409, { success: false, error: 'a demanda não tem Spec ligada' });
+    const body = await readJson(req, res);
+    if (!body) return undefined;
+    if (!banco) return sendJson(res, 409, { success: false, error: 'o motor está desligado' });
+    const demanda = banco.demanda(demandaId);
+    if (!demanda) return sendJson(res, 404, { success: false, error: 'demanda não encontrada' });
+    if (demanda.concluidaEm) return sendJson(res, 409, { success: false, error: 'a Demanda já foi concluída' });
+    // A principal é a aberta sem mãe; a de leitura que passou para Livre deu lugar à nova, a mais recente.
+    const principal = banco.sessoesDaDemanda(demandaId).filter((s) => !s.principalId && !s.encerradaEm).at(-1);
+    if (!principal) return sendJson(res, 409, { success: false, error: 'a Demanda não tem Sessão principal aberta' });
     if (!maquinas().includes(body.maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma das Máquinas do cartão' });
-    const projeto = cadastro().find((p) => chave(p.nome) === chave(demanda.projeto));
-    const raiz = projeto?.pastas[body.maquina];
-    if (!raiz) return sendJson(res, 400, { success: false, error: `o projeto ${demanda.projeto} não tem pasta na ${body.maquina}` });
+    const projeto = cadastro().find((p) => chave(p.nome) === chave(demanda.projeto)) ?? null;
+    if (body.ticket !== undefined) return filhaDoTicket(res, demanda, principal, projeto, body);
+    let pedido;
+    try {
+      pedido = pedidoDoDono(body, projeto);
+    } catch (error) {
+      return sendJson(res, 400, { success: false, error: error.message });
+    }
+    return abrirAFilha(res, principal.id, demanda, body.maquina, pedido.repositorio, pedido.modo, (pasta) => motor.abrirFilhaDoDono(principal.id, { ...pedido, maquina: body.maquina, pasta }));
+  }
+
+  /**
+   * A filha de um Ticket livre, pedida pelo dono no Mapa (#251). O Ticket tem de ser da Spec da Demanda e estar livre
+   * no GitHub agora, e não ter filha viva. O título é "#N · título"; na Livre, o painel assume a issue pelo `gh` do Mac
+   * depois de conferir a pasta e antes de abrir.
+   */
+  async function filhaDoTicket(res, demanda, principal, projeto, body) {
+    if (!demanda.spec) return sendJson(res, 409, { success: false, error: 'a demanda não tem Spec ligada' });
     if (typeof body.ticket !== 'string' || !body.ticket) return sendJson(res, 400, { success: false, error: 'diga o Ticket, no formato dono/repo#N' });
-    if (ticketsAbrindo.has(body.ticket.toLowerCase())) return sendJson(res, 409, { success: false, error: 'a filha deste Ticket já está abrindo' });
-    const viva = banco.sessoesDaDemanda(demanda.id).find((s) => !s.encerradaEm && s.ticket?.toLowerCase() === body.ticket.toLowerCase());
-    if (viva) return sendJson(res, 409, { success: false, error: `o ${body.ticket} já tem a filha «${viva.titulo}»` });
     const marca = body.ticket.toLowerCase();
+    if (ticketsAbrindo.has(marca)) return sendJson(res, 409, { success: false, error: 'a filha deste Ticket já está abrindo' });
+    const viva = banco.sessoesDaDemanda(demanda.id).find((s) => !s.encerradaEm && s.ticket?.toLowerCase() === marca);
+    if (viva) return sendJson(res, 409, { success: false, error: `o ${body.ticket} já tem a filha «${viva.titulo}»` });
     ticketsAbrindo.add(marca);
     try {
       let mapa;
@@ -395,32 +422,15 @@ export function createActionRoutes(deps) {
       }
       let pedido;
       try {
-        pedido = pedidoDaFilha({
-          titulo: `${ticket.rotulo} · ${ticket.titulo}`.slice(0, MAX_TITULO), pedido: body.pedido, repositorio: body.repositorio, modo: body.modo,
-          porque: 'pedida pelo dono no Mapa da demanda', ticket: ticket.ref,
-        }, projeto);
+        pedido = pedidoDoDono({ ...body, titulo: `${ticket.rotulo} · ${ticket.titulo}`.slice(0, MAX_TITULO), ticket: ticket.ref }, projeto);
       } catch (error) {
         return sendJson(res, 400, { success: false, error: error.message });
       }
-      const pasta = pastaDaFilha(raiz, pedido.repositorio);
-      await conferirAbertura({ motor, pastaExiste, log }, body.maquina, pasta);
-      // Só a Livre entrega o PR que fecha a issue; a de leitura só lê o Ticket e não o toma de ninguém.
-      if (pedido.modo === 'livre') {
-        try {
-          await assumirTicket({ run, ticket: ticket.ref });
-        } catch (error) {
-          return sendJson(res, 502, { success: false, error: error.message });
-        }
-      }
-      const sessionId = await motor.abrirFilhaDoDono(id, { titulo: pedido.titulo, pedido: pedido.pedido, modo: pedido.modo, ticket: ticket.ref, maquina: body.maquina, pasta });
-      panel.adopt(sessionId, { parentId: id });
-      if (vigia.isWatched(id)) vigia.watch(sessionId);
-      log(`filha do Ticket ${ticket.ref} aberta pelo painel: ${id.slice(0, 8)} → ${sessionId.slice(0, 8)} (${pedido.modo}, ${body.maquina})`);
-      return sendJson(res, 200, { success: true, data: { sessionId } });
-    } catch (error) {
-      if (error.status) return sendJson(res, error.status, { success: false, error: error.message });
-      if (!['encerrada', 'em-andamento', 'nao-encontrada'].includes(error.code)) logError('abrir filha do Ticket', error);
-      return sendMotorError(res, error);
+      return await abrirAFilha(res, principal.id, demanda, body.maquina, pedido.repositorio, pedido.modo, async (pasta) => {
+        // Só a Livre entrega o PR que fecha a issue; a de leitura só lê o Ticket e não o toma de ninguém.
+        if (pedido.modo === 'livre') await assumirTicket({ run, ticket: ticket.ref }).catch((error) => { throw Object.assign(error, { status: 502 }); });
+        return motor.abrirFilhaDoDono(principal.id, { ...pedido, maquina: body.maquina, pasta });
+      });
     } finally {
       ticketsAbrindo.delete(marca);
     }
@@ -519,6 +529,7 @@ export function createActionRoutes(deps) {
       }
       if (pathname === '/api/settings') await handleSettings(req, res);
       else if (pathname === '/api/demandas') await handleDemanda(req, res);
+      else if (demandaRoute?.[2] === 'filha') await handleFilhaDoDono(req, res, demandaRoute[1]);
       else if (demandaRoute) await handleDemandaAcao(req, res, demandaRoute[1], demandaRoute[2]);
       else {
         const [, id, action] = sessionRoute;

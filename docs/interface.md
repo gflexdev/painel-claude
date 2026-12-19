@@ -456,6 +456,13 @@ botões) e só valores que já são tokens: nenhum token novo.
   (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
   volta à sessão no mesmo turno e nunca aparece ao dono.
+- **O que a Análise da ficha decidiu fora dos quadros (#248):** a proposta traz só o texto de cada Bloco; aceitar
+  mantém os dados que o painel lê (repositórios, ambientes) como estão hoje, e o "Hoje" mostra esses dados numa linha
+  cada, antes do texto. O teto vale ao aceitar, no Bloco, não na entrega. Enquanto há proposta sem resposta, a
+  subpágina da Ficha é a proposta (sem a lateral; o teto vai no pé); quando todo Bloco proposto tem resposta, a Ficha
+  volta. **Analisar a ficha** fica ao lado de Editar a ficha quando não há Análise em curso, e analisar de novo
+  conclui a Análise anterior ainda aberta. No Detalhe, a entrega do tipo Ficha não abre a faixa "Concluir a
+  demanda?": ela traz o link **Responder a proposta**, que leva à subpágina.
 
 ## Demanda (#225, quadros em `docs/redesign/demanda/`, aprovados em 19/12)
 
@@ -552,19 +559,38 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     recusa.
   - A pergunta de uma filha no Espera você leva o Ticket, o título e a Máquina ("#237 · Regras do painel, na macbook,
     pergunta"), a frase da Situação dela e Responder, que abre o Detalhe dela.
-  - O botão **Abrir sessão filha** da página fica para o #245.
+  - O botão **Abrir sessão filha** da página entrou com o #245 (abaixo).
+- **O que o #245 construiu, e como** (o Abrir sessão filha):
+  - O botão aparece com o Abrir sessões ligado, na Demanda aberta que tem a principal aberta. É um `projeto-botao`
+    (pílula, como o Concluir demanda ao lado), não o canto de 12 px do quadro; no estreito vai na largura toda.
+  - A janela `#filha-janela` usa a moldura do Passar para Livre (`#livre` em modos.css) e as Máquinas do cartão
+    (`maquinaNaEscolha`, em cartao-maquina-view.js). O título fica no tamanho do Passar para Livre: a 320 px ele quebra
+    em duas linhas (o Cel do quadro tem 19 px, sem token; com 18 ou 20 px quebraria também). O Pedido tem três linhas
+    também no celular (o Cel desenha cinco).
+  - O Modo são pílulas `projeto-botao` com `aria-pressed`, na altura de toque de 44 px (o quadro tem 36).
+  - A janela não tem campo de título, como o quadro: o título da filha é a primeira linha do pedido, até 60 caracteres.
+  - "Tela cheia no celular" é a folha do Passar para Livre, com 10 px de margem, como o Cel-Demanda-Cartao desenha.
+    O ✕, o Cancelar, o Esc e o toque fora não fecham a janela com o pedido indo; o Esc e o toque fora também não a
+    fecham com o Pedido escrito.
+  - A principal fica sabendo pela conversa (decidido com o dono em 19/12): a linha "Filha aberta na <Máquina> por você"
+    do cartão e um **Recado do painel** (GLOSSARY), um item recolhido à parte como o Roteiro, com o id, o título, o
+    modo, a branch e o pedido da filha. Ele entra no turno em curso; com a principal parada, abre um turno; Desligada,
+    religa. A resposta ao dono não espera o recado; o recado que falha fica na conversa da principal, para o dono
+    contar a ela.
 - **O que o #251 construiu, e como** (a filha de cada Ticket):
   - A linha da filha vem das Sessões da página (o Ticket gravado nela), ao vivo, e não do GitHub: "filha na vps-dev,
     terminou", na cor da Situação e com o Clawd, um link ao Detalhe dela. O Ticket feito segue dizendo "feito".
-  - O **Abrir filha** aparece no livre sem filha viva, com ou sem responsável no GitHub (o #240 do quadro). A filha
-    encerrada de um livre deixa a linha dela e devolve o botão. Ticket bloqueado ou feito não tem o botão.
+  - O **Abrir filha** aparece no livre sem filha viva, com ou sem responsável no GitHub (o #240 do quadro), nas mesmas
+    condições do Abrir sessão filha. A filha encerrada de um livre deixa a linha dela e devolve o botão. Ticket
+    bloqueado ou feito não tem o botão.
   - O livre com filha viva troca o círculo pelo tracejado com o ponto do quadro.
-  - A janela (`janela-filha-view.js`) é o caso 4 do Web-Demanda-Cartao num `<dialog>` neutro, sem o coral: ela não
-    espera você, é você quem pede. O Modo são rádios em pílula, não botões com `aria-pressed`: o grupo anda com as setas
-    e o leitor diz qual está marcado. A 320 px ela fica a 14 px das bordas e rola por dentro, como no Cel.
+  - A janela é a `#filha-janela` do #245, com o Ticket (o estado 4 do Web-Demanda-Cartao): o título "#N · título", a
+    linha "Filha de Ticket…", o link da issue e o Pedido já escrito com o link dela. Ela vai à mesma rota, com `ticket`
+    e `titulo`.
   - Abrir a Livre assume a issue no GitHub pelo `gh` do Mac antes de a filha nascer (se não assumir, nada abre e o erro
-    fica na janela); o Roteiro da filha de Ticket também manda assumir, para a filha que a principal abre pela
-    `abrir_filha`. A filha de leitura (Investigação, Análise) não assume nem leva o Roteiro: ela não entrega PR.
+    fica na janela); o Roteiro da filha de Ticket (o da Sessão filha, com assumir e fechar a issue) também manda
+    assumir, para a filha que a principal abre pela `abrir_filha`. A filha de leitura (Investigação, Análise) não assume
+    e leva só o Roteiro da Sessão filha: ela não entrega PR.
   - O bloqueado com filha (a que a principal abriu) mostra a linha dela e também "bloqueado por …".
   - O PR do Ticket é o da branch da filha dele; sem PR na branch, o que fecha o Ticket.
 

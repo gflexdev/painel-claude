@@ -68,7 +68,7 @@
 /* ---------- Nova demanda ---------- */
 :is(#launch, #projeto-janela) .launch-form { gap: var(--passo); }
 :is(#launch, #projeto-janela) .launch-field { gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }
-:is(#launch, #projeto-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input {
+:is(#launch, #projeto-janela, #filha-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input {
   min-height: 46px;
   padding: var(--cb-esp-2-5) var(--cb-esp-3);
   border: 1px solid var(--cb-linha-forte);
@@ -78,11 +78,11 @@
   font: 400 var(--cb-letra-nome) / 1.45 var(--cb-fonte-texto);
   transition: border-color var(--cb-rapido);
 }
-@media (hover: hover) { :is(#launch, #projeto-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); } }
-:is(#launch, #projeto-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
+@media (hover: hover) { :is(#launch, #projeto-janela, #filha-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input:hover { border-color: color-mix(in srgb, var(--cb-tinta) 30%, transparent); } }
+:is(#launch, #projeto-janela, #filha-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 1px; border-color: transparent; }
 /* Quatro linhas, como o rows="4" do quadro: 4 × 15 × 1.45 + 24 de respiro + 2 de borda. */
 #launch textarea.launch-input { resize: none; min-height: 113px; padding: var(--cb-esp-3); }
-#launch select.launch-input { height: 46px; padding-block: 0; }
+:is(#launch, #filha-janela) select.launch-input { height: 46px; padding-block: 0; }
 
 /* Modelo: pílulas de escolha única (Nova demanda). */
 .launch-pilulas { display: flex; gap: var(--cb-esp-2); }
@@ -250,7 +250,7 @@
 @media (max-width: 520px) {
   :is(#launch, #settings, #projeto-janela, #fin-correcao, #fin-regras).picker { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: var(--cb-raio-cartao); }
   :is(#launch, #settings, #projeto-janela, #fin-correcao, #fin-regras, #fin-filtros) .picker-card { padding: var(--cb-esp-5) var(--cb-esp-4-5) calc(var(--cb-esp-5) + env(safe-area-inset-bottom)); }
-  :is(#launch, #projeto-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input { font-size: var(--cb-letra-g); }
+  :is(#launch, #projeto-janela, #filha-janela, #fin-correcao, #fin-regras, #fin-filtros, .fin-ext-filtros) .launch-input { font-size: var(--cb-letra-g); }
   #settings .push-btn { height: 44px; }
   :is(#settings, #launch, #fin-correcao, #fin-regras, #fin-filtros) .picker-head form { margin-block: calc(-1 * var(--cb-esp-2-5)); }
 }

@@ -152,7 +152,8 @@ vermelho, PR recusado).
 _Evitar_: categoria, tipo de erro
 
 **Análise**:
-Modo de só leitura que entrega plano, spec ou decisões.
+Modo de só leitura que entrega plano, spec ou decisões. A **Análise da ficha** entrega, em vez disso, a proposta da
+**Ficha** (o tipo ficha) e não troca de modo.
 
 **Revisão**:
 Modo em que o dono, como Maintainer, revisa o PR de uma **Change** no clone, sem worktree, e publica o review com
@@ -170,7 +171,8 @@ _Evitar_: modo plan
 
 **Entrega**:
 O que uma sessão de leitura entrega à demanda pela ferramenta `entregar`: achados, proposta, plano, spec ou
-decisões. A mais nova sem resposta pede "Concluir a demanda?". Na **Investigação** de uma **Divergência**, ela leva às
+decisões. A mais nova sem resposta pede "Concluir a demanda?". A da **Análise da ficha** é a proposta da **Ficha**,
+**Bloco** a **Bloco**, e se responde na **Ficha**, não pela faixa de concluir. Na **Investigação** de uma **Divergência**, ela leva às
 duas saídas da **Divergência**.
 _Evitar_: relatório
 
@@ -191,6 +193,12 @@ O passo a passo de um papel (ser **Sessão principal**, ser filha de um **Ticket
 investigar uma **Divergência**), versionado no painel e colado pelo painel no primeiro pedido da sessão. Nunca fica
 para o agente decidir se carrega.
 _Evitar_: skill (sozinho), prompt
+
+**Recado do painel**:
+O que o painel conta a uma **Sessão do motor** sem ser um pedido do dono, numa mensagem à parte que a conversa mostra
+recolhida, como o **Roteiro**: a **Sessão filha** que o dono abriu pela página da **Demanda** vai à **Sessão principal**
+assim (#245). Não é o **Aviso**, que vai ao aparelho do dono.
+_Evitar_: aviso, nota
 
 **Sessão do motor**:
 Sessão aberta e conduzida pelo próprio painel (pelo Agent SDK), com a conversa no detalhe.
@@ -456,7 +464,9 @@ _Evitar_: pendência, alerta
 - Uma **Sessão filha** de **Demanda** nasce de dois jeitos: a **Sessão principal** propõe, com o porquê, ou o dono
   pede. Nos dois, o dono escolhe a **Máquina** num cartão, com a sugestão da **Escolha da máquina** marcada; nada abre
   sem o clique dele
-- Quando uma **Sessão filha** acaba o turno, a **Sessão principal** acorda sozinha com o resumo dela
+- Quando uma **Sessão filha** acaba o turno, a **Sessão principal** acorda sozinha com o resumo dela (o que fez e o que
+  falta, pela ferramenta `relatar`), a branch e o commit. O turno sem relato chega como "terminou sem relato", com o fim
+  da resposta da filha
 - Toda sessão que escreve código tem worktree próprio, criado na **Máquina** dela a partir da branch base no GitHub;
   **Revisão** e **Publicação** são as únicas no clone, sem worktree. Investigação e Análise só leem e não precisam
 - O worktree não passa de uma **Máquina** a outra; o que passa é a branch, pelo GitHub. Uma branch tem um escritor só

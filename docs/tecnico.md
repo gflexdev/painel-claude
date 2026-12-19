@@ -183,8 +183,9 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/sessions/:id/modo` | `{ modo }`: troca Investigação ↔ Análise na mesma sessão. 200 `{ status }`; 400 se não for de leitura para leitura; 409 nas sessões de fora |
 | `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 403 com o Ajuste "Abrir sessões" (`launch`) desligado; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
-| `POST /api/sessions/:id/filha` | a resposta do dono ao cartão de Máquina da principal `:id` (#243): `{ cartao, maquina }` abre a filha na Máquina, na pasta do projeto lá (ou no repositório de dentro dela), e responde à `abrir_filha` com o id; `{ cartao, recusar: true, motivo }` (até 500) responde com o motivo. Abrir pede o Ajuste `launch` (403); recusar, não. 200 `{ sessionId }` (a filha) ou, na recusa, `{ id }` (a principal); 400 com o motivo (Máquina fora da lista, projeto sem pasta nela, motivo vazio); 409 se o cartão já foi respondido ou ainda está abrindo. Sem `cartao` e com `{ ticket, pedido, repositorio, modo, maquina }`, a filha de um Ticket livre pelo Mapa (#251): o Ticket (`dono/repo#N`) tem de ser sub-issue da Spec da Demanda e estar livre no GitHub agora (o Mapa é relido), e sem filha viva; o título é "#N · título"; na Livre, o `gh` do Mac assume a issue (`gh issue edit --add-assignee @me`) antes de abrir, e a filha leva o Roteiro da filha de Ticket (a de leitura, nenhum dos dois). Pede o `launch`; 409 se a sessão não é a principal viva, a Demanda não tem Spec, o Ticket não está livre ou já tem filha; 502 se o GitHub não respondeu ou a issue não foi assumida (nada abre) |
+| `POST /api/sessions/:id/filha` | a resposta do dono ao cartão de Máquina da principal `:id` (#243): `{ cartao, maquina }` abre a filha na Máquina, na pasta do projeto lá (ou no repositório de dentro dela), e responde à `abrir_filha` com o id; `{ cartao, recusar: true, motivo }` (até 500) responde com o motivo. Abrir pede o Ajuste `launch` (403); recusar, não. 200 `{ sessionId }` (a filha) ou, na recusa, `{ id }` (a principal); 400 com o motivo (Máquina fora da lista, projeto sem pasta nela, motivo vazio); 409 se o cartão já foi respondido ou ainda está abrindo. |
 | `GET /api/demandas/:id` | a página da Demanda: `{ demanda: { id, titulo, projeto, cliente, criadaEm, concluidaEm, spec, specUrl }, estado, espera: [{ sessaoId, cartao }], sessoes: [{ id, nome, papel, modo, maquina, branch, base, ticket, status, desligada, deFora, limpeza }], sobras: [{ sessaoId, maquina, worktree, limpeza, motivo, em }] }` (as do motor e depois as ligadas, com `deFora`; `papel` é `principal` ou `filha`; `espera`, os cartões de Máquina abertos (#243); `limpeza` e as Sobras: veja "Sobras"). Só o token; 404 sem a demanda; 409 sem o banco |
+| `POST /api/demandas/:id/filha` | o Abrir sessão filha (#245): `{ pedido, repositorio, modo, maquina, titulo? }` abre uma filha da principal aberta da Demanda (o título, sem `titulo`, é a primeira linha do pedido), e a principal recebe o Recado do painel. Com `ticket` (`dono/repo#N`), a filha de um Ticket livre pelo Mapa (#251): o Ticket tem de ser sub-issue da Spec e estar livre no GitHub agora (o Mapa é relido), sem filha viva; o título é "#N · título"; na Livre, o `gh` do Mac assume a issue (`gh issue edit --add-assignee @me`) antes de abrir, e a filha leva o Roteiro da filha de Ticket. Pede o `launch` (403); 200 `{ sessionId }`; 400 com o motivo; 404 sem a Demanda; 409 se concluída, sem principal aberta, sem Spec, com o Ticket fora de livre ou já com filha; 502 se o GitHub não respondeu ou a issue não foi assumida (nada abre) |
 | `GET /api/demandas/:id/mapa` | o Mapa da demanda (#250, `src/mapa.js`): o `gh api graphql` do Mac, pelo runner, lê as sub-issues da Spec com o estado, os responsáveis, os bloqueios nativos e o PR que fecha cada uma, a cada pedido e sem guardar. `{ spec: { texto, numero, titulo, url }, tickets: [{ rotulo, ref, titulo, url, estado: feito \| livre \| bloqueado, bloqueadoPor, responsaveis, pr }], lidoEm }` (`ref`: `dono/repo#N`, o Ticket gravado na filha). O `pr` é o da branch da filha mais nova do Ticket (#251), lido na mesma consulta; sem filha ou sem PR na branch, o que fecha o Ticket; sem Spec, `{ spec: null, tickets: [], lidoEm: null }`. O fechado como não planejado ou duplicado sai. Só o token; 404 sem a demanda; 502 com o motivo (a issue que não existe, o repositório sem acesso, o `gh` sem login) |
 | `POST /api/demandas/:id/spec` | liga ou troca a Spec: `{ spec: 'dono/repo#N' }` (migração 20, `demanda.spec`). Ajuste `launch`. 200 `{ spec }`; 400 fora do formato; 404 sem a demanda |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova, encerra as sessões vivas e limpa o worktree de todas (as já encerradas tentam de novo); continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
@@ -286,7 +287,7 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
   de cada cliente em texto um Cliente (a grafia do projeto mais antigo vence). A migração 19 (#234) põe em `cliente.ficha`
   os Blocos gravados da Ficha do cliente, em JSON (`[{ chave, titulo?, texto, nada, bancos? }]`, só os que não estão
   vazios); os fixos, o teto e a conta dos caracteres estão em `public/blocos.js`, que o servidor e a tela usam. A
-  migração 23 (#243) dá à `sessao` o `principal_id` (a filha aponta para a principal; o papel vem dele), o `titulo` (o
+  migração 24 (#243) dá à `sessao` o `principal_id` (a filha aponta para a principal; o papel vem dele), o `titulo` (o
   nome que a principal deu à filha) e o `ticket` (`dono/repo#N`, que entra no nome da branch e nas Regras).
 - **Sobras** (ADR 0015, #246): encerrar uma sessão com worktree roda o script de limpeza na Máquina dela
   (`src/worktree.js`), que remove o worktree e a branch local só se não há mudança sem commit e todo commit está no
@@ -614,9 +615,16 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   `--`), e o `ssh` passa se o comando remoto passar. O `PreSkillShellCommand` (os `` !`…` `` das
   skills) recusa o que não passa, porque não tem cartão. Os matchers têm `timeout` de 60 s (o cartão espera no `canUseTool`, não no hook) e `onFailure: 'block'`.
 - **Ferramentas do painel:** um servidor `createSdkMcpServer({ name: 'painel' })` por sessão de leitura
-  (`src/ferramentas-painel.js`): `mcp__painel__entregar({ tipo, texto })` grava a entrega na demanda e
+  (`src/ferramentas-painel.js`): `mcp__painel__entregar({ tipo, texto })` grava a entrega na demanda (na Análise da
+  ficha, #248, `{ tipo: 'ficha', blocos: [{ chave, texto }], notou? }`, conferido por `propostaDaFicha`) e
   `mcp__painel__propor_modo({ modo, motivo })` guarda a proposta em `sessao.proposta_*`. O hook as libera sem cartão.
-  A filha não as recebe. A **principal** de uma Demanda (em todo modo; no Livre, só ela, com `allowedTools`) recebe
+  A filha não as recebe: tem só a `mcp__painel__relatar({ feito, falta })` (#244, com `allowedTools`), que guarda na
+  memória do motor o relato do turno (vale o último). No `result` de cada turno da filha, depois do push, o motor manda
+  à principal pelo `enviar` (a Desligada retoma; a encerrada não recebe) o recado de `recadoDaFilha` (`src/filha.js`):
+  o título, o relato, a branch e o commit (ou o push que falhou, ou "Sem branch" sem worktree). Turno sem relato manda
+  "terminou sem relato" com o fim da resposta (o `result`, ou o último texto dela no result de erro), até 600
+  caracteres. O turno interrompido pelo dono não acorda a principal, e o relato dele, como o de um turno que caiu, não
+  vale para o seguinte. A queda no meio do turno (sem `result`) não acorda ninguém. A **principal** de uma Demanda (em todo modo; no Livre, só ela, com `allowedTools`) recebe
   `mcp__painel__abrir_filha({ titulo, pedido, repositorio, modo, porque, ticket? })` (#243, `src/filha.js` valida): a
   chamada põe o cartão de Máquina na memória do motor (a principal fica "esperando você") e só volta com a resposta do
   dono pela `POST /api/sessions/:id/filha`, ou quando a principal é encerrada, desligada ou interrompida. Um cartão por
@@ -627,7 +635,15 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   e na troca como "Modo agora: X." mais a instrução. A conversa separa o prefixo num item recolhível.
 - **Roteiro da principal** (ADR 0016, #242): a sessão de uma Demanda leva no primeiro pedido, depois da instrução do
   modo, o texto de `src/roteiros.js` entre `[Roteiro da Sessão principal]` e `[Fim do roteiro]`; a conversa o mostra
-  num item próprio, como a instrução. A sessão de uma Ação e a filha antiga (`parentId`) não levam.
+  num item próprio, como a instrução. A sessão de uma Ação e a filha antiga (`parentId`) não levam. A Sessão filha
+  (`principalId`) leva no lugar o `ROTEIRO_DA_FILHA` (#244): fazer o pedido e relatar pela `relatar` ao fim de cada
+  turno.
+- **Análise da ficha** (#248): `POST /api/projetos/:nome/analise` abre a Demanda (`demanda.ficha = 'projeto'`) no modo
+  Análise com o Roteiro da Análise da ficha e conclui a anterior ainda aberta; o modo não troca (`FICA_NA_ANALISE`). A
+  proposta fica em `entrega.ficha` (migração 23) e o dono a responde Bloco a Bloco por
+  `POST /api/projetos/:nome/ficha/proposta { entrega, chave, resposta: aceitar|descartar, texto? }`, que salva o
+  Bloco aceito na Ficha (com o teto) e marca a entrega respondida quando todo Bloco proposto tem resposta. O
+  `GET /api/projetos/:nome` traz a Análise mais nova em `analise`.
 - **Trocar, passar para Livre e concluir:** `trocarModo` grava o modo (a trava muda na hora) e manda a instrução
   pelo `enviar`; `passarParaLivre` abre a sessão Livre (herda a mãe e a vigia) e só então encerra a de leitura e, se a
   entrega foi anexada, a marca como respondida; um segundo

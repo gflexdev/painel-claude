@@ -10,33 +10,30 @@ import {
 import { el } from './format.js';
 
 /**
- * Uma Máquina por cartão, cada uma um rádio (o grupo nativo anda com as setas) sob o cartão inteiro: a peça comum do
- * cartão da principal e da janela da filha de um Ticket (#251).
- * @param {{ escolha: object, marcada: string | null, nome: string, aoMarcar: (id: string) => void }} opcoes `escolha`: a
- *   GET /api/escolha; `nome`: o do grupo de rádios
- * @returns {HTMLElement[]}
+ * Uma Máquina da escolha (GET /api/escolha): o rádio sob o cartão inteiro, com o selo da sugerida e as três linhas. Do
+ * cartão da filha e da janela Abrir sessão filha (filha-janela.js).
+ * @param {object} m @param {object} escolha
+ * @param {{ marcada: string | null, grupo: string, aoMarcar: () => void }} opcoes `grupo`: o name dos rádios
  */
-export function cartoesDasMaquinas({ escolha, marcada, nome, aoMarcar }) {
-  return escolha.maquinas.map((m) => {
-    const { ocupacao, estado, rede } = linhasDaMaquina(m, escolha);
-    const rotulo = el('label', 'mq');
-    if (m.id === marcada) rotulo.classList.add('marcada');
-    if (!m.elegivel) rotulo.classList.add('filtrada');
-    const radio = el('input');
-    radio.type = 'radio';
-    radio.name = nome;
-    radio.value = m.id;
-    radio.checked = m.id === marcada;
-    radio.dataset.foco = `filha-mq:${m.id}`;
-    radio.addEventListener('change', () => aoMarcar(m.id));
-    const topo = el('span', 'mq-topo');
-    topo.append(el('span', 'mq-nome', m.nome));
-    if (m.id === escolha.sugerida) topo.append(el('span', 'mq-selo', 'sugerida'));
-    const linhaDoEstado = el('span', `mq-linha${estado.alerta ? ' alerta' : ''}`, estado.texto);
-    const linhaDaRede = el('span', `mq-rede${rede.alcanca ? '' : ' nao'}`, rede.texto);
-    rotulo.append(radio, topo, el('span', 'mq-linha', ocupacao), linhaDoEstado, linhaDaRede);
-    return rotulo;
-  });
+export function maquinaNaEscolha(m, escolha, { marcada, grupo, aoMarcar }) {
+  const { ocupacao, estado, rede } = linhasDaMaquina(m, escolha);
+  const rotulo = el('label', 'mq');
+  if (m.id === marcada) rotulo.classList.add('marcada');
+  if (!m.elegivel) rotulo.classList.add('filtrada');
+  const radio = el('input');
+  radio.type = 'radio';
+  radio.name = grupo;
+  radio.value = m.id;
+  radio.checked = m.id === marcada;
+  radio.dataset.foco = `filha-mq:${m.id}`;
+  radio.addEventListener('change', aoMarcar);
+  const topo = el('span', 'mq-topo');
+  topo.append(el('span', 'mq-nome', m.nome));
+  if (m.id === escolha.sugerida) topo.append(el('span', 'mq-selo', 'sugerida'));
+  const linhaDoEstado = el('span', `mq-linha${estado.alerta ? ' alerta' : ''}`, estado.texto);
+  const linhaDaRede = el('span', `mq-rede${rede.alcanca ? '' : ' nao'}`, rede.texto);
+  rotulo.append(radio, topo, el('span', 'mq-linha', ocupacao), linhaDoEstado, linhaDaRede);
+  return rotulo;
 }
 
 /**
@@ -88,6 +85,8 @@ export function criarCartaoDaFilha({ api, sessaoId, cartao, projeto, agora, aoRe
     }
   }
 
+  const cartaoDeMaquina = (m) => maquinaNaEscolha(m, escolha, { marcada, grupo: `mq-${cartao.id}`, aoMarcar: () => { marcada = m.id; erro = ''; pintar(); } });
+
   function campo(rotulo, valor, classe = '') {
     return [el('dt', '', rotulo), el('dd', classe, valor)];
   }
@@ -107,7 +106,7 @@ export function criarCartaoDaFilha({ api, sessaoId, cartao, projeto, agora, aoRe
     );
     const maquinas = el('fieldset', 'mqs');
     maquinas.append(el('legend', 'cartao-filha-rotulo', 'Onde abre a filha'));
-    if (escolha) maquinas.append(...cartoesDasMaquinas({ escolha, marcada, nome: `mq-${cartao.id}`, aoMarcar: (id) => { marcada = id; erro = ''; pintar(); } }));
+    if (escolha) maquinas.append(...escolha.maquinas.map(cartaoDeMaquina));
     else maquinas.append(el('p', 'cartao-filha-nota', falhaDaEscolha || 'Lendo as Máquinas…'));
     const partes = [topo, el('p', 'cartao-filha-pedido', cartao.pedido), porque, dados, maquinas];
     const aviso = escolha && avisoDaMarcada(maquinaMarcada(), escolha);

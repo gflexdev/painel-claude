@@ -458,3 +458,54 @@ textarea.bloco-entrada { min-height: 120px; resize: vertical; }
 }
 .launch-onde svg { flex: none; margin-top: 1px; }
 .launch-onde b { font-weight: 600; color: var(--cb-tinta-forte); white-space: nowrap; }
+
+/* ---------- Análise da ficha (#248, quadros Web-Cad-Analise, Cel-Cad-Analise, Web-Cad-Projeto e Cad-Estados) ---------- */
+/* O selo do modo Análise (lilás) na faixa da proposta e na caixa de quem roda. */
+.proposta-modo {
+  display: inline-flex; align-items: center; height: 22px; margin-right: var(--cb-esp-2); padding: 0 var(--cb-esp-2); vertical-align: 2px;
+  border: 1px solid var(--cb-analise); border-radius: var(--cb-raio-pilula); color: var(--cb-analise-texto);
+  font-size: var(--cb-letra-mini); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.proposta-faixa {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-3) var(--cb-esp-4);
+  padding: var(--cb-esp-4) var(--cb-esp-5); border: 1px solid color-mix(in srgb, var(--cb-analise) 45%, transparent); border-radius: var(--cb-raio-cartao);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cb-analise) 14%, transparent), color-mix(in srgb, var(--cb-analise) 3%, transparent));
+}
+.proposta-faixa-texto { flex: 1 1 420px; min-width: 0; }
+.proposta-faixa h2 { margin: 0; color: var(--cb-tinta-forte); font-size: var(--cb-letra-g); font-weight: 600; }
+.proposta-faixa p { margin: var(--cb-esp-1) 0 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.45; }
+.proposta-progresso { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); min-width: 180px; }
+.proposta-achados { display: flex; flex-direction: column; gap: var(--cb-esp-2); padding: var(--cb-esp-3-5) var(--cb-esp-4); border: 1px solid var(--cb-linha); border-radius: var(--cb-raio-g); }
+.proposta-achados h3 { margin: 0; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.proposta-achados ul {
+  display: flex; flex-direction: column; gap: var(--cb-esp-1-5); margin: 0; padding: 0 0 0 var(--cb-esp-4-5);
+  color: var(--cb-tinta); font-size: var(--cb-letra); line-height: 1.5; overflow-wrap: anywhere;
+}
+.proposta-lados { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--cb-esp-3); }
+.proposta-versao { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); min-width: 0; padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid var(--cb-linha); border-radius: var(--cb-raio-m); }
+.proposta-versao h4 { margin: 0; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-mini); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.proposta-versao.proposto { border-color: color-mix(in srgb, var(--cb-analise) 45%, transparent); background: color-mix(in srgb, var(--cb-analise) 6%, transparent); }
+.proposta-versao.proposto h4 { color: var(--cb-analise-texto); }
+.proposta-versao .bloco-texto { font-size: var(--cb-letra); }
+.proposta-resposta { display: inline-flex; align-items: center; gap: var(--cb-esp-1-5); color: var(--cb-tinta-suave); font-size: var(--cb-letra-p); font-weight: 600; white-space: nowrap; }
+.proposta-resposta.aceito { color: var(--cb-parada-texto); }
+.bloco.respondido { background: transparent; }
+.bloco[data-proposta]:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+/* No bloco Fichas: a proposta na sua vez e a caixa de quem roda, terminou sem entrega ou foi respondida. */
+.analise-vez {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--cb-esp-2); padding: var(--cb-esp-2-5) var(--cb-esp-3);
+  border: 1px solid color-mix(in srgb, var(--cb-esperando) 35%, transparent); border-radius: var(--cb-raio-m); font-size: var(--cb-letra); line-height: 1.45;
+}
+.analise-vez p { flex: 1 1 160px; min-width: 0; margin: 0; }
+.analise-caixa {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--cb-esp-2); padding: var(--cb-esp-3-5) var(--cb-esp-4);
+  border: 1px dashed var(--cb-linha-forte); border-radius: var(--cb-raio-g); font-size: var(--cb-letra); line-height: 1.5;
+}
+.analise-caixa p { margin: 0; }
+.analise-caixa .analise-caixa-titulo { color: var(--cb-tinta-forte); font-weight: 600; }
+.analise-caixa .bloco-acoes { align-self: stretch; }
+@container (max-width: 640px) {
+  .proposta-faixa { padding: var(--cb-esp-3-5) var(--cb-esp-4); }
+  .proposta-progresso { width: 100%; min-width: 0; }
+  .proposta-lados { grid-template-columns: minmax(0, 1fr); }
+}
