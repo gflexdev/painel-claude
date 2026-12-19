@@ -507,7 +507,7 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     e, na Investigação e na Análise, "lendo no clone, sem worktree", que é o que acontece nelas.
   - O campo Spec entra com o #250. A linha da rede vem da Ficha desde o #235: "Rede do projeto: **oab-vpn**, da Ficha
     do cliente OAB-RJ", ou ", porque o projeto não tem Cliente" (internet). Os textos e os
-    estilos do cartão de Máquina ficam em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
+    estilos do cartão de Máquina ficaram em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
   - A página da Demanda é uma tela fora do menu (`demanda-view.js`): o menu segue marcando a visão de origem, e o
     título do alto diz "Demanda". Do Detalhe, o ‹ diz "Sessão" e volta a ele. Entram depois: o Espera você (#243) antes
     das Sessões, as Sobras (#246) depois delas e o Mapa (#250) na lateral `demanda-corpo`; o Abrir sessão filha (#243)
@@ -537,6 +537,22 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     Trocar abre no bloco do Mapa o mesmo campo do Ligar a Spec, já preenchido, com Cancelar.
   - A Spec no cabeçalho é um link para a issue, em código. A recusa do formato e a falha do GitHub usam o erro do bloco;
     a do GitHub leva ⚠ e Tentar de novo.
+- **O que o #243 construiu, e como:**
+  - O cartão de Máquina é a peça comum `cartao-maquina.js` (os textos, puros) com `cartao-maquina-view.js` (o DOM, que
+    lê a escolha e responde em `POST /api/sessions/<principal>/filha`) e `cartao-maquina.css`. Saíram de
+    `nova-demanda.js` e de `#launch` os textos e os estilos da escolha de Máquina.
+  - Cada Máquina é um rádio (o grupo nativo anda com as setas) sob o cartão inteiro. As linhas são as do quadro:
+    "Ocupação: N de M sessões", a Carga da sugerida, "Não sugerida: mais ocupada" ou o motivo do filtro em rosa, e a
+    rede ("alcança a rede: …", "sem … agora", "rede não conferida"). "Sem leitura há N min / Pode estar dormindo" do
+    quadro ainda não existe: a filtrada sem leitura diz o motivo da escolha.
+  - No estreito os botões dividem a largura (Abrir com o dobro) e, sem lugar, cada um vai para a sua linha: a 320 px
+    "Abrir na macbook mesmo assim" não cabe ao lado do Recusar….
+  - No Detalhe da principal o cartão fica no fim da conversa e os botões no pé (`motor-filha-botoes`), como a
+    Proposta. A linha da conversa depois da escolha não leva o Clawd nem o ↩ do quadro, só o texto e o tracejado da
+    recusa.
+  - A pergunta de uma filha no Espera você leva o Ticket, o título e a Máquina ("#237 · Regras do painel, na macbook,
+    pergunta"), a frase da Situação dela e Responder, que abre o Detalhe dela.
+  - O botão **Abrir sessão filha** da página fica para o #245.
 
 ## Peças prontas
 

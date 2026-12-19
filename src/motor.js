@@ -7,8 +7,10 @@
 // próxima mensagem a retoma com o mesmo id, na mesma máquina. Numa VPS o claude roda pelo ssh (src/remoto.js) e o
 // título, o contexto e o histórico vêm do transcript de lá, lido pelo runner da Carga. Nas sessões de leitura
 // (Investigação e Análise, src/modos.js) o query leva a trava (src/trava-motor.js) e as ferramentas do painel
-// (src/ferramentas-painel.js); a sessão Livre abre sem nenhum dos dois, mas num worktree próprio (src/worktree.js,
-// ADR 0015) que o painel sobe ao fim de cada turno e remove ao encerrar, se tudo subiu.
+// (src/ferramentas-painel.js); a sessão Livre abre sem a trava, mas num worktree próprio (src/worktree.js, ADR 0015)
+// que o painel sobe ao fim de cada turno e remove ao encerrar, se tudo subiu. A Sessão principal de uma Demanda, em
+// todo modo, tem a `abrir_filha` (#243): a chamada põe o cartão de Máquina e espera o dono escolher onde a filha abre
+// (abrirFilha) ou recusar (recusarFilha); a filha é da mesma Demanda e não abre outras.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -16,7 +18,8 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
 import { MAC_ID } from './config.js';
-import { acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
+import { ABRIR_FILHA, acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
+import { motivoDaRecusa, numeroDoTicket } from './filha.js';
 import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
 import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
@@ -56,6 +59,8 @@ const REFAZER_LIMPEZA_MS = Object.freeze({ pendente: 0, ficou: 10 * 60_000 });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
 const SEM_WORKTREE = 'Sem worktree: a pasta do projeto não é um clone git com origin, e a sessão abre nela.';
+const JA_HA_CARTAO = 'já há um cartão de Máquina esperando o dono: espere a resposta dele antes de propor outra filha';
+const semCartao = () => Object.assign(new Error('o cartão já foi respondido'), { code: 'sem-cartao' });
 /** Onde o claude da sessão roda: o worktree dela, se tiver; senão a pasta do projeto. */
 const pastaDe = (sessao) => sessao?.worktree ?? sessao?.cwd;
 const textoDaFila = (n) => (n === 1
@@ -138,8 +143,13 @@ export function createMotor(deps) {
   const conversas = new Map();
   /** id → os passos que esperam o resultado (tool_use_id → tool_use), entre uma mensagem do stream e outra. */
   const passosAbertos = new Map();
-  /** id → título da Demanda: o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
+  /** id → título da Demanda (ou o da filha): o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
   const titulos = new Map();
+  /**
+   * principal → o cartão de Máquina da `abrir_filha` que espera o dono ({ id, titulo, pedido, repositorio, modo, porque,
+   * ticket, desde, responder }). Só em memória: a chamada que espera morre com o processo.
+   */
+  const cartoes = new Map();
 
   const eventoBase = (id) => {
     const sessao = banco.sessao(id);
@@ -242,21 +252,57 @@ export function createMotor(deps) {
     if (saida) aoRecomendar();
   }
 
+  /** A abrir_filha: o cartão entra e a chamada espera; lança se já há um esperando. */
+  function pedirFilha(id, pedido, sinal) {
+    if (cartoes.has(id)) throw new Error(JA_HA_CARTAO);
+    return new Promise((responder) => {
+      cartoes.set(id, { ...pedido, id: randomUUID(), desde: agora(), responder });
+      sinal?.addEventListener('abort', () => soltarCartao(id, 'a chamada foi cancelada'), { once: true });
+      tocar(id);
+    });
+  }
+
+  /** A principal parou (encerrada, Desligada, interrompida): a chamada que esperava recebe a resposta, sem filha. */
+  function soltarCartao(id, porque) {
+    const cartao = cartoes.get(id);
+    if (!cartao) return;
+    cartoes.delete(id);
+    cartao.responder(`O cartão de Máquina saiu sem resposta do dono (${porque}); nenhuma filha abriu.`);
+    tocar(id);
+  }
+
+  /** O cartão que o dono responde: o que espera, com o mesmo id; senão já foi respondido. */
+  function cartaoAberto(id, cartaoId) {
+    const cartao = cartoes.get(id);
+    if (!cartao || cartao.id !== cartaoId) throw semCartao();
+    return cartao;
+  }
+
   /**
-   * Só nas sessões de leitura: a trava (hooks) e o servidor `painel` (entregar, propor_modo). A de leitura que pertence
-   * a uma Ação é a Investigação da Divergência dela: o servidor ganha as leituras travadas nessa Ação.
+   * O servidor `painel` e, nas de leitura, a trava (hooks). A de leitura tem entregar e propor_modo; a que pertence a uma
+   * Ação é a Investigação da Divergência dela: o servidor ganha as leituras travadas nessa Ação. A principal de uma
+   * Demanda tem a abrir_filha, liberada no modo auto. A Livre que não é principal (filha, Ação) fica sem nada.
    */
-  const opcoesDeLeitura = (id) => {
-    const acaoId = banco.sessao(id)?.acaoId;
-    const leituras = acaoId ? leiturasDaInvestigacao({
+  const opcoesDoPainel = (id) => {
+    const sessao = banco.sessao(id);
+    const deLeitura = ehLeitura(sessao.modo);
+    const principal = Boolean(ferramentas && sessao.demandaId && !sessao.principalId);
+    if (!deLeitura && !principal) return {};
+    const { acaoId } = sessao;
+    const leituras = deLeitura && acaoId ? leiturasDaInvestigacao({
       acaoId, banco, lerLog, raiaDe, agora, medicao,
       lerMensagens: (sessao) => lerMensagens(sessao.id, sessao),
       rodarNoMac: (script, opcoes) => run(MAQUINA_DO_MAC, script, opcoes),
     }) : null;
+    const acoes = acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue), aoPedirFilha: (pedido, sinal) => pedirFilha(id, pedido, sinal) });
     return {
-      hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
-        aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
-      mcpServers: { painel: servidorDoPainel(ferramentas, acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue) }), leituras) },
+      ...(deLeitura && {
+        hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
+          aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
+      }),
+      // A filha não entrega à Demanda nem propõe modo: o que ela acha vai à principal (relatar, #244).
+      mcpServers: { painel: servidorDoPainel(ferramentas, acoes, { leituras, deLeitura: deLeitura && !sessao.principalId, principal }) },
+      ...(principal && { allowedTools: [ABRIR_FILHA] }),
     };
   };
 
@@ -272,11 +318,11 @@ export function createMotor(deps) {
   const maquinaDoGit = (id) => maquinaDe(id) ?? MAQUINA_DO_MAC;
 
   /** A Livre de uma Demanda abre num worktree próprio; sem clone git com origin, na pasta, com o aviso. Lança se o git falhar. */
-  async function prepararWorktree(id, dono, modo) {
+  async function prepararWorktree(id, dono, modo, ticket) {
     if (!worktrees || modo !== 'livre' || dono.tipo !== 'demanda') return;
     let criado;
     try {
-      criado = await worktrees.criar(maquinaDoGit(id), { repo: dono.pasta, branch: nomeDaBranch(dono.titulo, id) });
+      criado = await worktrees.criar(maquinaDoGit(id), { repo: dono.pasta, branch: nomeDaBranch(dono.titulo, id, numeroDoTicket(ticket)) });
     } catch (erro) {
       throw new Error(`não consegui criar o worktree: ${erro.message}`);
     }
@@ -336,6 +382,7 @@ export function createMotor(deps) {
   /** Fora do plano: encerra no banco e no painel e mostra o motivo. Nunca roda pela API. */
   function encerrarRecusada(id, motivo) {
     permissions.cancelSession(id);
+    soltarCartao(id, 'a sessão foi encerrada');
     if (!banco.encerrarSessao(id, agora())) return;
     limparWorktree(id);
     emitir(id, { hook_event_name: 'StopFailure', error: motivo });
@@ -371,6 +418,7 @@ export function createMotor(deps) {
     fechar(viva);
     if (vivas.get(id) === viva) vivas.delete(id);
     permissions.cancelSession(id);
+    soltarCartao(id, 'a sessão ficou Desligada');
     if (erro) {
       onErro(`sessão do motor ${id.slice(0, 8)}`, erro, {
         evento: 'sessao.caiu', sessao: id, maquina: machineDe(id) ?? MAC_ID, porque: viva.remoto?.motivo, erro: viva.remoto?.stderr || erro,
@@ -429,11 +477,14 @@ export function createMotor(deps) {
   // A Máquina remota que saiu dos Ajustes já recusou no maquinaDe: sem achar, é o Mac sem nomeLocal.
   const nomeDaMaquina = (id) => maquinas.find((m) => m.id === banco.sessao(id)?.maquina)?.nome ?? MAQUINA_DO_MAC.nome;
 
-  /** As Regras do painel da sessão: hoje toda sessão é a principal do dono dela (as filhas chegam com a Spec #223). */
+  /** As Regras do painel da sessão: o papel (a filha tem a principal gravada), o dono, o Ticket, a Máquina e a pasta. */
   function regrasDaSessao(id, pasta) {
     const sessao = banco.sessao(id);
+    const dono = sessao.acaoId ? banco.lerAcao(sessao.acaoId) : banco.demanda(sessao.demandaId);
     return regrasDoPainel({
-      dono: { tipo: sessao.acaoId ? 'acao' : 'demanda', titulo: titulos.get(id) },
+      papel: sessao.principalId ? 'filha' : 'principal',
+      dono: { tipo: sessao.acaoId ? 'acao' : 'demanda', titulo: dono?.titulo ?? titulos.get(id) },
+      ticket: sessao.ticket ?? undefined,
       maquina: nomeDaMaquina(id),
       pasta,
     });
@@ -462,7 +513,7 @@ export function createMotor(deps) {
         systemPrompt: { type: 'preset', preset: 'claude_code', append: regrasDaSessao(id, cwd) },
         env: ambienteDoPerfil(ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }), maquina ? null : settingsDoMac),
         canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => ingerir(id, evento) }),
-        ...(ehLeitura(modoDe(id)) && opcoesDeLeitura(id)),
+        ...opcoesDoPainel(id),
         ...(retomar ? { resume: id } : { sessionId: id }),
       },
     });
@@ -580,23 +631,24 @@ export function createMotor(deps) {
   /**
    * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta, projeto }`) no modo pedido, na máquina pedida, e
    * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). A sessão de uma Demanda leva o
-   * Roteiro da principal, menos com `roteiro: false` (a filha antiga). Devolve o id; lança com o motivo.
+   * Roteiro da principal, menos com `roteiro: false` (a filha antiga) e na Sessão filha (`principalId`, com o `titulo`
+   * dela e o `ticket`). Devolve o id; lança com o motivo.
    */
-  async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre', roteiro = true }) {
+  async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre', roteiro = true, principalId = null, titulo = null, ticket = null }) {
     const id = gerarId();
     const donoDaSessao = dono.tipo === 'acao' ? { acaoId: dono.id } : { demandaId: dono.id };
-    banco.criarSessao({ id, ...donoDaSessao, modo, maquina, modelo, cwd: dono.pasta, abertaEm: agora() });
-    titulos.set(id, dono.titulo);
+    banco.criarSessao({ id, ...donoDaSessao, modo, maquina, modelo, cwd: dono.pasta, abertaEm: agora(), principalId, titulo, ticket });
+    titulos.set(id, titulo ?? dono.titulo);
     conversas.set(id, { itens: [], seq: 0 });
     emitir(id, { hook_event_name: 'SessionStart' });
     // Em `abrindo`: uma mensagem de outra tela enquanto a conta é conferida espera este processo, não abre outro.
-    const pronto = prepararWorktree(id, dono, modo).then(() => iniciar(id, { cwd: pastaDe(banco.sessao(id)), modelo, retomar: false }));
+    const pronto = prepararWorktree(id, dono, modo, ticket).then(() => iniciar(id, { cwd: pastaDe(banco.sessao(id)), modelo, retomar: false }));
     abrindo.set(id, pronto);
     try {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
       // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
-      const deDemanda = dono.tipo === 'demanda';
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: deDemanda && roteiro ? ROTEIRO_DA_PRINCIPAL : null }));
+      const principal = dono.tipo === 'demanda' && roteiro && !principalId;
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: principal ? ROTEIRO_DA_PRINCIPAL : null }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
@@ -633,6 +685,7 @@ export function createMotor(deps) {
       vivas.delete(id);
     }
     permissions.cancelSession(id);
+    soltarCartao(id, 'a sessão foi encerrada');
     const mudou = banco.encerrarSessao(id, agora());
     if (mudou) limparWorktree(id);
     store.end(id);
@@ -692,7 +745,11 @@ export function createMotor(deps) {
         // A Livre é da mesma demanda (a de leitura de uma Ação, a Investigação, foi recusada acima).
         const demanda = banco.demanda(sessao.demandaId);
         const entrega = comEntrega ? banco.ultimaEntrega(demanda.id) : null;
-        const nova = await abrir({ dono: { tipo: 'demanda', ...demanda }, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina, modo: 'livre' });
+        // A filha que passa para Livre continua filha, na pasta dela (a da Máquina dela, não a do Mac).
+        const nova = await abrir({
+          dono: { tipo: 'demanda', ...demanda, pasta: sessao.cwd }, modelo: sessao.modelo, pedido: pedidoComEntrega(pedido, entrega), maquina: sessao.maquina,
+          modo: 'livre', principalId: sessao.principalId, titulo: sessao.titulo, ticket: sessao.ticket,
+        });
         // Concluída enquanto a Livre abria: a nova não fica órfã numa demanda concluída.
         if (banco.demanda(demanda.id)?.concluidaEm) {
           encerrar(nova);
@@ -705,6 +762,53 @@ export function createMotor(deps) {
       } finally {
         passandoParaLivre.delete(id);
       }
+    },
+    /** O cartão de Máquina que a principal pôs e espera o dono, sem a função de resposta; null sem cartão. */
+    cartaoDaFilha(id) {
+      const cartao = cartoes.get(id);
+      if (!cartao) return null;
+      const { responder, abrindo, ...visivel } = cartao;
+      return visivel;
+    },
+    /**
+     * O dono escolheu a Máquina no cartão: abre a filha na mesma Demanda, com o modelo da principal, na `pasta` daquela
+     * Máquina (quem chama a resolve e confere), e responde a abrir_filha com o id. Se não abrir, o cartão fica para o
+     * dono tentar outra Máquina. Devolve o id da filha; lança com o motivo.
+     */
+    async abrirFilha(id, { cartao: cartaoId, maquina, pasta }) {
+      const principal = sessaoAberta(id);
+      const cartao = cartaoAberto(id, cartaoId);
+      if (cartao.abrindo) throw Object.assign(new Error('a filha já está abrindo'), { code: 'em-andamento' });
+      cartao.abrindo = true;
+      let filha;
+      try {
+        const demanda = banco.demanda(principal.demandaId);
+        filha = await abrir({
+          dono: { tipo: 'demanda', ...demanda, pasta }, modelo: principal.modelo, pedido: cartao.pedido, maquina, modo: cartao.modo,
+          principalId: id, titulo: cartao.titulo, ticket: cartao.ticket,
+        });
+      } finally {
+        cartao.abrindo = false;
+      }
+      const nome = nomeDaMaquina(filha);
+      const branch = banco.sessao(filha).branch;
+      // A principal parou enquanto a filha abria: a chamada já foi respondida; a filha fica, e a página a mostra.
+      if (cartoes.get(id) === cartao) {
+        cartoes.delete(id);
+        cartao.responder(`O dono escolheu ${maquina === MAC_ID ? 'o' : 'a'} ${nome}: a filha ${filha} («${cartao.titulo}») abriu lá${branch ? `, na branch ${branch}` : ''}. Ela trabalha sozinha; siga o seu plano.`);
+      }
+      anotar(id, [{ tipo: 'filha', recusa: false, filhaId: filha, maquina: nome, noMac: maquina === MAC_ID, titulo: cartao.titulo, texto: `Filha aberta ${maquina === MAC_ID ? 'no' : 'na'} ${nome} por você: ${cartao.titulo}`, em: agora() }]);
+      return filha;
+    },
+    /** O dono recusou a filha: o motivo vai à principal, que segue sem ela. Lança se o motivo falta ou o cartão já foi respondido. */
+    recusarFilha(id, { cartao: cartaoId, motivo }) {
+      sessaoAberta(id);
+      const cartao = cartaoAberto(id, cartaoId);
+      if (cartao.abrindo) throw Object.assign(new Error('a filha já está abrindo'), { code: 'em-andamento' });
+      const limpo = motivoDaRecusa(motivo);
+      cartoes.delete(id);
+      cartao.responder(`O dono recusou a filha: «${limpo}». Siga sem ela.`);
+      anotar(id, [{ tipo: 'filha', recusa: true, motivo: limpo, titulo: cartao.titulo, texto: `Recusada por você: “${limpo}”`, em: agora() }]);
     },
     /** "Agora não": a proposta sai; nada é mandado à sessão. */
     descartarProposta(id) {
@@ -751,6 +855,7 @@ export function createMotor(deps) {
       viva.interrompendo = true;
       // O pedido pendente do turno sai como "negado" (os do motor não têm tempo-limite).
       permissions.cancelSession(id);
+      soltarCartao(id, 'o turno foi interrompido');
       const recibo = await viva.q.interrupt();
       const naFila = recibo?.still_queued?.length ?? 0;
       if (naFila) anotar(id, [{ tipo: 'aviso', texto: textoDaFila(naFila), em: agora() }]);
@@ -793,7 +898,7 @@ export function createMotor(deps) {
       store.all().filter((sessao) => sessao.motor && banco.sessao(sessao.id)?.encerradaEm).forEach((sessao) => store.end(sessao.id));
       banco.sessoesAbertas().forEach((sessao) => {
         const dono = sessao.acaoId ? banco.lerAcao(sessao.acaoId) : banco.demanda(sessao.demandaId);
-        if (dono) titulos.set(sessao.id, dono.titulo);
+        if (dono) titulos.set(sessao.id, sessao.titulo ?? dono.titulo);
         if (!store.get(sessao.id)) emitir(sessao.id, { hook_event_name: 'SessionStart' });
         store.marcarMotor(sessao.id, { desligada: true });
       });

@@ -23,6 +23,8 @@ const STALE_WORKING_MS = 15 * 60_000;
 const WAITING_TOOLS = Object.freeze({
   AskUserQuestion: 'pergunta para você',
   ExitPlanMode: 'plano para aprovar',
+  // A principal propôs uma filha (#243): a chamada espera o dono escolher a Máquina no cartão.
+  mcp__painel__abrir_filha: 'escolher a Máquina da filha',
 });
 
 /** Ordem na grade: quem precisa de você primeiro; "terminou e você não viu" vem antes de quem está rodando. */

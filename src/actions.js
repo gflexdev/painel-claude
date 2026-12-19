@@ -4,13 +4,15 @@
 // mudar os Ajustes pede também que o pedido venha do próprio Mac. /chat/wait é a entrada do hook do chat:
 // só do próprio Mac e sem token, como /hook e /permission.
 // As sessões do motor (src/motor.js) recebem mensagem e Encerrar sem depender dos Ajustes de chat e de fechar, e
-// também a troca de modo, Passar para Livre, a resposta à proposta e Concluir ou Continuar a demanda.
+// também a troca de modo, Passar para Livre, a resposta à proposta, o cartão de Máquina da filha (#243) e Concluir ou
+// Continuar a demanda.
 import { projectOf, projectRoot } from './state.js';
 import { cleanMessage, wrapMessage } from './chat.js';
 import { FEATURE_KEYS, MAC_ID } from './config.js';
 import { novaDemanda, pedidoDeDemanda, pedidoDeLivre } from './demandas.js';
+import { motivoDaRecusa, pastaDaFilha } from './filha.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
-import { projetoPelaPasta, projetosDaEscolha } from './projetos.js';
+import { chave, projetoPelaPasta, projetosDaEscolha } from './projetos.js';
 
 const MAX_API_BODY = 16 * 1024;
 const MAX_WAIT_BODY = 1024 * 1024;
@@ -28,10 +30,11 @@ const sendMotorError = (res, error) => {
   if (error.code === 'em-andamento') return sendJson(res, 409, { success: false, error: error.message });
   if (error.code === 'nao-encontrada') return sendJson(res, 404, { success: false, error: 'sessão não encontrada' });
   if (error.code === 'modo-invalido') return sendJson(res, 400, { success: false, error: error.message });
+  if (error.code === 'sem-cartao') return sendJson(res, 409, { success: false, error: error.message });
   return sendJson(res, 502, { success: false, error: String(error.message).slice(0, MAX_ERROR) });
 };
 
-const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove|modo|livre|proposta)$/;
+const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove|modo|livre|proposta|filha)$/;
 const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar)$/;
 
 /** Sessão que ganhou pasta agora (nova, ou o cwd mudou) → a raiz do projeto naquela máquina; senão null. */
@@ -307,6 +310,46 @@ export function createActionRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { id } });
   }
 
+  /**
+   * O cartão de Máquina da filha (#243): { cartao, maquina } abre a filha na Máquina escolhida, na pasta do projeto de
+   * lá (ou no repositório dentro dela), conferida como na Nova demanda; { cartao, recusar: true, motivo } recusa. Abrir
+   * pede o Ajuste da Nova demanda; recusar, não. A filha entra na Família da principal e herda a vigia dela.
+   */
+  async function handleFilha(req, res, id) {
+    const body = await readJson(req, res);
+    if (!body) return undefined;
+    if (body.recusar === true) {
+      try {
+        motor.recusarFilha(id, { cartao: body.cartao, motivo: motivoDaRecusa(body.motivo) });
+      } catch (error) {
+        return error.code ? sendMotorError(res, error) : sendJson(res, 400, { success: false, error: error.message });
+      }
+      log(`filha recusada pelo painel: ${id.slice(0, 8)}`);
+      return sendJson(res, 200, { success: true, data: { id } });
+    }
+    if (!isOn('launch')) return forbidden(res);
+    const cartao = motor.cartaoDaFilha(id);
+    if (!cartao || cartao.id !== body.cartao) return sendJson(res, 409, { success: false, error: 'o cartão já foi respondido' });
+    if (!maquinas().includes(body.maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma das Máquinas do cartão' });
+    const demanda = banco.demanda(banco.sessao(id)?.demandaId);
+    const projeto = demanda && cadastro().find((p) => chave(p.nome) === chave(demanda.projeto));
+    const raiz = projeto?.pastas[body.maquina];
+    if (!raiz) return sendJson(res, 400, { success: false, error: `o projeto ${demanda?.projeto ?? ''} não tem pasta na ${body.maquina}` });
+    const pasta = pastaDaFilha(raiz, cartao.repositorio);
+    try {
+      await conferirAbertura({ motor, pastaExiste, log }, body.maquina, pasta);
+      const sessionId = await motor.abrirFilha(id, { cartao: cartao.id, maquina: body.maquina, pasta });
+      panel.adopt(sessionId, { parentId: id });
+      if (vigia.isWatched(id)) vigia.watch(sessionId);
+      log(`filha aberta pelo painel: ${id.slice(0, 8)} → ${sessionId.slice(0, 8)} (${cartao.modo}, ${body.maquina})`);
+      return sendJson(res, 200, { success: true, data: { sessionId } });
+    } catch (error) {
+      if (error.status) return sendJson(res, error.status, { success: false, error: error.message });
+      if (!['encerrada', 'em-andamento', 'nao-encontrada', 'sem-cartao'].includes(error.code)) logError('abrir filha', error);
+      return sendMotorError(res, error);
+    }
+  }
+
   /** Concluir (encerra as sessões vivas) ou Continuar (a entrega fica respondida) a demanda. */
   async function handleDemandaAcao(req, res, demandaId, action) {
     req.resume();
@@ -320,7 +363,7 @@ export function createActionRoutes(deps) {
   }
 
   /** As ações de modo só valem para sessões do motor. */
-  const SO_DO_MOTOR = { modo: handleModo, livre: handleLivre, proposta: handleProposta };
+  const SO_DO_MOTOR = { modo: handleModo, livre: handleLivre, proposta: handleProposta, filha: handleFilha };
 
   /** Interromper o turno de uma sessão do motor: ela segue viva. */
   async function handleInterrupt(req, res, id) {

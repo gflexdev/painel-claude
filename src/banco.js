@@ -205,6 +205,11 @@ export const MIGRACOES = Object.freeze([
   // 22: a Ficha do projeto (#236): os Blocos gravados, em JSON, como a do cliente. Vai junto quando o projeto muda de
   // nome e sai quando ele é apagado.
   `ALTER TABLE projeto ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
+  // 23: a Sessão filha (#243, ADR 0014): a principal de quem ela é filha (sem ela, a sessão é a principal da Demanda),
+  // o título que a principal deu a ela e o Ticket (dono/repo#N), se houver.
+  `ALTER TABLE sessao ADD COLUMN principal_id TEXT REFERENCES sessao(id);
+   ALTER TABLE sessao ADD COLUMN titulo TEXT;
+   ALTER TABLE sessao ADD COLUMN ticket TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -217,7 +222,7 @@ const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo
 
 const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
   proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base,
-  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm FROM sessao`;
+  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm, principal_id AS principalId, titulo, ticket FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
   respondida_em AS respondidaEm FROM entrega`;
 const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec FROM demanda';
@@ -329,10 +334,13 @@ export function createBanco({ arquivo }) {
   return {
     criarDemanda,
     demanda: (id) => plano(db.prepare(`${DEMANDA} WHERE id = ?`).get(id)),
-    /** O dono é a Demanda (demandaId) ou a Ação (acaoId), um só: o CHECK da tabela recusa nenhum e os dois. */
-    criarSessao({ id, demandaId = null, acaoId = null, modo, maquina, modelo, cwd, abertaEm }) {
-      db.prepare('INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm);
+    /**
+     * O dono é a Demanda (demandaId) ou a Ação (acaoId), um só: o CHECK da tabela recusa nenhum e os dois. A filha
+     * (#243) leva a principal, o título dela e o Ticket.
+     */
+    criarSessao({ id, demandaId = null, acaoId = null, modo, maquina, modelo, cwd, abertaEm, principalId = null, titulo = null, ticket = null }) {
+      db.prepare(`INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em, principal_id, titulo, ticket)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm, principalId, titulo, ticket);
     },
     sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
     /** O worktree que o painel criou para a sessão (src/worktree.js). */

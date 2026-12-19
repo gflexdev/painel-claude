@@ -4,8 +4,10 @@
 // fim, acompanha o que chega se você está no fim (senão, "↓ N novas"); item novo entra sozinho, sem redesenhar a
 // lista, e os Passos abertos continuam abertos. Sessão de fora sem transcript fica com o resumo. Todo texto vai por
 // textContent (o markdown também).
+import { linhaDaFilhaNaConversa } from './cartao-maquina.js';
 import { enderecoDaDemanda } from './demanda.js';
 import { el, marcaNova } from './format.js';
+import { enderecoDaSessao } from './sessao-rota.js';
 import { passoDaFerramenta } from './detalhe-topo.js';
 import { renderMarkdown } from './markdown.js';
 import {
@@ -110,6 +112,13 @@ function itemDaLinha(linha, doPainel) {
     // Na conversa o pedido vai inteiro (o resumo corta em 4 linhas).
     pedido.dataset.open = '';
     item.append(pedido);
+  } else if (linha.tipo === 'filha') {
+    // A resposta ao cartão de Máquina (#243): a filha aberta leva ao Detalhe dela; a recusa fica tracejada, com o motivo.
+    const partes = linhaDaFilhaNaConversa(linha).map(({ texto, forte }) => (forte ? el('b', '', texto) : document.createTextNode(texto)));
+    const linhaDaFilha = el(linha.recusa ? 'p' : 'a', `motor-filha-linha${linha.recusa ? ' recusa' : ''}`);
+    if (!linha.recusa) linhaDaFilha.href = enderecoDaSessao(linha.filhaId);
+    linhaDaFilha.append(...partes);
+    item.append(linhaDaFilha);
   } else if (linha.tipo === 'trava' || linha.tipo === 'nota') {
     // A recusa da trava e as notas do painel (entregou, propôs): uma linha discreta na conversa.
     item.append(el('p', `motor-${linha.tipo}-texto`, linha.texto));

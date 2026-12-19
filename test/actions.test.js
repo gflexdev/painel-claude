@@ -21,7 +21,7 @@ const CADASTRO = Object.freeze([
 ]);
 
 /** Servidor de verdade com as rotas de ação e dependências falsas; devolve o que cada uma recebeu. */
-async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false } = {}) {
+async function setup({ semBanco = false, features = {}, agents = [], falhaDoMotor = null, semClaude = false, cadastro = CADASTRO, pastasAusentes = [], maquinaMuda = false, cartao = null } = {}) {
   let current = normalizeFeatures(features);
   const calls = [];
   const ended = [];
@@ -76,9 +76,20 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
     },
     descartarProposta: (id) => calls.push(['descartarProposta', id]),
     concluir: (id) => { calls.push(['concluir', id]); return true; },
+    cartaoDaFilha: (id) => (id === 'm1' ? cartao : null),
+    abrirFilha: async (id, escolha) => {
+      if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
+      calls.push(['abrirFilha', id, escolha]);
+      doMotor.add('filha-1');
+      return 'filha-1';
+    },
+    recusarFilha: (id, recusa) => calls.push(['recusarFilha', id, recusa]),
     continuar: (id) => { calls.push(['continuar', id]); return false; },
   };
-  const banco = { criarDemanda: (demanda) => demandas.push(demanda), demanda: (id) => (id === 'd1' ? { id } : null) };
+  const banco = {
+    criarDemanda: (demanda) => demandas.push(demanda), demanda: (id) => (id === 'd1' ? { id, projeto: 'Projeto' } : null),
+    sessao: (id) => (doMotor.has(id) ? { id, demandaId: 'd1' } : null),
+  };
   const discovery = { latest: () => agents, refresh: async () => agents };
   const vigia = createVigia({ file: join(mkdtempSync(join(tmpdir(), 'painel-acoes-vigia-')), 'vigia.json') });
   const errors = [];
@@ -577,4 +588,50 @@ test('abrirDemanda: a pasta, a máquina e o claude conferidos; o caminho bom gra
     dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao', roteiro: true,
   });
   assert.deepEqual(vigiadas, ['sessao-1']);
+});
+
+const CARTAO_DA_FILHA = Object.freeze({ id: 'c1', titulo: 'Sonda', pedido: 'Sonde', repositorio: '.', modo: 'livre', porque: 'Limpar o contexto', ticket: null, desde: 1 });
+
+test('cartão da filha: escolher confere a pasta do projeto naquela Máquina e abre lá; a filha herda a vigia e fica na Família da principal', async () => {
+  const app = await setup({ features: { launch: true }, cartao: CARTAO_DA_FILHA });
+  try {
+    app.vigia.watch('m1');
+    const aberta = await app.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' });
+    assert.deepEqual([aberta.status, aberta.body.data.sessionId], [200, 'filha-1']);
+    assert.deepEqual(app.calls, [['abrirFilha', 'm1', { cartao: 'c1', maquina: 'vps-dev', pasta: NA_VPS }]]);
+    assert.equal(app.panel.parentOf('filha-1'), 'm1');
+    assert.equal(app.vigia.isWatched('filha-1'), true);
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c0', maquina: 'vps-dev' })).status, 409, 'cartão já respondido');
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'macbook' })).status, 400, 'Máquina fora da escolha');
+    assert.equal((await app.post('/api/sessions/s1/filha', { cartao: 'c1', maquina: 'mac' })).status, 409, 'só sessões do motor');
+  } finally {
+    await app.close();
+  }
+  const subpasta = await setup({ features: { launch: true }, cartao: { ...CARTAO_DA_FILHA, repositorio: 'api' }, pastasAusentes: [`${NA_VPS}/api`] });
+  try {
+    const recusada = await subpasta.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' });
+    assert.deepEqual([recusada.status, recusada.body.error], [400, `a pasta ${NA_VPS}/api não existe na vps-dev; clone antes ou escolha outra máquina`]);
+    assert.deepEqual(subpasta.calls, [], 'nada abre');
+  } finally {
+    await subpasta.close();
+  }
+  const semPasta = await setup({ features: { launch: true }, cartao: CARTAO_DA_FILHA, cadastro: [{ ...CADASTRO[0], pastas: { mac: PROJECT } }] });
+  try {
+    const recusada = await semPasta.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' });
+    assert.deepEqual([recusada.status, recusada.body.error], [400, 'o projeto Projeto não tem pasta na vps-dev']);
+  } finally {
+    await semPasta.close();
+  }
+});
+
+test('cartão da filha: recusar leva o motivo à principal, mesmo com o Abrir sessões desligado; escolher, não', async () => {
+  const app = await setup({ cartao: CARTAO_DA_FILHA });
+  try {
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', maquina: 'vps-dev' })).status, 403);
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', recusar: true, motivo: ' ' })).status, 400);
+    assert.equal((await app.post('/api/sessions/m1/filha', { cartao: 'c1', recusar: true, motivo: 'Faça aí mesmo.' })).status, 200);
+    assert.deepEqual(app.calls, [['recusarFilha', 'm1', { cartao: 'c1', motivo: 'Faça aí mesmo.' }]]);
+  } finally {
+    await app.close();
+  }
 });

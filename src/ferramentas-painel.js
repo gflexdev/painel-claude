@@ -4,7 +4,11 @@
 // (createSdkMcpServer do Agent SDK, que chega pelo src/ligar-motor.js). As ações são funções comuns, testáveis sem o
 // SDK; o esquema zod é a primeira validação e as ações conferem de novo. Na Investigação de uma Divergência, a
 // `propor_saida` guarda a saída recomendada, que o cartão da Divergência mostra; quem sai dela é o dono (ADR 0008).
+// A Sessão principal de uma Demanda, em qualquer modo, tem a `abrir_filha` (#243): a chamada espera o dono escolher a
+// Máquina no cartão (ou recusar) e devolve a resposta dele.
 import { z } from 'zod';
+import { MAX_PEDIDO, MAX_TITULO } from './demandas.js';
+import { MAX_PORQUE_DA_FILHA, MODOS_DA_FILHA, pedidoDaFilha } from './filha.js';
 import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
 import { FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
 
@@ -21,16 +25,21 @@ export const MAX_CAUSA = 500;
 export const MAX_NOTA = 1000;
 export const MAX_PORQUE = 2000;
 export const MAX_FALTA = 2000;
+/** O nome completo da ferramenta da principal, para o `allowedTools` (o modo auto não a barra). */
+export const ABRIR_FILHA = 'mcp__painel__abrir_filha';
+export const SO_A_PRINCIPAL = 'só a Sessão principal de uma Demanda abre filhas';
 export const SAIDA_PROPOSTA = 'recomendação no cartão da Divergência; quem sai dela é o dono. Se ler algo novo, chame de novo: vale a última';
 
 const textoValido = (valor, max) => typeof valor === 'string' && valor.trim().length > 0 && valor.length <= max;
 
 /**
- * As duas ações de uma sessão de leitura. Lançam Error com a mensagem para o agente.
- * @param {{ id: string, banco: object, agora: () => number, aoMudar: (oQue: object) => void }} deps
- *   `aoMudar` avisa o motor (o detalhe relê; a entrega vira um item na conversa)
+ * As ações das ferramentas do painel. Lançam Error com a mensagem para o agente.
+ * @param {{ id: string, banco: object, agora: () => number, aoMudar: (oQue: object) => void,
+ *   aoPedirFilha?: (pedido: object, sinal?: AbortSignal) => Promise<string> }} deps
+ *   `aoMudar` avisa o motor (o detalhe relê; a entrega vira um item na conversa); `aoPedirFilha` põe o cartão de
+ *   Máquina e resolve com a resposta do dono
  */
-export function acoesDoPainel({ id, banco, agora, aoMudar }) {
+export function acoesDoPainel({ id, banco, agora, aoMudar, aoPedirFilha }) {
   const sessaoViva = () => {
     const sessao = banco.sessao(id);
     if (!sessao || sessao.encerradaEm) throw new Error('a sessão foi encerrada');
@@ -73,13 +82,20 @@ export function acoesDoPainel({ id, banco, agora, aoMudar }) {
       aoMudar({ saida });
       return SAIDA_PROPOSTA;
     },
+    abrirFilha(args, sinal) {
+      const sessao = sessaoViva();
+      if (!sessao.demandaId || sessao.principalId) throw new Error(SO_A_PRINCIPAL);
+      const demanda = banco.demanda(sessao.demandaId);
+      if (demanda.concluidaEm) throw new Error('a Demanda foi concluída');
+      return aoPedirFilha(pedidoDaFilha(args, banco.projeto(demanda.projeto)), sinal);
+    },
   };
 }
 
 /** Ação → handler do SDK: o texto da ação, ou o erro como resultado de erro da ferramenta (o agente lê e corrige). */
-const comoResultado = (acao) => async (args) => {
+const comoResultado = (acao) => async (args, extra) => {
   try {
-    return { content: [{ type: 'text', text: acao(args) }] };
+    return { content: [{ type: 'text', text: await acao(args, extra?.signal) }] };
   } catch (erro) {
     return { content: [{ type: 'text', text: erro.message }], isError: true };
   }
@@ -95,29 +111,42 @@ const comoLeitura = (ler) => async () => {
 };
 
 /**
- * O servidor `painel` de uma sessão de leitura, para `options.mcpServers`. Na Investigação de uma Divergência, `leituras`
- * (src/investigacao.js) acrescenta as leituras da Ação, sem argumento; a `propor_saida` (#176) entra junto delas.
+ * O servidor `painel` de uma sessão, para `options.mcpServers`. A de leitura ganha `entregar` e `propor_modo`; na
+ * Investigação de uma Divergência, `leituras` (src/investigacao.js) acrescenta as leituras da Ação, sem argumento, e a
+ * `propor_saida` (#176) entra junto delas. A principal de uma Demanda ganha a `abrir_filha`.
  * @param {{ createSdkMcpServer: Function, tool: Function }} sdk as duas funções do Agent SDK
  * @param {ReturnType<typeof acoesDoPainel>} acoes
- * @param {Record<string, () => object | Promise<object>> | null} [leituras]
+ * @param {{ leituras?: Record<string, () => object | Promise<object>> | null, deLeitura?: boolean, principal?: boolean }} [quais]
  */
-export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, leituras = null) {
+export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, { leituras = null, deLeitura = true, principal = false } = {}) {
   return createSdkMcpServer({
     name: 'painel',
     version: '1.0.0',
     tools: [
-      tool(
+      ...(principal ? [tool(
+        'abrir_filha',
+        'Propõe ao dono abrir uma Sessão filha desta Demanda. Ele escolhe a Máquina num cartão (ou recusa, com o motivo); a chamada espera e devolve a resposta dele: o id da filha aberta ou o motivo da recusa. Uma filha por vez.',
+        {
+          titulo: z.string().min(1).max(MAX_TITULO).describe('o nome curto da filha, como "#241 · Worktree próprio" ou "Sonda do Perfil"'),
+          pedido: z.string().min(1).max(MAX_PEDIDO).describe('o primeiro pedido da filha, completo: ela não vê esta conversa'),
+          repositorio: z.string().min(1).describe('"." para a Pasta do projeto, ou o nome de um repositório de dentro dela, como no cadastro'),
+          modo: z.enum(MODOS_DA_FILHA).describe('livre escreve num worktree próprio; investigacao e analise só leem no clone'),
+          porque: z.string().min(1).max(MAX_PORQUE_DA_FILHA).describe('por que uma filha: limpar o contexto, separar um Ticket, rodar em paralelo ou usar a rede de outra Máquina'),
+          ticket: z.string().optional().describe('o Ticket da filha, no formato dono/repo#N, se houver'),
+        },
+        comoResultado(acoes.abrirFilha),
+      )] : []),
+      ...(deLeitura ? [tool(
         'entregar',
         `Guarda na demanda o que este modo entrega (${Object.values(MODOS).filter((m) => m.entrega).map((m) => `${m.nome}: ${m.entrega}`).join('; ')}), em markdown.`,
         { tipo: z.enum(TIPOS_DE_ENTREGA), texto: z.string().min(1).max(MAX_ENTREGA) },
         comoResultado(acoes.entregar),
-      ),
-      tool(
+      ), tool(
         'propor_modo',
         'Propõe ao dono trocar o modo da sessão (livre para mexer em código). Depois de propor, encerre o turno e espere.',
         { modo: z.enum(MODOS_PROPOSTOS), motivo: z.string().min(1).max(MAX_MOTIVO) },
         comoResultado(acoes.proporModo),
-      ),
+      )] : []),
       ...(leituras ? LEITURAS_DA_INVESTIGACAO.map(({ nome, descricao }) => tool(nome, descricao, {}, comoLeitura(leituras[nome]))) : []),
       ...(leituras ? [tool(
         'propor_saida',
