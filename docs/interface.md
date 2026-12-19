@@ -424,6 +424,52 @@ botões) e só valores que já são tokens: nenhum token novo.
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
   volta à sessão no mesmo turno e nunca aparece ao dono.
 
+## Demanda (#225, quadros em `docs/redesign/demanda/`, aprovados em 19/12)
+
+Os quadros Web-Demanda, Web-Demanda-Concluida, Web-Demanda-Nova, Web-Demanda-Cartao e Web-Carga-Sobras, cada um com o
+Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
+
+- **Página da Demanda, visão própria** (decidido com o dono em 19/12): o endereço `#/demanda/<id>`, não o Detalhe da
+  principal. O título no bloco Demanda do Detalhe leva a ela; o "‹ <visão>" do alto volta de onde veio, como no
+  Detalhe. Clicar numa Sessão abre o Detalhe dela. Ordem: o cabeçalho (título, a pílula de estado que já existe,
+  `pilulaDoEstado`, o projeto com o Cliente e a Spec), **Espera você**, **Sessões**, **Sobras** e, na lateral de 340 px,
+  o **Mapa da demanda**. Espera você e Sobras só aparecem quando têm algo. Sem largura para a lateral (o vidro abaixo
+  de 600 px), o Mapa desce para depois das Sobras. No celular: tela cheia com ‹ e ⋯ (Concluir demanda, Trocar a Spec)
+  no topo e o **Abrir sessão filha** na largura toda, acima do Espera você.
+- **Espera você** usa o coral (é a vez do dono): o cartão de Máquina, a pergunta de uma filha (uma linha que leva ao
+  Detalhe dela, com Responder) e, depois de concluir, as branches sem PR. Fica na página e, o cartão, também no fim da
+  conversa da principal, com os botões no pé, como a Proposta.
+- **Cartão de Máquina da filha:** o mesmo cartão de Máquina da antiga Nova demanda (laranja = marcada, selo "sugerida",
+  tracejado = filtrada, rosa = marcada mesmo filtrada); os estilos saem de `#launch` para uma peça comum. Traz o pedido,
+  o porquê da principal, o repositório, o modo e o Ticket, quando há. Botões neutros, como a Proposta: **Recusar…**
+  leve e **Abrir na <Máquina>** cheio, com "mesmo assim" e o porquê no erro quando a marcada não é a sugerida.
+  Recusar troca os botões pelo campo do motivo ("Manter o cartão" e "Recusar a filha"); o motivo vai à principal.
+  Depois, a conversa da principal guarda uma linha: a filha aberta (link ao Detalhe dela) ou a recusa (tracejada, com
+  o motivo).
+- **Abrir sessão filha** (o botão da página) abre o mesmo cartão numa janela (`<dialog class="picker">`; tela cheia no
+  celular), com Pedido, Repositório (os da Pasta do projeto) e Modo. Do Ticket livre do Mapa, o título é "#N · título",
+  com o link da issue embaixo e o pedido já escrito.
+- **Sessões:** uma linha por Sessão, inteira um link: o nome com o papel embaixo ("principal, Livre", "filha,
+  Investigação", "relatou há 12 min"), a Máquina, a branch (`painel/…`, em código, com "de main" ou o resultado da
+  limpeza embaixo; sem worktree, "no clone, sem branch"), a Situação na cor dela e o PR. O push que falhou fica embaixo
+  da branch, no erro com ⚠ (atenção, não "espera você"). No celular, um cartão por Sessão.
+- **Mapa da demanda:** os Tickets em ordem, sem cor de Situação: feito, livre e bloqueado vêm em ícone e texto ("feito,
+  PR #253", "bloqueado por #233 e #237"). Só a filha de um Ticket leva a cor da Situação dela, com o Clawd. O livre sem
+  filha tem o **Abrir filha** (nome acessível "Abrir filha do #N"). No alto, a Spec (link), a contagem e "lido do
+  GitHub há". No celular, só os livres (com ou sem filha) e "Ver os 21 Tickets, em ordem". Sem Spec, o bloco pede a
+  issue (`dono/repo#N`) com **Ligar a Spec**. Sem quadro: a falha ao ler o GitHub fica no bloco, no erro com ⚠ e
+  Tentar de novo, como a falha do Detalhe.
+- **Branches sem PR mergeado** (ao concluir): uma linha por branch, com quem a criou e o porquê de não ter saído, e os
+  botões neutros **Manter** e **Apagar do GitHub**; o apagar confirma com `confirmar()` ("Apagar a branch … do
+  GitHub?", "Manter", "Apagar a branch"). No celular, os dois botões dividem a largura.
+- **Sobras:** neutras, no tracejado do "Rascunhos sem uso": a Máquina, o caminho (em código, quebra em qualquer
+  ponto), o motivo e o próximo passo, sem botão (o painel nunca apaga trabalho que não subiu). Na **Carga**, a Máquina
+  aberta ganha o bloco "Sobras de Demandas, N", cada uma com o link à Demanda; a linha fechada conta "N Sobras".
+- **Nova demanda:** sai o campo Máquina (e o caminho da pasta); no lugar, uma linha neutra diz que a principal abre no
+  Mac do painel (o `nomeLocal`), num worktree novo de `origin/<base>`. Entra o campo **Spec da demanda** (opcional,
+  `dono/repo#N`) antes do Modo. Projeto sem pasta no Mac do painel: o aviso no erro com **Cadastrar a pasta**, e o
+  Abrir demanda fica `aria-disabled` até a pasta existir. A linha da rede diz de que Ficha ela vem.
+
 ## Peças prontas
 
 Antes de criar, procure a peça que já existe e use do mesmo jeito.

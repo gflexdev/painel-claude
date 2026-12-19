@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular, Demanda concluída</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+.arc{position:absolute;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.ceu{font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F)}
+.vidro{border-radius:28px;background:linear-gradient(170deg,rgba(233,230,255,.1),rgba(233,230,255,.03));border:1px solid rgba(233,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.janela{border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.96),rgba(16,19,43,.98));border:1px solid rgba(233,230,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.55)}
+.bt{min-height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none;box-sizing:border-box}
+.bt:hover{background:rgba(233,230,255,.14);color:#F4F2FF}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent}
+.bt.g{min-height:48px;padding:0 20px;border-radius:14px;font-size:15px}
+.bt.toque{min-height:44px}
+.ico{width:36px;height:36px;border-radius:12px;border:1px solid rgba(233,230,255,.14);background:rgba(233,230,255,.04);color:#C8C6E4;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;padding:0}
+.bt:focus-visible,.ico:focus-visible,.mq:focus-within,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.rot{margin:0;font-size:12px;font-weight:600;letter-spacing:.02em;color:#9798BA}
+.secao{margin:0;font-size:14px;font-weight:600;color:#C8C6E4}
+.bloco{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)}
+.tracejado{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;border:1px dashed rgba(233,230,255,.28)}
+.aceso{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:22px;background:linear-gradient(160deg,rgba(255,107,122,.18),rgba(255,107,122,.04));border:1px solid rgba(255,107,122,.55)}
+.nota{font-size:12px;line-height:1.45;color:#9C9BBC}
+.texto{font-size:14px;line-height:1.45;color:#C8C6E4}
+.forte{color:#F4F2FF;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace;font-weight:400;font-size:12px;color:#B9B7D6;overflow-wrap:anywhere}
+.corta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pilula{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.campo{display:grid;gap:8px;min-width:0;font-size:14px;color:#C8C6E4}
+.inp{width:100%;min-height:46px;box-sizing:border-box;padding:11px 12px;border:1px solid rgba(233,230,255,.16);border-radius:14px;background:rgba(8,9,23,.5);color:#EDEBFA;font:400 16px/1.45 'Instrument Sans',sans-serif}
+.mqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0;padding:0;border:0;min-width:0}
+.mq{position:relative;display:flex;flex-direction:column;gap:6px;min-height:96px;box-sizing:border-box;padding:12px 14px;border:1px solid rgba(233,230,255,.2);border-radius:18px;background:rgba(8,9,23,.35);color:#C8C6E4;cursor:pointer;min-width:0}
+.mq input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.mq.marcada{border:2px solid #F0844C;background:rgba(240,132,76,.12);color:#F4F2FF}
+.mq.filtrada{border-style:dashed;background:transparent}
+.mq.marcada.filtrada{border-color:#E9A0FF;background:rgba(224,112,255,.08)}
+.mq-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mq-nome{font-size:15px;font-weight:600;color:#F4F2FF}
+.selo{padding:3px 8px;border-radius:999px;background:#F0844C;color:#14132B;font-size:11px;font-weight:700;white-space:nowrap}
+.mq-linha{font-size:13px;line-height:1.4;color:#C8C6E4}
+.mq-linha.alerta{color:#E9A0FF}
+.mq-rede{display:flex;align-items:center;gap:6px;font-size:12px;color:#B9B7D6}
+.ponto{flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#7FE0B5}
+.ponto.nao{background:transparent;border:1.5px solid #E9A0FF}
+.dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13px}
+.dl dt{color:#9C9BBC}.dl dd{margin:0;color:#EDEBFA;min-width:0}
+.ticket{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 10px;padding:9px 10px;border-radius:12px;align-items:start}
+.ticket .ic{grid-row:span 2;margin-top:2px;color:#9C9BBC}
+.ticket .tt{font-size:13px;color:#F4F2FF;line-height:1.35}
+.ticket .num{font-family:'JetBrains Mono',monospace;font-size:12px;color:#B9B7D6;margin-right:6px}
+.ticket .sub{font-size:12px;line-height:1.4;color:#9C9BBC;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.ticket.feito .tt{color:#B9B7D6}
+.ticket.livre{background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.12)}
+.sessao{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);align-items:center;gap:14px;padding:12px 14px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.08)}
+.sessao:hover{background:rgba(233,230,255,.08)}
+.sessao.espera{background:rgba(255,107,122,.08);border-color:rgba(255,107,122,.4)}
+.cab{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);gap:14px;padding:0 15px;font-size:12px;font-weight:600;color:#9798BA}
+.fone{position:relative;flex:none;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;border-radius:34px;border:1px solid rgba(233,230,255,.14);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.rotfone{font-size:13px;font-weight:600;color:#B9B7D6}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width:400px;box-sizing:border-box;padding:24px 40px;background:#080917;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg><div style="display:flex;flex-direction:column;gap:10px"><span class="rotfone">320 px, concluída, a página inteira</span><div class="fone ceu" style="width:320px;min-height:1810px"><header style="display:flex;align-items:center;gap:4px;padding:6px 6px 6px 4px;border-bottom:1px solid rgba(233,230,255,.1)"><a href="#" aria-label="Voltar para a Agora" style="flex:none;width:44px;height:44px;display:grid;place-items:center;color:#C8C6E4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><span style="flex:1;min-width:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:17px;color:#F4F2FF" class="corta">Demanda</span><button type="button" class="ico" aria-label="Mais ações" aria-haspopup="menu" style="width:44px;height:44px;border:0;background:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></header>
+<div style="display:flex;flex-direction:column;gap:20px;padding:16px 14px 24px">
+<div style="display:flex;flex-direction:column;gap:8px"><h1 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:19px;line-height:1.3;color:#F4F2FF">Pix no checkout</h1><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:#C8C6E4"><span class="pilula" style="background:transparent;border:1px solid #5BD6A0;color:#7FE0B5">Concluída</span><span>loja-web, Loja Aurora</span></div><a href="#" style="font-size:13px">Ligar a Spec…</a></div>
+<section aria-labelledby="hc-espera2" style="display:flex;flex-direction:column;gap:10px">
+<h2 id="hc-espera2" class="secao" style="color:#FF8A96">Espera você, 1</h2>
+<section class="aceso halo" aria-labelledby="h-branches1" style="padding:14px">
+<div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;font-weight:600;color:#FF8A96">Ao concluir, esperando há 5 min</span>
+<h2 id="h-branches1" style="margin:0;font-size:16px;font-weight:600;line-height:1.35;color:#F4F2FF">2 branches no GitHub sem PR mergeado</h2></div>
+<p class="texto" style="margin:0;color:#E4E2F8">As branches com PR mergeado já saíram do GitHub. Estas podem ter trabalho que ainda vale: decida uma por uma.</p>
+<ul style="list-style:none;margin:0;padding:0"><li style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 0;border-top:1px solid rgba(255,107,122,.25)"><span style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="mono" style="font-size:13px;color:#F4F2FF">painel/pix-no-checkout</span><span style="font-size:12px;color:#C8C6E4">principal, mac-m4, 4 commits à frente de main, o último há 2 dias, sem PR</span></span><span style="display:flex;gap:8px;width:100%"><button type="button" class="bt toque" style="flex:1">Manter</button><button type="button" class="bt toque" style="flex:1" aria-label="Apagar painel/pix-no-checkout do GitHub">Apagar do GitHub</button></span></li><li style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 0;border-top:1px solid rgba(255,107,122,.25)"><span style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:3px"><span class="mono" style="font-size:13px;color:#F4F2FF">painel/pix-no-checkout-webhook</span><span style="font-size:12px;color:#C8C6E4">filha, macbook, PR #214 fechado sem merge</span></span><span style="display:flex;gap:8px;width:100%"><button type="button" class="bt toque" style="flex:1">Manter</button><button type="button" class="bt toque" style="flex:1" aria-label="Apagar painel/pix-no-checkout-webhook do GitHub">Apagar do GitHub</button></span></li></ul>
+<p class="nota" style="margin:0;color:#C8C6E4">Apagar pede confirmação e não tem volta pelo painel. Manter tira a pergunta e deixa a branch no GitHub.</p>
+</section>
+</section>
+<section aria-labelledby="hc-sessoes" style="display:flex;flex-direction:column;gap:8px"><h2 id="hc-sessoes" class="secao">Sessões, 3</h2><a href="#" style="display:flex;gap:10px;padding:12px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.08)"><span style="padding-top:2px"><span aria-hidden="true" style="position:relative;flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="arc" style="inset:-3px;background:rgba(122,126,158,.6)"></span><svg viewBox="-1 -1 24 18" width="12" height="9" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px #7A7E9E) drop-shadow(0 0 5px #7A7E9E)"><path fill="#7A7E9E" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600;line-height:1.3;color:#F4F2FF;overflow-wrap:anywhere">Pix no checkout</span><span style="font-size:12px;color:#9C9BBC">principal, mac-m4</span><span class="mono">painel/pix-no-checkout</span><span style="font-size:12px;color:#9C9BBC">worktree ficou: mudança sem commit</span><span style="font-size:13px;font-weight:600;color:#9C9FBF">Encerrada</span></span><span aria-hidden="true" style="align-self:center;color:#9C9BBC">›</span></a><a href="#" style="display:flex;gap:10px;padding:12px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.08)"><span style="padding-top:2px"><span aria-hidden="true" style="position:relative;flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="arc" style="inset:-3px;background:rgba(122,126,158,.6)"></span><svg viewBox="-1 -1 24 18" width="12" height="9" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px #7A7E9E) drop-shadow(0 0 5px #7A7E9E)"><path fill="#7A7E9E" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600;line-height:1.3;color:#F4F2FF;overflow-wrap:anywhere">Testes do checkout</span><span style="font-size:12px;color:#9C9BBC">filha, vps-dev, PR <span style="color:#9FC2FF">#212</span></span><span class="mono">painel/pix-no-checkout-testes</span><span style="font-size:12px;color:#9C9BBC">limpa: worktree e branch removidos</span><span style="font-size:13px;font-weight:600;color:#9C9FBF">Encerrada</span></span><span aria-hidden="true" style="align-self:center;color:#9C9BBC">›</span></a><a href="#" style="display:flex;gap:10px;padding:12px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.08)"><span style="padding-top:2px"><span aria-hidden="true" style="position:relative;flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="arc" style="inset:-3px;background:rgba(122,126,158,.6)"></span><svg viewBox="-1 -1 24 18" width="12" height="9" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px #7A7E9E) drop-shadow(0 0 5px #7A7E9E)"><path fill="#7A7E9E" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600;line-height:1.3;color:#F4F2FF;overflow-wrap:anywhere">Webhook em duplicidade</span><span style="font-size:12px;color:#9C9BBC">filha, macbook</span><span class="mono">painel/pix-no-checkout-webhook</span><span style="font-size:12px;color:#9C9BBC">limpeza pendente</span><span style="font-size:13px;font-weight:600;color:#9C9FBF">Encerrada</span></span><span aria-hidden="true" style="align-self:center;color:#9C9BBC">›</span></a></section>
+<section class="tracejado" aria-labelledby="h-sobras-21" style="padding:14px"><h2 id="h-sobras-21" class="secao">Sobras, 2</h2><ul style="list-style:none;margin:0;padding:0"><li style="display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid rgba(233,230,255,.08)"><span style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline"><span class="forte" style="font-size:14px">mac-m4</span><span class="mono">~/.painel/worktrees/pix-no-checkout</span></span><span style="font-size:13px;color:#EDEBFA">Mudança sem commit em 2 arquivos</span><span class="nota">Faça o commit e suba, ou descarte na mac-m4; a Sobra some na próxima leitura.</span></li><li style="display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid rgba(233,230,255,.08)"><span style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline"><span class="forte" style="font-size:14px">macbook</span><span class="mono">~/.painel/worktrees/pix-no-checkout-webhook</span></span><span style="font-size:13px;color:#EDEBFA">Limpeza pendente: a macbook está sem leitura há 2 h</span><span class="nota">Limpa sozinha quando a macbook voltar. Aparece também na Carga dela.</span></li></ul><p class="nota" style="margin:0">O painel só limpa o que ele criou e nunca apaga trabalho que não subiu ao GitHub.</p></section>
+<aside aria-labelledby="h-mapa0" class="bloco" style="gap:10px"><h2 id="h-mapa0" class="rot">Mapa da demanda</h2><p class="texto" style="margin:0">Esta Demanda não tem Spec. Ligue a issue da Spec para ver aqui os Tickets dela, o que está feito, livre ou bloqueado.</p><label class="campo">Issue da Spec<input class="inp" type="text" placeholder="dono/repo#N" autocomplete="off"></label><button type="button" class="bt" style="align-self:flex-start">Ligar a Spec</button></aside>
+</div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
