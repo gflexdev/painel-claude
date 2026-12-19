@@ -27,6 +27,20 @@ export const BLOCOS_DO_PROJETO = Object.freeze([
   { chave: 'atencao', titulo: 'Pontos de atenção' },
 ]);
 
+/**
+ * As opções do campo Rede do Bloco Rede e acesso (#235): as redes dos Ajustes e internet. A gravada que saiu dos
+ * Ajustes continua, marcada, para o campo não mentir (o painel ainda a usa, sem teste).
+ * @param {string[]} redes as dos Ajustes
+ * @param {string | null} atual a do rascunho; null é internet
+ */
+export function opcoesDaRede(redes, atual) {
+  const marcada = atual ?? 'internet';
+  const fora = atual && !redes.includes(atual) ? [atual] : [];
+  return [...redes, ...fora, 'internet'].map((valor) => ({
+    valor, texto: fora.includes(valor) ? `${valor} (fora dos Ajustes)` : valor, marcada: valor === marcada,
+  }));
+}
+
 /** 3000 → "3.000". */
 export const milhar = (n) => n.toLocaleString('pt-BR');
 
@@ -34,17 +48,18 @@ const somar = (lista, conta) => lista.reduce((soma, item) => soma + conta(item),
 
 /**
  * O texto que o Bloco põe na sessão: o texto, o título do Bloco a mais, os nomes do catálogo `db`, o papel e a stack
- * de cada repositório e o nome e a URL de cada ambiente. O nome do repositório vem do cadastro, não da Ficha.
+ * de cada repositório, o nome e a URL de cada ambiente e a rede. O nome do repositório vem do cadastro, não da Ficha.
  */
-export function caracteresDoBloco({ texto = '', titulo = '', bancos = [], repositorios = [], ambientes = [] }, fixo) {
+export function caracteresDoBloco({ texto = '', titulo = '', bancos = [], repositorios = [], ambientes = [], rede = null }, fixo) {
   return texto.length + (fixo ? 0 : titulo.length) + somar(bancos, (nome) => nome.length)
-    + somar(repositorios, (r) => r.papel.length + r.stack.length) + somar(ambientes, (a) => a.nome.length + a.url.length);
+    + somar(repositorios, (r) => r.papel.length + r.stack.length) + somar(ambientes, (a) => a.nome.length + a.url.length)
+    + (rede?.length ?? 0);
 }
 
-/** 'nada' (pensado, não se aplica), 'escrito' ou 'vazio' (ainda não pensado). */
-export function estadoDoBloco({ nada = false, texto = '', bancos = [], repositorios = [], ambientes = [] }) {
+/** 'nada' (pensado, não se aplica), 'escrito' ou 'vazio' (ainda não pensado). Internet não é escolha: é a falta dela. */
+export function estadoDoBloco({ nada = false, texto = '', bancos = [], repositorios = [], ambientes = [], rede = null }) {
   if (nada) return 'nada';
-  return texto || bancos.length || ambientes.length || repositorios.some((r) => r.papel || r.stack) ? 'escrito' : 'vazio';
+  return texto || bancos.length || rede || ambientes.length || repositorios.some((r) => r.papel || r.stack) ? 'escrito' : 'vazio';
 }
 
 /** Papel e stack de cada repositório cadastrado no projeto, na ordem do cadastro; o de um repositório que saiu some. */
@@ -56,7 +71,8 @@ function repositoriosDoBloco(gravados = [], cadastrados) {
 /**
  * Os Blocos gravados → a Ficha que a página mostra: os fixos na ordem (o que falta, vazio), depois os a mais, cada um
  * com o estado e os caracteres, e o total.
- * @param {{ chave: string, titulo?: string, texto?: string, nada?: boolean, bancos?: string[] }[]} gravados
+ * @param {{ chave: string, titulo?: string, texto?: string, nada?: boolean, bancos?: string[], rede?: string }[]} gravados
+ *   a rede do Bloco Rede e acesso vem null quando é internet
  * @param {{ chave: string, titulo: string }[]} fixos
  * @param {string[]} [repositorios] os repositórios cadastrados no projeto (Ficha do projeto)
  */
@@ -67,6 +83,7 @@ export function fichaParaVer(gravados, fixos, repositorios = []) {
     if (completo.chave === 'bancos' || gravado.bancos) completo.bancos = gravado.bancos ?? [];
     if (fixo && completo.chave === 'repositorios') completo.repositorios = repositoriosDoBloco(gravado.repositorios, repositorios);
     if (fixo && completo.chave === 'ambientes') completo.ambientes = gravado.ambientes ?? [];
+    if (completo.chave === 'rede') completo.rede = gravado.rede ?? null;
     return { ...completo, fixo, estado: estadoDoBloco(completo), caracteres: caracteresDoBloco(completo, fixo) };
   };
   const blocos = [
@@ -93,12 +110,13 @@ const linha = (valor = '') => valor.normalize('NFC').trim().replace(/\s+/g, ' ')
 export const ambientesDoRascunho = (ambientes = []) => ambientes.filter((a) => a.nome.trim() || a.url.trim());
 
 /** Os caracteres de um rascunho aberto, contados como o servidor contará ("nada específico" não guarda texto). */
-function caracteresDoRascunho({ texto = '', titulo = '', bancos = [], repositorios = [], ambientes = [], nada = false }, fixo) {
+function caracteresDoRascunho({ texto = '', titulo = '', bancos = [], repositorios = [], ambientes = [], rede = null, nada = false }, fixo) {
   if (nada) return 0;
   return caracteresDoBloco({
     texto: texto.trim(),
     titulo: titulo.trim(),
     bancos,
+    rede,
     repositorios: repositorios.map((r) => ({ papel: linha(r.papel), stack: linha(r.stack) })),
     ambientes: ambientesDoRascunho(ambientes).map((a) => ({ nome: linha(a.nome), url: a.url.trim() })),
   }, fixo);

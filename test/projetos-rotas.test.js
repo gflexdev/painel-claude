@@ -13,7 +13,7 @@ const TOKEN = 'token-de-teste';
 const CHAVE = 'chave-do-log-job';
 
 /** Servidor de verdade com as rotas, banco em memória e store, motor e log-job falsos. */
-async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null, semRegistros = false } = {}) {
+async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null, semRegistros = false, gh = () => JSON.stringify(GITHUB) } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.salvarCliente(null, 'Gflex', 1);
   banco.salvarProjeto(null, { nome: 'Loja', cliente: 'Gflex', pastas: { mac: '/u/dev/Loja', 'vps-dev': '/home/dev/projects/loja' }, repositorios: [], apelidos: ['loja-velha'] }, 1);
@@ -54,6 +54,12 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     },
   };
   const linhas = [];
+  const scripts = [];
+  /** O runner falso: o Mac responde o `gh` pelo `gh`, que devolve o JSON ou lança. */
+  const run = async (maquina, script) => {
+    scripts.push([maquina.id, script]);
+    return gh(script);
+  };
   const routes = createProjetosRoutes({
     banco: semBanco ? null : banco,
     cadastro: () => memoria,
@@ -66,6 +72,8 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     })),
     estadoDe,
     maquinas: () => ['mac', 'vps-dev'],
+    run,
+    redes: () => ['oab-vpn', 'onebeat-vpn'],
     isOn: (chave) => chave === 'launch' && launch,
     hasToken: (req) => req.headers.authorization === `Bearer ${TOKEN}`,
     log: (linha) => linhas.push(linha),
@@ -85,8 +93,36 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     return { status: resposta.status, body: await resposta.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
-  return { pedir, close, banco, avisos, chamadas, linhas, mudancas };
+  return { pedir, close, banco, avisos, chamadas, linhas, mudancas, scripts };
 }
+
+/** Um Ticket como o GraphQL do GitHub o devolve (só os campos que o Mapa pede). */
+const ticket = (number, title, { state = 'OPEN', stateReason = null, logins = [], bloqueios = [], prs = [], repo = 'gflexdev/painel-claude' } = {}) => ({
+  number, title, url: `https://github.com/${repo}/issues/${number}`, state, stateReason, repository: { nameWithOwner: repo },
+  assignees: { nodes: logins.map((login) => ({ login })) },
+  blockedBy: { nodes: bloqueios.map(([n, estado, dele = 'gflexdev/painel-claude']) => ({ number: n, state: estado, repository: { nameWithOwner: dele } })) },
+  closedByPullRequestsReferences: { nodes: prs.map(([n, estado]) => ({ number: n, state: estado, url: `https://github.com/gflexdev/painel-claude/pull/${n}` })) },
+});
+/** A Spec #223 resumida: um feito (com o PR mergeado), um tirado (não planejado), um livre com responsável, um livre
+ * cujo bloqueio já fechou e um bloqueado por dois abertos, um deles de outro repositório. */
+const GITHUB = {
+  data: {
+    repository: {
+      issue: {
+        number: 223, title: 'Spec: Clientes, Fichas e o trabalho pelo painel', url: 'https://github.com/gflexdev/painel-claude/issues/223',
+        subIssues: {
+          nodes: [
+            ticket(224, 'Layout das telas do cadastro', { state: 'CLOSED', stateReason: 'COMPLETED', prs: [[250, 'CLOSED'], [253, 'MERGED']] }),
+            ticket(226, 'Cliente e Fichas em Blocos', { state: 'CLOSED', stateReason: 'NOT_PLANNED' }),
+            ticket(240, '“Terminou sem entrega” na Demanda', { logins: ['guisjlender'] }),
+            ticket(241, 'Worktree próprio', { bloqueios: [[224, 'CLOSED']], prs: [[260, 'OPEN']] }),
+            ticket(239, 'As Fichas chegam à sessão', { bloqueios: [[236, 'OPEN'], [241, 'OPEN'], [9, 'OPEN', 'gflexdev/log-job'], [224, 'CLOSED']] }),
+          ],
+        },
+      },
+    },
+  },
+};
 
 const ROTAS = [
   ['GET', '/api/projetos'], ['POST', '/api/projetos'], ['GET', '/api/projetos/sem-projeto'], ['GET', '/api/projetos/loja'],
@@ -95,7 +131,7 @@ const ROTAS = [
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
   ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
   ['POST', '/api/clientes/gflex/apagar'], ['POST', '/api/clientes/gflex/ficha'], ['POST', '/api/clientes/gflex/ficha/tirar'],
-  ['GET', '/api/demandas/d1'],
+  ['GET', '/api/demandas/d1'], ['GET', '/api/demandas/d1/mapa'], ['POST', '/api/demandas/d1/spec'],
 ];
 
 test('todas as rotas novas: token só no cabeçalho (na URL é recusado); banco desligado dá 409', async () => {
@@ -174,7 +210,7 @@ test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o 
     app.banco.ligar({ sessaoId: 'app', demandaId: 'd1', maquina: 'mac', titulo: 'ajusta o relatório', ligadaEm: 12 });
     const { status, body } = await app.pedir('/api/demandas/d1');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null });
+    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null, spec: null, specUrl: null });
     assert.equal(body.data.estado.estado, 'sua-vez', 'a sessão ligada espera você');
     assert.deepEqual(body.data.sessoes, [
       { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, status: 'ended', desligada: false, deFora: false },
@@ -186,6 +222,89 @@ test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o 
     assert.deepEqual([sumida.status, sumida.body.error], [404, 'demanda não encontrada']);
   } finally {
     await app.close();
+  }
+});
+
+test('Mapa da demanda: liga a Spec e lê os Tickets do GitHub pelo Mac, feitos, livres e bloqueados (e por quem)', async () => {
+  const app = await montar();
+  try {
+    const ligou = await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: ' gflexdev/painel-claude#223 ' } });
+    assert.deepEqual([ligou.status, ligou.body.data], [200, { spec: 'gflexdev/painel-claude#223' }]);
+    const pagina = (await app.pedir('/api/demandas/d1')).body.data.demanda;
+    assert.deepEqual([pagina.spec, pagina.specUrl], ['gflexdev/painel-claude#223', 'https://github.com/gflexdev/painel-claude/issues/223']);
+    const { status, body } = await app.pedir('/api/demandas/d1/mapa');
+    assert.equal(status, 200);
+    assert.deepEqual(app.scripts.map(([maquina]) => maquina), ['mac'], 'lido pelo Mac do painel, uma leitura por abertura');
+    assert.match(app.scripts[0][1], /gh api graphql/);
+    assert.deepEqual(body.data.spec, { texto: 'gflexdev/painel-claude#223', numero: 223, titulo: 'Spec: Clientes, Fichas e o trabalho pelo painel', url: 'https://github.com/gflexdev/painel-claude/issues/223' });
+    assert.equal(body.data.lidoEm, 100);
+    assert.deepEqual(body.data.tickets, [
+      { rotulo: '#224', titulo: 'Layout das telas do cadastro', url: 'https://github.com/gflexdev/painel-claude/issues/224', estado: 'feito', bloqueadoPor: [], responsaveis: [], pr: { numero: 253, url: 'https://github.com/gflexdev/painel-claude/pull/253' } },
+      { rotulo: '#240', titulo: '“Terminou sem entrega” na Demanda', url: 'https://github.com/gflexdev/painel-claude/issues/240', estado: 'livre', bloqueadoPor: [], responsaveis: ['guisjlender'], pr: null },
+      { rotulo: '#241', titulo: 'Worktree próprio', url: 'https://github.com/gflexdev/painel-claude/issues/241', estado: 'livre', bloqueadoPor: [], responsaveis: [], pr: { numero: 260, url: 'https://github.com/gflexdev/painel-claude/pull/260' } },
+      { rotulo: '#239', titulo: 'As Fichas chegam à sessão', url: 'https://github.com/gflexdev/painel-claude/issues/239', estado: 'bloqueado', bloqueadoPor: ['#236', '#241', 'gflexdev/log-job#9'], responsaveis: [], pr: null },
+    ], 'na ordem do GitHub; o fechado como não planejado sai');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Mapa da demanda: fechar um Ticket no GitHub libera, na próxima abertura, os que dependiam dele (nada fica guardado)', async () => {
+  let fechado = false;
+  const gh = () => JSON.stringify({ data: { repository: { issue: { ...GITHUB.data.repository.issue, subIssues: { nodes: [
+    ticket(237, 'Regras do painel', fechado ? { state: 'CLOSED', stateReason: 'COMPLETED' } : {}),
+    ticket(238, 'Perfil do painel', { bloqueios: [[237, fechado ? 'CLOSED' : 'OPEN']] }),
+  ] } } } } });
+  const app = await montar({ gh });
+  try {
+    app.banco.ligarSpec('d1', 'gflexdev/painel-claude#223');
+    const estados = async () => (await app.pedir('/api/demandas/d1/mapa')).body.data.tickets.map((t) => [t.rotulo, t.estado, t.bloqueadoPor]);
+    assert.deepEqual(await estados(), [['#237', 'livre', []], ['#238', 'bloqueado', ['#237']]]);
+    fechado = true;
+    assert.deepEqual(await estados(), [['#237', 'feito', []], ['#238', 'livre', []]]);
+    assert.equal(app.scripts.length, 2, 'cada abertura lê o GitHub de novo');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Mapa da demanda: sem Spec, inválida ou inacessível, a resposta diz o motivo sem quebrar a página', async () => {
+  const app = await montar({
+    gh: (script) => {
+      if (script.includes("'torto'")) return 'aviso do gh, não JSON';
+      if (script.includes("'nada'")) throw Object.assign(new Error('gh: Could not resolve to a Repository with the name nada.'), { codigo: 1 });
+      throw Object.assign(new Error('gh: Could not resolve to an Issue with the number of 99999.'), { codigo: 1 });
+    },
+  });
+  try {
+    const semSpec = await app.pedir('/api/demandas/d1/mapa');
+    assert.deepEqual([semSpec.status, semSpec.body.data], [200, { spec: null, tickets: [], lidoEm: null }]);
+    for (const spec of ['223', 'gflexdev/painel-claude', 'gflexdev painel#2', 'a/b#0', '']) {
+      const recusa = await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec } });
+      assert.equal(recusa.status, 400, spec);
+      assert.match(recusa.body.error, /dono\/repo#N/);
+    }
+    assert.equal(app.banco.demanda('d1').spec, null, 'a recusa não grava');
+    await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/painel-claude#99999' } });
+    const sumida = await app.pedir('/api/demandas/d1/mapa');
+    assert.deepEqual([sumida.status, sumida.body.error], [502, 'a issue gflexdev/painel-claude#99999 não existe']);
+    await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/nada#1' } });
+    const semRepo = await app.pedir('/api/demandas/d1/mapa');
+    assert.deepEqual([semRepo.status, semRepo.body.error], [502, 'o repositório de gflexdev/nada#1 não existe ou o gh do Mac não tem acesso a ele']);
+    await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/torto#1' } });
+    assert.equal((await app.pedir('/api/demandas/d1/mapa')).body.error, 'o gh do Mac respondeu algo que não é JSON');
+    assert.equal((await app.pedir('/api/demandas/d1')).status, 200, 'a página segue de pé');
+    assert.equal((await app.pedir('/api/demandas/nao-existe/mapa')).status, 404);
+    assert.equal((await app.pedir('/api/demandas/d1/spec')).status, 405);
+  } finally {
+    await app.close();
+  }
+  const desligado = await montar({ launch: false });
+  try {
+    assert.equal((await desligado.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'a/b#1' } })).status, 403, 'ligar pede o Abrir sessões');
+    assert.equal((await desligado.pedir('/api/demandas/d1/mapa')).status, 200, 'ler o Mapa, não');
+  } finally {
+    await desligado.close();
   }
 });
 
@@ -604,6 +723,34 @@ test('Ficha do cliente: os Bancos guardam só nomes do catálogo db, sem senha n
     await salvarBloco(app, 'gflex', { chave: 'bancos', nada: true, bancos: ['oab-mysql-hml'] });
     const { blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha;
     assert.deepEqual([blocos[3].estado, blocos[3].bancos], ['nada', []]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do cliente: a Rede e acesso guarda uma das redes dos Ajustes (ou internet), que vale para a lista do Cliente', async () => {
+  const app = await montar();
+  try {
+    const recusa = async (corpo) => {
+      const r = await salvarBloco(app, 'gflex', corpo);
+      return [r.status, r.body.error];
+    };
+    assert.deepEqual((await app.pedir('/api/clientes/gflex')).body.data.redes, ['oab-vpn', 'onebeat-vpn'], 'as redes que o Bloco oferece');
+    const salvo = await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'oab-vpn', texto: '' });
+    assert.deepEqual(salvo.body.data.ficha.blocos[2], {
+      chave: 'rede', titulo: 'Rede e acesso', texto: '', nada: false, rede: 'oab-vpn', fixo: true, estado: 'escrito', caracteres: 7,
+    });
+    const grupoDa = async () => (await app.pedir('/api/projetos')).body.data.grupos.find((g) => g.cliente === 'Gflex');
+    assert.equal((await grupoDa()).rede, 'oab-vpn');
+    assert.deepEqual(await recusa({ chave: 'rede', rede: 'vpn-x' }), [400, '"vpn-x" não é uma rede dos Ajustes: escolha uma delas ou internet']);
+    assert.deepEqual(await recusa({ chave: 'pessoas', rede: 'oab-vpn' }), [400, 'só o Bloco Rede e acesso guarda a rede']);
+    // Internet é a rede de quem não escolheu: não se guarda, e o Bloco só fica escrito com texto.
+    const internet = await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'internet', texto: '' });
+    assert.deepEqual([internet.body.data.ficha.blocos[2].rede, internet.body.data.ficha.blocos[2].estado], [null, 'vazio']);
+    assert.equal((await grupoDa()).rede, 'internet');
+    await salvarBloco(app, 'gflex', { chave: 'rede', rede: 'onebeat-vpn', nada: true });
+    const { blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha;
+    assert.deepEqual([blocos[2].estado, blocos[2].rede], ['nada', null], '"nada específico" tira a rede também');
   } finally {
     await app.close();
   }

@@ -59,8 +59,9 @@ test('lista: o resumo do topo, o nome e o subtítulo do grupo', () => {
   assert.deepEqual(resumoDaLista([{ cliente: 'Reserva', projetos: [] }]), [{ texto: '0 projetos de 1 Cliente' }]);
   assert.equal(nomeDoGrupo('OAB-RJ'), 'OAB-RJ');
   assert.equal(nomeDoGrupo(null), 'Sem cliente');
-  assert.equal(subtituloDoGrupo(grupos[0]), '2 projetos');
-  assert.equal(subtituloDoGrupo({ cliente: 'Reserva', projetos: [] }), 'nenhum projeto');
+  assert.equal(subtituloDoGrupo({ ...grupos[0], rede: 'oab-vpn' }), '2 projetos · rede oab-vpn');
+  assert.equal(subtituloDoGrupo({ ...grupos[0], rede: 'internet' }), '2 projetos · internet');
+  assert.equal(subtituloDoGrupo({ cliente: 'Reserva', projetos: [], rede: 'internet' }), 'nenhum projeto · internet');
   assert.equal(subtituloDoGrupo(grupos[1]), '1 projeto · o Cliente se escolhe na página do projeto');
 });
 

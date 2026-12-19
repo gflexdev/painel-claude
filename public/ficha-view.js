@@ -2,9 +2,10 @@
 // Uma Ficha em Blocos: a do cliente na página do Cliente (#234; quadros Web-Cad-Cliente, Cel-Cad-Cliente e
 // Cad-Estados) e a do projeto na subpágina dele (#236; Web-Cad-Ficha-Projeto e Cel-Cad-Ficha-Projeto). O teto no alto,
 // os Blocos nos quatro estados (ainda não escrito, nada específico, escrito, editando), os dados que o painel lê
-// (Bancos, Repositórios, Ambientes) e o Bloco a mais. Cada Bloco se abre e se salva sozinho; o rascunho dele fica aqui,
-// então o redesenho da página não perde o que se digitou. Camada de DOM sobre blocos.js, que conta os caracteres.
-import { ambientesDoRascunho, contaDoBlocoAberto, rotuloDoTeto, tetoComRascunhos } from './blocos.js';
+// (Bancos, Rede, #235, Repositórios e Ambientes) e o Bloco a mais. Cada Bloco se abre e se salva sozinho; o rascunho
+// dele fica aqui, então o redesenho da página não perde o que se digitou. Camada de DOM sobre blocos.js, que conta os
+// caracteres.
+import { ambientesDoRascunho, contaDoBlocoAberto, opcoesDaRede, rotuloDoTeto, tetoComRascunhos } from './blocos.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
 import { icone } from './icone.js';
@@ -69,7 +70,7 @@ function alertaVivo() {
  *   página que pinte de novo, com a Ficha nova quando ela mudou no servidor.
  */
 export function createFichaView({ api, confirmacao, aoMudar }) {
-  /** chave → { titulo, texto, nada, bancos, pendente, erro, salvando }: o que está aberto. */
+  /** chave → { titulo, texto, nada, bancos, rede, repositorios, ambientes, pendente, erro, salvando }: o que está aberto. */
   const rascunhos = new Map();
   /** O que recebe o foco no próximo desenho (um seletor), depois de abrir, salvar, cancelar ou tirar. */
   let foco = null;
@@ -78,15 +79,17 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   /** "Ficha do cliente OAB-RJ" (o "Tirar o Bloco?") e "neste Cliente" (a caixa do Nada específico). */
   let fichaDe = '';
   let nadaNeste = '';
+  /** As redes dos Ajustes, que o Bloco Rede e acesso oferece (#235). */
+  let redes = [];
   let pode = false;
   let teto = null;
 
   function abrir(bloco) {
     rascunhos.set(bloco.chave, {
-      titulo: bloco.titulo ?? '', texto: bloco.texto ?? '', nada: bloco.nada ?? false, bancos: [...(bloco.bancos ?? [])], pendente: '',
+      titulo: bloco.titulo ?? '', texto: bloco.texto ?? '', nada: bloco.nada ?? false, bancos: [...(bloco.bancos ?? [])], rede: bloco.rede ?? null, pendente: '',
       repositorios: copiar(bloco.repositorios), ambientes: copiar(bloco.ambientes),
     });
-    foco = `${seletor(bloco.chave)} :is(input, textarea)`;
+    foco = `${seletor(bloco.chave)} :is(input, select, textarea)`;
     aoMudar();
   }
 
@@ -101,6 +104,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     if (!fixo) return { ...(chave === NOVO ? {} : { chave }), titulo: r.titulo, texto: r.texto };
     const corpo = { chave, texto: r.texto, nada: r.nada };
     if (chave === 'bancos') return { ...corpo, bancos: bancosDoRascunho(r) };
+    if (chave === 'rede') return { ...corpo, rede: r.rede ?? 'internet' };
     if (chave === 'repositorios') return { ...corpo, repositorios: r.repositorios };
     if (chave === 'ambientes') return { ...corpo, ambientes: ambientesDoRascunho(r.ambientes) };
     return corpo;
@@ -188,6 +192,13 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     } else if (bloco.estado === 'nada') {
       no.append(el('p', 'bloco-nada', 'Nada específico.'));
     } else {
+      if (bloco.rede) {
+        const dado = el('span', 'bloco-dado', 'rede');
+        dado.append(el('code', '', bloco.rede));
+        const dados = el('div', 'bloco-dados');
+        dados.append(dado);
+        no.append(dados);
+      }
       if (bloco.bancos?.length) {
         const dados = el('div', 'bloco-dados');
         dados.append(...bloco.bancos.map((nome) => {
@@ -310,6 +321,21 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     return no;
   }
 
+  /** O campo Rede do Bloco Rede e acesso: as redes dos Ajustes e internet, com o porquê ao lado (quadro Web-Cad-Cliente). */
+  function campoDaRede(r, aoMudar) {
+    const select = el('select', 'bloco-entrada');
+    select.append(...opcoesDaRede(redes, r.rede).map((o) => {
+      const opcao = el('option', '', o.texto);
+      opcao.value = o.valor;
+      opcao.selected = o.marcada;
+      return opcao;
+    }));
+    select.addEventListener('change', () => { r.rede = select.value === 'internet' ? null : select.value; aoMudar(); });
+    const linha = el('div', 'bloco-linha');
+    linha.append(campo('Rede', select), el('span', 'projeto-ajuda', 'O Teste de rede e a escolha da máquina usam esta rede em todos os projetos do Cliente. As redes vêm dos Ajustes.'));
+    return linha;
+  }
+
   function blocoAberto(chave, bloco) {
     const r = rascunhos.get(chave);
     const fixo = bloco?.fixo ?? false;
@@ -345,6 +371,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       no.append(campo('Título', titulo));
     }
     if (chave === 'bancos') no.append(campoDosBancos(r, aoDigitar));
+    if (chave === 'rede') no.append(campoDaRede(r, aoDigitar));
     if (chave === 'repositorios' && fixo) no.append(...camposDosRepositorios(r, aoDigitar));
     if (chave === 'ambientes' && fixo) no.append(...camposDosAmbientes(r, aoDigitar));
     const texto = el('textarea', 'bloco-entrada');
@@ -380,10 +407,11 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     /**
      * A seção da Ficha. Com `titulo`, o teto fica no alto dela; sem, quem chama o põe onde o quadro pede (teto()).
      * @param {{ ficha: object, rotaNaApi: string, pode: boolean, titulo?: string, sub: string, fichaDe: string,
-     *   nadaNeste: string }} dados rotaNaApi: /api/clientes/<nome> ou /api/projetos/<nome>
+     *   nadaNeste: string, redes?: string[] }} dados rotaNaApi: /api/clientes/<nome> ou /api/projetos/<nome>; redes: as
+     *   dos Ajustes, para o Bloco Rede e acesso da Ficha do cliente
      */
     secao(dados) {
-      ({ ficha, rotaNaApi: rota, fichaDe, nadaNeste, pode } = dados);
+      ({ ficha, rotaNaApi: rota, fichaDe, nadaNeste, pode, redes = [] } = dados);
       const no = el('section', 'projeto-vidro');
       const tetoNo = el('div', 'teto');
       const texto = el('span', 'teto-texto');
