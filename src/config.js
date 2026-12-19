@@ -276,7 +276,7 @@ export function saveWoodpecker(valor) {
   writeStored(valor ? { ...rest, woodpecker: { host: valor.host, token: valor.token } } : rest);
 }
 
-/** Substitui as três chaves da escolha da máquina, validadas (chave omitida volta ao padrão), e devolve o que ficou valendo. */
+/** Substitui as duas chaves da escolha da máquina, validadas (chave omitida volta ao padrão), e devolve o que ficou valendo. */
 export function saveEscolha(escolha) {
   const next = normalizeEscolha(escolha);
   // O padroesDeRede de antes do #235 sai do arquivo junto.

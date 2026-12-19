@@ -315,7 +315,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
   align-items: center;
-  gap: var(--cb-esp-2) var(--cb-esp-2);
+  gap: var(--cb-esp-2);
   padding: var(--cb-esp-3);
   border: 1px solid var(--cb-linha);
   border-radius: var(--cb-raio-m);

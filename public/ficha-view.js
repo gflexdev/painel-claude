@@ -239,7 +239,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
 
   /** O campo Rede do Bloco Rede e acesso: as redes dos Ajustes e internet, com o porquê ao lado (quadro Web-Cad-Cliente). */
   function campoDaRede(r, aoMudar) {
-    const select = el('select', 'bloco-entrada projeto-mono');
+    const select = el('select', 'bloco-entrada');
     select.append(...opcoesDaRede(redes, r.rede).map((o) => {
       const opcao = el('option', '', o.texto);
       opcao.value = o.valor;
