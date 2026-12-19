@@ -1372,6 +1372,112 @@ test('Regras do painel: a sessão retomada depois de reiniciar o painel recebe o
   assert.equal(regrasQueChegaram(depois.abertas[0]), regras);
 });
 
+// As Fichas na sessão (Ticket #239, ADR 0013): somadas às Regras do painel, no mesmo texto que chega ao SDK.
+
+const FICHA_DO_CLIENTE = Object.freeze([
+  { chave: 'quem-e', texto: 'Ordem dos Advogados, seccional do Rio.', nada: false },
+  { chave: 'pessoas', texto: '', nada: true },
+  { chave: 'rede', texto: 'Servidores: ver a skill oab-servidores.', nada: false, rede: 'oab-vpn' },
+  { chave: 'bancos', texto: '', nada: false, bancos: ['oab-mysql-hml', 'oab-mysql-prod'] },
+]);
+const FICHA_DO_PROJETO = Object.freeze([
+  { chave: 'o-que-e', texto: 'Loja virtual da seccional.', nada: false },
+  { chave: 'repositorios', texto: '', nada: false, repositorios: [{ nome: 'loja-api', papel: 'backend', stack: 'Java 17' }] },
+  { chave: 'ambientes', texto: '', nada: false, ambientes: [{ nome: 'HML', url: 'https://hml.loja.example' }] },
+  { chave: 'dependencias', texto: '', nada: true },
+  { chave: 'mais-1', titulo: 'Glossário', texto: 'Anuidade é a taxa do ano.', nada: false },
+]);
+const FICHAS_ESPERADAS = [
+  '# Ficha do cliente «OAB-RJ»',
+  'O que o dono sabe do cliente e vale para todo projeto dele. Vem do painel: não há arquivo dela.',
+  '',
+  '## Quem é',
+  'Ordem dos Advogados, seccional do Rio.',
+  '',
+  '## Pessoas: nada específico',
+  '',
+  '## Rede e acesso',
+  'Rede: oab-vpn',
+  'Servidores: ver a skill oab-servidores.',
+  '',
+  '## Bancos',
+  'Bancos do catálogo db: oab-mysql-hml, oab-mysql-prod',
+  '',
+  '# Ficha do projeto «loja»',
+  'O que o dono sabe do projeto e o código não diz; o do código está no CLAUDE.md do repositório. Vem do painel: não há arquivo dela.',
+  '',
+  '## O que é',
+  'Loja virtual da seccional.',
+  '',
+  '## Repositórios',
+  '- loja-api: backend · Java 17',
+  '',
+  '## Ambientes',
+  '- HML: https://hml.loja.example',
+  '',
+  '## Dependências: nada específico',
+  '',
+  '## Glossário',
+  'Anuidade é a taxa do ano.',
+].join('\n');
+
+/** O banco com o projeto loja (dois repositórios), a Ficha dele, o Cliente (se houver) com a dele e a Demanda. */
+function bancoComFichas({ cliente = 'OAB-RJ', fichaDoCliente = FICHA_DO_CLIENTE, demanda = DEMANDA } = {}) {
+  const banco = createBanco({ arquivo: ':memory:' });
+  if (cliente) {
+    banco.salvarCliente(null, cliente);
+    banco.salvarFichaDoCliente(cliente, fichaDoCliente);
+  }
+  banco.salvarProjeto(null, { nome: 'loja', cliente, pastas: { mac: demanda.pasta }, repositorios: ['loja-api', 'loja-web'], apelidos: [] });
+  banco.salvarFichaDoProjeto('loja', FICHA_DO_PROJETO);
+  banco.criarDemanda(demanda);
+  return banco;
+}
+const regrasDaLoja = (pasta = '/u/dev/loja') => regrasDoPainel({ dono: { tipo: 'demanda', titulo: 'Filtro de período' }, maquina: 'Mac', pasta });
+
+test('Fichas: a Demanda de um projeto com Cliente recebe as duas Fichas depois das Regras, e o pedido fica sem elas', async () => {
+  const { motor, abertas } = montar({ banco: bancoComFichas() });
+  await abrir(motor);
+  await assentar();
+  assert.equal(regrasQueChegaram(abertas[0]), `${regrasDaLoja()}\n\n${FICHAS_ESPERADAS}`);
+  assert.deepEqual(abertas[0].recebidas, [comRoteiro('Investigue a consulta')]);
+});
+
+test('Fichas: o projeto sem Cliente, ou com a Ficha do cliente vazia, recebe só a Ficha do projeto', async () => {
+  const soDoProjeto = FICHAS_ESPERADAS.slice(FICHAS_ESPERADAS.indexOf('# Ficha do projeto'));
+  for (const banco of [bancoComFichas({ cliente: null }), bancoComFichas({ fichaDoCliente: [] })]) {
+    const { motor, abertas } = montar({ banco });
+    await abrir(motor);
+    assert.equal(regrasQueChegaram(abertas[0]), `${regrasDaLoja()}\n\n${soDoProjeto}`);
+  }
+});
+
+test('Fichas: editada no meio da sessão, a retomada segue com o texto da abertura e a sessão seguinte leva a nova', async () => {
+  const { motor, abertas, banco } = montar({ banco: bancoComFichas() });
+  const id = await abrir(motor);
+  const doComeco = regrasQueChegaram(abertas[0]);
+  banco.salvarFichaDoProjeto('loja', [{ chave: 'o-que-e', texto: 'Loja nova.', nada: false }]);
+  abertas[0].cair();
+  await assentar();
+  await motor.enviar(id, 'continue');
+  assert.equal(abertas[1].options.resume, id);
+  assert.equal(regrasQueChegaram(abertas[1]), doComeco, 'o texto não muda na sessão: o cache vale');
+  await abrir(motor);
+  assert.match(regrasQueChegaram(abertas[2]), /## O que é\nLoja nova\.$/);
+});
+
+test('Fichas: a Livre num projeto com Fichas não deixa arquivo no git status do clone nem do worktree', async (t) => {
+  const repo = repositorioDeTeste(t);
+  const demanda = { ...DEMANDA, pasta: repo.a };
+  const banco = bancoComFichas({ demanda });
+  const run = createRunner({ controlDir: join(repo.raiz, 'ssh') });
+  const { motor, abertas } = montar({ banco, worktrees: criarWorktrees({ run, pasta: repo.pastaA }) });
+  const id = await motor.abrir({ dono: daDemanda(demanda), modelo: 'haiku', pedido: 'Faça o filtro' });
+  assert.match(regrasQueChegaram(abertas[0]), /# Ficha do projeto «loja»/);
+  assert.equal(git(repo.a, 'status', '--porcelain', '--ignored'), '');
+  assert.equal(git(banco.sessao(id).worktree, 'status', '--porcelain', '--ignored'), '');
+});
+
 // Worktree próprio da Livre (#241, ADR 0015): o motor com git de verdade (test/fixtures/git-real.js) e o runner da Carga.
 
 /** O motor sobre o clone A, com a Demanda apontando para ele e os worktrees na pasta temporária. */

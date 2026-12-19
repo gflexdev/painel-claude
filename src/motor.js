@@ -24,6 +24,7 @@ import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } fro
 import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-painel.js';
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
+import { fichasDaSessao } from './fichas-sessao.js';
 import { regrasDoPainel } from './regras-painel.js';
 import { ROTEIRO_DA_PRINCIPAL } from './roteiros.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
@@ -140,6 +141,8 @@ export function createMotor(deps) {
   const passosAbertos = new Map();
   /** id → título da Demanda: o nome da sessão do motor no painel, sem ler o banco a cada snapshot. */
   const titulos = new Map();
+  /** id → o fim do system prompt (Regras e Fichas) da abertura, que a retomada repete. */
+  const fimDosPrompts = new Map();
 
   const eventoBase = (id) => {
     const sessao = banco.sessao(id);
@@ -439,6 +442,25 @@ export function createMotor(deps) {
     });
   }
 
+  /** As Fichas do projeto da Demanda (src/fichas-sessao.js); '' na Ação, no projeto sem cadastro e sem Bloco pensado. */
+  function fichasDaDemanda(id) {
+    const demanda = banco.demanda(banco.sessao(id).demandaId);
+    const projeto = demanda?.projeto && banco.projeto(demanda.projeto);
+    if (!projeto) return '';
+    return fichasDaSessao(projeto, banco.fichaDoProjeto(projeto.nome), projeto.cliente ? banco.fichaDoCliente(projeto.cliente) : []);
+  }
+
+  /**
+   * O texto do fim do system prompt: as Regras e as Fichas, montado uma vez e repetido na retomada, para o cache valer;
+   * a Ficha editada no meio da sessão vale para a próxima.
+   * shortcut: guardado em memória, então a retomada depois de reiniciar o painel lê as Fichas de novo; guardar no banco
+   * se isso passar a pesar.
+   */
+  function fimDoPrompt(id, pasta) {
+    if (!fimDosPrompts.has(id)) fimDosPrompts.set(id, [regrasDaSessao(id, pasta), fichasDaDemanda(id)].filter(Boolean).join('\n\n'));
+    return fimDosPrompts.get(id);
+  }
+
   /** Abre o processo (nova ou retomada) e confere a conta antes de qualquer pedido. Numa VPS, pelo ssh. */
   async function iniciar(id, { cwd, modelo, retomar }) {
     const maquina = maquinaDe(id);
@@ -458,8 +480,8 @@ export function createMotor(deps) {
         model: modelo,
         // O Perfil do painel, não a configuração do usuário da Máquina (src/perfil-painel.js).
         ...opcoesDoPerfil(),
-        // As Regras do painel no fim do system prompt: o mesmo texto na abertura e na retomada (src/regras-painel.js).
-        systemPrompt: { type: 'preset', preset: 'claude_code', append: regrasDaSessao(id, cwd) },
+        // As Regras do painel e as Fichas no fim do system prompt: o mesmo texto na abertura e na retomada.
+        systemPrompt: { type: 'preset', preset: 'claude_code', append: fimDoPrompt(id, cwd) },
         env: ambienteDoPerfil(ambienteDoMotor(process.env, { pastas: [dirname(process.execPath), dirname(claudePath)] }), maquina ? null : settingsDoMac),
         canUseTool: criarCanUseTool({ permissions, evento: (parcial) => ({ ...eventoBase(id), ...parcial }), aoPedir: (evento) => ingerir(id, evento) }),
         ...(ehLeitura(modoDe(id)) && opcoesDeLeitura(id)),
