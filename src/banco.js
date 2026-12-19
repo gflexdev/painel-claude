@@ -205,7 +205,11 @@ export const MIGRACOES = Object.freeze([
   // 22: a Ficha do projeto (#236): os Blocos gravados, em JSON, como a do cliente. Vai junto quando o projeto muda de
   // nome e sai quando ele é apagado.
   `ALTER TABLE projeto ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
-  // 23: a Sessão filha (#243, ADR 0014): a principal de quem ela é filha (sem ela, a sessão é a principal da Demanda),
+  // 23: a Análise da ficha (#248): a Ficha que a Demanda analisa e a proposta Bloco por Bloco na entrega. Fica na 23
+  // porque o banco do painel instalado no mac-m4 já a recebeu nesta posição (19/12); a da filha passou para a 24.
+  `ALTER TABLE demanda ADD COLUMN ficha TEXT;
+   ALTER TABLE entrega ADD COLUMN ficha TEXT;`,
+  // 24: a Sessão filha (#243, ADR 0014): a principal de quem ela é filha (sem ela, a sessão é a principal da Demanda),
   // o título que a principal deu a ela e o Ticket (dono/repo#N), se houver.
   `ALTER TABLE sessao ADD COLUMN principal_id TEXT REFERENCES sessao(id);
    ALTER TABLE sessao ADD COLUMN titulo TEXT;
