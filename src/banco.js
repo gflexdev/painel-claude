@@ -179,6 +179,11 @@ export const MIGRACOES = Object.freeze([
    ALTER TABLE investigacao ADD COLUMN nota_do_dono TEXT;
    ALTER TABLE investigacao ADD COLUMN saiu_em INTEGER;
    CREATE INDEX investigacao_saiu ON investigacao (saiu_em);`,
+  // 17: o worktree próprio da sessão que escreve (ADR 0015; #241): a pasta na Máquina dela, a branch `painel/…` e a
+  // base de onde ela nasceu. As de leitura e as antigas ficam sem.
+  `ALTER TABLE sessao ADD COLUMN worktree TEXT;
+   ALTER TABLE sessao ADD COLUMN branch TEXT;
+   ALTER TABLE sessao ADD COLUMN base TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -190,7 +195,7 @@ const COLUNAS_GRAVADAS = CAMPOS.flatMap((campo) => [COLUNA[campo], `${COLUNA[cam
 const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo], turno[campo]]);
 
 const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
-  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId FROM sessao`;
+  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
   respondida_em AS respondidaEm FROM entrega`;
 const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
@@ -307,6 +312,10 @@ export function createBanco({ arquivo }) {
         .run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm);
     },
     sessao: (id) => plano(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
+    /** O worktree que o painel criou para a sessão (src/worktree.js). */
+    gravarWorktree(id, { worktree, branch, base }) {
+      db.prepare('UPDATE sessao SET worktree = ?, branch = ?, base = ? WHERE id = ?').run(worktree, branch, base, id);
+    },
     sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),
     /** Todas as sessões da demanda, abertas e encerradas, da mais velha para a mais nova. */
     /** As sessões da Ação, da mais velha para a mais nova. */

@@ -7,7 +7,8 @@
 // próxima mensagem a retoma com o mesmo id, na mesma máquina. Numa VPS o claude roda pelo ssh (src/remoto.js) e o
 // título, o contexto e o histórico vêm do transcript de lá, lido pelo runner da Carga. Nas sessões de leitura
 // (Investigação e Análise, src/modos.js) o query leva a trava (src/trava-motor.js) e as ferramentas do painel
-// (src/ferramentas-painel.js); a sessão Livre abre sem nenhum dos dois.
+// (src/ferramentas-painel.js); a sessão Livre abre sem nenhum dos dois, mas num worktree próprio (src/worktree.js,
+// ADR 0015) que o painel sobe ao fim de cada turno e remove ao encerrar, se tudo subiu.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -25,6 +26,7 @@ import { regrasDoPainel } from './regras-painel.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
 import { describeTool } from './tools.js';
 import { ganchosDaTrava } from './trava-motor.js';
+import { nomeDaBranch } from './worktree.js';
 
 /** Itens da conversa guardados em memória por sessão: duas páginas do detalhe (o resto continua no transcript). */
 export const MAX_ITENS = 300;
@@ -45,6 +47,9 @@ const RECOMENDOU = Object.freeze({ resolver: 'dar por resolvida', refazer: 'tent
 const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
 const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
+const SEM_WORKTREE = 'Sem worktree: a pasta do projeto não é um clone git com origin, e a sessão abre nela.';
+/** Onde o claude da sessão roda: o worktree dela, se tiver; senão a pasta do projeto. */
+const pastaDe = (sessao) => sessao?.worktree ?? sessao?.cwd;
 const textoDaFila = (n) => (n === 1
   ? 'A mensagem que estava na fila vai no próximo turno.'
   : `As ${n} mensagens que estavam na fila vão no próximo turno.`);
@@ -99,7 +104,8 @@ export function comLimite(promessa, ms) {
  *   banco, transcriptOf(cwd, id) e, opcionais, agora(), gerarId(), onErro(contexto, erro, campos do log), limiteConta e limiteContaVps (ms),
  *   maquinas (as da Carga, src/carga.js), run (o runner da Carga), spawnar (o spawn do ssh), pastaLocal (o cwd do
  *   query das sessões de VPS: uma pasta do Mac), ferramentas ({ createSdkMcpServer, tool } do SDK, para o servidor
- *   do painel nas sessões de leitura) e limiteComandos (ms)
+ *   do painel nas sessões de leitura), limiteComandos (ms) e worktrees (src/worktree.js, criarWorktrees: sem ele, a
+ *   Livre abre na pasta do projeto)
  */
 export function createMotor(deps) {
   const { query, getSessionMessages, claudePath, permissions, store, banco, transcriptOf } = deps;
@@ -110,6 +116,7 @@ export function createMotor(deps) {
   const { lerLog = () => [], raiaDe = () => null, medicao = null } = deps;
   // A recomendação da Investigação (propor_saida) muda o cartão da Divergência: a Mesa relê.
   const { aoRecomendar = () => {} } = deps;
+  const { worktrees = null } = deps;
   /** id → { q, fila, ocupada, interrompendo, encerrando } das sessões com processo. */
   const vivas = new Map();
   /** id → abertura ou retomada em andamento: as mensagens que chegam nesse meio esperam o mesmo processo. */
@@ -126,7 +133,8 @@ export function createMotor(deps) {
 
   const eventoBase = (id) => {
     const sessao = banco.sessao(id);
-    const transcript = sessao ? transcriptOf(sessao.cwd, id) : null;
+    // O cwd do evento é a pasta do projeto (o projeto da grade sai dela); o transcript fica onde o claude roda.
+    const transcript = sessao ? transcriptOf(pastaDe(sessao), id) : null;
     return { session_id: id, ...(sessao && { cwd: sessao.cwd }), ...(transcript && { transcript_path: transcript }) };
   };
   /** Nome da máquina da sessão no store: null no Mac (como os hooks locais), o nome dela numa VPS. */
@@ -170,7 +178,7 @@ export function createMotor(deps) {
     const sessao = banco.sessao(id);
     if (!maquina || !sessao) return;
     lendoMeta.set(id, false);
-    run(maquina, scriptDoTranscript(sessao.cwd, id), { timeout: LEITURA_MS })
+    run(maquina, scriptDoTranscript(pastaDe(sessao), id), { timeout: LEITURA_MS })
       .then((texto) => store.applyTranscript(id, maquina.id, summarizeTranscript(texto, banco.medicao(id).turnos)))
       .catch((erro) => onErro(`transcript da ${maquina.nome}`, erro))
       .finally(() => {
@@ -237,6 +245,49 @@ export function createMotor(deps) {
     };
   };
 
+  /** id → o git em curso da sessão (fim de turno, limpeza): um de cada vez, na ordem, para a limpeza ver o push. */
+  const gitEmCurso = new Map();
+  function emSerie(id, tarefa) {
+    // A falha da anterior já foi tratada por quem a pediu: a seguinte roda assim mesmo.
+    const proxima = (gitEmCurso.get(id) ?? Promise.resolve()).catch(() => {}).then(tarefa)
+      .finally(() => { if (gitEmCurso.get(id) === proxima) gitEmCurso.delete(id); });
+    gitEmCurso.set(id, proxima);
+    return proxima;
+  }
+  const maquinaDoGit = (id) => maquinaDe(id) ?? MAQUINA_DO_MAC;
+
+  /** A Livre de uma Demanda abre num worktree próprio; sem clone git com origin, na pasta, com o aviso. Lança se o git falhar. */
+  async function prepararWorktree(id, dono, modo) {
+    if (!worktrees || modo !== 'livre' || dono.tipo !== 'demanda') return;
+    let criado;
+    try {
+      criado = await worktrees.criar(maquinaDoGit(id), { repo: dono.pasta, branch: nomeDaBranch(dono.titulo, id) });
+    } catch (erro) {
+      throw new Error(`não consegui criar o worktree: ${erro.message}`);
+    }
+    if (criado) banco.gravarWorktree(id, criado);
+    else anotar(id, [{ tipo: 'aviso', texto: SEM_WORKTREE, em: agora() }]);
+  }
+
+  /** Fim do turno: commit do que sobrou e push da branch. A falha vira aviso no Detalhe; a sessão segue. */
+  function subirBranch(id) {
+    const sessao = banco.sessao(id);
+    if (!worktrees || !sessao?.worktree) return;
+    emSerie(id, () => worktrees.subir(maquinaDoGit(id), sessao)).catch((erro) => {
+      anotar(id, [{ tipo: 'aviso', texto: `O push da branch ${sessao.branch} falhou: ${erro.message}`, em: agora() }]);
+      onErro(`push da sessão ${id.slice(0, 8)}`, erro);
+    });
+  }
+
+  /** Encerrada: remove o worktree e a branch local se tudo subiu; senão ficam, com o motivo na conversa. */
+  function limparWorktree(id) {
+    const sessao = banco.sessao(id);
+    if (!worktrees || !sessao?.worktree) return;
+    emSerie(id, () => worktrees.limpar(maquinaDoGit(id), sessao)).then(({ removido, motivo }) => {
+      if (!removido) anotar(id, [{ tipo: 'aviso', texto: `O worktree ficou (${motivo}): ${sessao.worktree}`, em: agora() }]);
+    }).catch((erro) => onErro(`limpeza do worktree da sessão ${id.slice(0, 8)}`, erro));
+  }
+
   function fechar(viva) {
     viva.encerrando = true;
     viva.fila.fechar();
@@ -258,6 +309,7 @@ export function createMotor(deps) {
   function encerrarRecusada(id, motivo) {
     permissions.cancelSession(id);
     if (!banco.encerrarSessao(id, agora())) return;
+    limparWorktree(id);
     emitir(id, { hook_event_name: 'StopFailure', error: motivo });
     anotar(id, [{ tipo: 'aviso', texto: motivo, em: agora() }]);
     store.end(id);
@@ -318,6 +370,7 @@ export function createMotor(deps) {
     if (msg.type === 'result') {
       viva.ocupada = false;
       medir(id, msg);
+      subirBranch(id);
       if (viva.interrompendo) {
         viva.interrompendo = false;
         emitir(id, { hook_event_name: 'Stop' });
@@ -426,8 +479,8 @@ export function createMotor(deps) {
   /** As mensagens guardadas: no Mac pelo SDK; na VPS, o fim do transcript de lá pelo runner. Lança se falhar. */
   async function lerMensagens(id, sessao) {
     const maquina = maquinaDe(id);
-    if (!maquina) return getSessionMessages(id, { dir: sessao?.cwd });
-    return mensagensDoJsonl(await run(maquina, scriptDoHistorico(sessao.cwd, id), { timeout: LEITURA_MS }));
+    if (!maquina) return getSessionMessages(id, { dir: pastaDe(sessao) });
+    return mensagensDoJsonl(await run(maquina, scriptDoHistorico(pastaDe(sessao), id), { timeout: LEITURA_MS }));
   }
 
   /** A conversa guardada → itens. Lança se falhar. */
@@ -478,7 +531,7 @@ export function createMotor(deps) {
       const sessao = banco.sessao(id);
       // Juntos: uma VPS fora do ar custa um tempo-limite, não dois.
       const pronta = Promise.all([carregarHistorico(id), encerrarOrfao(id)])
-        .then(() => iniciar(id, { cwd: sessao.cwd, modelo: sessao.modelo, retomar: true }))
+        .then(() => iniciar(id, { cwd: pastaDe(sessao), modelo: sessao.modelo, retomar: true }))
         .catch((erro) => {
           // A garantia do plano recusou: a sessão encerra, não fica Desligada tentando de novo.
           if (erro.code === 'fora-do-plano') encerrarRecusada(id, erro.message);
@@ -504,7 +557,7 @@ export function createMotor(deps) {
     conversas.set(id, { itens: [], seq: 0 });
     emitir(id, { hook_event_name: 'SessionStart' });
     // Em `abrindo`: uma mensagem de outra tela enquanto a conta é conferida espera este processo, não abre outro.
-    const pronto = iniciar(id, { cwd: dono.pasta, modelo, retomar: false });
+    const pronto = prepararWorktree(id, dono, modo).then(() => iniciar(id, { cwd: pastaDe(banco.sessao(id)), modelo, retomar: false }));
     abrindo.set(id, pronto);
     try {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js).
@@ -512,6 +565,7 @@ export function createMotor(deps) {
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
+        limparWorktree(id);
         emitir(id, { hook_event_name: 'StopFailure', error: erro.message });
         store.end(id);
       }
@@ -545,6 +599,7 @@ export function createMotor(deps) {
     }
     permissions.cancelSession(id);
     const mudou = banco.encerrarSessao(id, agora());
+    if (mudou) limparWorktree(id);
     store.end(id);
     return mudou;
   }
@@ -672,11 +727,13 @@ export function createMotor(deps) {
         viva = await comLimite(abrindo.get(id).catch(() => null), limiteComandos);
         if (!viva) throw new Error('a sessão ainda está abrindo');
       }
-      if (!viva) return { maquina: sessao.maquina, pasta: sessao.cwd };
+      if (!viva) return { maquina: sessao.maquina, pasta: pastaDe(sessao) };
       const itens = await comLimite(viva.q.supportedCommands(), limiteComandos);
       if (!itens) throw new Error('a sessão não respondeu a tempo');
       return { itens };
     },
+    /** O git em curso da sessão (fim de turno, limpeza) terminar; resolve na hora se não há nenhum. */
+    gitDaSessao: (id) => (gitEmCurso.get(id) ?? Promise.resolve()).catch(() => {}),
     /** Título do dono da sessão (aberta ou semeada por este processo); undefined se não for do motor. */
     titulo: (id) => titulos.get(id),
     /**

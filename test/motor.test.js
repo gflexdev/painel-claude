@@ -9,6 +9,11 @@ import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
 import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 import { regrasDoPainel } from '../src/regras-painel.js';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createRunner } from '../src/carga-rotas.js';
+import { criarWorktrees } from '../src/worktree.js';
+import { git, repositorioDeTeste } from './fixtures/git-real.js';
 
 const DEMANDA = { id: 'd1', titulo: 'Filtro de período', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 };
 const PLANO = { apiKeySource: 'none', apiProvider: 'firstParty' };
@@ -125,7 +130,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar, worktrees } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -158,6 +163,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     raiaDe,
     medicao,
     aoRecomendar,
+    worktrees,
   });
   return { motor, abertas, store, banco: db, permissions, run, spawn, ferramentas };
 }
@@ -193,7 +199,7 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.deepEqual(recebidas, ['Investigue a consulta']);
     assert.deepEqual(banco.sessao(id), {
       id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
-      propostaModo: null, propostaMotivo: null, acaoId: null,
+      propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null,
     });
     assert.equal('hooks' in options, false, 'Livre abre como antes, sem a trava');
     assert.equal('mcpServers' in options, false, 'e sem as ferramentas do painel');
@@ -1260,4 +1266,106 @@ test('Regras do painel: a sessão retomada depois de reiniciar o painel recebe o
   depois.motor.semear();
   await depois.motor.enviar(id, 'continue');
   assert.equal(regrasQueChegaram(depois.abertas[0]), regras);
+});
+
+// Worktree próprio da Livre (#241, ADR 0015): o motor com git de verdade (test/fixtures/git-real.js) e o runner da Carga.
+
+/** O motor sobre o clone A, com a Demanda apontando para ele e os worktrees na pasta temporária. */
+function montarComGit(t, extra = {}) {
+  const repo = repositorioDeTeste(t);
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ ...DEMANDA, pasta: repo.a });
+  const run = createRunner({ controlDir: join(repo.raiz, 'ssh') });
+  const montado = montar({ banco, worktrees: criarWorktrees({ run, pasta: repo.pastaA }), ...extra });
+  const abrirLivre = () => montado.motor.abrir({ dono: daDemanda({ ...DEMANDA, pasta: repo.a }), modelo: 'haiku', pedido: 'Faça o filtro' });
+  return { ...repo, ...montado, abrirLivre };
+}
+
+test('worktree: duas Livres no mesmo projeto e na mesma máquina abrem em worktrees próprios, e o projeto segue o clone', async (t) => {
+  const { motor, abertas, banco, store, a, pastaA, abrirLivre } = montarComGit(t);
+  const um = await abrirLivre();
+  const dois = await abrirLivre();
+  const [s1, s2] = [banco.sessao(um), banco.sessao(dois)];
+  assert.notEqual(s1.worktree, s2.worktree);
+  assert.ok(s1.worktree.startsWith(`${pastaA}/`) && s2.worktree.startsWith(`${pastaA}/`));
+  assert.deepEqual([abertas[0].options.cwd, abertas[1].options.cwd], [s1.worktree, s2.worktree], 'o claude roda no worktree');
+  assert.equal(s1.branch, 'painel/filtro-de-periodo-sessao-1');
+  assert.equal(s1.base, 'main');
+  assert.equal(s1.cwd, a, 'a pasta do projeto continua o clone');
+  assert.ok(store.eventos.filter((e) => e.session_id === um && e.cwd).every((e) => e.cwd === a), 'e o projeto na grade sai dela');
+  writeFileSync(join(s1.worktree, 'filtro.js'), 'um\n');
+  assert.equal(git(s2.worktree, 'status', '--porcelain'), '', 'o que uma escreve não aparece na outra');
+  assert.equal(git(a, 'status', '--porcelain'), '', 'nem no clone');
+  motor.fecharTudo();
+});
+
+test('worktree: o fim do turno sobe a branch com o trabalho, e encerrar com tudo no remoto remove o worktree', async (t) => {
+  const { motor, abertas, banco, remoto, b, abrirLivre } = montarComGit(t);
+  const id = await abrirLivre();
+  const { worktree, branch } = banco.sessao(id);
+  writeFileSync(join(worktree, 'filtro.js'), 'export const filtro = 1;\n');
+  abertas[0].empurrar(fim());
+  await assentar();
+  await motor.gitDaSessao(id);
+  assert.equal(git(remoto, 'show', `refs/heads/${branch}:filtro.js`), 'export const filtro = 1;');
+  // A outra máquina continua do commit que subiu.
+  git(b, 'fetch', '--quiet', 'origin');
+  assert.equal(git(b, 'rev-parse', `origin/${branch}`), git(worktree, 'rev-parse', 'HEAD'));
+
+  motor.encerrar(id);
+  await motor.gitDaSessao(id);
+  assert.equal(existsSync(worktree), false);
+});
+
+test('worktree: encerrar com mudança sem commit deixa o worktree e diz por quê', async (t) => {
+  const { motor, banco, abrirLivre } = montarComGit(t);
+  const id = await abrirLivre();
+  const { worktree } = banco.sessao(id);
+  await assentar();
+  writeFileSync(join(worktree, 'rascunho.txt'), 'não salvo\n');
+  motor.encerrar(id);
+  await motor.gitDaSessao(id);
+  await assentar();
+  assert.equal(existsSync(join(worktree, 'rascunho.txt')), true);
+  const avisos = (await motor.conversa(id)).filter((item) => item.tipo === 'aviso').map((item) => item.texto);
+  assert.ok(avisos.some((texto) => texto.startsWith('O worktree ficou (mudança sem commit)')), avisos.join(' | '));
+});
+
+test('worktree: push que falha aparece na conversa e a sessão segue aberta', async (t) => {
+  const erros = [];
+  const { motor, abertas, banco, a, raiz, abrirLivre } = montarComGit(t, { onErro: (contexto) => erros.push(contexto) });
+  const id = await abrirLivre();
+  git(a, 'remote', 'set-url', 'origin', join(raiz, 'nao-existe.git'));
+  abertas[0].empurrar(fim());
+  await assentar();
+  await motor.gitDaSessao(id);
+  await assentar();
+  const avisos = (await motor.conversa(id)).filter((item) => item.tipo === 'aviso').map((item) => item.texto);
+  assert.ok(avisos.some((texto) => texto.startsWith(`O push da branch ${banco.sessao(id).branch} falhou`)), avisos.join(' | '));
+  assert.equal(banco.sessao(id).encerradaEm, null);
+  assert.equal(abertas[0].fechada, false);
+  assert.ok(erros.some((contexto) => contexto.startsWith('push da sessão')));
+  motor.fecharTudo();
+});
+
+test('worktree: a de leitura fica no clone, e a pasta sem git abre nela com o aviso', async (t) => {
+  const { motor, abertas, banco, a, raiz } = montarComGit(t);
+  const leitura = await motor.abrir({ dono: daDemanda({ ...DEMANDA, pasta: a }), modelo: 'opus', pedido: 'Ache', modo: 'investigacao' });
+  assert.equal(banco.sessao(leitura).worktree, null);
+  assert.equal(abertas[0].options.cwd, a);
+
+  const livre = await motor.abrir({ dono: daDemanda({ ...DEMANDA, pasta: raiz }), modelo: 'haiku', pedido: 'Faça' });
+  assert.equal(banco.sessao(livre).worktree, null);
+  assert.equal(abertas[1].options.cwd, raiz);
+  const avisos = (await motor.conversa(livre)).filter((item) => item.tipo === 'aviso').map((item) => item.texto);
+  assert.ok(avisos.some((texto) => texto.startsWith('Sem worktree')));
+  motor.fecharTudo();
+});
+
+test('worktree: o git que falha ao criar recusa a abertura com o motivo', async (t) => {
+  const { motor, abertas, banco, a, raiz } = montarComGit(t);
+  git(a, 'remote', 'set-url', 'origin', join(raiz, 'nao-existe.git'));
+  await assert.rejects(motor.abrir({ dono: daDemanda({ ...DEMANDA, pasta: a }), modelo: 'haiku', pedido: 'Faça' }), /não consegui criar o worktree/);
+  assert.equal(abertas.length, 0, 'o claude nem abre');
+  assert.ok(banco.sessao('sessao-1').encerradaEm);
 });

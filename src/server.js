@@ -61,6 +61,7 @@ import { createComandos } from './comandos.js';
 import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
 import { createDespertar } from './sono.js';
+import { criarWorktrees } from './worktree.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -297,6 +298,8 @@ const { banco, motor, query, ferramentas } = await ligarMotor({
   transcriptOf,
   maquinas: carga.maquinas,
   run: cargaRun,
+  // O worktree próprio da Livre, na Máquina dela, pelo mesmo runner (ADR 0015).
+  worktrees: criarWorktrees({ run: cargaRun }),
   // O cwd do query das sessões de VPS: uma pasta do Mac (a de lá vai no comando do ssh).
   pastaLocal: DATA_DIR,
   // A Investigação de uma Divergência lê o log do painel na janela da Ação, filtrado pela Raia dela (src/investigacao.js).
@@ -808,7 +811,7 @@ async function detalheDoMotor(id, pular, paginas) {
     sessoesDaDemanda: demanda ? banco.sessoesDaDemanda(demanda.id).length : 1,
     proposta: sessao.propostaModo ? { modo: sessao.propostaModo, motivo: sessao.propostaMotivo } : null,
     medicao: banco.medicao(id),
-    motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina },
+    motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina, worktree: sessao.worktree, branch: sessao.branch, base: sessao.base },
   };
 }
 
