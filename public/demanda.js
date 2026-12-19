@@ -44,6 +44,12 @@ export function cabecaDaPerguntaDaFilha({ nome, ticket, maquina }, nomeLocal) {
   return `${numero ? `#${numero} · ` : ''}${nome}, ${maquina === 'mac' ? 'no' : 'na'} ${maquinaDaSessao(maquina, nomeLocal)}, pergunta`;
 }
 
+/** O Abrir sessão filha (#245) aparece na Demanda aberta que tem a principal aberta: a filha é dela. */
+export const podePedirFilha = ({ demanda, sessoes }) => !demanda.concluidaEm && sessoes.some((s) => s.papel === 'principal' && s.status !== 'ended');
+
+/** As opções do Repositório da filha: a Pasta do projeto (".") pelo nome dele e os repositórios de dentro. */
+export const opcoesDoRepositorio = (projeto, repositorios) => [{ valor: '.', texto: projeto }, ...repositorios.map((r) => ({ valor: r, texto: r }))];
+
 /** O que o dono faz com o worktree que ficou, pelo motivo que o script de limpeza deu (src/worktree.js). */
 const PASSO_DO_QUE_FICOU = Object.freeze({
   'mudança sem commit': (m) => `Faça o commit e suba, ou descarte na ${m}; a Sobra some na próxima leitura.`,

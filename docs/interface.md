@@ -552,7 +552,19 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     recusa.
   - A pergunta de uma filha no Espera você leva o Ticket, o título e a Máquina ("#237 · Regras do painel, na macbook,
     pergunta"), a frase da Situação dela e Responder, que abre o Detalhe dela.
-  - O botão **Abrir sessão filha** da página fica para o #245.
+  - O botão **Abrir sessão filha** da página entrou com o #245 (abaixo).
+- **O que o #245 construiu, e como** (o Abrir sessão filha):
+  - O botão aparece com o Abrir sessões ligado, na Demanda aberta que tem a principal aberta. É um `projeto-botao`
+    (pílula, como o Concluir demanda ao lado), não o canto de 12 px do quadro; no estreito vai na largura toda.
+  - A janela `#filha-janela` usa a moldura do Passar para Livre (`#livre` em modos.css) e as Máquinas do cartão
+    (`maquinaNaEscolha`, em cartao-maquina-view.js). O título fica no tamanho do Passar para Livre: a 320 px ele quebra
+    em duas linhas (o Cel do quadro tem 19 px, sem token; com 18 ou 20 px quebraria também). O Pedido tem três linhas
+    também no celular (o Cel desenha cinco).
+  - O Modo são pílulas `projeto-botao` com `aria-pressed`, na altura de toque de 44 px (o quadro tem 36).
+  - A janela não tem campo de título, como o quadro: o título da filha é a primeira linha do pedido, até 60 caracteres.
+  - A principal fica sabendo pela conversa (decidido com o dono em 19/12): a linha "Filha aberta na <Máquina> por você"
+    do cartão e um **Aviso do painel**, um item recolhido à parte como o Roteiro, com o id, o título, o modo, a branch
+    e o pedido da filha. Ele entra no turno em curso; com a principal parada, abre um turno; Desligada, religa.
 
 ## Peças prontas
 

@@ -24,33 +24,33 @@
 .cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
 
 /* As Máquinas: rádios escondidos sobre o cartão inteiro, para o clique e o teclado (setas) do grupo nativo. */
-.cartao-filha .mqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cb-esp-2-5); min-width: 0; margin: 0; padding: 0; border: 0; }
-.cartao-filha .mqs legend { margin-bottom: var(--cb-esp-2); }
-.cartao-filha .mq {
+:is(.cartao-filha, #filha-janela) .mqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cb-esp-2-5); min-width: 0; margin: 0; padding: 0; border: 0; }
+:is(.cartao-filha, #filha-janela) .mqs legend { margin-bottom: var(--cb-esp-2); }
+:is(.cartao-filha, #filha-janela) .mq {
   position: relative; display: flex; flex-direction: column; gap: var(--cb-esp-1-5); min-width: 0; min-height: 96px; box-sizing: border-box;
   padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 20%, transparent);
   border-radius: var(--cb-raio-g); background: color-mix(in srgb, var(--cb-ceu-fundo) 35%, transparent); color: var(--cb-tinta-suave);
   cursor: pointer; transition: background var(--cb-rapido), border-color var(--cb-rapido);
 }
-.cartao-filha .mq input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.cartao-filha .mq:has(input:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
-@media (hover: hover) { .cartao-filha .mq:hover { background: var(--cb-fosco-fundo); } }
-.cartao-filha .mq.filtrada { border-style: dashed; background: transparent; }
-.cartao-filha .mq.marcada { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
-.cartao-filha .mq.marcada.filtrada { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
-.cartao-filha .mq-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--cb-esp-2); }
-.cartao-filha .mq-nome { min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
-.cartao-filha .mq-selo {
+:is(.cartao-filha, #filha-janela) .mq input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+:is(.cartao-filha, #filha-janela) .mq:has(input:focus-visible) { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+@media (hover: hover) { :is(.cartao-filha, #filha-janela) .mq:hover { background: var(--cb-fosco-fundo); } }
+:is(.cartao-filha, #filha-janela) .mq.filtrada { border-style: dashed; background: transparent; }
+:is(.cartao-filha, #filha-janela) .mq.marcada { border: 2px solid var(--cb-marca); background: color-mix(in srgb, var(--cb-marca) 12%, transparent); color: var(--cb-tinta-forte); }
+:is(.cartao-filha, #filha-janela) .mq.marcada.filtrada { border-style: dashed; border-color: var(--cb-erro-texto); background: color-mix(in srgb, var(--cb-erro) 8%, transparent); }
+:is(.cartao-filha, #filha-janela) .mq-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--cb-esp-2); }
+:is(.cartao-filha, #filha-janela) .mq-nome { min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
+:is(.cartao-filha, #filha-janela) .mq-selo {
   flex: none; padding: 3px var(--cb-esp-2); border-radius: var(--cb-raio-pilula); background: var(--cb-marca);
   color: var(--cb-tinta-sobre-claro); font-size: var(--cb-letra-mini); font-weight: 700; white-space: nowrap;
 }
-.cartao-filha .mq-linha { color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.4; }
-.cartao-filha .mq-linha.alerta { color: var(--cb-erro-texto); }
-.cartao-filha .mq-rede { display: flex; align-items: center; gap: var(--cb-esp-1-5); color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
-.cartao-filha .mq-rede::before {
+:is(.cartao-filha, #filha-janela) .mq-linha { color: var(--cb-tinta-suave); font-size: var(--cb-letra); line-height: 1.4; }
+:is(.cartao-filha, #filha-janela) .mq-linha.alerta { color: var(--cb-erro-texto); }
+:is(.cartao-filha, #filha-janela) .mq-rede { display: flex; align-items: center; gap: var(--cb-esp-1-5); color: var(--cb-tinta-dim); font-size: var(--cb-letra-p); }
+:is(.cartao-filha, #filha-janela) .mq-rede::before {
   content: ''; flex: none; width: 7px; height: 7px; box-sizing: border-box; border-radius: var(--cb-raio-pilula); background: var(--cb-parada-texto);
 }
-.cartao-filha .mq-rede.nao::before { border: 1.5px solid var(--cb-erro-texto); background: transparent; }
+:is(.cartao-filha, #filha-janela) .mq-rede.nao::before { border: 1.5px solid var(--cb-erro-texto); background: transparent; }
 
 /* O porquê fora da sugerida e o erro do pedido: a faixa rosa do quadro. */
 .cartao-filha-aviso {
@@ -81,11 +81,18 @@
 @container (max-width: 640px) {
   .cartao-filha { gap: var(--cb-esp-3); padding: var(--cb-esp-3-5); }
   .cartao-filha-titulo { font-size: var(--cb-letra-g); }
-  .cartao-filha .mqs { grid-template-columns: minmax(0, 1fr); }
+  :is(.cartao-filha, #filha-janela) .mqs { grid-template-columns: minmax(0, 1fr); }
   .cartao-filha-botao { flex: 1 1 auto; max-width: 100%; padding: 0 var(--cb-esp-3-5); text-align: center; }
   .cartao-filha-botao.cheio { flex-grow: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .cartao-filha { animation: none; } }
+
+/* A janela Abrir sessão filha (#245, filha-janela.js): a moldura do Passar para Livre (modos.css) e as Máquinas do cartão. */
+.filha-janela-modos { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
+#filha-janela .cartao-filha-aviso[hidden] { display: none; }
+#filha-janela select.cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
+/* O pedido com as três linhas do quadro (rows), não as quatro do Passar para Livre. */
+#filha-janela .livre-input { min-height: 0; }
 
 /* No Detalhe da principal: o cartão no fim da conversa e os botões no pé (como a Proposta). */
 .motor-filha { margin-top: var(--cb-esp-3); }

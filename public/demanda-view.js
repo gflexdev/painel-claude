@@ -8,10 +8,11 @@
 // o Trocar a Spec.
 import { aparenciaDe } from './aparencia.js';
 import { criarCartaoDaFilha } from './cartao-maquina-view.js';
+import { createFilhaJanela } from './filha-janela.js';
 import { astroDe } from './clawd-estrelas.js';
 import {
-  branchDaSessao, cabecaDaPerguntaDaFilha, contagemDoMapa, lidoDoGitHub, linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, textoDaSobra,
-  textoDoVerTodos,
+  branchDaSessao, cabecaDaPerguntaDaFilha, contagemDoMapa, lidoDoGitHub, linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, podePedirFilha,
+  textoDaSobra, textoDoVerTodos,
 } from './demanda.js';
 import { el, pintarSituacao } from './format.js';
 import { icone } from './icone.js';
@@ -30,6 +31,8 @@ const ICONES_DO_TICKET = Object.freeze({
   bloqueado: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
 });
 const FORA = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
+/** A bifurcação do Abrir sessão filha (quadros Web-Demanda e Cel-Demanda). */
+const FILHA = [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 18, r: 2.5 }], ['path', { d: 'M6 8.5v3a4 4 0 0 0 4 4h5.5' }]];
 const MAIS = [['circle', { cx: 5, cy: 12, r: 1.8, fill: 'currentColor' }], ['circle', { cx: 12, cy: 12, r: 1.8, fill: 'currentColor' }],
   ['circle', { cx: 19, cy: 12, r: 1.8, fill: 'currentColor' }]];
 
@@ -45,10 +48,12 @@ function linkDeFora(classe, url, ...filhos) {
 
 /**
  * @param {{ raiz: HTMLElement, api: object, agora: () => number, features: () => object, sessoes: () => object[],
- *   nomeDoVoltar: () => string, aoAbrir: (id: string) => void, aoVoltar: () => void }} opcoes `sessoes`: as do
- *   snapshot; `nomeDoVoltar`: a visão de onde a página abriu ("Agora"), para onde o ‹ volta; `aoAbrir`: o Detalhe
+ *   nomeDoVoltar: () => string, aoAbrir: (id: string) => void, aoVoltar: () => void, janelaDaFilha: HTMLDialogElement }} opcoes
+ *   `sessoes`: as do snapshot; `nomeDoVoltar`: a visão de onde a página abriu ("Agora"), para onde o ‹ volta; `aoAbrir`:
+ *   o Detalhe; `janelaDaFilha`: o <dialog> do Abrir sessão filha (#245)
  */
-export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoVoltar, aoAbrir, aoVoltar }) {
+export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoVoltar, aoAbrir, aoVoltar, janelaDaFilha }) {
+  const filhaJanela = createFilhaJanela({ dialog: janelaDaFilha, api });
   let id = null;
   let dados = null;
   let falha = null;
@@ -208,6 +213,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
       features().launch && demanda.spec && itemDoMais('Trocar a Spec', 'mais-trocar', () => { maisAberto = false; trocarSpec(); }),
     ].filter(Boolean);
     const acoes = el('div', 'demanda-acoes');
+    if (features().launch && podePedirFilha(dados)) acoes.append(botaoDaFilha());
     if (podeConcluir) acoes.append(botaoConcluir('projeto-botao demanda-so-largo', 'concluir'));
     if (itens.length) acoes.append(menuMais(itens));
     if (acoes.childElementCount) no.append(acoes);
@@ -221,6 +227,23 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
       e.preventDefault();
       aoAbrir(sessaoId);
     });
+  }
+
+  /** Abrir sessão filha (#245): a janela com o cartão de Máquina; aberta a filha, a página relê e mostra a linha dela. */
+  function botaoDaFilha() {
+    const botao = el('button', 'projeto-botao demanda-filha');
+    botao.type = 'button';
+    botao.dataset.foco = 'filha';
+    botao.setAttribute('aria-haspopup', 'dialog');
+    botao.append(icone(FILHA, 15), 'Abrir sessão filha');
+    botao.addEventListener('click', async () => {
+      const { demanda } = dados;
+      const filha = await filhaJanela.abrir({ demandaId: demanda.id, projeto: demanda.projeto, repositorios: demanda.repositorios ?? [] });
+      if (filha) await carregar();
+      // A página pode ter repintado com a janela aberta: o foco volta ao botão novo.
+      raiz.querySelector('[data-foco="filha"]')?.focus();
+    });
+    return botao;
   }
 
   function botaoConcluir(classe, foco) {

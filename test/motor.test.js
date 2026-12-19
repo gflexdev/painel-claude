@@ -1551,6 +1551,33 @@ test('abrir_filha põe o cartão de Máquina e espera o dono: nada abre sem a es
   motor.fecharTudo();
 });
 
+test('a filha pedida pelo dono (#245) abre na Máquina escolhida como filha da principal, e a principal recebe o aviso', async () => {
+  const { motor, abertas, banco } = montarComProjeto();
+  const principal = await abrir(motor);
+  const filha = await motor.abrirFilhaDoDono(principal, {
+    titulo: 'Sonda do Perfil', pedido: 'Sonde o Perfil.', modo: 'investigacao', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja',
+  });
+  const s = banco.sessao(filha);
+  assert.deepEqual([s.demandaId, s.principalId, s.maquina, s.cwd, s.modo, s.modelo, s.titulo], ['d1', principal, 'vps-dev', '/home/dev/loja', 'investigacao', 'haiku', 'Sonda do Perfil']);
+  assert.equal(abertas[1].recebidas.length, 1, 'a filha recebe o pedido');
+  assert.ok(abertas[1].recebidas[0].endsWith('Sonde o Perfil.'));
+  const aviso = abertas[0].recebidas.at(-1);
+  assert.ok(aviso.startsWith('[Aviso do painel]\n'), 'o aviso vai à principal num bloco próprio');
+  assert.match(aviso, new RegExp(`O dono abriu pela página da Demanda uma filha na vps-dev: ${filha} \\(«Sonda do Perfil», Investigação\\)`));
+  assert.match(aviso, /Pedido: «Sonde o Perfil\.»/);
+  const conversa = await motor.conversa(principal);
+  assert.deepEqual(conversa.slice(-2).map((i) => [i.tipo, i.titulo]), [['filha', 'Sonda do Perfil'], ['instrucao', 'Aviso do painel']]);
+  assert.equal(conversa.at(-2).filhaId, filha);
+  motor.fecharTudo();
+});
+
+test('a filha pedida pelo dono não abre sem principal aberta', async () => {
+  const { motor } = montarComProjeto();
+  const principal = await abrir(motor);
+  motor.encerrar(principal);
+  await assert.rejects(motor.abrirFilhaDoDono(principal, { titulo: 'x', pedido: 'y', modo: 'livre', ticket: null, maquina: 'vps-dev', pasta: '/home/dev/loja' }), (erro) => erro.code === 'nao-encontrada');
+});
+
 test('a filha Livre numa Máquina remota abre num worktree próprio criado lá, com a branch da Demanda e do Ticket', async () => {
   const criados = [];
   const worktrees = {

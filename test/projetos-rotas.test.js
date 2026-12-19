@@ -213,7 +213,7 @@ test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o 
     app.banco.encerrarSessao('f1', 14);
     const { status, body } = await app.pedir('/api/demandas/d1');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null, spec: null, specUrl: null });
+    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null, spec: null, specUrl: null, repositorios: [] });
     assert.equal(body.data.estado.estado, 'sua-vez', 'a sessão ligada espera você');
     assert.deepEqual(body.data.sessoes, [
       { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, ticket: null, status: 'ended', desligada: false, deFora: false, limpeza: null },

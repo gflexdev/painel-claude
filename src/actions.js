@@ -10,7 +10,7 @@ import { projectOf, projectRoot } from './state.js';
 import { cleanMessage, wrapMessage } from './chat.js';
 import { FEATURE_KEYS, MAC_ID } from './config.js';
 import { novaDemanda, pedidoDeDemanda, pedidoDeLivre } from './demandas.js';
-import { motivoDaRecusa, pastaDaFilha } from './filha.js';
+import { motivoDaRecusa, pastaDaFilha, pedidoDoDono } from './filha.js';
 import { readBody, readHookEvent, sendJson, SESSION_ID } from './http.js';
 import { chave, projetoPelaPasta, projetosDaEscolha } from './projetos.js';
 
@@ -35,7 +35,7 @@ const sendMotorError = (res, error) => {
 };
 
 const SESSION_ACTION = /^\/api\/sessions\/([\w-]{1,80})\/(archive|unarchive|message|interrupt|close|remove|modo|livre|proposta|filha)$/;
-const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar)$/;
+const DEMANDA_ACTION = /^\/api\/demandas\/([\w-]{1,80})\/(concluir|continuar|filha)$/;
 
 /** Sessão que ganhou pasta agora (nova, ou o cwd mudou) → a raiz do projeto naquela máquina; senão null. */
 export function pastaVistaDe(antes, depois, agora) {
@@ -332,22 +332,60 @@ export function createActionRoutes(deps) {
     if (!cartao || cartao.id !== body.cartao) return sendJson(res, 409, { success: false, error: 'o cartão já foi respondido' });
     if (!maquinas().includes(body.maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma das Máquinas do cartão' });
     const demanda = banco.demanda(banco.sessao(id)?.demandaId);
+    return abrirAFilha(res, id, demanda, body.maquina, cartao.repositorio, cartao.modo, (pasta) => motor.abrirFilha(id, { cartao: cartao.id, maquina: body.maquina, pasta }));
+  }
+
+  /**
+   * A filha numa Máquina (do cartão ou do Abrir sessão filha): a pasta do projeto de lá (ou o repositório dentro dela),
+   * conferida como na Nova demanda; `abrirNoMotor(pasta)` a abre. A filha entra na Família da principal e herda a vigia.
+   */
+  async function abrirAFilha(res, principalId, demanda, maquina, repositorio, modo, abrirNoMotor) {
     const projeto = demanda && cadastro().find((p) => chave(p.nome) === chave(demanda.projeto));
-    const raiz = projeto?.pastas[body.maquina];
-    if (!raiz) return sendJson(res, 400, { success: false, error: `o projeto ${demanda?.projeto ?? ''} não tem pasta na ${body.maquina}` });
-    const pasta = pastaDaFilha(raiz, cartao.repositorio);
+    const raiz = projeto?.pastas[maquina];
+    if (!raiz) return sendJson(res, 400, { success: false, error: `o projeto ${demanda?.projeto ?? ''} não tem pasta na ${maquina}` });
+    const pasta = pastaDaFilha(raiz, repositorio);
     try {
-      await conferirAbertura({ motor, pastaExiste, log }, body.maquina, pasta);
-      const sessionId = await motor.abrirFilha(id, { cartao: cartao.id, maquina: body.maquina, pasta });
-      panel.adopt(sessionId, { parentId: id });
-      if (vigia.isWatched(id)) vigia.watch(sessionId);
-      log(`filha aberta pelo painel: ${id.slice(0, 8)} → ${sessionId.slice(0, 8)} (${cartao.modo}, ${body.maquina})`);
+      await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta);
+      const sessionId = await abrirNoMotor(pasta);
+      panel.adopt(sessionId, { parentId: principalId });
+      if (vigia.isWatched(principalId)) vigia.watch(sessionId);
+      log(`filha aberta pelo painel: ${principalId.slice(0, 8)} → ${sessionId.slice(0, 8)} (${modo}, ${maquina})`);
       return sendJson(res, 200, { success: true, data: { sessionId } });
     } catch (error) {
       if (error.status) return sendJson(res, error.status, { success: false, error: error.message });
       if (!['encerrada', 'em-andamento', 'nao-encontrada', 'sem-cartao'].includes(error.code)) logError('abrir filha', error);
       return sendMotorError(res, error);
     }
+  }
+
+  /**
+   * Abrir sessão filha (#245): o dono pede, na página da Demanda, uma filha da principal aberta dela, na Máquina que
+   * escolheu ({ titulo?, pedido, repositorio, modo, maquina, ticket? }). O mesmo Ajuste da Nova demanda. A principal
+   * recebe o aviso (src/motor.js, abrirFilhaDoDono).
+   */
+  async function handleFilhaDoDono(req, res, demandaId) {
+    if (!isOn('launch')) {
+      req.resume();
+      return forbidden(res);
+    }
+    const body = await readJson(req, res);
+    if (!body) return undefined;
+    if (!banco) return sendJson(res, 409, { success: false, error: 'o motor está desligado' });
+    const demanda = banco.demanda(demandaId);
+    if (!demanda) return sendJson(res, 404, { success: false, error: 'demanda não encontrada' });
+    if (demanda.concluidaEm) return sendJson(res, 409, { success: false, error: 'a Demanda já foi concluída' });
+    // A principal é a aberta sem mãe; a de leitura que passou para Livre deu lugar à nova, a mais recente.
+    const principal = banco.sessoesDaDemanda(demandaId).filter((s) => !s.principalId && !s.encerradaEm).at(-1);
+    if (!principal) return sendJson(res, 409, { success: false, error: 'a Demanda não tem Sessão principal aberta' });
+    if (!maquinas().includes(body.maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma das Máquinas do cartão' });
+    const projeto = cadastro().find((p) => chave(p.nome) === chave(demanda.projeto)) ?? null;
+    let pedido;
+    try {
+      pedido = pedidoDoDono(body, projeto);
+    } catch (error) {
+      return sendJson(res, 400, { success: false, error: error.message });
+    }
+    return abrirAFilha(res, principal.id, demanda, body.maquina, pedido.repositorio, pedido.modo, (pasta) => motor.abrirFilhaDoDono(principal.id, { ...pedido, maquina: body.maquina, pasta }));
   }
 
   /** Concluir (encerra as sessões vivas) ou Continuar (a entrega fica respondida) a demanda. */
@@ -443,6 +481,7 @@ export function createActionRoutes(deps) {
       }
       if (pathname === '/api/settings') await handleSettings(req, res);
       else if (pathname === '/api/demandas') await handleDemanda(req, res);
+      else if (demandaRoute?.[2] === 'filha') await handleFilhaDoDono(req, res, demandaRoute[1]);
       else if (demandaRoute) await handleDemandaAcao(req, res, demandaRoute[1], demandaRoute[2]);
       else {
         const [, id, action] = sessionRoute;
