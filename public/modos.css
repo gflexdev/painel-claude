@@ -31,6 +31,8 @@
 #launch .launch-modo-nome { font-size: var(--cb-letra-nome); font-weight: 600; }
 #launch .launch-modo-linha { font-size: var(--cb-letra); line-height: 1.4; color: var(--cb-tinta-dim); }
 #launch .launch-modo-ajuda { margin: 0; font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-dim); }
+#launch .launch-spec { font-family: var(--cb-fonte-codigo); }
+#launch .launch-opcional { color: var(--cb-tinta-apagada); }
 
 /* ---------- Detalhe: pílulas, faixa, entrega, proposta ---------- */
 .motor-pilulas { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); margin: 0 0 var(--cb-esp-3); }

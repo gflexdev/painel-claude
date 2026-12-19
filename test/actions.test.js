@@ -256,9 +256,13 @@ test('Nova demanda: só em pasta de projeto conhecida e com modelo da lista; fil
     assert.equal(aberta.body.data.sessionId, 'nova-1');
     assert.equal(aberta.body.data.demandaId, app.demandas[0].id);
     assert.deepEqual([app.demandas[0].titulo, app.demandas[0].projeto], ['Filtro', 'Projeto'], 'o nome é o do cadastro, não o da pasta');
+    assert.equal(app.demandas[0].spec, null, 'a Spec é opcional');
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', spec: 'issue 223' })).status, 400, 'Spec fora do formato');
+    assert.equal((await app.post('/api/demandas', { titulo: 'Com Spec', pasta: PROJECT, pedido: 'x', spec: ' gflexdev/painel-claude#223 ' })).status, 200);
+    assert.equal(app.demandas[1].spec, 'gflexdev/painel-claude#223');
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'testes' })).status, 200);
     assert.equal((await app.post('/api/demandas', { titulo: 'X', parentId: 'remota', pedido: 'x' })).status, 404);
-    assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido, args.modo]), [[PROJECT, 'haiku', 'investigue', 'livre'], [PROJECT, 'opus', 'testes', 'livre']]);
+    assert.deepEqual(app.calls.map(([, args]) => [args.pasta, args.modelo, args.pedido, args.modo]), [[PROJECT, 'haiku', 'investigue', 'livre'], [PROJECT, 'opus', 'x', 'livre'], [PROJECT, 'opus', 'testes', 'livre']]);
     assert.equal(app.panel.parentOf('nova-1'), 's1');
   } finally {
     await app.close();

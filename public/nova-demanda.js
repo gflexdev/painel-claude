@@ -14,11 +14,11 @@ export const MODELOS = Object.freeze([
 ]);
 
 /**
- * @param {{ titulo: string, pedido: string, pasta?: string, modelo: string, modo: string, pai?: string|null, vigiar: boolean }} campos
- *   `pasta`: a do projeto no Mac do painel
- * @returns {{ titulo, pedido, modelo, modo, pasta?, parentId?, vigiar?: true }} a filha vai na máquina e na pasta da mãe
+ * @param {{ titulo: string, pedido: string, pasta?: string, modelo: string, modo: string, pai?: string|null, vigiar: boolean, spec?: string }} campos
+ *   `pasta`: a do projeto no Mac do painel; `spec`: a issue `dono/repo#N` (#250), o servidor confere
+ * @returns {{ titulo, pedido, modelo, modo, pasta?, parentId?, vigiar?: true, spec?: string }} a filha vai na máquina e na pasta da mãe
  */
-export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, modo, pai = null, vigiar }) {
+export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, modo, pai = null, vigiar, spec = '' }) {
   return {
     titulo,
     pedido,
@@ -26,6 +26,7 @@ export function pedidoDaNovaDemanda({ titulo, pedido, pasta, modelo, modo, pai =
     modo,
     ...(pai ? { parentId: pai } : { pasta }),
     ...(vigiar === true && { vigiar: true }),
+    ...(spec.trim() && { spec: spec.trim() }),
   };
 }
 

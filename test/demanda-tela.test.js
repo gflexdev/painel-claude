@@ -1,7 +1,10 @@
 // test/demanda-tela.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao } from '../public/demanda.js';
+import {
+  demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, contagemDoMapa, lidoDoGitHub,
+  linhaDoTicket, textoDoVerTodos,
+} from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -32,4 +35,29 @@ test('a Máquina pelo nome da tela: o Mac do painel vira o nomeLocal', () => {
 test('a branch e a base embaixo; sem worktree, "no clone, sem branch"', () => {
   assert.deepEqual(branchDaSessao({ branch: 'painel/clientes-fichas', base: 'main' }), { branch: 'painel/clientes-fichas', nota: 'de main' });
   assert.deepEqual(branchDaSessao({ branch: null, base: null }), { branch: null, nota: 'no clone, sem branch' });
+});
+
+const T = (estado, extra = {}) => ({ rotulo: '#1', titulo: 'T', url: 'u', estado, bloqueadoPor: [], responsaveis: [], pr: null, ...extra });
+
+test('Mapa: a linha de cada Ticket diz o estado em texto (feito, livre, bloqueado e por quem) e o PR à parte', () => {
+  const pr = { numero: 253, url: 'https://github.com/o/r/pull/253' };
+  assert.deepEqual(linhaDoTicket(T('feito', { pr })), { texto: 'feito', pr: { texto: 'PR #253', url: pr.url } });
+  assert.deepEqual(linhaDoTicket(T('feito')), { texto: 'feito', pr: null });
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#233'] })).texto, 'bloqueado por #233');
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#236', '#238'] })).texto, 'bloqueado por #236 e #238');
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#1', '#2', 'o/r#3'] })).texto, 'bloqueado por #1, #2 e o/r#3');
+  assert.equal(linhaDoTicket(T('livre')).texto, 'livre, sem filha');
+  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['guisjlender'] })).texto, 'responsável: guisjlender');
+  assert.equal(linhaDoTicket(T('livre', { responsaveis: ['a', 'b'] })).texto, 'responsáveis: a e b');
+  assert.equal(linhaDoTicket(T('bloqueado', { bloqueadoPor: ['#9'], responsaveis: ['a'] })).texto, 'bloqueado por #9, responsável: a');
+});
+
+test('Mapa: a contagem no alto, no singular e no plural, e quando foi lido', () => {
+  const tickets = [T('feito'), T('feito'), T('livre'), T('bloqueado')];
+  assert.equal(contagemDoMapa(tickets), '2 feitos, 1 livre, 1 bloqueado');
+  assert.equal(contagemDoMapa([T('livre'), T('livre')]), '0 feitos, 2 livres, 0 bloqueados');
+  assert.equal(contagemDoMapa([]), 'nenhum Ticket');
+  assert.equal(lidoDoGitHub(1000, 21_000), 'lido do GitHub agora');
+  assert.equal(lidoDoGitHub(0, 5 * 60 * 1000), 'lido do GitHub há 5\u00a0min');
+  assert.equal(textoDoVerTodos(21), 'Ver os 21 Tickets, em ordem');
 });

@@ -23,6 +23,13 @@ test('o pedido leva título, primeiro pedido, modelo, modo e a pasta do Mac, sem
   );
 });
 
+test('a Spec da demanda vai no pedido só quando foi escrita', () => {
+  const base = { titulo: 'T', pedido: 'P', pasta: '/dev/loja', modelo: 'opus', modo: 'livre', vigiar: false };
+  assert.equal(pedidoDaNovaDemanda({ ...base, spec: ' gflexdev/painel-claude#223 ' }).spec, 'gflexdev/painel-claude#223');
+  assert.equal('spec' in pedidoDaNovaDemanda({ ...base, spec: '  ' }), false);
+  assert.equal('spec' in pedidoDaNovaDemanda(base), false);
+});
+
 test('onde a principal abre: no Mac do painel, num worktree novo no Livre e no clone nos de leitura', () => {
   assert.deepEqual(partesDeOnde({ mac: 'mac-m4', modo: 'livre' }), [
     { texto: 'A Sessão principal abre no ' }, { texto: 'mac-m4', forte: true },

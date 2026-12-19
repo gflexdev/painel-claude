@@ -27,7 +27,7 @@ function novo(arquivo = ':memory:') {
 
 test('guarda e lê a demanda e a sessão', () => {
   const banco = novo();
-  assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
+  assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null, spec: null });
   assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null });
   assert.equal(banco.sessao('nao-existe'), null);
 });
@@ -183,7 +183,7 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
     antigo.close();
 
     const verifica = (banco) => {
-      assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null });
+      assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null, spec: null });
       assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null });
       const { ultimo } = banco.medicao('s1');
       assert.equal(ultimo.modo, 'livre');
