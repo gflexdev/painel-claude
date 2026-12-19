@@ -88,6 +88,11 @@ export function tetoComRascunhos(ficha, rascunhos) {
   return [...rascunhos].reduce((total, [chave, rascunho]) => total + diferenca(ficha, chave, rascunho), ficha.caracteres);
 }
 
+/** Quantos Blocos fixos já foram pensados (escritos ou "nada específico"): o resumo do grupo na lista. */
+export function pensadosDaFicha(gravados, fixos) {
+  return fichaParaVer(gravados, fixos).blocos.filter((b) => b.fixo && b.estado !== 'vazio').length;
+}
+
 /** A cabeça do grupo do Cliente na lista: quantos Blocos fixos já foram pensados. */
 export function resumoDaFichaNoGrupo(pensados, fixos = BLOCOS_DO_CLIENTE) {
   return pensados ? `Ficha com ${pensados} de ${fixos.length} Blocos` : 'Ficha ainda vazia';

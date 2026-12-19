@@ -13,7 +13,7 @@ const NOME_DO_CATALOGO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/;
 /** Texto livre do Bloco: NFC, quebras de linha do Unix e sem espaço nas pontas (as linhas de dentro ficam). */
 const textoDoBloco = (valor) => (typeof valor === 'string' ? valor.normalize('NFC').replace(/\r\n?/g, '\n').trim() : '');
 const linha = (valor) => (typeof valor === 'string' ? valor.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
-const chave = (titulo) => titulo.toLowerCase();
+const semCaixa = (titulo) => titulo.toLowerCase();
 
 /** A chave do próximo Bloco a mais: nunca a de um que ainda existe. */
 function chaveNova(gravados) {
@@ -27,7 +27,7 @@ function tituloDoMais(corpo, gravados, fixos) {
   if (!titulo) throw new Error('dê um título ao Bloco a mais');
   if (titulo.length > MAX_TITULO_DO_BLOCO) throw new Error(`o título passa de ${MAX_TITULO_DO_BLOCO} caracteres`);
   const outro = [...fixos, ...gravados.filter((b) => !fixos.some((f) => f.chave === b.chave))]
-    .find((b) => b.chave !== corpo.chave && chave(b.titulo) === chave(titulo));
+    .find((b) => b.chave !== corpo.chave && semCaixa(b.titulo) === semCaixa(titulo));
   if (outro) throw new Error(`já existe o Bloco "${outro.titulo}"`);
   return titulo;
 }

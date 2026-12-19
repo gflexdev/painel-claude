@@ -12,6 +12,10 @@ import { icone } from './icone.js';
 const NOVO = 'novo';
 const MAIS = 'M12 5v14M5 12h14';
 const seletor = (chave) => `[data-bloco="${chave}"]`;
+/** Os nomes do Bloco Bancos com o que ficou digitado sem Enter. */
+const bancosDoRascunho = (r) => [...r.bancos, ...(r.pendente.trim() ? [r.pendente.trim()] : [])];
+/** A recusa do painel (4xx) já diz o que fazer; sem resposta ou com erro dele, o texto fica e vale tentar de novo. */
+const textoDoErro = (error) => (error.status >= 400 && error.status < 500 ? `${error.message}.` : `${error.message}. O texto continua aqui; tente de novo.`);
 
 function botao(texto, classe, aoClicar) {
   const no = el('button', `projeto-botao ${classe}`.trim(), texto);
@@ -42,6 +46,22 @@ function alerta(forte, resto) {
   return no;
 }
 
+/** O alerta do Bloco aberto: um nó só, que muda o texto só quando a mensagem muda (o leitor de tela não repete). */
+function alertaVivo() {
+  const no = alerta('', '');
+  no.hidden = true;
+  let atual = '';
+  return {
+    no,
+    mostrar(forte = '', resto = '') {
+      if (`${forte}|${resto}` === atual) return;
+      atual = `${forte}|${resto}`;
+      no.hidden = !forte;
+      no.replaceChildren(el('b', '', forte), ` ${resto}`);
+    },
+  };
+}
+
 /**
  * @param {{ api: object, confirmacao: HTMLDialogElement, aoMudar: (ficha?: object) => void }} opcoes aoMudar pede à
  *   página que pinte de novo, com a Ficha nova quando ela mudou no servidor.
@@ -53,7 +73,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   let foco = null;
   let ficha = null;
   let rota = '';
-  let dono = '';
+  let cliente = '';
   let pode = false;
   let teto = null;
 
@@ -73,7 +93,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   function corpoDe(chave, r, fixo) {
     if (!fixo) return { ...(chave === NOVO ? {} : { chave }), titulo: r.titulo, texto: r.texto };
     const corpo = { chave, texto: r.texto, nada: r.nada };
-    return chave === 'bancos' ? { ...corpo, bancos: [...r.bancos, ...(r.pendente.trim() ? [r.pendente.trim()] : [])] } : corpo;
+    return chave === 'bancos' ? { ...corpo, bancos: bancosDoRascunho(r) } : corpo;
   }
 
   async function salvar(chave, corpo, mostrar) {
@@ -91,9 +111,9 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       foco = `${seletor(chave === NOVO ? nova.blocos.at(-1).chave : chave)} .link-acao, ${seletor(chave)} .projeto-botao`;
       aoMudar(nova);
     } catch (error) {
-      if (!r) return mostrarAvisoSolto(chave, error.message);
+      if (!r) return mostrarAvisoSolto(chave, textoDoErro(error));
       r.salvando = false;
-      r.erro = error.message;
+      r.erro = textoDoErro(error);
       mostrar();
     }
   }
@@ -109,7 +129,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   function tirar(bloco) {
     confirmar(confirmacao, {
       titulo: `Tirar o Bloco ${bloco.titulo}?`,
-      texto: `O texto dele sai da Ficha do cliente ${dono}.`,
+      texto: `O texto dele sai da Ficha do cliente ${cliente}.`,
       manter: 'Manter o Bloco',
       botao: 'Tirar o Bloco',
       agir: async () => {
@@ -168,7 +188,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       }
       if (bloco.texto) no.append(el('p', 'bloco-texto', bloco.texto));
     }
-    if (avisos.has(bloco.chave)) no.append(alerta('Não salvou:', `${avisos.get(bloco.chave)}. Tente de novo.`));
+    if (avisos.has(bloco.chave)) no.append(alerta('Não salvou:', avisos.get(bloco.chave)));
     return no;
   }
 
@@ -212,21 +232,21 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     const fixo = bloco?.fixo ?? false;
     const no = el('section', 'bloco editando');
     no.dataset.bloco = chave;
-    no.append(cabeca(bloco?.titulo ?? 'Bloco a mais', false, bloco ? [el('span', 'projeto-resumo', 'editando')] : []));
+    no.append(cabeca(bloco?.titulo ?? 'Bloco a mais', Boolean(bloco) && !fixo, bloco ? [el('span', 'projeto-resumo', 'editando')] : []));
     const contagem = el('span', 'bloco-contagem');
-    const aviso = el('div');
+    const aviso = alertaVivo();
     const salvarBotao = botao('Salvar o Bloco', 'cheio', () => {
       if (salvarBotao.getAttribute('aria-disabled') === 'true') return;
       salvar(chave, corpoDe(chave, r, fixo), mostrar);
     });
 
     function mostrar() {
-      const conta = contaDoBlocoAberto(ficha, chave, { ...r, bancos: [...r.bancos, ...(r.pendente.trim() ? [r.pendente.trim()] : [])] });
+      const conta = contaDoBlocoAberto(ficha, chave, { ...r, bancos: bancosDoRascunho(r) });
       contagem.textContent = conta.texto;
       contagem.hidden = conta.passa > 0;
-      if (conta.passa) aviso.replaceChildren(alerta(conta.texto, 'Encurte este Bloco ou outro para salvar.'));
-      else if (r.erro) aviso.replaceChildren(alerta('Não salvou:', `${r.erro}. O texto continua aqui; tente de novo.`));
-      else aviso.replaceChildren();
+      if (conta.passa) aviso.mostrar(conta.texto, 'Encurte este Bloco ou outro para salvar.');
+      else if (r.erro) aviso.mostrar('Não salvou:', r.erro);
+      else aviso.mostrar();
       const travado = conta.passa > 0 || Boolean(r.salvando);
       salvarBotao.setAttribute('aria-disabled', String(travado));
       salvarBotao.setAttribute('aria-busy', String(Boolean(r.salvando)));
@@ -257,7 +277,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     }
     const acoes = el('div', 'bloco-acoes');
     acoes.append(el('span', 'empurra'), botao('Cancelar', '', () => fechar(chave, chave === NOVO ? '.bloco-mais' : `${seletor(chave)} :is(.link-acao, .projeto-botao)`)), salvarBotao);
-    no.append(aviso, acoes);
+    no.append(aviso.no, acoes);
     mostrar();
     return no;
   }
@@ -277,7 +297,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
      * @param {{ ficha: object, rotaNaApi: string, nome: string, pode: boolean }} dados rotaNaApi: /api/clientes/<nome>
      */
     secao(dados) {
-      ({ ficha, rotaNaApi: rota, nome: dono, pode } = dados);
+      ({ ficha, rotaNaApi: rota, nome: cliente, pode } = dados);
       const no = el('section', 'projeto-vidro');
       const topo = el('div', 'ficha-topo');
       const tetoNo = el('div', 'teto');
@@ -292,7 +312,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       const blocos = el('div', 'blocos');
       blocos.append(...ficha.blocos.map((b) => (rascunhos.has(b.chave) ? blocoAberto(b.chave, b) : blocoLido(b))));
       if (rascunhos.has(NOVO)) blocos.append(blocoAberto(NOVO, null));
-      no.append(topo, el('p', 'ficha-sub', `Vai no começo de toda sessão que o painel abre nos projetos da ${dono}, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.`), blocos);
+      no.append(topo, el('p', 'ficha-sub', `Vai no começo de toda sessão que o painel abre nos projetos da ${cliente}, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.`), blocos);
       if (pode && !rascunhos.has(NOVO)) {
         const mais = botao('Bloco a mais', 'tracejado bloco-mais', () => abrir({ chave: NOVO }));
         mais.prepend(icone(MAIS, 14));

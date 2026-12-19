@@ -400,8 +400,10 @@ botões) e só valores que já são tokens: nenhum token novo.
   num campo, a caixa "Nada específico neste <Cliente|projeto>", e Cancelar e **Salvar o Bloco**, este cheio). Cada
   Bloco se abre e se salva sozinho; outro Bloco aberto não trava este. O Bloco a mais tem o título num campo, fica
   depois dos fixos com "Bloco a mais" ao lado do título, e só ele tem **Tirar**. Tirar pede `confirmar()` ("Tirar o Bloco <título>?", Manter o Bloco ou
-  Tirar o Bloco), porque o texto se perde (#234, fora do quadro).
-- **Teto** (3 mil caracteres por Ficha): no alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
+  Tirar o Bloco), porque o texto se perde (#234, fora do quadro). O Bloco a mais não tem "Nada específico":
+  ele existe porque tem o que dizer, então sem texto é recusado e o que não serve se tira (#234).
+- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais e os
+  nomes dos bancos; #234): no alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
   Bloco aberto diz "Este Bloco: N caracteres · cabem mais M na Ficha". Passou do teto: a barra e o número no erro, e o
   Bloco mostra "Passa do teto em N caracteres. Encurte este Bloco ou outro para salvar." com o Salvar `aria-disabled`.
   Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.

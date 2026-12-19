@@ -19,7 +19,7 @@
 //   POST /api/clientes/<nome>/ficha/tirar      tira um Bloco a mais: { chave }
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
-import { BLOCOS_DO_CLIENTE, fichaParaVer } from '../public/blocos.js';
+import { BLOCOS_DO_CLIENTE, fichaParaVer, pensadosDaFicha } from '../public/blocos.js';
 import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
 import { salvarNaFicha, tirarDaFicha } from './ficha.js';
 import { MAC_ID } from './config.js';
@@ -64,10 +64,6 @@ export function createProjetosRoutes(deps) {
 
   const nomesDosClientes = () => banco.clientes().map((c) => c.nome);
 
-  /** Quantos Blocos fixos da Ficha do cliente já foram pensados (escritos ou "nada específico"), para a lista. */
-  const pensados = (cliente) => fichaParaVer(banco.fichaDoCliente(cliente), BLOCOS_DO_CLIENTE).blocos
-    .filter((b) => b.fixo && b.estado !== 'vazio').length;
-
   function lista(res, url) {
     const dados = listaDeProjetos({
       clientes: nomesDosClientes(),
@@ -78,7 +74,7 @@ export function createProjetosRoutes(deps) {
       atividade: banco.ultimaAtividadePorProjeto(),
       mostrarEscondidos: url.searchParams.get('escondidos') === '1',
     });
-    const grupos = dados.grupos.map((g) => (g.cliente ? { ...g, fichaPensados: pensados(g.cliente) } : g));
+    const grupos = dados.grupos.map((g) => (g.cliente ? { ...g, fichaPensados: pensadosDaFicha(banco.fichaDoCliente(g.cliente), BLOCOS_DO_CLIENTE) } : g));
     return sendJson(res, 200, { success: true, data: { ...dados, grupos } });
   }
 

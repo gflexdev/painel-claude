@@ -382,6 +382,8 @@ textarea.bloco-entrada { min-height: 120px; resize: vertical; }
 .bloco-marca { display: flex; align-items: center; gap: var(--cb-esp-2-5); min-height: 44px; color: var(--cb-tinta); font-size: var(--cb-letra); cursor: pointer; }
 .bloco-marca input { width: 18px; height: 18px; margin: 0; accent-color: var(--cb-marca); }
 .bloco .projeto-form-alerta b { color: var(--cb-erro-texto); }
+/* Os nomes do catálogo db nas etiquetas, em mono como no Bloco lido. */
+.bloco .projeto-tag, .bloco .projeto-tag-input { font: var(--cb-letra-p) var(--cb-fonte-codigo); }
 @container (max-width: 640px) {
   .projetos-grupo h2 > .projetos-grupo-ficha { flex-basis: 100%; margin-left: 0; }
   .bloco { padding: var(--cb-esp-3) var(--cb-esp-3-5); }
@@ -391,8 +393,9 @@ textarea.bloco-entrada { min-height: 120px; resize: vertical; }
 }
 @media (max-width: 720px) {
   /* 16 px no campo: o iPhone não aproxima a página ao focar. Alvo de toque de 44 px no celular. */
-  .bloco-entrada { font-size: var(--cb-letra-g); }
+  .bloco-entrada, .bloco .projeto-tag-input { font-size: var(--cb-letra-g); }
   .link-acao { min-height: 44px; }
+  /* O ✕ da etiqueta segue com 24 px no desenho; o toque pega 44 px em volta dele. */
+  .bloco .projeto-tag button { position: relative; }
+  .bloco .projeto-tag button::after { content: ''; position: absolute; inset: -10px; }
 }
-/* Os nomes do catálogo db nas etiquetas, em mono como no Bloco lido. */
-.bloco .projeto-tag, .bloco .projeto-tag-input { font: var(--cb-letra-p) var(--cb-fonte-codigo); }
