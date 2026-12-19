@@ -431,6 +431,17 @@ botões) e só valores que já são tokens: nenhum token novo.
   **Editar e aceitar** e **Descartar**. Editar troca o Proposto por um campo, com **Aceitar com a edição** e Cancelar.
   Respondido, o Bloco fecha com "✓ Aceito" (no verde do parada) ou "Descartado: fica o de hoje"; o Bloco sem proposta
   diz isso e não pede resposta. No pé, o teto com o que já foi aceito.
+- **O que o #236 construiu, e como** (fora do quadro):
+  - O teto da Ficha do projeto conta também o papel e a stack de cada repositório e o nome e a URL de cada ambiente
+    (o que vai à sessão); o nome do repositório vem do cadastro e não conta. Papel, stack e nome do ambiente vão numa
+    linha de até 80 caracteres; a URL, inteira (`http://` ou `https://`), até 200, e até 20 ambientes.
+  - O Bloco Repositórios lido é uma linha por repositório com papel ou stack ("backend · Java 8"), como o Ambientes;
+    o repositório que sai do cadastro sai do Bloco. Projeto sem repositório cadastrado mostra, na edição, só a ajuda e o
+    texto. A linha de Ambientes em branco (o "+ Ambiente" sem uso) não vai ao servidor.
+  - O Bloco ainda não escrito usa a classe `nao-escrito`: `.vazio` é a tela vazia do painel (`vazio.css`) e encolhia o
+    Bloco nas duas Fichas.
+  - Entram depois: a Análise da ficha (o bloco da lateral, **Analisar a ficha** e o Sua vez, #248) e a rede no resumo
+    da Ficha do cliente (#235). Projeto sem Cliente diz no bloco Fichas que as sessões recebem só a Ficha do projeto.
 - **Estados da Análise no bloco Fichas:** rodando (o selo Análise e "Ver no Detalhe"), **terminou sem entrega**
   (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada

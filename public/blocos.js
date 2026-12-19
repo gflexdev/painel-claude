@@ -86,9 +86,21 @@ export function rotuloDoTeto(caracteres, teto = TETO_DA_FICHA) {
   };
 }
 
+const linha = (valor = '') => valor.trim().replace(/\s+/g, ' ');
+
+/** As linhas de Ambientes com algo escrito: a vazia (um "+ Ambiente" sem uso) não vai ao servidor. */
+export const ambientesDoRascunho = (ambientes = []) => ambientes.filter((a) => a.nome.trim() || a.url.trim());
+
 /** Os caracteres de um rascunho aberto, contados como o servidor contará ("nada específico" não guarda texto). */
-function caracteresDoRascunho({ texto = '', titulo = '', bancos = [], nada = false }, fixo) {
-  return nada ? 0 : caracteresDoBloco({ texto: texto.trim(), titulo: titulo.trim(), bancos }, fixo);
+function caracteresDoRascunho({ texto = '', titulo = '', bancos = [], repositorios = [], ambientes = [], nada = false }, fixo) {
+  if (nada) return 0;
+  return caracteresDoBloco({
+    texto: texto.trim(),
+    titulo: titulo.trim(),
+    bancos,
+    repositorios: repositorios.map((r) => ({ papel: linha(r.papel), stack: linha(r.stack) })),
+    ambientes: ambientesDoRascunho(ambientes).map((a) => ({ nome: linha(a.nome), url: a.url.trim() })),
+  }, fixo);
 }
 
 /** O que o rascunho muda no total: entra no lugar do que o Bloco tem gravado. */
@@ -119,6 +131,24 @@ export function tetoComRascunhos(ficha, rascunhos) {
 /** Quantos Blocos fixos já foram pensados (escritos ou "nada específico"): o resumo do grupo na lista. */
 export function pensadosDaFicha(gravados, fixos) {
   return fichaParaVer(gravados, fixos).blocos.filter((b) => b.fixo && b.estado !== 'vazio').length;
+}
+
+const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+/** O estado de um Bloco no bloco Fichas da página do projeto: os de dados dizem a contagem ("2 ambientes"). */
+export function resumoDoBloco(bloco) {
+  if (bloco.estado === 'nada') return 'nada específico';
+  if (bloco.estado === 'vazio') return 'falta';
+  if (bloco.ambientes?.length) return contar(bloco.ambientes.length, 'ambiente', 'ambientes');
+  if (bloco.bancos?.length) return contar(bloco.bancos.length, 'banco', 'bancos');
+  return 'escrito';
+}
+
+/** "5 de 6 Blocos" (os fixos pensados) e, com os caracteres, " · 1.452 de 3.000". */
+export function resumoDaFicha(ficha, comCaracteres = false) {
+  const fixos = ficha.blocos.filter((b) => b.fixo);
+  const pensados = `${fixos.filter((b) => b.estado !== 'vazio').length} de ${fixos.length} Blocos`;
+  return comCaracteres ? `${pensados} · ${milhar(ficha.caracteres)} de ${milhar(ficha.teto)}` : pensados;
 }
 
 /** A cabeça do grupo do Cliente na lista: quantos Blocos fixos já foram pensados. */

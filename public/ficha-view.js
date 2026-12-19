@@ -1,9 +1,10 @@
 // public/ficha-view.js
-// A Ficha do cliente na página do Cliente (#234; quadros Web-Cad-Cliente, Cel-Cad-Cliente e Cad-Estados): o teto no
-// alto, os Blocos nos quatro estados (ainda não escrito, nada específico, escrito, editando) e o Bloco a mais. Cada
-// Bloco se abre e se salva sozinho; o rascunho dele fica aqui, então o redesenho da página não perde o que se digitou.
-// Camada de DOM sobre blocos.js, que conta os caracteres.
-import { contaDoBlocoAberto, rotuloDoTeto, tetoComRascunhos } from './blocos.js';
+// Uma Ficha em Blocos: a do cliente na página do Cliente (#234; quadros Web-Cad-Cliente, Cel-Cad-Cliente e
+// Cad-Estados) e a do projeto na subpágina dele (#236; Web-Cad-Ficha-Projeto e Cel-Cad-Ficha-Projeto). O teto no alto,
+// os Blocos nos quatro estados (ainda não escrito, nada específico, escrito, editando), os dados que o painel lê
+// (Bancos, Repositórios, Ambientes) e o Bloco a mais. Cada Bloco se abre e se salva sozinho; o rascunho dele fica aqui,
+// então o redesenho da página não perde o que se digitou. Camada de DOM sobre blocos.js, que conta os caracteres.
+import { ambientesDoRascunho, contaDoBlocoAberto, rotuloDoTeto, tetoComRascunhos } from './blocos.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
 import { icone } from './icone.js';
@@ -11,6 +12,7 @@ import { icone } from './icone.js';
 /** A chave do Bloco a mais que ainda não foi salvo. */
 const NOVO = 'novo';
 const MAIS = 'M12 5v14M5 12h14';
+const copiar = (lista = []) => lista.map((item) => ({ ...item }));
 const seletor = (chave) => `[data-bloco="${chave}"]`;
 /** Os nomes do Bloco Bancos com o que ficou digitado sem Enter. */
 const bancosDoRascunho = (r) => [...r.bancos, ...(r.pendente.trim() ? [r.pendente.trim()] : [])];
@@ -73,12 +75,17 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   let foco = null;
   let ficha = null;
   let rota = '';
-  let cliente = '';
+  /** "Ficha do cliente OAB-RJ" (o "Tirar o Bloco?") e "neste Cliente" (a caixa do Nada específico). */
+  let fichaDe = '';
+  let nadaNeste = '';
   let pode = false;
   let teto = null;
 
   function abrir(bloco) {
-    rascunhos.set(bloco.chave, { titulo: bloco.titulo ?? '', texto: bloco.texto ?? '', nada: bloco.nada ?? false, bancos: [...(bloco.bancos ?? [])], pendente: '' });
+    rascunhos.set(bloco.chave, {
+      titulo: bloco.titulo ?? '', texto: bloco.texto ?? '', nada: bloco.nada ?? false, bancos: [...(bloco.bancos ?? [])], pendente: '',
+      repositorios: copiar(bloco.repositorios), ambientes: copiar(bloco.ambientes),
+    });
     foco = `${seletor(bloco.chave)} :is(input, textarea)`;
     aoMudar();
   }
@@ -93,7 +100,10 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   function corpoDe(chave, r, fixo) {
     if (!fixo) return { ...(chave === NOVO ? {} : { chave }), titulo: r.titulo, texto: r.texto };
     const corpo = { chave, texto: r.texto, nada: r.nada };
-    return chave === 'bancos' ? { ...corpo, bancos: bancosDoRascunho(r) } : corpo;
+    if (chave === 'bancos') return { ...corpo, bancos: bancosDoRascunho(r) };
+    if (chave === 'repositorios') return { ...corpo, repositorios: r.repositorios };
+    if (chave === 'ambientes') return { ...corpo, ambientes: ambientesDoRascunho(r.ambientes) };
+    return corpo;
   }
 
   async function salvar(chave, corpo, mostrar) {
@@ -129,7 +139,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   function tirar(bloco) {
     confirmar(confirmacao, {
       titulo: `Tirar o Bloco ${bloco.titulo}?`,
-      texto: `O texto dele sai da Ficha do cliente ${cliente}.`,
+      texto: `O texto dele sai da ${fichaDe}.`,
       manter: 'Manter o Bloco',
       botao: 'Tirar o Bloco',
       agir: async () => {
@@ -151,7 +161,8 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
   }
 
   function blocoLido(bloco) {
-    const no = el('section', `bloco${bloco.estado === 'vazio' ? ' vazio' : ''}`);
+    // "nao-escrito", não "vazio": .vazio é a tela vazia do painel (vazio.css) e encolheria o Bloco.
+    const no = el('section', `bloco${bloco.estado === 'vazio' ? ' nao-escrito' : ''}`);
     no.dataset.bloco = bloco.chave;
     const acoes = [];
     if (pode && bloco.estado !== 'vazio') acoes.push(linkAcao('Editar', `Editar o Bloco ${bloco.titulo}`, () => abrir(bloco)));
@@ -186,10 +197,82 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
         }));
         no.append(dados);
       }
+      const linhas = [
+        ...(bloco.repositorios ?? []).filter((r) => r.papel || r.stack).map((r) => [r.nome, [r.papel, r.stack].filter(Boolean).join(' · ')]),
+        ...(bloco.ambientes ?? []).map((a) => [a.nome, a.url]),
+      ];
+      if (linhas.length) no.append(listaDeLinhas(linhas));
       if (bloco.texto) no.append(el('p', 'bloco-texto', bloco.texto));
     }
     if (avisos.has(bloco.chave)) no.append(alerta('Não salvou:', avisos.get(bloco.chave)));
     return no;
+  }
+
+  /** Repositórios e Ambientes lidos: o nome em mono e o resto numa linha (papel · stack, ou a URL). */
+  function listaDeLinhas(linhas) {
+    const lista = el('ul', 'bloco-linhas');
+    lista.append(...linhas.map(([nome, resto]) => {
+      const li = el('li');
+      li.append(el('span', 'bloco-linha-nome', nome), el('span', '', resto));
+      return li;
+    }));
+    return lista;
+  }
+
+  /** Uma entrada de uma linha, com o rótulo em cima, que escreve no rascunho. */
+  function entrada(rotulo, valor, aoDigitar, { tipo = 'text', nome } = {}) {
+    const input = el('input', 'bloco-entrada');
+    input.type = tipo;
+    // Várias linhas iguais (Papel, Stack, Nome, URL): o nome acessível diz de qual repositório ou ambiente é.
+    if (nome) input.setAttribute('aria-label', nome);
+    input.value = valor;
+    input.addEventListener('input', () => aoDigitar(input.value));
+    return campo(rotulo, input);
+  }
+
+  /** Papel e stack de cada repositório cadastrado no projeto (a lista vem do cadastro, não se acrescenta aqui). */
+  function camposDosRepositorios(r, aoMudarTexto) {
+    const ajuda = r.repositorios.length
+      ? 'Os repositórios cadastrados no projeto. Papel e stack numa linha cada: é o que a sessão sabe de um repositório sem CLAUDE.md.'
+      : 'Nenhum repositório cadastrado no projeto: cadastre em Editar, na página dele, ou diga no texto o que a sessão precisa saber.';
+    return [el('p', 'projeto-ajuda bloco-ajuda', ajuda), ...r.repositorios.map((repo) => {
+      const linha = el('div', 'bloco-repo');
+      linha.append(
+        el('span', 'bloco-linha-nome', repo.nome),
+        entrada('Papel', repo.papel, (v) => { repo.papel = v; aoMudarTexto(); }, { nome: `Papel do ${repo.nome}` }),
+        entrada('Stack', repo.stack, (v) => { repo.stack = v; aoMudarTexto(); }, { nome: `Stack do ${repo.nome}` }),
+      );
+      return linha;
+    })];
+  }
+
+  /** Nome e URL de cada ambiente; "+ Ambiente" acrescenta uma linha e ✕ a tira (a página redesenha o Bloco). */
+  function camposDosAmbientes(r, aoMudarTexto) {
+    const linhas = r.ambientes.map((ambiente, i) => {
+      const linha = el('div', 'bloco-repo bloco-ambiente');
+      linha.dataset.ambiente = String(i);
+      const tirarLinha = el('button', 'icone-botao bloco-tirar', '✕');
+      tirarLinha.type = 'button';
+      tirarLinha.setAttribute('aria-label', `Tirar o ambiente ${ambiente.nome.trim() || i + 1}`);
+      tirarLinha.addEventListener('click', () => {
+        r.ambientes.splice(i, 1);
+        foco = `${seletor('ambientes')} .bloco-mais-ambiente`;
+        aoMudar();
+      });
+      linha.append(
+        entrada('Nome', ambiente.nome, (v) => { ambiente.nome = v; aoMudarTexto(); }, { nome: `Nome do ambiente ${i + 1}` }),
+        entrada('URL', ambiente.url, (v) => { ambiente.url = v; aoMudarTexto(); }, { tipo: 'url', nome: `URL do ambiente ${i + 1}` }),
+        tirarLinha,
+      );
+      return linha;
+    });
+    const mais = botao('Ambiente', 'tracejado bloco-mais-ambiente', () => {
+      r.ambientes.push({ nome: '', url: '' });
+      foco = `${seletor('ambientes')} [data-ambiente="${r.ambientes.length - 1}"] input`;
+      aoMudar();
+    });
+    mais.prepend(icone(MAIS, 14));
+    return [...linhas, mais];
   }
 
   /** O campo das etiquetas do Bloco Bancos: Enter ou vírgula acrescentam, ✕ tira. */
@@ -262,6 +345,8 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       no.append(campo('Título', titulo));
     }
     if (chave === 'bancos') no.append(campoDosBancos(r, aoDigitar));
+    if (chave === 'repositorios' && fixo) no.append(...camposDosRepositorios(r, aoDigitar));
+    if (chave === 'ambientes' && fixo) no.append(...camposDosAmbientes(r, aoDigitar));
     const texto = el('textarea', 'bloco-entrada');
     texto.value = r.texto;
     texto.addEventListener('input', () => { r.texto = texto.value; aoDigitar(); });
@@ -272,7 +357,7 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       caixa.type = 'checkbox';
       caixa.checked = r.nada;
       caixa.addEventListener('change', () => { r.nada = caixa.checked; aoDigitar(); });
-      marca.append(caixa, 'Nada específico neste Cliente');
+      marca.append(caixa, `Nada específico ${nadaNeste}`);
       no.append(marca);
     }
     const acoes = el('div', 'bloco-acoes');
@@ -293,13 +378,13 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
 
   return {
     /**
-     * A seção da Ficha do cliente.
-     * @param {{ ficha: object, rotaNaApi: string, nome: string, pode: boolean }} dados rotaNaApi: /api/clientes/<nome>
+     * A seção da Ficha. Com `titulo`, o teto fica no alto dela; sem, quem chama o põe onde o quadro pede (teto()).
+     * @param {{ ficha: object, rotaNaApi: string, pode: boolean, titulo?: string, sub: string, fichaDe: string,
+     *   nadaNeste: string }} dados rotaNaApi: /api/clientes/<nome> ou /api/projetos/<nome>
      */
     secao(dados) {
-      ({ ficha, rotaNaApi: rota, nome: cliente, pode } = dados);
+      ({ ficha, rotaNaApi: rota, fichaDe, nadaNeste, pode } = dados);
       const no = el('section', 'projeto-vidro');
-      const topo = el('div', 'ficha-topo');
       const tetoNo = el('div', 'teto');
       const texto = el('span', 'teto-texto');
       teto = { no: tetoNo, numero: el('b'), resto: document.createTextNode(''), barra: el('i') };
@@ -308,11 +393,15 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       barra.setAttribute('aria-hidden', 'true');
       barra.append(teto.barra);
       tetoNo.append(texto, barra);
-      topo.append(el('h2', 'projeto-rotulo', 'Ficha do cliente'), tetoNo);
+      if (dados.titulo) {
+        const topo = el('div', 'ficha-topo');
+        topo.append(el('h2', 'projeto-rotulo', dados.titulo), tetoNo);
+        no.append(topo);
+      }
       const blocos = el('div', 'blocos');
       blocos.append(...ficha.blocos.map((b) => (rascunhos.has(b.chave) ? blocoAberto(b.chave, b) : blocoLido(b))));
       if (rascunhos.has(NOVO)) blocos.append(blocoAberto(NOVO, null));
-      no.append(topo, el('p', 'ficha-sub', `Vai no começo de toda sessão que o painel abre nos projetos da ${cliente}, em qualquer Máquina. O que é do código fica no CLAUDE.md de cada repositório.`), blocos);
+      no.append(el('p', 'ficha-sub', dados.sub), blocos);
       if (pode && !rascunhos.has(NOVO)) {
         const mais = botao('Bloco a mais', 'tracejado bloco-mais', () => abrir({ chave: NOVO }));
         mais.prepend(icone(MAIS, 14));
@@ -321,6 +410,8 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
       pintarTeto();
       return no;
     },
+    /** O teto da última seção desenhada, para a cabeça da página (a Ficha do projeto o põe ao lado do título). */
+    teto: () => teto.no,
     /** Depois de a página pôr a seção no lugar: o foco que abrir, salvar, cancelar ou tirar pediram. */
     focar(raiz) {
       if (!foco) return;
