@@ -26,6 +26,25 @@ Divergência. O Modo segue como prefixo da mensagem, porque troca no meio da ses
 - Pergunta escrita no meio do texto não põe a sessão em esperando você (#212): as Regras do painel mandam perguntar
   pela ferramenta, e o turno que acaba sem a Entrega que o modo pede aparece como "terminou sem entrega".
 
+## Como o Perfil liga (sonda do #238, 2026-12-19)
+
+Uma sonda rodou o `claude` numa pasta temporária no mac-m4 e na vps-dev. `settingSources: ['project']` deixa de fora
+o settings.json do usuário, o `CLAUDE.md` global e as skills soltas. O `CLAUDE.md` do repositório continua, porque é
+do projeto. O `enabledPlugins` passado nas settings da linha de comando liga, entre os plugins instalados na Máquina,
+só os da lista (`src/perfil-painel.js`), sem depender do caminho deles em cada Máquina. O plugin que falta numa
+Máquina fica de fora sem erro, e o Detalhe avisa qual é. Na vps-dev o primeiro turno caiu de 83,6 mil para 19,7 mil
+tokens de entrada.
+
+Decisões do dono no mesmo Ticket:
+
+- **Plugins:** mattpocock-skills, ponytail, jaguar-plus, qa-system e log-job. O log-job é obrigatório, porque é dele
+  que saem os relatórios de cobrança.
+- **Modo auto**, fixado pelo Perfil e igual em toda Máquina. As regras de auto mode de cada Máquina saem.
+- **O log-job lê a chave da própria Máquina:** `LOG_JOB_URL` e `LOG_JOB_API_KEY` saem do `env` do settings.json de
+  lá, e só elas. Numa Máquina remota a leitura acontece lá, e o valor nunca passa pela linha do ssh.
+- **Saem os conectores do claude.ai e a memória automática**, que mudam conforme a conta e a Máquina
+  (`ENABLE_CLAUDEAI_MCP_SERVERS=false`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`).
+
 ## Opções consideradas
 
 - **A configuração de cada Máquina, como antes**: comportamento e custo mudam com a Máquina.

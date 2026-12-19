@@ -29,7 +29,7 @@ const AMBIENTE = {
 
 test('comandoRemoto: cd na pasta de lá, tira cada variável proibida e repassa só as do painel e do SDK', () => {
   const comando = comandoRemoto({ pasta: '/home/dev/projects/loja', args: ['--output-format', 'stream-json'], env: AMBIENTE });
-  assert.match(comando, /^cd '\/home\/dev\/projects\/loja' && exec env /);
+  assert.match(comando, /^for V in LOG_JOB_URL LOG_JOB_API_KEY; do .*; done; cd '\/home\/dev\/projects\/loja' && exec env /);
   VARIAVEIS_PROIBIDAS.forEach((nome) => assert.ok(comando.includes(` -u ${nome} `), nome));
   assert.ok(comando.includes(" CLAUDE_CODE_ENTRYPOINT='sdk-ts' "));
   assert.ok(comando.includes(" CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS='1' "));
