@@ -1,9 +1,12 @@
 // A visão Projetos (specs dos PRs 4 e 6; #233): a lista por Cliente, com Novo cliente, Novo projeto e a gaveta "Sem
-// projeto", a página do projeto (#/projeto/<nome>), com Editar e a escolha do Cliente, e a do Cliente (#/cliente/<nome>). Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
+// projeto", a página do projeto (#/projeto/<nome>), com Editar e a escolha do Cliente, e a do Cliente (#/cliente/<nome>),
+// com a Ficha do cliente (#234, ficha-view.js). Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
 // projeto-form.js. Os dados vêm de /api/projetos e chegam de novo a cada snapshot, no máximo um pedido a cada 2 s; os
 // registros do log-job vêm à parte, uma vez por abertura da página (ou em "Tentar de novo"), e a gaveta uma vez por
 // abertura da lista (ou depois de salvar). O bloco Dev-flow (PR 8) lê GET /api/mesa/repositorios uma vez por abertura
 // da página e depois de cada chave, só com o Ajuste Abrir sessões.
+import { resumoDaFichaNoGrupo } from './blocos.js';
+import { createFichaView } from './ficha-view.js';
 import { el } from './format.js';
 import { icone } from './icone.js';
 import { rotaDaAcao } from './mesa.js';
@@ -61,11 +64,12 @@ function secao(classe, titulo, resumo) {
 
 /**
  * @param {{ raiz: HTMLElement, api: object, features: () => object, agora: () => number,
- *   aoNova: (projeto: string) => void, aoLigar: (pedido: object) => void, form: object }} opcoes
+ *   aoNova: (projeto: string) => void, aoLigar: (pedido: object) => void, form: object,
+ *   confirmacao: HTMLDialogElement }} opcoes
  *   aoNova abre a Nova demanda com o projeto marcado; aoLigar abre a janela Ligar (ligar-janela.js); form é o
- *   formulário de projeto (projeto-form.js).
+ *   formulário de projeto (projeto-form.js); confirmacao, a janela do "Tirar o Bloco?" (confirmacao.js).
  */
-export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar, form }) {
+export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar, form, confirmacao }) {
   let nome = null;
   /** A página do Cliente aberta (#233); null quando é a lista ou a página de um projeto. */
   let cliente = null;
@@ -87,6 +91,16 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   let devflowPedido = false;
   let avisoDevflow = '';
   const pode = () => Boolean(features().launch);
+  // Com um Bloco aberto a página não redesenha sozinha; salvar, cancelar e abrir pedem o desenho.
+  const fichaDoCliente = createFichaView({
+    api,
+    confirmacao,
+    aoMudar: (nova) => {
+      if (nova && dados?.ficha) dados.ficha = nova;
+      if (!editando) pintar();
+    },
+  });
+  const ocupada = () => editando || fichaDoCliente.aberta();
   // A primeira pintura pode sair antes do snapshot (sem as features): quando o pode muda, pinta de novo.
   let pintadoCom = null;
 
@@ -106,7 +120,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       dados = null;
       falha = error;
     }
-    if (!editando) pintar();
+    if (!ocupada()) pintar();
   }
 
   /** No máximo um pedido a cada ESPERA_MS: cada snapshot pede, e eles chegam várias vezes por segundo. */
@@ -235,6 +249,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       titulo.append(nomeDoCliente);
     } else titulo.append(nomeDoGrupo(null));
     titulo.append(el('span', '', subtituloDoGrupo(grupo)));
+    if (grupo.cliente) titulo.append(el('span', 'projetos-grupo-ficha', resumoDaFichaNoGrupo(grupo.fichaPensados ?? 0)));
     no.setAttribute('aria-labelledby', titulo.id);
     no.append(titulo, ...grupo.projetos.map(linhaDoProjeto));
     if (grupo.cliente && !grupo.projetos.length) {
@@ -626,8 +641,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     return item;
   }
 
-  /** A página do Cliente (#233): a cabeça com Editar e os projetos dele. A Ficha do cliente entra no #234. */
-  function pintarCliente({ cliente: dele, projetos }) {
+  /** A página do Cliente (#233): a cabeça com Editar, a Ficha do cliente (#234) e os projetos dele. */
+  function pintarCliente({ cliente: dele, projetos, ficha }) {
     const cabeca = el('header', 'projeto-cabeca');
     const voltar = link('‹', 'projeto-voltar', VOLTAR);
     voltar.setAttribute('aria-label', 'Voltar aos Projetos');
@@ -646,9 +661,12 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     if (!projetos.length) bloco.append(el('p', 'projeto-resumo', 'Nenhum projeto deste Cliente ainda. Escolha o Cliente na página de um projeto, ou crie um em Novo projeto.'));
     const lado = el('aside', 'projeto-aside');
     lado.append(bloco);
+    const principal = el('div', 'projeto-principal');
+    principal.append(fichaDoCliente.secao({ ficha, rotaNaApi: rotaDoClienteNaApi(dele.nome), nome: dele.nome, pode: pode() }));
     const corpo = el('div', 'projeto-corpo');
-    corpo.append(lado);
+    corpo.append(principal, lado);
     raiz.replaceChildren(cabeca, corpo);
+    fichaDoCliente.focar(raiz);
   }
 
   function pintarFalha() {
@@ -673,7 +691,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
   return {
     /** Cada render (snapshot novo): pede os dados de novo, sem pressa. */
     desenhar() {
-      if ((!dados && !falha) || (dados && !editando && pintadoCom !== pode())) pintar();
+      if ((!dados && !falha) || (dados && !ocupada() && pintadoCom !== pode())) pintar();
       pedir();
       pedirDevflow();
     },
@@ -684,6 +702,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       if (doProjeto === nome && doCliente === cliente && (dados || falha)) return;
       nome = doProjeto;
       cliente = doCliente;
+      fichaDoCliente.limpar();
       dados = null;
       falha = null;
       aviso = '';

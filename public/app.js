@@ -422,6 +422,7 @@ const projetos = createProjetosView({
   aoNova: (projeto) => launcher.open({ projeto }),
   aoLigar: (pedido) => ligar.open(pedido),
   form: projetoForm,
+  confirmacao: $('projeto-confirm'),
 });
 
 /** A Mesa do Dev-flow (PR 8): lê GET /api/mesa ao abrir e quando o carimbo `snapshot.mesa.versao` muda. */

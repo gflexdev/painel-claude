@@ -93,7 +93,7 @@ const ROTAS = [
   ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'], ['POST', '/api/projetos/loja/apagar'],
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
   ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
-  ['POST', '/api/clientes/gflex/apagar'],
+  ['POST', '/api/clientes/gflex/apagar'], ['POST', '/api/clientes/gflex/ficha'], ['POST', '/api/clientes/gflex/ficha/tirar'],
 ];
 
 test('todas as rotas novas: token só no cabeçalho (na URL é recusado); banco desligado dá 409', async () => {
@@ -461,6 +461,156 @@ test('Sem projeto: a linha diz o Cliente cadastrado do nome do log-job (sem dife
     assert.deepEqual([(await linha()).cliente, (await linha()).clienteCadastrado], ['Hering', null]);
     await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'HERING' } });
     assert.deepEqual([(await linha()).cliente, (await linha()).clienteCadastrado], ['Hering', 'HERING']);
+  } finally {
+    await app.close();
+  }
+});
+
+// ---------- Ficha do cliente (#234) ----------
+
+const salvarBloco = (app, cliente, corpo) => app.pedir(`/api/clientes/${cliente}/ficha`, { method: 'POST', body: corpo });
+const resumoDosBlocos = (ficha) => ficha.blocos.map((b) => [b.chave, b.titulo, b.estado]);
+
+test('Ficha do cliente: a página traz os cinco Blocos fixos na ordem, todos ainda não escritos, e o teto', async () => {
+  const app = await montar();
+  try {
+    const { ficha } = (await app.pedir('/api/clientes/gflex')).body.data;
+    assert.deepEqual(resumoDosBlocos(ficha), [
+      ['quem-e', 'Quem é', 'vazio'], ['pessoas', 'Pessoas', 'vazio'], ['rede', 'Rede e acesso', 'vazio'],
+      ['bancos', 'Bancos', 'vazio'], ['regras', 'Regras do cliente', 'vazio'],
+    ]);
+    assert.deepEqual([ficha.caracteres, ficha.teto], [0, 3000]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do cliente: cada Bloco fixo se salva sozinho; "nada específico" é diferente de vazio; sem Abrir sessões, 403', async () => {
+  const desligado = await montar({ launch: false });
+  try {
+    assert.equal((await salvarBloco(desligado, 'gflex', { chave: 'pessoas', texto: 'Eu' })).status, 403);
+  } finally {
+    await desligado.close();
+  }
+  const app = await montar();
+  try {
+    const salvo = await salvarBloco(app, 'GFLEX', { chave: 'quem-e', texto: '  A própria GFLEX.\r\nSistemas internos.  ' });
+    assert.equal(salvo.status, 200);
+    assert.deepEqual(salvo.body.data.ficha.blocos[0], {
+      chave: 'quem-e', titulo: 'Quem é', texto: 'A própria GFLEX.\nSistemas internos.', nada: false, fixo: true, estado: 'escrito', caracteres: 35,
+    });
+    await salvarBloco(app, 'gflex', { chave: 'regras', texto: 'sobra', nada: true });
+    const { ficha } = (await app.pedir('/api/clientes/gflex')).body.data;
+    assert.deepEqual(resumoDosBlocos(ficha).map(([chave, , estado]) => [chave, estado]), [
+      ['quem-e', 'escrito'], ['pessoas', 'vazio'], ['rede', 'vazio'], ['bancos', 'vazio'], ['regras', 'nada'],
+    ]);
+    // "Nada específico" não guarda texto; apagar o texto volta o Bloco a vazio.
+    assert.equal(ficha.blocos[4].texto, '');
+    assert.equal(ficha.caracteres, 35);
+    await salvarBloco(app, 'gflex', { chave: 'quem-e', texto: '   ' });
+    assert.equal((await app.pedir('/api/clientes/gflex')).body.data.ficha.blocos[0].estado, 'vazio');
+    // A Ficha vai junto quando o Cliente muda de nome.
+    await app.pedir('/api/clientes/gflex', { method: 'POST', body: { nome: 'GFLEX Dev' } });
+    assert.equal((await app.pedir('/api/clientes/gflex%20dev')).body.data.ficha.blocos[4].estado, 'nada');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do cliente: Blocos a mais entram depois dos fixos, com o título dado, e podem ser renomeados e tirados', async () => {
+  const app = await montar();
+  try {
+    const recusa = async (corpo, rota = 'ficha') => {
+      const r = await app.pedir(`/api/clientes/gflex/${rota}`, { method: 'POST', body: corpo });
+      return [r.status, r.body.error];
+    };
+    const novo = await salvarBloco(app, 'gflex', { titulo: ' Janela de publicação ', texto: 'Terça a quinta, até as 16 h.' });
+    assert.equal(novo.status, 200);
+    await salvarBloco(app, 'gflex', { titulo: 'Contratos', texto: 'Mensal.' });
+    let { blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha;
+    assert.deepEqual(blocos.slice(5).map((b) => [b.chave, b.titulo, b.fixo, b.estado, b.caracteres]), [
+      ['mais-1', 'Janela de publicação', false, 'escrito', 48], ['mais-2', 'Contratos', false, 'escrito', 16],
+    ]);
+    assert.equal(blocos.length, 7);
+    // Renomear e trocar o texto.
+    await salvarBloco(app, 'gflex', { chave: 'mais-1', titulo: 'Publicação', texto: 'Só terça.' });
+    ({ blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha);
+    assert.deepEqual([blocos[5].titulo, blocos[5].texto], ['Publicação', 'Só terça.']);
+    // O Bloco a mais precisa de título único e de texto; os fixos não saem.
+    assert.deepEqual(await recusa({ titulo: '  ', texto: 'x' }), [400, 'dê um título ao Bloco a mais']);
+    assert.deepEqual(await recusa({ titulo: 'pessoas', texto: 'x' }), [400, 'já existe o Bloco "Pessoas"']);
+    assert.deepEqual(await recusa({ chave: 'mais-2', titulo: 'PUBLICAÇÃO', texto: 'x' }), [400, 'já existe o Bloco "Publicação"']);
+    assert.deepEqual(await recusa({ titulo: 'x'.repeat(61), texto: 'x' }), [400, 'o título passa de 60 caracteres']);
+    assert.deepEqual(await recusa({ titulo: 'Vazio', texto: ' ' }), [400, 'escreva o texto do Bloco a mais; o que não serve, tire']);
+    assert.deepEqual(await recusa({ titulo: 'Nada', nada: true }), [400, 'escreva o texto do Bloco a mais; o que não serve, tire']);
+    assert.deepEqual(await recusa({ chave: 'mais-9', texto: 'x' }), [400, 'Bloco desconhecido']);
+    assert.deepEqual(await recusa({ chave: 'pessoas' }, 'ficha/tirar'), [400, 'só um Bloco a mais pode ser tirado']);
+    assert.deepEqual(await recusa({ chave: 'mais-9' }, 'ficha/tirar'), [400, 'Bloco desconhecido']);
+    // Tirar: o outro fica, e o Bloco novo não reusa a chave de um que ainda existe.
+    const tirado = await app.pedir('/api/clientes/gflex/ficha/tirar', { method: 'POST', body: { chave: 'mais-1' } });
+    assert.deepEqual(tirado.body.data.ficha.blocos.slice(5).map((b) => b.chave), ['mais-2']);
+    await salvarBloco(app, 'gflex', { titulo: 'Outro', texto: 'y' });
+    assert.deepEqual((await app.pedir('/api/clientes/gflex')).body.data.ficha.blocos.slice(5).map((b) => b.chave), ['mais-2', 'mais-3']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do cliente: os Bancos guardam só nomes do catálogo db, sem senha nem URL de conexão', async () => {
+  const app = await montar();
+  try {
+    const recusa = async (corpo) => {
+      const r = await salvarBloco(app, 'gflex', corpo);
+      return [r.status, r.body.error];
+    };
+    const salvo = await salvarBloco(app, 'gflex', { chave: 'bancos', bancos: [' oab-mysql-hml ', 'oab-mysql-prod', 'oab-mysql-hml'], texto: '' });
+    assert.deepEqual(salvo.body.data.ficha.blocos[3], {
+      chave: 'bancos', titulo: 'Bancos', texto: '', nada: false, bancos: ['oab-mysql-hml', 'oab-mysql-prod'], fixo: true, estado: 'escrito', caracteres: 27,
+    });
+    const nomeRuim = (nome) => [400, `"${nome}" não é um nome do catálogo db: só o nome (db ls), sem senha nem URL de conexão`];
+    assert.deepEqual(await recusa({ chave: 'bancos', bancos: ['mysql://root:segredo@10.0.0.1/oab'] }), nomeRuim('mysql://root:segredo@10.0.0.1/oab'));
+    assert.deepEqual(await recusa({ chave: 'bancos', bancos: ['oab senha=123'] }), nomeRuim('oab senha=123'));
+    assert.deepEqual(await recusa({ chave: 'bancos', bancos: ['host:5432'] }), nomeRuim('host:5432'));
+    assert.deepEqual(await recusa({ chave: 'bancos', bancos: [''] }), [400, 'há nomes de banco vazios']);
+    assert.deepEqual(await recusa({ chave: 'bancos', bancos: 'oab-mysql-hml' }), [400, 'os bancos devem vir numa lista']);
+    assert.deepEqual(await recusa({ chave: 'pessoas', bancos: ['oab-mysql-hml'] }), [400, 'só o Bloco Bancos guarda nomes do catálogo db']);
+    // "Nada específico" tira os nomes também.
+    await salvarBloco(app, 'gflex', { chave: 'bancos', nada: true, bancos: ['oab-mysql-hml'] });
+    const { blocos } = (await app.pedir('/api/clientes/gflex')).body.data.ficha;
+    assert.deepEqual([blocos[3].estado, blocos[3].bancos], ['nada', []]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do cliente: passar do teto de 3.000 caracteres é recusado com quanto ainda cabe; encurtar sempre salva', async () => {
+  const app = await montar();
+  try {
+    await salvarBloco(app, 'gflex', { chave: 'quem-e', texto: 'q'.repeat(2000) });
+    await salvarBloco(app, 'gflex', { titulo: 'Extra', texto: 'e'.repeat(495) }); // 5 do título + 495
+    const passou = await salvarBloco(app, 'gflex', { chave: 'pessoas', texto: 'p'.repeat(640) });
+    assert.deepEqual([passou.status, passou.body.error], [400, 'a Ficha passa do teto de 3.000 caracteres em 140; neste Bloco cabem 500']);
+    // Trocar o texto de um Bloco conta só o novo: o mesmo Bloco, mais longo, também esbarra com a conta dele.
+    const longo = await salvarBloco(app, 'gflex', { chave: 'quem-e', texto: 'q'.repeat(2600) });
+    assert.equal(longo.body.error, 'a Ficha passa do teto de 3.000 caracteres em 100; neste Bloco cabem 2.500');
+    assert.equal((await salvarBloco(app, 'gflex', { chave: 'pessoas', texto: 'p'.repeat(500) })).status, 200);
+    const { ficha } = (await app.pedir('/api/clientes/gflex')).body.data;
+    assert.deepEqual([ficha.caracteres, ficha.blocos[1].caracteres], [3000, 500]);
+    assert.equal((await salvarBloco(app, 'gflex', { chave: 'quem-e', texto: 'curto' })).body.data.ficha.caracteres, 1005);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Ficha do cliente: a lista diz em cada grupo quantos Blocos fixos já foram pensados (escritos ou "nada específico")', async () => {
+  const app = await montar();
+  try {
+    const fichas = async () => (await app.pedir('/api/projetos')).body.data.grupos.map((g) => [g.cliente, g.fichaPensados]);
+    assert.deepEqual(await fichas(), [['Gflex', 0], [null, undefined]]);
+    await salvarBloco(app, 'gflex', { chave: 'quem-e', texto: 'A GFLEX.' });
+    await salvarBloco(app, 'gflex', { chave: 'regras', nada: true });
+    await salvarBloco(app, 'gflex', { titulo: 'Extra', texto: 'não conta' });
+    assert.deepEqual(await fichas(), [['Gflex', 2], [null, undefined]]);
   } finally {
     await app.close();
   }

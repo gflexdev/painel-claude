@@ -14,9 +14,14 @@
 //   GET  /api/clientes/<nome>                  a página do Cliente: ele e os projetos dele
 //   POST /api/clientes/<nome>                  renomeia: { nome }; os projetos vão junto
 //   POST /api/clientes/<nome>/apagar           tira o Cliente; o que ainda tem projeto é recusado (409)
+//   POST /api/clientes/<nome>/ficha            salva um Bloco da Ficha do cliente (#234): { chave?, titulo?, texto?,
+//                                              nada? }; sem chave, cria um Bloco a mais
+//   POST /api/clientes/<nome>/ficha/tirar      tira um Bloco a mais: { chave }
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
+import { BLOCOS_DO_CLIENTE, fichaParaVer } from '../public/blocos.js';
 import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
+import { salvarNaFicha, tirarDaFicha } from './ficha.js';
 import { MAC_ID } from './config.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
@@ -30,7 +35,7 @@ const MAX_REGISTROS = 20;
 const MAX_ACOES = 20;
 const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
-const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar)?)?$/;
+const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar|\/ficha|\/ficha\/tirar)?)?$/;
 const OFF = 'desligado nos Ajustes';
 
 /**
@@ -59,19 +64,22 @@ export function createProjetosRoutes(deps) {
 
   const nomesDosClientes = () => banco.clientes().map((c) => c.nome);
 
+  /** Quantos Blocos fixos da Ficha do cliente já foram pensados (escritos ou "nada específico"), para a lista. */
+  const pensados = (cliente) => fichaParaVer(banco.fichaDoCliente(cliente), BLOCOS_DO_CLIENTE).blocos
+    .filter((b) => b.fixo && b.estado !== 'vazio').length;
+
   function lista(res, url) {
-    return sendJson(res, 200, {
-      success: true,
-      data: listaDeProjetos({
-        clientes: nomesDosClientes(),
-        projetos: cadastro(),
-        abertas: banco.demandasAbertas(),
-        estadoDe,
-        sessoes: sessoes(),
-        atividade: banco.ultimaAtividadePorProjeto(),
-        mostrarEscondidos: url.searchParams.get('escondidos') === '1',
-      }),
+    const dados = listaDeProjetos({
+      clientes: nomesDosClientes(),
+      projetos: cadastro(),
+      abertas: banco.demandasAbertas(),
+      estadoDe,
+      sessoes: sessoes(),
+      atividade: banco.ultimaAtividadePorProjeto(),
+      mostrarEscondidos: url.searchParams.get('escondidos') === '1',
     });
+    const grupos = dados.grupos.map((g) => (g.cliente ? { ...g, fichaPensados: pensados(g.cliente) } : g));
+    return sendJson(res, 200, { success: true, data: { ...dados, grupos } });
   }
 
   function pagina(res, projeto) {
@@ -166,7 +174,8 @@ export function createProjetosRoutes(deps) {
       clientes: [cliente.nome], projetos: projetosDoCliente(cliente.nome), abertas: banco.demandasAbertas(), estadoDe,
       sessoes: sessoes(), atividade: banco.ultimaAtividadePorProjeto(), mostrarEscondidos: true,
     });
-    return sendJson(res, 200, { success: true, data: { cliente, projetos: grupos[0].projetos } });
+    const ficha = fichaParaVer(banco.fichaDoCliente(cliente.nome), BLOCOS_DO_CLIENTE);
+    return sendJson(res, 200, { success: true, data: { cliente, projetos: grupos[0].projetos, ficha } });
   }
 
   /** Criar (atual null) e renomear; renomear muda o cliente dos projetos, e a cópia em memória é relida. */
@@ -202,6 +211,20 @@ export function createProjetosRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { apagado: cliente.nome } });
   }
 
+  /** Um Bloco da Ficha do cliente: a resposta traz a Ficha inteira de novo, para a página e o teto. */
+  async function mudarFichaDoCliente(req, res, cliente, mudar) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    let blocos;
+    try {
+      blocos = mudar(banco.fichaDoCliente(cliente.nome), corpo, BLOCOS_DO_CLIENTE);
+    } catch (error) {
+      return erro(res, 400, error.message);
+    }
+    banco.salvarFichaDoCliente(cliente.nome, blocos, agora());
+    return sendJson(res, 200, { success: true, data: { ficha: fichaParaVer(blocos, BLOCOS_DO_CLIENTE) } });
+  }
+
   async function rotaDoCliente(req, res, [, trecho, sufixo]) {
     const post = req.method === 'POST';
     if (post && !isOn('launch')) return erro(res, 403, OFF);
@@ -210,7 +233,10 @@ export function createProjetosRoutes(deps) {
     if (!nome) return erro(res, 400, 'nome de Cliente inválido');
     const achado = banco.clientes().find((c) => chave(c.nome) === chave(nome));
     if (!achado) return erro(res, 404, 'Cliente não encontrado');
-    if (sufixo) return post ? apagarCliente(req, res, achado) : erro(res, 405, 'método não permitido');
+    if (sufixo && !post) return erro(res, 405, 'método não permitido');
+    if (sufixo === '/ficha') return mudarFichaDoCliente(req, res, achado, salvarNaFicha);
+    if (sufixo === '/ficha/tirar') return mudarFichaDoCliente(req, res, achado, tirarDaFicha);
+    if (sufixo) return apagarCliente(req, res, achado);
     return post ? salvarCliente(req, res, achado) : paginaDoCliente(res, achado);
   }
 
