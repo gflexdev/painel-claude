@@ -200,7 +200,8 @@ export function paginaDoProjeto(dados) {
  * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado e as
  * sessões, da mais velha para a mais nova. As do motor são principais (as filhas chegam com o #243) e trazem a
  * Máquina, a branch e a limpeza do worktree; as de fora ligadas vêm depois. A Situação é a do snapshot; encerrada ou
- * esquecida, `ended`. As Sobras (#246) são os worktrees das encerradas que não saíram, com a Máquina e o motivo.
+ * esquecida, `ended`. As Sobras (#246) são os worktrees das encerradas que não saíram, com a Máquina e o motivo; as
+ * branches (#247), as remotas sem PR mergeado que esperam o dono decidir, com o PR e os commits à frente da base.
  * @param {object} dados demanda (do banco), projeto (do cadastro, ou undefined), estado, sessoesDoMotor (do banco),
  *   ligacoes (do banco) e sessoes (as do snapshot, decoradas)
  */
@@ -228,6 +229,10 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
       })),
     ],
     sobras,
+    // As branches remotas sem PR mergeado que esperam o dono (#247), na ordem das Sessões.
+    branches: sessoesDoMotor.filter((s) => s.remota === 'pergunta').map((s) => ({
+      sessaoId: s.id, branch: s.branch, base: s.base ?? null, papel: 'principal', maquina: s.maquina, ...s.remotaInfo,
+    })),
   };
 }
 

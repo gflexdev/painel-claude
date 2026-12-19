@@ -24,6 +24,8 @@
 //   GET  /api/demandas/<id>                    a página da Demanda (#242)
 //   GET  /api/demandas/<id>/mapa               o Mapa da demanda (#250), lido do GitHub pelo Mac a cada pedido
 //   POST /api/demandas/<id>/spec               liga ou troca a Spec: { spec: 'dono/repo#N' }
+//   POST /api/demandas/<id>/branches/<sessaoId>/manter   a branch sem PR mergeado fica no GitHub; a pergunta sai (#247)
+//   POST /api/demandas/<id>/branches/<sessaoId>/apagar   a apaga do GitHub pelo `gh` do Mac (a tela confirma antes)
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
 import { BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO, fichaParaVer, pensadosDaFicha } from '../public/blocos.js';
@@ -31,6 +33,7 @@ import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js
 import { salvarNaFicha, tirarDaFicha } from './ficha.js';
 import { MAC_ID } from './config.js';
 import { lerMapa, specDe } from './mapa.js';
+import { createBranchesRemotas } from './branch-remota.js';
 import { redeDaFicha } from './redes.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
@@ -45,7 +48,7 @@ const MAX_ACOES = 20;
 const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar|\/ficha|\/ficha\/tirar)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
 const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar|\/ficha|\/ficha\/tirar)?)?$/;
-const ROTA_DEMANDA = /^\/api\/demandas\/([\w-]{1,80})(\/mapa|\/spec)?$/;
+const ROTA_DEMANDA = /^\/api\/demandas\/([\w-]{1,80})(\/mapa|\/spec|\/branches\/([\w-]{1,80})\/(manter|apagar))?$/;
 const OFF = 'desligado nos Ajustes';
 
 /**
@@ -60,6 +63,7 @@ export function createProjetosRoutes(deps) {
     banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, redes = () => [], run, isOn, hasToken, log = () => {},
     agora = Date.now,
   } = deps;
+  const branchesRemotas = createBranchesRemotas({ run });
   const erro = (res, status, texto) => sendJson(res, status, { success: false, error: texto });
 
   async function lerCorpo(req, res) {
@@ -396,12 +400,35 @@ export function createProjetosRoutes(deps) {
     return sendJson(res, 200, { success: true, data: { spec } });
   }
 
-  /** As rotas da Demanda: a página e o Mapa só leem (pedem o token, não o Ajuste); ligar a Spec pede o Abrir sessões. */
-  async function rotaDaDemanda(req, res, [, id, sufixo]) {
+  /** A resposta à pergunta da branch sem PR mergeado: Manter só grava; Apagar a tira do GitHub antes de gravar. */
+  async function responderBranch(res, achada, sessaoId, acao) {
+    if (!isOn('launch')) return erro(res, 403, OFF);
+    const sessao = banco.sessao(sessaoId);
+    if (sessao?.demandaId !== achada.id) return erro(res, 404, 'sessão não encontrada nesta demanda');
+    if (sessao.remota !== 'pergunta') return erro(res, 409, 'esta branch não espera a sua resposta');
+    if (acao === 'apagar') {
+      try {
+        await branchesRemotas.apagar(sessao);
+      } catch (error) {
+        return erro(res, 502, error.message);
+      }
+    }
+    const remota = acao === 'apagar' ? 'apagada' : 'mantida';
+    banco.gravarRemota(sessaoId, remota, sessao.remotaInfo);
+    log(`branch ${sessao.branch} ${acao === 'apagar' ? 'apagada do GitHub' : 'mantida no GitHub'} pelo dono (demanda ${achada.id.slice(0, 8)})`);
+    return sendJson(res, 200, { success: true, data: { remota } });
+  }
+
+  /**
+   * As rotas da Demanda: a página e o Mapa só leem (pedem o token, não o Ajuste); ligar a Spec e responder a pergunta
+   * de uma branch pedem o Abrir sessões.
+   */
+  async function rotaDaDemanda(req, res, [, id, sufixo, sessaoId, acao]) {
     const post = req.method === 'POST';
-    if (post !== (sufixo === '/spec')) return erro(res, 405, 'método não permitido');
+    if (post !== (sufixo === '/spec' || Boolean(acao))) return erro(res, 405, 'método não permitido');
     const achada = banco.demanda(id);
     if (!achada) return erro(res, 404, 'demanda não encontrada');
+    if (acao) return responderBranch(res, achada, sessaoId, acao);
     if (sufixo === '/spec') return ligarSpec(req, res, achada);
     if (sufixo === '/mapa') return mapa(res, achada);
     return demanda(res, achada);

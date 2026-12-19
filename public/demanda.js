@@ -63,6 +63,38 @@ export function textoDaSobra({ maquina, worktree, limpeza, motivo, em }, { nomeL
   return { ...texto, motivo: 'Limpando agora', passo: 'A Sobra some quando a limpeza acabar.' };
 }
 
+// ---------- Branches sem PR mergeado (#247): a pergunta que a conclusão deixa, uma por branch ----------
+
+export const cabecaDasBranches = (n) => `${n} ${n === 1 ? 'branch' : 'branches'} no GitHub sem PR mergeado`;
+
+export function desdeAConclusao(concluidaEm, agora) {
+  const quando = quandoFoi(concluidaEm, agora);
+  return `Ao concluir, esperando ${quando === 'agora' ? 'desde agora' : quando}`;
+}
+
+const POR_QUE_FICOU = Object.freeze({
+  OPEN: (pr) => `PR #${pr.numero} aberto`,
+  CLOSED: (pr) => `PR #${pr.numero} fechado sem merge`,
+  MERGED: (pr) => `commits depois do merge do PR #${pr.numero}`,
+});
+
+/** "principal, mac-m4, 4 commits à frente de main, o último há 2 dias, sem PR": quem a criou e por que não saiu. */
+export function linhaDaBranch({ papel, maquina, base, pr, aFrente, ultimoEm }, { nomeLocal, agora }) {
+  const partes = [papel, maquinaDaSessao(maquina, nomeLocal)];
+  if (pr) return [...partes, POR_QUE_FICOU[pr.estado](pr)].join(', ');
+  if (aFrente === 0) partes.push(`nada à frente de ${base}`);
+  else if (aFrente) partes.push(`${aFrente} ${aFrente === 1 ? 'commit' : 'commits'} à frente de ${base}`, ultimoEm != null && `o último ${quandoFoi(ultimoEm, agora)}`);
+  return [...partes, 'sem PR'].filter(Boolean).join(', ');
+}
+
+/** A confirmação do Apagar do GitHub (docs/interface.md, "Branches sem PR mergeado"). */
+export const confirmacaoDeApagar = (branch) => ({
+  titulo: `Apagar a branch ${branch} do GitHub?`,
+  texto: 'O painel não a traz de volta. O que só está nela sai do GitHub junto.',
+  manter: 'Manter',
+  botao: 'Apagar a branch',
+});
+
 // ---------- Mapa da demanda (#250): os Tickets da Spec, lidos do GitHub (GET /api/demandas/<id>/mapa) ----------
 
 /** "#1", "#1 e #2", "#1, #2 e #3". */

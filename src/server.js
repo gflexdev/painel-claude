@@ -62,6 +62,7 @@ import { createComandosRoutes } from './comandos-rotas.js';
 import { createRegistro } from './registro.js';
 import { createDespertar } from './sono.js';
 import { criarWorktrees } from './worktree.js';
+import { createBranchesRemotas } from './branch-remota.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
 const MAX_HOOK_BODY = 8 * 1024 * 1024;
@@ -303,6 +304,8 @@ const { banco, motor, query, ferramentas } = await ligarMotor({
   run: cargaRun,
   // O worktree próprio da Livre, na Máquina dela, pelo mesmo runner (ADR 0015).
   worktrees: criarWorktrees({ run: cargaRun }),
+  // A branch remota ao concluir a Demanda, pelo gh do Mac (#247).
+  branchesRemotas: createBranchesRemotas({ run: cargaRun }),
   // O cwd do query das sessões de VPS: uma pasta do Mac (a de lá vai no comando do ssh).
   pastaLocal: DATA_DIR,
   // A Investigação de uma Divergência lê o log do painel na janela da Ação, filtrado pela Raia dela (src/investigacao.js).

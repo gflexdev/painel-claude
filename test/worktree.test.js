@@ -40,6 +40,7 @@ test('criar: duas sessões no mesmo clone ganham worktrees próprios, da base at
   const dois = await wtA.criar(MAC, { repo: a, branch: 'painel/filtro-22222222' });
   assert.notEqual(um.worktree, dois.worktree);
   assert.equal(um.base, 'main', 'sem base, vale a branch padrão do origin');
+  assert.equal(um.origem, git(a, 'remote', 'get-url', 'origin'), 'e a URL do origin, para o gh achar o repositório (#247)');
   assert.ok(um.worktree.startsWith(`${pastaA}/`), 'na pasta do painel');
   assert.equal(git(um.worktree, 'rev-parse', 'HEAD'), mainNova);
   assert.equal(git(um.worktree, 'branch', '--show-current'), 'painel/filtro-11111111');

@@ -2,15 +2,17 @@
 // cabeçalho (título, a pílula do estado, o projeto com o Cliente) e as Sessões. Camada de DOM sobre demanda.js. Lê
 // GET /api/demandas/<id> ao abrir e de novo a cada snapshot, no máximo um pedido a cada 2 s; a Situação de cada Sessão
 // vem do snapshot (ao vivo) e, da que saiu dele, da resposta. Os blocos que faltam entram em `pintarPagina`, na ordem
-// do quadro: Espera você (o cartão de Máquina, #243) antes das Sessões e as Sobras (#246) depois. O Mapa da demanda
-// (#250) fica na lateral: lido do GitHub (GET /api/demandas/<id>/mapa) só ao abrir a página, ao ligar a Spec e no
-// Tentar de novo; sem Spec, ele pede a issue. No estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
+// do quadro: Espera você antes das Sessões (as branches sem PR mergeado da conclusão, #247; o cartão de Máquina entra
+// com o #243) e as Sobras (#246) depois. O Mapa da demanda (#250) fica na lateral: lido do GitHub
+// (GET /api/demandas/<id>/mapa) só ao abrir a página, ao ligar a Spec e no Tentar de novo; sem Spec, ele pede a issue.
+// No estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
 import { aparenciaDe } from './aparencia.js';
 import { astroDe } from './clawd-estrelas.js';
 import {
-  branchDaSessao, contagemDoMapa, lidoDoGitHub, linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, textoDaSobra,
-  textoDoVerTodos,
+  branchDaSessao, cabecaDasBranches, confirmacaoDeApagar, contagemDoMapa, desdeAConclusao, lidoDoGitHub, linhaDaBranch,
+  linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, textoDaSobra, textoDoVerTodos,
 } from './demanda.js';
+import { confirmar } from './confirmacao.js';
 import { el, pintarSituacao } from './format.js';
 import { icone } from './icone.js';
 import { fraseDaLinha } from './linha-sessao.js';
@@ -70,6 +72,9 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   let maisAberto = false;
   /** O que a última pintura mostrou: igual, a releitura não redesenha (o foco e o leitor de tela ficam onde estão). */
   let pintado = null;
+  /** A branch (sessaoId) cujo Manter está indo, e a janela da confirmação do Apagar do GitHub (#247). */
+  let mantendo = null;
+  let confirmacao = null;
 
   async function carregar() {
     espera = null;
@@ -164,6 +169,44 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     }
     concluindo = false;
     await carregar();
+  }
+
+  /** Respondida a pergunta, o foco vai à próxima branch ou, sem mais nenhuma, ao ‹ do alto. */
+  function focarDepoisDaBranch() {
+    (raiz.querySelector('[data-foco^="manter:"]') ?? raiz.querySelector('[data-foco="voltar"]'))?.focus();
+  }
+
+  async function manterBranch(sessaoId) {
+    if (mantendo) return;
+    mantendo = sessaoId;
+    pintar();
+    try {
+      await api.post(`/api/demandas/${encodeURIComponent(id)}/branches/${encodeURIComponent(sessaoId)}/manter`);
+      aviso = '';
+    } catch (error) {
+      aviso = `Não mantive a branch: ${error.message}`;
+    }
+    mantendo = null;
+    await carregar();
+    if (!raiz.contains(document.activeElement)) focarDepoisDaBranch();
+  }
+
+  function apagarBranch({ sessaoId, branch }) {
+    if (!confirmacao) {
+      confirmacao = el('dialog', 'carga-confirm');
+      confirmacao.id = 'demanda-confirm';
+      document.body.append(confirmacao);
+    }
+    confirmar(confirmacao, {
+      ...confirmacaoDeApagar(branch),
+      agir: async () => {
+        await api.post(`/api/demandas/${encodeURIComponent(id)}/branches/${encodeURIComponent(sessaoId)}/apagar`);
+        // Fecha antes do redesenho: depois, o dialog devolveria o foco ao Apagar, que já saiu da página.
+        confirmacao.close();
+        await carregar();
+        focarDepoisDaBranch();
+      },
+    });
   }
 
   function botaoVoltar() {
@@ -279,6 +322,56 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     return linha;
   }
 
+  /** Uma branch sem PR mergeado: o nome, quem a criou e por que não saiu, e os botões Manter e Apagar do GitHub. */
+  function itemDaBranch(b) {
+    const texto = el('span', 'demanda-branch-texto');
+    texto.append(el('code', 'demanda-branch-nome', b.branch), el('span', 'demanda-branch-nota', linhaDaBranch(b, { nomeLocal: nomeLocal(), agora: agora() })));
+    const item = el('li', 'demanda-branch');
+    item.append(texto);
+    if (!features().launch) return item;
+    const manter = el('button', 'projeto-botao', 'Manter');
+    manter.type = 'button';
+    manter.dataset.foco = `manter:${b.sessaoId}`;
+    if (mantendo === b.sessaoId) manter.setAttribute('aria-disabled', 'true');
+    manter.addEventListener('click', () => manterBranch(b.sessaoId));
+    const apagar = el('button', 'projeto-botao', 'Apagar do GitHub');
+    apagar.type = 'button';
+    apagar.dataset.foco = `apagar:${b.sessaoId}`;
+    apagar.setAttribute('aria-label', `Apagar ${b.branch} do GitHub`);
+    apagar.addEventListener('click', () => apagarBranch(b));
+    const botoes = el('span', 'demanda-branch-botoes');
+    botoes.append(manter, apagar);
+    item.append(botoes);
+    return item;
+  }
+
+  /**
+   * Espera você: por enquanto, só as branches no GitHub sem PR mergeado que a conclusão deixou (#247), no vidro aceso.
+   * O cartão de Máquina e as perguntas das filhas (#243) entram neste mesmo bloco.
+   */
+  function blocoDaEspera(d) {
+    const branches = d.branches ?? [];
+    if (!branches.length) return null;
+    const cartao = el('section', 'demanda-branches');
+    const cabecaDoCartao = el('h3', 'demanda-branches-titulo', cabecaDasBranches(branches.length));
+    cabecaDoCartao.id = 'demanda-branches-titulo';
+    cartao.setAttribute('aria-labelledby', cabecaDoCartao.id);
+    const topo = el('div', 'demanda-branches-topo');
+    topo.append(el('span', 'demanda-branches-quando', desdeAConclusao(d.demanda.concluidaEm, agora())), cabecaDoCartao);
+    const lista = el('ul', 'demanda-branches-lista');
+    lista.append(...branches.map(itemDaBranch));
+    cartao.append(topo,
+      el('p', 'demanda-branches-texto', 'As branches com PR mergeado já saíram do GitHub. Estas podem ter trabalho que ainda vale: decida uma por uma.'),
+      lista,
+      el('p', 'demanda-branches-nota', 'Apagar pede confirmação e não tem volta pelo painel. Manter tira a pergunta e deixa a branch no GitHub.'));
+    const bloco = el('section', 'demanda-bloco');
+    const titulo = el('h2', 'demanda-secao demanda-espera', `Espera você, ${branches.length}`);
+    titulo.id = 'demanda-espera';
+    bloco.setAttribute('aria-labelledby', titulo.id);
+    bloco.append(titulo, cartao);
+    return bloco;
+  }
+
   function blocoDasSessoes(lista, sobras) {
     const bloco = el('section', 'demanda-bloco');
     const titulo = el('h2', 'demanda-secao', `Sessões, ${lista.length}`);
@@ -317,6 +410,8 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     alerta.setAttribute('role', 'alert');
     alerta.hidden = !aviso;
     const blocos = el('div', 'demanda-blocos');
+    const espera = blocoDaEspera(d);
+    if (espera) blocos.append(espera);
     blocos.append(blocoDasSessoes(d.sessoes, d.sobras ?? []));
     if (d.sobras?.length) blocos.append(blocoDasSobras(d.sobras));
     principal.append(cabeca(d), alerta, blocos);
@@ -454,7 +549,9 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     // O "há 2 h" da Sobra pendente anda sozinho.
     const sobras = (dados?.sobras ?? []).map((s) => textoDaSobra(s, { nomeLocal: nomeLocal(), agora: agora() }).motivo);
     const doMapa = [mapa, mapa && lidoDoGitHub(mapa.lidoEm, agora()), falhaDoMapa, lendoMapa, todos, trocando, erroDaSpec, ligandoSpec, maisAberto];
-    return JSON.stringify([falha?.status, falha?.message, dados, aviso, concluindo, features().launch, nomeDoVoltar(), tempo, vivas, doMapa, sobras]);
+    // O "esperando há 5 min" das branches anda sozinho.
+    const branches = dados?.branches?.length ? [desdeAConclusao(dados.demanda.concluidaEm, agora()), mantendo] : null;
+    return JSON.stringify([falha?.status, falha?.message, dados, aviso, concluindo, features().launch, nomeDoVoltar(), tempo, vivas, doMapa, sobras, branches]);
   }
 
   /** Pinta de novo só o que mudou, e devolve o foco ao mesmo controle pelo data-foco. */
@@ -493,6 +590,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
         erroDaSpec = '';
         ligandoSpec = false;
         maisAberto = false;
+        mantendo = null;
         pintado = null;
         pintar();
         carregar();

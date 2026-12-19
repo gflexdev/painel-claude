@@ -526,6 +526,21 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     os três números seguem alinhados entre as linhas. No celular vai no fim do resumo curto, como no quadro, e corta
     com reticências como o resto dele.
   - A nota da limpeza embaixo da branch, no cartão do celular, quebra linha em vez de cortar.
+- **O que o #247 construiu, e como** (as branches sem PR mergeado):
+  - **A pergunta vai para o Espera você do #243.** Enquanto ele não entra, o `blocoDaEspera` de `demanda-view.js` só
+    tem o cartão das branches; na junção, o cartão de Máquina e as perguntas das filhas entram no mesmo bloco (um
+    "Espera você, N" só, com N somando tudo).
+  - Uma branch por linha, com o motivo do quadro: sem PR, "N commits à frente de main, o último há 2 dias"; com PR,
+    "PR #N fechado sem merge", "PR #N aberto" ou "commits depois do merge do PR #N" (o PR mergeado com commit novo na
+    branch não sai sozinho). O papel é sempre "principal" até a filha existir (#243).
+  - A branch com PR aberto também pergunta: apagá-la fecharia o PR, então só sai com o OK do dono.
+  - O título do cartão é um `h3` (o quadro usa `h2`), porque fica dentro da seção "Espera você".
+  - No celular, os dois botões dividem a largura quando cabem; no vidro de 320 px "Manter" e "Apagar do GitHub" não
+    cabem lado a lado, e cada um fica com a linha toda.
+  - Com o Ajuste Abrir sessões desligado, a pergunta aparece sem os botões, como o Concluir demanda some.
+  - Respondida uma branch, o foco vai ao Manter da próxima ou, sem mais nenhuma, ao ‹ do alto.
+  - A confirmação do Apagar: "Apagar a branch … do GitHub?", "O painel não a traz de volta. O que só está nela sai do
+    GitHub junto.", Manter e Apagar a branch.
 - **O que o #250 construiu, e como** (o Mapa e a Spec):
   - O Mapa é lido do GitHub só ao abrir a página, ao ligar a Spec e no Tentar de novo, nunca a cada snapshot; o "lido
     do GitHub" diz o minuto ("agora", "há 2 min"), não os segundos do quadro, para a página não repintar a cada segundo.
