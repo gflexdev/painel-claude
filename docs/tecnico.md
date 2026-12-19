@@ -183,10 +183,10 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/sessions/:id/modo` | `{ modo }`: troca Investigação ↔ Análise na mesma sessão. 200 `{ status }`; 400 se não for de leitura para leitura; 409 nas sessões de fora |
 | `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 403 com o Ajuste "Abrir sessões" (`launch`) desligado; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
-| `GET /api/demandas/:id` | a página da Demanda: `{ demanda: { id, titulo, projeto, cliente, criadaEm, concluidaEm, spec, specUrl }, estado, sessoes: [{ id, nome, papel, modo, maquina, branch, base, status, desligada, deFora }] }` (as do motor e depois as ligadas, com `deFora`). Só o token; 404 sem a demanda; 409 sem o banco |
+| `GET /api/demandas/:id` | a página da Demanda: `{ demanda: { id, titulo, projeto, cliente, criadaEm, concluidaEm, spec, specUrl }, estado, sessoes: [{ id, nome, papel, modo, maquina, branch, base, status, desligada, deFora, limpeza }], sobras: [{ sessaoId, maquina, worktree, limpeza, motivo, em }] }` (as do motor e depois as ligadas, com `deFora`; `limpeza` e as Sobras: veja "Sobras"). Só o token; 404 sem a demanda; 409 sem o banco |
 | `GET /api/demandas/:id/mapa` | o Mapa da demanda (#250, `src/mapa.js`): o `gh api graphql` do Mac, pelo runner, lê as sub-issues da Spec com o estado, os responsáveis, os bloqueios nativos e o PR que fecha cada uma, a cada pedido e sem guardar. `{ spec: { texto, numero, titulo, url }, tickets: [{ rotulo, titulo, url, estado: feito \| livre \| bloqueado, bloqueadoPor, responsaveis, pr }], lidoEm }`; sem Spec, `{ spec: null, tickets: [], lidoEm: null }`. O fechado como não planejado ou duplicado sai. Só o token; 404 sem a demanda; 502 com o motivo (a issue que não existe, o repositório sem acesso, o `gh` sem login) |
 | `POST /api/demandas/:id/spec` | liga ou troca a Spec: `{ spec: 'dono/repo#N' }` (migração 20, `demanda.spec`). Ajuste `launch`. 200 `{ spec }`; 400 fora do formato; 404 sem a demanda |
-| `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
+| `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova, encerra as sessões vivas e limpa o worktree de todas (as já encerradas tentam de novo); continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
 | `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, fichaPensados?, rede?, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: um grupo por Cliente cadastrado, em ordem de nome (o Cliente sem projeto vem com o grupo vazio; `rede`: a do Bloco Rede e acesso, ou `internet`, #235), e o sem cliente por último; sua vez primeiro. 409 "o motor está desligado" sem o banco |
 | `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, acoes, pastas }` (as pastas cadastradas, as da escolha primeiro; `acoes`: as 20 Ações da Mesa mais novas de todas as raias, `{ id, raia, titulo, estado, quem, pedidaEm, encerradaEm }`); 400 nome inválido; 404 sem o projeto |
 | `GET /api/projetos/sem-projeto` | a gaveta: `?todos=1` traz também os sem atividade em 90 dias. `{ linhas: [{ nome, cliente, clienteCadastrado, pastas: [{ maquina, caminho }], ultimaAtividade }], total, aviso }` (`clienteCadastrado`: o Cliente com o nome do cliente do log-job, sem diferença de maiúsculas, ou null); `aviso` é o motivo do log-job (`desligado`, `fora do ar`…) quando ele não respondeu, e aí vêm só as pastas. Só o token |
@@ -208,7 +208,7 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/ligacoes/:sessaoId/desligar` | Ajuste `launch`. 200 `{ changed }` |
 | `POST /api/sessions/:id/interrupt` | só sessão do motor: para o turno, a sessão segue viva. 200 `{ interrompida, naFila }`; 409 nas outras |
 | `POST /api/sessions/:id/close`, `/remove` | `claude stop` / `claude rm`, só sessões em segundo plano. Ajuste `closeRemove`. Sessão do motor: `close` encerra (sem depender do ajuste); `remove` dá 409 |
-| `GET /api/carga` | `{ maquinas: [resumo], pior: { id, nivel }, acoes }`: a Carga de cada Máquina (veja "Carga das Máquinas") |
+| `GET /api/carga` | `{ maquinas: [resumo + sobras], pior: { id, nivel }, acoes }`: a Carga de cada Máquina (veja "Carga das Máquinas") e as Sobras de Demandas dela, `[{ sessaoId, demandaId, titulo, worktree, limpeza, motivo, em }]` |
 | `GET /api/carga/:id` | resumo + `historico` (`[at, cpu, memLivre%]`, a última hora), `pesa { grupos, containers, totalContainers }` e `limpezas` (`null` enquanto mede) |
 | `POST /api/carga/:id/acao` | `{ acao: limpar \| encerrar \| reiniciar, alvo }`. Ajuste `machines`. Token **só no cabeçalho**. 409 se o alvo não estava na última leitura ou já há uma ação rodando na Máquina |
 | `POST /chat/wait` | entrada do hook do chat; só do próprio Mac |
@@ -285,6 +285,15 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
   de cada cliente em texto um Cliente (a grafia do projeto mais antigo vence). A migração 19 (#234) põe em `cliente.ficha`
   os Blocos gravados da Ficha do cliente, em JSON (`[{ chave, titulo?, texto, nada, bancos? }]`, só os que não estão
   vazios); os fixos, o teto e a conta dos caracteres estão em `public/blocos.js`, que o servidor e a tela usam.
+- **Sobras** (ADR 0015, #246): encerrar uma sessão com worktree roda o script de limpeza na Máquina dela
+  (`src/worktree.js`), que remove o worktree e a branch local só se não há mudança sem commit e todo commit está no
+  origin; sem a pasta (apagada à mão), tira do clone o registro do worktree e a branch local, se ela subiu. O resultado
+  fica em `sessao.limpeza` (migração 21): `limpa`; `ficou` (trabalho que não subiu, o git recusou ou a Máquina saiu dos
+  Ajustes, com o motivo em `limpeza_motivo`); ou `pendente` (a Máquina não respondeu: o ssh saiu com 255 ou o tempo
+  esgotou), e a hora em `limpeza_em`. A encerrada com worktree e sem `limpa` é Sobra (`banco.sobras()`; sem resultado
+  ainda, a tela diz `limpando`). Concluir a Demanda tenta de novo nas encerradas. Cada leitura boa da Carga de uma
+  Máquina (`aoLer`, `motor.limparSobras`) refaz as Sobras dela: a pendente logo, a que ficou depois de 10 min. Só entra
+  o worktree que o registro diz que o painel criou, com a branch `painel/…`.
 - **Em que projeto uma sessão cai** (`projetoDe`, `src/projetos.js`): pela pasta (a cadastrada daquela máquina ou
   dentro dela, a mais longa vence), depois pelo nome (o do projeto, os repositórios e apelidos, e o nome de pasta que
   é de um projeto só). O servidor guarda o cadastro em memória e o relê ao salvar; cada sessão ganha

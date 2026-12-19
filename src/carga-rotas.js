@@ -89,11 +89,30 @@ async function readJson(req) {
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 /**
- * @param {{ carga: object, run: Function, isOn: () => boolean, hasToken: Function, log: Function,
- *   ownUid?: number, selfPid?: number, kill?: Function, sleep?: Function }} deps
+ * @param {{ carga: object, run: Function, isOn: () => boolean, hasToken: Function, log: Function, sobras?: () => object[],
+ *   ownUid?: number, selfPid?: number, kill?: Function, sleep?: Function }} deps `sobras`: as do banco (src/banco.js), que o
+ *   resumo de cada Máquina mostra (#246)
  */
-export function createCargaRoutes({ carga, run, isOn, hasToken, log, ownUid = process.getuid?.() ?? -1, selfPid = process.pid, kill = process.kill.bind(process), sleep }) {
+export function createCargaRoutes({
+  carga, run, isOn, hasToken, log, sobras = () => [], ownUid = process.getuid?.() ?? -1, selfPid = process.pid, kill = process.kill.bind(process), sleep,
+}) {
   const ocupadas = new Set();
+
+  /** O resumo com as Sobras de Demandas de cada Máquina. */
+  function resumoComSobras() {
+    const todas = sobras();
+    const view = carga.view();
+    return {
+      ...view,
+      maquinas: view.maquinas.map((m) => ({
+        ...m,
+        sobras: todas.filter((s) => s.maquina === m.id).map((s) => ({
+          sessaoId: s.sessaoId, demandaId: s.demandaId, titulo: s.titulo, worktree: s.worktree, limpeza: s.limpeza ?? 'limpando',
+          motivo: s.limpezaMotivo, em: s.limpezaEm,
+        })),
+      })),
+    };
+  }
 
   const livreDe = (id) => carga.view().maquinas.find((m) => m.id === id)?.medidas?.disco?.freeBytes ?? null;
 
@@ -182,7 +201,7 @@ export function createCargaRoutes({ carga, run, isOn, hasToken, log, ownUid = pr
         return true;
       }
       if (!id) {
-        sendJson(res, 200, { success: true, data: { ...carga.view(), acoes: isOn() } });
+        sendJson(res, 200, { success: true, data: { ...resumoComSobras(), acoes: isOn() } });
         return true;
       }
       const data = await carga.detalhe(id);

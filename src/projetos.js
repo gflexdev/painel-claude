@@ -8,6 +8,7 @@ import { MAC_ID } from './config.js';
 import { MAX_TITULO } from './demandas.js';
 import { enderecoDaSpec } from './mapa.js';
 import { projectOf } from './state.js';
+import { limpezaDe } from './worktree.js';
 
 export const MAX_CONCLUIDAS = 20;
 /** Quantos nomes do projeto a página pergunta ao log-job (spec do PR 6, 3.8). */
@@ -198,13 +199,17 @@ export function paginaDoProjeto(dados) {
 /**
  * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado e as
  * sessões, da mais velha para a mais nova. As do motor são principais (as filhas chegam com o #243) e trazem a
- * Máquina e a branch; as de fora ligadas vêm depois. A Situação é a do snapshot; encerrada ou esquecida, `ended`.
+ * Máquina, a branch e a limpeza do worktree; as de fora ligadas vêm depois. A Situação é a do snapshot; encerrada ou
+ * esquecida, `ended`. As Sobras (#246) são os worktrees das encerradas que não saíram, com a Máquina e o motivo.
  * @param {object} dados demanda (do banco), projeto (do cadastro, ou undefined), estado, sessoesDoMotor (do banco),
  *   ligacoes (do banco) e sessoes (as do snapshot, decoradas)
  */
 export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, ligacoes, sessoes }) {
   const doSnapshot = (id) => sessoes.find((s) => s.id === id);
   const situacao = (id) => doSnapshot(id)?.status ?? 'ended';
+  const sobras = sessoesDoMotor.filter((s) => limpezaDe(s) && limpezaDe(s) !== 'limpa').map((s) => ({
+    sessaoId: s.id, maquina: s.maquina, worktree: s.worktree, limpeza: limpezaDe(s), motivo: s.limpezaMotivo ?? null, em: s.limpezaEm ?? null,
+  }));
   return {
     demanda: {
       id: demanda.id, titulo: demanda.titulo, projeto: demanda.projeto, cliente: projeto?.cliente ?? null, criadaEm: demanda.criadaEm,
@@ -215,12 +220,14 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
       ...sessoesDoMotor.map((s) => ({
         id: s.id, nome: doSnapshot(s.id)?.name ?? demanda.titulo, papel: 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
         base: s.base ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
+        limpeza: limpezaDe(s),
       })),
       ...ligacoes.map((l) => ({
         id: l.sessaoId, nome: l.titulo, papel: null, modo: null, maquina: l.maquina, branch: null, base: null, status: situacao(l.sessaoId),
-        desligada: false, deFora: true,
+        desligada: false, deFora: true, limpeza: null,
       })),
     ],
+    sobras,
   };
 }
 

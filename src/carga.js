@@ -42,10 +42,11 @@ const curto = (error) => String(error?.message ?? error).split('\n').filter(Bool
 
 /**
  * @param {{ maquinas: Array<{id,nome,tipo,ssh?}>, run: (maquina, script, opts) => Promise<string>,
- *   now?: () => number, ownUid?: number, selfPid?: number, onError?: Function, registrar?: Function }} deps `registrar` grava
- *   no log (src/registro.js) a Máquina que parou de responder e a que voltou
+ *   now?: () => number, ownUid?: number, selfPid?: number, onError?: Function, registrar?: Function, aoLer?: (id) => void }} deps
+ *   `registrar` grava no log (src/registro.js) a Máquina que parou de responder e a que voltou; `aoLer` ouve cada leitura
+ *   boa (o motor refaz nela a limpeza das Sobras, ADR 0015)
  */
-export function createCarga({ maquinas, run, now = Date.now, ownUid = process.getuid?.() ?? -1, selfPid = process.pid, onError = () => {}, registrar = () => {} }) {
+export function createCarga({ maquinas, run, now = Date.now, ownUid = process.getuid?.() ?? -1, selfPid = process.pid, onError = () => {}, registrar = () => {}, aoLer = () => {} }) {
   const estado = new Map(maquinas.map((m) => [m.id, {
     leitura: null, lidoEm: null, erro: null, historico: [], lendo: false, detalhe: null, detalhando: null, limpeza: null, limpando: null,
     conectada: false, sistema: null, lendoSistema: null,
@@ -83,6 +84,7 @@ export function createCarga({ maquinas, run, now = Date.now, ownUid = process.ge
         st.conectada = true;
         lerSistema(maquina);
       }
+      aoLer(maquina.id);
     } catch (error) {
       // O Mac dormiu no meio: a máquina não parou, a próxima leitura conta (o log fica com a linha do sono).
       if (error?.dormiu) return onError(`carga ${maquina.nome}`, error);

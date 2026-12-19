@@ -55,6 +55,20 @@
 .demanda-sessao-branch { color: var(--cb-tinta); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
 .demanda-sessao-situacao { color: var(--sit-texto); font-size: var(--cb-letra); font-weight: 600; }
 
+/* ---------- Sobras (#246): neutras, no tracejado do "Rascunhos sem uso", sem botão ---------- */
+.demanda-sobras {
+  gap: var(--cb-esp-2-5); padding: var(--cb-esp-3-5) var(--cb-esp-4); border: 1px dashed rgb(var(--cb-vidro-rgb) / .28); border-radius: var(--cb-raio-caixa);
+}
+.demanda-sobras-lista { margin: 0; padding: 0; list-style: none; }
+.demanda-sobra {
+  display: flex; flex-direction: column; gap: 3px; padding: var(--cb-esp-2-5) 0; border-top: 1px solid color-mix(in srgb, var(--cb-tinta) 8%, transparent);
+}
+.demanda-sobra-onde { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cb-esp-1) var(--cb-esp-2-5); min-width: 0; }
+.demanda-sobra-maquina { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); font-weight: 600; }
+.demanda-sobra-caminho { min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta-dim); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
+.demanda-sobra-motivo { color: var(--cb-tinta); font-size: var(--cb-letra); }
+.demanda-sobra-passo { margin: 0; color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); line-height: 1.45; }
+
 /* ---------- Spec no cabeçalho e o ⋯ ---------- */
 .demanda-codigo { font-family: var(--cb-fonte-codigo); overflow-wrap: anywhere; }
 .demanda-spec { min-width: 0; }
@@ -145,6 +159,7 @@
   .demanda-sessao { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: var(--cb-esp-3); }
   .demanda-sessao > :not(.demanda-sessao-quem) { padding-left: calc(22px + var(--cb-esp-2-5)); }
   .demanda-sessao-quem { align-items: flex-start; }
-  .demanda-sessao-titulo, .demanda-sessao-branch { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
+  .demanda-sessao-titulo, .demanda-sessao-branch, .demanda-sessao-ramo .demanda-sessao-nota { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
   .demanda-sessao-ramo { flex-direction: row; flex-wrap: wrap; gap: 0 var(--cb-esp-2); }
+  .demanda-sobras { padding: var(--cb-esp-3-5); }
 }

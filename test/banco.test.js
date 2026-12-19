@@ -28,7 +28,7 @@ function novo(arquivo = ':memory:') {
 test('guarda e lê a demanda e a sessão', () => {
   const banco = novo();
   assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null, spec: null });
-  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null });
+  assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null, limpeza: null, limpezaMotivo: null, limpezaEm: null });
   assert.equal(banco.sessao('nao-existe'), null);
 });
 
@@ -184,7 +184,7 @@ test('a migração 3 sobre um banco do PR 2 guarda os dados e dá modo livre ao 
 
     const verifica = (banco) => {
       assert.deepEqual(banco.demanda('d1'), { ...DEMANDA, concluidaEm: null, spec: null });
-      assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null });
+      assert.deepEqual(banco.sessao('s1'), { ...SESSAO, encerradaEm: null, propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null, limpeza: null, limpezaMotivo: null, limpezaEm: null });
       const { ultimo } = banco.medicao('s1');
       assert.equal(ultimo.modo, 'livre');
       assert.equal(ultimo.duracaoMs, 900);
@@ -389,7 +389,7 @@ test('a migração 9 reconstrói a sessão com dono: as sessões de um banco na 
     antigo.close();
 
     const banco = createBanco({ arquivo });
-    assert.deepEqual(banco.sessoesDaDemanda('d1'), sessoes.map((s) => ({ ...s, acaoId: null, worktree: null, branch: null, base: null })));
+    assert.deepEqual(banco.sessoesDaDemanda('d1'), sessoes.map((s) => ({ ...s, acaoId: null, worktree: null, branch: null, base: null, limpeza: null, limpezaMotivo: null, limpezaEm: null })));
     assert.equal(banco.ultimaEntrega('d1').sessaoId, 's2');
     banco.fechar();
     const db = new DatabaseSync(arquivo);

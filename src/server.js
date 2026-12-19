@@ -285,7 +285,10 @@ const permissions = createPermissions({ timeoutMs: PERMISSION_WAIT_MS, onChange:
  * também lê o transcript e encerra o claude que sobrou das sessões do motor nas VPSs.
  */
 const cargaRun = createRunner({ controlDir: join(DATA_DIR, 'ssh') });
-const carga = createCarga({ maquinas: listaDeMaquinas(config.maquinas, config.nomeLocal), run: cargaRun, onError: logError, registrar });
+// Cada leitura boa refaz a limpeza das Sobras daquela Máquina (#246); o motor nasce logo abaixo.
+const carga = createCarga({
+  maquinas: listaDeMaquinas(config.maquinas, config.nomeLocal), run: cargaRun, onError: logError, registrar, aoLer: (id) => motor.limparSobras(id),
+});
 /**
  * Banco do painel (demandas, sessões do motor e a medição de cada turno) e motor de sessões, que abre e conduz
  * sessões pelo Agent SDK com o claude instalado e o login do plano (ADR 0006). Se falharem, só o motor desliga.
@@ -389,7 +392,9 @@ const pairingRoutes = createPairingRoutes({
 });
 
 /** Rotas da Carga das Máquinas: agir pede o ajuste "machines". */
-const cargaRoutes = createCargaRoutes({ carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log });
+const cargaRoutes = createCargaRoutes({
+  carga, run: cargaRun, isOn: () => features.machines === true, hasToken: hasDisplayToken, log, sobras: () => banco?.sobras() ?? [],
+});
 /** Máquinas da escolha (src/escolha-maquina.js): a lista da Carga é fixa até o painel reiniciar. */
 const maquinasEscolha = maquinasDaEscolha(carga.maquinas);
 /** Os Ajustes da escolha: a cópia em memória muda junto com o config.json (POST /api/ajustes/escolha). */

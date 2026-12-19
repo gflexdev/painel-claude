@@ -216,6 +216,22 @@ test('Carga: lê cada Máquina, guarda o histórico e vira "sem leitura" ao falh
   assert.match(linhas[1].porque, /timed out/, 'a volta diz do que ela voltou');
 });
 
+test('Carga: cada leitura boa avisa a Máquina lida (a limpeza pendente das Sobras refaz nela); a que falhou, não', async () => {
+  let falhar = true;
+  const run = async (maquina) => {
+    if (falhar && maquina.tipo === 'linux') throw new Error('ssh: connect to host vps-dev port 22: Operation timed out');
+    return maquina.tipo === 'mac' ? MAC_OUT : LINUX_OUT;
+  };
+  const lidas = [];
+  const carga = createCarga({ maquinas: listaDeMaquinas([{ nome: 'vps-dev', ssh: 'vps-dev' }]), run, aoLer: (id) => lidas.push(id) });
+  await carga.lerAgora('vps-dev');
+  await carga.lerAgora('mac');
+  assert.deepEqual(lidas, ['mac']);
+  falhar = false;
+  await carga.lerAgora('vps-dev');
+  assert.deepEqual(lidas, ['mac', 'vps-dev']);
+});
+
 test('Carga: a leitura que o Mac dormindo cortou não diz que a máquina parou', async () => {
   const run = async (maquina) => {
     if (maquina.tipo === 'linux') throw Object.assign(new Error('o Mac dormiu durante a leitura'), { maquina: maquina.id, dormiu: true });

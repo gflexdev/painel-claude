@@ -134,7 +134,7 @@ function criarSpawnFalso() {
   return { spawnar, chamadas };
 }
 
-function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar, worktrees, settingsDoMac = () => '{}' } = {}) {
+function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteConta, limiteContaVps, limiteComandos, maquinas = [VPS], respostas = [], lerLog, raiaDe, medicao, aoRecomendar, worktrees, settingsDoMac = () => '{}', agora = () => 1000 } = {}) {
   const { query, abertas } = criarQueryFalso(conta);
   const store = criarStoreFalso();
   const db = banco ?? createBanco({ arquivo: ':memory:' });
@@ -156,7 +156,7 @@ function montar({ conta = PLANO, banco = null, historico = [], onErro, limiteCon
     limiteConta,
     limiteContaVps,
     limiteComandos,
-    agora: () => 1000,
+    agora,
     gerarId: () => { n += 1; return `sessao-${n}`; },
     maquinas,
     settingsDoMac,
@@ -204,7 +204,7 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.deepEqual(recebidas, [comRoteiro('Investigue a consulta')]);
     assert.deepEqual(banco.sessao(id), {
       id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
-      propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null,
+      propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null, limpeza: null, limpezaMotivo: null, limpezaEm: null,
     });
     assert.equal('hooks' in options, false, 'Livre abre como antes, sem a trava');
     assert.equal('mcpServers' in options, false, 'e sem as ferramentas do painel');
@@ -1489,4 +1489,107 @@ test('Análise que acaba o turno sem entregar deixa a Demanda em "terminou sem e
   assert.deepEqual(estadoDe(DEMANDA.id), { estado: 'sem-entrega', sessaoId: id });
   await ferramentas.registradas.entregar({ tipo: 'plano', texto: 'O plano do filtro.' });
   assert.deepEqual(estadoDe(DEMANDA.id), { estado: 'sua-vez' });
+});
+
+// Concluir a Demanda limpa as Sobras (#246, ADR 0015): as sessões dela no Mac e na vps-dev, com git de verdade. A
+// vps-dev é o clone B rodando aqui mesmo pelo runner da Carga; "desligada", o runner dela falha como o ssh falharia.
+
+/** O motor sobre o clone A (o Mac) e uma sessão aberta na vps-dev, com o worktree dela criado no clone B. */
+async function comSessaoNaVps(t) {
+  const estado = { vpsDesligada: false, agora: 1000 };
+  const repo = repositorioDeTeste(t);
+  const runDeVerdade = createRunner({ controlDir: join(repo.raiz, 'ssh') });
+  const run = (maquina, script, opcoes) => {
+    if (maquina.id === VPS.id && estado.vpsDesligada) return Promise.reject(new Error('ssh: connect to host vps-dev: Operation timed out'));
+    return runDeVerdade({ id: 'mac', nome: 'Mac', tipo: 'mac' }, script, opcoes);
+  };
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ ...DEMANDA, pasta: repo.a });
+  const montado = montar({ banco, worktrees: criarWorktrees({ run, pasta: repo.pastaA }), agora: () => estado.agora });
+  const abrirLivre = () => montado.motor.abrir({ dono: daDemanda({ ...DEMANDA, pasta: repo.a }), modelo: 'haiku', pedido: 'Faça o filtro' });
+  // A sessão da vps-dev: o banco como o motor deixaria depois de abrir lá (o claude por ssh fica fora deste teste).
+  const naVps = await criarWorktrees({ run, pasta: repo.pastaB }).criar(VPS, { repo: repo.b, branch: 'painel/filtro-de-periodo-vps00001' });
+  banco.criarSessao({ id: 'vps00001', demandaId: DEMANDA.id, modo: 'livre', maquina: VPS.id, modelo: 'haiku', cwd: repo.b, abertaEm: 1 });
+  banco.gravarWorktree('vps00001', naVps);
+  return { ...repo, ...montado, estado, abrirLivre, naVps };
+}
+
+const branchesLocais = (clone) => git(clone, 'branch', '--list', 'painel/*', '--format=%(refname:short)').split('\n').filter(Boolean);
+
+test('concluir: as sessões no Mac e na vps-dev não deixam worktree nem branch local, e o worktree de fora fica', async (t) => {
+  const { motor, banco, a, b, raiz, abrirLivre, naVps } = await comSessaoNaVps(t);
+  const id = await abrirLivre();
+  const noMac = banco.sessao(id);
+  // Um worktree que o painel não criou, no mesmo clone: a limpeza não pode tocar nele.
+  const deFora = join(raiz, 'meu-worktree');
+  git(a, 'worktree', 'add', '--quiet', '-b', 'minha-branch', deFora, 'origin/main');
+  await assentar();
+
+  assert.equal(motor.concluir(DEMANDA.id), true);
+  await Promise.all([motor.gitDaSessao(id), motor.gitDaSessao('vps00001')]);
+
+  assert.equal(existsSync(noMac.worktree), false);
+  assert.equal(existsSync(naVps.worktree), false);
+  assert.deepEqual(branchesLocais(a), []);
+  assert.deepEqual(branchesLocais(b), []);
+  assert.equal(existsSync(deFora), true);
+  assert.match(git(a, 'branch', '--list', 'minha-branch'), /minha-branch/);
+  assert.deepEqual(banco.sobras(), []);
+  assert.equal(banco.sessao(id).limpeza, 'limpa');
+});
+
+test('concluir: o worktree com mudança sem commit fica e vira Sobra; feito o commit e o push, a próxima leitura limpa', async (t) => {
+  const { motor, banco, estado, abrirLivre } = await comSessaoNaVps(t);
+  const id = await abrirLivre();
+  const { worktree, branch } = banco.sessao(id);
+  await assentar();
+  writeFileSync(join(worktree, 'rascunho.txt'), 'não salvo\n');
+
+  motor.concluir(DEMANDA.id);
+  await Promise.all([motor.gitDaSessao(id), motor.gitDaSessao('vps00001')]);
+
+  assert.equal(existsSync(join(worktree, 'rascunho.txt')), true);
+  assert.deepEqual(banco.sobras().map(({ sessaoId, maquina, worktree: pasta, limpeza, limpezaMotivo, titulo }) => ({ sessaoId, maquina, pasta, limpeza, limpezaMotivo, titulo })), [
+    { sessaoId: id, maquina: 'mac', pasta: worktree, limpeza: 'ficou', limpezaMotivo: 'mudança sem commit', titulo: DEMANDA.titulo },
+  ]);
+
+  git(worktree, 'add', '-A');
+  git(worktree, 'commit', '--quiet', '-m', 'rascunho');
+  git(worktree, 'push', '--quiet', 'origin', branch);
+  await motor.limparSobras('mac');
+  assert.equal(existsSync(worktree), true, 'a leitura logo depois ainda não tenta de novo');
+  estado.agora += 10 * 60_000;
+  await motor.limparSobras('mac');
+  assert.equal(existsSync(worktree), false);
+  assert.deepEqual(banco.sobras(), []);
+});
+
+test('concluir: a vps-dev desligada fica com a limpeza pendente, e a primeira leitura boa dela limpa', async (t) => {
+  const { motor, banco, b, estado, naVps } = await comSessaoNaVps(t);
+  estado.vpsDesligada = true;
+
+  motor.concluir(DEMANDA.id);
+  await motor.gitDaSessao('vps00001');
+  assert.deepEqual(banco.sobras().map((s) => [s.maquina, s.limpeza]), [['vps-dev', 'pendente']]);
+  assert.match(banco.sobras()[0].limpezaMotivo, /Operation timed out/);
+  assert.equal(existsSync(naVps.worktree), true);
+
+  await motor.limparSobras('mac');
+  assert.equal(existsSync(naVps.worktree), true, 'a leitura de outra Máquina não mexe nesta');
+
+  estado.vpsDesligada = false;
+  await motor.limparSobras('vps-dev');
+  assert.equal(existsSync(naVps.worktree), false);
+  assert.deepEqual(branchesLocais(b), []);
+  assert.deepEqual(banco.sobras(), []);
+});
+
+test('concluir: a sessão numa Máquina que saiu dos Ajustes vira Sobra com o motivo, não "pendente"', async (t) => {
+  const { motor, banco, naVps } = await comSessaoNaVps(t);
+  banco.criarSessao({ id: 'sumida01', demandaId: DEMANDA.id, modo: 'livre', maquina: 'macbook', modelo: 'haiku', cwd: '/Users/x/loja', abertaEm: 1 });
+  banco.gravarWorktree('sumida01', { worktree: '/Users/x/w', branch: 'painel/filtro-sumida01', base: 'main' });
+  motor.concluir(DEMANDA.id);
+  await Promise.all([motor.gitDaSessao('sumida01'), motor.gitDaSessao('vps00001')]);
+  assert.deepEqual(banco.sobras().map((s) => [s.sessaoId, s.limpeza, s.limpezaMotivo]), [['sumida01', 'ficou', 'a máquina macbook não está mais nos Ajustes']]);
+  assert.equal(existsSync(naVps.worktree), false);
 });
