@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BLOCOS_DO_CLIENTE, contaDoBlocoAberto, fichaParaVer, opcoesDaRede, resumoDaFichaNoGrupo, rotuloDoTeto, tetoComRascunhos,
+  BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO, contaDoBlocoAberto, fichaParaVer, opcoesDaRede, resumoDaFicha, resumoDaFichaNoGrupo, resumoDoBloco,
+  rotuloDoTeto, tetoComRascunhos,
 } from '../public/blocos.js';
 
 const ficha = fichaParaVer([
@@ -60,4 +61,40 @@ test('Bloco Rede e acesso: as redes dos Ajustes e internet; a gravada que saiu d
   const comRede = fichaParaVer([{ chave: 'rede', texto: '', nada: false, rede: 'oab-vpn' }], BLOCOS_DO_CLIENTE);
   assert.deepEqual([comRede.blocos[2].estado, comRede.caracteres], ['escrito', 7]);
   assert.equal(contaDoBlocoAberto(comRede, 'rede', { texto: 'VPN', rede: 'onebeat-vpn' }).texto, 'Este Bloco: 14 caracteres · cabem mais 2.986 na Ficha');
+});
+
+// ---------- Ficha do projeto (#236) ----------
+
+const doProjeto = fichaParaVer([
+  { chave: 'o-que-e', texto: 'A loja.', nada: false }, // 7
+  { chave: 'repositorios', texto: '', nada: false, repositorios: [{ nome: 'loja-api', papel: 'backend', stack: 'Node' }] }, // 11
+  { chave: 'ambientes', texto: '', nada: false, ambientes: [{ nome: 'HML', url: 'https://h.exemplo' }, { nome: 'Prod', url: 'https://p.exemplo' }] }, // 20 + 21
+  { chave: 'atencao', texto: '', nada: true },
+], BLOCOS_DO_PROJETO, ['loja-api', 'loja-web']);
+
+test('resumoDoBloco: o estado de cada Bloco no bloco Fichas; os de dados dizem a contagem', () => {
+  assert.deepEqual(doProjeto.blocos.map(resumoDoBloco), ['escrito', 'escrito', '2 ambientes', 'falta', 'falta', 'nada específico']);
+  const umAmbiente = fichaParaVer([{ chave: 'ambientes', texto: '', ambientes: [{ nome: 'HML', url: 'https://h.exemplo' }] }], BLOCOS_DO_PROJETO);
+  assert.equal(resumoDoBloco(umAmbiente.blocos[2]), '1 ambiente');
+  const soTexto = fichaParaVer([{ chave: 'ambientes', texto: 'Só a produção.' }, { chave: 'bancos', texto: 'x' }], [...BLOCOS_DO_PROJETO, { chave: 'bancos', titulo: 'Bancos' }]);
+  assert.deepEqual([resumoDoBloco(soTexto.blocos[2]), resumoDoBloco(soTexto.blocos[6])], ['escrito', 'escrito']);
+  const bancos = fichaParaVer([{ chave: 'bancos', texto: '', bancos: ['a', 'b'] }], BLOCOS_DO_CLIENTE);
+  assert.equal(resumoDoBloco(bancos.blocos[3]), '2 bancos');
+});
+
+test('resumoDaFicha: quantos Blocos fixos foram pensados e, na do projeto, os caracteres contra o teto', () => {
+  assert.equal(doProjeto.caracteres, 59);
+  assert.equal(resumoDaFicha(doProjeto, true), '4 de 6 Blocos · 59 de 3.000');
+  assert.equal(resumoDaFicha(fichaParaVer([], BLOCOS_DO_CLIENTE)), '0 de 5 Blocos');
+});
+
+test('contaDoBlocoAberto: o rascunho de Repositórios conta papel e stack; o de Ambientes, nome e URL, sem as linhas vazias', () => {
+  assert.equal(
+    contaDoBlocoAberto(doProjeto, 'repositorios', { texto: '', repositorios: [{ nome: 'loja-api', papel: ' backend ', stack: 'Node  20' }, { nome: 'loja-web', papel: '', stack: '' }] }).texto,
+    'Este Bloco: 14 caracteres · cabem mais 2.938 na Ficha',
+  );
+  assert.equal(
+    contaDoBlocoAberto(doProjeto, 'ambientes', { texto: 'x', ambientes: [{ nome: ' HML ', url: 'https://h.exemplo' }, { nome: '', url: '' }] }).texto,
+    'Este Bloco: 21 caracteres · cabem mais 2.961 na Ficha',
+  );
 });

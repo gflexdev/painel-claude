@@ -322,9 +322,52 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
   font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-suave);
 }
 .launch-primeiro { border: 1px dashed var(--cb-linha-forte); }
-.launch-sem-pasta { border: 1px solid color-mix(in srgb, var(--cb-erro) 45%, transparent); background: color-mix(in srgb, var(--cb-erro) 10%, transparent); color: var(--cb-tinta-forte); }
+.launch-sem-pasta, .aviso-sem-pasta { border: 1px solid color-mix(in srgb, var(--cb-erro) 45%, transparent); background: color-mix(in srgb, var(--cb-erro) 10%, transparent); color: var(--cb-tinta-forte); }
 :is(.launch-primeiro, .launch-sem-pasta)[hidden] { display: none; }
 :is(.launch-primeiro, .launch-sem-pasta) .projeto-botao { align-self: flex-start; }
+
+/* O aviso do projeto sem pasta no Mac do painel (#236, Web-Cad-Projeto): o tom do .launch-sem-pasta, numa linha. */
+.aviso-sem-pasta {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-2-5) var(--cb-esp-4);
+  padding: var(--cb-esp-3) var(--cb-esp-4); border-radius: var(--cb-raio-m); font-size: var(--cb-letra); line-height: 1.45;
+}
+.aviso-sem-pasta p { flex: 1 1 420px; min-width: 0; margin: 0; }
+.aviso-sem-pasta b { color: var(--cb-erro-texto); }
+.projeto-pasta.falta b, .projeto-pasta.falta span { color: var(--cb-erro-texto); }
+.projeto-pasta.falta span { font-size: var(--cb-letra-p); }
+
+/* O bloco Fichas da página do projeto e a Ficha do cliente na lateral da Ficha do projeto (#236). */
+.ficha-resumo { display: flex; flex-direction: column; gap: var(--cb-esp-2); padding: var(--cb-esp-3) 0 var(--cb-esp-1); border-top: 1px solid var(--cb-linha); }
+.projeto-secao-cabeca + .ficha-resumo { border-top: 0; padding-top: 0; }
+.ficha-resumo-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--cb-esp-2); }
+.ficha-resumo-topo b { color: var(--cb-tinta-forte); font-size: var(--cb-letra-nome); font-weight: 600; }
+.estados-blocos { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.estados-blocos li { display: flex; justify-content: space-between; gap: var(--cb-esp-2); padding: 3px 0; color: var(--cb-tinta); font-size: var(--cb-letra); }
+.estados-blocos li span { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); white-space: nowrap; }
+.estados-blocos li.falta span { color: var(--cb-tinta-suave); }
+
+/* Repositórios e Ambientes da Ficha do projeto (#236, Web-Cad-Ficha-Projeto e Cad-Estados): lidos, uma linha cada;
+   editando, o nome (ou Nome e URL) e os campos lado a lado, um embaixo do outro no estreito. */
+.bloco-linhas { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); margin: 0; padding: 0; list-style: none; }
+.bloco-linhas li {
+  display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap: var(--cb-esp-1) var(--cb-esp-3);
+  color: var(--cb-tinta); font-size: var(--cb-letra); line-height: 1.45;
+}
+.bloco-linhas li span { min-width: 0; overflow-wrap: anywhere; }
+.bloco-linha-nome { color: var(--cb-tinta-forte); font: var(--cb-letra) var(--cb-fonte-codigo); overflow-wrap: anywhere; }
+.bloco-ajuda { margin: 0; }
+.bloco-repo {
+  display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) minmax(0, 1.6fr); align-items: end; gap: var(--cb-esp-2) var(--cb-esp-3);
+  padding-top: var(--cb-esp-2-5); border-top: 1px solid var(--cb-linha);
+}
+.bloco-repo > .bloco-linha-nome { padding-bottom: var(--cb-esp-3); }
+.bloco-ajuda + .bloco-repo, .bloco-cabeca + .bloco-repo { border-top: 0; padding-top: 0; }
+.bloco-ambiente { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
+.bloco-tirar {
+  display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--cb-raio-pilula);
+  background: transparent; color: var(--cb-tinta-suave); cursor: pointer;
+}
+.bloco-tirar:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 
 /* ---------- Ficha do cliente (#234, quadros Web-Cad-Cliente, Cel-Cad-Cliente e Cad-Estados) ---------- */
 .projetos-grupo h2 > .projetos-grupo-ficha { margin-left: auto; }
@@ -351,7 +394,7 @@ a.projeto-item-titulo { display: inline-block; padding-block: 13px; margin-block
   display: flex; flex-direction: column; gap: var(--cb-esp-2-5); padding: var(--cb-esp-3-5) var(--cb-esp-4); border: 1px solid var(--cb-linha);
   border-radius: var(--cb-raio-g); background: color-mix(in srgb, var(--cb-codigo-fundo) 35%, transparent);
 }
-.bloco.vazio { border-style: dashed; background: transparent; }
+.bloco.nao-escrito { border-style: dashed; background: transparent; }
 .bloco.editando { border-color: var(--cb-link); background: color-mix(in srgb, var(--cb-codigo-fundo) 55%, transparent); }
 .bloco-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cb-esp-1) var(--cb-esp-3); min-height: 32px; }
 .bloco-titulo {
@@ -390,6 +433,10 @@ textarea.bloco-entrada { min-height: 120px; resize: vertical; }
 .bloco .projeto-tag, .bloco .projeto-tag-input { font: var(--cb-letra-p) var(--cb-fonte-codigo); }
 @container (max-width: 640px) {
   .projetos-grupo h2 > .projetos-grupo-ficha { flex-basis: 100%; margin-left: 0; }
+  .bloco-linhas li, .bloco-repo { grid-template-columns: minmax(0, 1fr); }
+  .bloco-repo > .bloco-linha-nome { padding-bottom: 0; }
+  .bloco-ambiente .bloco-tirar { justify-self: end; }
+  .aviso-sem-pasta .projeto-botao { flex: 1 1 auto; justify-content: center; }
   .bloco { padding: var(--cb-esp-3) var(--cb-esp-3-5); }
   .bloco-acoes .projeto-botao { flex: 1 1 auto; justify-content: center; }
   .bloco-acoes .empurra { display: none; }

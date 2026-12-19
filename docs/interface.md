@@ -402,8 +402,9 @@ botões) e só valores que já são tokens: nenhum token novo.
   depois dos fixos com "Bloco a mais" ao lado do título, e só ele tem **Tirar**. Tirar pede `confirmar()` ("Tirar o Bloco <título>?", Manter o Bloco ou
   Tirar o Bloco), porque o texto se perde (#234, fora do quadro). O Bloco a mais não tem "Nada específico":
   ele existe porque tem o que dizer, então sem texto é recusado e o que não serve se tira (#234).
-- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais e os
-  nomes dos bancos; #234): no alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
+- **Teto** (3 mil caracteres por Ficha, contando o que vai à sessão: os textos, o título dos Blocos a mais, os
+  nomes dos bancos, a rede, o papel e a stack dos repositórios e o nome e a URL dos ambientes; #234, #235 e #236): no
+  alto da Ficha, "N de 3.000 caracteres" e uma barra fina na tinta suave; o
   Bloco aberto diz "Este Bloco: N caracteres · cabem mais M na Ficha". Passou do teto: a barra e o número no erro, e o
   Bloco mostra "Passa do teto em N caracteres. Encurte este Bloco ou outro para salvar." com o Salvar `aria-disabled`.
   Falha ao salvar usa o mesmo alerta, e o texto digitado fica no campo.
@@ -440,6 +441,17 @@ botões) e só valores que já são tokens: nenhum token novo.
   pelo caminho. As redes passam a ser as do **Redes e Teste de rede**: cada cartão tem o nome da rede e o ✕ numa linha,
   o host:porta embaixo e o estado de cada máquina; **+ Rede** acrescenta. Rede sem host:porta não se grava (o
   servidor a descarta e o "Salvo." conta as que ficaram de fora).
+- **O que o #236 construiu, e como** (fora do quadro):
+  - No teto, o nome do repositório não conta: vem do cadastro, não da Ficha. Papel, stack e nome do ambiente vão numa
+    linha de até 80 caracteres; a URL, inteira (`http://` ou `https://`), até 200, e até 20 ambientes.
+  - O Bloco Repositórios lido é uma linha por repositório com papel ou stack ("backend · Java 8"), como o Ambientes;
+    o repositório que sai do cadastro sai do Bloco. Projeto sem repositório cadastrado mostra, na edição, só a ajuda e o
+    texto. A linha de Ambientes em branco (o "+ Ambiente" sem uso) não vai ao servidor.
+  - O Bloco ainda não escrito usa a classe `nao-escrito`: `.vazio` é a tela vazia do painel (`vazio.css`) e encolhia o
+    Bloco nas duas Fichas.
+  - Entra depois: a Análise da ficha (o bloco da lateral, **Analisar a ficha** e o Sua vez, #248). A rede do #235 entra
+    no teto e deixa o Bloco Rede e acesso escrito, como os dados do #236. Projeto sem Cliente diz no bloco Fichas que as
+    sessões recebem só a Ficha do projeto.
 - **Estados da Análise no bloco Fichas:** rodando (o selo Análise e "Ver no Detalhe"), **terminou sem entrega**
   (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
