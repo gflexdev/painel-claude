@@ -25,11 +25,11 @@ const ABRE = (nome) => `[Instrução do modo ${nome}]`;
 const FECHA = '[Fim da instrução]';
 const TROCA = (nome) => `Modo agora: ${nome}.`;
 const TROCA_NO_COMECO = /^Modo agora: ([^\n]+)\.\n\n/;
-/** Os blocos que abrem uma mensagem e viram itens próprios na conversa: a instrução do modo, o Roteiro (src/roteiros.js) e o Aviso do painel. */
+/** Os blocos que abrem uma mensagem e viram itens próprios na conversa: a instrução do modo, o Roteiro (src/roteiros.js) e o Recado do painel. */
 const BLOCOS = Object.freeze([
   { abre: /^\[Instrução do modo ([^\]\n]+)\]\n/, fecha: '\n[Fim da instrução]', titulo: (nome) => `Instrução do modo ${nome}` },
   { abre: /^\[(Roteiro d[aoe] [^\]\n]+)\]\n/, fecha: '\n[Fim do roteiro]', titulo: (titulo) => titulo },
-  { abre: /^\[(Aviso do painel)\]\n/, fecha: '\n[Fim do aviso]', titulo: (titulo) => titulo },
+  { abre: /^\[(Recado do painel)\]\n/, fecha: '\n[Fim do recado]', titulo: (titulo) => titulo },
 ]);
 
 /** Fica no modo: a Investigação de uma Divergência não troca de modo nem passa para Livre (ADR 0008). */
@@ -75,8 +75,8 @@ export function primeiroPedido(modo, pedido, { roteiro = null, ...opcoes } = {})
   return [ehLeitura(modo) && bloco(modo, opcoes), roteiro && blocoDoRoteiro(roteiro), pedido].filter(Boolean).join('\n\n');
 }
 
-/** O que o painel conta à sessão sem ser um pedido do dono (a filha que ele abriu, #245): um item próprio na conversa. */
-export const avisoDoPainel = (texto) => `[Aviso do painel]\n${texto}\n[Fim do aviso]`;
+/** O Recado do painel (GLOSSARY): o que o painel conta à sessão sem ser um pedido do dono; um item próprio na conversa. */
+export const recadoDoPainel = (texto) => `[Recado do painel]\n${texto}\n[Fim do recado]`;
 
 /** A mensagem da troca de modo na mesma sessão. */
 export const mensagemDeTroca = (modo) => `${TROCA(nomeDoModo(modo))}\n\n${bloco(modo)}`;

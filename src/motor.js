@@ -22,7 +22,7 @@ import { ABRIR_FILHA, acoesDoPainel, servidorDoPainel } from './ferramentas-pain
 import { motivoDaRecusa, numeroDoTicket } from './filha.js';
 import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
-import { FICA_NA_INVESTIGACAO, avisoDoPainel, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
+import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido, recadoDoPainel } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } from './motor-eventos.js';
 import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-painel.js';
 import { criarCanUseTool } from './permissao-motor.js';
@@ -809,20 +809,22 @@ export function createMotor(deps) {
     },
     /**
      * A filha que o dono pede pela página da Demanda (#245), sem cartão: abre como a do cartão, na `pasta` daquela
-     * Máquina (quem chama confere), e a principal recebe um Aviso do painel com o id, o título e a branch (entra no turno
-     * em curso; parada, abre um; Desligada, religa). Devolve o id da filha; lança com o motivo.
+     * Máquina (quem chama confere), e a principal recebe um Recado do painel com o id, o título e a branch (entra no
+     * turno em curso; parada, abre um; Desligada, religa). Devolve o id da filha sem esperar o recado; lança com o motivo.
      */
     async abrirFilhaDoDono(id, { titulo, pedido, modo, ticket, maquina, pasta }) {
       sessaoAberta(id);
       const { filha, nome, branch } = await abrirFilhaDe(id, { titulo, pedido, modo, ticket }, maquina, pasta);
-      const onde = `${maquina === MAC_ID ? 'no' : 'na'} ${nome}`;
-      const aviso = [
-        `O dono abriu pela página da Demanda uma filha ${onde}: ${filha} («${titulo}», ${nomeDoModo(modo)})${branch ? `, na branch ${branch}` : ''}.`,
+      const recado = [
+        `O dono abriu pela página da Demanda uma filha ${maquina === MAC_ID ? 'no' : 'na'} ${nome}: ${filha} («${titulo}», ${nomeDoModo(modo)})${branch ? `, na branch ${branch}` : ''}.`,
         `Pedido: «${pedido}»`,
-        'Ela trabalha sozinha e relata a você quando acabar o turno; siga o seu plano.',
+        `Ela trabalha sozinha e relata a você quando acabar o turno; siga o seu plano.${cartoes.has(id) ? ' Ela não responde ao seu cartão de Máquina, que segue esperando o dono.' : ''}`,
       ].join('\n');
-      // A filha já abriu: a falha do aviso vai ao log, não desfaz a filha nem vira erro para o dono.
-      await enviar(id, avisoDoPainel(aviso)).catch((erro) => onErro(`avisar a principal ${id.slice(0, 8)} da filha`, erro));
+      // A filha já abriu: o recado que falha (a principal não religou) fica na conversa dela e no log, sem desfazer nada.
+      enviar(id, recadoDoPainel(recado)).catch((erro) => {
+        onErro(`passar à principal ${id.slice(0, 8)} o recado da filha`, erro);
+        anotar(id, [{ tipo: 'aviso', texto: `Não consegui passar à principal o recado da filha ${titulo} (${erro.message}). Conte a ela pela conversa.`, em: agora() }]);
+      });
       return filha;
     },
     /** O dono recusou a filha: o motivo vai à principal, que segue sem ela. Lança se o motivo falta ou o cartão já foi respondido. */

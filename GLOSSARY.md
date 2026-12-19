@@ -192,6 +192,12 @@ investigar uma **Divergência**), versionado no painel e colado pelo painel no p
 para o agente decidir se carrega.
 _Evitar_: skill (sozinho), prompt
 
+**Recado do painel**:
+O que o painel conta a uma **Sessão do motor** sem ser um pedido do dono, numa mensagem à parte que a conversa mostra
+recolhida, como o **Roteiro**: a **Sessão filha** que o dono abriu pela página da **Demanda** vai à **Sessão principal**
+assim (#245). Não é o **Aviso**, que vai ao aparelho do dono.
+_Evitar_: aviso, nota
+
 **Sessão do motor**:
 Sessão aberta e conduzida pelo próprio painel (pelo Agent SDK), com a conversa no detalhe.
 _Evitar_: sessão do SDK

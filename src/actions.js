@@ -360,8 +360,8 @@ export function createActionRoutes(deps) {
 
   /**
    * Abrir sessão filha (#245): o dono pede, na página da Demanda, uma filha da principal aberta dela, na Máquina que
-   * escolheu ({ titulo?, pedido, repositorio, modo, maquina, ticket? }). O mesmo Ajuste da Nova demanda. A principal
-   * recebe o aviso (src/motor.js, abrirFilhaDoDono).
+   * escolheu ({ pedido, repositorio, modo, maquina }). O mesmo Ajuste da Nova demanda. A principal recebe o Recado do
+   * painel (src/motor.js, abrirFilhaDoDono).
    */
   async function handleFilhaDoDono(req, res, demandaId) {
     if (!isOn('launch')) {

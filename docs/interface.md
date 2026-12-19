@@ -562,9 +562,14 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     também no celular (o Cel desenha cinco).
   - O Modo são pílulas `projeto-botao` com `aria-pressed`, na altura de toque de 44 px (o quadro tem 36).
   - A janela não tem campo de título, como o quadro: o título da filha é a primeira linha do pedido, até 60 caracteres.
+  - "Tela cheia no celular" é a folha do Passar para Livre, com 10 px de margem, como o Cel-Demanda-Cartao desenha.
+    O ✕, o Cancelar, o Esc e o toque fora não fecham a janela com o pedido indo; o Esc e o toque fora também não a
+    fecham com o Pedido escrito.
   - A principal fica sabendo pela conversa (decidido com o dono em 19/12): a linha "Filha aberta na <Máquina> por você"
-    do cartão e um **Aviso do painel**, um item recolhido à parte como o Roteiro, com o id, o título, o modo, a branch
-    e o pedido da filha. Ele entra no turno em curso; com a principal parada, abre um turno; Desligada, religa.
+    do cartão e um **Recado do painel** (GLOSSARY), um item recolhido à parte como o Roteiro, com o id, o título, o
+    modo, a branch e o pedido da filha. Ele entra no turno em curso; com a principal parada, abre um turno; Desligada,
+    religa. A resposta ao dono não espera o recado; o recado que falha fica na conversa da principal, para o dono
+    contar a ela.
 
 ## Peças prontas
 

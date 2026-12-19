@@ -1,7 +1,7 @@
 // O Abrir sessão filha da página da Demanda (#245; quadros Web-Demanda-Cartao, estado 3, e Cel-Demanda-Cartao): a
 // janela #filha-janela com o Pedido, o Repositório (os da Pasta do projeto), o Modo e o mesmo cartão de Máquina da
 // filha que a principal propõe (maquinaNaEscolha, das Máquinas de GET /api/escolha). Abrir vai a
-// POST /api/demandas/<id>/filha: a filha é da principal da Demanda, e a principal recebe o aviso.
+// POST /api/demandas/<id>/filha: a filha é da principal da Demanda, e a principal recebe o Recado do painel.
 import { maquinaNaEscolha } from './cartao-maquina-view.js';
 import { avisoDaMarcada, marcadaDePartida, textoDoAbrir } from './cartao-maquina.js';
 import { opcoesDoRepositorio } from './demanda.js';
@@ -86,10 +86,11 @@ export function createFilhaJanela({ dialog, api }) {
     const botoes = el('div', 'livre-botoes');
     botoes.append(cancelar, enviar);
 
-    const forma = el('form', 'livre-form');
-    forma.noValidate = true;
-    forma.append(campoDoPedido, campoDoRepositorio, campoDoModo, maquinas, aviso, falha, botoes);
-    forma.addEventListener('submit', async (evento) => {
+    let fechar = null;
+    const formulario = el('form', 'livre-form');
+    formulario.noValidate = true;
+    formulario.append(campoDoPedido, campoDoRepositorio, campoDoModo, maquinas, aviso, falha, botoes);
+    formulario.addEventListener('submit', async (evento) => {
       evento.preventDefault();
       const escolhida = escolha?.maquinas.find((m) => m.id === marcada);
       if (ocupado || !escolhida) return;
@@ -143,23 +144,26 @@ export function createFilhaJanela({ dialog, api }) {
       // aria-disabled, não disabled: o foco fica no botão enquanto o pedido vai.
       if (ocupado || !escolhida) enviar.setAttribute('aria-disabled', 'true');
       else enviar.removeAttribute('aria-disabled');
+      for (const b of [cancelar, fechar].filter(Boolean)) {
+        if (ocupado) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+      }
     }
 
     const titulo = el('h2', '', 'Abrir sessão filha');
     titulo.id = 'filha-janela-titulo';
     const textos = el('div');
     textos.append(titulo, el('p', 'picker-sub', 'A filha é da principal desta Demanda e relata a ela quando acaba o turno.'));
-    const fechar = el('button', 'close');
-    fechar.type = 'submit';
+    // O ✕ não fecha com o pedido indo: a resposta ainda vai fechar esta janela (e não a próxima).
+    fechar = el('button', 'close');
+    fechar.type = 'button';
     fechar.setAttribute('aria-label', 'Fechar');
     fechar.append(icone(FECHAR, 17));
-    const formaDoFechar = el('form');
-    formaDoFechar.method = 'dialog';
-    formaDoFechar.append(fechar);
+    fechar.addEventListener('click', () => { if (!ocupado) dialog.close(); });
     const cabeca = el('header', 'picker-head');
-    cabeca.append(textos, formaDoFechar);
+    cabeca.append(textos, fechar);
     const cartao = el('div', 'picker-card');
-    cartao.append(cabeca, forma);
+    cartao.append(cabeca, formulario);
 
     api.get(`/api/escolha?projeto=${encodeURIComponent(projeto)}`).then((lida) => {
       escolha = lida;

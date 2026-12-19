@@ -90,6 +90,7 @@
 /* A janela Abrir sessão filha (#245, filha-janela.js): a moldura do Passar para Livre (modos.css) e as Máquinas do cartão. */
 .filha-janela-modos { display: flex; flex-wrap: wrap; gap: var(--cb-esp-2); }
 #filha-janela .cartao-filha-aviso[hidden] { display: none; }
+#filha-janela :is(.launch-cancelar, .close)[aria-disabled='true'] { opacity: 0.4; cursor: default; }
 #filha-janela select.cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
 /* O pedido com as três linhas do quadro (rows), não as quatro do Passar para Livre. */
 #filha-janela .livre-input { min-height: 0; }
