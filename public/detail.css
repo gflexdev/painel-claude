@@ -718,6 +718,7 @@
 .sessao-dados dt { color: var(--cb-tinta-apagada); }
 .sessao-dados dd { margin: 0; color: var(--cb-tinta-forte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sessao-dados .sessao-pasta { font: var(--cb-letra-p) / 1.6 var(--cb-fonte-codigo); }
+.sessao-dados .sessao-quebra { white-space: normal; overflow-wrap: anywhere; }
 .sessao-contexto { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
 .sessao-contexto[hidden] { display: none; }
 .sessao-contexto-linha { display: flex; justify-content: space-between; margin: 0; font-size: var(--cb-letra); color: var(--cb-tinta-apagada); }
@@ -891,7 +892,10 @@
   /* O pé: a mensagem, ou "Mensagem" e os botões do pedido, grandes (Negar e Permitir dividem a largura). */
   .sessao-pe { padding: var(--cb-esp-3) var(--cb-esp-3-5) calc(var(--cb-esp-3-5) + env(safe-area-inset-bottom)); }
   .sessao-pe-botoes { flex-wrap: nowrap; }
-  .sessao-pe-botoes > :is(.req-actions, .motor-faixa-botoes, .motor-proposta-botoes, .motor-filha-botoes) { flex: 1; min-width: 0; }
+  .sessao-pe-botoes > :is(.req-actions, .motor-faixa-botoes, .motor-proposta-botoes) { flex: 1; min-width: 0; }
+  /* Os botões da filha não encolhem abaixo do texto: sem lugar ao lado de "Mensagem", descem para uma linha só deles. */
+  .sessao-pe-botoes:has(> .motor-filha-botoes:not([hidden])) { flex-wrap: wrap; }
+  .sessao-pe-botoes > .motor-filha-botoes { flex: 1; }
   .sessao-pe-botoes .req-btn { flex: 1; min-width: 0; }
   .sessao-pe-botoes .req-btn.allow { flex: 1.4; }
   .detail .sessao-pe-botoes .act-btn { flex: 1; padding: 0 var(--cb-esp-3); }

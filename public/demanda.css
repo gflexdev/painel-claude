@@ -49,11 +49,12 @@
 .demanda-sessao .astro { --astro: 22px; flex: none; }
 .demanda-sessao .astro-anel { inset: -3px; }
 .demanda-sessao-nome, .demanda-sessao-ramo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.demanda-sessao-titulo, .demanda-sessao-nota, .demanda-sessao-branch { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.demanda-sessao-titulo, .demanda-sessao-nota { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 .demanda-sessao-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); font-weight: 600; }
 .demanda-sessao-nota { color: var(--cb-tinta-apagada); font-size: var(--cb-letra-p); }
 .demanda-sessao-maquina { color: var(--cb-tinta); font-size: var(--cb-letra); }
-.demanda-sessao-branch { color: var(--cb-tinta); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
+/* A branch não corta: o nome inteiro não aparece em outro lugar da linha. */
+.demanda-sessao-branch { min-width: 0; color: var(--cb-tinta); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); overflow-wrap: anywhere; }
 .demanda-sessao-situacao { color: var(--sit-texto); font-size: var(--cb-letra); font-weight: 600; }
 
 /* ---------- Espera você: as branches no GitHub sem PR mergeado (#247), no vidro aceso ---------- */

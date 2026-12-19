@@ -207,6 +207,8 @@ export function createDetail({
       // O valor corta numa linha (a coluna estreita tem 232 px): o inteiro fica no title; na Pasta e no Worktree, o caminho todo.
       dd.title = inteiro || valor;
       dd.classList.toggle('sessao-pasta', DE_CODIGO.has(nome));
+      // Branch e Base quebram em vez de cortar: o title não chega no toque nem no teclado.
+      dd.classList.toggle('sessao-quebra', nome === 'Branch' || nome === 'Base');
       return [el('dt', '', nome), dd];
     }));
   }

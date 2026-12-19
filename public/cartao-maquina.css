@@ -101,7 +101,7 @@
 .motor-filha { margin-top: var(--cb-esp-3); }
 .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botoes { flex: 1; flex-wrap: nowrap; }
 @media (max-width: 899px) {
-  .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botao { flex: 1; min-width: 0; padding: 0 var(--cb-esp-3); }
+  .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botao { flex: 1; padding: 0 var(--cb-esp-3); }
   .sessao-pe-botoes .motor-filha-botoes .cartao-filha-botao.cheio { flex: 2; }
 }
 

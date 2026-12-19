@@ -829,14 +829,17 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
    * O bloco Análise da ficha da página do Cliente (#249, Web-Cad-Cliente): o porquê e Analisar a ficha, ou o estado da
    * Análise em curso, como no bloco Fichas do projeto.
    */
-  function blocoDaAnaliseDoCliente(dele, analise) {
+  function blocoDaAnaliseDoCliente(dele, analise, comProjetos) {
     const bloco = secao('projeto-lado', 'Análise da ficha');
     const rotaNaApi = rotaDoClienteNaApi(dele.nome, '/analise');
     const estado = estadoDaAnalise(analise);
     bloco.append(...estadoDaAnaliseNoBloco(analise, { rotaNaApi, responder: null, analisando: 'Analisando os projetos' }));
     if (['nenhuma', 'respondida'].includes(estado)) {
-      bloco.append(el('p', 'projeto-nota', 'Lê os projetos do Cliente, sem mexer em nada, e propõe o texto de cada Bloco. Nada muda na Ficha até você aceitar, Bloco a Bloco.'));
-      if (pode()) bloco.append(botao('Analisar a ficha', '', analisar(rotaNaApi)));
+      if (!comProjetos) bloco.append(el('p', 'projeto-nota', 'Lê os projetos do Cliente e propõe o texto de cada Bloco. Ponha um projeto neste Cliente para analisar.'));
+      else {
+        bloco.append(el('p', 'projeto-nota', 'Lê os projetos do Cliente, sem mexer em nada, e propõe o texto de cada Bloco. Nada muda na Ficha até você aceitar, Bloco a Bloco.'));
+        if (pode()) bloco.append(botao('Analisar a ficha', '', analisar(rotaNaApi)));
+      }
     }
     return bloco;
   }
@@ -863,7 +866,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     bloco.append(...projetos.map(itemDoProjetoDoCliente));
     if (!projetos.length) bloco.append(el('p', 'projeto-resumo', 'Nenhum projeto deste Cliente ainda. Escolha o Cliente na página de um projeto, ou crie um em Novo projeto.'));
     const lado = el('aside', 'projeto-aside');
-    lado.append(blocoDaAnaliseDoCliente(dele, analise), bloco);
+    lado.append(blocoDaAnaliseDoCliente(dele, analise, projetos.length > 0), bloco);
     const principal = el('div', 'projeto-principal');
     const naProposta = estadoDaAnalise(analise) === 'proposta';
     const ativo = proposta.ativo();
@@ -881,7 +884,11 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     }));
     const corpo = el('div', 'projeto-corpo');
     corpo.append(principal, lado);
-    raiz.replaceChildren(cabeca, corpo);
+    // O erro de Analisar a ficha e de Analisar de novo (o agir) aparece aqui, como na página do projeto.
+    const alerta = el('p', 'projeto-alerta', aviso);
+    alerta.setAttribute('role', 'alert');
+    alerta.hidden = !aviso;
+    raiz.replaceChildren(cabeca, alerta, corpo);
     if (!naProposta) fichaDoCliente.focar(raiz);
     else proposta.focar(raiz, ativo);
   }
@@ -896,7 +903,36 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     raiz.replaceChildren(caixa);
   }
 
+  const INTERATIVOS = 'a[href], button, input, select, textarea, summary';
+  const rotuloDe = (x) => `${x.tagName}|${x.getAttribute('aria-label') ?? x.textContent.trim()}`;
+  const escopoDe = (x) => x.closest('[data-proposta], [data-bloco]');
+
+  /** O controle com o foco, pelo Bloco, rótulo e posição: o redesenho troca os nós, e o foco tem de achar o novo. */
+  function guardarFoco() {
+    const ativo = document.activeElement;
+    if (!ativo || !raiz.contains(ativo) || !ativo.matches(INTERATIVOS)) return null;
+    const escopo = escopoDe(ativo);
+    const chave = escopo && (escopo.dataset.proposta ? `[data-proposta="${CSS.escape(escopo.dataset.proposta)}"]` : `[data-bloco="${CSS.escape(escopo.dataset.bloco)}"]`);
+    const iguais = [...(escopo ?? raiz).querySelectorAll(INTERATIVOS)].filter((x) => rotuloDe(x) === rotuloDe(ativo));
+    return { chave, rotulo: rotuloDe(ativo), n: iguais.indexOf(ativo) };
+  }
+
+  /** Só se o redesenho largou o foco (no body ou no Bloco): um foco que a tela pediu, num controle, fica onde está. */
+  function devolverFoco(antes) {
+    const ativo = document.activeElement;
+    if (!antes || (ativo && raiz.contains(ativo) && ativo.matches(INTERATIVOS))) return;
+    const escopo = antes.chave ? raiz.querySelector(antes.chave) : raiz;
+    const iguais = escopo ? [...escopo.querySelectorAll(INTERATIVOS)].filter((x) => rotuloDe(x) === antes.rotulo) : [];
+    iguais[antes.n]?.focus({ preventScroll: true });
+  }
+
   function pintar() {
+    const antes = guardarFoco();
+    pintarSemFoco();
+    devolverFoco(antes);
+  }
+
+  function pintarSemFoco() {
     pintadoCom = pode();
     raiz.dataset.pagina = cliente ? 'cliente' : naFicha ? 'ficha' : nome ? 'projeto' : 'lista';
     if (falha) return pintarFalha();

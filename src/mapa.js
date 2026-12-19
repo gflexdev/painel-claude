@@ -109,10 +109,11 @@ export function mapaDoGitHub(json, spec, branches = []) {
 /** O motivo da falha em uma linha, para o bloco do Mapa (o runner já diz "demorou demais" e "o Mac dormiu"). */
 export function motivoDoMapa(error, spec) {
   const texto = `${error.stderr ?? ''}\n${error.message}`;
-  if (/Could not resolve to an Issue/i.test(texto)) return `a issue ${spec} não existe`;
-  if (/Could not resolve to a Repository/i.test(texto)) return `o repositório de ${spec} não existe ou o gh do Mac não tem acesso a ele`;
-  if (error.codigo === 127 || /gh: (command )?not found/.test(texto)) return 'o gh não está instalado no Mac';
-  if (/gh auth login|GH_TOKEN/.test(texto)) return 'o gh do Mac está sem login';
+  // Tentar de novo não resolve estas: o motivo já diz o passo.
+  if (/Could not resolve to an Issue/i.test(texto)) return `a issue ${spec} não existe; troque a Spec no ⋯ da Demanda`;
+  if (/Could not resolve to a Repository/i.test(texto)) return `o repositório de ${spec} não existe ou o gh do Mac não tem acesso a ele; confira a Spec no ⋯ da Demanda ou o acesso do gh`;
+  if (error.codigo === 127 || /gh: (command )?not found/.test(texto)) return 'o gh não está instalado no Mac; instale-o (brew install gh) e tente de novo';
+  if (/gh auth login|GH_TOKEN/.test(texto)) return 'o gh do Mac está sem login; rode gh auth login no Mac e tente de novo';
   return error.message.replace(/^gh:\s*/, '').replace(/[.\s]+$/, '') || 'o gh falhou';
 }
 

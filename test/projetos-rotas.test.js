@@ -464,10 +464,10 @@ test('Mapa da demanda: sem Spec, inválida ou inacessível, a resposta diz o mot
     assert.equal(app.banco.demanda('d1').spec, null, 'a recusa não grava');
     await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/painel-claude#99999' } });
     const sumida = await app.pedir('/api/demandas/d1/mapa');
-    assert.deepEqual([sumida.status, sumida.body.error], [502, 'a issue gflexdev/painel-claude#99999 não existe']);
+    assert.deepEqual([sumida.status, sumida.body.error], [502, 'a issue gflexdev/painel-claude#99999 não existe; troque a Spec no ⋯ da Demanda']);
     await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/nada#1' } });
     const semRepo = await app.pedir('/api/demandas/d1/mapa');
-    assert.deepEqual([semRepo.status, semRepo.body.error], [502, 'o repositório de gflexdev/nada#1 não existe ou o gh do Mac não tem acesso a ele']);
+    assert.deepEqual([semRepo.status, semRepo.body.error], [502, 'o repositório de gflexdev/nada#1 não existe ou o gh do Mac não tem acesso a ele; confira a Spec no ⋯ da Demanda ou o acesso do gh']);
     await app.pedir('/api/demandas/d1/spec', { method: 'POST', body: { spec: 'gflexdev/torto#1' } });
     assert.equal((await app.pedir('/api/demandas/d1/mapa')).body.error, 'o gh do Mac respondeu algo que não é JSON');
     assert.equal((await app.pedir('/api/demandas/d1')).status, 200, 'a página segue de pé');

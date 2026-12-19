@@ -764,7 +764,7 @@ test('filha de um Ticket pelo Mapa: bloqueado, feito, fora da Spec, já com filh
     assert.equal((await pedir({ maquina: 'macbook' })).status, 400);
     assert.equal((await pedir({ ticket: 241 })).status, 400, 'o Ticket é dono/repo#N');
     const semAssumir = await pedir({});
-    assert.deepEqual([semAssumir.status, semAssumir.body.error], [502, 'não consegui assumir a issue gflexdev/painel-claude#241: o gh do Mac está sem login']);
+    assert.deepEqual([semAssumir.status, semAssumir.body.error], [502, 'não consegui assumir a issue gflexdev/painel-claude#241: o gh do Mac está sem login; rode gh auth login no Mac e tente de novo']);
     assert.deepEqual(app.calls, [], 'nada abriu');
     const leitura = await pedir({ modo: 'investigacao' });
     assert.equal(leitura.status, 200, 'a de leitura não assume a issue: abre mesmo sem o gh poder assumir');
