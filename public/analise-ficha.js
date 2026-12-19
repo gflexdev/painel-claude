@@ -1,5 +1,5 @@
 // public/analise-ficha.js
-// A Análise da ficha do projeto na tela (#248; quadros Web-Cad-Analise, Cel-Cad-Analise, Web-Cad-Projeto e Cad-Estados):
+// A Análise da ficha do projeto (#248) e a do Cliente (#249) na tela ( quadros Web-Cad-Analise, Cel-Cad-Analise, Web-Cad-Projeto e Cad-Estados):
 // o estado dela no bloco Fichas e os textos da proposta na subpágina da Ficha. Puro, sem DOM; a `analise` é a da
 // página do projeto (src/projetos-rotas.js).
 import { milhar } from './blocos.js';
@@ -73,6 +73,8 @@ export function textoDeHoje(bloco) {
   if (bloco.estado === 'nada') return 'Nada específico.';
   if (bloco.estado === 'vazio') return 'Ainda não escrito.';
   const linhas = [
+    ...(bloco.rede ? [`rede ${bloco.rede}`] : []),
+    ...(bloco.bancos?.length ? [bloco.bancos.join(', ')] : []),
     ...(bloco.repositorios ?? []).filter((r) => r.papel || r.stack).map((r) => `${r.nome}: ${[r.papel, r.stack].filter(Boolean).join(', ')}`),
     ...(bloco.ambientes ?? []).map((a) => `${a.nome}: ${a.url}`),
   ];

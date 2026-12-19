@@ -30,6 +30,9 @@ function textoDaFicha(titulo, explica, gravados, fixos, repositorios) {
   return [`# ${titulo}\n${explica}`, ...pensados.map(textoDoBloco)].join('\n\n');
 }
 
+/** Só a Ficha do cliente: a da Análise da ficha do cliente (#249), que não é de um projeto. '' sem Bloco pensado. */
+export const fichaDoClienteNaSessao = (cliente, gravados) => textoDaFicha(`Ficha do cliente «${cliente}»`, EXPLICA_O_CLIENTE, gravados, BLOCOS_DO_CLIENTE);
+
 /**
  * @param {{ nome: string, cliente: string | null, repositorios: string[] }} projeto o do cadastro
  * @param {object[]} fichaDoProjeto os Blocos gravados
@@ -38,7 +41,7 @@ function textoDaFicha(titulo, explica, gravados, fixos, repositorios) {
  */
 export function fichasDaSessao(projeto, fichaDoProjeto, fichaDoCliente) {
   return [
-    projeto.cliente ? textoDaFicha(`Ficha do cliente «${projeto.cliente}»`, EXPLICA_O_CLIENTE, fichaDoCliente, BLOCOS_DO_CLIENTE) : '',
+    projeto.cliente ? fichaDoClienteNaSessao(projeto.cliente, fichaDoCliente) : '',
     textoDaFicha(`Ficha do projeto «${projeto.nome}»`, EXPLICA_O_PROJETO, fichaDoProjeto, BLOCOS_DO_PROJETO, projeto.repositorios),
   ].filter(Boolean).join('\n\n');
 }

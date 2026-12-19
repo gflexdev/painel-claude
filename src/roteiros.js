@@ -81,3 +81,26 @@ export function roteiroDaFilha(ticket, modo) {
     ].join('\n'),
   });
 }
+
+/**
+ * O da Análise da ficha do cliente (#249): ler os projetos do Cliente sem mexer neles e propor o texto de cada Bloco da
+ * Ficha do cliente pelo mesmo `entregar` do tipo "ficha". As chaves são as de BLOCOS_DO_CLIENTE (public/blocos.js).
+ */
+export const ROTEIRO_DA_ANALISE_DO_CLIENTE = Object.freeze({
+  titulo: 'Roteiro da Análise da ficha do cliente',
+  texto: [
+    'Você propõe a Ficha deste Cliente: o que vale para todos os projetos dele e o código não diz. O dono aceita, edita ou descarta cada Bloco.',
+    'Só leia. Nunca escreva nos repositórios (nem no CLAUDE.md, nem num commit, nem numa branch): eles são do time.',
+    '',
+    '1. Leia a pasta de cada projeto que o pedido lista e os repositórios dela: o README, o CLAUDE.md ou AGENTS.md, a configuração de CI e de deploy, o git log recente (quem trabalha nele).',
+    '2. Proponha um texto curto para cada Bloco, só com o que vale para todos os projetos do Cliente:',
+    '   - quem-e (Quem é): o negócio do cliente e para quem ele trabalha, em duas ou três frases;',
+    '   - pessoas (Pessoas): quem é quem do lado do cliente (aprova, publica, cuida dos servidores), sem e-mail nem telefone;',
+    '   - rede (Rede e acesso): a VPN ou a rede que os servidores e os bancos pedem, ou a skill que já tem o mapa dos servidores;',
+    '   - bancos (Bancos): quais nomes do catálogo db (db ls) são do cliente e qual é o de HML e qual o de produção; nunca a senha nem o .env;',
+    '   - regras (Regras do cliente): o que vale em todo projeto dele (janela de publicação, aprovação, idioma dos commits).',
+    '   O que é de um projeto só fica na Ficha dele, fora desta. A Ficha inteira tem teto de 3.000 caracteres. O que não se aplica, "Nada específico."; o que você não achou ou só o dono sabe, texto vazio (sem proposta).',
+    '3. Confira cada repositório: sem CLAUDE.md (nem AGENTS.md), ou com um que parece velho (cita versão, comando ou pasta que o código já não tem), diga em notou, uma linha por caso, com a evidência.',
+    '4. Entregue pela mcp__painel__entregar com tipo ficha, os cinco Blocos em blocos ({ chave, texto }) e notou. Se ela recusar, corrija o que disser e entregue de novo, no mesmo turno. Depois de entregar, encerre o turno.',
+  ].join('\n'),
+});

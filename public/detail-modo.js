@@ -7,7 +7,7 @@ import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { rotaDaSessao } from './acoes.js';
 import { renderMarkdown } from './markdown.js';
-import { rotaDaFicha } from './projetos.js';
+import { rotaDaProposta } from './projetos.js';
 import {
   DESCRICAO_DO_MODO, PEDIDO_DE_PARTIDA, cabecaDaEntrega, erroDoLivre, fraseDaFaixa, linhaDaDemanda, mostraBlocoDoModo, mostraFaixa, respondeNaFicha,
   nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, rotaDaDemanda, textoDaProposta, textoDoLivre,
@@ -191,7 +191,7 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
       pintarEntrega(data.entrega, data.entregas, larga);
       const naFicha = respondeNaFicha(data);
       $('motor-entrega-responder').hidden = !naFicha;
-      if (naFicha) $('motor-entrega-responder').href = rotaDaFicha(naFicha);
+      if (naFicha) $('motor-entrega-responder').href = rotaDaProposta(naFicha);
 
       const proposta = data.proposta && viva ? textoDaProposta(data.proposta) : null;
       $('motor-proposta').hidden = !proposta;

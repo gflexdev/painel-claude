@@ -83,9 +83,9 @@ const falha = (status, texto) => Object.assign(new Error(texto), { status });
  * @param {object} deps banco, motor, pastaExiste(maquina, caminho), vigia ({ watch }), log(linha)
  */
 export function createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }) {
-  return async function abrirDemanda({ titulo, pasta, projeto, spec, ficha, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, roteiro = true, aoAbrir }) {
+  return async function abrirDemanda({ titulo, pasta, projeto, spec, ficha, cliente, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, roteiro = true, aoAbrir }) {
     await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta, conferirPasta);
-    const demanda = novaDemanda({ titulo, pasta, projeto, spec, ficha });
+    const demanda = novaDemanda({ titulo, pasta, projeto, spec, ficha, cliente });
     banco.criarDemanda(demanda);
     const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo, roteiro });
     aoAbrir?.(sessionId);

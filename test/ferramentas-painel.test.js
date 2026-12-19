@@ -239,6 +239,22 @@ test('a Análise da ficha só entrega o tipo ficha, e o tipo ficha só serve à 
   assert.throws(() => acoes.proporModo({ modo: 'livre', motivo: 'escrever o CLAUDE.md' }), /a Análise da ficha fica no modo Análise/);
 });
 
+test('na Análise da ficha do cliente (#249), entregar do tipo ficha pede os cinco Blocos do Cliente e recusa os do projeto', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ id: 'dc', titulo: 'Análise da ficha', pasta: '/u/dev/loja', projeto: '', cliente: 'Gflex', criadaEm: 1, ficha: 'cliente' });
+  banco.criarSessao({ id: 'sc', demandaId: 'dc', modo: 'analise', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
+  const acoes = acoesDoPainel({ id: 'sc', banco, agora: () => 50, aoMudar: () => {} });
+  assert.throws(() => acoes.entregar({ tipo: 'ficha', blocos: PROPOSTA }), /Bloco desconhecido: "o-que-e"\. Os Blocos são: quem-e \(Quem é\), pessoas \(Pessoas\), rede \(Rede e acesso\), bancos \(Bancos\), regras \(Regras do cliente\)/);
+  const doCliente = [
+    { chave: 'quem-e', texto: 'A GFLEX faz sistemas sob medida.' }, { chave: 'pessoas', texto: '' }, { chave: 'rede', texto: 'OpenVPN.' },
+    { chave: 'bancos', texto: 'gflex-pg-hml é a HML.' }, { chave: 'regras', texto: 'Nada específico.' },
+  ];
+  assert.throws(() => acoes.entregar({ tipo: 'ficha', blocos: doCliente.slice(0, 4) }), /faltam os Blocos regras \(Regras do cliente\)/);
+  assert.equal(acoes.entregar({ tipo: 'ficha', blocos: doCliente, notou: [] }), ENTREGUE);
+  assert.deepEqual(banco.ultimaEntrega('dc').ficha.blocos, doCliente);
+  assert.match(banco.ultimaEntrega('dc').texto, /^## Quem é\n\nA GFLEX faz sistemas sob medida\./);
+});
+
 test('relatar guarda o relato da filha, limpo, e recusa campo vazio ou longo e a sessão que não é filha', () => {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.criarDemanda({ id: 'd1', titulo: 'Boletos', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 });
