@@ -106,12 +106,18 @@ export function resumoDasSessoes(sessoes) {
   return rodando ? `${sessoes.length} · ${rodando} rodando` : String(sessoes.length);
 }
 
-const CLASSE_DO_ESTADO = Object.freeze({ 'sua-vez': 'vez', 'em-andamento': 'anda', entregue: 'entregue', parada: 'parada' });
+// "Terminou sem entrega" (#240) usa a cor do terminou: a sessão terminou; o texto diz o que faltou.
+const CLASSE_DO_ESTADO = Object.freeze({
+  'sua-vez': 'vez', 'em-andamento': 'anda', 'sem-entrega': 'entregue', entregue: 'entregue', parada: 'parada',
+});
 
 /** O chip do estado da demanda: "Sua vez · entrega nova" quando a vez é pela entrega sem resposta. */
 export function chipDoEstado(estado, entregaNova) {
   return { classe: CLASSE_DO_ESTADO[estado?.estado] ?? 'parada', texto: pilulaDoEstado(estado, entregaNova ? { respondidaEm: null } : null) };
 }
+
+/** O caminho até o Detalhe da sessão que terminou sem entrega; null nos outros estados. */
+export const detalheDoEstado = (estado) => (estado?.estado === 'sem-entrega' ? `#sessao=${encodeURIComponent(estado.sessaoId)}` : null);
 
 // As Ações da Mesa (spec da Mesa com Ações, 3.9): no lugar das Demandas que a Mesa abria. A cor segue a do selo na Mesa.
 const CHIP_DA_ACAO = {

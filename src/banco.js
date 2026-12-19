@@ -385,6 +385,9 @@ export function createBanco({ arquivo }) {
       });
       return turno;
     },
+    /** O fim, a duração e o modo do último turno da sessão (o estado "terminou sem entrega"); null sem turno. */
+    ultimoTurno: (sessaoId) => plano(db.prepare('SELECT fim, duracao_ms AS duracaoMs, modo FROM turno WHERE sessao_id = ? ORDER BY id DESC LIMIT 1')
+      .get(sessaoId)),
     /** Soma dos turnos da sessão, o último turno e o total por modelo. */
     medicao(sessaoId) {
       const total = db.prepare(`SELECT COUNT(*) AS turnos, ${somar()} FROM turno WHERE sessao_id = ?`).get(sessaoId);

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, avisoSemPasta, cabecaDeLigar, chipDoEstado, chipsDaSessao, clienteDaGaveta, clientesConhecidos,
+  avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, avisoSemPasta, cabecaDeLigar, chipDoEstado, chipsDaSessao, detalheDoEstado, clienteDaGaveta, clientesConhecidos,
   comApelido, contaDoProjeto, estadoDaPasta, linhasDoDevflow, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
   projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
 } from '../public/projetos.js';
@@ -76,6 +76,11 @@ test('página: o chip do estado da demanda e a linha dela', () => {
   assert.deepEqual(chipDoEstado({ estado: 'em-andamento' }, false), { classe: 'anda', texto: 'Em andamento' });
   assert.deepEqual(chipDoEstado({ estado: 'entregue' }, false), { classe: 'entregue', texto: 'Entregue' });
   assert.deepEqual(chipDoEstado({ estado: 'parada' }, false), { classe: 'parada', texto: 'Parada' });
+  // #240: a cor do terminou (a sessão terminou) e o texto diz o que faltou; o link leva ao Detalhe da sessão.
+  assert.deepEqual(chipDoEstado({ estado: 'sem-entrega', sessaoId: 's 1' }, false), { classe: 'entregue', texto: 'Terminou sem entrega' });
+  assert.equal(detalheDoEstado({ estado: 'sem-entrega', sessaoId: 's 1' }), '#sessao=s%201');
+  assert.equal(detalheDoEstado({ estado: 'parada' }), null);
+  assert.equal(detalheDoEstado(null), null);
   const sessoes = [{ deFora: false, viva: true }, { deFora: true, viva: true }];
   assert.equal(metaDaDemanda({ sessoes, entregas: 1, criadaEm: AGORA - 120 * MIN }, AGORA), '2 sessões (1 de fora) · 1 entrega · aberta há 2 h');
   assert.equal(metaDaDemanda({ sessoes: [{ deFora: false, viva: false }], entregas: 0, criadaEm: AGORA - 30 * 60 * MIN }, AGORA), '1 sessão · encerrada · aberta ontem');

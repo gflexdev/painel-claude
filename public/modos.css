@@ -44,6 +44,7 @@
   color: var(--cb-tinta-suave);
 }
 .motor-pilula.estado-sua-vez { border-color: var(--cb-esperando); color: var(--cb-esperando-texto); }
+.motor-pilula.estado-sem-entrega { border-color: var(--cb-terminou); color: var(--cb-terminou-texto); }
 .motor-pilula.estado-concluida { border-color: var(--cb-parada); color: var(--cb-parada-texto); }
 .motor-pilula.modo-investigacao { border-color: var(--cb-investigacao); color: var(--cb-investigacao-texto); }
 .motor-pilula.modo-analise { border-color: var(--cb-analise); color: var(--cb-analise-texto); }

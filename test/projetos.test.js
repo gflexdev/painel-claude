@@ -198,3 +198,14 @@ test('página: sessões abertas do projeto, demandas abertas na ordem do estado 
     { maquina: 'mac', caminho: '/u/dev/Loja' }, { maquina: 'vps-dev', caminho: '/home/dev/projects/loja' }, { maquina: 'vps-antiga', caminho: '/srv/loja' },
   ]);
 });
+
+test('página: "terminou sem entrega" vem logo depois da sua vez, antes de quem está rodando', () => {
+  const ESTADOS = { d1: 'parada', d2: 'em-andamento', d3: 'sem-entrega', d4: 'sua-vez' };
+  const pagina = paginaDoProjeto({
+    projeto: { nome: 'loja', cliente: null, escondido: false, repositorios: [], apelidos: [], pastas: {} },
+    demandas: Object.keys(ESTADOS).map((id, i) => ({ id, titulo: id, projeto: 'loja', criadaEm: i, concluidaEm: null })),
+    estadoDe: (id) => ({ estado: ESTADOS[id] }),
+    sessoesDoMotor: () => [], ligacoes: () => [], entrega: () => null, contarEntregas: () => 0, sessoes: [], maquinas: [],
+  });
+  assert.deepEqual(pagina.demandas.abertas.map((d) => d.id), ['d4', 'd3', 'd2', 'd1']);
+});

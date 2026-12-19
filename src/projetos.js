@@ -17,7 +17,7 @@ export const DIAS_DA_GAVETA = 90;
 const RODANDO = new Set(['working', 'waiting']);
 const ACABOU = new Set(['ended', 'error']);
 /** A ordem das demandas abertas na página. */
-const ORDEM_DO_ESTADO = Object.freeze(['sua-vez', 'em-andamento', 'entregue', 'parada']);
+const ORDEM_DO_ESTADO = Object.freeze(['sua-vez', 'sem-entrega', 'em-andamento', 'entregue', 'parada']);
 
 export const chave = (nome) => String(nome ?? '').normalize('NFC').toLowerCase();
 const doProjeto = (nome) => (item) => chave(item) === chave(nome);

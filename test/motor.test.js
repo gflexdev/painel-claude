@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBanco } from '../src/banco.js';
+import { criarEstadoDe } from '../src/demandas.js';
 import { createMotor, criarFila, LIMITE_CONTA_MS, LIMITE_CONTA_VPS_MS } from '../src/motor.js';
 import { createPermissions } from '../src/permissions.js';
 import { SEM_RESPOSTA } from '../src/permissao-motor.js';
@@ -1368,4 +1369,21 @@ test('worktree: o git que falha ao criar recusa a abertura com o motivo', async 
   await assert.rejects(motor.abrir({ dono: daDemanda({ ...DEMANDA, pasta: a }), modelo: 'haiku', pedido: 'Faça' }), /não consegui criar o worktree/);
   assert.equal(abertas.length, 0, 'o claude nem abre');
   assert.ok(banco.sessao('sessao-1').encerradaEm);
+});
+
+test('Análise que acaba o turno sem entregar deixa a Demanda em "terminou sem entrega"; a entrega tira o estado', async () => {
+  const { motor, abertas, store, banco, ferramentas } = montar();
+  const estadoDe = criarEstadoDe({ banco, statusAtual: (id) => store.get(id)?.status });
+  const id = await abrirLeitura(motor, 'analise', 'Planeje o filtro');
+  await assentar();
+  const [q] = abertas;
+  q.empurrar({ type: 'system', subtype: 'init', apiKeySource: 'none' });
+  await assentar();
+  assert.deepEqual(estadoDe(DEMANDA.id), { estado: 'em-andamento', modo: 'analise' });
+  q.empurrar({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Li tudo; o plano fica para depois.' }] } });
+  q.empurrar(fim({ duration_ms: 900, total_cost_usd: 0.01, modelUsage: { 'claude-opus-5-5': { inputTokens: 10, outputTokens: 5, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.01 } } }));
+  await assentar();
+  assert.deepEqual(estadoDe(DEMANDA.id), { estado: 'sem-entrega', sessaoId: id });
+  await ferramentas.registradas.entregar({ tipo: 'plano', texto: 'O plano do filtro.' });
+  assert.deepEqual(estadoDe(DEMANDA.id), { estado: 'sua-vez' });
 });
