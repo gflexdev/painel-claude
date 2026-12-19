@@ -890,7 +890,7 @@ test('Ficha do projeto: o Bloco Repositórios dá papel e stack numa linha a cad
     let bloco = (await app.pedir('/api/projetos/loja')).body.data.ficha.blocos[1];
     assert.deepEqual([bloco.estado, bloco.repositorios.map((r) => r.papel)], ['escrito', ['', 'frontend']]);
     assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'outro', papel: 'x' }] }), [400, 'o repositório "outro" não está cadastrado no projeto']);
-    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'x' }, { nome: 'Loja-Api', papel: 'y' }] }), [400, 'o repositório "Loja-Api" aparece duas vezes']);
+    assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'x' }, { nome: 'Loja-Api', papel: 'y' }] }), [400, 'o repositório "Loja-Api" aparece duas vezes: deixe uma linha só para ele']);
     assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: [{ nome: 'loja-api', papel: 'x'.repeat(81) }] }), [400, 'o papel do loja-api passa de 80 caracteres']);
     assert.deepEqual(await recusa({ chave: 'repositorios', repositorios: 'loja-api' }), [400, 'os repositórios devem vir numa lista']);
     assert.deepEqual(await recusa({ chave: 'o-que-e', repositorios: [] }), [400, 'só o Bloco Repositórios guarda papel e stack']);
@@ -926,7 +926,7 @@ test('Ficha do projeto: os Ambientes guardam nome e URL e recusam URL inválida'
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: '' }] }), [400, 'dê a URL do ambiente "HML"']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: ' ', url: 'https://x.exemplo' }] }), [400, 'dê um nome a cada ambiente']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'n'.repeat(81), url: 'https://x.exemplo' }] }), [400, 'o nome do ambiente passa de 80 caracteres']);
-    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'https://a.exemplo' }, { nome: 'hml', url: 'https://b.exemplo' }] }), [400, 'o ambiente "hml" aparece duas vezes']);
+    assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: [{ nome: 'HML', url: 'https://a.exemplo' }, { nome: 'hml', url: 'https://b.exemplo' }] }), [400, 'o ambiente "hml" aparece duas vezes: dê outro nome a um deles']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: 'https://x.exemplo' }), [400, 'os ambientes devem vir numa lista']);
     assert.deepEqual(await recusa({ chave: 'ambientes', ambientes: Array.from({ length: 21 }, (_, i) => ({ nome: `a${i}`, url: 'https://x.exemplo' })) }), [400, 'no máximo 20 ambientes']);
     assert.deepEqual(await recusa({ chave: 'o-que-e', ambientes: [] }), [400, 'só o Bloco Ambientes guarda nome e URL']);

@@ -467,8 +467,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
 
   /** O projeto sem pasta no Mac do painel (ADR 0014): avisa, não bloqueia; "Cadastrar a pasta" abre o Editar. */
   function avisoSemPasta(projeto) {
+    // Sem role=status: o aviso é parte fixa da página, que se redesenha a cada snapshot; o leitor o repetiria.
     const caixa = el('div', 'aviso-sem-pasta');
-    caixa.setAttribute('role', 'status');
     const texto = el('p');
     texto.append(el('b', '', '⚠ Sem pasta no Mac do painel.'), ' A Sessão principal de toda Demanda abre no Mac: cadastre a pasta (a pasta-mãe, se o projeto tem vários repositórios) para abrir Demandas aqui.');
     caixa.append(texto);

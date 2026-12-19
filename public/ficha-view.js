@@ -8,7 +8,7 @@
 import { ambientesDoRascunho, contaDoBlocoAberto, opcoesDaRede, rotuloDoTeto, tetoComRascunhos } from './blocos.js';
 import { confirmar } from './confirmacao.js';
 import { el } from './format.js';
-import { icone } from './icone.js';
+import { FECHAR, icone } from './icone.js';
 
 /** A chave do Bloco a mais que ainda não foi salvo. */
 const NOVO = 'novo';
@@ -262,7 +262,8 @@ export function createFichaView({ api, confirmacao, aoMudar }) {
     const linhas = r.ambientes.map((ambiente, i) => {
       const linha = el('div', 'bloco-repo bloco-ambiente');
       linha.dataset.ambiente = String(i);
-      const tirarLinha = el('button', 'icone-botao bloco-tirar', '✕');
+      const tirarLinha = el('button', 'bloco-tirar');
+      tirarLinha.append(icone(FECHAR, 20));
       tirarLinha.type = 'button';
       tirarLinha.setAttribute('aria-label', `Tirar o ambiente ${ambiente.nome.trim() || i + 1}`);
       tirarLinha.addEventListener('click', () => {

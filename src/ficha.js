@@ -84,7 +84,7 @@ function ambientesDoCorpo(valor) {
   return valor.map((item) => {
     const nome = linhaDoDado(item?.nome, 'o nome do ambiente');
     if (!nome) throw new Error('dê um nome a cada ambiente');
-    if (vistos.has(semCaixa(nome))) throw new Error(`o ambiente "${nome}" aparece duas vezes`);
+    if (vistos.has(semCaixa(nome))) throw new Error(`o ambiente "${nome}" aparece duas vezes: dê outro nome a um deles`);
     vistos.add(semCaixa(nome));
     return { nome, url: urlDoAmbiente(item.url, nome) };
   });
@@ -101,7 +101,7 @@ function repositoriosDoCorpo(valor, cadastrados) {
     const pedido = typeof item?.nome === 'string' ? item.nome.trim() : '';
     const nome = cadastrados.find((n) => semCaixa(n) === semCaixa(pedido));
     if (!nome) throw new Error(`o repositório "${pedido}" não está cadastrado no projeto`);
-    if (vistos.has(semCaixa(nome))) throw new Error(`o repositório "${pedido}" aparece duas vezes`);
+    if (vistos.has(semCaixa(nome))) throw new Error(`o repositório "${pedido}" aparece duas vezes: deixe uma linha só para ele`);
     vistos.add(semCaixa(nome));
     const papel = linhaDoDado(item.papel, `o papel do ${nome}`);
     const stack = linhaDoDado(item.stack, `a stack do ${nome}`);
