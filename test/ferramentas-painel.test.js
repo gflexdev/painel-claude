@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { createBanco } from '../src/banco.js';
-import { MAX_ENTREGA, MAX_NOTA, PROPOSTA_ENVIADA, SAIDA_PROPOSTA, ENTREGUE, acoesDoPainel, servidorDoPainel } from '../src/ferramentas-painel.js';
+import { MAX_ENTREGA, MAX_NOTA, MAX_RELATO, PROPOSTA_ENVIADA, RELATO_GUARDADO, SAIDA_PROPOSTA, ENTREGUE, acoesDoPainel, servidorDoPainel } from '../src/ferramentas-painel.js';
 import { FERRAMENTAS_DO_PAINEL } from '../src/trava-leitura.js';
 
 function montar(modo = 'investigacao') {
@@ -102,7 +102,7 @@ test('na Investigação de uma Divergência, o servidor ganha as leituras sem ar
 test('toda ferramenta do servidor "painel" passa pela trava de leitura sem cartão', () => {
   const registradas = [];
   const sdk = { createSdkMcpServer: (o) => o, tool: (nome) => registradas.push(nome) };
-  servidorDoPainel(sdk, montar().acoes, { leituras: { historico_da_acao: () => ({}), log: () => ({}) } });
+  servidorDoPainel(sdk, montar().acoes, { leituras: { historico_da_acao: () => ({}), log: () => ({}) }, principal: true, filha: true });
   const fora = registradas.map((n) => `mcp__painel__${n}`).filter((n) => !FERRAMENTAS_DO_PAINEL.includes(n));
   assert.deepEqual(fora, [], 'ponha a ferramenta nova em FERRAMENTAS_DO_PAINEL (src/trava-leitura.js)');
 });
@@ -237,4 +237,21 @@ test('a Análise da ficha só entrega o tipo ficha, e o tipo ficha só serve à 
   assert.throws(() => acoes.entregar({ tipo: 'plano', texto: 'Um plano' }), /entregue a proposta com o tipo ficha/);
   assert.throws(() => montar('analise').acoes.entregar({ tipo: 'ficha', blocos: PROPOSTA }), /só da Análise da ficha/);
   assert.throws(() => acoes.proporModo({ modo: 'livre', motivo: 'escrever o CLAUDE.md' }), /a Análise da ficha fica no modo Análise/);
+});
+
+test('relatar guarda o relato da filha, limpo, e recusa campo vazio ou longo e a sessão que não é filha', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ id: 'd1', titulo: 'Boletos', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 });
+  banco.criarSessao({ id: 'p1', demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
+  banco.criarSessao({ id: 'f1', demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 3, principalId: 'p1' });
+  const relatos = [];
+  const acoesDe = (id) => acoesDoPainel({ id, banco, agora: () => 50, aoMudar: () => {}, aoRelatar: (r) => relatos.push(r) });
+  assert.equal(acoesDe('f1').relatar({ feito: ' Fiz o filtro. ', falta: ' nada ' }), RELATO_GUARDADO);
+  assert.deepEqual(relatos, [{ feito: 'Fiz o filtro.', falta: 'nada' }]);
+  assert.throws(() => acoesDe('f1').relatar({ feito: '  ', falta: 'nada' }), /feito de 1/);
+  assert.throws(() => acoesDe('f1').relatar({ feito: 'x', falta: 'x'.repeat(MAX_RELATO + 1) }), /falta de 1/);
+  assert.throws(() => acoesDe('p1').relatar({ feito: 'x', falta: 'nada' }), /só uma Sessão filha relata/);
+  banco.encerrarSessao('f1', 60);
+  assert.throws(() => acoesDe('f1').relatar({ feito: 'x', falta: 'nada' }), /encerrada/);
+  assert.equal(relatos.length, 1);
 });

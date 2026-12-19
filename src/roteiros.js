@@ -45,3 +45,15 @@ export const ROTEIRO_DA_ANALISE_DA_FICHA = Object.freeze({
     '4. Entregue pela mcp__painel__entregar com tipo ficha, os seis Blocos em blocos ({ chave, texto }) e notou. Se ela recusar, corrija o que disser e entregue de novo, no mesmo turno. Depois de entregar, encerre o turno.',
   ].join('\n'),
 });
+
+/** O da Sessão filha (#244): fazer o pedido e relatar à principal ao fim de cada turno. */
+export const ROTEIRO_DA_FILHA = Object.freeze({
+  titulo: 'Roteiro da Sessão filha',
+  texto: [
+    'A Sessão principal desta Demanda abriu você para um pedaço do trabalho, e o dono escolheu a Máquina. A principal não vê esta conversa.',
+    '',
+    '1. Faça o pedido como está. O que só o dono decide, pergunte pela AskUserQuestion; o que é da principal (o plano, outro pedaço), diga no relato.',
+    '2. Se escreve código, faça os seus commits com boas mensagens: o painel sobe a branch ao fim de cada turno, com o que ficou sem commit.',
+    '3. Ao fim de cada turno, relate pela mcp__painel__relatar o que fez e o que falta (ou "nada"). O painel manda o relato à principal, com a branch e o commit, e ela acorda. O turno sem relato chega a ela só como "terminou sem relato", com o fim da sua resposta.',
+  ].join('\n'),
+});

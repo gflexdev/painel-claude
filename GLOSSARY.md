@@ -458,7 +458,9 @@ _Evitar_: pendência, alerta
 - Uma **Sessão filha** de **Demanda** nasce de dois jeitos: a **Sessão principal** propõe, com o porquê, ou o dono
   pede. Nos dois, o dono escolhe a **Máquina** num cartão, com a sugestão da **Escolha da máquina** marcada; nada abre
   sem o clique dele
-- Quando uma **Sessão filha** acaba o turno, a **Sessão principal** acorda sozinha com o resumo dela
+- Quando uma **Sessão filha** acaba o turno, a **Sessão principal** acorda sozinha com o resumo dela (o que fez e o que
+  falta, pela ferramenta `relatar`), a branch e o commit. O turno sem relato chega como "terminou sem relato", com o fim
+  da resposta da filha
 - Toda sessão que escreve código tem worktree próprio, criado na **Máquina** dela a partir da branch base no GitHub;
   **Revisão** e **Publicação** são as únicas no clone, sem worktree. Investigação e Análise só leem e não precisam
 - O worktree não passa de uma **Máquina** a outra; o que passa é a branch, pelo GitHub. Uma branch tem um escritor só

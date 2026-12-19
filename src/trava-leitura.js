@@ -13,7 +13,7 @@ const SUBAGENTE = new Set(['Agent', 'Task']);
  * As ferramentas do servidor `painel` (src/ferramentas-painel.js): passam sem cartão. As leituras da Investigação
  * (só na sessão de uma Divergência) vêm da lista delas; outra ferramenta nova do servidor entra aqui (o teste confere).
  */
-export const FERRAMENTAS_DO_PAINEL = Object.freeze(['entregar', 'propor_modo', 'propor_saida', 'abrir_filha', ...LEITURAS_DA_INVESTIGACAO.map((l) => l.nome)].map((n) => `mcp__painel__${n}`));
+export const FERRAMENTAS_DO_PAINEL = Object.freeze(['entregar', 'propor_modo', 'propor_saida', 'abrir_filha', 'relatar', ...LEITURAS_DA_INVESTIGACAO.map((l) => l.nome)].map((n) => `mcp__painel__${n}`));
 const LIVRES = new Set([
   'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'TodoWrite', 'AskUserQuestion', 'Skill', 'ToolSearch', 'SubagentHandback',
   ...FERRAMENTAS_DO_PAINEL,

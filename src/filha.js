@@ -1,7 +1,8 @@
 // src/filha.js
 // A Sessão filha de uma Demanda (#243, ADR 0014): o pedido da `abrir_filha` da principal e a pasta onde a filha abre
 // na Máquina que o dono escolheu. O repositório é a Pasta do projeto (".") ou um dos repositórios de dentro dela, pelo
-// nome do cadastro; o caminho muda de Máquina para Máquina. Puro.
+// nome do cadastro; o caminho muda de Máquina para Máquina. E o recado que acorda a principal no fim do turno da filha
+// (#244). Puro.
 import { posix } from 'node:path';
 import { MAX_PEDIDO, MAX_TITULO } from './demandas.js';
 import { chave } from './projetos.js';
@@ -49,3 +50,32 @@ export const pastaDaFilha = (pastaDoProjeto, repositorio) => (repositorio === '.
 
 /** O número do Ticket (dono/repo#N → N), para o nome da branch; null sem Ticket. */
 export const numeroDoTicket = (ticket) => ticket?.split('#')[1] ?? null;
+
+/** Quanto do fim da resposta da filha vai no "terminou sem relato". */
+export const MAX_FIM_DA_RESPOSTA = 600;
+
+const fimDaResposta = (texto) => {
+  const limpo = (texto ?? '').trim();
+  if (!limpo) return 'ela não escreveu nada';
+  return limpo.length > MAX_FIM_DA_RESPOSTA ? `…${limpo.slice(-MAX_FIM_DA_RESPOSTA)}` : limpo;
+};
+
+const linhaDaBranch = (branch, push) => {
+  if (!branch) return 'Sem branch: a filha não tem worktree.';
+  if (push?.erro) return `Branch ${branch}: o push falhou (${push.erro}), e o que ela fez ficou só na Máquina dela.`;
+  return `Branch ${branch}, no commit ${push?.commit}.`;
+};
+
+/**
+ * O recado à principal quando a filha acaba o turno: o relato dela, ou "terminou sem relato" com o fim da resposta, e
+ * a branch com o commit que subiu (ou o push que falhou).
+ * @param {{ titulo: string, onde: string, relato: { feito: string, falta: string } | null, resposta?: string,
+ *   branch: string | null, push: { commit: string } | { erro: string } | null }} fimDoTurno
+ */
+export function recadoDaFilha({ titulo, onde, relato, resposta, branch, push }) {
+  const abertura = `A filha «${titulo}», ${onde},`;
+  const meio = relato
+    ? [`${abertura} acabou o turno e relatou.`, `Feito: ${relato.feito}`, `Falta: ${relato.falta}`]
+    : [`${abertura} terminou sem relato.`, `O fim da resposta dela: «${fimDaResposta(resposta)}»`];
+  return [...meio, linhaDaBranch(branch, push)].join('\n');
+}

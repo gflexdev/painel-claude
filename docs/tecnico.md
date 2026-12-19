@@ -617,7 +617,13 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   (`src/ferramentas-painel.js`): `mcp__painel__entregar({ tipo, texto })` grava a entrega na demanda (na Análise da
   ficha, #248, `{ tipo: 'ficha', blocos: [{ chave, texto }], notou? }`, conferido por `propostaDaFicha`) e
   `mcp__painel__propor_modo({ modo, motivo })` guarda a proposta em `sessao.proposta_*`. O hook as libera sem cartão.
-  A filha não as recebe. A **principal** de uma Demanda (em todo modo; no Livre, só ela, com `allowedTools`) recebe
+  A filha não as recebe: tem só a `mcp__painel__relatar({ feito, falta })` (#244, com `allowedTools`), que guarda na
+  memória do motor o relato do turno (vale o último). No `result` de cada turno da filha, depois do push, o motor manda
+  à principal pelo `enviar` (a Desligada retoma; a encerrada não recebe) o recado de `recadoDaFilha` (`src/filha.js`):
+  o título, o relato, a branch e o commit (ou o push que falhou, ou "Sem branch" sem worktree). Turno sem relato manda
+  "terminou sem relato" com o fim da resposta (o `result`, ou o último texto dela no result de erro), até 600
+  caracteres. O turno interrompido pelo dono não acorda a principal, e o relato dele, como o de um turno que caiu, não
+  vale para o seguinte. A queda no meio do turno (sem `result`) não acorda ninguém. A **principal** de uma Demanda (em todo modo; no Livre, só ela, com `allowedTools`) recebe
   `mcp__painel__abrir_filha({ titulo, pedido, repositorio, modo, porque, ticket? })` (#243, `src/filha.js` valida): a
   chamada põe o cartão de Máquina na memória do motor (a principal fica "esperando você") e só volta com a resposta do
   dono pela `POST /api/sessions/:id/filha`, ou quando a principal é encerrada, desligada ou interrompida. Um cartão por
@@ -628,7 +634,9 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
   e na troca como "Modo agora: X." mais a instrução. A conversa separa o prefixo num item recolhível.
 - **Roteiro da principal** (ADR 0016, #242): a sessão de uma Demanda leva no primeiro pedido, depois da instrução do
   modo, o texto de `src/roteiros.js` entre `[Roteiro da Sessão principal]` e `[Fim do roteiro]`; a conversa o mostra
-  num item próprio, como a instrução. A sessão de uma Ação e a filha antiga (`parentId`) não levam.
+  num item próprio, como a instrução. A sessão de uma Ação e a filha antiga (`parentId`) não levam. A Sessão filha
+  (`principalId`) leva no lugar o `ROTEIRO_DA_FILHA` (#244): fazer o pedido e relatar pela `relatar` ao fim de cada
+  turno.
 - **Análise da ficha** (#248): `POST /api/projetos/:nome/analise` abre a Demanda (`demanda.ficha = 'projeto'`) no modo
   Análise com o Roteiro da Análise da ficha e conclui a anterior ainda aberta; o modo não troca (`FICA_NA_ANALISE`). A
   proposta fica em `entrega.ficha` (migração 23) e o dono a responde Bloco a Bloco por
