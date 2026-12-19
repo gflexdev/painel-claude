@@ -1614,11 +1614,13 @@ test('encerrar a principal com o cartão aberto responde a chamada sem filha e t
 });
 
 test('a filha de leitura que passa para Livre continua filha, na pasta e na Máquina dela; reiniciado, o painel a chama pelo título dela', async () => {
-  const { motor, banco, ferramentas } = montarComProjeto();
+  const { motor, banco, ferramentas, abertas } = montarComProjeto();
   const principal = await abrir(motor);
   ferramentas.registradas.abrir_filha({ ...PEDIDO_DA_FILHA, modo: 'investigacao' });
   await assentar();
   const filha = await motor.abrirFilha(principal, { cartao: motor.cartaoDaFilha(principal).id, maquina: 'vps-dev', pasta: '/home/dev/loja' });
+  assert.deepEqual(ferramentasDe(abertas[1]), [], 'a filha de leitura não entrega à Demanda nem propõe modo');
+  assert.ok(abertas[1].options.hooks, 'e tem a trava');
   const livre = await motor.passarParaLivre(filha, { pedido: 'Corrija', comEntrega: false });
   const s = banco.sessao(livre);
   assert.deepEqual([s.principalId, s.maquina, s.cwd, s.titulo, s.modo], [principal, 'vps-dev', '/home/dev/loja', 'Sonda do Perfil', 'livre']);

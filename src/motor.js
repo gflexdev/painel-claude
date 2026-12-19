@@ -295,7 +295,8 @@ export function createMotor(deps) {
         hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
           aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
       }),
-      mcpServers: { painel: servidorDoPainel(ferramentas, acoes, { leituras, deLeitura, principal }) },
+      // A filha não entrega à Demanda nem propõe modo: o que ela acha vai à principal (relatar, #244).
+      mcpServers: { painel: servidorDoPainel(ferramentas, acoes, { leituras, deLeitura: deLeitura && !sessao.principalId, principal }) },
       ...(principal && { allowedTools: [ABRIR_FILHA] }),
     };
   };
@@ -776,9 +777,9 @@ export function createMotor(deps) {
       // A principal parou enquanto a filha abria: a chamada já foi respondida; a filha fica, e a página a mostra.
       if (cartoes.get(id) === cartao) {
         cartoes.delete(id);
-        cartao.responder(`O dono escolheu a ${nome}: a filha ${filha} («${cartao.titulo}») abriu lá${branch ? `, na branch ${branch}` : ''}. Ela trabalha sozinha; siga o seu plano.`);
+        cartao.responder(`O dono escolheu ${maquina === MAC_ID ? 'o' : 'a'} ${nome}: a filha ${filha} («${cartao.titulo}») abriu lá${branch ? `, na branch ${branch}` : ''}. Ela trabalha sozinha; siga o seu plano.`);
       }
-      anotar(id, [{ tipo: 'filha', recusa: false, filhaId: filha, maquina: nome, noMac: maquina === MAC_ID, titulo: cartao.titulo, texto: `Filha aberta na ${nome} por você: ${cartao.titulo}`, em: agora() }]);
+      anotar(id, [{ tipo: 'filha', recusa: false, filhaId: filha, maquina: nome, noMac: maquina === MAC_ID, titulo: cartao.titulo, texto: `Filha aberta ${maquina === MAC_ID ? 'no' : 'na'} ${nome} por você: ${cartao.titulo}`, em: agora() }]);
       return filha;
     },
     /** O dono recusou a filha: o motivo vai à principal, que segue sem ela. Lança se o motivo falta ou o cartão já foi respondido. */

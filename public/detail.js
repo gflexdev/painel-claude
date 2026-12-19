@@ -303,8 +303,8 @@ export function createDetail({
   }
 
   /**
-   * O que pede decisão (decisão 5): o pedido, o cartão de Máquina da filha, a faixa "Concluir a demanda?" ou a Proposta
-   * do Claude, nesta ordem. Os
+   * O que pede decisão (decisão 5): o pedido, o cartão de Máquina da filha, a faixa "Concluir a demanda?" ou a
+   * Proposta do Claude, nesta ordem. Os
    * botões do primeiro ficam no pé; a mensagem fica atrás do botão "Mensagem" (Web-Sessao-Pedido, Cel-Pedido).
    */
   function decisaoAberta() {

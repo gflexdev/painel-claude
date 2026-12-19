@@ -114,6 +114,15 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     return no;
   }
 
+  /** O clique abre o Detalhe pelo app (o voltar dele volta aqui); com Cmd ou Ctrl, o link abre noutra aba. */
+  function abrirPeloApp(link, sessaoId) {
+    link.addEventListener('click', (e) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      aoAbrir(sessaoId);
+    });
+  }
+
   /** Uma Sessão, a linha inteira um link ao Detalhe dela (no celular, um cartão). */
   function linhaDaSessao(s) {
     const viva = sessoes().find((x) => x.id === s.id) ?? { status: s.status, desligada: s.desligada };
@@ -121,12 +130,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const linha = el('a', `demanda-sessao${aparencia.situacao === 'esperando' ? ' espera' : ''}`);
     linha.href = enderecoDaSessao(s.id);
     linha.dataset.foco = `sessao:${s.id}`;
-    // O clique abre o Detalhe pelo app (o voltar dele volta aqui); com Cmd ou Ctrl, o link abre noutra aba.
-    linha.addEventListener('click', (e) => {
-      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      e.preventDefault();
-      aoAbrir(s.id);
-    });
+    abrirPeloApp(linha, s.id);
     pintarSituacao(linha, aparencia);
     const nome = el('span', 'demanda-sessao-nome');
     nome.append(el('span', 'demanda-sessao-titulo', s.nome), el('span', 'demanda-sessao-nota', papelDaSessao(s)));
@@ -162,11 +166,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const linha = el('a', 'demanda-pergunta');
     linha.href = enderecoDaSessao(s.id);
     linha.dataset.foco = `pergunta:${s.id}`;
-    linha.addEventListener('click', (e) => {
-      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      e.preventDefault();
-      aoAbrir(s.id);
-    });
+    abrirPeloApp(linha, s.id);
     const aparencia = aparenciaDe(viva);
     pintarSituacao(linha, aparencia);
     const texto = el('span', 'demanda-pergunta-texto');

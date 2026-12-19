@@ -161,7 +161,7 @@ export function criarCartaoDaFilha({ api, sessaoId, cartao, projeto, agora, aoRe
     marcada = marcadaDePartida(lida);
     pintar();
   }, (error) => {
-    falhaDaEscolha = `Não consegui ler as Máquinas (${error.message}).`;
+    falhaDaEscolha = `Não consegui ler as Máquinas (${error.message}). Abra a página de novo para tentar outra vez, ou recuse a filha.`;
     pintar();
   });
   pintar();

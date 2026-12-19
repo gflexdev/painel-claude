@@ -19,7 +19,7 @@
 .cartao-filha-porque { display: flex; flex-direction: column; gap: var(--cb-esp-1); }
 .cartao-filha-rotulo { padding: 0; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; letter-spacing: 0.02em; }
 .cartao-filha-dados { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--cb-esp-1-5) var(--cb-esp-3-5); margin: 0; font-size: var(--cb-letra); }
-.cartao-filha-dados dt { color: var(--cb-encerrada-texto); }
+.cartao-filha-dados dt { color: var(--cb-tinta-rotulo); }
 .cartao-filha-dados dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--cb-tinta); }
 .cartao-filha-codigo { font-family: var(--cb-fonte-codigo); }
 
@@ -60,7 +60,7 @@
 }
 .cartao-filha-campo { display: grid; gap: var(--cb-esp-2); min-width: 0; color: var(--cb-tinta-suave); font-size: var(--cb-letra-m); }
 .cartao-filha-motivo {
-  width: 100%; min-height: 46px; box-sizing: border-box; padding: 11px var(--cb-esp-3); resize: none;
+  width: 100%; min-height: 46px; box-sizing: border-box; padding: var(--cb-esp-3); resize: none;
   border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 16%, transparent); border-radius: var(--cb-raio-m);
   background: color-mix(in srgb, var(--cb-ceu-fundo) 50%, transparent); color: var(--cb-tinta); font: 400 var(--cb-letra-g) / 1.45 var(--cb-fonte-texto);
 }

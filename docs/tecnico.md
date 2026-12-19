@@ -169,7 +169,7 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 |---|---|
 | `GET /api/stream` | SSE: evento `snapshot` a cada mudança e ping a cada 25 s |
 | `GET /api/sessions` | `{ now, version, usage, sessions: [...] }` (o mesmo snapshot) |
-| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro. Sessão de fora: também `conversa`, `anteriores` e `cortada` (o começo do transcript ficou de fora), lidos do fim do transcript no formato da do motor (`src/conversa-de-fora.js`: no Mac, cada leitura lê só o que o arquivo ganhou; de outra máquina, do que chega por `/remote/transcript`); guarda os últimos 300 itens e marca `cortada` também depois de uma compactação; sem transcript legível, sem os três. Sessão do motor: também `conversa` (os últimos 150 itens; `?pular=N` pula os N mais novos) e `anteriores` (quantos há antes da página), com o resultado de cada Passo cortado e os segredos mascarados (`src/motor-eventos.js#resultadoDoPasso`, `src/mascara.js`), `demanda`, `motorInfo` (com o `modo`), `medicao`, `estado` (o da demanda), `entrega` (a mais nova), `entregas`, `sessoesDaDemanda` e `proposta` (`{ modo, motivo }` ou `null`) |
+| `GET /api/sessions/:id` | detalhe + `summary { lastPrompt, answer, recentTools }` + `permissions[]` com o comando inteiro. Sessão de fora: também `conversa`, `anteriores` e `cortada` (o começo do transcript ficou de fora), lidos do fim do transcript no formato da do motor (`src/conversa-de-fora.js`: no Mac, cada leitura lê só o que o arquivo ganhou; de outra máquina, do que chega por `/remote/transcript`); guarda os últimos 300 itens e marca `cortada` também depois de uma compactação; sem transcript legível, sem os três. Sessão do motor: também `conversa` (os últimos 150 itens; `?pular=N` pula os N mais novos) e `anteriores` (quantos há antes da página), com o resultado de cada Passo cortado e os segredos mascarados (`src/motor-eventos.js#resultadoDoPasso`, `src/mascara.js`), `demanda`, `motorInfo` (com o `modo`), `medicao`, `estado` (o da demanda), `entrega` (a mais nova), `entregas`, `sessoesDaDemanda`, `proposta` (`{ modo, motivo }` ou `null`) e `cartaoFilha` (o cartão de Máquina aberto pela principal, `{ id, titulo, pedido, repositorio, modo, porque, ticket, desde }`, ou `null`) |
 | `POST /api/permissions/:id` | `{ "decision": "allow" \| "deny", "answers"?: { pergunta: opção ou texto \| [opções e texto] } }`. Token **só no cabeçalho**. Responde 410 se o pedido já foi respondido e 400 se faltar resposta |
 | `POST /api/sessions/:id/seen` | tira o "terminou, ver" da sessão |
 | `POST /api/sessions/:id/archive`, `/unarchive` | arquiva ou desarquiva só no painel. Token **só no cabeçalho** |
@@ -183,7 +183,8 @@ na API: ele só serve no link que abre o app, que o guarda e o tira do endereço
 | `POST /api/sessions/:id/modo` | `{ modo }`: troca Investigação ↔ Análise na mesma sessão. 200 `{ status }`; 400 se não for de leitura para leitura; 409 nas sessões de fora |
 | `POST /api/sessions/:id/livre` | `{ pedido, comEntrega? }` (pedido até 4000): abre uma sessão Livre na mesma demanda, máquina, pasta e modelo, com a entrega mais nova anexada (que fica respondida), e encerra a de leitura. 200 `{ sessionId }`; 400 com o motivo; 403 com o Ajuste "Abrir sessões" (`launch`) desligado; 409 se já há um Passar para Livre dessa sessão em andamento; a de leitura continua se a nova falhar |
 | `POST /api/sessions/:id/proposta` | `{ aceitar: false }`: descarta a proposta de modo (aceitar é `/modo` ou `/livre`) |
-| `GET /api/demandas/:id` | a página da Demanda: `{ demanda: { id, titulo, projeto, cliente, criadaEm, concluidaEm }, estado, sessoes: [{ id, nome, papel, modo, maquina, branch, base, status, desligada, deFora }] }` (as do motor e depois as ligadas, com `deFora`). Só o token; 404 sem a demanda; 409 sem o banco |
+| `POST /api/sessions/:id/filha` | a resposta do dono ao cartão de Máquina da principal `:id` (#243): `{ cartao, maquina }` abre a filha na Máquina, na pasta do projeto lá (ou no repositório de dentro dela), e responde à `abrir_filha` com o id; `{ cartao, recusar: true, motivo }` (até 500) responde com o motivo. Abrir pede o Ajuste `launch` (403); recusar, não. 200 `{ sessionId }` (a filha) ou, na recusa, `{ id }` (a principal); 400 com o motivo (Máquina fora da lista, projeto sem pasta nela, motivo vazio); 409 se o cartão já foi respondido ou ainda está abrindo |
+| `GET /api/demandas/:id` | a página da Demanda: `{ demanda: { id, titulo, projeto, cliente, criadaEm, concluidaEm }, estado, espera: [{ sessaoId, cartao }], sessoes: [{ id, nome, papel, modo, maquina, branch, base, ticket, status, desligada, deFora }] }` (as do motor e depois as ligadas, com `deFora`; `papel` é `principal` ou `filha`; `espera`, os cartões de Máquina abertos). Só o token; 404 sem a demanda; 409 sem o banco |
 | `POST /api/demandas/:id/concluir`, `/continuar` | concluir grava `concluida_em`, responde a entrega mais nova e encerra as sessões vivas; continuar só responde a entrega. 200 `{ changed }`; 404 sem a demanda; 409 "o motor está desligado" se o motor está desligado |
 | `GET /api/projetos` | `?escondidos=1` traz os escondidos. `{ grupos: [{ cliente, fichaPensados?, projetos: [{ nome, cliente, escondido, demandasAbertas, suaVez, rodando, ultimaAtividade }] }], escondidos }`: um grupo por Cliente cadastrado, em ordem de nome (o Cliente sem projeto vem com o grupo vazio), e o sem cliente por último; sua vez primeiro. 409 "o motor está desligado" sem o banco |
 | `GET /api/projetos/:nome` | nome sem diferença de maiúsculas. `{ projeto: { nome, cliente, escondido, repositorios, apelidos }, sessoes, demandas: { abertas, concluidas, totalConcluidas }, acoes, pastas }` (as pastas cadastradas, as da escolha primeiro; `acoes`: as 20 Ações da Mesa mais novas de todas as raias, `{ id, raia, titulo, estado, quem, pedidaEm, encerradaEm }`); 400 nome inválido; 404 sem o projeto |
@@ -282,7 +283,9 @@ O nome do quadro nos Quadros e o detalhe da sessão ligada levam à página.
   estrangeira (renomear o Cliente leva os projetos na mesma transação; apagar o que tem projeto é recusado). A 18 fez
   de cada cliente em texto um Cliente (a grafia do projeto mais antigo vence). A migração 19 (#234) põe em `cliente.ficha`
   os Blocos gravados da Ficha do cliente, em JSON (`[{ chave, titulo?, texto, nada, bancos? }]`, só os que não estão
-  vazios); os fixos, o teto e a conta dos caracteres estão em `public/blocos.js`, que o servidor e a tela usam.
+  vazios); os fixos, o teto e a conta dos caracteres estão em `public/blocos.js`, que o servidor e a tela usam. A
+  migração 20 (#243) dá à `sessao` o `principal_id` (a filha aponta para a principal; o papel vem dele), o `titulo` (o
+  nome que a principal deu à filha) e o `ticket` (`dono/repo#N`, que entra no nome da branch e nas Regras).
 - **Em que projeto uma sessão cai** (`projetoDe`, `src/projetos.js`): pela pasta (a cadastrada daquela máquina ou
   dentro dela, a mais longa vence), depois pelo nome (o do projeto, os repositórios e apelidos, e o nome de pasta que
   é de um projeto só). O servidor guarda o cadastro em memória e o relê ao salvar; cada sessão ganha
@@ -602,6 +605,13 @@ mensagens entre sessões nem lê arquivos internos do Claude Code).
 - **Ferramentas do painel:** um servidor `createSdkMcpServer({ name: 'painel' })` por sessão de leitura
   (`src/ferramentas-painel.js`): `mcp__painel__entregar({ tipo, texto })` grava a entrega na demanda e
   `mcp__painel__propor_modo({ modo, motivo })` guarda a proposta em `sessao.proposta_*`. O hook as libera sem cartão.
+  A filha não as recebe. A **principal** de uma Demanda (em todo modo; no Livre, só ela, com `allowedTools`) recebe
+  `mcp__painel__abrir_filha({ titulo, pedido, repositorio, modo, porque, ticket? })` (#243, `src/filha.js` valida): a
+  chamada põe o cartão de Máquina na memória do motor (a principal fica "esperando você") e só volta com a resposta do
+  dono pela `POST /api/sessions/:id/filha`, ou quando a principal é encerrada, desligada ou interrompida. Um cartão por
+  vez. A filha abre na mesma Demanda, com o modelo e a vigia da principal, na Família dela, num worktree próprio no
+  Livre (`painel/<título>-<N do Ticket>-<id>`). O tempo da chamada não tem limite: o padrão do SDK para as
+  ferramentas de MCP não corta.
 - **Instrução do modo:** vai como prefixo do primeiro pedido, entre `[Instrução do modo X]` e `[Fim da instrução]`,
   e na troca como "Modo agora: X." mais a instrução. A conversa separa o prefixo num item recolhível.
 - **Roteiro da principal** (ADR 0016, #242): a sessão de uma Demanda leva no primeiro pedido, depois da instrução do
