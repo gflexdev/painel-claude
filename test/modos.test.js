@@ -89,3 +89,17 @@ test('a Investigação de uma Divergência: a instrução própria, sem entregar
   assert.deepEqual(itensDoPedido(pedido, 1).itens.map((i) => i.tipo), ['instrucao', 'voce']);
   assert.equal(itensDoPedido(pedido, 1).visivel, 'o retrato');
 });
+
+test('o Roteiro vai depois da instrução do modo e antes do pedido; a conversa (e o histórico) o separa num item', () => {
+  const roteiro = { titulo: 'Roteiro da Sessão principal', texto: '1. Levante.\n2. Planeje.' };
+  assert.equal(primeiroPedido('livre', 'Faça', { roteiro }), '[Roteiro da Sessão principal]\n1. Levante.\n2. Planeje.\n[Fim do roteiro]\n\nFaça');
+  const leitura = primeiroPedido('analise', 'Planeje a Spec', { roteiro });
+  const { itens, visivel } = itensDoPedido(leitura, 3);
+  assert.deepEqual(itens, [
+    { tipo: 'instrucao', titulo: 'Instrução do modo Análise', texto: instrucaoDoModo('analise'), em: 3 },
+    { tipo: 'instrucao', titulo: 'Roteiro da Sessão principal', texto: '1. Levante.\n2. Planeje.', em: 3 },
+    { tipo: 'voce', texto: 'Planeje a Spec', em: 3 },
+  ]);
+  assert.equal(visivel, 'Planeje a Spec');
+  assert.deepEqual(itensDoPedido('[Roteiro da Sessão principal]\nsem o fim', 1).itens, [{ tipo: 'voce', texto: '[Roteiro da Sessão principal]\nsem o fim', em: 1 }]);
+});

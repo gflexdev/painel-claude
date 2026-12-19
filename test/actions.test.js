@@ -50,9 +50,9 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
   const motor = {
     disponivel: () => !semClaude,
     conhece: (id) => doMotor.has(id),
-    abrir: async ({ dono, modelo, pedido, maquina, modo }) => {
+    abrir: async ({ dono, modelo, pedido, maquina, modo, roteiro }) => {
       if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
-      calls.push(['abrir', { pasta: dono.pasta, titulo: dono.titulo, modelo, pedido, maquina, modo }]);
+      calls.push(['abrir', { pasta: dono.pasta, titulo: dono.titulo, modelo, pedido, maquina, modo, roteiro }]);
       doMotor.add('nova-1');
       return 'nova-1';
     },
@@ -127,12 +127,11 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
 }
 
 test('Nova demanda: só abre na pasta que existe na máquina; a filha não confere', async () => {
-  const ausente = await setup({ features: { launch: true }, pastasAusentes: [NA_VPS] });
+  const ausente = await setup({ features: { launch: true }, pastasAusentes: [PROJECT] });
   try {
-    const naVps = await ausente.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' });
-    assert.deepEqual([naVps.status, naVps.body.error], [400, `a pasta ${NA_VPS} não existe na vps-dev; clone antes ou escolha outra máquina`]);
+    const noMac = await ausente.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' });
+    assert.deepEqual([noMac.status, noMac.body.error], [400, `a pasta ${PROJECT} não existe no Mac; clone antes`]);
     assert.equal(ausente.demandas.length, 0, 'nada é criado');
-    assert.equal((await ausente.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x' })).status, 200);
   } finally {
     await ausente.close();
   }
@@ -306,16 +305,15 @@ test('GET /api/projects: os projetos cadastrados, com a pasta de cada máquina',
   }
 });
 
-test('Nova demanda numa VPS: a pasta tem de ser a cadastrada naquela máquina; a filha abre na máquina da mãe', async () => {
+test('Nova demanda: a Sessão principal abre sempre no Mac do painel, na pasta do projeto lá; a filha abre na máquina da mãe', async () => {
   const app = await setup({ features: { launch: true } });
   try {
-    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', maquina: 'vps-dev' })).status, 400);
-    const semMaquina = await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-x' });
-    assert.deepEqual([semMaquina.status, semMaquina.body.error], [400, 'escolha uma máquina da lista']);
-    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' })).status, 200);
+    const daVps = await app.post('/api/demandas', { titulo: 'T', pasta: NA_VPS, pedido: 'x', maquina: 'vps-dev' });
+    assert.deepEqual([daVps.status, daVps.body.error], [400, 'escolha uma pasta de projeto da lista'], 'a pasta de outra Máquina não serve');
+    assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', maquina: 'vps-dev' })).status, 200, 'a Máquina pedida não conta');
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 'mv', pedido: 'x' })).status, 200);
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'x', maquina: 'vps-dev' })).status, 200);
-    assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta]), [['vps-dev', NA_VPS], ['vps-dev', NA_VPS], ['mac', PROJECT]]);
+    assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta, a.roteiro]), [['mac', PROJECT, true], ['vps-dev', NA_VPS, false], ['mac', PROJECT, false]], 'só a principal leva o Roteiro');
   } finally {
     await app.close();
   }
@@ -572,7 +570,7 @@ test('abrirDemanda: a pasta, a máquina e o claude conferidos; o caminho bom gra
   assert.equal(demandas[0].id, aberta.demandaId);
   assert.deepEqual(chamadas[0].dono, { tipo: 'demanda', ...demandas[0] });
   assert.deepEqual({ ...chamadas[0], dono: undefined }, {
-    dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao',
+    dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao', roteiro: true,
   });
   assert.deepEqual(vigiadas, ['sessao-1']);
 });

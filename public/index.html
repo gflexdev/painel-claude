@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="mesa-ficha.css">
   <link rel="stylesheet" href="auditoria.css">
   <link rel="stylesheet" href="financas.css">
+  <link rel="stylesheet" href="demanda.css">
   <link rel="stylesheet" href="celular.css">
   <link rel="stylesheet" href="folhas.css">
   <link rel="stylesheet" href="mobile.css">
@@ -139,6 +140,7 @@
         <section id="mesa" class="mesa" aria-label="Mesa" hidden></section>
         <section id="auditoria" class="projetos auditoria" aria-label="Auditoria" hidden></section>
         <section id="financas" class="projetos financas" aria-label="Finanças" hidden></section>
+        <section id="demanda" class="projetos demanda" aria-label="Demanda" hidden></section>
         <!-- Palco sem sessão (#56): abertura, vazio e sem conexão, com o loop da Situação (vazio-view.js). -->
         <section id="empty" class="vazio" data-estado="abertura" aria-labelledby="vazio-titulo">
           <div class="vazio-midia" aria-hidden="true"></div>
@@ -373,7 +375,7 @@
       <header class="picker-head">
         <div>
           <h2 id="launch-title">Nova demanda</h2>
-          <p id="launch-sub" class="picker-sub">Abre uma sessão no modo que você escolher. <b>Livre</b>, você conduz; <b>Investigação</b> e <b>Análise</b> só leem e entregam à demanda.</p>
+          <p id="launch-sub" class="picker-sub">Abre a Sessão principal da Demanda. <b>Livre</b>, você conduz; <b>Investigação</b> e <b>Análise</b> só leem e entregam à Demanda.</p>
         </div>
         <form method="dialog"><button class="close" type="submit" aria-label="Fechar"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
       </header>
@@ -396,12 +398,11 @@
           </div>
           <span id="launch-project-ajuda" class="launch-rede"></span>
         </div>
-        <fieldset id="launch-maquina-row" class="launch-field launch-maquinas-campo">
-          <legend>Máquina</legend>
-          <div id="launch-maquinas" class="launch-maquinas"></div>
-          <p id="launch-porque" class="launch-porque" aria-live="polite"></p>
-          <span id="launch-caminho" class="launch-ajuda"></span>
-        </fieldset>
+        <!-- Quadro Web-Demanda-Nova: a principal abre sempre no Mac do painel; a escolha de Máquina é das filhas. -->
+        <p id="launch-onde" class="launch-onde">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+          <span id="launch-onde-texto"></span>
+        </p>
         <!-- Quadro NovaDemanda: um cartão por modo; os de leitura marcam Opus e mostram a ajuda da trava. -->
         <fieldset id="launch-modo-row" class="launch-field launch-modos-campo">
           <legend>Modo</legend>

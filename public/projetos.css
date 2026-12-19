@@ -399,3 +399,11 @@ textarea.bloco-entrada { min-height: 120px; resize: vertical; }
   .bloco .projeto-tag button { position: relative; }
   .bloco .projeto-tag button::after { content: ''; position: absolute; inset: -10px; }
 }
+/* Onde a principal abre (Web-Demanda-Nova): a linha neutra no lugar da escolha de Máquina. */
+.launch-onde {
+  display: flex; gap: var(--cb-esp-2-5); align-items: flex-start; margin: 0; padding: var(--cb-esp-3) var(--cb-esp-3-5);
+  border-radius: var(--cb-raio-m); background: var(--cb-fosco-fundo); border: var(--cb-fosco-borda);
+  font-size: var(--cb-letra); line-height: 1.45; color: var(--cb-tinta-suave);
+}
+.launch-onde svg { flex: none; margin-top: 1px; }
+.launch-onde b { font-weight: 600; color: var(--cb-tinta-forte); white-space: nowrap; }

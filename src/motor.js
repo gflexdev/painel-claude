@@ -25,6 +25,7 @@ import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-pai
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
 import { regrasDoPainel } from './regras-painel.js';
+import { ROTEIRO_DA_PRINCIPAL } from './roteiros.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
 import { describeTool } from './tools.js';
 import { ganchosDaTrava } from './trava-motor.js';
@@ -560,9 +561,10 @@ export function createMotor(deps) {
 
   /**
    * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta, projeto }`) no modo pedido, na máquina pedida, e
-   * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). Devolve o id; lança com o motivo.
+   * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). A sessão de uma Demanda leva o
+   * Roteiro da principal, menos com `roteiro: false` (a filha antiga). Devolve o id; lança com o motivo.
    */
-  async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre' }) {
+  async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre', roteiro = true }) {
     const id = gerarId();
     const donoDaSessao = dono.tipo === 'acao' ? { acaoId: dono.id } : { demandaId: dono.id };
     banco.criarSessao({ id, ...donoDaSessao, modo, maquina, modelo, cwd: dono.pasta, abertaEm: agora() });
@@ -573,8 +575,10 @@ export function createMotor(deps) {
     const pronto = prepararWorktree(id, dono, modo).then(() => iniciar(id, { cwd: pastaDe(banco.sessao(id)), modelo, retomar: false }));
     abrindo.set(id, pronto);
     try {
-      // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js).
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao' }));
+      // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
+      // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
+      const deDemanda = dono.tipo === 'demanda';
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: deDemanda && roteiro ? ROTEIRO_DA_PRINCIPAL : null }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {

@@ -10,6 +10,7 @@ import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
 import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 import { regrasDoPainel } from '../src/regras-painel.js';
+import { ROTEIRO_DA_PRINCIPAL } from '../src/roteiros.js';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRunner } from '../src/carga-rotas.js';
@@ -21,6 +22,8 @@ const PLANO = { apiKeySource: 'none', apiProvider: 'firstParty' };
 const assentar = async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => { setImmediate(resolve); }); };
 const nomes = (store) => store.eventos.map((evento) => evento.hook_event_name);
 const tipos = (itens) => itens.map((item) => item.tipo);
+/** O primeiro pedido da principal de uma Demanda: o Roteiro na frente (src/roteiros.js). */
+const comRoteiro = (pedido, modo = 'livre') => primeiroPedido(modo, pedido, { roteiro: ROTEIRO_DA_PRINCIPAL });
 const fim = (extra = {}) => ({ type: 'result', subtype: 'success', is_error: false, modelUsage: {}, ...extra });
 
 /** query falso: guarda as opções, lê a fila de entrada como o SDK e entrega o que o teste empurra. */
@@ -198,7 +201,7 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     assert.equal(options.env.PAINEL_MOTOR, '1');
     assert.equal('spawnClaudeCodeProcess' in options, false);
     assert.ok(store.origens.every((origem) => origem === null), 'no Mac, os eventos vão sem máquina');
-    assert.deepEqual(recebidas, ['Investigue a consulta']);
+    assert.deepEqual(recebidas, [comRoteiro('Investigue a consulta')]);
     assert.deepEqual(banco.sessao(id), {
       id, demandaId: 'd1', modo: 'livre', maquina: 'mac', modelo: 'haiku', cwd: '/u/dev/loja', abertaEm: 1000, encerradaEm: null,
       propostaModo: null, propostaMotivo: null, acaoId: null, worktree: null, branch: null, base: null,
@@ -213,6 +216,44 @@ test('abrir: modo Livre, o claude instalado, o id escolhido antes, o ambiente li
     if (antes === undefined) delete process.env.ANTHROPIC_API_KEY;
     else process.env.ANTHROPIC_API_KEY = antes;
   }
+});
+
+test('a principal de uma Demanda abre no Mac do painel, com o Roteiro dela no primeiro pedido e à parte na conversa', async () => {
+  const { motor, abertas, store, banco, run } = montar();
+  const id = await abrir(motor, 'Levante a Spec #223');
+  await assentar();
+  const [q] = abertas;
+  assert.equal(banco.sessao(id).maquina, 'mac');
+  assert.equal(q.options.cwd, '/u/dev/loja');
+  assert.deepEqual(run.chamadas, [], 'no Mac, nada vai por ssh');
+  assert.equal(q.recebidas.length, 1, 'o Roteiro e o pedido numa mensagem só');
+  assert.ok(q.recebidas[0].startsWith('[Roteiro da Sessão principal]\n'), 'não pode começar com "<": o histórico descartaria');
+  assert.ok(q.recebidas[0].endsWith('\n[Fim do roteiro]\n\nLevante a Spec #223'));
+  for (const quando of ['limpar o contexto', 'separar um Ticket', 'rodar em paralelo', 'rede de outra Máquina']) {
+    assert.match(q.recebidas[0], new RegExp(quando), `o Roteiro diz quando propor uma filha: ${quando}`);
+  }
+  assert.equal(store.eventos.find((e) => e.hook_event_name === 'UserPromptSubmit').prompt, 'Levante a Spec #223');
+  const conversa = await motor.conversa(id);
+  assert.deepEqual(tipos(conversa), ['instrucao', 'voce']);
+  assert.equal(conversa[0].titulo, 'Roteiro da Sessão principal');
+  assert.equal(conversa[1].texto, 'Levante a Spec #223');
+});
+
+test('a principal de leitura leva a instrução do modo e o Roteiro, cada um num item; a sessão da Ação e a filha antiga, sem Roteiro', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda(DEMANDA);
+  registrarAcao(banco);
+  const { motor, abertas } = montar({ banco });
+  const id = await abrirLeitura(motor, 'analise', 'Planeje');
+  await motor.abrir({ dono: DA_ACAO, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', modo: 'revisao' });
+  await assentar();
+  assert.deepEqual(tipos(await motor.conversa(id)), ['instrucao', 'instrucao', 'voce']);
+  assert.deepEqual((await motor.conversa(id)).slice(0, 2).map((i) => i.titulo), ['Instrução do modo Análise', 'Roteiro da Sessão principal']);
+  assert.deepEqual(abertas[1].recebidas, ['/jp:pr-review 1015 --session']);
+  // A filha antiga (Nova demanda filha) é de uma Demanda, mas não a conduz: sem o Roteiro.
+  await motor.abrir({ dono: { tipo: 'demanda', ...DEMANDA }, modelo: 'opus', pedido: 'Revise o texto', roteiro: false });
+  await assentar();
+  assert.deepEqual(abertas[2].recebidas, ['Revise o texto']);
 });
 
 test('conta fora do plano: recusa antes do primeiro pedido, fecha e nada roda pela API', async () => {
@@ -250,7 +291,7 @@ test('o stream vira eventos de hook, itens da conversa e a medição do turno', 
   assert.deepEqual(nomes(store), ['SessionStart', 'UserPromptSubmit', 'SessionStart', 'PreToolUse', 'PostToolUse', 'Stop']);
   assert.equal(store.eventos[3].tool_name, 'Bash');
   assert.equal(store.eventos[3].cwd, '/u/dev/loja');
-  assert.deepEqual(tipos(await motor.conversa(id)), ['voce', 'ferramenta', 'claude']);
+  assert.deepEqual(tipos(await motor.conversa(id)), ['instrucao', 'voce', 'ferramenta', 'claude']);
   assert.equal(motor.seq(id), 3);
   assert.equal(banco.medicao(id).turnos, 1);
   assert.equal(banco.medicao(id).total.saida, 5);
@@ -264,7 +305,7 @@ test('mensagem no meio do turno entra na fila (queued); com o turno acabado, abr
   await assentar();
   assert.equal(await motor.enviar(id, 'terceiro'), 'delivered');
   await assentar();
-  assert.deepEqual(abertas[0].recebidas, ['primeiro', 'segundo', 'terceiro']);
+  assert.deepEqual(abertas[0].recebidas, [comRoteiro('primeiro'), 'segundo', 'terceiro']);
   assert.equal(abertas.length, 1);
 });
 
@@ -531,7 +572,7 @@ test('mensagem de outra tela durante o abrir espera o mesmo processo: nada de se
   assert.equal(await envio, 'queued');
   await assentar();
   assert.equal(abertas.length, 1);
-  assert.deepEqual(abertas[0].recebidas, ['primeiro', 'da outra tela']);
+  assert.deepEqual(abertas[0].recebidas, [comRoteiro('primeiro'), 'da outra tela']);
 });
 
 test('processo que cai enquanto a conta é conferida: o abrir recusa e não fica sessão viva', async () => {
@@ -922,10 +963,10 @@ test('Investigação: a trava e o servidor do painel no query; a instrução na 
   assert.equal(q.options.hooks.PreToolUse[0].onFailure, 'block');
   assert.equal(q.options.hooks.PreSkillShellCommand.length, 1);
   assert.equal(q.options.mcpServers.painel.name, 'painel');
-  assert.deepEqual(q.recebidas, [primeiroPedido('investigacao', 'Ache a duplicidade')]);
+  assert.deepEqual(q.recebidas, [comRoteiro('Ache a duplicidade', 'investigacao')]);
   assert.equal(store.eventos.find((e) => e.hook_event_name === 'UserPromptSubmit').prompt, 'Ache a duplicidade');
   const conversa = await motor.conversa(id);
-  assert.deepEqual(tipos(conversa), ['instrucao', 'voce']);
+  assert.deepEqual(tipos(conversa), ['instrucao', 'instrucao', 'voce']);
   assert.equal(conversa[0].titulo, 'Instrução do modo Investigação');
 });
 
@@ -1131,7 +1172,7 @@ test('passar para Livre: sessão nova na mesma demanda, máquina e modelo, com o
   await assentar();
   assert.equal(nova, 'sessao-2');
   assert.deepEqual([banco.sessao(nova).modo, banco.sessao(nova).demandaId, banco.sessao(nova).modelo, banco.sessao(nova).maquina], ['livre', 'd1', 'opus', 'mac']);
-  assert.deepEqual(abertas[1].recebidas, ['Siga a entrega abaixo.\n\nEntrega da Investigação:\n\n## Causa']);
+  assert.deepEqual(abertas[1].recebidas, [comRoteiro('Siga a entrega abaixo.\n\nEntrega da Investigação:\n\n## Causa')]);
   assert.equal('hooks' in abertas[1].options, false, 'na Livre, Edit passa como hoje');
   assert.equal(banco.sessao(id).encerradaEm, 1000);
   assert.equal(banco.sessao(id).propostaModo, null);
@@ -1283,7 +1324,7 @@ test('Regras do painel: a sessão nova da Demanda no Mac recebe o papel, a Deman
   await assentar();
   assert.equal(regrasQueChegaram(abertas[0]), regrasDoPainel({ dono: { tipo: 'demanda', titulo: 'Filtro de período' }, maquina: 'mac-m4', pasta: '/u/dev/loja' }));
   assert.match(abertas[0].options.systemPrompt.append, /Sessão principal da Demanda «Filtro de período».*na Máquina mac-m4\./);
-  assert.deepEqual(abertas[0].recebidas, ['Investigue a consulta'], 'as Regras não entram no pedido');
+  assert.deepEqual(abertas[0].recebidas, [comRoteiro('Investigue a consulta')], 'as Regras não entram no pedido');
 });
 
 test('Regras do painel: sem o Mac na lista, a Máquina é "Mac"; na VPS, a pasta de lá e o nome dela', async () => {

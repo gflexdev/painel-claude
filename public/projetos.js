@@ -274,9 +274,6 @@ export const projetoDaGaveta = (linha) => ({
   nome: linha.nome, cliente: linha.clienteCadastrado ?? null, pastas: Object.fromEntries(linha.pastas.map((p) => [p.maquina, p.caminho])), repositorios: [], apelidos: [],
 });
 
-/** O aviso da Nova demanda para o projeto pedido que não tem pasta em nenhuma máquina da escolha. */
-export const avisoSemPasta = (nome) => `O projeto "${nome}" ainda não tem pasta em nenhuma máquina.`;
-
 // ---------- bloco Dev-flow (PR 8, 3.13) ----------
 
 const CHAVES_DO_DEVFLOW = Object.freeze([

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, avisoSemPasta, cabecaDeLigar, botoesDaGaveta, chipDoEstado, chipsDaSessao, detalheDoEstado,
+  avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, cabecaDeLigar, botoesDaGaveta, chipDoEstado, chipsDaSessao, detalheDoEstado,
   clienteDaGaveta, clienteDoEndereco, opcoesDoCliente, recusaDoApagarCliente, rotaDoCliente,
   comApelido, contaDoProjeto, estadoDaPasta, linhasDoDevflow, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
   projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
@@ -162,7 +162,6 @@ test('gaveta: o resumo, o aviso do log-job e a linha do cliente', () => {
   const linha = { nome: 'jaguar-beta', cliente: 'hering', clienteCadastrado: 'Hering', pastas: [{ maquina: 'mac', caminho: '/u/dev/jaguar-beta' }] };
   assert.deepEqual(projetoDaGaveta(linha), { nome: 'jaguar-beta', cliente: 'Hering', pastas: { mac: '/u/dev/jaguar-beta' }, repositorios: [], apelidos: [] });
   assert.equal(projetoDaGaveta({ ...linha, clienteCadastrado: null }).cliente, null);
-  assert.equal(avisoSemPasta('jaguar-beta'), 'O projeto "jaguar-beta" ainda não tem pasta em nenhuma máquina.');
 });
 
 test('bloco Dev-flow: só as raias com topologia deste projeto (sem diferença de maiúsculas), com as três chaves', () => {

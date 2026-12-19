@@ -65,7 +65,7 @@ async function conferirAbertura({ motor, pastaExiste, log }, maquina, pasta, con
     log(`pasta da sessão não conferida na ${maquina}: ${error.message}`);
     throw falha(502, `não consegui falar com a máquina para conferir a pasta ${onde}`);
   }
-  if (!existe) throw falha(400, `a pasta ${pasta} não existe ${onde}; clone antes ou escolha outra máquina`);
+  if (!existe) throw falha(400, `a pasta ${pasta} não existe ${onde}; clone antes${maquina === MAC_ID ? '' : ' ou escolha outra máquina'}`);
   if (!motor.disponivel()) {
     throw falha(502, 'não achei o comando claude neste Mac; rode o instalador de novo num terminal em que `claude` funcione');
   }
@@ -79,11 +79,11 @@ const falha = (status, texto) => Object.assign(new Error(texto), { status });
  * @param {object} deps banco, motor, pastaExiste(maquina, caminho), vigia ({ watch }), log(linha)
  */
 export function createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }) {
-  return async function abrirDemanda({ titulo, pasta, projeto, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, aoAbrir }) {
+  return async function abrirDemanda({ titulo, pasta, projeto, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, roteiro = true, aoAbrir }) {
     await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta, conferirPasta);
     const demanda = novaDemanda({ titulo, pasta, projeto });
     banco.criarDemanda(demanda);
-    const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo });
+    const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo, roteiro });
     aoAbrir?.(sessionId);
     if (vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
     log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${modo}, ${modelo}, ${maquina})`);
@@ -212,9 +212,9 @@ export function createActionRoutes(deps) {
   }
 
   /**
-   * Nova demanda: cria a demanda (modo Livre) e abre a sessão pelo motor, na máquina pedida (sem `maquina`, o Mac).
-   * A pasta tem de ser a cadastrada de um projeto naquela máquina. A filha abre na máquina e na pasta da mãe, que tem
-   * de estar dentro da pasta de um projeto. A demanda grava o nome do projeto cadastrado.
+   * Nova demanda: cria a demanda e abre a Sessão principal dela pelo motor, sempre no Mac do painel (ADR 0014; o
+   * `maquina` do corpo não conta). A pasta tem de ser a cadastrada de um projeto no Mac. A filha abre na máquina e na
+   * pasta da mãe, que tem de estar dentro da pasta de um projeto. A demanda grava o nome do projeto cadastrado.
    * A vigia liga na hora: o id já existe.
    */
   async function handleDemanda(req, res) {
@@ -225,9 +225,7 @@ export function createActionRoutes(deps) {
     const parent = parentId ? store.get(parentId) : null;
     // Mãe de outra máquina vinda pelos hooks o painel só olha; a do motor numa VPS pode ter filha.
     if (body.parentId && (!parent || (parent.machine && !parent.motor))) return sendJson(res, 404, { success: false, error: 'sessão mãe não encontrada' });
-    const maquina = parent ? (parent.machine ?? MAC_ID) : (body.maquina ?? MAC_ID);
-    // includes recusa também o que não for texto.
-    if (!maquinas().includes(maquina)) return sendJson(res, 400, { success: false, error: 'escolha uma máquina da lista' });
+    const maquina = parent ? (parent.machine ?? MAC_ID) : MAC_ID;
     let pedido;
     let projeto;
     try {
@@ -246,7 +244,8 @@ export function createActionRoutes(deps) {
     }
     try {
       const aberta = await abrirDemanda({
-        ...pedido, projeto, maquina, conferirPasta: !parent, aoAbrir: parentId ? (id) => panel.adopt(id, { parentId }) : null,
+        // A filha antiga (Nova demanda filha) não é a principal: sem o Roteiro dela.
+        ...pedido, projeto, maquina, conferirPasta: !parent, roteiro: !parent, aoAbrir: parentId ? (id) => panel.adopt(id, { parentId }) : null,
       });
       return sendJson(res, 200, { success: true, data: { ...aberta, vigiar: pedido.vigiar } });
     } catch (error) {

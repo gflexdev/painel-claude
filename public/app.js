@@ -36,6 +36,8 @@ import { createAuditoriaView } from './auditoria-view.js';
 import { ENDERECO_DA_AUDITORIA, ehAuditoria } from './auditoria.js';
 import { createFinancasView } from './financas-view.js';
 import { ENDERECO_DE_FINANCAS, ehFinancas } from './financas.js';
+import { createDemandaView } from './demanda-view.js';
+import { demandaDaRota } from './demanda.js';
 import { pintarSituacao, sessionFromHash } from './format.js';
 import { esquecerPreferenciasAntigas, readPref, writePref } from './prefs.js';
 import { MIDIA_DO_CELULAR, VISOES, VISAO_INICIAL, menuGuardado, menuNoTrilho, rodapeDoMenu, telaDaVisao, visaoComArtigo, visaoInicial, visaoNoCelular, voltarPara } from './navegacao.js';
@@ -281,6 +283,8 @@ function escolherVisao(visao, projeto = null) {
     history.replaceState(null, '', location.pathname + location.search);
     detail.close();
   }
+  // A página da Demanda abre por cima da visão: escolher uma visão sai dela.
+  if (demandaDaRota(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   writePref(VISAO_KEY, visao);
   menu.marcar(visao);
   // A página de um projeto é endereço: sem ela pedida, o endereço sai (e o menu na página volta à lista).
@@ -437,6 +441,25 @@ const auditoria = createAuditoriaView({ raiz: $('auditoria'), api, agora: server
 /** Finanças: relê GET /api/financas ao abrir e a cada minuto com a tela aberta. */
 const financas = createFinancasView({ raiz: $('financas'), api, agora: serverNow });
 
+/**
+ * A página da Demanda (#242): uma tela fora do menu, em #/demanda/<id>, por cima da visão de onde abriu. O ‹ volta a
+ * essa visão pelo histórico; aberta de um link de fora, só tira o endereço.
+ */
+const demanda = createDemandaView({
+  raiz: $('demanda'),
+  api,
+  agora: serverNow,
+  features: () => snapshot.features ?? {},
+  sessoes: () => snapshot.sessions,
+  nomeDoVoltar: () => (history.state?.demandaDe === 'sessao' ? 'Sessão' : VISOES.find((v) => v.id === menu.atual()).nome),
+  aoAbrir: openSession,
+  aoVoltar: () => {
+    if (history.state?.demandaDe) return history.back();
+    history.replaceState(null, '', location.pathname + location.search);
+    return render();
+  },
+});
+
 const TELAS = {
   quadros: { raiz: ui.grid, desenhar: renderGrid },
   agora: { raiz: ui.agora, desenhar: renderAgora },
@@ -446,6 +469,7 @@ const TELAS = {
   mesa: { raiz: $('mesa'), desenhar: () => mesa.desenhar(), sair: () => mesa.sair() },
   auditoria: { raiz: $('auditoria'), desenhar: () => auditoria.desenhar(), sair: () => auditoria.sair() },
   financas: { raiz: $('financas'), desenhar: () => financas.desenhar(), sair: () => financas.sair() },
+  demanda: { raiz: $('demanda'), desenhar: () => demanda.desenhar(demandaDaRota(location.hash)) },
 };
 
 function render() {
@@ -454,14 +478,15 @@ function render() {
   shown = naFila(visiveis, celular.matches ? null : filas.atual());
   filas.atualizar(contarFilas(snapshot.sessions));
   const visao = menu.atual();
-  const tela = TELAS[telaDaVisao(visao)];
+  const naDemanda = Boolean(demandaDaRota(location.hash));
+  const tela = naDemanda ? TELAS.demanda : TELAS[telaDaVisao(visao)];
   const asking = !ui.tokenForm.hidden;
   lado = ladoAgora();
   document.body.dataset.visao = visao;
   if (lado) document.body.dataset.detalheLado = lado;
   else delete document.body.dataset.detalheLado;
   marcarTrilho();
-  ui.titulo.textContent = VISOES.find((v) => v.id === visao).nome;
+  ui.titulo.textContent = naDemanda ? 'Demanda' : VISOES.find((v) => v.id === visao).nome;
   // Com o detalhe ao lado, a lista compacta (ou nada, abaixo de 1100 px) fica no lugar da visão; fechar o detalhe a traz de volta.
   const raizAberta = lado ? null : tela.raiz;
   new Set(Object.values(TELAS).map((t) => t.raiz)).forEach((raiz) => { raiz.hidden = asking || raiz !== raizAberta; });
@@ -623,6 +648,17 @@ function abrirFinancasDoEndereco() {
   else if (ehFinancas(location.hash)) financas.desenhar();
 }
 
+/**
+ * #/demanda/<id> (o título da Demanda no Detalhe, um link guardado): a página da Demanda. Vindo de dentro do painel, a
+ * entrada guarda a visão de origem, para o ‹ voltar a ela pelo histórico.
+ */
+function abrirDemandaDoEndereco(event) {
+  // Do Detalhe (o nome da Demanda), o ‹ volta à Sessão; de uma visão, a ela.
+  const doDetalhe = event && sessaoDaRota(new URL(event.oldURL).hash);
+  if (event && demandaDaRota(location.hash) && !history.state) history.replaceState({ demandaDe: doDetalhe ? 'sessao' : menu.atual() }, '', location.href);
+  render();
+}
+
 /** Reconexão do SSE: começa em 1 s e dobra até 30 s; volta ao começo quando chega um snapshot. */
 const RETRY_START_MS = 1000;
 const RETRY_MAX_MS = 30_000;
@@ -729,10 +765,13 @@ window.addEventListener('hashchange', abrirProjetoDoEndereco);
 window.addEventListener('hashchange', abrirMesaDoEndereco);
 window.addEventListener('hashchange', abrirAuditoriaDoEndereco);
 window.addEventListener('hashchange', abrirFinancasDoEndereco);
+window.addEventListener('hashchange', abrirDemandaDoEndereco);
 abrirProjetoDoEndereco();
 abrirMesaDoEndereco();
 abrirAuditoriaDoEndereco();
 abrirFinancasDoEndereco();
+// Aberta direto (link guardado): a entrada fica marcada sem visão de origem, e o ‹ só tira o endereço.
+if (demandaDaRota(location.hash) && !history.state) history.replaceState({ demandaDe: null }, '', location.href);
 setInterval(tick, TICK_MS);
 tick();
 if (token) {
