@@ -1836,3 +1836,37 @@ test('a principal Desligada acorda com o recado da filha: o painel a retoma e en
   assert.match(abertas[2].recebidas.at(-1), /^A filha «Sonda do Perfil», na vps-dev, acabou o turno e relatou\./);
   motor.fecharTudo();
 });
+
+test('Interromper a filha não acorda a principal e descarta o relato do turno cortado; o turno seguinte acorda', async () => {
+  const { motor, ferramentas, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  await ferramentas.registradas.relatar({ feito: 'Comecei a sonda.', falta: 'Terminar.' });
+  await motor.interromper(filha);
+  await acabarTurno(motor, qFilha, filha, undefined);
+  assert.equal(qPrincipal.recebidas.length, 1, 'o dono cortou o turno: a principal segue dormindo');
+  await motor.enviar(filha, 'Faça só a parte do Mac');
+  await acabarTurno(motor, qFilha, filha, 'Feito no Mac.');
+  assert.match(qPrincipal.recebidas.at(-1), /terminou sem relato\.\nO fim da resposta dela: «Feito no Mac\.»/);
+  motor.fecharTudo();
+});
+
+test('o relato de um turno que caiu antes do fim não vale para o turno da retomada', async () => {
+  const { motor, abertas, ferramentas, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  await ferramentas.registradas.relatar({ feito: 'Comecei.', falta: 'Tudo.' });
+  qFilha.cair();
+  await assentar();
+  await motor.enviar(filha, 'Continue');
+  await acabarTurno(motor, abertas[2], filha, 'Continuei.');
+  assert.match(qPrincipal.recebidas.at(-1), /terminou sem relato/);
+  motor.fecharTudo();
+});
+
+test('turno da filha que acaba em erro, sem result, leva o último texto dela no "terminou sem relato"', async () => {
+  const { motor, filha, qPrincipal, qFilha } = await comFilha({ worktrees: worktreesFalsos() });
+  qFilha.empurrar({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Fiquei sem turnos no meio da sonda.' }] } });
+  qFilha.empurrar(fim({ subtype: 'error_max_turns', is_error: true }));
+  await assentar();
+  await motor.gitDaSessao(filha);
+  await assentar();
+  assert.match(qPrincipal.recebidas.at(-1), /O fim da resposta dela: «Fiquei sem turnos no meio da sonda\.»/);
+  motor.fecharTudo();
+});

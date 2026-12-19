@@ -60,22 +60,22 @@ const fimDaResposta = (texto) => {
   return limpo.length > MAX_FIM_DA_RESPOSTA ? `…${limpo.slice(-MAX_FIM_DA_RESPOSTA)}` : limpo;
 };
 
-const linhaDoGit = (branch, git) => {
+const linhaDaBranch = (branch, push) => {
   if (!branch) return 'Sem branch: a filha não tem worktree.';
-  if (git?.erro) return `Branch ${branch}: o push falhou (${git.erro}), e o que ela fez ficou só na Máquina dela.`;
-  return `Branch ${branch}, no commit ${git?.commit}.`;
+  if (push?.erro) return `Branch ${branch}: o push falhou (${push.erro}), e o que ela fez ficou só na Máquina dela.`;
+  return `Branch ${branch}, no commit ${push?.commit}.`;
 };
 
 /**
  * O recado à principal quando a filha acaba o turno: o relato dela, ou "terminou sem relato" com o fim da resposta, e
  * a branch com o commit que subiu (ou o push que falhou).
  * @param {{ titulo: string, onde: string, relato: { feito: string, falta: string } | null, resposta?: string,
- *   branch: string | null, git: { commit: string } | { erro: string } | null }} fimDoTurno
+ *   branch: string | null, push: { commit: string } | { erro: string } | null }} fimDoTurno
  */
-export function recadoDaFilha({ titulo, onde, relato, resposta, branch, git }) {
+export function recadoDaFilha({ titulo, onde, relato, resposta, branch, push }) {
   const abertura = `A filha «${titulo}», ${onde},`;
   const meio = relato
     ? [`${abertura} acabou o turno e relatou.`, `Feito: ${relato.feito}`, `Falta: ${relato.falta}`]
     : [`${abertura} terminou sem relato.`, `O fim da resposta dela: «${fimDaResposta(resposta)}»`];
-  return [...meio, linhaDoGit(branch, git)].join('\n');
+  return [...meio, linhaDaBranch(branch, push)].join('\n');
 }

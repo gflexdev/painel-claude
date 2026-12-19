@@ -354,17 +354,17 @@ export function createMotor(deps) {
    * Fim do turno de uma filha: depois do push, o relato do turno (ou "terminou sem relato", com o fim da resposta), a
    * branch e o commit vão à principal, que acorda (a Desligada retoma). A principal encerrada não recebe nada.
    */
-  function acordarPrincipal(id, result, subida) {
+  function acordarPrincipal(id, resposta, pushDoTurno) {
     const sessao = banco.sessao(id);
     if (!sessao?.principalId) return;
     // Lido agora: o turno seguinte da filha pode relatar de novo antes de o push acabar.
     const relato = relatos.get(id) ?? null;
     relatos.delete(id);
     const onde = `${sessao.maquina === MAC_ID ? 'no' : 'na'} ${nomeDaMaquina(id)}`;
-    subida.then((git) => {
+    pushDoTurno.then((push) => {
       const principal = banco.sessao(sessao.principalId);
       if (!principal || principal.encerradaEm) return undefined;
-      const recado = recadoDaFilha({ titulo: sessao.titulo ?? titulos.get(id), onde, relato, resposta: result.result, branch: sessao.branch, git });
+      const recado = recadoDaFilha({ titulo: sessao.titulo ?? titulos.get(id), onde, relato, resposta, branch: sessao.branch, push });
       return enviar(sessao.principalId, recado);
     }).catch((erro) => onErro(`recado da filha ${id.slice(0, 8)} à principal`, erro));
   }
@@ -448,6 +448,8 @@ export function createMotor(deps) {
     if (vivas.get(id) === viva) vivas.delete(id);
     permissions.cancelSession(id);
     soltarCartao(id, 'a sessão ficou Desligada');
+    // O turno caiu antes do fim: o relato dele não vale para o turno da retomada.
+    relatos.delete(id);
     if (erro) {
       onErro(`sessão do motor ${id.slice(0, 8)}`, erro, {
         evento: 'sessao.caiu', sessao: id, maquina: machineDe(id) ?? MAC_ID, porque: viva.remoto?.motivo, erro: viva.remoto?.stderr || erro,
@@ -473,16 +475,26 @@ export function createMotor(deps) {
       avisarPluginsQueFaltam(id, msg.plugins);
       comecarTurno(id, viva);
     }
+    if (msg.type === 'assistant' && !msg.parent_tool_use_id) {
+      const texto = (msg.message?.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+      if (texto) viva.ultimoTexto = texto;
+    }
     if (msg.type === 'result') {
       viva.ocupada = false;
       medir(id, msg);
-      acordarPrincipal(id, msg, subirBranch(id));
+      const pushDoTurno = subirBranch(id);
+      // O result de erro vem sem o texto: o fim da resposta é o último que ela escreveu.
+      const resposta = msg.result || viva.ultimoTexto;
+      viva.ultimoTexto = '';
       if (viva.interrompendo) {
+        // O dono cortou o turno: a principal segue dormindo, e o relato do turno cortado não vale para o seguinte.
+        relatos.delete(id);
         viva.interrompendo = false;
         emitir(id, { hook_event_name: 'Stop' });
         anotar(id, [{ tipo: 'aviso', texto: INTERROMPIDO, em: agora() }]);
         return;
       }
+      acordarPrincipal(id, resposta, pushDoTurno);
     }
     eventosDaMensagem(msg).forEach((evento) => emitir(id, evento));
     if (!passosAbertos.has(id)) passosAbertos.set(id, new Map());
@@ -677,8 +689,8 @@ export function createMotor(deps) {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
       // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
       // A filha leva o dela (relatar ao fim de cada turno, #244).
-      const doPapel = principalId ? ROTEIRO_DA_FILHA : ROTEIRO_DA_PRINCIPAL;
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: dono.tipo === 'demanda' && roteiro ? doPapel : null }));
+      const roteiroDoPapel = principalId ? ROTEIRO_DA_FILHA : ROTEIRO_DA_PRINCIPAL;
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: dono.tipo === 'demanda' && roteiro ? roteiroDoPapel : null }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
@@ -716,6 +728,7 @@ export function createMotor(deps) {
     }
     permissions.cancelSession(id);
     soltarCartao(id, 'a sessão foi encerrada');
+    relatos.delete(id);
     const mudou = banco.encerrarSessao(id, agora());
     if (mudou) limparWorktree(id);
     store.end(id);
