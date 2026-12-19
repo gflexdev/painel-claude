@@ -15,6 +15,7 @@ const CHAVE = 'chave-do-log-job';
 /** Servidor de verdade com as rotas, banco em memória e store, motor e log-job falsos. */
 async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob = null, falhaNoNome = null, semRegistros = false } = {}) {
   const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarCliente(null, 'Gflex', 1);
   banco.salvarProjeto(null, { nome: 'Loja', cliente: 'Gflex', pastas: { mac: '/u/dev/Loja', 'vps-dev': '/home/dev/projects/loja' }, repositorios: [], apelidos: ['loja-velha'] }, 1);
   banco.salvarProjeto(null, { nome: 'site', cliente: null, pastas: { mac: '/u/dev/site' }, repositorios: [], apelidos: [] }, 1);
   banco.verPasta({ maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta', nome: 'jaguar-beta', vistaEm: 90 });
@@ -91,6 +92,8 @@ const ROTAS = [
   ['GET', '/api/projetos'], ['POST', '/api/projetos'], ['GET', '/api/projetos/sem-projeto'], ['GET', '/api/projetos/loja'],
   ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'], ['POST', '/api/projetos/loja/apagar'],
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
+  ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
+  ['POST', '/api/clientes/gflex/apagar'],
 ];
 
 test('todas as rotas novas: token só no cabeçalho (na URL é recusado); banco desligado dá 409', async () => {
@@ -229,12 +232,17 @@ test('POST /api/projetos cria e relê o cadastro; recusas dão 400 com o motivo;
   }
   const app = await montar();
   try {
+    assert.equal((await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'Hering' } })).status, 200);
     const corpo = { nome: 'jaguar-beta', cliente: 'Hering', pastas: { mac: '/u/dev/hering/jaguar-beta/' }, repositorios: [], apelidos: [] };
     const { status, body } = await app.pedir('/api/projetos', { method: 'POST', body: corpo });
     assert.equal(status, 200);
     assert.deepEqual(body.data.projeto.pastas, { mac: '/u/dev/hering/jaguar-beta' });
     assert.deepEqual(app.mudancas, ['cadastro']);
     assert.deepEqual((await app.pedir('/api/projetos')).body.data.grupos.map((g) => g.cliente), ['Gflex', 'Hering', null]);
+    assert.deepEqual(await (async () => {
+      const r = await app.pedir('/api/projetos', { method: 'POST', body: { ...corpo, nome: 'outro', cliente: 'Renner', pastas: { mac: '/u/dev/outro' } } });
+      return [r.status, r.body.error];
+    })(), [400, 'o Cliente "Renner" não está cadastrado; crie-o antes']);
     const recusa = async (extra) => {
       const resposta = await app.pedir('/api/projetos', { method: 'POST', body: { ...corpo, nome: 'outro', pastas: { mac: '/u/dev/outro' }, ...extra } });
       return [resposta.status, resposta.body.error];
@@ -255,7 +263,9 @@ test('POST /api/projetos cria e relê o cadastro; recusas dão 400 com o motivo;
 test('POST /api/projetos/<nome> edita só o que vem; renomear leva as demandas e a página muda de nome', async () => {
   const app = await montar();
   try {
-    const cliente = await app.pedir('/api/projetos/SITE', { method: 'POST', body: { cliente: 'OAB-RJ' } });
+    await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'OAB-RJ' } });
+    // A grafia que vale é a do Cliente cadastrado.
+    const cliente = await app.pedir('/api/projetos/SITE', { method: 'POST', body: { cliente: 'oab-rj' } });
     assert.equal(cliente.status, 200);
     assert.deepEqual(cliente.body.data.projeto, {
       nome: 'site', cliente: 'OAB-RJ', escondido: false, criadoEm: 1, mudadoEm: 100, pastas: { mac: '/u/dev/site' }, repositorios: [], apelidos: [],
@@ -293,7 +303,9 @@ test('GET /api/projetos/sem-projeto: só o token basta; o log-job fora vira avis
     const { status, body } = await app.pedir('/api/projetos/sem-projeto');
     assert.equal(status, 200);
     assert.deepEqual(body.data, {
-      linhas: [{ nome: 'jaguar-beta', cliente: 'Hering', pastas: [{ maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta' }], ultimaAtividade: 90 }],
+      linhas: [{
+        nome: 'jaguar-beta', cliente: 'Hering', clienteCadastrado: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta' }], ultimaAtividade: 90,
+      }],
       total: 1,
       aviso: null,
     });
@@ -370,6 +382,85 @@ test('ligar é recusado com o motivo: Ajuste desligado, sessão do motor, demand
     assert.equal((await recusa('app', {}))[0], 400);
     assert.equal((await app.pedir('/api/ligacoes/app', { method: 'POST', body: [] })).status, 400);
     assert.equal(app.banco.ligacaoDe('app'), null);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Clientes: criar e listar com a conta de projetos; repetido (sem diferença de maiúsculas) e vazio dão 400; sem Abrir sessões, 403', async () => {
+  const desligado = await montar({ launch: false });
+  try {
+    assert.equal((await desligado.pedir('/api/clientes', { method: 'POST', body: { nome: 'Hering' } })).status, 403);
+    assert.equal((await desligado.pedir('/api/clientes/gflex', { method: 'POST', body: { nome: 'G' } })).status, 403);
+    assert.equal((await desligado.pedir('/api/clientes/gflex/apagar', { method: 'POST' })).status, 403);
+    assert.deepEqual((await desligado.pedir('/api/clientes')).body.data.clientes, [{ nome: 'Gflex', projetos: 1 }]);
+  } finally {
+    await desligado.close();
+  }
+  const app = await montar();
+  try {
+    const criado = await app.pedir('/api/clientes', { method: 'POST', body: { nome: '  Reserva   Aquático ' } });
+    assert.deepEqual([criado.status, criado.body.data.cliente.nome], [200, 'Reserva Aquático']);
+    assert.deepEqual((await app.pedir('/api/clientes')).body.data.clientes, [{ nome: 'Gflex', projetos: 1 }, { nome: 'Reserva Aquático', projetos: 0 }]);
+    const recusa = async (nome) => {
+      const r = await app.pedir('/api/clientes', { method: 'POST', body: { nome } });
+      return [r.status, r.body.error];
+    };
+    assert.deepEqual(await recusa('GFLEX'), [400, 'já existe o Cliente "Gflex"']);
+    assert.deepEqual(await recusa('  '), [400, 'dê um nome ao Cliente']);
+    assert.deepEqual(await recusa('x'.repeat(61)), [400, 'o nome passa de 60 caracteres']);
+    assert.equal((await app.pedir('/api/clientes', { method: 'POST', body: [] })).status, 400);
+    // O Cliente sem projeto aparece na lista, com o grupo vazio, antes do "sem cliente".
+    assert.deepEqual((await app.pedir('/api/projetos')).body.data.grupos.map((g) => [g.cliente, g.projetos.length]), [['Gflex', 1], ['Reserva Aquático', 0], [null, 1]]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Clientes: a página traz os projetos do Cliente; renomear leva os projetos e relê o cadastro', async () => {
+  const app = await montar();
+  try {
+    assert.equal((await app.pedir('/api/clientes/nao-existe')).status, 404);
+    assert.equal((await app.pedir('/api/clientes/%E0%A4%A')).status, 400);
+    const pagina = (await app.pedir('/api/clientes/GFLEX')).body.data;
+    assert.deepEqual(pagina.cliente, { nome: 'Gflex', criadoEm: 1, mudadoEm: 1 });
+    assert.deepEqual(pagina.projetos.map((p) => [p.nome, p.demandasAbertas, p.rodando]), [['Loja', 1, 2]]);
+    const renomear = await app.pedir('/api/clientes/gflex', { method: 'POST', body: { nome: 'GFLEX Dev' } });
+    assert.deepEqual([renomear.status, renomear.body.data.cliente.nome], [200, 'GFLEX Dev']);
+    assert.deepEqual(app.mudancas, ['cadastro']);
+    assert.equal((await app.pedir('/api/projetos/loja')).body.data.projeto.cliente, 'GFLEX Dev');
+    assert.equal((await app.pedir('/api/clientes/gflex')).status, 404);
+    // Trocar só a grafia não esbarra nele mesmo.
+    assert.equal((await app.pedir('/api/clientes/gflex%20dev', { method: 'POST', body: { nome: 'gflex dev' } })).status, 200);
+    await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'Hering' } });
+    assert.equal((await app.pedir('/api/clientes/hering', { method: 'POST', body: { nome: 'GFLEX DEV' } })).body.error, 'já existe o Cliente "gflex dev"');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Clientes: apagar o que tem projetos é recusado com o motivo; o sem projetos sai', async () => {
+  const app = await montar();
+  try {
+    const recusa = await app.pedir('/api/clientes/gflex/apagar', { method: 'POST' });
+    assert.deepEqual([recusa.status, recusa.body.error], [409, 'o Cliente "Gflex" ainda tem projetos (Loja): troque o Cliente deles antes de apagar']);
+    assert.equal(app.banco.cliente('Gflex').nome, 'Gflex');
+    await app.pedir('/api/projetos/loja', { method: 'POST', body: { cliente: null } });
+    assert.deepEqual((await app.pedir('/api/clientes/GFLEX/apagar', { method: 'POST' })).body.data, { apagado: 'Gflex' });
+    assert.equal((await app.pedir('/api/clientes/gflex/apagar', { method: 'POST' })).status, 404);
+    assert.deepEqual((await app.pedir('/api/clientes')).body.data.clientes, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Sem projeto: a linha diz o Cliente cadastrado do nome do log-job (sem diferença de maiúsculas), ou null', async () => {
+  const app = await montar();
+  try {
+    const linha = async () => (await app.pedir('/api/projetos/sem-projeto')).body.data.linhas[0];
+    assert.deepEqual([(await linha()).cliente, (await linha()).clienteCadastrado], ['Hering', null]);
+    await app.pedir('/api/clientes', { method: 'POST', body: { nome: 'HERING' } });
+    assert.deepEqual([(await linha()).cliente, (await linha()).clienteCadastrado], ['Hering', 'HERING']);
   } finally {
     await app.close();
   }

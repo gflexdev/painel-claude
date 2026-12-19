@@ -83,24 +83,25 @@ const INTRANET = Object.freeze({
   repositorios: ['intranet-backend', 'intranet-frontend'], apelidos: ['oabrj-intranet'],
 });
 const MAQUINAS = ['mac', 'vps-dev'];
+const CLIENTES = [{ nome: 'OAB-RJ' }, { nome: 'OAB' }];
 
 test('cadastroDoProjeto: criar limpa os textos e normaliza as pastas; máquina sem pasta sai', () => {
   const corpo = {
     nome: '  pagamento ', cliente: ' OAB-RJ ', pastas: { mac: '/u/dev/oabrj/pagamento/', 'vps-dev': '' },
     repositorios: [' java-oabrj-pagamento '], apelidos: [],
   };
-  assert.deepEqual(cadastroDoProjeto(corpo, null, [INTRANET], MAQUINAS), {
+  assert.deepEqual(cadastroDoProjeto(corpo, null, [INTRANET], MAQUINAS, CLIENTES), {
     nome: 'pagamento', cliente: 'OAB-RJ', escondido: false, pastas: { mac: '/u/dev/oabrj/pagamento' },
     repositorios: ['java-oabrj-pagamento'], apelidos: [],
   });
   // NFD (o macOS) e NFC são o mesmo nome; pasta só com espaços é pasta vazia.
-  assert.equal(cadastroDoProjeto({ ...corpo, nome: 'Conve\u0302nios', pastas: { ...corpo.pastas, 'vps-dev': '  ' } }, null, [INTRANET], MAQUINAS).nome, 'Convênios');
-  assert.throws(() => cadastroDoProjeto({ ...corpo, nome: 'Conve\u0302nios' }, null, [{ ...INTRANET, nome: 'Convênios' }], MAQUINAS), /já existe um projeto "Convênios"/);
+  assert.equal(cadastroDoProjeto({ ...corpo, nome: 'Conve\u0302nios', pastas: { ...corpo.pastas, 'vps-dev': '  ' } }, null, [INTRANET], MAQUINAS, CLIENTES).nome, 'Convênios');
+  assert.throws(() => cadastroDoProjeto({ ...corpo, nome: 'Conve\u0302nios' }, null, [{ ...INTRANET, nome: 'Convênios' }], MAQUINAS, CLIENTES), /já existe um projeto "Convênios"/);
 });
 
 test('cadastroDoProjeto: as recusas, cada uma com a mensagem para a pessoa', () => {
   const base = { nome: 'pagamento', cliente: null, pastas: { mac: '/u/dev/oabrj/pagamento' }, repositorios: [], apelidos: [] };
-  const recusa = (corpo, mensagem) => assert.throws(() => cadastroDoProjeto({ ...base, ...corpo }, null, [INTRANET], MAQUINAS), mensagem);
+  const recusa = (corpo, mensagem) => assert.throws(() => cadastroDoProjeto({ ...base, ...corpo }, null, [INTRANET], MAQUINAS, CLIENTES), mensagem);
   recusa({ nome: '  ' }, /dê um nome/);
   recusa({ nome: 'SEM-PROJETO' }, new RegExp(`"${SEM_PROJETO}" é reservado`));
   recusa({ nome: 'a/b' }, /barra/);
@@ -125,19 +126,19 @@ test('cadastroDoProjeto: as recusas, cada uma com a mensagem para a pessoa', () 
 test('cadastroDoProjeto: a mesma pasta em outra máquina e o mesmo nome de pasta em outro cliente passam', () => {
   const backendA = { ...INTRANET, nome: 'a', pastas: { mac: '/u/dev/clienteA/backend' }, repositorios: [], apelidos: [] };
   const corpo = { nome: 'b', cliente: null, pastas: { mac: '/u/dev/clienteB/backend', 'vps-dev': '/u/dev/clienteA/backend' }, repositorios: [], apelidos: [] };
-  assert.deepEqual(cadastroDoProjeto(corpo, null, [backendA], MAQUINAS).pastas, corpo.pastas);
+  assert.deepEqual(cadastroDoProjeto(corpo, null, [backendA], MAQUINAS, CLIENTES).pastas, corpo.pastas);
 });
 
 test('cadastroDoProjeto: editar com corpo parcial mantém o resto; renomear só a grafia passa', () => {
-  assert.deepEqual(cadastroDoProjeto({ cliente: null }, INTRANET, [INTRANET], MAQUINAS), { ...INTRANET, cliente: null });
-  assert.deepEqual(cadastroDoProjeto({ escondido: true }, INTRANET, [INTRANET], MAQUINAS), { ...INTRANET, escondido: true });
-  assert.equal(cadastroDoProjeto({ nome: 'Intranet' }, INTRANET, [INTRANET], MAQUINAS).nome, 'Intranet');
-  const comApelido = cadastroDoProjeto({ apelidos: ['oabrj-intranet', 'intranet-legado'] }, INTRANET, [INTRANET], MAQUINAS);
+  assert.deepEqual(cadastroDoProjeto({ cliente: null }, INTRANET, [INTRANET], MAQUINAS, CLIENTES), { ...INTRANET, cliente: null });
+  assert.deepEqual(cadastroDoProjeto({ escondido: true }, INTRANET, [INTRANET], MAQUINAS, CLIENTES), { ...INTRANET, escondido: true });
+  assert.equal(cadastroDoProjeto({ nome: 'Intranet' }, INTRANET, [INTRANET], MAQUINAS, CLIENTES).nome, 'Intranet');
+  const comApelido = cadastroDoProjeto({ apelidos: ['oabrj-intranet', 'intranet-legado'] }, INTRANET, [INTRANET], MAQUINAS, CLIENTES);
   assert.deepEqual(comApelido.apelidos, ['oabrj-intranet', 'intranet-legado']);
 });
 
 test('cadastroDoProjeto: a pasta gravada de uma máquina que saiu dos Ajustes não trava a edição; trocá-la, sim', () => {
   const comQa = { ...INTRANET, pastas: { ...INTRANET.pastas, 'vps-qa': '/home/qa/intranet' } };
-  assert.deepEqual(cadastroDoProjeto({ pastas: comQa.pastas, cliente: 'OAB' }, comQa, [comQa], MAQUINAS).pastas, comQa.pastas);
-  assert.throws(() => cadastroDoProjeto({ pastas: { ...comQa.pastas, 'vps-qa': '/home/qa/outra' } }, comQa, [comQa], MAQUINAS), /vps-qa não está nos Ajustes/);
+  assert.deepEqual(cadastroDoProjeto({ pastas: comQa.pastas, cliente: 'OAB' }, comQa, [comQa], MAQUINAS, CLIENTES).pastas, comQa.pastas);
+  assert.throws(() => cadastroDoProjeto({ pastas: { ...comQa.pastas, 'vps-qa': '/home/qa/outra' } }, comQa, [comQa], MAQUINAS, CLIENTES), /vps-qa não está nos Ajustes/);
 });

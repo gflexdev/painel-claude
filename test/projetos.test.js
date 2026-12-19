@@ -79,6 +79,7 @@ const AGORA = 1000 * DIA;
 test('gaveta: nomes do log-job e pastas vistas que não caem num projeto, com a pasta mais nova e a última atividade', () => {
   const dados = {
     cadastro: CADASTRO,
+    clientes: ['hering'],
     nomesDoLogJob: [{ nome: 'jaguar-beta', cliente: 'Hering' }, { nome: 'Intranet', cliente: 'OAB-RJ' }, { nome: 'velho', cliente: null }],
     pastas: [
       { maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta/.claude/worktrees/x', vistaEm: AGORA - DIA },
@@ -93,7 +94,7 @@ test('gaveta: nomes do log-job e pastas vistas que não caem num projeto, com a 
   };
   const { linhas, total } = gavetaSemProjeto(dados);
   assert.deepEqual(linhas, [{
-    nome: 'jaguar-beta', cliente: 'Hering', ultimaAtividade: AGORA - 10,
+    nome: 'jaguar-beta', cliente: 'Hering', clienteCadastrado: 'hering', ultimaAtividade: AGORA - 10,
     pastas: [{ maquina: 'mac', caminho: '/u/dev/hering/jaguar-beta' }, { maquina: 'vps-dev', caminho: '/home/dev/projects/jaguar-beta' }],
   }]);
   assert.equal(total, 3);
@@ -104,13 +105,13 @@ test('gaveta: nomes do log-job e pastas vistas que não caem num projeto, com a 
 
 test('gaveta com o log-job fora: só as pastas, sem cliente; ~/Library do Mac não entra', () => {
   const { linhas } = gavetaSemProjeto({
-    cadastro: [], nomesDoLogJob: null, sessoes: [], agora: AGORA, pastas: [
+    cadastro: [], clientes: [], nomesDoLogJob: null, sessoes: [], agora: AGORA, pastas: [
       { maquina: 'mac', caminho: '/u/dev/loja', vistaEm: AGORA },
       { maquina: 'mac', caminho: '/Users/eu/Library/Application Support/Claude/side-session-notes/local_1', vistaEm: AGORA },
       { maquina: 'mac', caminho: '/Users/eu/Library', vistaEm: AGORA },
     ],
   });
-  assert.deepEqual(linhas, [{ nome: 'loja', cliente: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/loja' }], ultimaAtividade: AGORA }]);
+  assert.deepEqual(linhas, [{ nome: 'loja', cliente: null, clienteCadastrado: null, pastas: [{ maquina: 'mac', caminho: '/u/dev/loja' }], ultimaAtividade: AGORA }]);
 });
 
 const PROJETOS = [
@@ -123,6 +124,7 @@ const PROJETOS = [
 
 test('lista: grupos por cliente (sem cliente por último), sua vez primeiro, depois a última atividade e o nome', () => {
   const { grupos, escondidos } = listaDeProjetos({
+    clientes: ['OAB-RJ', 'gflex', 'Reserva'],
     projetos: PROJETOS,
     abertas: [{ id: 'd1', projeto: 'OABRJ-Anuidades' }, { id: 'd2', projeto: 'oabrj-anuidades' }, { id: 'd3', projeto: 'painel' }],
     estadoDe: (id) => ({ estado: id === 'd2' ? 'sua-vez' : 'parada' }),
@@ -139,15 +141,19 @@ test('lista: grupos por cliente (sem cliente por último), sua vez primeiro, dep
   assert.deepEqual(grupos.map((g) => [g.cliente, g.projetos.map((p) => p.nome)]), [
     ['gflex', ['painel']],
     ['OAB-RJ', ['oabrj-anuidades', 'oabrj-convenios']],
+    ['Reserva', []],
     [null, ['garmin']],
   ]);
   assert.deepEqual(grupos[0].projetos[0], { nome: 'painel', cliente: 'gflex', escondido: false, demandasAbertas: 1, suaVez: false, rodando: 2, ultimaAtividade: 950 });
   assert.deepEqual(grupos[1].projetos.map((p) => [p.suaVez, p.demandasAbertas, p.ultimaAtividade]), [[true, 2, 100], [false, 0, 300]]);
-  assert.equal(grupos[2].projetos[0].ultimaAtividade, null);
+  assert.equal(grupos[3].projetos[0].ultimaAtividade, null);
+  // Sem nenhum projeto sem Cliente, o grupo "sem cliente" não aparece.
+  assert.deepEqual(listaDeProjetos({ clientes: ['gflex'], projetos: PROJETOS.slice(4), abertas: [], estadoDe: () => null, sessoes: [], atividade: {} })
+    .grupos.map((g) => g.cliente), ['gflex']);
 });
 
 test('lista: com "Mostrar escondidos" o escondido aparece, marcado', () => {
-  const { grupos } = listaDeProjetos({ projetos: PROJETOS, abertas: [], estadoDe: () => null, sessoes: [], atividade: {}, mostrarEscondidos: true });
+  const { grupos } = listaDeProjetos({ clientes: ['OAB-RJ', 'gflex'], projetos: PROJETOS, abertas: [], estadoDe: () => null, sessoes: [], atividade: {}, mostrarEscondidos: true });
   assert.deepEqual(grupos.at(-1).projetos.map((p) => [p.nome, p.escondido]), [['backend', true], ['garmin', false]]);
 });
 

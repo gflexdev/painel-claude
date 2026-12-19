@@ -1,27 +1,31 @@
-// A visão Projetos (specs dos PRs 4 e 6): a lista por cliente, com Novo projeto e a gaveta "Sem projeto", e a página
-// do projeto (#/projeto/<nome>), com Editar. Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
+// A visão Projetos (specs dos PRs 4 e 6; #233): a lista por Cliente, com Novo cliente, Novo projeto e a gaveta "Sem
+// projeto", a página do projeto (#/projeto/<nome>), com Editar e a escolha do Cliente, e a do Cliente (#/cliente/<nome>). Camada de DOM sobre projetos.js, que diz os textos; o formulário é o de
 // projeto-form.js. Os dados vêm de /api/projetos e chegam de novo a cada snapshot, no máximo um pedido a cada 2 s; os
 // registros do log-job vêm à parte, uma vez por abertura da página (ou em "Tentar de novo"), e a gaveta uma vez por
 // abertura da lista (ou depois de salvar). O bloco Dev-flow (PR 8) lê GET /api/mesa/repositorios uma vez por abertura
 // da página e depois de cada chave, só com o Ajuste Abrir sessões.
 import { el } from './format.js';
+import { icone } from './icone.js';
 import { rotaDaAcao } from './mesa.js';
 import { rotaDaDemanda } from './modos.js';
 import {
-  avisoDaGaveta, avisoDosRegistros, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, linhaCurtaDoProjeto,
-  linhaDaAcao, linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes,
-  resumoDasAcoes, rotaDoProjeto, subtituloDoGrupo,
+  avisoDaGaveta, avisoDosRegistros, botoesDaGaveta, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, linhaCurtaDoProjeto,
+  linhaDaAcao, linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, opcoesDoCliente, projetoDaGaveta, quandoFoi, resumoDaGaveta,
+  resumoDaLista, resumoDasSessoes, resumoDasAcoes, rotaDoCliente, rotaDoProjeto, subtituloDoGrupo,
 } from './projetos.js';
 
 const ESPERA_MS = 2000;
 const VOLTAR = '#/projetos';
 const resumoDasDemandas = (n) => (n ? `${n} ${n === 1 ? 'aberta' : 'abertas'}` : 'nenhuma aberta');
 const rotaDoProjetoNaApi = (nome, resto = '') => `/api/projetos/${encodeURIComponent(nome)}${resto}`;
+const rotaDoClienteNaApi = (nome) => `/api/clientes/${encodeURIComponent(nome)}`;
+let sequencia = 0;
 
-/** Partes de texto ({texto, forte} ou {codigo}) num nó. */
+/** Partes de texto ({texto, forte}, {texto, casou} ou {codigo}) num nó. */
 function partes(no, lista) {
   no.append(...lista.map((p) => {
     if (p.codigo) return el('code', '', p.codigo);
+    if (p.casou) return el('span', 'casou', p.texto);
     return p.forte ? el('b', '', p.texto) : document.createTextNode(p.texto);
   }));
   return no;
@@ -63,6 +67,8 @@ function secao(classe, titulo, resumo) {
  */
 export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar, form }) {
   let nome = null;
+  /** A página do Cliente aberta (#233); null quando é a lista ou a página de um projeto. */
+  let cliente = null;
   let dados = null;
   let falha = null;
   let registros = null;
@@ -89,8 +95,9 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     ultimo = Date.now();
     const vez = ++pedido;
     const alvo = nome;
+    const caminho = cliente ? rotaDoClienteNaApi(cliente) : alvo ? rotaDoProjetoNaApi(alvo) : `/api/projetos${mostrarEscondidos ? '?escondidos=1' : ''}`;
     try {
-      const resposta = await api.get(alvo ? rotaDoProjetoNaApi(alvo) : `/api/projetos${mostrarEscondidos ? '?escondidos=1' : ''}`);
+      const resposta = await api.get(caminho);
       if (vez !== pedido) return;
       dados = resposta;
       falha = null;
@@ -126,7 +133,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     } catch (error) {
       gaveta = { linhas: [], total: 0, aviso: null, falha: error.message };
     }
-    if (!nome && !editando) pintar();
+    if (!nome && !cliente && !editando) pintar();
   }
 
   async function carregarDevflow() {
@@ -172,6 +179,15 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     carregarGaveta();
   }
 
+  /** A janela do Cliente salvou ou apagou: a página do Cliente segue o nome novo (ou volta à lista). */
+  function depoisDoCliente(resultado) {
+    if (!resultado) return;
+    if (resultado.apagado) location.hash = VOLTAR;
+    else if (cliente && resultado.cliente.nome !== cliente) location.hash = rotaDoCliente(resultado.cliente.nome);
+    else carregar();
+    carregarGaveta();
+  }
+
   /** Uma ação que muda algo: o erro aparece no alto da página; depois os dados vêm de novo. */
   async function agir(botaoUsado, caminho, corpo) {
     botaoUsado.disabled = true;
@@ -210,12 +226,35 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
 
   function grupoDaLista(grupo, indice) {
     const no = el('section', `projetos-grupo${grupo.cliente ? '' : ' sem-cliente'}`);
-    const titulo = el('h2', '', nomeDoGrupo(grupo.cliente));
+    const titulo = el('h2');
     titulo.id = `projetos-grupo-${indice}`;
+    if (grupo.cliente) {
+      const nomeDoCliente = link(grupo.cliente, 'projetos-grupo-link', rotaDoCliente(grupo.cliente));
+      nomeDoCliente.append(el('span', '', '›'));
+      nomeDoCliente.lastChild.setAttribute('aria-hidden', 'true');
+      titulo.append(nomeDoCliente);
+    } else titulo.append(nomeDoGrupo(null));
     titulo.append(el('span', '', subtituloDoGrupo(grupo)));
     no.setAttribute('aria-labelledby', titulo.id);
     no.append(titulo, ...grupo.projetos.map(linhaDoProjeto));
+    if (grupo.cliente && !grupo.projetos.length) {
+      no.append(el('p', 'projetos-grupo-vazio', 'Nenhum projeto deste Cliente ainda. Crie em Novo projeto ou a partir de um nome da gaveta Sem projeto.'));
+    }
     return no;
+  }
+
+  /** "Criar o Cliente <nome>" da gaveta: cria só o Cliente; a linha passa a dizer que casou. */
+  async function criarClienteDaGaveta(botaoUsado, nomeDoCliente) {
+    botaoUsado.disabled = true;
+    try {
+      await api.post('/api/clientes', { nome: nomeDoCliente });
+    } catch (error) {
+      // Já existe com outra grafia ou outro motivo: a janela mostra o porquê e deixa corrigir.
+      depoisDoCliente(await form.abrirCliente({ nome: nomeDoCliente }));
+      return;
+    }
+    carregar();
+    carregarGaveta();
   }
 
   function linhaDaGaveta(linha, todos) {
@@ -230,11 +269,13 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     }));
     no.append(nomes, pastas, el('div', 'projeto-quando', quandoFoi(linha.ultimaAtividade, agora())));
     if (pode()) {
+      const fazer = {
+        projeto: async () => depoisDoFormulario(await form.abrir({ inicial: projetoDaGaveta(linha) })),
+        cliente: (e) => criarClienteDaGaveta(e.currentTarget, linha.cliente),
+        ligar: async () => depoisDoFormulario(await form.ligar({ nome: linha.nome, projetos: todos })),
+      };
       const acoes = el('div', 'gaveta-acoes');
-      acoes.append(
-        botao('Criar projeto', '', async () => depoisDoFormulario(await form.abrir({ inicial: projetoDaGaveta(linha) }))),
-        botao('Ligar a…', '', async () => depoisDoFormulario(await form.ligar({ nome: linha.nome, projetos: todos }))),
-      );
+      acoes.append(...botoesDaGaveta(linha, gaveta.aviso).map((b) => botao(b.texto, '', fazer[b.acao])));
       no.append(acoes);
     }
     return no;
@@ -281,7 +322,12 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       caixa.append(marca, 'Mostrar escondidos ', el('span', '', `(${escondidos})`));
       direita.append(caixa);
     }
-    if (pode()) direita.append(botao('Novo projeto', 'laranja', async () => depoisDoFormulario(await form.abrir())));
+    if (pode()) {
+      direita.append(
+        botao('Novo cliente', '', async () => depoisDoCliente(await form.abrirCliente())),
+        botao('Novo projeto', 'laranja', async () => depoisDoFormulario(await form.abrir())),
+      );
+    }
     cabeca.append(direita);
     const corpo = grupos.length
       ? grupos.map(grupoDaLista)
@@ -294,34 +340,95 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
 
   // ---------- página ----------
 
-  function campoDoCliente(projeto) {
-    const forma = el('form', 'projeto-cliente-forma');
-    const campo = el('input', 'projeto-cliente-campo');
-    campo.value = projeto.cliente ?? '';
-    campo.maxLength = 60;
-    campo.setAttribute('aria-label', 'Cliente do projeto (vazio tira o cliente)');
-    const fechar = () => { editando = false; pintar(); };
-    forma.addEventListener('submit', (event) => {
-      event.preventDefault();
+  /**
+   * A lista de escolha do Cliente (quadro Cad-Estados): os Clientes com a conta, "Sem cliente" e "Novo cliente…". O
+   * foco fica na lista; setas andam, Enter ou espaço escolhem, Esc fecha e devolve o foco ao botão.
+   */
+  async function abrirEscolhaDoCliente(projeto, ancora, gatilho) {
+    editando = true;
+    gatilho.setAttribute('aria-expanded', 'true');
+    const lista = el('ul', 'projeto-sugestoes cliente-lista');
+    lista.id = `cliente-lista-${sequencia += 1}`;
+    lista.setAttribute('role', 'listbox');
+    lista.setAttribute('aria-label', 'Cliente do projeto');
+    lista.tabIndex = -1;
+    gatilho.setAttribute('aria-controls', lista.id);
+    ancora.append(lista);
+    let clientes;
+    try {
+      clientes = (await api.get('/api/clientes')).clientes;
+    } catch (error) {
       editando = false;
-      agir(campo, rotaDoProjetoNaApi(projeto.nome), { cliente: campo.value.trim() || null });
+      aviso = `Não consegui ler os Clientes (${error.message}).`;
+      pintar();
+      return;
+    }
+    const opcoes = opcoesDoCliente(clientes, projeto.cliente);
+    let marcado = Math.max(0, opcoes.findIndex((o) => o.marcada));
+    let fechada = false;
+    const fechar = (devolverFoco) => {
+      if (fechada) return;
+      fechada = true;
+      editando = false;
+      pintar();
+      if (devolverFoco) raiz.querySelector('.cliente-escolha')?.focus();
+    };
+    async function escolher(o) {
+      fechar(o.marcada);
+      if (o.marcada) return;
+      let valor = o.valor;
+      if (o.novo) {
+        const criado = await form.abrirCliente();
+        if (!criado?.cliente) return;
+        valor = criado.cliente.nome;
+      }
+      agir(raiz.querySelector('.cliente-escolha'), rotaDoProjetoNaApi(projeto.nome), { cliente: valor });
+    }
+    const itens = opcoes.map((o, i) => {
+      const li = el('li', `projeto-sugestao${o.novo ? ' separa' : ''}`, o.texto);
+      li.id = `${lista.id}-${i}`;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(o.marcada));
+      if (o.conta) li.append(el('small', '', o.conta));
+      // mousedown: a lista não perde o foco (e não fecha) antes do clique.
+      li.addEventListener('mousedown', (event) => { event.preventDefault(); escolher(o); });
+      return li;
     });
-    campo.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); fechar(); } });
-    campo.addEventListener('blur', () => { if (editando) fechar(); });
-    forma.append(campo);
-    queueMicrotask(() => campo.focus());
-    return forma;
+    const marcar = (i) => {
+      marcado = (i + itens.length) % itens.length;
+      itens.forEach((li, j) => li.classList.toggle('ativa', j === marcado));
+      lista.setAttribute('aria-activedescendant', itens[marcado].id);
+      itens[marcado].scrollIntoView({ block: 'nearest' });
+    };
+    lista.replaceChildren(...itens);
+    lista.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') marcar(marcado + (event.key === 'ArrowDown' ? 1 : -1));
+      else if (event.key === 'Home' || event.key === 'End') marcar(event.key === 'Home' ? 0 : itens.length - 1);
+      else if (event.key === 'Enter' || event.key === ' ') escolher(opcoes[marcado]);
+      else if (event.key === 'Escape') fechar(true);
+      else return;
+      event.preventDefault();
+    });
+    lista.addEventListener('blur', () => fechar(false));
+    marcar(marcado);
+    lista.focus();
   }
 
   function linhaDoCliente(projeto) {
     const linha = el('div', 'projeto-cliente', 'Cliente ');
-    if (editando) linha.append(campoDoCliente(projeto));
-    else if (!pode()) linha.append(el('b', '', projeto.cliente ?? 'sem cliente'));
-    else {
-      const mudar = botao(projeto.cliente ?? 'escolher', 'projeto-cliente-botao', () => { editando = true; pintar(); });
-      mudar.setAttribute('aria-label', `Mudar o cliente (agora: ${projeto.cliente ?? 'sem cliente'})`);
-      linha.append(mudar);
+    if (!pode()) {
+      linha.append(el('b', '', projeto.cliente ?? 'sem cliente'));
+      return linha;
     }
+    const mudar = el('button', 'cliente-escolha', projeto.cliente ?? 'Sem cliente');
+    mudar.type = 'button';
+    // A lista entra na própria linha, embaixo do botão, no fluxo: no estreito ela nunca passa da borda.
+    mudar.addEventListener('click', () => { if (!editando) abrirEscolhaDoCliente(projeto, linha, mudar); });
+    mudar.setAttribute('aria-haspopup', 'listbox');
+    mudar.setAttribute('aria-expanded', 'false');
+    mudar.setAttribute('aria-label', `Cliente do projeto: ${projeto.cliente ?? 'sem cliente'}. Mudar`);
+    mudar.append(icone('M7 10l5 5 5-5', 12));
+    linha.append(mudar);
     return linha;
   }
 
@@ -503,19 +610,61 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     raiz.replaceChildren(cabecaDaPagina(projeto), alerta, corpo);
   }
 
+  /** Um projeto do Cliente na lateral da página dele: o nome, Sua vez e as demandas abertas. */
+  function itemDoProjetoDoCliente(p) {
+    const item = el('div', `projeto-item${p.suaVez ? ' vez' : ''}`);
+    const texto = el('div', 'projeto-item-texto');
+    const meta = el('div', 'projeto-meta');
+    if (p.suaVez) meta.append(chip({ classe: 'vez', texto: 'Sua vez' }));
+    meta.append(partes(el('span'), contaDoProjeto(p).demandas));
+    const titulo = link(p.nome, 'projeto-item-titulo', rotaDoProjeto(p.nome));
+    if (p.escondido) titulo.classList.add('escondido');
+    texto.append(titulo, meta);
+    item.append(texto);
+    return item;
+  }
+
+  /** A página do Cliente (#233): a cabeça com Editar e os projetos dele. A Ficha do cliente entra no #234. */
+  function pintarCliente({ cliente: dele, projetos }) {
+    const cabeca = el('header', 'projeto-cabeca');
+    const voltar = link('‹', 'projeto-voltar', VOLTAR);
+    voltar.setAttribute('aria-label', 'Voltar aos Projetos');
+    const nomes = el('div', 'projeto-nomes');
+    nomes.append(el('div', 'projeto-cliente', 'Cliente'), el('h1', 'projeto-titulo', dele.nome));
+    const esquerda = el('div', 'projeto-cabeca-esquerda');
+    esquerda.append(voltar, nomes);
+    cabeca.append(esquerda);
+    if (pode()) {
+      const acoes = el('div', 'projeto-acoes');
+      acoes.append(botao('Editar', 'projeto-editar', async () => depoisDoCliente(await form.abrirCliente({ cliente: dele, projetos: projetos.length }))));
+      cabeca.append(acoes);
+    }
+    const bloco = secao('projeto-lado', 'Projetos', String(projetos.length));
+    bloco.append(...projetos.map(itemDoProjetoDoCliente));
+    if (!projetos.length) bloco.append(el('p', 'projeto-resumo', 'Nenhum projeto deste Cliente ainda. Escolha o Cliente na página de um projeto, ou crie um em Novo projeto.'));
+    const lado = el('aside', 'projeto-aside');
+    lado.append(bloco);
+    const corpo = el('div', 'projeto-corpo');
+    corpo.append(lado);
+    raiz.replaceChildren(cabeca, corpo);
+  }
+
   function pintarFalha() {
-    const texto = falha.status === 404 ? `O projeto "${nome}" não existe (ou mudou de nome).` : `Não consegui ler os projetos (${falha.message}).`;
+    const texto = falha.status === 404
+      ? (cliente ? `O Cliente "${cliente}" não existe (ou mudou de nome).` : `O projeto "${nome}" não existe (ou mudou de nome).`)
+      : `Não consegui ler os projetos (${falha.message}).`;
     const caixa = el('div', 'projetos-vazio');
     caixa.append(el('p', '', texto));
-    if (nome) caixa.append(link('Voltar aos Projetos', 'projeto-botao', VOLTAR));
+    if (nome || cliente) caixa.append(link('Voltar aos Projetos', 'projeto-botao', VOLTAR));
     raiz.replaceChildren(caixa);
   }
 
   function pintar() {
     pintadoCom = pode();
-    raiz.dataset.pagina = nome ? 'projeto' : 'lista';
+    raiz.dataset.pagina = cliente ? 'cliente' : nome ? 'projeto' : 'lista';
     if (falha) return pintarFalha();
     if (!dados) return raiz.replaceChildren(el('p', 'projetos-vazio', 'Carregando…'));
+    if (cliente) return pintarCliente(dados);
     return nome ? pintarPagina(dados) : pintarLista(dados);
   }
 
@@ -526,10 +675,13 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       pedir();
       pedirDevflow();
     },
-    /** null abre a lista; um nome abre a página (e os registros dela). */
+    /** null abre a lista; um nome abre a página (e os registros dela); { cliente } abre a página do Cliente. */
     abrir(novo) {
-      if (novo === nome && (dados || falha)) return;
-      nome = novo;
+      const doCliente = novo?.cliente ?? null;
+      const doProjeto = doCliente ? null : novo;
+      if (doProjeto === nome && doCliente === cliente && (dados || falha)) return;
+      nome = doProjeto;
+      cliente = doCliente;
       dados = null;
       falha = null;
       aviso = '';
@@ -541,7 +693,7 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
       carregar();
       pedirDevflow();
       if (nome) carregarRegistros();
-      else carregarGaveta();
+      else if (!cliente) carregarGaveta();
     },
     aberto: () => nome,
   };

@@ -511,3 +511,45 @@ test('a migração 14 deixa a Divergência antiga sem regra, e ela sai normalmen
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a migração 18 (#233) faz de cada cliente em texto um Cliente cadastrado, sem diferença de maiúsculas', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'painel-banco-v17-'));
+  const arquivo = join(dir, 'painel.db');
+  try {
+    const antigo = new DatabaseSync(arquivo);
+    MIGRACOES.slice(0, 17).forEach((sql) => antigo.exec(sql));
+    antigo.exec('PRAGMA user_version = 17;');
+    const insere = antigo.prepare('INSERT INTO projeto (nome, cliente, criado_em) VALUES (?, ?, ?)');
+    [['intranet', 'OAB-RJ', 30], ['convenios', 'oab-rj', 20], ['jaguar', 'Onebeat', 40], ['garmin', null, 50], ['vazio', '', 60]]
+      .forEach(([nome, cliente, em]) => insere.run(nome, cliente, em));
+    antigo.close();
+
+    const banco = createBanco({ arquivo });
+    assert.deepEqual(banco.clientes().map((c) => [c.nome.toLowerCase(), c.criadoEm]), [['oab-rj', 20], ['onebeat', 40]]);
+    const nomes = new Set(banco.clientes().map((c) => c.nome));
+    const cadastro = Object.fromEntries(banco.cadastro().map((p) => [p.nome, p.cliente]));
+    assert.ok(nomes.has(cadastro.intranet) && cadastro.intranet === cadastro.convenios, 'os dois apontam para o mesmo Cliente');
+    assert.equal(cadastro.jaguar, 'Onebeat');
+    assert.equal(cadastro.garmin, null);
+    assert.equal(cadastro.vazio, null);
+    banco.fechar();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Clientes: criar, renomear (os projetos vão junto) e apagar; o nome não diferencia maiúsculas', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.salvarCliente(null, 'Gflex', 10);
+  banco.salvarCliente(null, 'OAB-RJ', 11);
+  assert.throws(() => banco.salvarCliente(null, 'gflex', 12), /UNIQUE/);
+  banco.salvarProjeto(null, LOJA, 13);
+  assert.deepEqual(banco.cliente('GFLEX'), { nome: 'Gflex', criadoEm: 10, mudadoEm: 10 });
+  banco.salvarCliente('gflex', 'GFLEX Dev', 20);
+  assert.deepEqual(banco.cliente('gflex dev'), { nome: 'GFLEX Dev', criadoEm: 10, mudadoEm: 20 });
+  assert.equal(banco.projeto('Loja').cliente, 'GFLEX Dev');
+  assert.equal(banco.cliente('Gflex'), null);
+  assert.equal(banco.apagarCliente('oab-rj'), true);
+  assert.equal(banco.apagarCliente('oab-rj'), false);
+  assert.deepEqual(banco.clientes().map((c) => c.nome), ['GFLEX Dev']);
+});

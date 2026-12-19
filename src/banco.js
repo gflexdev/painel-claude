@@ -184,6 +184,14 @@ export const MIGRACOES = Object.freeze([
   `ALTER TABLE sessao ADD COLUMN worktree TEXT;
    ALTER TABLE sessao ADD COLUMN branch TEXT;
    ALTER TABLE sessao ADD COLUMN base TEXT;`,
+  // 18: o Cliente cadastrado (#233, ADR 0013). O projeto aponta para ele pelo nome (projeto.cliente, sem chave: quem
+  // renomeia leva os projetos junto). Cada cliente em texto de hoje vira um Cliente, sem diferença de maiúsculas, e o
+  // projeto passa a ter a grafia dele.
+  `CREATE TABLE cliente (nome TEXT PRIMARY KEY COLLATE NOCASE, criado_em INTEGER NOT NULL, mudado_em INTEGER NOT NULL);
+   UPDATE projeto SET cliente = NULL WHERE trim(cliente) = '';
+   INSERT OR IGNORE INTO cliente (nome, criado_em, mudado_em)
+     SELECT cliente, criado_em, criado_em FROM projeto WHERE cliente IS NOT NULL ORDER BY criado_em;
+   UPDATE projeto SET cliente = (SELECT c.nome FROM cliente c WHERE c.nome = projeto.cliente) WHERE cliente IS NOT NULL;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -200,6 +208,7 @@ const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo
   respondida_em AS respondidaEm FROM entrega`;
 const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
 const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
+const CLIENTE = 'SELECT nome, criado_em AS criadoEm, mudado_em AS mudadoEm FROM cliente';
 const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
 const projetoDaLinha = (linha) => (linha ? { ...linha, escondido: linha.escondido === 1 } : null);
 const PASTAS = 'SELECT projeto, maquina, caminho FROM projeto_pasta';
@@ -432,6 +441,27 @@ export function createBanco({ arquivo }) {
         apelidos.forEach((apelido) => nomeDoProjeto.run(apelido, nome, 'apelido'));
       });
     },
+    /** Os Clientes cadastrados (#233), em ordem de nome. */
+    clientes: () => db.prepare(`${CLIENTE} ORDER BY nome`).all().map(plano),
+    /** O Cliente pelo nome, sem diferença de maiúsculas; null se não existe. */
+    cliente: (nome) => plano(db.prepare(`${CLIENTE} WHERE nome = ?`).get(nome)),
+    /**
+     * Cria (nomeAtual null) ou renomeia o Cliente; renomear leva os projetos dele, numa transação. Quem chama já
+     * conferiu o nome (src/cadastro.js); o banco recusa o repetido (UNIQUE).
+     */
+    salvarCliente(nomeAtual, nome, agora = Date.now()) {
+      transacao(db, () => {
+        if (nomeAtual === null) {
+          db.prepare('INSERT INTO cliente (nome, criado_em, mudado_em) VALUES (?, ?, ?)').run(nome, agora, agora);
+          return;
+        }
+        const { nome: antes } = db.prepare('SELECT nome FROM cliente WHERE nome = ?').get(nomeAtual);
+        db.prepare('UPDATE cliente SET nome = ?, mudado_em = ? WHERE nome = ?').run(nome, agora, antes);
+        db.prepare('UPDATE projeto SET cliente = ? WHERE cliente = ?').run(nome, antes);
+      });
+    },
+    /** Tira o Cliente; quem chama recusa antes o que ainda tem projeto. true se existia. */
+    apagarCliente: (nome) => db.prepare('DELETE FROM cliente WHERE nome = ?').run(nome).changes > 0,
     /** Tira o projeto, as pastas e os nomes; as demandas guardam o texto. true se existia. */
     apagarProjeto: (nome) => db.prepare('DELETE FROM projeto WHERE nome = ?').run(nome).changes > 0,
     /** As demandas do projeto, da mais nova para a mais velha (demanda.projeto guarda o nome como a pasta o tinha). */

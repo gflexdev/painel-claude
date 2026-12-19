@@ -1,14 +1,15 @@
 // O formulário de projeto (spec do PR 6, quadros NovoProjeto, EditarProjeto e GavetaEditar): Novo, Editar, Apagar e
-// "Ligar a um projeto" da gaveta, todos na janela #projeto-janela. Cada máquina da escolha tem um cartão com a pasta:
+// "Ligar a um projeto" da gaveta, e o Novo e o Editar cliente (#233, quadro Cad-Estados), todos na janela #projeto-janela. Cada máquina da escolha tem um cartão com a pasta:
 // as sugestões vêm de GET /api/cadastro/pastas e o estado da pasta (e os repositórios dentro dela) de
 // GET /api/cadastro/repositorios. Quem salva valida é o servidor (src/cadastro.js); a recusa aparece no alerta.
 import { confirmar } from './confirmacao.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
-import { clientesConhecidos, comApelido, estadoDaPasta } from './projetos.js';
+import { comApelido, estadoDaPasta, recusaDoApagarCliente } from './projetos.js';
 
 const ESPERA_SUGESTAO_MS = 250;
 const rotaNaApi = (nome, resto = '') => `/api/projetos/${encodeURIComponent(nome)}${resto}`;
+const rotaDoClienteNaApi = (nome, resto = '') => `/api/clientes/${encodeURIComponent(nome)}${resto}`;
 /** "no Mac", "na vps-dev". */
 const naMaquina = (m) => `${m.id === 'mac' ? 'no' : 'na'} ${m.nome}`;
 let sequencia = 0;
@@ -21,6 +22,27 @@ function campoDeTexto(rotulo, valor, { maximo, mono = false } = {}) {
   if (maximo) input.maxLength = maximo;
   campo.append(input);
   return { campo, input };
+}
+
+function opcao(valor, texto) {
+  const no = el('option', '', texto);
+  no.value = valor;
+  return no;
+}
+
+/** O Cliente do projeto: um dos cadastrados (GET /api/clientes) ou nenhum. Até a lista chegar, só o de agora. */
+function campoDoCliente(api, atual) {
+  const campo = el('label', 'launch-field', 'Cliente');
+  const select = el('select', 'launch-input');
+  select.append(opcao('', 'Sem cliente'), ...(atual ? [opcao(atual, atual)] : []));
+  select.value = atual ?? '';
+  campo.append(select);
+  api.get('/api/clientes').then(({ clientes }) => {
+    const escolhido = select.value;
+    select.replaceChildren(opcao('', 'Sem cliente'), ...clientes.map((c) => opcao(c.nome, c.nome)));
+    select.value = clientes.some((c) => c.nome === escolhido) ? escolhido : '';
+  }).catch(() => {});
+  return { campo, valor: () => select.value || null };
 }
 
 function botao(texto, classe, aoClicar) {
@@ -294,10 +316,7 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
     const forma = el('form', 'launch-form projeto-form');
     const nome = campoDeTexto('Nome', base.nome, { maximo: 200 });
     nome.input.required = true;
-    const cliente = campoDeTexto('Cliente', base.cliente, { maximo: 60 });
-    const chips = el('div', 'projeto-chips');
-    chips.setAttribute('aria-label', 'Clientes já usados');
-    if (!projeto) cliente.campo.append(chips);
+    const cliente = campoDoCliente(api, base.cliente);
     const maquinas = el('fieldset', 'projeto-maquinas');
     const legenda = el('legend', '', 'Pasta em cada máquina ');
     legenda.append(el('span', 'projeto-dica', '· ao menos uma'));
@@ -329,11 +348,6 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       cartoes = [...lidas, ...fora].map((m) => cartaoDaMaquina(m, base.pastas[m.id], contexto));
       maquinas.replaceChildren(legenda, ...cartoes.map((c) => c.cartao));
     })();
-    if (!projeto) {
-      Promise.all([api.get('/api/projetos?escondidos=1'), api.get('/api/projetos/sem-projeto?todos=1')]).then(([lista, gaveta]) => {
-        chips.replaceChildren(...clientesConhecidos(lista.grupos, gaveta.linhas).map((c) => botao(c, 'projeto-chip-botao', () => { cliente.input.value = c; })));
-      }).catch(() => {});
-    }
 
     // Só o que está marcado na tela; os gravados que a tela não mostra ficam se alguma máquina não foi lida (fora dos
     // Ajustes, sem resposta, ainda lendo, inválida). Ordem: os gravados primeiro, depois os novos.
@@ -362,7 +376,7 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
       sync();
       const corpo = {
         nome: nome.input.value,
-        cliente: cliente.input.value.trim() || null,
+        cliente: cliente.valor(),
         apelidos: apelidos.valor(),
       };
       // Sem os cartões (máquinas ainda não lidas, ou a leitura falhou) o Editar não manda pastas nem repositórios: o
@@ -403,6 +417,63 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
         fechar({ apagado: projeto.nome });
       },
     });
+  }
+
+  /**
+   * Novo cliente (cliente null; `nome` pré-preenche, da gaveta) ou Editar cliente (cliente: { nome }, com o Apagar).
+   * `projetos` é quantos o Cliente tem: com algum, o Apagar diz por que não dá. Resolve com { cliente } (salvo),
+   * { apagado } ou null.
+   */
+  function abrirCliente({ cliente = null, nome: inicial = '', projetos = 0 } = {}) {
+    const forma = el('form', 'launch-form projeto-form');
+    const nome = campoDeTexto('Nome', cliente?.nome ?? inicial, { maximo: 60 });
+    nome.input.required = true;
+    const alerta = el('p', 'projeto-form-alerta');
+    alerta.setAttribute('role', 'alert');
+    alerta.hidden = true;
+    const avisar = (texto) => { alerta.textContent = texto; alerta.hidden = false; };
+    const salvar = el('button', 'launch-submit', cliente ? 'Salvar' : 'Criar cliente');
+    salvar.type = 'submit';
+    const botoes = el('div', 'launch-botoes');
+    if (cliente) {
+      botoes.append(botao('Apagar cliente', 'projeto-apagar', () => {
+        const recusa = recusaDoApagarCliente(cliente.nome, projetos);
+        if (recusa) return avisar(recusa);
+        return confirmar(confirmacao, {
+          titulo: `Apagar o Cliente ${cliente.nome}?`,
+          texto: 'O Cliente sai do painel, com a Ficha dele. Nenhum projeto muda: ele não tem nenhum.',
+          manter: 'Manter',
+          botao: 'Apagar o cliente',
+          agir: async () => {
+            await api.post(rotaDoClienteNaApi(cliente.nome, '/apagar'));
+            fechar({ apagado: cliente.nome });
+          },
+        });
+      }));
+    }
+    botoes.append(botao('Cancelar', 'launch-cancelar', () => fechar(null)), salvar);
+    forma.append(nome.campo, alerta, botoes);
+    forma.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (ocupado) return;
+      ocupado = true;
+      salvar.disabled = true;
+      alerta.hidden = true;
+      try {
+        const salvo = await api.post(cliente ? rotaDoClienteNaApi(cliente.nome) : '/api/clientes', { nome: nome.input.value });
+        ocupado = false;
+        fechar({ cliente: salvo.cliente });
+      } catch (error) {
+        ocupado = false;
+        salvar.disabled = false;
+        avisar(`Não salvou: ${error.message}.`);
+      }
+    });
+    const card = el('div', 'picker-card');
+    card.append(cabeca(cliente ? 'Editar cliente' : 'Novo cliente', cliente
+      ? 'Mudar o nome leva junto os projetos do Cliente.'
+      : 'O Cliente junta os projetos de quem paga pelo trabalho e tem a Ficha que vale para todos eles.'), forma);
+    return mostrar(card, nome.input);
   }
 
   /**
@@ -457,5 +528,5 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
     return mostrar(card, forma.querySelector('input[type="radio"]'));
   }
 
-  return { abrir, ligar };
+  return { abrir, abrirCliente, ligar };
 }

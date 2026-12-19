@@ -9,9 +9,14 @@
 //   POST /api/projetos/<nome>/apagar           tira o projeto; as demandas guardam o nome
 //   POST /api/ligacoes/<sessaoId>              { demandaId } ou { nova: { titulo } }
 //   POST /api/ligacoes/<sessaoId>/desligar
+//   GET  /api/clientes                         os Clientes (#233), com quantos projetos cada um tem
+//   POST /api/clientes                         cria: { nome }
+//   GET  /api/clientes/<nome>                  a página do Cliente: ele e os projetos dele
+//   POST /api/clientes/<nome>                  renomeia: { nome }; os projetos vão junto
+//   POST /api/clientes/<nome>/apagar           tira o Cliente; o que ainda tem projeto é recusado (409)
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
-import { cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
+import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
 import { MAC_ID } from './config.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
@@ -25,6 +30,7 @@ const MAX_REGISTROS = 20;
 const MAX_ACOES = 20;
 const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
+const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar)?)?$/;
 const OFF = 'desligado nos Ajustes';
 
 /**
@@ -51,10 +57,13 @@ export function createProjetosRoutes(deps) {
     return null;
   }
 
+  const nomesDosClientes = () => banco.clientes().map((c) => c.nome);
+
   function lista(res, url) {
     return sendJson(res, 200, {
       success: true,
       data: listaDeProjetos({
+        clientes: nomesDosClientes(),
         projetos: cadastro(),
         abertas: banco.demandasAbertas(),
         estadoDe,
@@ -106,7 +115,7 @@ export function createProjetosRoutes(deps) {
       aviso = error.message;
     }
     const dados = gavetaSemProjeto({
-      cadastro: cadastro(), nomesDoLogJob, pastas: banco.pastasVistas(), sessoes: sessoes(), agora: agora(),
+      cadastro: cadastro(), clientes: nomesDosClientes(), nomesDoLogJob, pastas: banco.pastasVistas(), sessoes: sessoes(), agora: agora(),
       todos: url.searchParams.get('todos') === '1',
     });
     return sendJson(res, 200, { success: true, data: { ...dados, aviso } });
@@ -118,7 +127,7 @@ export function createProjetosRoutes(deps) {
     if (!corpo) return undefined;
     let novo;
     try {
-      novo = cadastroDoProjeto(corpo, atual, cadastro(), maquinas());
+      novo = cadastroDoProjeto(corpo, atual, cadastro(), maquinas(), banco.clientes());
     } catch (error) {
       return erro(res, 400, error.message);
     }
@@ -140,6 +149,68 @@ export function createProjetosRoutes(deps) {
     aoMudarCadastro();
     log(`projeto apagado pelo painel: ${projeto.nome}`);
     return sendJson(res, 200, { success: true, data: { apagado: projeto.nome } });
+  }
+
+  // ---------- Clientes (#233) ----------
+
+  const projetosDoCliente = (nome) => cadastro().filter((p) => chave(p.cliente) === chave(nome));
+
+  function listaDeClientes(res) {
+    const clientes = banco.clientes().map(({ nome }) => ({ nome, projetos: projetosDoCliente(nome).length }));
+    return sendJson(res, 200, { success: true, data: { clientes } });
+  }
+
+  /** A página: o Cliente e as linhas dos projetos dele (os escondidos também, marcados), como na lista. */
+  function paginaDoCliente(res, cliente) {
+    const { grupos } = listaDeProjetos({
+      clientes: [cliente.nome], projetos: projetosDoCliente(cliente.nome), abertas: banco.demandasAbertas(), estadoDe,
+      sessoes: sessoes(), atividade: banco.ultimaAtividadePorProjeto(), mostrarEscondidos: true,
+    });
+    return sendJson(res, 200, { success: true, data: { cliente, projetos: grupos[0].projetos } });
+  }
+
+  /** Criar (atual null) e renomear; renomear muda o cliente dos projetos, e a cópia em memória é relida. */
+  async function salvarCliente(req, res, atual) {
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    let nome;
+    try {
+      nome = cadastroDoCliente(corpo, atual, banco.clientes());
+    } catch (error) {
+      return erro(res, 400, error.message);
+    }
+    try {
+      banco.salvarCliente(atual?.nome ?? null, nome, agora());
+    } catch (error) {
+      log(`cliente não salvo: ${error.message}`);
+      return erro(res, 409, 'outro pedido mudou os Clientes agora; tente de novo');
+    }
+    if (atual) aoMudarCadastro();
+    log(atual ? `cliente renomeado pelo painel: ${atual.nome} → ${nome}` : `cliente criado pelo painel: ${nome}`);
+    return sendJson(res, 200, { success: true, data: { cliente: banco.cliente(nome) } });
+  }
+
+  function apagarCliente(req, res, cliente) {
+    req.resume();
+    const dele = projetosDoCliente(cliente.nome);
+    if (dele.length) {
+      return erro(res, 409, `o Cliente "${cliente.nome}" ainda tem projetos (${dele.map((p) => p.nome).join(', ')}): troque o Cliente deles antes de apagar`);
+    }
+    banco.apagarCliente(cliente.nome);
+    log(`cliente apagado pelo painel: ${cliente.nome}`);
+    return sendJson(res, 200, { success: true, data: { apagado: cliente.nome } });
+  }
+
+  async function rotaDoCliente(req, res, [, trecho, sufixo]) {
+    const post = req.method === 'POST';
+    if (post && !isOn('launch')) return erro(res, 403, OFF);
+    if (!trecho) return post ? salvarCliente(req, res, null) : listaDeClientes(res);
+    const nome = nomeDaRota(trecho);
+    if (!nome) return erro(res, 400, 'nome de Cliente inválido');
+    const achado = banco.clientes().find((c) => chave(c.nome) === chave(nome));
+    if (!achado) return erro(res, 404, 'Cliente não encontrado');
+    if (sufixo) return post ? apagarCliente(req, res, achado) : erro(res, 405, 'método não permitido');
+    return post ? salvarCliente(req, res, achado) : paginaDoCliente(res, achado);
   }
 
   /** O projeto cadastrado da sessão do store (que não passa pelo decorate). */
@@ -220,9 +291,11 @@ export function createProjetosRoutes(deps) {
   return {
     /** Devolve false quando o caminho não é destas rotas. */
     async handle(req, res, url) {
-      const rotaProjeto = url.pathname.match(ROTA_PROJETO);
+      const leitura = ['GET', 'POST'].includes(req.method);
+      const rotaProjeto = leitura ? url.pathname.match(ROTA_PROJETO) : null;
+      const rotaCliente = leitura ? url.pathname.match(ROTA_CLIENTE) : null;
       const rotaLigacao = req.method === 'POST' ? url.pathname.match(ROTA_LIGACAO) : null;
-      if (!(rotaProjeto && ['GET', 'POST'].includes(req.method)) && !rotaLigacao) return false;
+      if (!rotaProjeto && !rotaCliente && !rotaLigacao) return false;
       // Resposta dada sem ler o corpo (erro antes da leitura): ele é descartado para a conexão seguir.
       const descartar = () => { if (req.method === 'POST') req.resume(); };
       if (!hasToken(req, url)) {
@@ -236,6 +309,7 @@ export function createProjetosRoutes(deps) {
         return true;
       }
       if (rotaProjeto) await projeto(req, res, url, rotaProjeto);
+      else if (rotaCliente) await rotaDoCliente(req, res, rotaCliente);
       else await ligacao(req, res, rotaLigacao);
       descartar();
       return true;

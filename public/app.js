@@ -28,7 +28,7 @@ import { createFamiliaFolha } from './familia-folha.js';
 import { createProjetosView } from './projetos-view.js';
 import { createProjetoForm } from './projeto-form.js';
 import { createLigar } from './ligar-janela.js';
-import { projetoDoEndereco } from './projetos.js';
+import { clienteDoEndereco, projetoDoEndereco } from './projetos.js';
 import { createMesaView } from './mesa-view.js';
 import { createFichaView } from './mesa-ficha-view.js';
 import { mesaDoEndereco } from './mesa.js';
@@ -284,7 +284,7 @@ function escolherVisao(visao, projeto = null) {
   writePref(VISAO_KEY, visao);
   menu.marcar(visao);
   // A página de um projeto é endereço: sem ela pedida, o endereço sai (e o menu na página volta à lista).
-  if (!projeto && projetoDoEndereco(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  if (!projeto && (projetoDoEndereco(location.hash) || clienteDoEndereco(location.hash))) history.replaceState(null, '', location.pathname + location.search);
   if (visao === 'projetos') projetos.abrir(projeto);
   // A Mesa também é endereço (#/mesa/<raia>/<caixa>): entrar abre o que ele diz; sair o tira.
   if (visao === 'mesa') mesa.abrir(mesaDoEndereco(location.hash));
@@ -591,11 +591,15 @@ function openFromHash() {
   detail.open(id, session);
 }
 
-/** #/projeto/<nome> (link do Quadro ou da lista) abre a página; outro endereço com a visão Projetos aberta, a lista. */
+/**
+ * #/projeto/<nome> (link do Quadro ou da lista) abre a página; #/cliente/<nome> (a cabeça do grupo) a do Cliente; outro
+ * endereço com a visão Projetos aberta, a lista.
+ */
 function abrirProjetoDoEndereco() {
-  const nome = projetoDoEndereco(location.hash);
-  if (nome && menu.atual() !== 'projetos') escolherVisao('projetos', nome);
-  else if (menu.atual() === 'projetos') projetos.abrir(nome);
+  const cliente = clienteDoEndereco(location.hash);
+  const alvo = cliente ? { cliente } : projetoDoEndereco(location.hash);
+  if (alvo && menu.atual() !== 'projetos') escolherVisao('projetos', alvo);
+  else if (menu.atual() === 'projetos') projetos.abrir(alvo);
 }
 
 /** #/mesa… (o Aviso da Mesa, a gaveta, a ficha) abre a Mesa na raia e na caixa que o endereço diz. */

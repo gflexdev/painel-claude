@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, avisoSemPasta, cabecaDeLigar, chipDoEstado, chipsDaSessao, clienteDaGaveta, clientesConhecidos,
+  avisoDaGaveta, avisoDosRegistros, linhaDaAcao, resumoDasAcoes, avisoSemPasta, cabecaDeLigar, botoesDaGaveta, chipDoEstado, chipsDaSessao, clienteDaGaveta, clienteDoEndereco, opcoesDoCliente, recusaDoApagarCliente, rotaDoCliente,
   comApelido, contaDoProjeto, estadoDaPasta, linhasDoDevflow, linhaCurtaDoProjeto, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta,
   projetoDoEndereco, projetoDePartida, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes, rotaDoProjeto, subtituloDoGrupo,
 } from '../public/projetos.js';
@@ -17,6 +17,14 @@ test('o endereço da página: #/projeto/<nome> codificado, e de volta; outro end
   assert.equal(projetoDoEndereco('#/projeto/'), null);
   assert.equal(projetoDoEndereco('#sessao=abc'), null);
   assert.equal(projetoDoEndereco(''), null);
+});
+
+test('o endereço da página do Cliente: #/cliente/<nome> codificado, e de volta; outro endereço dá null', () => {
+  assert.equal(rotaDoCliente('Reserva Aquático'), '#/cliente/Reserva%20Aqu%C3%A1tico');
+  assert.equal(clienteDoEndereco('#/cliente/Reserva%20Aqu%C3%A1tico'), 'Reserva Aquático');
+  assert.equal(clienteDoEndereco('#/cliente/%E0%A4%A'), null);
+  assert.equal(clienteDoEndereco('#/cliente/'), null);
+  assert.equal(clienteDoEndereco('#/projeto/loja'), null);
 });
 
 test('quandoFoi: agora, minutos, horas, ontem, dias e semanas; sem marca, nada', () => {
@@ -35,12 +43,15 @@ test('lista: o resumo do topo, o nome e o subtítulo do grupo', () => {
     { cliente: 'OAB-RJ', projetos: [{ suaVez: true, rodando: 1 }, { suaVez: false, rodando: 2 }] },
     { cliente: null, projetos: [{ suaVez: true, rodando: 1 }] },
   ];
-  assert.deepEqual(resumoDaLista(grupos), [{ texto: '3 projetos' }, { texto: '2 esperando você', forte: true }, { texto: '4 sessões rodando' }]);
+  assert.deepEqual(resumoDaLista(grupos), [{ texto: '3 projetos de 1 Cliente' }, { texto: '2 esperando você', forte: true }, { texto: '4 sessões rodando' }]);
   assert.deepEqual(resumoDaLista([{ cliente: null, projetos: [{ suaVez: false, rodando: 0 }] }]), [{ texto: '1 projeto' }]);
+  assert.deepEqual(resumoDaLista([...grupos, { cliente: 'Reserva', projetos: [] }])[0], { texto: '3 projetos de 2 Clientes' });
+  assert.deepEqual(resumoDaLista([{ cliente: 'Reserva', projetos: [] }]), [{ texto: '0 projetos de 1 Cliente' }]);
   assert.equal(nomeDoGrupo('OAB-RJ'), 'OAB-RJ');
   assert.equal(nomeDoGrupo(null), 'Sem cliente');
   assert.equal(subtituloDoGrupo(grupos[0]), '2 projetos');
-  assert.equal(subtituloDoGrupo(grupos[1]), '1 projeto · o cliente se escolhe na página do projeto');
+  assert.equal(subtituloDoGrupo({ cliente: 'Reserva', projetos: [] }), 'nenhum projeto');
+  assert.equal(subtituloDoGrupo(grupos[1]), '1 projeto · o Cliente se escolhe na página do projeto');
 });
 
 test('a conta de cada projeto, larga e curta (celular)', () => {
@@ -121,8 +132,7 @@ test('estadoDaPasta: vazia, lendo, inválida, sem resposta, não encontrada e en
   assert.equal(estadoDaPasta({ existe: true, repositorio: false, repositorios: ['a'] }).texto, 'pasta encontrada · 1 repositório');
 });
 
-test('clientesConhecidos e comApelido: sem repetir, sem diferença de maiúsculas', () => {
-  assert.deepEqual(clientesConhecidos([{ cliente: 'OAB-RJ' }, { cliente: null }], [{ cliente: 'oab-rj' }, { cliente: 'Hering' }, { cliente: null }]), ['OAB-RJ', 'Hering']);
+test('comApelido: sem repetir, sem diferença de maiúsculas', () => {
   assert.deepEqual(comApelido(['loja-hml'], ' loja-velha, '), ['loja-hml', 'loja-velha']);
   assert.deepEqual(comApelido(['loja-hml'], 'LOJA-HML'), ['loja-hml']);
   assert.deepEqual(comApelido(['loja-hml'], ' , '), ['loja-hml']);
@@ -134,12 +144,18 @@ test('gaveta: o resumo, o aviso do log-job e a linha do cliente', () => {
   assert.equal(resumoDaGaveta({ linhas: [], aviso: null }), 'nada com atividade nos últimos 90 dias');
   assert.equal(avisoDaGaveta('fora do ar'), 'Só as pastas: o log-job não respondeu (fora do ar). Os nomes dele voltam quando ele responder.');
   assert.equal(avisoDaGaveta('desligado'), 'Só as pastas: o log-job não está ligado neste painel.');
-  assert.deepEqual(clienteDaGaveta({ cliente: 'Onebeat' }, null), [{ texto: 'log-job: ' }, { texto: 'Onebeat', forte: true }]);
-  assert.deepEqual(clienteDaGaveta({ cliente: null }, null), [{ texto: 'sem cliente no log-job' }]);
+  assert.deepEqual(clienteDaGaveta({ cliente: 'onebeat', clienteCadastrado: 'Onebeat' }, null), [
+    { texto: 'log-job: ' }, { texto: 'onebeat', forte: true }, { texto: ' · ' }, { texto: 'é o Cliente Onebeat', casou: true },
+  ]);
+  assert.deepEqual(clienteDaGaveta({ cliente: 'Hering', clienteCadastrado: null }, null), [
+    { texto: 'log-job: ' }, { texto: 'Hering', forte: true }, { texto: ' · nenhum Cliente com esse nome' },
+  ]);
+  assert.deepEqual(clienteDaGaveta({ cliente: null, clienteCadastrado: null }, null), [{ texto: 'o log-job não diz o cliente' }]);
   assert.deepEqual(clienteDaGaveta({ cliente: 'Onebeat' }, 'fora do ar'), [{ texto: 'cliente do log-job indisponível' }]);
-  assert.deepEqual(projetoDaGaveta({ nome: 'jaguar-beta', cliente: 'Hering', pastas: [{ maquina: 'mac', caminho: '/u/dev/jaguar-beta' }] }), {
-    nome: 'jaguar-beta', cliente: 'Hering', pastas: { mac: '/u/dev/jaguar-beta' }, repositorios: [], apelidos: [],
-  });
+  // O projeto da gaveta já vem com o Cliente escolhido só quando ele está cadastrado.
+  const linha = { nome: 'jaguar-beta', cliente: 'hering', clienteCadastrado: 'Hering', pastas: [{ maquina: 'mac', caminho: '/u/dev/jaguar-beta' }] };
+  assert.deepEqual(projetoDaGaveta(linha), { nome: 'jaguar-beta', cliente: 'Hering', pastas: { mac: '/u/dev/jaguar-beta' }, repositorios: [], apelidos: [] });
+  assert.equal(projetoDaGaveta({ ...linha, clienteCadastrado: null }).cliente, null);
   assert.equal(avisoSemPasta('jaguar-beta'), 'O projeto "jaguar-beta" ainda não tem pasta em nenhuma máquina.');
 });
 
@@ -169,4 +185,33 @@ test('Ações da Mesa na página (#127): o chip do estado, quem e quando; o resu
   assert.equal(linhaDaAcao(acao('resolvida', { encerradaEm: AGORA - 120 * MIN }), AGORA).meta, 'você, pelo Mac · resolvida há 2\u00a0h');
   assert.equal(resumoDasAcoes([acao('executando'), acao('divergencia'), acao('validada')]), '2 em curso');
   assert.equal(resumoDasAcoes([acao('validada')]), 'nenhuma em curso');
+});
+
+test('gaveta: os botões sugerem o Cliente cadastrado, ou a criação dele, antes do Criar projeto', () => {
+  assert.deepEqual(botoesDaGaveta({ cliente: 'onebeat', clienteCadastrado: 'Onebeat' }, null), [
+    { acao: 'projeto', texto: 'Criar projeto em Onebeat' }, { acao: 'ligar', texto: 'Ligar a…' },
+  ]);
+  assert.deepEqual(botoesDaGaveta({ cliente: 'Hering', clienteCadastrado: null }, null), [
+    { acao: 'cliente', texto: 'Criar o Cliente Hering' }, { acao: 'projeto', texto: 'Criar projeto' }, { acao: 'ligar', texto: 'Ligar a…' },
+  ]);
+  assert.deepEqual(botoesDaGaveta({ cliente: null, clienteCadastrado: null }, null).map((b) => b.acao), ['projeto', 'ligar']);
+  assert.deepEqual(botoesDaGaveta({ cliente: 'Hering', clienteCadastrado: null }, 'fora do ar').map((b) => b.acao), ['projeto', 'ligar']);
+});
+
+test('a escolha do Cliente na página do projeto: os Clientes com a conta, o Sem cliente e o Novo cliente… separado', () => {
+  const clientes = [{ nome: 'OAB-RJ', projetos: 3 }, { nome: 'Reserva', projetos: 0 }, { nome: 'Hering', projetos: 1 }];
+  assert.deepEqual(opcoesDoCliente(clientes, 'oab-rj'), [
+    { valor: 'OAB-RJ', texto: 'OAB-RJ', conta: '3 projetos', marcada: true },
+    { valor: 'Reserva', texto: 'Reserva', conta: 'nenhum', marcada: false },
+    { valor: 'Hering', texto: 'Hering', conta: '1 projeto', marcada: false },
+    { valor: null, texto: 'Sem cliente', conta: '', marcada: false },
+    { novo: true, texto: 'Novo cliente…', conta: '', marcada: false },
+  ]);
+  assert.equal(opcoesDoCliente(clientes, null).find((o) => o.marcada).texto, 'Sem cliente');
+});
+
+test('apagar o Cliente: com projetos, o motivo da recusa; sem, nada', () => {
+  assert.equal(recusaDoApagarCliente('OAB-RJ', 3), 'O Cliente OAB-RJ ainda tem 3 projetos. Troque o Cliente deles na página de cada um antes de apagar.');
+  assert.equal(recusaDoApagarCliente('OAB-RJ', 1), 'O Cliente OAB-RJ ainda tem 1 projeto. Troque o Cliente dele na página do projeto antes de apagar.');
+  assert.equal(recusaDoApagarCliente('OAB-RJ', 0), null);
 });

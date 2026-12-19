@@ -374,8 +374,10 @@ botões) e só valores que já são tokens: nenhum token novo.
 - **Cliente com página própria** (`#/cliente/<nome>`), aberta pelo nome do grupo na lista (link com ›). Cabeça como a
   do projeto ("Cliente" pequeno, o nome no título, ‹ de volta aos Projetos) e um só botão, **Editar** (nome e
   **Apagar cliente**, como o Editar projeto). A Ficha do cliente ocupa a coluna larga; a lateral tem a Análise da
-  ficha (o porquê e **Analisar a ficha**) e os projetos do Cliente. Apagar confirma com `confirmar()`: os projetos dele ficam sem cliente,
-  com a rede internet, e a Ficha do cliente se perde. **Novo cliente** é uma janela só com o Nome (a moldura do
+  ficha (o porquê e **Analisar a ficha**) e os projetos do Cliente. Apagar um Cliente que ainda tem projetos é
+  recusado com o motivo (decisão do dono no #233, no lugar do quadro, que deixava os projetos sem cliente): a janela
+  diz quantos são e que o Cliente deles se troca antes. Sem projetos, Apagar confirma com `confirmar()`, e a Ficha do
+  cliente se perde. **Novo cliente** é uma janela só com o Nome (a moldura do
   `#projeto-janela`); nome repetido, sem diferença de maiúsculas, é recusado ali. A Ficha se preenche depois, na página.
 - **Lista por Cliente:** a cabeça de cada grupo diz os projetos, a rede do Cliente e quantos Blocos fixos a Ficha tem
   ("Ficha com 2 de 5 Blocos", "Ficha ainda vazia"), neutro. Cliente sem projeto aparece, com o grupo vazio dizendo
