@@ -18,12 +18,15 @@
 //                                              nada? }; sem chave, cria um Bloco a mais
 //   POST /api/clientes/<nome>/ficha/tirar      tira um Bloco a mais: { chave }
 //   GET  /api/demandas/<id>                    a página da Demanda (#242)
+//   GET  /api/demandas/<id>/mapa               o Mapa da demanda (#250), lido do GitHub pelo Mac a cada pedido
+//   POST /api/demandas/<id>/spec               liga ou troca a Spec: { spec: 'dono/repo#N' }
 // Todas pedem o token no cabeçalho; as que mudam algo pedem o Ajuste Abrir sessões. Sem banco (motor desligado),
 // todas respondem 409. O nome na URL não diferencia maiúsculas.
 import { BLOCOS_DO_CLIENTE, fichaParaVer, pensadosDaFicha } from '../public/blocos.js';
 import { cadastroDoCliente, cadastroDoProjeto, SEM_PROJETO } from './cadastro.js';
 import { salvarNaFicha, tirarDaFicha } from './ficha.js';
 import { MAC_ID } from './config.js';
+import { lerMapa, specDe } from './mapa.js';
 import { novaDemanda } from './demandas.js';
 import { readBody, sendJson, SESSION_ID } from './http.js';
 import {
@@ -37,18 +40,18 @@ const MAX_ACOES = 20;
 const ROTA_PROJETO = /^\/api\/projetos(?:\/([^/]+)(\/registros|\/apagar)?)?$/;
 const ROTA_LIGACAO = /^\/api\/ligacoes\/([^/]+)(\/desligar)?$/;
 const ROTA_CLIENTE = /^\/api\/clientes(?:\/([^/]+)(\/apagar|\/ficha|\/ficha\/tirar)?)?$/;
-const ROTA_DEMANDA = /^\/api\/demandas\/([\w-]{1,80})$/;
+const ROTA_DEMANDA = /^\/api\/demandas\/([\w-]{1,80})(\/mapa|\/spec)?$/;
 const OFF = 'desligado nos Ajustes';
 
 /**
  * @param {object} deps banco (src/banco.js, ou null com o motor desligado), cadastro() (a cópia em memória de
  *   banco.cadastro()), aoMudarCadastro() (relê a cópia e avisa o store), logJob (src/log-job.js), store, motor,
- *   sessoes() (as do snapshot, decoradas), estadoDe(demandaId), maquinas() (os ids da escolha), isOn(chave),
- *   hasToken(req, url), log(linha) e agora()
+ *   sessoes() (as do snapshot, decoradas), estadoDe(demandaId), maquinas() (os ids da escolha), run (o runner da
+ *   Carga: o `gh` do Mac lê o Mapa), isOn(chave), hasToken(req, url), log(linha) e agora()
  */
 export function createProjetosRoutes(deps) {
   const {
-    banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, isOn, hasToken, log = () => {},
+    banco, cadastro, aoMudarCadastro, logJob, store, motor, sessoes, estadoDe, maquinas, run, isOn, hasToken, log = () => {},
     agora = Date.now,
   } = deps;
   const erro = (res, status, texto) => sendJson(res, status, { success: false, error: texto });
@@ -314,9 +317,8 @@ export function createProjetosRoutes(deps) {
   }
 
   /** A página da Demanda: só lê, pede o token, não o Ajuste. */
-  function demanda(res, id) {
-    const achada = banco.demanda(id);
-    if (!achada) return erro(res, 404, 'demanda não encontrada');
+  function demanda(res, achada) {
+    const { id } = achada;
     return sendJson(res, 200, {
       success: true,
       data: paginaDaDemanda({
@@ -330,6 +332,43 @@ export function createProjetosRoutes(deps) {
     });
   }
 
+  /** O Mapa da demanda: lido do GitHub a cada pedido, nunca guardado. A falha (Spec inacessível, gh sem login) é 502 com o motivo. */
+  async function mapa(res, achada) {
+    if (!achada.spec) return sendJson(res, 200, { success: true, data: { spec: null, tickets: [], lidoEm: null } });
+    try {
+      return sendJson(res, 200, { success: true, data: { ...(await lerMapa({ run, spec: achada.spec })), lidoEm: agora() } });
+    } catch (error) {
+      return erro(res, 502, error.message);
+    }
+  }
+
+  async function ligarSpec(req, res, achada) {
+    if (!isOn('launch')) return erro(res, 403, OFF);
+    const corpo = await lerCorpo(req, res);
+    if (!corpo) return undefined;
+    let spec;
+    try {
+      spec = specDe(corpo.spec);
+      if (!spec) throw new Error('escreva a issue da Spec, no formato dono/repo#N');
+    } catch (error) {
+      return erro(res, 400, error.message);
+    }
+    banco.ligarSpec(achada.id, spec);
+    log(`Spec ${spec} ligada à demanda ${achada.id.slice(0, 8)}`);
+    return sendJson(res, 200, { success: true, data: { spec } });
+  }
+
+  /** As rotas da Demanda: a página e o Mapa só leem (pedem o token, não o Ajuste); ligar a Spec pede o Abrir sessões. */
+  async function rotaDaDemanda(req, res, [, id, sufixo]) {
+    const post = req.method === 'POST';
+    if (post !== (sufixo === '/spec')) return erro(res, 405, 'método não permitido');
+    const achada = banco.demanda(id);
+    if (!achada) return erro(res, 404, 'demanda não encontrada');
+    if (sufixo === '/spec') return ligarSpec(req, res, achada);
+    if (sufixo === '/mapa') return mapa(res, achada);
+    return demanda(res, achada);
+  }
+
   return {
     /** Devolve false quando o caminho não é destas rotas. */
     async handle(req, res, url) {
@@ -337,7 +376,7 @@ export function createProjetosRoutes(deps) {
       const rotaProjeto = metodoAceito ? url.pathname.match(ROTA_PROJETO) : null;
       const rotaCliente = metodoAceito ? url.pathname.match(ROTA_CLIENTE) : null;
       const rotaLigacao = req.method === 'POST' ? url.pathname.match(ROTA_LIGACAO) : null;
-      const rotaDemanda = req.method === 'GET' ? url.pathname.match(ROTA_DEMANDA) : null;
+      const rotaDemanda = metodoAceito ? url.pathname.match(ROTA_DEMANDA) : null;
       if (!rotaProjeto && !rotaCliente && !rotaLigacao && !rotaDemanda) return false;
       // Resposta dada sem ler o corpo (erro antes da leitura): ele é descartado para a conexão seguir.
       const descartar = () => { if (req.method === 'POST') req.resume(); };
@@ -353,7 +392,7 @@ export function createProjetosRoutes(deps) {
       }
       if (rotaProjeto) await projeto(req, res, url, rotaProjeto);
       else if (rotaCliente) await rotaDoCliente(req, res, rotaCliente);
-      else if (rotaDemanda) demanda(res, rotaDemanda[1]);
+      else if (rotaDemanda) await rotaDaDemanda(req, res, rotaDemanda);
       else await ligacao(req, res, rotaLigacao);
       descartar();
       return true;

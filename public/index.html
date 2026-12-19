@@ -403,6 +403,12 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
           <span id="launch-onde-texto"></span>
         </p>
+        <!-- Quadro Web-Demanda-Nova: a Spec (opcional), antes do Modo; o servidor confere o formato. -->
+        <div class="launch-field">
+          <label for="launch-spec">Spec da demanda <span class="launch-opcional">(opcional)</span></label>
+          <input id="launch-spec" class="launch-input launch-spec" type="text" placeholder="dono/repo#N" autocomplete="off" spellcheck="false" aria-describedby="launch-spec-ajuda">
+          <p id="launch-spec-ajuda" class="launch-modo-ajuda">A issue com os Tickets como sub-issues. Com ela, a página da Demanda mostra o Mapa.</p>
+        </div>
         <!-- Quadro NovaDemanda: um cartão por modo; os de leitura marcam Opus e mostram a ajuda da trava. -->
         <fieldset id="launch-modo-row" class="launch-field launch-modos-campo">
           <legend>Modo</legend>

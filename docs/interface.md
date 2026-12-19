@@ -493,6 +493,17 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     menu entra com o Trocar a Spec (#250), quando tiver mais de uma ação.
   - As Sessões ainda não têm a coluna PR (nada no painel lê o PR de uma Sessão); o papel de toda Sessão do motor é
     "principal" até a filha existir (#243), e a ligada diz "de fora, ligada à Demanda".
+- **O que o #250 construiu, e como** (o Mapa e a Spec):
+  - O Mapa é lido do GitHub só ao abrir a página, ao ligar a Spec e no Tentar de novo, nunca a cada snapshot; o "lido
+    do GitHub" diz o minuto ("agora", "há 2 min"), não os segundos do quadro, para a página não repintar a cada segundo.
+  - Os Tickets fechados como não planejados ou duplicados saem do Mapa e da contagem (o quadro conta 21 dos 27 da
+    #223). O PR de um Ticket é o que fecha a issue (o mergeado, senão o aberto); o da branch da filha e a linha da filha
+    entram com o #251. Até lá, o livre sem responsável diz "livre, sem filha" e não tem o Abrir filha.
+  - **Trocar a Spec no largo** (o quadro Web não desenha): o ⋯ ao lado do Concluir demanda, só com o Trocar a Spec; sem
+    Spec ele some. No estreito o ⋯ fica no alto, à direita, com o Concluir demanda e o Trocar a Spec, como no Cel.
+    Trocar abre no bloco do Mapa o mesmo campo do Ligar a Spec, já preenchido, com Cancelar.
+  - A Spec no cabeçalho é um link para a issue, em código. A recusa do formato e a falha do GitHub usam o erro do bloco;
+    a do GitHub leva ⚠ e Tentar de novo.
 
 ## Peças prontas
 

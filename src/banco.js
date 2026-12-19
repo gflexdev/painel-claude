@@ -195,6 +195,8 @@ export const MIGRACOES = Object.freeze([
   // 19: a Ficha do cliente (#234): os Blocos gravados, em JSON (public/blocos.js diz os fixos). Vai junto quando o
   // Cliente muda de nome.
   `ALTER TABLE cliente ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
+  // 20: a Spec da demanda (#250): a issue `dono/repo#N` com os Tickets. Opcional; o Mapa é lido do GitHub, nunca guardado.
+  `ALTER TABLE demanda ADD COLUMN spec TEXT;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -209,7 +211,7 @@ const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, 
   proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
   respondida_em AS respondidaEm FROM entrega`;
-const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
+const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec FROM demanda';
 const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
 const CLIENTE = 'SELECT nome, criado_em AS criadoEm, mudado_em AS mudadoEm FROM cliente';
 const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
@@ -307,8 +309,8 @@ export function createBanco({ arquivo }) {
     });
   }
 
-  function criarDemanda({ id, titulo, pasta, projeto, criadaEm }) {
-    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em) VALUES (?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm);
+  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null }) {
+    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec) VALUES (?, ?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm, spec);
   }
   function ligar({ sessaoId, demandaId, maquina, titulo, ligadaEm }) {
     db.prepare('INSERT INTO ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em) VALUES (?, ?, ?, ?, ?)')
@@ -383,6 +385,8 @@ export function createBanco({ arquivo }) {
     /** Marca uma entrega pelo id (a anexada ao passar para Livre); true se mudou. */
     responderEntregaPorId: (id, quando) => db.prepare('UPDATE entrega SET respondida_em = ? WHERE id = ? AND respondida_em IS NULL')
       .run(quando, id).changes > 0,
+    /** Liga (ou troca) a Spec da demanda: `dono/repo#N`, já conferida (src/mapa.js). */
+    ligarSpec: (id, spec) => db.prepare('UPDATE demanda SET spec = ? WHERE id = ?').run(spec, id).changes > 0,
     /** true se mudou (a demanda não estava concluída). */
     concluirDemanda: (id, quando) => db.prepare('UPDATE demanda SET concluida_em = ? WHERE id = ? AND concluida_em IS NULL').run(quando, id).changes > 0,
     /** Grava o acumulado do `result` e a diferença para o turno anterior; devolve a diferença (o turno). */

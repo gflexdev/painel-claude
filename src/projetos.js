@@ -6,6 +6,7 @@ import { basename } from 'node:path';
 import { MAX_NOME, normalizar, pastaUtil } from './cadastro.js';
 import { MAC_ID } from './config.js';
 import { MAX_TITULO } from './demandas.js';
+import { enderecoDaSpec } from './mapa.js';
 import { projectOf } from './state.js';
 
 export const MAX_CONCLUIDAS = 20;
@@ -207,7 +208,7 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
   return {
     demanda: {
       id: demanda.id, titulo: demanda.titulo, projeto: demanda.projeto, cliente: projeto?.cliente ?? null, criadaEm: demanda.criadaEm,
-      concluidaEm: demanda.concluidaEm ?? null,
+      concluidaEm: demanda.concluidaEm ?? null, spec: demanda.spec ?? null, specUrl: demanda.spec ? enderecoDaSpec(demanda.spec) : null,
     },
     estado,
     sessoes: [

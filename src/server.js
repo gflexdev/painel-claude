@@ -508,6 +508,7 @@ const projetosRoutes = createProjetosRoutes({
   sessoes: () => store.view().sessions,
   estadoDe: (id) => estadoDe(id),
   maquinas: () => maquinasEscolha.map((m) => m.id),
+  run: cargaRun,
   isOn: (chave) => features[chave] === true,
   hasToken,
   log,
