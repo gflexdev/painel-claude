@@ -498,9 +498,9 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const titulo = linkDeFora('demanda-ticket-titulo', ticket.url, el('span', 'demanda-ticket-num', ticket.rotulo), ticket.titulo);
     const { texto, pr } = linhaDoTicket(ticket);
     const sub = el('span', 'demanda-ticket-sub');
-    // O feito fica "feito": a filha dele já entregou.
+    // O feito fica "feito" (a filha dele já entregou); o bloqueado com filha diz também por quem.
     if (filha && ticket.estado !== 'feito') sub.append(linhaDaFilha(filha));
-    else sub.append(el('span', '', texto));
+    if (!filha || ticket.estado !== 'livre') sub.append(el('span', '', texto));
     if (pr) sub.append(linkDeFora('demanda-link', pr.url, pr.texto));
     const principal = principalViva(dados.sessoes);
     if (podeAbrirFilha(ticket, filha) && principal && features().launch && !dados.demanda.concluidaEm) {

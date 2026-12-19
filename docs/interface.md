@@ -562,8 +562,10 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
   - A janela (`janela-filha-view.js`) é o caso 4 do Web-Demanda-Cartao num `<dialog>` neutro, sem o coral: ela não
     espera você, é você quem pede. O Modo são rádios em pílula, não botões com `aria-pressed`: o grupo anda com as setas
     e o leitor diz qual está marcado. A 320 px ela fica a 14 px das bordas e rola por dentro, como no Cel.
-  - Abrir assume a issue no GitHub pelo `gh` do Mac antes de a filha nascer (se não assumir, nada abre e o erro fica na
-    janela); o Roteiro da filha de Ticket também manda assumir, para a filha que a principal abre pela `abrir_filha`.
+  - Abrir a Livre assume a issue no GitHub pelo `gh` do Mac antes de a filha nascer (se não assumir, nada abre e o erro
+    fica na janela); o Roteiro da filha de Ticket também manda assumir, para a filha que a principal abre pela
+    `abrir_filha`. A filha de leitura (Investigação, Análise) não assume nem leva o Roteiro: ela não entrega PR.
+  - O bloqueado com filha (a que a principal abriu) mostra a linha dela e também "bloqueado por …".
   - O PR do Ticket é o da branch da filha dele; sem PR na branch, o que fecha o Ticket.
 
 ## Peças prontas

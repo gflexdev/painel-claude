@@ -704,9 +704,13 @@ test('filha de um Ticket pelo Mapa: bloqueado, feito, fora da Spec, já com filh
     assert.equal((await pedir({ ticket: 'gflexdev/painel-claude#9' })).status, 400, 'fora da Spec');
     assert.equal((await pedir({ modo: 'revisao' })).status, 400, 'modo fora dos da filha');
     assert.equal((await pedir({ maquina: 'macbook' })).status, 400);
+    assert.equal((await pedir({ ticket: 241 })).status, 400, 'o Ticket é dono/repo#N');
     const semAssumir = await pedir({});
     assert.deepEqual([semAssumir.status, semAssumir.body.error], [502, 'não consegui assumir a issue gflexdev/painel-claude#241: o gh do Mac está sem login']);
     assert.deepEqual(app.calls, [], 'nada abriu');
+    const leitura = await pedir({ modo: 'investigacao' });
+    assert.equal(leitura.status, 200, 'a de leitura não assume a issue: abre mesmo sem o gh poder assumir');
+    assert.equal(app.calls.at(-1)[2].modo, 'investigacao');
     banco.criarSessao({ id: 'f1', demandaId: 'd1', modo: 'livre', maquina: 'vps-dev', modelo: 'opus', cwd: NA_VPS, abertaEm: 3, principalId: 'm1', titulo: '#241 · Worktree', ticket: 'gflexdev/painel-claude#241' });
     const lidos = scripts.length;
     const repetida = await pedir({});

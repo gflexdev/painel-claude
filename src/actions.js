@@ -359,7 +359,7 @@ export function createActionRoutes(deps) {
   /**
    * A filha de um Ticket livre, pedida pelo dono no Mapa (#251): { ticket, pedido, repositorio, modo, maquina } na
    * principal `id`, sem cartão. O Ticket tem de ser da Spec da Demanda e estar livre no GitHub agora, e não ter filha
-   * viva. O título é "#N · título"; o painel assume a issue pelo `gh` do Mac antes de abrir. Pede o Abrir sessões.
+   * viva. O título é "#N · título"; na Livre, o painel assume a issue pelo `gh` do Mac antes de abrir. Pede o Abrir sessões.
    */
   async function handleFilhaDoTicket(res, id, body) {
     if (!isOn('launch')) return forbidden(res);
@@ -374,9 +374,8 @@ export function createActionRoutes(deps) {
     const projeto = cadastro().find((p) => chave(p.nome) === chave(demanda.projeto));
     const raiz = projeto?.pastas[body.maquina];
     if (!raiz) return sendJson(res, 400, { success: false, error: `o projeto ${demanda.projeto} não tem pasta na ${body.maquina}` });
-    if (typeof body.ticket !== 'string' || ticketsAbrindo.has(body.ticket.toLowerCase())) {
-      return sendJson(res, 409, { success: false, error: 'a filha deste Ticket já está abrindo' });
-    }
+    if (typeof body.ticket !== 'string' || !body.ticket) return sendJson(res, 400, { success: false, error: 'diga o Ticket, no formato dono/repo#N' });
+    if (ticketsAbrindo.has(body.ticket.toLowerCase())) return sendJson(res, 409, { success: false, error: 'a filha deste Ticket já está abrindo' });
     const viva = banco.sessoesDaDemanda(demanda.id).find((s) => !s.encerradaEm && s.ticket?.toLowerCase() === body.ticket.toLowerCase());
     if (viva) return sendJson(res, 409, { success: false, error: `o ${body.ticket} já tem a filha «${viva.titulo}»` });
     const marca = body.ticket.toLowerCase();
@@ -405,10 +404,13 @@ export function createActionRoutes(deps) {
       }
       const pasta = pastaDaFilha(raiz, pedido.repositorio);
       await conferirAbertura({ motor, pastaExiste, log }, body.maquina, pasta);
-      try {
-        await assumirTicket({ run, ticket: ticket.ref });
-      } catch (error) {
-        return sendJson(res, 502, { success: false, error: error.message });
+      // Só a Livre entrega o PR que fecha a issue; a de leitura só lê o Ticket e não o toma de ninguém.
+      if (pedido.modo === 'livre') {
+        try {
+          await assumirTicket({ run, ticket: ticket.ref });
+        } catch (error) {
+          return sendJson(res, 502, { success: false, error: error.message });
+        }
       }
       const sessionId = await motor.abrirFilhaDoDono(id, { titulo: pedido.titulo, pedido: pedido.pedido, modo: pedido.modo, ticket: ticket.ref, maquina: body.maquina, pasta });
       panel.adopt(sessionId, { parentId: id });
