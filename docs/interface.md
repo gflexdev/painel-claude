@@ -456,6 +456,13 @@ botões) e só valores que já são tokens: nenhum token novo.
   (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
   volta à sessão no mesmo turno e nunca aparece ao dono.
+- **O que a Análise da ficha decidiu fora dos quadros (#248):** a proposta traz só o texto de cada Bloco; aceitar
+  mantém os dados que o painel lê (repositórios, ambientes) como estão hoje, e o "Hoje" mostra esses dados numa linha
+  cada, antes do texto. O teto vale ao aceitar, no Bloco, não na entrega. Enquanto há proposta sem resposta, a
+  subpágina da Ficha é a proposta (sem a lateral; o teto vai no pé); quando todo Bloco proposto tem resposta, a Ficha
+  volta. **Analisar a ficha** fica ao lado de Editar a ficha quando não há Análise em curso, e analisar de novo
+  conclui a Análise anterior ainda aberta. No Detalhe, a entrega do tipo Ficha não abre a faixa "Concluir a
+  demanda?": ela traz o link **Responder a proposta**, que leva à subpágina.
 
 ## Demanda (#225, quadros em `docs/redesign/demanda/`, aprovados em 19/12)
 

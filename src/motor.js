@@ -22,7 +22,7 @@ import { ABRIR_FILHA, acoesDoPainel, servidorDoPainel } from './ferramentas-pain
 import { motivoDaRecusa, numeroDoTicket } from './filha.js';
 import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
-import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
+import { FICA_NA_ANALISE, FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
 import { eventosDaMensagem, itensDaMensagem, itensDoHistorico, juntarItens } from './motor-eventos.js';
 import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-painel.js';
 import { criarCanUseTool } from './permissao-motor.js';
@@ -58,7 +58,7 @@ const MAQUINA_DO_MAC = Object.freeze({ id: MAC_ID, nome: 'Mac', tipo: 'mac' });
  */
 const REFAZER_LIMPEZA_MS = Object.freeze({ pendente: 0, ficou: 10 * 60_000 });
 /** "Entregou achados à demanda": a linha da conversa quando a ferramenta `entregar` guarda a entrega. */
-const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões' });
+const ENTREGOU = Object.freeze({ achados: 'achados', proposta: 'uma proposta', plano: 'um plano', spec: 'uma spec', decisoes: 'decisões', ficha: 'a proposta da Ficha' });
 const SEM_WORKTREE = 'Sem worktree: a pasta do projeto não é um clone git com origin, e a sessão abre nela.';
 const JA_HA_CARTAO = 'já há um cartão de Máquina esperando o dono: espere a resposta dele antes de propor outra filha';
 const semCartao = () => Object.assign(new Error('o cartão já foi respondido'), { code: 'sem-cartao' });
@@ -289,7 +289,8 @@ export function createMotor(deps) {
   const opcoesDoPainel = (id) => {
     const sessao = banco.sessao(id);
     const deLeitura = ehLeitura(sessao.modo);
-    const principal = Boolean(ferramentas && sessao.demandaId && !sessao.principalId);
+    // A Análise da ficha não abre filhas (#248): a filha Livre escreveria no repositório.
+    const principal = Boolean(ferramentas && sessao.demandaId && !sessao.principalId && !daAnaliseDaFicha(sessao));
     if (!deLeitura && !principal) return {};
     const { acaoId } = sessao;
     const leituras = deLeitura && acaoId ? leiturasDaInvestigacao({
@@ -653,8 +654,8 @@ export function createMotor(deps) {
   /**
    * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta, projeto }`) no modo pedido, na máquina pedida, e
    * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). A sessão de uma Demanda leva o
-   * Roteiro da principal, menos com `roteiro: false` (a filha antiga) e na Sessão filha (`principalId`, com o `titulo`
-   * dela e o `ticket`). Devolve o id; lança com o motivo.
+   * Roteiro da principal, outro Roteiro (`roteiro`: o objeto, como o da Análise da ficha) ou nenhum (`roteiro: false`,
+   * a filha antiga, e a Sessão filha, com `principalId`, o `titulo` dela e o `ticket`). Devolve o id; lança com o motivo.
    */
   async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre', roteiro = true, principalId = null, titulo = null, ticket = null }) {
     const id = gerarId();
@@ -669,8 +670,9 @@ export function createMotor(deps) {
     try {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
       // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
-      const principal = dono.tipo === 'demanda' && roteiro && !principalId;
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: principal ? ROTEIRO_DA_PRINCIPAL : null }));
+      const doPapel = roteiro === true ? ROTEIRO_DA_PRINCIPAL : roteiro || null;
+      const comRoteiro = dono.tipo === 'demanda' && !principalId;
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: comRoteiro ? doPapel : null, ficha: Boolean(dono.ficha) }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
@@ -722,6 +724,7 @@ export function createMotor(deps) {
     return sessao;
   }
   const modoInvalido = (texto) => Object.assign(new Error(texto), { code: 'modo-invalido' });
+  const daAnaliseDaFicha = (sessao) => Boolean(sessao.demandaId && banco.demanda(sessao.demandaId)?.ficha);
 
   return {
     disponivel: () => Boolean(claudePath),
@@ -738,6 +741,7 @@ export function createMotor(deps) {
     async trocarModo(id, modo) {
       const sessao = sessaoAberta(id);
       if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
+      if (daAnaliseDaFicha(sessao)) throw modoInvalido(FICA_NA_ANALISE);
       if (typeof modo !== 'string' || !ehLeitura(sessao.modo) || !ehLeitura(modo) || modo === sessao.modo) {
         throw modoInvalido('a troca na mesma sessão é só entre Investigação e Análise');
       }
@@ -762,6 +766,7 @@ export function createMotor(deps) {
       if (!ehLeitura(sessao.modo)) throw modoInvalido('a sessão já é Livre');
       // Uma Livre que escreve, dona da Ação, sairia da Divergência por fora do dono (ADR 0008).
       if (sessao.acaoId) throw modoInvalido(FICA_NA_INVESTIGACAO);
+      if (daAnaliseDaFicha(sessao)) throw modoInvalido(FICA_NA_ANALISE);
       if (passandoParaLivre.has(id)) throw Object.assign(new Error('já está passando para Livre'), { code: 'em-andamento' });
       passandoParaLivre.add(id);
       try {

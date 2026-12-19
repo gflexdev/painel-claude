@@ -10,9 +10,11 @@ import { z } from 'zod';
 import { MAX_PEDIDO, MAX_TITULO } from './demandas.js';
 import { MAX_PORQUE_DA_FILHA, MODOS_DA_FILHA, pedidoDaFilha } from './filha.js';
 import { LEITURAS_DA_INVESTIGACAO } from './investigacao.js';
-import { FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
+import { FIXOS_DA_FICHA, propostaDaFicha, textoDaProposta } from './ficha.js';
+import { FICA_NA_ANALISE, FICA_NA_INVESTIGACAO, MODOS, nomeDoModo } from './modos.js';
 
-export const TIPOS_DE_ENTREGA = Object.freeze(['achados', 'proposta', 'plano', 'spec', 'decisoes']);
+/** 'ficha': a proposta da Análise da ficha (#248), com os Blocos como dados e não como texto. */
+export const TIPOS_DE_ENTREGA = Object.freeze(['achados', 'proposta', 'plano', 'spec', 'decisoes', 'ficha']);
 export const MAX_ENTREGA = 100_000;
 export const MAX_MOTIVO = 500;
 const MODOS_PROPOSTOS = Object.freeze(['investigacao', 'analise', 'livre']);
@@ -46,12 +48,19 @@ export function acoesDoPainel({ id, banco, agora, aoMudar, aoPedirFilha }) {
     return sessao;
   };
   return {
-    entregar({ tipo, texto }) {
+    entregar({ tipo, texto, blocos, notou }) {
       if (!TIPOS_DE_ENTREGA.includes(tipo)) throw new Error(`tipo deve ser ${TIPOS_DE_ENTREGA.join(', ')}`);
-      if (!textoValido(texto, MAX_ENTREGA)) throw new Error(`texto de 1 a ${MAX_ENTREGA} caracteres`);
+      if (tipo !== 'ficha' && !textoValido(texto, MAX_ENTREGA)) throw new Error(`texto de 1 a ${MAX_ENTREGA} caracteres`);
       const sessao = sessaoViva();
       if (!sessao.demandaId) throw new Error('a sessão é de uma Ação, sem Demanda: não há onde guardar a entrega');
-      banco.gravarEntrega({ demandaId: sessao.demandaId, sessaoId: id, modo: sessao.modo, tipo, texto, criadaEm: agora() });
+      // A Análise da ficha entrega só a proposta, e a proposta só nela: o dono a responde Bloco a Bloco na Ficha.
+      const daFicha = banco.demanda(sessao.demandaId)?.ficha;
+      if (daFicha && tipo !== 'ficha') throw new Error('esta é a Análise da ficha: entregue a proposta com o tipo ficha, Bloco a Bloco');
+      if (!daFicha && tipo === 'ficha') throw new Error('o tipo ficha é só da Análise da ficha; aqui, entregue em texto');
+      const ficha = daFicha ? propostaDaFicha({ blocos, notou }, FIXOS_DA_FICHA[daFicha]) : null;
+      banco.gravarEntrega({
+        demandaId: sessao.demandaId, sessaoId: id, modo: sessao.modo, tipo, texto: ficha ? textoDaProposta(ficha, FIXOS_DA_FICHA[daFicha]) : texto, criadaEm: agora(), ficha,
+      });
       aoMudar({ entrega: tipo });
       return ENTREGUE;
     },
@@ -60,6 +69,7 @@ export function acoesDoPainel({ id, banco, agora, aoMudar, aoPedirFilha }) {
       if (!textoValido(motivo, MAX_MOTIVO)) throw new Error(`motivo de 1 a ${MAX_MOTIVO} caracteres`);
       const sessao = sessaoViva();
       if (sessao.acaoId) throw new Error(FICA_NA_INVESTIGACAO);
+      if (sessao.demandaId && banco.demanda(sessao.demandaId)?.ficha) throw new Error(FICA_NA_ANALISE);
       if (sessao.modo === modo) throw new Error(`a sessão já está no modo ${nomeDoModo(modo)}`);
       banco.proporModo(id, { modo, motivo: motivo.trim() });
       aoMudar({ proposta: modo });
@@ -138,8 +148,14 @@ export function servidorDoPainel({ createSdkMcpServer, tool }, acoes, { leituras
       )] : []),
       ...(deLeitura ? [tool(
         'entregar',
-        `Guarda na demanda o que este modo entrega (${Object.values(MODOS).filter((m) => m.entrega).map((m) => `${m.nome}: ${m.entrega}`).join('; ')}), em markdown.`,
-        { tipo: z.enum(TIPOS_DE_ENTREGA), texto: z.string().min(1).max(MAX_ENTREGA) },
+        `Guarda na demanda o que este modo entrega (${Object.values(MODOS).filter((m) => m.entrega).map((m) => `${m.nome}: ${m.entrega}`).join('; ')}), em markdown no texto. Na Análise da ficha, o tipo ficha, com os Blocos em blocos e sem texto.`,
+        {
+          tipo: z.enum(TIPOS_DE_ENTREGA),
+          texto: z.string().max(MAX_ENTREGA).optional().describe('a entrega em markdown; no tipo ficha, deixe de fora'),
+          blocos: z.array(z.object({ chave: z.string(), texto: z.string() })).optional()
+            .describe("tipo ficha: um item por Bloco fixo, { chave, texto }, com texto '' no Bloco sem proposta"),
+          notou: z.array(z.string()).optional().describe('tipo ficha: repositório sem CLAUDE.md, ou com um que parece velho, uma linha cada'),
+        },
         comoResultado(acoes.entregar),
       ), tool(
         'propor_modo',

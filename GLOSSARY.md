@@ -152,7 +152,8 @@ vermelho, PR recusado).
 _Evitar_: categoria, tipo de erro
 
 **Análise**:
-Modo de só leitura que entrega plano, spec ou decisões.
+Modo de só leitura que entrega plano, spec ou decisões. A **Análise da ficha** entrega, em vez disso, a proposta da
+**Ficha** (o tipo ficha) e não troca de modo.
 
 **Revisão**:
 Modo em que o dono, como Maintainer, revisa o PR de uma **Change** no clone, sem worktree, e publica o review com
@@ -170,7 +171,8 @@ _Evitar_: modo plan
 
 **Entrega**:
 O que uma sessão de leitura entrega à demanda pela ferramenta `entregar`: achados, proposta, plano, spec ou
-decisões. A mais nova sem resposta pede "Concluir a demanda?". Na **Investigação** de uma **Divergência**, ela leva às
+decisões. A mais nova sem resposta pede "Concluir a demanda?". A da **Análise da ficha** é a proposta da **Ficha**,
+**Bloco** a **Bloco**, e se responde na **Ficha**, não pela faixa de concluir. Na **Investigação** de uma **Divergência**, ela leva às
 duas saídas da **Divergência**.
 _Evitar_: relatório
 

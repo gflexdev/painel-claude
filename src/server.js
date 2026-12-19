@@ -11,7 +11,7 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
+import { createAbrirDemanda, createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede, redeDoProjeto } from './redes.js';
@@ -518,6 +518,8 @@ const projetosRoutes = createProjetosRoutes({
   estadoDe: (id) => estadoDe(id),
   maquinas: () => maquinasEscolha.map((m) => m.id),
   run: cargaRun,
+  // A Análise da ficha (#248) abre uma Demanda como a Nova demanda; o cadastro sobe depois, chamado só num pedido.
+  abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho), vigia, log }),
   // As redes que um Cliente pode escolher: as que têm Teste de rede nos Ajustes (#235).
   redes: () => Object.keys(ajustesDaEscolha.testesDeRede),
   isOn: (chave) => features[chave] === true,

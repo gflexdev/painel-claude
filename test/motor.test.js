@@ -10,7 +10,8 @@ import { SEM_RESPOSTA } from '../src/permissao-motor.js';
 import { scriptDoPkill } from '../src/remoto.js';
 import { instrucaoDoModo, mensagemDeTroca, primeiroPedido } from '../src/modos.js';
 import { regrasDoPainel } from '../src/regras-painel.js';
-import { ROTEIRO_DA_PRINCIPAL } from '../src/roteiros.js';
+import { ROTEIRO_DA_ANALISE_DA_FICHA, ROTEIRO_DA_PRINCIPAL } from '../src/roteiros.js';
+import { BLOCOS_DO_PROJETO } from '../public/blocos.js';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRunner } from '../src/carga-rotas.js';
@@ -1838,4 +1839,43 @@ test('concluir: a sessão numa Máquina que saiu dos Ajustes vira Sobra com o mo
   await Promise.all([motor.gitDaSessao('sumida01'), motor.gitDaSessao('vps00001')]);
   assert.deepEqual(banco.sobras().map((s) => [s.sessaoId, s.limpeza, s.limpezaMotivo]), [['sumida01', 'ficou', 'a máquina macbook não está mais nos Ajustes']]);
   assert.equal(existsSync(naVps.worktree), false);
+});
+
+// A Análise da ficha (#248): a Demanda no modo Análise com o Roteiro dela, a trava de leitura e o `entregar` do tipo
+// "ficha" que devolve o malformado à sessão, no mesmo turno, sem nada chegar ao dono.
+test('Análise da ficha: Roteiro no primeiro pedido, só leitura, e a entrega malformada volta à sessão sem chegar ao dono', async () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  const ANALISE = { ...DEMANDA, titulo: 'Análise da ficha', ficha: 'projeto' };
+  banco.criarDemanda(ANALISE);
+  const { motor, abertas, store, ferramentas } = montar({ banco });
+  const estadoDe = criarEstadoDe({ banco, statusAtual: (id) => store.get(id)?.status });
+  const id = await motor.abrir({ dono: daDemanda(ANALISE), modelo: 'opus', pedido: 'Analise o projeto loja', modo: 'analise', roteiro: ROTEIRO_DA_ANALISE_DA_FICHA });
+  await assentar();
+  const [q] = abertas;
+  assert.equal(q.recebidas[0], primeiroPedido('analise', 'Analise o projeto loja', { roteiro: ROTEIRO_DA_ANALISE_DA_FICHA, ficha: true }));
+  assert.match(q.recebidas[0], /\[Roteiro da Análise da ficha\]\n/);
+  assert.match(q.recebidas[0], /\(tipo ficha, Bloco a Bloco/, 'a instrução do modo pede o mesmo tipo do Roteiro');
+  assert.doesNotMatch(q.recebidas[0], /tipo plano|propor_modo/);
+  await assert.rejects(motor.passarParaLivre(id, { pedido: 'Escreva o CLAUDE.md', comEntrega: false }), /a Análise da ficha fica no modo Análise/);
+  await assert.rejects(motor.trocarModo(id, 'investigacao'), /a Análise da ficha fica no modo Análise/);
+  assert.equal(ferramentas.registradas.abrir_filha, undefined, 'a Análise da ficha não abre filhas: uma Livre escreveria no repositório');
+  assert.equal(banco.sessao(id).worktree, null, 'sem worktree: lê no clone');
+  const editar = await gancho(q)({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: '/u/dev/loja/CLAUDE.md' } }, 't1', sinal());
+  assert.equal(editar.hookSpecificOutput.permissionDecision, 'deny', 'a Análise nunca escreve no repositório');
+
+  const blocos = BLOCOS_DO_PROJETO.map(({ chave }) => ({ chave, texto: chave === 'o-que-e' ? 'A loja virtual.' : '' }));
+  const recusada = await ferramentas.registradas.entregar({ tipo: 'ficha', blocos: [...blocos, { chave: 'stack', texto: 'Node' }] });
+  assert.equal(recusada.isError, true);
+  assert.match(recusada.content[0].text, /Bloco desconhecido: "stack"/);
+  const faltando = await ferramentas.registradas.entregar({ tipo: 'ficha', blocos: blocos.slice(1) });
+  assert.match(faltando.content[0].text, /faltam os Blocos o-que-e/);
+  const repetida = await ferramentas.registradas.entregar({ tipo: 'ficha', blocos: [...blocos, blocos[0]] });
+  assert.match(repetida.content[0].text, /aparece duas vezes/);
+  assert.equal(banco.ultimaEntrega(ANALISE.id), null, 'nada chegou ao dono');
+  assert.notEqual(estadoDe(ANALISE.id).estado, 'sua-vez');
+
+  assert.equal((await ferramentas.registradas.entregar({ tipo: 'ficha', blocos })).isError, undefined);
+  assert.equal(banco.ultimaEntrega(ANALISE.id).ficha.blocos[0].texto, 'A loja virtual.');
+  assert.deepEqual(estadoDe(ANALISE.id), { estado: 'sua-vez' });
+  assert.equal((await motor.conversa(id)).at(-1).texto, 'Entregou a proposta da Ficha à demanda');
 });
