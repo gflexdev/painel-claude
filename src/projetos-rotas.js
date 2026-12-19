@@ -453,6 +453,7 @@ export function createProjetosRoutes(deps) {
         sessoesDoMotor: banco.sessoesDaDemanda(id),
         ligacoes: banco.ligacoesDaDemanda(id),
         sessoes: sessoes(),
+        cartaoDe: (sessaoId) => motor.cartaoDaFilha(sessaoId),
       }),
     });
   }

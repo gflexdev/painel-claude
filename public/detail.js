@@ -303,11 +303,13 @@ export function createDetail({
   }
 
   /**
-   * O que pede decisão (decisão 5): o pedido, a faixa "Concluir a demanda?" ou a Proposta do Claude, nesta ordem. Os
+   * O que pede decisão (decisão 5): o pedido, o cartão de Máquina da filha, a faixa "Concluir a demanda?" ou a
+   * Proposta do Claude, nesta ordem. Os
    * botões do primeiro ficam no pé; a mensagem fica atrás do botão "Mensagem" (Web-Sessao-Pedido, Cel-Pedido).
    */
   function decisaoAberta() {
     if (shown) return 'pedido';
+    if (!$('motor-filha').hidden) return 'filha';
     if (!$('motor-faixa').hidden) return 'faixa';
     if (!$('motor-proposta').hidden) return 'proposta';
     return null;
@@ -318,6 +320,7 @@ export function createDetail({
     $('req-actions').hidden = decisao !== 'pedido';
     $('motor-faixa-botoes').hidden = decisao !== 'faixa';
     $('motor-proposta-botoes').hidden = decisao !== 'proposta';
+    $('motor-filha-botoes').hidden = decisao !== 'filha';
     $('sessao-pe-botoes').hidden = !decisao;
     const guardada = Boolean(decisao) && !('escrevendo' in dialog.dataset);
     $('act-message').hidden = !(guardada && chatBox.disponivel());

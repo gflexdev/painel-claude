@@ -36,7 +36,8 @@ A **Sessão** que abriu as outras de uma **Família**.
 _Evitar_: mãe, pai, raiz
 
 **Sessão filha**:
-Uma **Sessão** aberta por outra; tem **Situação** própria e pode ter filhas.
+Uma **Sessão** aberta por outra; tem **Situação** própria e pode ter filhas. Na **Demanda**, só a **Sessão principal**
+abre filhas, e a filha não abre outras (Spec #223).
 _Evitar_: filha (sozinho, quando houver dúvida), sub-sessão
 
 **Subagente**:

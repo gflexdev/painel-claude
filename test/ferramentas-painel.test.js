@@ -88,7 +88,7 @@ test('na Investigação de uma Divergência, o servidor ganha as leituras sem ar
     sono_do_mac: async () => ({ eventos: [] }),
     transcript_da_acao: async () => { throw new Error('a vps-dev não respondeu'); },
   };
-  servidorDoPainel(sdk, montar().acoes, leituras);
+  servidorDoPainel(sdk, montar().acoes, { leituras });
   const handler = (nome) => registradas.find((r) => r.nome === nome).handler;
   assert.deepEqual(registradas.slice(0, 4).map((r) => r.nome), ['entregar', 'propor_modo', 'historico_da_acao', 'log']);
   assert.equal(registradas.at(-1).nome, 'propor_saida', 'a recomendação entra depois das leituras');
@@ -102,7 +102,7 @@ test('na Investigação de uma Divergência, o servidor ganha as leituras sem ar
 test('toda ferramenta do servidor "painel" passa pela trava de leitura sem cartão', () => {
   const registradas = [];
   const sdk = { createSdkMcpServer: (o) => o, tool: (nome) => registradas.push(nome) };
-  servidorDoPainel(sdk, montar().acoes, { historico_da_acao: () => ({}), log: () => ({}) });
+  servidorDoPainel(sdk, montar().acoes, { leituras: { historico_da_acao: () => ({}), log: () => ({}) } });
   const fora = registradas.map((n) => `mcp__painel__${n}`).filter((n) => !FERRAMENTAS_DO_PAINEL.includes(n));
   assert.deepEqual(fora, [], 'ponha a ferramenta nova em FERRAMENTAS_DO_PAINEL (src/trava-leitura.js)');
 });
@@ -180,7 +180,7 @@ test('a propor_saida entra no servidor só com as leituras da Investigação, e 
   const { acoes } = montarInvestigacao();
   servidorDoPainel(sdk, acoes);
   assert.ok(!registradas.some((r) => r.nome === 'propor_saida'), 'sem leituras (sessão de demanda), sem propor_saida');
-  servidorDoPainel(sdk, acoes, { historico_da_acao: () => ({}), log: () => ({}) });
+  servidorDoPainel(sdk, acoes, { leituras: { historico_da_acao: () => ({}), log: () => ({}) } });
   const propor = registradas.find((r) => r.nome === 'propor_saida');
   assert.deepEqual(Object.keys(propor.esquema), ['saida', 'origem', 'causa', 'nota', 'porque', 'falta']);
   assert.ok(FERRAMENTAS_DO_PAINEL.includes('mcp__painel__propor_saida'));

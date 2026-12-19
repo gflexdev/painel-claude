@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
+  cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
   lidoDoGitHub, linhaDoTicket, textoDoVerTodos,
 } from '../public/demanda.js';
 
@@ -35,6 +35,11 @@ test('a Máquina pelo nome da tela: o Mac do painel vira o nomeLocal', () => {
 test('a branch e a base embaixo; sem worktree, "no clone, sem branch"', () => {
   assert.deepEqual(branchDaSessao({ branch: 'painel/clientes-fichas', base: 'main' }), { branch: 'painel/clientes-fichas', nota: 'de main' });
   assert.deepEqual(branchDaSessao({ branch: null, base: null }), { branch: null, nota: 'no clone, sem branch' });
+});
+
+test('a pergunta de uma filha no Espera você: o Ticket, o título e a Máquina', () => {
+  assert.equal(cabecaDaPerguntaDaFilha({ nome: 'Regras do painel', ticket: 'gflexdev/painel-claude#237', maquina: 'macbook' }, 'mac-m4'), '#237 · Regras do painel, na macbook, pergunta');
+  assert.equal(cabecaDaPerguntaDaFilha({ nome: 'Sonda', ticket: null, maquina: 'mac' }, 'mac-m4'), 'Sonda, no mac-m4, pergunta');
 });
 
 test('a branch da encerrada diz o resultado da limpeza (#246)', () => {

@@ -12,6 +12,7 @@ import { projetoDe } from '../src/projetos.js';
 import { createProjetosRoutes } from '../src/projetos-rotas.js';
 import { projectOf } from '../src/state.js';
 
+const CARTAO = Object.freeze({ id: 'c1', titulo: 'Sonda', pedido: 'Sonde', repositorio: '.', modo: 'analise', porque: 'Limpar', ticket: null, desde: 12 });
 const TOKEN = 'token-de-teste';
 const CHAVE = 'chave-do-log-job';
 
@@ -80,7 +81,7 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     aoMudarCadastro: () => { memoria = banco.cadastro(); mudancas.push('cadastro'); },
     logJob,
     store,
-    motor: { conhece: (id) => id === 'm1', concluir: (id) => { concluidas.push(id); return banco.concluirDemanda(id, 100); } },
+    motor: { conhece: (id) => id === 'm1', cartaoDaFilha: (id) => (id === 'm1' ? CARTAO : null), concluir: (id) => { concluidas.push(id); return banco.concluirDemanda(id, 100); } },
     sessoes: () => Object.values(sessoes).map((s) => ({
       ...s, project: projectOf(s.cwd), projetoCadastrado: projetoDe({ maquina: s.machine, cwd: s.cwd }, memoria), name: s.title ?? s.id, lastEventAt: 50,
     })),
@@ -223,15 +224,19 @@ test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o 
     app.banco.criarSessao({ id: 'm0', demandaId: 'd1', modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/Loja', abertaEm: 10 });
     app.banco.encerrarSessao('m0', 11);
     app.banco.ligar({ sessaoId: 'app', demandaId: 'd1', maquina: 'mac', titulo: 'ajusta o relatório', ligadaEm: 12 });
+    app.banco.criarSessao({ id: 'f1', demandaId: 'd1', modo: 'analise', maquina: 'vps-dev', modelo: 'opus', cwd: '/home/dev/loja', abertaEm: 13, principalId: 'm1', titulo: 'Sonda', ticket: 'gflexdev/loja#237' });
+    app.banco.encerrarSessao('f1', 14);
     const { status, body } = await app.pedir('/api/demandas/d1');
     assert.equal(status, 200);
     assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null, spec: null, specUrl: null });
     assert.equal(body.data.estado.estado, 'sua-vez', 'a sessão ligada espera você');
     assert.deepEqual(body.data.sessoes, [
-      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, status: 'ended', desligada: false, deFora: false, limpeza: null },
-      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', status: 'idle', desligada: false, deFora: false, limpeza: null },
-      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, status: 'waiting', desligada: false, deFora: true, limpeza: null },
+      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, ticket: null, status: 'ended', desligada: false, deFora: false, limpeza: null },
+      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', ticket: null, status: 'idle', desligada: false, deFora: false, limpeza: null },
+      { id: 'f1', nome: 'Sonda', papel: 'filha', modo: 'analise', maquina: 'vps-dev', branch: null, base: null, ticket: 'gflexdev/loja#237', status: 'ended', desligada: false, deFora: false, limpeza: null },
+      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, ticket: null, status: 'waiting', desligada: false, deFora: true, limpeza: null },
     ]);
+    assert.deepEqual(body.data.espera, [{ sessaoId: 'm1', cartao: CARTAO }], 'o cartão de Máquina que a principal pôs espera você');
     assert.deepEqual(body.data.sobras, []);
     assert.equal((await app.pedir('/api/demandas/d2')).body.data.demanda.cliente, null, 'projeto sem Cliente');
     const sumida = await app.pedir('/api/demandas/nao-existe');

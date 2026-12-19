@@ -197,14 +197,15 @@ export function paginaDoProjeto(dados) {
 }
 
 /**
- * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado e as
- * sessões, da mais velha para a mais nova. As do motor são principais (as filhas chegam com o #243) e trazem a
- * Máquina, a branch e a limpeza do worktree; as de fora ligadas vêm depois. A Situação é a do snapshot; encerrada ou
- * esquecida, `ended`. As Sobras (#246) são os worktrees das encerradas que não saíram, com a Máquina e o motivo.
+ * GET /api/demandas/<id> → a página da Demanda (#242): a Demanda com o projeto e o Cliente dele, o estado, o que
+ * espera você (o cartão de Máquina da filha, #243) e as sessões, da mais velha para a mais nova. As do motor são a
+ * principal ou filhas dela, com a Máquina, a branch e a limpeza do worktree; as de fora ligadas vêm depois. A Situação
+ * é a do snapshot; encerrada ou esquecida, `ended`. As Sobras (#246) são os worktrees das encerradas que não saíram,
+ * com a Máquina e o motivo.
  * @param {object} dados demanda (do banco), projeto (do cadastro, ou undefined), estado, sessoesDoMotor (do banco),
- *   ligacoes (do banco) e sessoes (as do snapshot, decoradas)
+ *   ligacoes (do banco), sessoes (as do snapshot, decoradas) e cartaoDe(id) (o cartão da principal, ou null)
  */
-export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, ligacoes, sessoes }) {
+export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, ligacoes, sessoes, cartaoDe = () => null }) {
   const doSnapshot = (id) => sessoes.find((s) => s.id === id);
   const situacao = (id) => doSnapshot(id)?.status ?? 'ended';
   const sobras = sessoesDoMotor.filter((s) => limpezaDe(s) && limpezaDe(s) !== 'limpa').map((s) => ({
@@ -216,14 +217,15 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
       concluidaEm: demanda.concluidaEm ?? null, spec: demanda.spec ?? null, specUrl: demanda.spec ? enderecoDaSpec(demanda.spec) : null,
     },
     estado,
+    espera: sessoesDoMotor.filter((s) => !s.encerradaEm && cartaoDe(s.id)).map((s) => ({ sessaoId: s.id, cartao: cartaoDe(s.id) })),
     sessoes: [
       ...sessoesDoMotor.map((s) => ({
-        id: s.id, nome: doSnapshot(s.id)?.name ?? demanda.titulo, papel: 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
-        base: s.base ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
+        id: s.id, nome: doSnapshot(s.id)?.name ?? s.titulo ?? demanda.titulo, papel: s.principalId ? 'filha' : 'principal', modo: s.modo, maquina: s.maquina, branch: s.branch ?? null,
+        base: s.base ?? null, ticket: s.ticket ?? null, status: s.encerradaEm ? 'ended' : situacao(s.id), desligada: doSnapshot(s.id)?.desligada === true, deFora: false,
         limpeza: limpezaDe(s),
       })),
       ...ligacoes.map((l) => ({
-        id: l.sessaoId, nome: l.titulo, papel: null, modo: null, maquina: l.maquina, branch: null, base: null, status: situacao(l.sessaoId),
+        id: l.sessaoId, nome: l.titulo, papel: null, modo: null, maquina: l.maquina, branch: null, base: null, ticket: null, status: situacao(l.sessaoId),
         desligada: false, deFora: true, limpeza: null,
       })),
     ],

@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="auditoria.css">
   <link rel="stylesheet" href="financas.css">
   <link rel="stylesheet" href="demanda.css">
+  <link rel="stylesheet" href="cartao-maquina.css">
   <link rel="stylesheet" href="celular.css">
   <link rel="stylesheet" href="folhas.css">
   <link rel="stylesheet" href="mobile.css">
@@ -236,6 +237,8 @@
             <section id="motor-proposta" class="motor-proposta" aria-label="Proposta do Claude" hidden>
               <p id="motor-proposta-texto" class="motor-proposta-texto"></p>
             </section>
+            <!-- O cartão de Máquina da filha (#243, cartao-maquina-view.js); os botões dele ficam no pé. -->
+            <div id="motor-filha" class="motor-filha" hidden></div>
           </section>
           <!-- A conversa resumida (Sessão de fora sem transcript legível): o seu último pedido, os passos e a resposta. -->
           <section id="detail-resumo" class="detalhe-conversa" aria-label="Conversa">
@@ -293,6 +296,7 @@
               <button id="motor-proposta-nao" class="act-btn" type="button">Agora não</button>
               <button id="motor-proposta-sim" class="act-btn motor-proposta-sim" type="button"></button>
             </div>
+            <div id="motor-filha-botoes" class="motor-filha-botoes"></div>
             <div id="req-actions" class="req-actions">
               <button id="req-deny" class="req-btn deny" type="button">Negar</button>
               <button id="req-allow" class="req-btn allow" type="button">Permitir</button>
