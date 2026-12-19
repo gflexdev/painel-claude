@@ -1,16 +1,18 @@
 // A página da Demanda (#242; quadros Web-Demanda e Cel-Demanda, docs/interface.md "Demanda"), em #/demanda/<id>: o
 // cabeçalho (título, a pílula do estado, o projeto com o Cliente) e as Sessões. Camada de DOM sobre demanda.js. Lê
 // GET /api/demandas/<id> ao abrir e de novo a cada snapshot, no máximo um pedido a cada 2 s; a Situação de cada Sessão
-// vem do snapshot (ao vivo) e, da que saiu dele, da resposta. Os blocos que faltam entram em `pintarPagina`, na ordem
-// do quadro: Espera você antes das Sessões (as branches sem PR mergeado da conclusão, #247; o cartão de Máquina entra
-// com o #243) e as Sobras (#246) depois. O Mapa da demanda (#250) fica na lateral: lido do GitHub
-// (GET /api/demandas/<id>/mapa) só ao abrir a página, ao ligar a Spec e no Tentar de novo; sem Spec, ele pede a issue.
-// No estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
+// vem do snapshot (ao vivo) e, da que saiu dele, da resposta. Os blocos entram em `pintarPagina`, na ordem do quadro:
+// Espera você (o cartão de Máquina da filha e as perguntas das filhas, #243, e as branches sem PR mergeado da
+// conclusão, #247) antes das Sessões e as Sobras (#246) depois. O Mapa da demanda (#250) fica na lateral: lido do
+// GitHub (GET /api/demandas/<id>/mapa) só ao abrir a página, ao ligar a Spec e no Tentar de novo; sem Spec, ele pede a
+// issue. No estreito, o ⋯ do alto leva o Concluir demanda e o Trocar a Spec.
 import { aparenciaDe } from './aparencia.js';
+import { criarCartaoDaFilha } from './cartao-maquina-view.js';
+import { createFilhaJanela } from './filha-janela.js';
 import { astroDe } from './clawd-estrelas.js';
 import {
-  branchDaSessao, cabecaDasBranches, confirmacaoDeApagar, contagemDoMapa, desdeAConclusao, lidoDoGitHub, linhaDaBranch,
-  linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, textoDaSobra, textoDoVerTodos,
+  branchDaSessao, cabecaDaPerguntaDaFilha, cabecaDasBranches, confirmacaoDeApagar, contagemDoMapa, desdeAConclusao, lidoDoGitHub,
+  linhaDaBranch, linhaDaDemandaNaPagina, linhaDoTicket, maquinaDaSessao, papelDaSessao, podePedirFilha, textoDaSobra, textoDoVerTodos,
 } from './demanda.js';
 import { confirmar } from './confirmacao.js';
 import { el, pintarSituacao } from './format.js';
@@ -30,6 +32,8 @@ const ICONES_DO_TICKET = Object.freeze({
   bloqueado: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
 });
 const FORA = 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5';
+/** A bifurcação do Abrir sessão filha (quadros Web-Demanda e Cel-Demanda). */
+const FILHA = [['circle', { cx: 6, cy: 6, r: 2.5 }], ['circle', { cx: 18, cy: 18, r: 2.5 }], ['path', { d: 'M6 8.5v3a4 4 0 0 0 4 4h5.5' }]];
 const MAIS = [['circle', { cx: 5, cy: 12, r: 1.8, fill: 'currentColor' }], ['circle', { cx: 12, cy: 12, r: 1.8, fill: 'currentColor' }],
   ['circle', { cx: 19, cy: 12, r: 1.8, fill: 'currentColor' }]];
 
@@ -45,10 +49,12 @@ function linkDeFora(classe, url, ...filhos) {
 
 /**
  * @param {{ raiz: HTMLElement, api: object, agora: () => number, features: () => object, sessoes: () => object[],
- *   nomeDoVoltar: () => string, aoAbrir: (id: string) => void, aoVoltar: () => void }} opcoes `sessoes`: as do
- *   snapshot; `nomeDoVoltar`: a visão de onde a página abriu ("Agora"), para onde o ‹ volta; `aoAbrir`: o Detalhe
+ *   nomeDoVoltar: () => string, aoAbrir: (id: string) => void, aoVoltar: () => void, janelaDaFilha: HTMLDialogElement }} opcoes
+ *   `sessoes`: as do snapshot; `nomeDoVoltar`: a visão de onde a página abriu ("Agora"), para onde o ‹ volta; `aoAbrir`:
+ *   o Detalhe; `janelaDaFilha`: o <dialog> do Abrir sessão filha (#245)
  */
-export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoVoltar, aoAbrir, aoVoltar }) {
+export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoVoltar, aoAbrir, aoVoltar, janelaDaFilha }) {
+  const filhaJanela = createFilhaJanela({ dialog: janelaDaFilha, api });
   let id = null;
   let dados = null;
   let falha = null;
@@ -75,6 +81,8 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   /** A branch (sessaoId) cujo Manter está indo, e a janela da confirmação do Apagar do GitHub (#247). */
   let mantendo = null;
   let confirmacao = null;
+  /** Os cartões de Máquina abertos, pelo id do cartão: a mesma peça entre as repinturas guarda a Máquina e o motivo. */
+  const cartoes = new Map();
 
   async function carregar() {
     espera = null;
@@ -247,10 +255,37 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
       features().launch && demanda.spec && itemDoMais('Trocar a Spec', 'mais-trocar', () => { maisAberto = false; trocarSpec(); }),
     ].filter(Boolean);
     const acoes = el('div', 'demanda-acoes');
+    if (features().launch && podePedirFilha(dados)) acoes.append(botaoDaFilha());
     if (podeConcluir) acoes.append(botaoConcluir('projeto-botao demanda-so-largo', 'concluir'));
     if (itens.length) acoes.append(menuMais(itens));
     if (acoes.childElementCount) no.append(acoes);
     return no;
+  }
+
+  /** O clique abre o Detalhe pelo app (o voltar dele volta aqui); com Cmd ou Ctrl, o link abre noutra aba. */
+  function abrirPeloApp(link, sessaoId) {
+    link.addEventListener('click', (e) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      aoAbrir(sessaoId);
+    });
+  }
+
+  /** Abrir sessão filha (#245): a janela com o cartão de Máquina; aberta a filha, a página relê e mostra a linha dela. */
+  function botaoDaFilha() {
+    const botao = el('button', 'projeto-botao demanda-filha');
+    botao.type = 'button';
+    botao.dataset.foco = 'filha';
+    botao.setAttribute('aria-haspopup', 'dialog');
+    botao.append(icone(FILHA, 15), 'Abrir sessão filha');
+    botao.addEventListener('click', async () => {
+      const { demanda } = dados;
+      const filha = await filhaJanela.abrir({ demandaId: demanda.id, projeto: demanda.projeto, repositorios: demanda.repositorios ?? [] });
+      if (filha) await carregar();
+      // A página pode ter repintado com a janela aberta: o foco volta ao botão novo.
+      raiz.querySelector('[data-foco="filha"]')?.focus();
+    });
+    return botao;
   }
 
   function botaoConcluir(classe, foco) {
@@ -302,12 +337,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const linha = el('a', `demanda-sessao${aparencia.situacao === 'esperando' ? ' espera' : ''}`);
     linha.href = enderecoDaSessao(s.id);
     linha.dataset.foco = `sessao:${s.id}`;
-    // O clique abre o Detalhe pelo app (o voltar dele volta aqui); com Cmd ou Ctrl, o link abre noutra aba.
-    linha.addEventListener('click', (e) => {
-      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      e.preventDefault();
-      aoAbrir(s.id);
-    });
+    abrirPeloApp(linha, s.id);
     pintarSituacao(linha, aparencia);
     const nome = el('span', 'demanda-sessao-nome');
     nome.append(el('span', 'demanda-sessao-titulo', s.nome), el('span', 'demanda-sessao-nota', papelDaSessao(s)));
@@ -345,30 +375,66 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     return item;
   }
 
-  /**
-   * Espera você: por enquanto, só as branches no GitHub sem PR mergeado que a conclusão deixou (#247), no vidro aceso.
-   * O cartão de Máquina e as perguntas das filhas (#243) entram neste mesmo bloco.
-   */
-  function blocoDaEspera(d) {
-    const branches = d.branches ?? [];
-    if (!branches.length) return null;
+  /** O cartão das branches no GitHub sem PR mergeado que a conclusão deixou (#247): um item do Espera você. */
+  function cartaoDasBranches(d) {
     const cartao = el('section', 'demanda-branches');
-    const cabecaDoCartao = el('h3', 'demanda-branches-titulo', cabecaDasBranches(branches.length));
+    const cabecaDoCartao = el('h3', 'demanda-branches-titulo', cabecaDasBranches(d.branches.length));
     cabecaDoCartao.id = 'demanda-branches-titulo';
     cartao.setAttribute('aria-labelledby', cabecaDoCartao.id);
     const topo = el('div', 'demanda-branches-topo');
     topo.append(el('span', 'demanda-branches-quando', desdeAConclusao(d.demanda.concluidaEm, agora())), cabecaDoCartao);
     const lista = el('ul', 'demanda-branches-lista');
-    lista.append(...branches.map(itemDaBranch));
+    lista.append(...d.branches.map(itemDaBranch));
     cartao.append(topo,
       el('p', 'demanda-branches-texto', 'As branches com PR mergeado já saíram do GitHub. Estas podem ter trabalho que ainda vale: decida uma por uma.'),
       lista,
       el('p', 'demanda-branches-nota', 'Apagar pede confirmação e não tem volta pelo painel. Manter tira a pergunta e deixa a branch no GitHub.'));
+    return cartao;
+  }
+
+  /** A peça do cartão de cada principal que espera você; a de um cartão que saiu vai embora. */
+  function cartoesDe(d) {
+    const ids = new Set(d.espera.map((e) => e.cartao.id));
+    for (const cartaoId of cartoes.keys()) if (!ids.has(cartaoId)) cartoes.delete(cartaoId);
+    return d.espera.map(({ sessaoId, cartao }) => {
+      if (!cartoes.has(cartao.id)) {
+        const peca = criarCartaoDaFilha({ api, sessaoId, cartao, projeto: d.demanda.projeto, agora, aoResponder: carregar });
+        peca.no.append(peca.botoes);
+        cartoes.set(cartao.id, peca);
+      }
+      const peca = cartoes.get(cartao.id);
+      peca.atualizar();
+      return peca.no;
+    });
+  }
+
+  /** A pergunta de uma filha que espera você: leva ao Detalhe dela, onde se responde. */
+  function perguntaDaFilha(s, viva) {
+    const linha = el('a', 'demanda-pergunta');
+    linha.href = enderecoDaSessao(s.id);
+    linha.dataset.foco = `pergunta:${s.id}`;
+    abrirPeloApp(linha, s.id);
+    const aparencia = aparenciaDe(viva);
+    pintarSituacao(linha, aparencia);
+    const texto = el('span', 'demanda-pergunta-texto');
+    texto.append(el('span', 'demanda-pergunta-cabeca', cabecaDaPerguntaDaFilha(s, nomeLocal())), el('span', 'demanda-pergunta-frase', fraseDaLinha(viva, agora())));
+    linha.append(astroDe(aparencia), texto, el('span', 'demanda-pergunta-botao', 'Responder'));
+    return linha;
+  }
+
+  /** Espera você: os cartões de Máquina, as perguntas das filhas e o cartão das branches; N conta cada um. */
+  function blocoDaEspera(d) {
+    const perguntas = d.sessoes.flatMap((s) => {
+      const viva = s.papel === 'filha' && sessoes().find((x) => x.id === s.id);
+      return viva && aparenciaDe(viva).situacao === 'esperando' ? [perguntaDaFilha(s, viva)] : [];
+    });
+    const itens = [...cartoesDe(d), ...perguntas, ...(d.branches?.length ? [cartaoDasBranches(d)] : [])];
+    if (!itens.length) return null;
     const bloco = el('section', 'demanda-bloco');
-    const titulo = el('h2', 'demanda-secao demanda-espera', `Espera você, ${branches.length}`);
+    const titulo = el('h2', 'demanda-secao demanda-espera', `Espera você, ${itens.length}`);
     titulo.id = 'demanda-espera';
     bloco.setAttribute('aria-labelledby', titulo.id);
-    bloco.append(titulo, cartao);
+    bloco.append(titulo, ...itens);
     return bloco;
   }
 
@@ -556,6 +622,8 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
 
   /** Pinta de novo só o que mudou, e devolve o foco ao mesmo controle pelo data-foco. */
   function pintar() {
+    // O "esperando há" de cada cartão anda sem repintar a página.
+    for (const peca of cartoes.values()) peca.atualizar();
     const agoraMostra = assinatura();
     if (agoraMostra === pintado) return;
     pintado = agoraMostra;

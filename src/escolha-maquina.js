@@ -95,8 +95,10 @@ export function escolhaDoProjeto({ projeto, rede, maquinas, contagem, limites, n
     recusa: recusas[m.id] ?? null,
   }));
   const { sugerida, motivos } = escolherMaquina({ projeto: { rede: rede.rede }, maquinas: dados });
+  // sessoes, limite e cargaTexto: as linhas do cartão de Máquina da filha (public/cartao-maquina.js).
   const lista = dados.filter((m) => m.pasta).map((m) => ({
     id: m.id, nome: m.nome, pasta: m.pasta, ...motivos[m.id], estadoRede: rede.rede === INTERNET ? null : m.rede,
+    sessoes: m.sessoes, limite: m.limite, cargaTexto: textoDaCarga(m.carga),
   }));
   return { projeto: projeto.nome, rede, sugerida, maquinas: lista, porque: linhaDoPorque(lista, sugerida) };
 }

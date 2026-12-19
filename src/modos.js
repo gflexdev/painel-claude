@@ -25,14 +25,17 @@ const ABRE = (nome) => `[Instrução do modo ${nome}]`;
 const FECHA = '[Fim da instrução]';
 const TROCA = (nome) => `Modo agora: ${nome}.`;
 const TROCA_NO_COMECO = /^Modo agora: ([^\n]+)\.\n\n/;
-/** Os blocos que abrem uma mensagem e viram itens próprios na conversa: a instrução do modo e o Roteiro (src/roteiros.js). */
+/** Os blocos que abrem uma mensagem e viram itens próprios na conversa: a instrução do modo, o Roteiro (src/roteiros.js) e o Recado do painel. */
 const BLOCOS = Object.freeze([
   { abre: /^\[Instrução do modo ([^\]\n]+)\]\n/, fecha: '\n[Fim da instrução]', titulo: (nome) => `Instrução do modo ${nome}` },
   { abre: /^\[(Roteiro d[aoe] [^\]\n]+)\]\n/, fecha: '\n[Fim do roteiro]', titulo: (titulo) => titulo },
+  { abre: /^\[(Recado do painel)\]\n/, fecha: '\n[Fim do recado]', titulo: (titulo) => titulo },
 ]);
 
 /** Fica no modo: a Investigação de uma Divergência não troca de modo nem passa para Livre (ADR 0008). */
 export const FICA_NA_INVESTIGACAO = 'a Investigação de uma Divergência fica no modo Investigação';
+/** A Análise da ficha (#248) não troca de modo: nunca escreve no repositório e a proposta se responde na Ficha. */
+export const FICA_NA_ANALISE = 'a Análise da ficha fica no modo Análise: ela só lê e entrega a proposta da Ficha';
 
 /**
  * A Investigação de uma Divergência (spec-investigar-divergencia, 2 e 4): só diagnostica e recomenda pela propor_saida. A sessão é da Ação, sem demanda
@@ -47,8 +50,11 @@ const INSTRUCAO_DA_DIVERGENCIA = [
   '- Não troque de modo nem peça um ato ao dono: você diagnostica e recomenda; quem sai da Divergência é o dono.',
 ].join('\n');
 
-/** O texto da instrução de um modo de leitura; '' no Livre. `divergencia`: a Investigação de uma Divergência. */
-export function instrucaoDoModo(modo, { divergencia = false } = {}) {
+/**
+ * O texto da instrução de um modo de leitura; '' no Livre. `divergencia`: a Investigação de uma Divergência. `ficha`: a
+ * Análise da ficha (#248), que entrega só o tipo ficha e não propõe troca de modo.
+ */
+export function instrucaoDoModo(modo, { divergencia = false, ficha = false } = {}) {
   if (!ehLeitura(modo)) return '';
   if (divergencia && modo === 'investigacao') return INSTRUCAO_DA_DIVERGENCIA;
   const { nome, entrega } = MODOS[modo];
@@ -57,9 +63,11 @@ export function instrucaoDoModo(modo, { divergencia = false } = {}) {
     `Você está no modo ${nome} do painel: só leitura.`,
     '- Pode ler código, pesquisar e rodar comandos de leitura (git log, rg, db query, ssh com um comando de leitura).',
     '- Não edite arquivos: Write, Edit e NotebookEdit são recusados. Comando fora da lista de leitura pede o OK do dono num cartão; se ele negar, siga sem.',
-    `- Entregue ${entrega} pela ferramenta mcp__painel__entregar (tipo ${TIPOS[modo].join(', ')}), em markdown. A entrega fica guardada na demanda.`,
-    `- Para mexer em código, chame mcp__painel__propor_modo com modo livre e o motivo; para passar a ${nomeDoModo(outro)}, com modo ${outro}. Depois de propor, encerre o turno e espere o dono decidir.`,
-  ].join('\n');
+    ficha
+      ? '- Entregue a proposta da Ficha pela ferramenta mcp__painel__entregar (tipo ficha, Bloco a Bloco, como diz o roteiro). A entrega fica guardada na demanda.'
+      : `- Entregue ${entrega} pela ferramenta mcp__painel__entregar (tipo ${TIPOS[modo].join(', ')}), em markdown. A entrega fica guardada na demanda.`,
+    !ficha && `- Para mexer em código, chame mcp__painel__propor_modo com modo livre e o motivo; para passar a ${nomeDoModo(outro)}, com modo ${outro}. Depois de propor, encerre o turno e espere o dono decidir.`,
+  ].filter(Boolean).join('\n');
 }
 
 const bloco = (modo, opcoes) => `${ABRE(nomeDoModo(modo))}\n${instrucaoDoModo(modo, opcoes)}\n${FECHA}`;
@@ -73,6 +81,9 @@ const blocoDoRoteiro = ({ titulo, texto }) => `[${titulo}]\n${texto}\n[Fim do ro
 export function primeiroPedido(modo, pedido, { roteiro = null, ...opcoes } = {}) {
   return [ehLeitura(modo) && bloco(modo, opcoes), roteiro && blocoDoRoteiro(roteiro), pedido].filter(Boolean).join('\n\n');
 }
+
+/** O Recado do painel (GLOSSARY): o que o painel conta à sessão sem ser um pedido do dono; um item próprio na conversa. */
+export const recadoDoPainel = (texto) => `[Recado do painel]\n${texto}\n[Fim do recado]`;
 
 /** A mensagem da troca de modo na mesma sessão. */
 export const mensagemDeTroca = (modo) => `${TROCA(nomeDoModo(modo))}\n\n${bloco(modo)}`;

@@ -23,8 +23,11 @@ export function trechoDoTitulo(titulo) {
   return trecho || 'sessao';
 }
 
-/** `painel/<trecho do título>-<8 do id>`: o id deixa duas sessões da mesma Demanda com branches diferentes. */
-export const nomeDaBranch = (titulo, id) => `painel/${trechoDoTitulo(titulo)}-${String(id).slice(0, 8)}`;
+/**
+ * `painel/<trecho do título>-<Ticket>-<8 do id>` (o número do Ticket só na filha de um): o id deixa duas sessões da
+ * mesma Demanda com branches diferentes.
+ */
+export const nomeDaBranch = (titulo, id, ticket = null) => `painel/${trechoDoTitulo(titulo)}-${ticket ? `${ticket}-` : ''}${String(id).slice(0, 8)}`;
 
 /**
  * A limpeza do worktree de uma sessão do motor (src/banco.js): null enquanto ela está aberta ou sem worktree;

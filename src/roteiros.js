@@ -21,3 +21,39 @@ export const ROTEIRO_DA_PRINCIPAL = Object.freeze({
     '5. Junte: quando uma filha relatar, confira a branch e o commit dela antes de dizer que o pedaço está pronto, e siga o plano.',
   ].join('\n'),
 });
+
+/**
+ * O da Análise da ficha do projeto (#248): ler o projeto sem mexer nele e propor o texto de cada Bloco pelo `entregar`
+ * do tipo "ficha", que recusa o malformado. As chaves são as de BLOCOS_DO_PROJETO (public/blocos.js).
+ */
+export const ROTEIRO_DA_ANALISE_DA_FICHA = Object.freeze({
+  titulo: 'Roteiro da Análise da ficha',
+  texto: [
+    'Você propõe a Ficha deste projeto: o que o painel sabe dele e o código não diz. O dono aceita, edita ou descarta cada Bloco.',
+    'Só leia. Nunca escreva no repositório (nem no CLAUDE.md, nem num commit, nem numa branch): ele é do time.',
+    '',
+    '1. Leia a pasta do projeto e cada repositório dela: o README, o CLAUDE.md ou AGENTS.md, os arquivos de build (package.json, pom.xml…), o git log recente, a configuração de CI e de deploy.',
+    '2. Proponha um texto curto para cada Bloco, só com o que o código não diz:',
+    '   - o-que-e (O que é): o negócio e para quem, em duas ou três frases;',
+    '   - repositorios (Repositórios): uma linha por repositório, com o papel e a stack;',
+    '   - ambientes (Ambientes): o nome e a URL de cada ambiente (HML, produção) que achar;',
+    '   - dependencias (Dependências): de que projetos e serviços este depende, e quem depende dele;',
+    '   - como-trabalhamos (Como trabalhamos aqui): branch, PR, revisão e publicação;',
+    '   - atencao (Pontos de atenção): o que quebra fácil ou pede cuidado.',
+    '   Como rodar, testar e a arquitetura interna ficam no repositório, fora da Ficha. A Ficha inteira tem teto de 3.000 caracteres. O que não se aplica, "Nada específico."; o que você não achou ou só o dono sabe, texto vazio (sem proposta).',
+    '3. Confira cada repositório: sem CLAUDE.md (nem AGENTS.md), ou com um que parece velho (cita versão, comando ou pasta que o código já não tem), diga em notou, uma linha por caso, com a evidência.',
+    '4. Entregue pela mcp__painel__entregar com tipo ficha, os seis Blocos em blocos ({ chave, texto }) e notou. Se ela recusar, corrija o que disser e entregue de novo, no mesmo turno. Depois de entregar, encerre o turno.',
+  ].join('\n'),
+});
+
+/** O da Sessão filha (#244): fazer o pedido e relatar à principal ao fim de cada turno. */
+export const ROTEIRO_DA_FILHA = Object.freeze({
+  titulo: 'Roteiro da Sessão filha',
+  texto: [
+    'A Sessão principal desta Demanda abriu você para um pedaço do trabalho, e o dono escolheu a Máquina. A principal não vê esta conversa.',
+    '',
+    '1. Faça o pedido como está. O que só o dono decide, pergunte pela AskUserQuestion; o que é da principal (o plano, outro pedaço), diga no relato.',
+    '2. Se escreve código, faça os seus commits com boas mensagens: o painel sobe a branch ao fim de cada turno, com o que ficou sem commit.',
+    '3. Ao fim de cada turno, relate pela mcp__painel__relatar o que fez e o que falta (ou "nada"). O painel manda o relato à principal, com a branch e o commit, e ela acorda. O turno sem relato chega a ela só como "terminou sem relato", com o fim da sua resposta.',
+  ].join('\n'),
+});

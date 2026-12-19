@@ -3,13 +3,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createBanco } from '../src/banco.js';
-import { criarEstadoDe } from '../src/demandas.js';
+import { criarEstadoDe, novaDemanda } from '../src/demandas.js';
+import { propostaDaFicha, textoDaProposta } from '../src/ficha.js';
+import { ROTEIRO_DA_ANALISE_DA_FICHA } from '../src/roteiros.js';
+import { BLOCOS_DO_PROJETO } from '../public/blocos.js';
 import { sendJson } from '../src/http.js';
 import { projetoDe } from '../src/projetos.js';
 import { createProjetosRoutes } from '../src/projetos-rotas.js';
 import { projectOf } from '../src/state.js';
 import { githubFalso } from './fixtures/github-falso.js';
 
+const CARTAO = Object.freeze({ id: 'c1', titulo: 'Sonda', pedido: 'Sonde', repositorio: '.', modo: 'analise', porque: 'Limpar', ticket: null, desde: 12 });
 const TOKEN = 'token-de-teste';
 const CHAVE = 'chave-do-log-job';
 
@@ -61,13 +65,24 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     scripts.push([maquina.id, script]);
     return gh(script);
   };
+  /** O abrirDemanda falso: grava a Demanda e a sessão como o de verdade, sem o motor; `falhaAoAbrir` faz ele lançar. */
+  const aberturas = [];
+  const concluidas = [];
+  const abrirDemanda = async (pedido) => {
+    aberturas.push(pedido);
+    const demanda = novaDemanda(pedido, { agora: 100 + aberturas.length, id: `analise-${aberturas.length}` });
+    banco.criarDemanda(demanda);
+    banco.criarSessao({ id: `s-${demanda.id}`, demandaId: demanda.id, modo: pedido.modo, maquina: pedido.maquina, modelo: pedido.modelo, cwd: pedido.pasta, abertaEm: 100 });
+    return { demandaId: demanda.id, sessionId: `s-${demanda.id}` };
+  };
   const routes = createProjetosRoutes({
     banco: semBanco ? null : banco,
+    abrirDemanda,
     cadastro: () => memoria,
     aoMudarCadastro: () => { memoria = banco.cadastro(); mudancas.push('cadastro'); },
     logJob,
     store,
-    motor: { conhece: (id) => id === 'm1' },
+    motor: { conhece: (id) => id === 'm1', cartaoDaFilha: (id) => (id === 'm1' ? CARTAO : null), concluir: (id) => { concluidas.push(id); return banco.concluirDemanda(id, 100); } },
     sessoes: () => Object.values(sessoes).map((s) => ({
       ...s, project: projectOf(s.cwd), projetoCadastrado: projetoDe({ maquina: s.machine, cwd: s.cwd }, memoria), name: s.title ?? s.id, lastEventAt: 50,
     })),
@@ -94,7 +109,7 @@ async function montar({ launch = true, semBanco = false, logJob: falhaDoLogJob =
     return { status: resposta.status, body: await resposta.json().catch(() => null) };
   };
   const close = () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
-  return { pedir, close, banco, avisos, chamadas, linhas, mudancas, scripts };
+  return { pedir, close, banco, avisos, chamadas, linhas, mudancas, scripts, aberturas, concluidas };
 }
 
 /** Um Ticket como o GraphQL do GitHub o devolve (só os campos que o Mapa pede). */
@@ -129,6 +144,7 @@ const ROTAS = [
   ['GET', '/api/projetos'], ['POST', '/api/projetos'], ['GET', '/api/projetos/sem-projeto'], ['GET', '/api/projetos/loja'],
   ['GET', '/api/projetos/loja/registros'], ['POST', '/api/projetos/loja'], ['POST', '/api/projetos/loja/apagar'],
   ['POST', '/api/projetos/loja/ficha'], ['POST', '/api/projetos/loja/ficha/tirar'],
+  ['POST', '/api/projetos/loja/analise'], ['POST', '/api/projetos/loja/ficha/proposta'],
   ['POST', '/api/ligacoes/app'], ['POST', '/api/ligacoes/app/desligar'],
   ['GET', '/api/clientes'], ['POST', '/api/clientes'], ['GET', '/api/clientes/gflex'], ['POST', '/api/clientes/gflex'],
   ['POST', '/api/clientes/gflex/apagar'], ['POST', '/api/clientes/gflex/ficha'], ['POST', '/api/clientes/gflex/ficha/tirar'],
@@ -210,15 +226,19 @@ test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o 
     app.banco.criarSessao({ id: 'm0', demandaId: 'd1', modo: 'investigacao', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/Loja', abertaEm: 10 });
     app.banco.encerrarSessao('m0', 11);
     app.banco.ligar({ sessaoId: 'app', demandaId: 'd1', maquina: 'mac', titulo: 'ajusta o relatório', ligadaEm: 12 });
+    app.banco.criarSessao({ id: 'f1', demandaId: 'd1', modo: 'analise', maquina: 'vps-dev', modelo: 'opus', cwd: '/home/dev/loja', abertaEm: 13, principalId: 'm1', titulo: 'Sonda', ticket: 'gflexdev/loja#237' });
+    app.banco.encerrarSessao('f1', 14);
     const { status, body } = await app.pedir('/api/demandas/d1');
     assert.equal(status, 200);
-    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null, spec: null, specUrl: null });
+    assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null, spec: null, specUrl: null, repositorios: [] });
     assert.equal(body.data.estado.estado, 'sua-vez', 'a sessão ligada espera você');
     assert.deepEqual(body.data.sessoes, [
-      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, status: 'ended', desligada: false, deFora: false, limpeza: null },
-      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', status: 'idle', desligada: false, deFora: false, limpeza: null },
-      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, status: 'waiting', desligada: false, deFora: true, limpeza: null },
+      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, ticket: null, status: 'ended', desligada: false, deFora: false, limpeza: null },
+      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', ticket: null, status: 'idle', desligada: false, deFora: false, limpeza: null },
+      { id: 'f1', nome: 'Sonda', papel: 'filha', modo: 'analise', maquina: 'vps-dev', branch: null, base: null, ticket: 'gflexdev/loja#237', status: 'ended', desligada: false, deFora: false, limpeza: null },
+      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, ticket: null, status: 'waiting', desligada: false, deFora: true, limpeza: null },
     ]);
+    assert.deepEqual(body.data.espera, [{ sessaoId: 'm1', cartao: CARTAO }], 'o cartão de Máquina que a principal pôs espera você');
     assert.deepEqual(body.data.sobras, []);
     assert.equal((await app.pedir('/api/demandas/d2')).body.data.demanda.cliente, null, 'projeto sem Cliente');
     const sumida = await app.pedir('/api/demandas/nao-existe');
@@ -1079,6 +1099,124 @@ test('Ficha do projeto: o teto de 3.000 caracteres conta os textos, o papel e a 
     assert.deepEqual([passou.status, passou.body.error], [400, 'a Ficha passa do teto de 3.000 caracteres em 7; neste Bloco cabem 20']);
     const { ficha } = (await app.pedir('/api/projetos/loja')).body.data;
     assert.deepEqual([ficha.caracteres, ficha.blocos[1].caracteres], [2980, 80]);
+  } finally {
+    await app.close();
+  }
+});
+
+// ---------- A Análise da ficha do projeto (#248) ----------
+
+test('Análise da ficha: o botão abre uma Demanda no modo Análise, no Mac, com o Roteiro dela; a Análise anterior ainda aberta é concluída', async () => {
+  const app = await montar();
+  try {
+    await app.pedir('/api/projetos/loja', { method: 'POST', body: { repositorios: ['loja-api', 'loja-web'] } });
+    const aberta = await app.pedir('/api/projetos/loja/analise', { method: 'POST', body: {} });
+    assert.equal(aberta.status, 200);
+    assert.deepEqual(aberta.body.data, { demandaId: 'analise-1', sessionId: 's-analise-1' });
+    const [pedido] = app.aberturas;
+    assert.deepEqual({ ...pedido, pedido: undefined }, {
+      titulo: 'Análise da ficha', pasta: '/u/dev/Loja', projeto: 'Loja', ficha: 'projeto', maquina: 'mac', modelo: 'opus', modo: 'analise',
+      roteiro: ROTEIRO_DA_ANALISE_DA_FICHA, pedido: undefined,
+    });
+    assert.match(pedido.pedido, /^Analise o projeto Loja \(Cliente Gflex\) e proponha a Ficha do projeto, Bloco a Bloco\./);
+    assert.match(pedido.pedido, /Repositórios cadastrados: loja-api, loja-web\./);
+    let { analise } = (await app.pedir('/api/projetos/loja')).body.data;
+    assert.deepEqual(analise, { demandaId: 'analise-1', concluida: false, estado: { estado: 'parada' }, sessaoId: 's-analise-1', abertaEm: 100, proposta: null });
+    // Analisar de novo: abre outra e conclui a anterior (a página mostra a mais nova).
+    await app.pedir('/api/projetos/loja/analise', { method: 'POST', body: {} });
+    assert.deepEqual(app.concluidas, ['analise-1']);
+    ({ analise } = (await app.pedir('/api/projetos/loja')).body.data);
+    assert.equal(analise.demandaId, 'analise-2');
+    assert.equal((await app.pedir('/api/projetos/site')).body.data.analise, null, 'outro projeto, sem Análise');
+  } finally {
+    await app.close();
+  }
+});
+
+test('Análise da ficha: sem pasta no Mac do painel, ou sem Abrir sessões, não abre', async () => {
+  const app = await montar();
+  try {
+    await app.pedir('/api/projetos', { method: 'POST', body: { nome: 'remoto2', pastas: { 'vps-dev': '/home/dev/remoto2' } } });
+    const recusada = await app.pedir('/api/projetos/remoto2/analise', { method: 'POST', body: {} });
+    assert.deepEqual([recusada.status, recusada.body.error], [409, 'o projeto não tem pasta no Mac do painel, onde a Análise roda: cadastre a pasta antes']);
+    assert.equal(app.aberturas.length, 0);
+  } finally {
+    await app.close();
+  }
+  const desligado = await montar({ launch: false });
+  try {
+    assert.equal((await desligado.pedir('/api/projetos/loja/analise', { method: 'POST', body: {} })).status, 403);
+    assert.equal(desligado.aberturas.length, 0);
+  } finally {
+    await desligado.close();
+  }
+});
+
+/** A Análise da Loja já entregue: a Demanda, a sessão e a proposta como o `entregar` do tipo ficha as grava. */
+function comProposta(app, textos) {
+  const { banco } = app;
+  banco.criarDemanda({ id: 'a1', titulo: 'Análise da ficha', pasta: '/u/dev/Loja', projeto: 'Loja', criadaEm: 40, ficha: 'projeto' });
+  banco.criarSessao({ id: 'sa', demandaId: 'a1', modo: 'analise', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/Loja', abertaEm: 40 });
+  const ficha = propostaDaFicha({ blocos: BLOCOS_DO_PROJETO.map(({ chave }) => ({ chave, texto: textos[chave] ?? '' })), notou: ['O loja-web não tem CLAUDE.md.'] }, BLOCOS_DO_PROJETO);
+  return banco.gravarEntrega({ demandaId: 'a1', sessaoId: 'sa', modo: 'analise', tipo: 'ficha', texto: textoDaProposta(ficha, BLOCOS_DO_PROJETO), criadaEm: 45, ficha });
+}
+const responder = (app, corpo, projeto = 'loja') => app.pedir(`/api/projetos/${projeto}/ficha/proposta`, { method: 'POST', body: corpo });
+
+test('Análise da ficha: a resposta Bloco a Bloco grava só o aceito, sem mexer nos outros; a Demanda fica em sua vez até todo Bloco proposto ter resposta', async () => {
+  const app = await montar();
+  try {
+    await app.pedir('/api/projetos/loja', { method: 'POST', body: { repositorios: ['loja-api'] } });
+    await salvarNoProjeto(app, 'loja', { chave: 'repositorios', texto: 'Hoje.', repositorios: [{ nome: 'loja-api', papel: 'backend', stack: 'Node 20' }] });
+    await salvarNoProjeto(app, 'loja', { chave: 'como-trabalhamos', texto: 'PR para a develop.' });
+    const entrega = comProposta(app, {
+      'o-que-e': 'A loja virtual da GFLEX.', repositorios: 'O loja-api é do time do cliente.', 'como-trabalhamos': 'PR para a main, revisão do time.',
+    });
+    const pagina = async () => (await app.pedir('/api/projetos/loja')).body.data;
+    let { analise, ficha } = await pagina();
+    assert.deepEqual(analise.estado, { estado: 'sua-vez' });
+    assert.deepEqual(analise.proposta.notou, ['O loja-web não tem CLAUDE.md.']);
+    assert.deepEqual(analise.proposta.respostas, {});
+
+    // Aceitar o O que é: só ele muda.
+    let r = await responder(app, { entrega, chave: 'o-que-e', resposta: 'aceitar' });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.data.ficha.blocos.map((b) => [b.chave, b.texto]), [
+      ['o-que-e', 'A loja virtual da GFLEX.'], ['repositorios', 'Hoje.'], ['ambientes', ''], ['dependencias', ''],
+      ['como-trabalhamos', 'PR para a develop.'], ['atencao', ''],
+    ]);
+    assert.deepEqual(r.body.data.analise.proposta.respostas, { 'o-que-e': { resposta: 'aceito', em: 100 } });
+    assert.deepEqual(r.body.data.analise.estado, { estado: 'sua-vez' }, 'ainda faltam Blocos');
+
+    // Editar e aceitar o Repositórios: o texto editado entra e o papel e a stack de hoje ficam.
+    r = await responder(app, { entrega, chave: 'repositorios', resposta: 'aceitar', texto: ' O loja-api é do time da GFLEX. ' });
+    assert.deepEqual(r.body.data.ficha.blocos[1].texto, 'O loja-api é do time da GFLEX.');
+    assert.deepEqual(r.body.data.ficha.blocos[1].repositorios, [{ nome: 'loja-api', papel: 'backend', stack: 'Node 20' }]);
+    assert.equal(r.body.data.analise.proposta.respostas.repositorios.resposta, 'editado');
+
+    const recusa = async (corpo, projeto) => {
+      const resposta = await responder(app, corpo, projeto);
+      return [resposta.status, resposta.body.error];
+    };
+    assert.deepEqual(await recusa({ entrega, chave: 'o-que-e', resposta: 'aceitar' }), [409, 'este Bloco já teve resposta']);
+    assert.deepEqual(await recusa({ entrega, chave: 'atencao', resposta: 'aceitar' }), [400, 'este Bloco não tem proposta']);
+    assert.deepEqual(await recusa({ entrega, chave: 'como-trabalhamos', resposta: 'talvez' }), [400, 'a resposta deve ser aceitar ou descartar']);
+    assert.deepEqual(await recusa({ entrega, chave: 'como-trabalhamos', resposta: 'aceitar', texto: '  ' }), [400, 'escreva o texto do Bloco, ou descarte a proposta']);
+    assert.deepEqual(await recusa({ entrega, chave: 'como-trabalhamos', resposta: 'aceitar', texto: 'x'.repeat(3001) }),
+      [400, 'a Ficha passa do teto de 3.000 caracteres em 69; neste Bloco cabem 2.932']);
+    assert.deepEqual(await recusa({ entrega: 999, chave: 'como-trabalhamos', resposta: 'aceitar' }), [404, 'proposta não encontrada']);
+    assert.deepEqual(await recusa({ entrega, chave: 'como-trabalhamos', resposta: 'aceitar' }, 'site'), [404, 'proposta não encontrada'], 'a proposta é de outro projeto');
+    ({ ficha } = await pagina());
+    assert.equal(ficha.blocos[4].texto, 'PR para a develop.', 'as recusas não gravaram nada');
+
+    // Descartar o último proposto: a Ficha fica a de hoje e a proposta sai da sua vez.
+    r = await responder(app, { entrega, chave: 'como-trabalhamos', resposta: 'descartar' });
+    assert.equal(r.body.data.ficha.blocos[4].texto, 'PR para a develop.');
+    ({ analise } = await pagina());
+    assert.equal(analise.proposta.respondidaEm, 100);
+    assert.notEqual(analise.estado.estado, 'sua-vez');
+    assert.deepEqual(Object.values(analise.proposta.respostas).map((x) => x.resposta), ['aceito', 'editado', 'descartado']);
+    assert.deepEqual(await recusa({ entrega, chave: 'como-trabalhamos', resposta: 'aceitar' }), [409, 'a proposta já foi respondida']);
+    assert.ok(app.avisos.includes('notify'), 'o snapshot sai de novo: a sua vez muda nas outras telas');
   } finally {
     await app.close();
   }

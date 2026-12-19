@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="auditoria.css">
   <link rel="stylesheet" href="financas.css">
   <link rel="stylesheet" href="demanda.css">
+  <link rel="stylesheet" href="cartao-maquina.css">
   <link rel="stylesheet" href="celular.css">
   <link rel="stylesheet" href="folhas.css">
   <link rel="stylesheet" href="mobile.css">
@@ -224,6 +225,7 @@
             <details id="motor-entrega" class="motor-entrega" hidden>
               <summary><span id="motor-entrega-rotulo" class="motor-entrega-rotulo"></span> <b id="motor-entrega-titulo"></b> <span id="motor-entrega-quando" class="motor-entrega-quando"></span></summary>
               <div id="motor-entrega-texto" class="answer md"></div>
+              <a id="motor-entrega-responder" class="link-acao" hidden>Responder a proposta</a>
             </details>
             <!-- Quadro Entrega: a faixa de concluir aparece com a entrega mais nova sem resposta. -->
             <section id="motor-faixa" class="motor-faixa" aria-labelledby="motor-faixa-titulo" hidden>
@@ -235,6 +237,8 @@
             <section id="motor-proposta" class="motor-proposta" aria-label="Proposta do Claude" hidden>
               <p id="motor-proposta-texto" class="motor-proposta-texto"></p>
             </section>
+            <!-- O cartão de Máquina da filha (#243, cartao-maquina-view.js); os botões dele ficam no pé. -->
+            <div id="motor-filha" class="motor-filha" hidden></div>
           </section>
           <!-- A conversa resumida (Sessão de fora sem transcript legível): o seu último pedido, os passos e a resposta. -->
           <section id="detail-resumo" class="detalhe-conversa" aria-label="Conversa">
@@ -292,6 +296,7 @@
               <button id="motor-proposta-nao" class="act-btn" type="button">Agora não</button>
               <button id="motor-proposta-sim" class="act-btn motor-proposta-sim" type="button"></button>
             </div>
+            <div id="motor-filha-botoes" class="motor-filha-botoes"></div>
             <div id="req-actions" class="req-actions">
               <button id="req-deny" class="req-btn deny" type="button">Negar</button>
               <button id="req-allow" class="req-btn allow" type="button">Permitir</button>
@@ -604,6 +609,8 @@
   <dialog id="sessao-confirm" class="carga-confirm" aria-labelledby="sessao-confirm-title"></dialog>
   <!-- PR 6: o formulário de projeto (Novo, Editar, Ligar a…) e a confirmação do Apagar; projeto-form.js preenche. -->
   <dialog id="projeto-janela" class="picker projeto-janela"></dialog>
+  <!-- Abrir sessão filha (#245, quadros Web-Demanda-Cartao e Cel-Demanda-Cartao): filha-janela.js preenche. -->
+  <dialog id="filha-janela" class="picker filha-janela" aria-labelledby="filha-janela-titulo"></dialog>
   <dialog id="projeto-confirm" class="carga-confirm" aria-labelledby="projeto-confirm-title"></dialog>
 
   <!-- Comando ⌘K (#52): busca de sessões, ações nelas, visões e Nova demanda. -->

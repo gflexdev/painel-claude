@@ -205,10 +205,19 @@ export const MIGRACOES = Object.freeze([
   // 22: a Ficha do projeto (#236): os Blocos gravados, em JSON, como a do cliente. Vai junto quando o projeto muda de
   // nome e sai quando ele é apagado.
   `ALTER TABLE projeto ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
-  // 25 (#247; nesta branch, enquanto o #243 e o #248 não entram com a 23 e a 24, ela ocupa a posição 23): a URL do
-  // origin do worktree, para o `gh` achar o repositório da branch, e a branch remota ao concluir a Demanda: 'apagada'
-  // (PR mergeado, ou o dono mandou), 'pergunta' (sem PR mergeado: espera o dono), 'mantida', 'fora' (não estava no
-  // GitHub) ou 'pendente' (o gh falhou); remota_info, em JSON, o que a pergunta mostra ou o motivo e a hora da falha.
+  // 23: a Análise da ficha (#248): a Ficha que a Demanda analisa e a proposta Bloco por Bloco na entrega. Fica na 23
+  // porque o banco do painel instalado no mac-m4 já a recebeu nesta posição (19/12); a da filha passou para a 24.
+  `ALTER TABLE demanda ADD COLUMN ficha TEXT;
+   ALTER TABLE entrega ADD COLUMN ficha TEXT;`,
+  // 24: a Sessão filha (#243, ADR 0014): a principal de quem ela é filha (sem ela, a sessão é a principal da Demanda),
+  // o título que a principal deu a ela e o Ticket (dono/repo#N), se houver.
+  `ALTER TABLE sessao ADD COLUMN principal_id TEXT REFERENCES sessao(id);
+   ALTER TABLE sessao ADD COLUMN titulo TEXT;
+   ALTER TABLE sessao ADD COLUMN ticket TEXT;`,
+  // 25 (#247): a URL do origin do worktree, para o `gh` achar o repositório da branch, e a branch remota ao concluir a
+  // Demanda: 'apagada' (PR mergeado, ou o dono mandou), 'pergunta' (sem PR mergeado: espera o dono), 'mantida', 'fora'
+  // (não estava no GitHub) ou 'pendente' (o gh falhou); remota_info, em JSON, o que a pergunta mostra ou o motivo e a
+  // hora da falha.
   `ALTER TABLE sessao ADD COLUMN origem TEXT;
    ALTER TABLE sessao ADD COLUMN remota TEXT;
    ALTER TABLE sessao ADD COLUMN remota_info TEXT;`,
@@ -225,10 +234,17 @@ const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo
 
 const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
   proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base,
-  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm, origem, remota, remota_info AS remotaInfo FROM sessao`;
+  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm, principal_id AS principalId, titulo, ticket, origem, remota,
+  remota_info AS remotaInfo FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
-  respondida_em AS respondidaEm FROM entrega`;
-const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec FROM demanda';
+  respondida_em AS respondidaEm, ficha FROM entrega`;
+/** A proposta da Análise da ficha (#248) vem lida do JSON; a entrega sem ela não ganha o campo. */
+const entregaDaLinha = (linha) => {
+  if (!linha) return null;
+  const { ficha, ...resto } = linha;
+  return ficha ? { ...resto, ficha: JSON.parse(ficha) } : resto;
+};
+const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm, spec, ficha FROM demanda';
 const PROJETO = 'SELECT nome, cliente, escondido, criado_em AS criadoEm, mudado_em AS mudadoEm FROM projeto';
 const CLIENTE = 'SELECT nome, criado_em AS criadoEm, mudado_em AS mudadoEm FROM cliente';
 const LIGACAO = 'SELECT sessao_id AS sessaoId, demanda_id AS demandaId, maquina, titulo, ligada_em AS ligadaEm FROM ligacao';
@@ -326,8 +342,9 @@ export function createBanco({ arquivo }) {
     });
   }
 
-  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null }) {
-    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec) VALUES (?, ?, ?, ?, ?, ?)').run(id, titulo, pasta, projeto, criadaEm, spec);
+  function criarDemanda({ id, titulo, pasta, projeto, criadaEm, spec = null, ficha = null }) {
+    db.prepare('INSERT INTO demanda (id, titulo, pasta, projeto, criada_em, spec, ficha) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, titulo, pasta, projeto, criadaEm, spec, ficha);
   }
   function ligar({ sessaoId, demandaId, maquina, titulo, ligadaEm }) {
     db.prepare('INSERT INTO ligacao (sessao_id, demanda_id, maquina, titulo, ligada_em) VALUES (?, ?, ?, ?, ?)')
@@ -337,10 +354,13 @@ export function createBanco({ arquivo }) {
   return {
     criarDemanda,
     demanda: (id) => plano(db.prepare(`${DEMANDA} WHERE id = ?`).get(id)),
-    /** O dono é a Demanda (demandaId) ou a Ação (acaoId), um só: o CHECK da tabela recusa nenhum e os dois. */
-    criarSessao({ id, demandaId = null, acaoId = null, modo, maquina, modelo, cwd, abertaEm }) {
-      db.prepare('INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm);
+    /**
+     * O dono é a Demanda (demandaId) ou a Ação (acaoId), um só: o CHECK da tabela recusa nenhum e os dois. A filha
+     * (#243) leva a principal, o título dela e o Ticket.
+     */
+    criarSessao({ id, demandaId = null, acaoId = null, modo, maquina, modelo, cwd, abertaEm, principalId = null, titulo = null, ticket = null }) {
+      db.prepare(`INSERT INTO sessao (id, demanda_id, acao_id, modo, maquina, modelo, cwd, aberta_em, principal_id, titulo, ticket)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, demandaId, acaoId, modo, maquina, modelo, cwd, abertaEm, principalId, titulo, ticket);
     },
     sessao: (id) => sessaoPlana(db.prepare(`${SESSAO} WHERE id = ?`).get(id)),
     /** O worktree que o painel criou para a sessão (src/worktree.js). */
@@ -382,10 +402,13 @@ export function createBanco({ arquivo }) {
       db.prepare('UPDATE sessao SET proposta_modo = NULL, proposta_motivo = NULL WHERE id = ?').run(id);
     },
     /** Devolve o id da entrega nova. */
-    gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm }) {
-      return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(demandaId, sessaoId, modo, tipo, texto, criadaEm).lastInsertRowid);
+    gravarEntrega({ demandaId, sessaoId, modo, tipo, texto, criadaEm, ficha = null }) {
+      return Number(db.prepare('INSERT INTO entrega (demanda_id, sessao_id, modo, tipo, texto, criada_em, ficha) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(demandaId, sessaoId, modo, tipo, texto, criadaEm, ficha && JSON.stringify(ficha)).lastInsertRowid);
     },
+    entrega: (id) => entregaDaLinha(db.prepare(`${ENTREGA} WHERE id = ?`).get(id)),
+    /** As respostas do dono à proposta da Análise da ficha: a proposta inteira de novo, com elas. */
+    gravarProposta: (id, ficha) => db.prepare('UPDATE entrega SET ficha = ? WHERE id = ?').run(JSON.stringify(ficha), id),
     /**
      * Grava a recomendação de um propor_saida, com a regra da Divergência e o custo da sessão até ali (o registro da
      * Investigação). Uma linha por chamada; só a saída do dono muda a mais recente depois.
@@ -409,7 +432,7 @@ export function createBanco({ arquivo }) {
       return recomendacaoDa(acaoId);
     },
     /** A entrega mais nova da demanda, ou null. */
-    ultimaEntrega: (demandaId) => plano(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
+    ultimaEntrega: (demandaId) => entregaDaLinha(db.prepare(`${ENTREGA} WHERE demanda_id = ? ORDER BY id DESC LIMIT 1`).get(demandaId)),
     contarEntregas: (demandaId) => db.prepare('SELECT COUNT(*) AS n FROM entrega WHERE demanda_id = ?').get(demandaId).n,
     /** Marca a entrega mais nova como respondida (Concluir ou Continuar); true se mudou. */
     responderEntrega: (demandaId, quando) => db.prepare(`UPDATE entrega SET respondida_em = ?

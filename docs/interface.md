@@ -456,6 +456,13 @@ botões) e só valores que já são tokens: nenhum token novo.
   (neutro, tracejado, com ↷, como o Pipeline cancelado: não é erro; **Abrir o Detalhe** e **Analisar de novo**),
   proposta esperando você (o chip Sua vez, como a Demanda) e respondida (o resumo das respostas). A entrega malformada
   volta à sessão no mesmo turno e nunca aparece ao dono.
+- **O que a Análise da ficha decidiu fora dos quadros (#248):** a proposta traz só o texto de cada Bloco; aceitar
+  mantém os dados que o painel lê (repositórios, ambientes) como estão hoje, e o "Hoje" mostra esses dados numa linha
+  cada, antes do texto. O teto vale ao aceitar, no Bloco, não na entrega. Enquanto há proposta sem resposta, a
+  subpágina da Ficha é a proposta (sem a lateral; o teto vai no pé); quando todo Bloco proposto tem resposta, a Ficha
+  volta. **Analisar a ficha** fica ao lado de Editar a ficha quando não há Análise em curso, e analisar de novo
+  conclui a Análise anterior ainda aberta. No Detalhe, a entrega do tipo Ficha não abre a faixa "Concluir a
+  demanda?": ela traz o link **Responder a proposta**, que leva à subpágina.
 
 ## Demanda (#225, quadros em `docs/redesign/demanda/`, aprovados em 19/12)
 
@@ -507,7 +514,7 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     e, na Investigação e na Análise, "lendo no clone, sem worktree", que é o que acontece nelas.
   - O campo Spec entra com o #250. A linha da rede vem da Ficha desde o #235: "Rede do projeto: **oab-vpn**, da Ficha
     do cliente OAB-RJ", ou ", porque o projeto não tem Cliente" (internet). Os textos e os
-    estilos do cartão de Máquina ficam em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
+    estilos do cartão de Máquina ficaram em `nova-demanda.js` e em `#launch` até o #243 tirá-los para a peça comum.
   - A página da Demanda é uma tela fora do menu (`demanda-view.js`): o menu segue marcando a visão de origem, e o
     título do alto diz "Demanda". Do Detalhe, o ‹ diz "Sessão" e volta a ele. Entram depois: o Espera você (#243) antes
     das Sessões, as Sobras (#246) depois delas e o Mapa (#250) na lateral `demanda-corpo`; o Abrir sessão filha (#243)
@@ -527,12 +534,12 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     com reticências como o resto dele.
   - A nota da limpeza embaixo da branch, no cartão do celular, quebra linha em vez de cortar.
 - **O que o #247 construiu, e como** (as branches sem PR mergeado):
-  - **A pergunta vai para o Espera você do #243.** Enquanto ele não entra, o `blocoDaEspera` de `demanda-view.js` só
-    tem o cartão das branches; na junção, o cartão de Máquina e as perguntas das filhas entram no mesmo bloco (um
-    "Espera você, N" só, com N somando tudo).
+  - **A pergunta fica no Espera você do #243.** O `blocoDaEspera` de `demanda-view.js` junta os cartões de Máquina,
+    as perguntas das filhas e, por último, o cartão das branches; o "Espera você, N" conta cada um (o cartão das
+    branches conta 1, e o título dele diz quantas são).
   - Uma branch por linha, com o motivo do quadro: sem PR, "N commits à frente de main, o último há 2 dias"; com PR,
     "PR #N fechado sem merge", "PR #N aberto" ou "commits depois do merge do PR #N" (o PR mergeado com commit novo na
-    branch não sai sozinho). O papel é sempre "principal" até a filha existir (#243).
+    branch não sai sozinho). O papel vem da sessão: "principal" ou "filha" (#243).
   - A branch com PR aberto também pergunta: apagá-la fecharia o PR, então só sai com o OK do dono.
   - O título do cartão é um `h3` (o quadro usa `h2`), porque fica dentro da seção "Espera você".
   - No celular, os dois botões dividem a largura quando cabem; no vidro de 320 px "Manter" e "Apagar do GitHub" não
@@ -552,6 +559,39 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     Trocar abre no bloco do Mapa o mesmo campo do Ligar a Spec, já preenchido, com Cancelar.
   - A Spec no cabeçalho é um link para a issue, em código. A recusa do formato e a falha do GitHub usam o erro do bloco;
     a do GitHub leva ⚠ e Tentar de novo.
+- **O que o #243 construiu, e como:**
+  - O cartão de Máquina é a peça comum `cartao-maquina.js` (os textos, puros) com `cartao-maquina-view.js` (o DOM, que
+    lê a escolha e responde em `POST /api/sessions/<principal>/filha`) e `cartao-maquina.css`. Saíram de
+    `nova-demanda.js` e de `#launch` os textos e os estilos da escolha de Máquina.
+  - Cada Máquina é um rádio (o grupo nativo anda com as setas) sob o cartão inteiro. As linhas são as do quadro:
+    "Ocupação: N de M sessões", a Carga da sugerida, "Não sugerida: mais ocupada" ou o motivo do filtro em rosa, e a
+    rede ("alcança a rede: …", "sem … agora", "rede não conferida"). "Sem leitura há N min / Pode estar dormindo" do
+    quadro ainda não existe: a filtrada sem leitura diz o motivo da escolha.
+  - No estreito os botões dividem a largura (Abrir com o dobro) e, sem lugar, cada um vai para a sua linha: a 320 px
+    "Abrir na macbook mesmo assim" não cabe ao lado do Recusar….
+  - No Detalhe da principal o cartão fica no fim da conversa e os botões no pé (`motor-filha-botoes`), como a
+    Proposta. A linha da conversa depois da escolha não leva o Clawd nem o ↩ do quadro, só o texto e o tracejado da
+    recusa.
+  - A pergunta de uma filha no Espera você leva o Ticket, o título e a Máquina ("#237 · Regras do painel, na macbook,
+    pergunta"), a frase da Situação dela e Responder, que abre o Detalhe dela.
+  - O botão **Abrir sessão filha** da página entrou com o #245 (abaixo).
+- **O que o #245 construiu, e como** (o Abrir sessão filha):
+  - O botão aparece com o Abrir sessões ligado, na Demanda aberta que tem a principal aberta. É um `projeto-botao`
+    (pílula, como o Concluir demanda ao lado), não o canto de 12 px do quadro; no estreito vai na largura toda.
+  - A janela `#filha-janela` usa a moldura do Passar para Livre (`#livre` em modos.css) e as Máquinas do cartão
+    (`maquinaNaEscolha`, em cartao-maquina-view.js). O título fica no tamanho do Passar para Livre: a 320 px ele quebra
+    em duas linhas (o Cel do quadro tem 19 px, sem token; com 18 ou 20 px quebraria também). O Pedido tem três linhas
+    também no celular (o Cel desenha cinco).
+  - O Modo são pílulas `projeto-botao` com `aria-pressed`, na altura de toque de 44 px (o quadro tem 36).
+  - A janela não tem campo de título, como o quadro: o título da filha é a primeira linha do pedido, até 60 caracteres.
+  - "Tela cheia no celular" é a folha do Passar para Livre, com 10 px de margem, como o Cel-Demanda-Cartao desenha.
+    O ✕, o Cancelar, o Esc e o toque fora não fecham a janela com o pedido indo; o Esc e o toque fora também não a
+    fecham com o Pedido escrito.
+  - A principal fica sabendo pela conversa (decidido com o dono em 19/12): a linha "Filha aberta na <Máquina> por você"
+    do cartão e um **Recado do painel** (GLOSSARY), um item recolhido à parte como o Roteiro, com o id, o título, o
+    modo, a branch e o pedido da filha. Ele entra no turno em curso; com a principal parada, abre um turno; Desligada,
+    religa. A resposta ao dono não espera o recado; o recado que falha fica na conversa da principal, para o dono
+    contar a ela.
 
 ## Peças prontas
 

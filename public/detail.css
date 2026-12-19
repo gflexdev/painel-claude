@@ -640,7 +640,7 @@
 .sessao-pe-botoes > :not(#act-message) { margin-left: auto; }
 .sessao-pe-botoes .req-actions { display: flex; gap: var(--cb-esp-2); }
 .sessao-pe-botoes .req-btn { min-width: 112px; }
-.sessao-pe-botoes :is(.motor-faixa-botoes, .motor-proposta-botoes) { display: flex; gap: var(--cb-esp-2); }
+.sessao-pe-botoes :is(.motor-faixa-botoes, .motor-proposta-botoes, .motor-filha-botoes) { display: flex; gap: var(--cb-esp-2); }
 /* Continuar e Concluir, Agora não e a Proposta: neutros, o de aceitar cheio (divergência 3 do #192). */
 .detail .sessao-pe-botoes .act-btn { min-height: 48px; padding: 0 var(--cb-esp-5); border-radius: var(--cb-raio-m); font: 600 var(--cb-letra-nome) / 1 var(--cb-fonte-texto); }
 .detail .sessao-pe-botoes #act-message { background: none; }
@@ -891,7 +891,7 @@
   /* O pé: a mensagem, ou "Mensagem" e os botões do pedido, grandes (Negar e Permitir dividem a largura). */
   .sessao-pe { padding: var(--cb-esp-3) var(--cb-esp-3-5) calc(var(--cb-esp-3-5) + env(safe-area-inset-bottom)); }
   .sessao-pe-botoes { flex-wrap: nowrap; }
-  .sessao-pe-botoes > :is(.req-actions, .motor-faixa-botoes, .motor-proposta-botoes) { flex: 1; min-width: 0; }
+  .sessao-pe-botoes > :is(.req-actions, .motor-faixa-botoes, .motor-proposta-botoes, .motor-filha-botoes) { flex: 1; min-width: 0; }
   .sessao-pe-botoes .req-btn { flex: 1; min-width: 0; }
   .sessao-pe-botoes .req-btn.allow { flex: 1.4; }
   .detail .sessao-pe-botoes .act-btn { flex: 1; padding: 0 var(--cb-esp-3); }

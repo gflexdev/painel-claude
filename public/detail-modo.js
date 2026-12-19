@@ -1,13 +1,15 @@
 // O modo e a demanda no detalhe de uma sessão do motor (spec 3.9; quadros Investigacao, Entrega, Livre e Celular):
 // as pílulas, o bloco Modo, a faixa de concluir, a entrega mais nova, a proposta do Claude e a janela Passar para
 // Livre. Os textos vêm de modos.js; aqui só o DOM e as rotas. Todo texto vai por textContent (o markdown também).
+import { criarCartaoDaFilha } from './cartao-maquina-view.js';
 import { ligarComandos } from './comandos-view.js';
 import { fecharAoTocarFora } from './fechar-fora.js';
 import { el } from './format.js';
 import { rotaDaSessao } from './acoes.js';
 import { renderMarkdown } from './markdown.js';
+import { rotaDaFicha } from './projetos.js';
 import {
-  DESCRICAO_DO_MODO, PEDIDO_DE_PARTIDA, cabecaDaEntrega, erroDoLivre, fraseDaFaixa, linhaDaDemanda, mostraBlocoDoModo, mostraFaixa,
+  DESCRICAO_DO_MODO, PEDIDO_DE_PARTIDA, cabecaDaEntrega, erroDoLivre, fraseDaFaixa, linhaDaDemanda, mostraBlocoDoModo, mostraFaixa, respondeNaFicha,
   nomeDoModo, outroModo, pilulaDoEstado, pilulaDoModo, rotaDaDemanda, textoDaProposta, textoDoLivre,
 } from './modos.js';
 
@@ -32,6 +34,8 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
   let atual = null;
   let idDoLivre = null;
   let ocupado = false;
+  /** O cartão de Máquina da filha aberto (cartao-maquina-view.js): a mesma peça enquanto o cartão é o mesmo. */
+  let cartaoFilha = null;
 
   let agindo = false;
   // Com um pedido no ar os outros cliques são ignorados e o botão clicado fica desligado.
@@ -137,6 +141,19 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
     entrega.open = larga && !dado.respondidaEm;
   }
 
+  /** O cartão no fim da conversa e os botões dele no pé; outro cartão (ou nenhum) troca a peça. */
+  function pintarCartaoFilha(cartao, projeto) {
+    if (cartao?.id !== cartaoFilha?.id) {
+      cartaoFilha = cartao
+        ? { id: cartao.id, ...criarCartaoDaFilha({ api, sessaoId: sessionId(), cartao, projeto, agora: Date.now, aoResponder: onDone }) }
+        : null;
+      $('motor-filha').replaceChildren(...(cartaoFilha ? [cartaoFilha.no] : []));
+      $('motor-filha-botoes').replaceChildren(...(cartaoFilha ? [cartaoFilha.botoes] : []));
+    }
+    cartaoFilha?.atualizar();
+    $('motor-filha').hidden = !cartaoFilha;
+  }
+
   return {
     /** `data`: o detalhe (GET /api/sessions/:id). Sessão de fora (sem `motorInfo`) esconde o bloco Modo. */
     fill(data) {
@@ -172,6 +189,9 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
       $('motor-faixa').hidden = !faixa;
       if (faixa) $('motor-faixa-frase').textContent = fraseDaFaixa(data.entrega);
       pintarEntrega(data.entrega, data.entregas, larga);
+      const naFicha = respondeNaFicha(data);
+      $('motor-entrega-responder').hidden = !naFicha;
+      if (naFicha) $('motor-entrega-responder').href = rotaDaFicha(naFicha);
 
       const proposta = data.proposta && viva ? textoDaProposta(data.proposta) : null;
       $('motor-proposta').hidden = !proposta;
@@ -179,12 +199,14 @@ export function createModo({ api, sessionId, onDone, onOpened }) {
         $('motor-proposta-texto').replaceChildren(...partesEmNos(proposta.partes));
         $('motor-proposta-sim').textContent = proposta.aceitar;
       }
+      pintarCartaoFilha(viva && data.demanda ? data.cartaoFilha : null, data.demanda?.projeto);
     },
     reset() {
       atual = null;
       retorno.textContent = '';
       delete entrega.dataset.id;
       ['motor-modo', 'motor-faixa', 'motor-entrega', 'motor-proposta'].forEach((id) => { $(id).hidden = true; });
+      pintarCartaoFilha(null);
       $('motor-pilulas').replaceChildren();
     },
   };

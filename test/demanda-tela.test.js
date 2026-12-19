@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
-  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, cabecaDasBranches, linhaDaBranch, desdeAConclusao, confirmacaoDeApagar,
+  cabecaDaPerguntaDaFilha, demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra, contagemDoMapa,
+  lidoDoGitHub, linhaDoTicket, textoDoVerTodos, opcoesDoRepositorio, podePedirFilha, cabecaDasBranches, linhaDaBranch, desdeAConclusao, confirmacaoDeApagar,
 } from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -35,6 +35,11 @@ test('a Máquina pelo nome da tela: o Mac do painel vira o nomeLocal', () => {
 test('a branch e a base embaixo; sem worktree, "no clone, sem branch"', () => {
   assert.deepEqual(branchDaSessao({ branch: 'painel/clientes-fichas', base: 'main' }), { branch: 'painel/clientes-fichas', nota: 'de main' });
   assert.deepEqual(branchDaSessao({ branch: null, base: null }), { branch: null, nota: 'no clone, sem branch' });
+});
+
+test('a pergunta de uma filha no Espera você: o Ticket, o título e a Máquina', () => {
+  assert.equal(cabecaDaPerguntaDaFilha({ nome: 'Regras do painel', ticket: 'gflexdev/painel-claude#237', maquina: 'macbook' }, 'mac-m4'), '#237 · Regras do painel, na macbook, pergunta');
+  assert.equal(cabecaDaPerguntaDaFilha({ nome: 'Sonda', ticket: null, maquina: 'mac' }, 'mac-m4'), 'Sonda, no mac-m4, pergunta');
 });
 
 test('a branch da encerrada diz o resultado da limpeza (#246)', () => {
@@ -119,4 +124,17 @@ test('branches sem PR mergeado (#247): Apagar confirma com a branch no título e
     manter: 'Manter',
     botao: 'Apagar a branch',
   });
+});
+
+test('Abrir sessão filha (#245): só na Demanda aberta que tem a principal aberta', () => {
+  const principal = { papel: 'principal', status: 'idle' };
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [principal] }), true);
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: 9 }, sessoes: [principal] }), false, 'concluída');
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [{ ...principal, status: 'ended' }, { papel: 'filha', status: 'idle' }] }), false, 'sem principal aberta');
+  assert.equal(podePedirFilha({ demanda: { concluidaEm: null }, sessoes: [{ papel: null, status: 'idle', deFora: true }] }), false, 'a de fora não conta');
+});
+
+test('o Repositório da filha: a Pasta do projeto pelo nome dele e os repositórios de dentro', () => {
+  assert.deepEqual(opcoesDoRepositorio('loja', ['api', 'web']), [{ valor: '.', texto: 'loja' }, { valor: 'api', texto: 'api' }, { valor: 'web', texto: 'web' }]);
+  assert.deepEqual(opcoesDoRepositorio('painel-claude', []), [{ valor: '.', texto: 'painel-claude' }]);
 });

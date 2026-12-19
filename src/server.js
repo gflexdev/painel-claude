@@ -11,7 +11,7 @@ import { createDiscovery, transcriptOf } from './discover.js';
 import { createPanelData } from './panel-data.js';
 import { createChat } from './chat.js';
 import { createControl } from './control.js';
-import { createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
+import { createAbrirDemanda, createAbrirSessaoDaAcao, createActionRoutes, pastaVistaDe } from './actions.js';
 import { createCadastroRoutes } from './cadastro-rotas.js';
 import { createEscolhaRoutes } from './escolha-rotas.js';
 import { createTesteDeRede, redeDoProjeto } from './redes.js';
@@ -163,9 +163,10 @@ const coresDosProjetos = createCoresDeProjeto({
 const withProjectColor = (session) => ({ ...session, corDoProjeto: coresDosProjetos.corDe(session.project) });
 /**
  * O status de agora de uma sessão: esperando se há pedido aberto (a mesma correção do withPermission, sem passar pelo
- * decorate, que chamaria a si mesmo), senão o do store. Vale para as do motor e as de fora ligadas.
+ * decorate, que chamaria a si mesmo) ou um cartão de Máquina da filha (#243), senão o do store. Vale para as do motor
+ * e as de fora ligadas.
  */
-const statusAtual = (id) => (permissions.forSession(id).length ? STATUS.WAITING : store.get(id)?.status);
+const statusAtual = (id) => (permissions.forSession(id).length || motor.cartaoDaFilha(id) ? STATUS.WAITING : store.get(id)?.status);
 /** O estado de uma demanda pelo id (src/demandas.js#criarEstadoDe); null sem banco. Ligado depois do ligarMotor. */
 let estadoDe = () => null;
 /** A demanda a que uma sessão de fora está ligada ({ id, titulo }) ou null. Ligado depois do ligarMotor. */
@@ -520,6 +521,8 @@ const projetosRoutes = createProjetosRoutes({
   estadoDe: (id) => estadoDe(id),
   maquinas: () => maquinasEscolha.map((m) => m.id),
   run: cargaRun,
+  // A Análise da ficha (#248) abre uma Demanda como a Nova demanda; o cadastro sobe depois, chamado só num pedido.
+  abrirDemanda: createAbrirDemanda({ banco, motor, pastaExiste: (maquina, caminho) => cadastroRoutes.pastaExiste(maquina, caminho), vigia, log }),
   // As redes que um Cliente pode escolher: as que têm Teste de rede nos Ajustes (#235).
   redes: () => Object.keys(ajustesDaEscolha.testesDeRede),
   isOn: (chave) => features[chave] === true,
@@ -823,6 +826,7 @@ async function detalheDoMotor(id, pular, paginas) {
     entrega: demanda && banco.ultimaEntrega(demanda.id),
     entregas: demanda ? banco.contarEntregas(demanda.id) : 0,
     sessoesDaDemanda: demanda ? banco.sessoesDaDemanda(demanda.id).length : 1,
+    cartaoFilha: motor.cartaoDaFilha(id),
     proposta: sessao.propostaModo ? { modo: sessao.propostaModo, motivo: sessao.propostaMotivo } : null,
     medicao: banco.medicao(id),
     motorInfo: { modo: sessao.modo, modelo: sessao.modelo, maquina: sessao.maquina, worktree: sessao.worktree, branch: sessao.branch, base: sessao.base },
