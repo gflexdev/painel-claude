@@ -50,9 +50,9 @@ async function setup({ semBanco = false, features = {}, agents = [], falhaDoMoto
   const motor = {
     disponivel: () => !semClaude,
     conhece: (id) => doMotor.has(id),
-    abrir: async ({ dono, modelo, pedido, maquina, modo }) => {
+    abrir: async ({ dono, modelo, pedido, maquina, modo, roteiro }) => {
       if (falhaDoMotor) throw Object.assign(new Error(falhaDoMotor.message), { code: falhaDoMotor.code });
-      calls.push(['abrir', { pasta: dono.pasta, titulo: dono.titulo, modelo, pedido, maquina, modo }]);
+      calls.push(['abrir', { pasta: dono.pasta, titulo: dono.titulo, modelo, pedido, maquina, modo, roteiro }]);
       doMotor.add('nova-1');
       return 'nova-1';
     },
@@ -313,7 +313,7 @@ test('Nova demanda: a Sessão principal abre sempre no Mac do painel, na pasta d
     assert.equal((await app.post('/api/demandas', { titulo: 'T', pasta: PROJECT, pedido: 'x', maquina: 'vps-dev' })).status, 200, 'a Máquina pedida não conta');
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 'mv', pedido: 'x' })).status, 200);
     assert.equal((await app.post('/api/demandas', { titulo: 'Filha', parentId: 's1', pedido: 'x', maquina: 'vps-dev' })).status, 200);
-    assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta]), [['mac', PROJECT], ['vps-dev', NA_VPS], ['mac', PROJECT]]);
+    assert.deepEqual(app.calls.map(([, a]) => [a.maquina, a.pasta, a.roteiro]), [['mac', PROJECT, true], ['vps-dev', NA_VPS, false], ['mac', PROJECT, false]], 'só a principal leva o Roteiro');
   } finally {
     await app.close();
   }
@@ -570,7 +570,7 @@ test('abrirDemanda: a pasta, a máquina e o claude conferidos; o caminho bom gra
   assert.equal(demandas[0].id, aberta.demandaId);
   assert.deepEqual(chamadas[0].dono, { tipo: 'demanda', ...demandas[0] });
   assert.deepEqual({ ...chamadas[0], dono: undefined }, {
-    dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao',
+    dono: undefined, modelo: 'opus', pedido: '/jp:pr-review 1015 --session', maquina: 'vps-dev', modo: 'revisao', roteiro: true,
   });
   assert.deepEqual(vigiadas, ['sessao-1']);
 });

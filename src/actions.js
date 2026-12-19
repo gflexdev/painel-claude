@@ -79,11 +79,11 @@ const falha = (status, texto) => Object.assign(new Error(texto), { status });
  * @param {object} deps banco, motor, pastaExiste(maquina, caminho), vigia ({ watch }), log(linha)
  */
 export function createAbrirDemanda({ banco, motor, pastaExiste, vigia, log }) {
-  return async function abrirDemanda({ titulo, pasta, projeto, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, aoAbrir }) {
+  return async function abrirDemanda({ titulo, pasta, projeto, maquina, modelo, modo, pedido, vigiar = false, conferirPasta = true, roteiro = true, aoAbrir }) {
     await conferirAbertura({ motor, pastaExiste, log }, maquina, pasta, conferirPasta);
     const demanda = novaDemanda({ titulo, pasta, projeto });
     banco.criarDemanda(demanda);
-    const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo });
+    const sessionId = await motor.abrir({ dono: { tipo: 'demanda', ...demanda }, modelo, pedido, maquina, modo, roteiro });
     aoAbrir?.(sessionId);
     if (vigiar && vigia.watch(sessionId)) log(`vigia ligada na sessão nova: ${sessionId.slice(0, 8)}`);
     log(`demanda aberta pelo painel: ${demanda.id.slice(0, 8)} (sessão ${sessionId.slice(0, 8)}, ${modo}, ${modelo}, ${maquina})`);
@@ -244,7 +244,8 @@ export function createActionRoutes(deps) {
     }
     try {
       const aberta = await abrirDemanda({
-        ...pedido, projeto, maquina, conferirPasta: !parent, aoAbrir: parentId ? (id) => panel.adopt(id, { parentId }) : null,
+        // A filha antiga (Nova demanda filha) não é a principal: sem o Roteiro dela.
+        ...pedido, projeto, maquina, conferirPasta: !parent, roteiro: !parent, aoAbrir: parentId ? (id) => panel.adopt(id, { parentId }) : null,
       });
       return sendJson(res, 200, { success: true, data: { ...aberta, vigiar: pedido.vigiar } });
     } catch (error) {

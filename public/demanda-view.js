@@ -29,6 +29,9 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   let pedido = 0;
   let ultimo = 0;
   let espera = null;
+  let concluindo = false;
+  /** O que a última pintura mostrou: igual, a releitura não redesenha (o foco e o leitor de tela ficam onde estão). */
+  let pintado = null;
 
   async function carregar() {
     espera = null;
@@ -53,20 +56,24 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     espera = setTimeout(carregar, Math.max(0, ESPERA_MS - (Date.now() - ultimo)));
   }
 
-  async function concluir(botao) {
-    botao.disabled = true;
+  async function concluir() {
+    if (concluindo) return;
+    concluindo = true;
+    pintar();
     try {
       await api.post(rotaDaDemanda(id, 'concluir'));
       aviso = '';
     } catch (error) {
       aviso = `Não concluí a demanda: ${error.message}`;
     }
+    concluindo = false;
     await carregar();
   }
 
   function botaoVoltar() {
     const voltar = el('button', 'demanda-voltar', `‹ ${nomeDoVoltar()}`);
     voltar.type = 'button';
+    voltar.dataset.foco = 'voltar';
     voltar.addEventListener('click', aoVoltar);
     return voltar;
   }
@@ -85,6 +92,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     if (detalhe) {
       const link = el('a', 'demanda-link', 'Ver no Detalhe');
       link.href = detalhe;
+      link.dataset.foco = 'detalhe';
       meta.append(link);
     }
     texto.append(botaoVoltar(), titulo, meta);
@@ -93,7 +101,10 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
       const acoes = el('div', 'demanda-acoes');
       const botao = el('button', 'projeto-botao', 'Concluir demanda');
       botao.type = 'button';
-      botao.addEventListener('click', () => concluir(botao));
+      botao.dataset.foco = 'concluir';
+      // aria-disabled, não disabled: o foco fica no botão enquanto conclui.
+      if (concluindo) botao.setAttribute('aria-disabled', 'true');
+      botao.addEventListener('click', concluir);
       acoes.append(botao);
       no.append(acoes);
     }
@@ -106,6 +117,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const aparencia = aparenciaDe(viva);
     const linha = el('a', `demanda-sessao${aparencia.situacao === 'esperando' ? ' espera' : ''}`);
     linha.href = enderecoDaSessao(s.id);
+    linha.dataset.foco = `sessao:${s.id}`;
     // O clique abre o Detalhe pelo app (o voltar dele volta aqui); com Cmd ou Ctrl, o link abre noutra aba.
     linha.addEventListener('click', (e) => {
       if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -139,7 +151,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   }
 
   function pintarPagina(d) {
-    const principal = el('main', 'demanda-principal');
+    const principal = el('section', 'demanda-principal');
     principal.setAttribute('aria-labelledby', 'demanda-titulo');
     const alerta = el('p', 'projeto-alerta', aviso);
     alerta.setAttribute('role', 'alert');
@@ -159,7 +171,24 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     raiz.replaceChildren(caixa);
   }
 
+  /** Tudo o que a página mostra: a Demanda, o aviso, o tempo no cabeçalho e a Situação de cada Sessão no snapshot. */
+  function assinatura() {
+    const vivas = sessoes().filter((x) => dados?.sessoes.some((s) => s.id === x.id)).map((x) => [x.id, aparenciaDe(x).situacao, fraseDaLinha(x, agora())]);
+    const tempo = dados && linhaDaDemandaNaPagina(dados.demanda, agora());
+    return JSON.stringify([falha?.status, falha?.message, dados, aviso, concluindo, features().launch, nomeDoVoltar(), tempo, vivas]);
+  }
+
+  /** Pinta de novo só o que mudou, e devolve o foco ao mesmo controle pelo data-foco. */
   function pintar() {
+    const agoraMostra = assinatura();
+    if (agoraMostra === pintado) return;
+    pintado = agoraMostra;
+    const foco = raiz.contains(document.activeElement) ? document.activeElement.closest('[data-foco]')?.dataset.foco : null;
+    pintarTudo();
+    if (foco) raiz.querySelector(`[data-foco="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+  }
+
+  function pintarTudo() {
     if (falha) return pintarFalha();
     if (!dados) return raiz.replaceChildren(el('p', 'projetos-vazio', 'Carregando…'));
     return pintarPagina(dados);
@@ -173,6 +202,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
         dados = null;
         falha = null;
         aviso = '';
+        pintado = null;
         pintar();
         carregar();
         return;

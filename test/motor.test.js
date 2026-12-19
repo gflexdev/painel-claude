@@ -238,7 +238,7 @@ test('a principal de uma Demanda abre no Mac do painel, com o Roteiro dela no pr
   assert.equal(conversa[1].texto, 'Levante a Spec #223');
 });
 
-test('a principal de leitura leva a instrução do modo e o Roteiro, cada um num item; a sessão da Ação, sem Roteiro', async () => {
+test('a principal de leitura leva a instrução do modo e o Roteiro, cada um num item; a sessão da Ação e a filha antiga, sem Roteiro', async () => {
   const banco = createBanco({ arquivo: ':memory:' });
   banco.criarDemanda(DEMANDA);
   registrarAcao(banco);
@@ -249,6 +249,10 @@ test('a principal de leitura leva a instrução do modo e o Roteiro, cada um num
   assert.deepEqual(tipos(await motor.conversa(id)), ['instrucao', 'instrucao', 'voce']);
   assert.deepEqual((await motor.conversa(id)).slice(0, 2).map((i) => i.titulo), ['Instrução do modo Análise', 'Roteiro da Sessão principal']);
   assert.deepEqual(abertas[1].recebidas, ['/jp:pr-review 1015 --session']);
+  // A filha antiga (Nova demanda filha) é de uma Demanda, mas não a conduz: sem o Roteiro.
+  await motor.abrir({ dono: { tipo: 'demanda', ...DEMANDA }, modelo: 'opus', pedido: 'Revise o texto', roteiro: false });
+  await assentar();
+  assert.deepEqual(abertas[2].recebidas, ['Revise o texto']);
 });
 
 test('conta fora do plano: recusa antes do primeiro pedido, fecha e nada roda pela API', async () => {

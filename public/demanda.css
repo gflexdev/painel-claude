@@ -17,7 +17,7 @@
 }
 .demanda-cabeca-texto { display: flex; flex: 1 1 360px; flex-direction: column; align-items: flex-start; gap: var(--cb-esp-1-5); min-width: 0; }
 .demanda-voltar {
-  display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none;
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
   color: var(--cb-tinta-suave); font: 600 var(--cb-letra) var(--cb-fonte-texto); cursor: pointer;
 }
 @media (hover: hover) { .demanda-voltar:hover { color: var(--cb-tinta-forte); } }
@@ -37,7 +37,7 @@
 .demanda-sessoes-cab, .demanda-sessao {
   display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 1.3fr); gap: var(--cb-esp-3-5);
 }
-.demanda-sessoes-cab { padding: 0 15px; color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; }
+.demanda-sessoes-cab { padding: 0 calc(var(--cb-esp-3-5) + 1px); color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; }
 .demanda-sessao {
   align-items: center; padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-tinta) 8%, transparent);
   border-radius: var(--cb-raio-ajuste); background: color-mix(in srgb, var(--cb-tinta) 4%, transparent); color: inherit; text-decoration: none;

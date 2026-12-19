@@ -477,7 +477,8 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
   - A página da Demanda é uma tela fora do menu (`demanda-view.js`): o menu segue marcando a visão de origem, e o
     título do alto diz "Demanda". Do Detalhe, o ‹ diz "Sessão" e volta a ele. Entram depois: o Espera você (#243) antes
     das Sessões, as Sobras (#246) depois delas e o Mapa (#250) na lateral `demanda-corpo`; o Abrir sessão filha (#243)
-    ao lado do Concluir demanda.
+    ao lado do Concluir demanda. No celular o Concluir demanda ainda é um botão na largura toda, não o ⋯ do topo: o
+    menu entra com o Trocar a Spec (#250), quando tiver mais de uma ação.
   - As Sessões ainda não têm a coluna PR (nada no painel lê o PR de uma Sessão); o papel de toda Sessão do motor é
     "principal" até a filha existir (#243), e a ligada diz "de fora, ligada à Demanda".
 
