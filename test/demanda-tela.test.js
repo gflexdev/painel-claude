@@ -1,7 +1,9 @@
 // test/demanda-tela.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao } from '../public/demanda.js';
+import {
+  demandaDaRota, enderecoDaDemanda, linhaDaDemandaNaPagina, branchDaSessao, maquinaDaSessao, papelDaSessao, textoDaSobra,
+} from '../public/demanda.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -32,4 +34,34 @@ test('a Máquina pelo nome da tela: o Mac do painel vira o nomeLocal', () => {
 test('a branch e a base embaixo; sem worktree, "no clone, sem branch"', () => {
   assert.deepEqual(branchDaSessao({ branch: 'painel/clientes-fichas', base: 'main' }), { branch: 'painel/clientes-fichas', nota: 'de main' });
   assert.deepEqual(branchDaSessao({ branch: null, base: null }), { branch: null, nota: 'no clone, sem branch' });
+});
+
+test('a branch da encerrada diz o resultado da limpeza (#246)', () => {
+  const branch = 'painel/pix-no-checkout';
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'limpa' }), { branch, nota: 'limpa: worktree e branch removidos' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'ficou' }, 'mudança sem commit'), { branch, nota: 'worktree ficou: mudança sem commit' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'pendente' }), { branch, nota: 'limpeza pendente' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: 'limpando' }), { branch, nota: 'limpando o worktree' });
+  assert.deepEqual(branchDaSessao({ branch, base: 'main', limpeza: null }), { branch, nota: 'de main' }, 'a aberta segue com a base');
+});
+
+test('a Sobra: a Máquina, o caminho curto, o motivo e o próximo passo; na Carga, a pendente fala da leitura', () => {
+  const HORA = 60 * 60 * 1000;
+  const opcoes = { nomeLocal: 'mac-m4', agora: 2 * HORA };
+  const caminho = '/Users/dono/.local/share/painel-claude/worktrees/pix-no-checkout';
+  assert.deepEqual(textoDaSobra({ maquina: 'mac', worktree: caminho, limpeza: 'ficou', motivo: 'mudança sem commit', em: 0 }, opcoes), {
+    maquina: 'mac-m4', caminho: '~/.local/share/painel-claude/worktrees/pix-no-checkout', motivo: 'Mudança sem commit',
+    passo: 'Faça o commit e suba, ou descarte na mac-m4; a Sobra some na próxima leitura.',
+  });
+  const semPush = textoDaSobra({ maquina: 'vps-dev', worktree: '/home/dev/w', limpeza: 'ficou', motivo: 'commit sem push', em: 0 }, opcoes);
+  assert.deepEqual([semPush.caminho, semPush.motivo, semPush.passo], ['~/w', 'Commit sem push', 'Suba a branch na vps-dev; a Sobra some na próxima leitura.']);
+  const outro = textoDaSobra({ maquina: 'vps-dev', worktree: '/home/dev/w', limpeza: 'ficou', motivo: 'não consegui conferir o remoto', em: 0 }, opcoes);
+  assert.deepEqual([outro.motivo, outro.passo], ['Não consegui conferir o remoto', 'Resolva na vps-dev; o painel tenta de novo quando lê a Carga dela.']);
+  const pendente = { maquina: 'macbook', worktree: '/Users/dono/w', limpeza: 'pendente', motivo: 'ssh: timed out', em: 0 };
+  assert.deepEqual([textoDaSobra(pendente, opcoes).motivo, textoDaSobra(pendente, opcoes).passo],
+    ['Limpeza pendente: a macbook não respondeu há 2\u00a0h', 'Limpa sozinha quando a macbook voltar. Aparece também na Carga dela.']);
+  assert.deepEqual([textoDaSobra(pendente, { ...opcoes, naCarga: true }).motivo, textoDaSobra(pendente, { ...opcoes, naCarga: true }).passo],
+    ['Limpeza pendente há 2\u00a0h', 'Limpa na primeira leitura boa da macbook.']);
+  const limpando = textoDaSobra({ maquina: 'mac', worktree: '/Users/dono/w', limpeza: 'limpando', motivo: null, em: null }, opcoes);
+  assert.deepEqual([limpando.motivo, limpando.passo], ['Limpando agora', 'A Sobra some quando a limpeza acabar.']);
 });

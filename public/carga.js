@@ -94,6 +94,8 @@ export function createCarga({ api, onVerSessoes = () => {} }) {
       dialog.close();
       onVerSessoes();
     },
+    // O link da Sobra muda o endereço sozinho; o modal sai da frente da Demanda.
+    verDemanda: () => dialog.close(),
     encerrar: (grupo) => confirmar({
       ...confirmarEncerrar(grupo, detalhe),
       pedido: { acao: 'encerrar', alvo: grupo.id },

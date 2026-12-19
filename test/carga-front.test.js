@@ -206,3 +206,14 @@ test('encerrar e reiniciar: textos do quadro Textos', () => {
 test('ações desligadas: quanto daria e onde ligar', () => {
   assert.deepEqual(textoAcoesDesligadas([{ bytes: 6.2e9 }, { bytes: 1.1e9 }]), ['Daria para liberar 7,3 GB. Ligue ', 'Agir nas máquinas', ' nos Ajustes, no próprio Mac.']);
 });
+
+test('as Sobras de Demandas da Máquina contam na linha fechada (#246): "1 Sobra", "2 Sobras"', () => {
+  const sobra = { sessaoId: 's1', demandaId: 'd1', titulo: 'Pix', worktree: '/w', limpeza: 'ficou', motivo: 'mudança sem commit', em: 0 };
+  assert.equal(resumoCurto({ ...macM3, sobras: [sobra] }, 0), 'Normal: proc. 0,6×, disco 212 GB, 1 Sobra');
+  assert.equal(linhaFechada({ ...macM3, sobras: [sobra, sobra] }, 0).sobras, '2 Sobras');
+  assert.equal(linhaFechada({ ...macM3, sobras: [sobra, sobra] }, 0).numeros.length, 3, 'os três números seguem alinhados');
+  assert.equal(linhaFechada({ ...openclaw, sobras: [sobra] }, 120_000).sobras, '1 Sobra', 'também sem leitura');
+  assert.equal(linhaFechada(macM3, 0).sobras, null);
+  assert.equal(resumoCurto({ ...openclaw, sobras: [sobra] }, 120_000), 'Sem leitura há 2\u00a0min, 1 Sobra');
+  assert.equal(resumoCurto({ ...macM3, sobras: [] }, 0), 'Normal: proc. 0,6×, disco 212 GB');
+});

@@ -2,7 +2,7 @@
 // Os scripts de src/worktree.js com git de verdade (test/fixtures/git-real.js), executados pelo runner da Carga.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRunner } from '../src/carga-rotas.js';
 import { criarWorktrees, nomeDaBranch, scriptDaLimpeza, trechoDoTitulo } from '../src/worktree.js';
@@ -114,4 +114,36 @@ test('limpar: remove o que subiu; recusa mudança sem commit e commit sem push',
 
   // Já limpa (a pasta sumiu): nada a fazer.
   assert.deepEqual(await wtA.limpar(MAC, limpa), { removido: true });
+});
+
+test('limpar com a pasta apagada à mão (#246): o registro do worktree e a branch local saem se ela subiu; com commit sem push, fica', async (t) => {
+  const { a, wtA } = montar(t);
+  const subiu = await wtA.criar(MAC, { repo: a, branch: 'painel/subiu-aaaaaaaa' });
+  writeFileSync(join(subiu.worktree, 'feito.txt'), 'feito\n');
+  await wtA.subir(MAC, subiu);
+  rmSync(subiu.worktree, { recursive: true, force: true });
+  assert.deepEqual(await wtA.limpar(MAC, { ...subiu, repo: a }), { removido: true });
+  assert.equal(git(a, 'branch', '--list', 'painel/subiu-aaaaaaaa'), '', 'a branch local saiu');
+  assert.doesNotMatch(git(a, 'worktree', 'list'), /subiu-aaaaaaaa/, 'e o registro do worktree no clone');
+
+  const local = await wtA.criar(MAC, { repo: a, branch: 'painel/local-bbbbbbbb' });
+  writeFileSync(join(local.worktree, 'local.txt'), 'só aqui\n');
+  git(local.worktree, 'add', '-A');
+  git(local.worktree, 'commit', '--quiet', '-m', 'local');
+  rmSync(local.worktree, { recursive: true, force: true });
+  assert.deepEqual(await wtA.limpar(MAC, { ...local, repo: a }), { removido: false, motivo: 'commit sem push' });
+  assert.match(git(a, 'branch', '--list', 'painel/local-bbbbbbbb'), /painel\/local-bbbbbbbb/, 'o commit continua na branch');
+});
+
+test('limpar: o git que a Máquina recusou volta como motivo (a Máquina respondeu); o ssh que não conecta lança', async (t) => {
+  const { a, wtA } = montar(t);
+  const travado = await wtA.criar(MAC, { repo: a, branch: 'painel/travado-cccccccc' });
+  git(a, 'worktree', 'lock', travado.worktree);
+  const { removido, motivo } = await wtA.limpar(MAC, travado);
+  assert.equal(removido, false);
+  assert.match(motivo, /locked/);
+  assert.equal(existsSync(travado.worktree), true);
+
+  const semSsh = criarWorktrees({ run: async () => { throw Object.assign(new Error('ssh: connect to host vps-dev: Operation timed out'), { codigo: 255 }); } });
+  await assert.rejects(semSsh.limpar(MAC, travado), /timed out/);
 });

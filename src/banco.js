@@ -195,6 +195,11 @@ export const MIGRACOES = Object.freeze([
   // 19: a Ficha do cliente (#234): os Blocos gravados, em JSON (public/blocos.js diz os fixos). Vai junto quando o
   // Cliente muda de nome.
   `ALTER TABLE cliente ADD COLUMN ficha TEXT NOT NULL DEFAULT '[]';`,
+  // 20: a limpeza do worktree da sessão encerrada (#246): 'limpa', 'ficou' (trabalho que não subiu) ou 'pendente' (a
+  // Máquina não respondeu), o motivo e a hora da última tentativa. Encerrada com worktree e sem 'limpa' é Sobra.
+  `ALTER TABLE sessao ADD COLUMN limpeza TEXT;
+   ALTER TABLE sessao ADD COLUMN limpeza_motivo TEXT;
+   ALTER TABLE sessao ADD COLUMN limpeza_em INTEGER;`,
 ]);
 
 /** As linhas do node:sqlite não têm protótipo; viram objetos comuns (e null quando não há linha). */
@@ -206,7 +211,8 @@ const COLUNAS_GRAVADAS = CAMPOS.flatMap((campo) => [COLUNA[campo], `${COLUNA[cam
 const valores = (acumulado, turno) => CAMPOS.flatMap((campo) => [acumulado[campo], turno[campo]]);
 
 const SESSAO = `SELECT id, demanda_id AS demandaId, modo, maquina, modelo, cwd, aberta_em AS abertaEm, encerrada_em AS encerradaEm,
-  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base FROM sessao`;
+  proposta_modo AS propostaModo, proposta_motivo AS propostaMotivo, acao_id AS acaoId, worktree, branch, base,
+  limpeza, limpeza_motivo AS limpezaMotivo, limpeza_em AS limpezaEm FROM sessao`;
 const ENTREGA = `SELECT id, demanda_id AS demandaId, sessao_id AS sessaoId, modo, tipo, texto, criada_em AS criadaEm,
   respondida_em AS respondidaEm FROM entrega`;
 const DEMANDA = 'SELECT id, titulo, pasta, projeto, criada_em AS criadaEm, concluida_em AS concluidaEm FROM demanda';
@@ -328,6 +334,14 @@ export function createBanco({ arquivo }) {
     gravarWorktree(id, { worktree, branch, base }) {
       db.prepare('UPDATE sessao SET worktree = ?, branch = ?, base = ? WHERE id = ?').run(worktree, branch, base, id);
     },
+    /** O resultado da última tentativa de limpar o worktree: 'limpa', 'ficou' ou 'pendente', com o motivo. */
+    gravarLimpeza(id, { limpeza, motivo = null }, quando) {
+      db.prepare('UPDATE sessao SET limpeza = ?, limpeza_motivo = ?, limpeza_em = ? WHERE id = ?').run(limpeza, motivo, quando, id);
+    },
+    /** As Sobras (GLOSSARY): as sessões encerradas com worktree que não foi limpo, com o título da Demanda. */
+    sobras: () => db.prepare(`SELECT s.id AS sessaoId, s.demanda_id AS demandaId, d.titulo, s.maquina, s.worktree, s.branch, s.limpeza,
+      s.limpeza_motivo AS limpezaMotivo, s.limpeza_em AS limpezaEm FROM sessao s LEFT JOIN demanda d ON d.id = s.demanda_id
+      WHERE s.encerrada_em IS NOT NULL AND s.worktree IS NOT NULL AND s.limpeza IS NOT 'limpa' ORDER BY s.encerrada_em, s.id`).all().map(plano),
     sessoesAbertas: () => db.prepare(`${SESSAO} WHERE encerrada_em IS NULL ORDER BY aberta_em`).all().map(plano),
     /** Todas as sessões da demanda, abertas e encerradas, da mais velha para a mais nova. */
     /** As sessões da Ação, da mais velha para a mais nova. */

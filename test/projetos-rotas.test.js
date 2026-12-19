@@ -176,13 +176,43 @@ test('GET /api/demandas/<id>: a página da Demanda, com o projeto, o Cliente, o 
     assert.deepEqual(body.data.demanda, { id: 'd1', titulo: 'Relatório', projeto: 'Loja', cliente: 'Gflex', criadaEm: 10, concluidaEm: null });
     assert.equal(body.data.estado.estado, 'sua-vez', 'a sessão ligada espera você');
     assert.deepEqual(body.data.sessoes, [
-      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, status: 'ended', desligada: false, deFora: false },
-      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', status: 'idle', desligada: false, deFora: false },
-      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, status: 'waiting', desligada: false, deFora: true },
+      { id: 'm0', nome: 'Relatório', papel: 'principal', modo: 'investigacao', maquina: 'mac', branch: null, base: null, status: 'ended', desligada: false, deFora: false, limpeza: null },
+      { id: 'm1', nome: 'm1', papel: 'principal', modo: 'livre', maquina: 'mac', branch: 'painel/relatorio-m1', base: 'main', status: 'idle', desligada: false, deFora: false, limpeza: null },
+      { id: 'app', nome: 'ajusta o relatório', papel: null, modo: null, maquina: 'mac', branch: null, base: null, status: 'waiting', desligada: false, deFora: true, limpeza: null },
     ]);
+    assert.deepEqual(body.data.sobras, []);
     assert.equal((await app.pedir('/api/demandas/d2')).body.data.demanda.cliente, null, 'projeto sem Cliente');
     const sumida = await app.pedir('/api/demandas/nao-existe');
     assert.deepEqual([sumida.status, sumida.body.error], [404, 'demanda não encontrada']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /api/demandas/<id>: as Sobras (#246): o worktree que ficou ou ficou pendente, com a Máquina e o motivo; o limpo, só na Sessão', async () => {
+  const app = await montar();
+  try {
+    const sessao = (id, maquina, abertaEm) => {
+      app.banco.criarSessao({ id, demandaId: 'd1', modo: 'livre', maquina, modelo: 'opus', cwd: '/u/dev/Loja', abertaEm });
+      app.banco.gravarWorktree(id, { worktree: `/u/painel/worktrees/relatorio-${id}`, branch: `painel/relatorio-${id}`, base: 'main' });
+      app.banco.encerrarSessao(id, abertaEm + 1);
+    };
+    sessao('w1', 'mac', 20);
+    sessao('w2', 'vps-dev', 21);
+    sessao('w3', 'macbook', 22);
+    sessao('w4', 'mac', 23);
+    app.banco.gravarLimpeza('w1', { limpeza: 'limpa' }, 30);
+    app.banco.gravarLimpeza('w2', { limpeza: 'ficou', motivo: 'mudança sem commit' }, 31);
+    app.banco.gravarLimpeza('w3', { limpeza: 'pendente', motivo: 'ssh: Operation timed out' }, 32);
+    const { body } = await app.pedir('/api/demandas/d1');
+    assert.deepEqual(body.data.sessoes.filter((s) => s.id.startsWith('w')).map((s) => [s.id, s.limpeza]),
+      [['w1', 'limpa'], ['w2', 'ficou'], ['w3', 'pendente'], ['w4', 'limpando']]);
+    assert.equal(body.data.sessoes.find((s) => s.id === 'm1').limpeza, null, 'a viva não tem limpeza');
+    assert.deepEqual(body.data.sobras, [
+      { sessaoId: 'w2', maquina: 'vps-dev', worktree: '/u/painel/worktrees/relatorio-w2', limpeza: 'ficou', motivo: 'mudança sem commit', em: 31 },
+      { sessaoId: 'w3', maquina: 'macbook', worktree: '/u/painel/worktrees/relatorio-w3', limpeza: 'pendente', motivo: 'ssh: Operation timed out', em: 32 },
+      { sessaoId: 'w4', maquina: 'mac', worktree: '/u/painel/worktrees/relatorio-w4', limpeza: 'limpando', motivo: null, em: null },
+    ]);
   } finally {
     await app.close();
   }

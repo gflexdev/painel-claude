@@ -493,6 +493,17 @@ Cel do mesmo nome, desenhados a 320 px. O que eles não dizem:
     menu entra com o Trocar a Spec (#250), quando tiver mais de uma ação.
   - As Sessões ainda não têm a coluna PR (nada no painel lê o PR de uma Sessão); o papel de toda Sessão do motor é
     "principal" até a filha existir (#243), e a ligada diz "de fora, ligada à Demanda".
+- **O que o #246 construiu, e como** (as Sobras):
+  - O caminho é o de verdade, `~/.local/share/painel-claude/worktrees/…` (o quadro abreviou como `~/.painel/…`).
+  - O motivo da Sobra é o que o script de limpeza diz ("Mudança sem commit", "Commit sem push"), sem a conta dos
+    arquivos do quadro ("em 2 arquivos"). O git que a Máquina recusou mostra a frase dele, com "Resolva na <Máquina>; o
+    painel tenta de novo quando lê a Carga dela".
+  - A Sobra pendente diz "a <Máquina> não respondeu há 2 h" (a hora da última tentativa), não "está sem leitura": a
+    página da Demanda não lê a Carga. A Sobra cuja limpeza ainda não voltou diz "Limpando agora".
+  - Na Carga, no largo, o "1 Sobra" vai numa linha embaixo do subtítulo da linha fechada, não como um quarto número:
+    os três números seguem alinhados entre as linhas. No celular vai no fim do resumo curto, como no quadro, e corta
+    com reticências como o resto dele.
+  - A nota da limpeza embaixo da branch, no cartão do celular, quebra linha em vez de cortar.
 
 ## Peças prontas
 

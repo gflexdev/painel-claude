@@ -6,7 +6,7 @@
 // (#250) na lateral `demanda-lado`.
 import { aparenciaDe } from './aparencia.js';
 import { astroDe } from './clawd-estrelas.js';
-import { branchDaSessao, linhaDaDemandaNaPagina, maquinaDaSessao, papelDaSessao } from './demanda.js';
+import { branchDaSessao, linhaDaDemandaNaPagina, maquinaDaSessao, papelDaSessao, textoDaSobra } from './demanda.js';
 import { el, pintarSituacao } from './format.js';
 import { fraseDaLinha } from './linha-sessao.js';
 import { pilulaDoEstado, rotaDaDemanda } from './modos.js';
@@ -111,8 +111,8 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     return no;
   }
 
-  /** Uma Sessão, a linha inteira um link ao Detalhe dela (no celular, um cartão). */
-  function linhaDaSessao(s) {
+  /** Uma Sessão, a linha inteira um link ao Detalhe dela (no celular, um cartão). `motivo`: o da Sobra dela, se ficou. */
+  function linhaDaSessao(s, motivo) {
     const viva = sessoes().find((x) => x.id === s.id) ?? { status: s.status, desligada: s.desligada };
     const aparencia = aparenciaDe(viva);
     const linha = el('a', `demanda-sessao${aparencia.situacao === 'esperando' ? ' espera' : ''}`);
@@ -129,7 +129,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     nome.append(el('span', 'demanda-sessao-titulo', s.nome), el('span', 'demanda-sessao-nota', papelDaSessao(s)));
     const quem = el('span', 'demanda-sessao-quem');
     quem.append(astroDe(aparencia), nome);
-    const { branch, nota } = branchDaSessao(s);
+    const { branch, nota } = branchDaSessao(s, motivo);
     const ramo = el('span', 'demanda-sessao-ramo');
     if (branch) ramo.append(el('code', 'demanda-sessao-branch', branch));
     ramo.append(el('span', 'demanda-sessao-nota', nota));
@@ -138,7 +138,7 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     return linha;
   }
 
-  function blocoDasSessoes(lista) {
+  function blocoDasSessoes(lista, sobras) {
     const bloco = el('section', 'demanda-bloco');
     const titulo = el('h2', 'demanda-secao', `Sessões, ${lista.length}`);
     titulo.id = 'demanda-sessoes';
@@ -146,7 +146,26 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     const cab = el('div', 'demanda-sessoes-cab');
     cab.setAttribute('aria-hidden', 'true');
     cab.append(...['Sessão', 'Máquina', 'Branch', 'Situação'].map((t) => el('span', '', t)));
-    bloco.append(titulo, cab, ...lista.map(linhaDaSessao));
+    bloco.append(titulo, cab, ...lista.map((s) => linhaDaSessao(s, sobras.find((x) => x.sessaoId === s.id)?.motivo)));
+    return bloco;
+  }
+
+  /** As Sobras (#246): neutras, no tracejado, sem botão; só aparecem quando há alguma. */
+  function blocoDasSobras(sobras) {
+    const bloco = el('section', 'demanda-bloco demanda-sobras');
+    const titulo = el('h2', 'demanda-secao', `Sobras, ${sobras.length}`);
+    titulo.id = 'demanda-sobras';
+    bloco.setAttribute('aria-labelledby', titulo.id);
+    const lista = el('ul', 'demanda-sobras-lista');
+    lista.append(...sobras.map((sobra) => {
+      const { maquina, caminho, motivo, passo } = textoDaSobra(sobra, { nomeLocal: nomeLocal(), agora: agora() });
+      const onde = el('span', 'demanda-sobra-onde');
+      onde.append(el('span', 'demanda-sobra-maquina', maquina), el('code', 'demanda-sobra-caminho', caminho));
+      const item = el('li', 'demanda-sobra');
+      item.append(onde, el('span', 'demanda-sobra-motivo', motivo), el('span', 'demanda-sobra-passo', passo));
+      return item;
+    }));
+    bloco.append(titulo, lista, el('p', 'demanda-sobra-passo', 'O painel só limpa o que ele criou e nunca apaga trabalho que não subiu ao GitHub.'));
     return bloco;
   }
 
@@ -157,7 +176,8 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
     alerta.setAttribute('role', 'alert');
     alerta.hidden = !aviso;
     const blocos = el('div', 'demanda-blocos');
-    blocos.append(blocoDasSessoes(d.sessoes));
+    blocos.append(blocoDasSessoes(d.sessoes, d.sobras ?? []));
+    if (d.sobras?.length) blocos.append(blocoDasSobras(d.sobras));
     principal.append(cabeca(d), alerta, blocos);
     const corpo = el('div', 'demanda-corpo');
     corpo.append(principal);
@@ -175,7 +195,9 @@ export function createDemandaView({ raiz, api, agora, features, sessoes, nomeDoV
   function assinatura() {
     const vivas = sessoes().filter((x) => dados?.sessoes.some((s) => s.id === x.id)).map((x) => [x.id, aparenciaDe(x).situacao, fraseDaLinha(x, agora())]);
     const tempo = dados && linhaDaDemandaNaPagina(dados.demanda, agora());
-    return JSON.stringify([falha?.status, falha?.message, dados, aviso, concluindo, features().launch, nomeDoVoltar(), tempo, vivas]);
+    // O "há 2 h" da Sobra pendente anda sozinho.
+    const sobras = (dados?.sobras ?? []).map((s) => textoDaSobra(s, { nomeLocal: nomeLocal(), agora: agora() }).motivo);
+    return JSON.stringify([falha?.status, falha?.message, dados, aviso, concluindo, features().launch, nomeDoVoltar(), tempo, vivas, sobras]);
   }
 
   /** Pinta de novo só o que mudou, e devolve o foco ao mesmo controle pelo data-foco. */
