@@ -5,8 +5,8 @@
 
 import { BLOCOS_DO_CLIENTE, BLOCOS_DO_PROJETO, fichaParaVer } from '../public/blocos.js';
 
-const DO_CLIENTE = 'O que o dono sabe do cliente e vale para todo projeto dele. Vem do painel: não há arquivo dela.';
-const DO_PROJETO = 'O que o dono sabe do projeto e o código não diz; o do código está no CLAUDE.md do repositório. Vem do painel: não há arquivo dela.';
+const EXPLICA_O_CLIENTE = 'O que o dono sabe do cliente e vale para todo projeto dele. Vem do painel: não há arquivo dela.';
+const EXPLICA_O_PROJETO = 'O que o dono sabe do projeto e o código não diz; o do código está no CLAUDE.md do repositório. Vem do painel: não há arquivo dela.';
 
 /** As linhas de dado do Bloco (a rede, os bancos, os repositórios, os ambientes), antes do texto dele. */
 function dadosDoBloco(bloco) {
@@ -33,12 +33,12 @@ function textoDaFicha(titulo, explica, gravados, fixos, repositorios) {
 /**
  * @param {{ nome: string, cliente: string | null, repositorios: string[] }} projeto o do cadastro
  * @param {object[]} fichaDoProjeto os Blocos gravados
- * @param {object[]} fichaDoCliente os Blocos gravados ([] sem Cliente)
+ * @param {object[]} fichaDoCliente os Blocos gravados (sem Cliente, não se usa)
  * @returns {string} '' quando nenhuma das duas tem Bloco pensado
  */
 export function fichasDaSessao(projeto, fichaDoProjeto, fichaDoCliente) {
   return [
-    projeto.cliente ? textoDaFicha(`Ficha do cliente «${projeto.cliente}»`, DO_CLIENTE, fichaDoCliente, BLOCOS_DO_CLIENTE) : '',
-    textoDaFicha(`Ficha do projeto «${projeto.nome}»`, DO_PROJETO, fichaDoProjeto, BLOCOS_DO_PROJETO, projeto.repositorios),
+    projeto.cliente ? textoDaFicha(`Ficha do cliente «${projeto.cliente}»`, EXPLICA_O_CLIENTE, fichaDoCliente, BLOCOS_DO_CLIENTE) : '',
+    textoDaFicha(`Ficha do projeto «${projeto.nome}»`, EXPLICA_O_PROJETO, fichaDoProjeto, BLOCOS_DO_PROJETO, projeto.repositorios),
   ].filter(Boolean).join('\n\n');
 }

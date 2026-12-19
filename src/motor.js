@@ -447,7 +447,7 @@ export function createMotor(deps) {
     const demanda = banco.demanda(banco.sessao(id).demandaId);
     const projeto = demanda?.projeto && banco.projeto(demanda.projeto);
     if (!projeto) return '';
-    return fichasDaSessao(projeto, banco.fichaDoProjeto(projeto.nome), projeto.cliente ? banco.fichaDoCliente(projeto.cliente) : []);
+    return fichasDaSessao(projeto, banco.fichaDoProjeto(projeto.nome), banco.fichaDoCliente(projeto.cliente));
   }
 
   /**
@@ -657,6 +657,7 @@ export function createMotor(deps) {
     permissions.cancelSession(id);
     const mudou = banco.encerrarSessao(id, agora());
     if (mudou) limparWorktree(id);
+    fimDosPrompts.delete(id);
     store.end(id);
     return mudou;
   }
