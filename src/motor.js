@@ -10,7 +10,8 @@
 // (src/ferramentas-painel.js); a sessão Livre abre sem a trava, mas num worktree próprio (src/worktree.js, ADR 0015)
 // que o painel sobe ao fim de cada turno e remove ao encerrar, se tudo subiu. A Sessão principal de uma Demanda, em
 // todo modo, tem a `abrir_filha` (#243): a chamada põe o cartão de Máquina e espera o dono escolher onde a filha abre
-// (abrirFilha) ou recusar (recusarFilha); a filha é da mesma Demanda e não abre outras.
+// (abrirFilha) ou recusar (recusarFilha); a filha é da mesma Demanda e não abre outras. A filha tem a `relatar` (#244):
+// no fim de cada turno dela, o relato (ou "terminou sem relato"), a branch e o commit vão à principal, que acorda.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -18,8 +19,8 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ambienteDoMotor, motivoDaChave, motivoForaDoPlano } from './ambiente.js';
 import { MAC_ID } from './config.js';
-import { ABRIR_FILHA, acoesDoPainel, servidorDoPainel } from './ferramentas-painel.js';
-import { motivoDaRecusa, numeroDoTicket } from './filha.js';
+import { ABRIR_FILHA, acoesDoPainel, RELATAR, servidorDoPainel } from './ferramentas-painel.js';
+import { motivoDaRecusa, numeroDoTicket, recadoDaFilha } from './filha.js';
 import { leiturasDaInvestigacao } from './investigacao.js';
 import { CAMPOS, retratoDoResult } from './medicao.js';
 import { FICA_NA_INVESTIGACAO, ehLeitura, itensDoPedido, mensagemDeTroca, nomeDoModo, pedidoComEntrega, primeiroPedido } from './modos.js';
@@ -28,7 +29,7 @@ import { ambienteDoPerfil, opcoesDoPerfil, pluginsQueFaltam } from './perfil-pai
 import { criarCanUseTool } from './permissao-motor.js';
 import { summarizeTranscript } from './remote.js';
 import { regrasDoPainel } from './regras-painel.js';
-import { ROTEIRO_DA_PRINCIPAL } from './roteiros.js';
+import { ROTEIRO_DA_FILHA, ROTEIRO_DA_PRINCIPAL } from './roteiros.js';
 import { criarSpawnRemoto, mensagensDoJsonl, scriptDoHistorico, scriptDoPkill, scriptDoTranscript } from './remoto.js';
 import { describeTool } from './tools.js';
 import { ganchosDaTrava } from './trava-motor.js';
@@ -150,6 +151,8 @@ export function createMotor(deps) {
    * ticket, desde, responder }). Só em memória: a chamada que espera morre com o processo.
    */
   const cartoes = new Map();
+  /** filha → o relato do turno em curso ({ feito, falta }), até o fim do turno levá-lo à principal. */
+  const relatos = new Map();
 
   const eventoBase = (id) => {
     const sessao = banco.sessao(id);
@@ -281,28 +284,31 @@ export function createMotor(deps) {
   /**
    * O servidor `painel` e, nas de leitura, a trava (hooks). A de leitura tem entregar e propor_modo; a que pertence a uma
    * Ação é a Investigação da Divergência dela: o servidor ganha as leituras travadas nessa Ação. A principal de uma
-   * Demanda tem a abrir_filha, liberada no modo auto. A Livre que não é principal (filha, Ação) fica sem nada.
+   * Demanda tem a abrir_filha, e a filha, a relatar, as duas liberadas no modo auto. A Livre de uma Ação fica sem nada.
    */
   const opcoesDoPainel = (id) => {
     const sessao = banco.sessao(id);
     const deLeitura = ehLeitura(sessao.modo);
     const principal = Boolean(ferramentas && sessao.demandaId && !sessao.principalId);
-    if (!deLeitura && !principal) return {};
+    const filha = Boolean(ferramentas && sessao.principalId);
+    if (!deLeitura && !principal && !filha) return {};
     const { acaoId } = sessao;
     const leituras = deLeitura && acaoId ? leiturasDaInvestigacao({
       acaoId, banco, lerLog, raiaDe, agora, medicao,
       lerMensagens: (sessao) => lerMensagens(sessao.id, sessao),
       rodarNoMac: (script, opcoes) => run(MAQUINA_DO_MAC, script, opcoes),
     }) : null;
-    const acoes = acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue), aoPedirFilha: (pedido, sinal) => pedirFilha(id, pedido, sinal) });
+    const acoes = acoesDoPainel({ id, banco, agora, aoMudar: (oQue) => aoMudarPeloPainel(id, oQue), aoPedirFilha: (pedido, sinal) => pedirFilha(id, pedido, sinal),
+      aoRelatar: (relato) => relatos.set(id, relato) });
     return {
       ...(deLeitura && {
         hooks: ganchosDaTrava({ modoDe: () => banco.sessao(id)?.modo, // sem padrão: linha sumida nega, não vira Livre
           aoRecusar: (nome, input) => anotarRecusa(id, nome, input) }),
       }),
-      // A filha não entrega à Demanda nem propõe modo: o que ela acha vai à principal (relatar, #244).
-      mcpServers: { painel: servidorDoPainel(ferramentas, acoes, { leituras, deLeitura: deLeitura && !sessao.principalId, principal }) },
+      // A filha não entrega à Demanda nem propõe modo: o que ela acha vai à principal pela relatar.
+      mcpServers: { painel: servidorDoPainel(ferramentas, acoes, { leituras, deLeitura: deLeitura && !filha, principal, filha }) },
       ...(principal && { allowedTools: [ABRIR_FILHA] }),
+      ...(filha && { allowedTools: [RELATAR] }),
     };
   };
 
@@ -330,14 +336,37 @@ export function createMotor(deps) {
     else anotar(id, [{ tipo: 'aviso', texto: SEM_WORKTREE, em: agora() }]);
   }
 
-  /** Fim do turno: commit do que sobrou e push da branch. A falha vira aviso no Detalhe; a sessão segue. */
+  /**
+   * Fim do turno: commit do que sobrou e push da branch. A falha vira aviso no Detalhe; a sessão segue. Resolve com
+   * `{ commit }`, `{ erro }` ou null (sem worktree); nunca rejeita.
+   */
   function subirBranch(id) {
     const sessao = banco.sessao(id);
-    if (!worktrees || !sessao?.worktree) return;
-    emSerie(id, () => worktrees.subir(maquinaDoGit(id), sessao)).catch((erro) => {
+    if (!worktrees || !sessao?.worktree) return Promise.resolve(null);
+    return emSerie(id, () => worktrees.subir(maquinaDoGit(id), sessao)).then((commit) => ({ commit }), (erro) => {
       anotar(id, [{ tipo: 'aviso', texto: `O push da branch ${sessao.branch} falhou: ${erro.message}`, em: agora() }]);
       onErro(`push da sessão ${id.slice(0, 8)}`, erro);
+      return { erro: erro.message };
     });
+  }
+
+  /**
+   * Fim do turno de uma filha: depois do push, o relato do turno (ou "terminou sem relato", com o fim da resposta), a
+   * branch e o commit vão à principal, que acorda (a Desligada retoma). A principal encerrada não recebe nada.
+   */
+  function acordarPrincipal(id, result, subida) {
+    const sessao = banco.sessao(id);
+    if (!sessao?.principalId) return;
+    // Lido agora: o turno seguinte da filha pode relatar de novo antes de o push acabar.
+    const relato = relatos.get(id) ?? null;
+    relatos.delete(id);
+    const onde = `${sessao.maquina === MAC_ID ? 'no' : 'na'} ${nomeDaMaquina(id)}`;
+    subida.then((git) => {
+      const principal = banco.sessao(sessao.principalId);
+      if (!principal || principal.encerradaEm) return undefined;
+      const recado = recadoDaFilha({ titulo: sessao.titulo ?? titulos.get(id), onde, relato, resposta: result.result, branch: sessao.branch, git });
+      return enviar(sessao.principalId, recado);
+    }).catch((erro) => onErro(`recado da filha ${id.slice(0, 8)} à principal`, erro));
   }
 
   /**
@@ -447,7 +476,7 @@ export function createMotor(deps) {
     if (msg.type === 'result') {
       viva.ocupada = false;
       medir(id, msg);
-      subirBranch(id);
+      acordarPrincipal(id, msg, subirBranch(id));
       if (viva.interrompendo) {
         viva.interrompendo = false;
         emitir(id, { hook_event_name: 'Stop' });
@@ -631,8 +660,8 @@ export function createMotor(deps) {
   /**
    * Abre a sessão do dono (`{ tipo: 'demanda' | 'acao', id, titulo, pasta, projeto }`) no modo pedido, na máquina pedida, e
    * manda o primeiro pedido (com a instrução do modo na frente, se for de leitura). A sessão de uma Demanda leva o
-   * Roteiro da principal, menos com `roteiro: false` (a filha antiga) e na Sessão filha (`principalId`, com o `titulo`
-   * dela e o `ticket`). Devolve o id; lança com o motivo.
+   * Roteiro da principal, menos com `roteiro: false` (a filha antiga); a Sessão filha (`principalId`, com o `titulo`
+   * dela e o `ticket`) leva o Roteiro da filha. Devolve o id; lança com o motivo.
    */
   async function abrir({ dono, modelo, pedido, maquina = MAC_ID, modo = 'livre', roteiro = true, principalId = null, titulo = null, ticket = null }) {
     const id = gerarId();
@@ -647,8 +676,9 @@ export function createMotor(deps) {
     try {
       // A de leitura de uma Ação é a Investigação da Divergência dela: a instrução própria (src/modos.js). A sessão de
       // uma Demanda é a principal dela e leva o Roteiro (ADR 0016); a de uma Ação, não.
-      const principal = dono.tipo === 'demanda' && roteiro && !principalId;
-      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: principal ? ROTEIRO_DA_PRINCIPAL : null }));
+      // A filha leva o dela (relatar ao fim de cada turno, #244).
+      const doPapel = principalId ? ROTEIRO_DA_FILHA : ROTEIRO_DA_PRINCIPAL;
+      mandar(id, await pronto, primeiroPedido(modo, pedido, { divergencia: dono.tipo === 'acao', roteiro: dono.tipo === 'demanda' && roteiro ? doPapel : null }));
     } catch (erro) {
       // Se o Encerrar chegou antes, ele já encerrou no banco e no painel.
       if (banco.encerrarSessao(id, agora())) {
