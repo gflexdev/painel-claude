@@ -420,10 +420,10 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
 
   /**
    * Novo cliente (cliente null; `nome` pré-preenche, da gaveta) ou Editar cliente (cliente: { nome }, com o Apagar).
-   * `projetos` é quantos o Cliente tem: com algum, o Apagar diz por que não dá. Resolve com { cliente } (salvo),
-   * { apagado } ou null.
+   * `projetos` é quantos o Cliente tem: com algum, o Apagar diz por que não dá. `erro`: por que a gaveta não criou o
+   * Cliente, mostrado ao abrir. Resolve com { cliente } (salvo), { apagado } ou null.
    */
-  function abrirCliente({ cliente = null, nome: inicial = '', projetos = 0 } = {}) {
+  function abrirCliente({ cliente = null, nome: inicial = '', projetos = 0, erro = '' } = {}) {
     const forma = el('form', 'launch-form projeto-form');
     const nome = campoDeTexto('Nome', cliente?.nome ?? inicial, { maximo: 60 });
     nome.input.required = true;
@@ -431,6 +431,7 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
     alerta.setAttribute('role', 'alert');
     alerta.hidden = true;
     const avisar = (texto) => { alerta.textContent = texto; alerta.hidden = false; };
+    if (erro) avisar(`Não criei o Cliente: ${erro}. Corrija o nome e crie de novo.`);
     const salvar = el('button', 'launch-submit', cliente ? 'Salvar' : 'Criar cliente');
     salvar.type = 'submit';
     const botoes = el('div', 'launch-botoes');
@@ -440,9 +441,9 @@ export function createProjetoForm({ api, dialog, confirmacao }) {
         if (recusa) return avisar(recusa);
         return confirmar(confirmacao, {
           titulo: `Apagar o Cliente ${cliente.nome}?`,
-          texto: 'O Cliente sai do painel, com a Ficha dele. Nenhum projeto muda: ele não tem nenhum.',
-          manter: 'Manter',
-          botao: 'Apagar o cliente',
+          texto: 'O Cliente sai do painel, com a Ficha dele, e o painel não a traz de volta. Nenhum projeto muda: ele não tem nenhum.',
+          manter: 'Manter o Cliente',
+          botao: 'Apagar o Cliente',
           agir: async () => {
             await api.post(rotaDoClienteNaApi(cliente.nome, '/apagar'));
             fechar({ apagado: cliente.nome });

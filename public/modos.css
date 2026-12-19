@@ -126,7 +126,7 @@
 }
 :is(#livre, #filha-janela).picker::backdrop { background: color-mix(in srgb, var(--cb-ceu-fundo) 70%, transparent); backdrop-filter: blur(6px); }
 :is(#livre, #filha-janela) .picker-card { padding: var(--cb-esp-6); }
-:is(#livre, #filha-janela) .picker-head h2 { font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); }
+:is(#livre, #filha-janela) .picker-head h2 { font: 500 var(--cb-letra-titulo) / 1.2 var(--cb-fonte-titulo); color: var(--cb-tinta-forte); overflow-wrap: anywhere; }
 :is(#livre, #filha-janela) .picker-sub { margin-top: var(--cb-esp-3); font-size: var(--cb-letra-m); line-height: 1.45; color: var(--cb-tinta-dim); }
 .livre-form { display: flex; flex-direction: column; gap: var(--cb-esp-4); }
 .livre-campo { display: flex; flex-direction: column; gap: var(--cb-esp-2); font-size: var(--cb-letra-m); color: var(--cb-tinta-suave); }

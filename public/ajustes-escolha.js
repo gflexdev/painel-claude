@@ -110,7 +110,7 @@ export function createAjustesEscolha({ api }) {
       pintar();
       [...raiz.querySelectorAll('.escolha-rede')].at(-1)?.focus();
     });
-    const texto = 'As redes que um Cliente pode escolher na Ficha dele (Rede e acesso). A cada 30 s, cada máquina tenta uma conexão de 2 s com o host da rede. Internet não é testada.';
+    const texto = 'As redes que um Cliente pode escolher na Ficha dele (Rede e acesso). A cada 30 s, cada máquina tenta uma conexão de 2 s com o host da rede. Internet não é testada. Renomear ou tirar uma rede não muda a Ficha dos Clientes que a usam: escolha a nova lá.';
     return secao('Redes e Teste de rede', texto, grade, mais, el('span', 'escolha-quando', textoDoUltimoTeste(dados.teste.testadoEm)));
   }
 

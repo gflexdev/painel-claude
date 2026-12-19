@@ -17,7 +17,7 @@
 }
 .demanda-cabeca-texto { display: flex; flex: 1 1 360px; flex-direction: column; align-items: flex-start; gap: var(--cb-esp-1-5); min-width: 0; }
 .demanda-voltar {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
+  display: inline-flex; align-items: center; gap: var(--cb-esp-1); min-height: 44px; padding: 0; border: 0; background: none;
   color: var(--cb-tinta-suave); font: 600 var(--cb-letra) var(--cb-fonte-texto); cursor: pointer;
 }
 @media (hover: hover) { .demanda-voltar:hover { color: var(--cb-tinta-forte); } }
@@ -38,6 +38,7 @@
 .demanda-sessoes-cab, .demanda-sessao {
   display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 1.3fr); gap: var(--cb-esp-3-5);
 }
+.demanda-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .demanda-sessoes-cab { padding: 0 calc(var(--cb-esp-3-5) + 1px); color: var(--cb-tinta-rotulo); font-size: var(--cb-letra-p); font-weight: 600; }
 .demanda-sessao {
   align-items: center; padding: var(--cb-esp-3) var(--cb-esp-3-5); border: 1px solid color-mix(in srgb, var(--cb-tinta) 8%, transparent);
@@ -133,7 +134,7 @@
 .demanda-mapa-cabeca { display: flex; flex-direction: column; gap: var(--cb-esp-1-5); }
 .demanda-mapa-spec {
   display: inline-flex; align-items: flex-start; gap: var(--cb-esp-1-5); color: var(--cb-tinta-forte); font-size: var(--cb-letra-m);
-  font-weight: 600; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere;
+  font-weight: 600; line-height: 1.45; text-decoration: none; overflow-wrap: anywhere;
 }
 .demanda-mapa-fora { flex: none; margin-top: 2px; color: var(--cb-tinta-apagada); }
 .demanda-mapa-conta { color: var(--cb-tinta-suave); font-size: var(--cb-letra); }
@@ -148,7 +149,7 @@
 .demanda-ticket.livre { border-color: color-mix(in srgb, var(--cb-tinta) 12%, transparent); background: color-mix(in srgb, var(--cb-tinta) 5%, transparent); }
 .demanda-ticket-ic { grid-row: span 2; margin-top: 2px; color: var(--cb-tinta-apagada); }
 .demanda-ticket.livre .demanda-ticket-ic { color: var(--cb-tinta); }
-.demanda-ticket-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra); line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.demanda-ticket-titulo { color: var(--cb-tinta-forte); font-size: var(--cb-letra); line-height: 1.45; text-decoration: none; overflow-wrap: anywhere; }
 .demanda-ticket.feito .demanda-ticket-titulo { color: var(--cb-tinta-dim); }
 .demanda-ticket-num { margin-right: var(--cb-esp-1-5); color: var(--cb-tinta-dim); font: 400 var(--cb-letra-p) var(--cb-fonte-codigo); }
 .demanda-mapa-spec .demanda-ticket-num { margin-right: 0; }
@@ -171,7 +172,7 @@
   .demanda-ticket-filha:hover { text-decoration: underline; }
   .demanda-abrir-filha:hover { background: color-mix(in srgb, var(--cb-vidro-tinta) 14%, transparent); color: var(--cb-tinta-forte); }
 }
-.demanda-ticket-filha:focus-visible, .demanda-abrir-filha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
+.demanda-ticket-filha:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 @media (hover: hover) { .demanda-mapa-spec:hover, .demanda-ticket-titulo:hover { text-decoration: underline; } }
 .demanda-mapa-spec:focus-visible, .demanda-ticket-titulo:focus-visible, .demanda-ticket-sub a:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .demanda-ver-todos { display: none; justify-content: center; width: 100%; }
@@ -222,9 +223,11 @@
 }
 .demanda-pergunta:focus-visible { outline: 2px solid var(--cb-link); outline-offset: 2px; }
 .demanda-pergunta .astro { --astro: 24px; flex: none; }
-.demanda-pergunta-texto { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.demanda-pergunta-cabeca { color: var(--cb-esperando-texto); font-size: var(--cb-letra); font-weight: 600; overflow-wrap: anywhere; }
-.demanda-pergunta-frase { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); overflow-wrap: anywhere; }
+.demanda-pergunta-texto { display: flex; flex: 1 1 160px; flex-direction: column; gap: 2px; min-width: 0; }
+.demanda-pergunta-cabeca { color: var(--cb-esperando-texto); font-size: var(--cb-letra); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.demanda-pergunta-frase { color: var(--cb-tinta-forte); font-size: var(--cb-letra-m); line-height: 1.45; overflow-wrap: anywhere; }
+/* No estreito, o Responder desce quando o texto ficaria com menos de 160 px. */
+@container (max-width: 640px) { .demanda-pergunta { flex-wrap: wrap; } }
 .demanda-pergunta-botao {
   display: inline-flex; flex: none; align-items: center; min-height: 36px; padding: 0 var(--cb-esp-3-5);
   border: 1px solid color-mix(in srgb, var(--cb-vidro-tinta) 18%, transparent); border-radius: var(--cb-raio-item);

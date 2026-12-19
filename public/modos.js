@@ -5,8 +5,8 @@ import { nomeLocal } from './nome-local.js';
 
 export const MODOS_DA_TELA = Object.freeze([
   Object.freeze({ valor: 'livre', nome: 'Livre', leitura: false, linha: 'Você conduz; escreve num worktree próprio.' }),
-  Object.freeze({ valor: 'investigacao', nome: 'Investigação', leitura: true, linha: 'Só lê e entrega à Demanda.' }),
-  Object.freeze({ valor: 'analise', nome: 'Análise', leitura: true, linha: 'Só lê e entrega um plano.' }),
+  Object.freeze({ valor: 'investigacao', nome: 'Investigação', leitura: true, linha: 'Só lê; entrega achados e uma proposta.' }),
+  Object.freeze({ valor: 'analise', nome: 'Análise', leitura: true, linha: 'Só lê; entrega um plano, uma spec ou decisões.' }),
 ]);
 export const MODO_DE_PARTIDA = 'livre';
 /** O modelo que a escolha do modo marca (você pode trocar depois): Opus nos de leitura; o Livre não mexe. */
