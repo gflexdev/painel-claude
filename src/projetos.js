@@ -6,6 +6,7 @@ import { basename } from 'node:path';
 import { MAX_NOME, normalizar, pastaUtil } from './cadastro.js';
 import { MAC_ID } from './config.js';
 import { MAX_TITULO } from './demandas.js';
+import { enderecoDaSpec } from './mapa.js';
 import { projectOf } from './state.js';
 import { limpezaDe } from './worktree.js';
 
@@ -67,12 +68,12 @@ export function projetoPelaPasta({ maquina, cwd }, cadastro) {
 }
 
 /**
- * Os projetos da Nova demanda (GET /api/projects e a escolha): [{ nome, pastas: { maquina: caminho } }] em ordem de
+ * Os projetos da Nova demanda (GET /api/projects e a escolha): [{ nome, cliente, pastas: { maquina: caminho } }] em ordem de
  * nome, sem os escondidos, só com as máquinas da escolha e só os que têm pasta em alguma delas.
  */
 export function projetosDaEscolha(cadastro, maquinas) {
   return cadastro.filter((p) => !p.escondido)
-    .map((p) => ({ nome: p.nome, pastas: Object.fromEntries(maquinas.filter((m) => p.pastas[m]).map((m) => [m, p.pastas[m]])) }))
+    .map((p) => ({ nome: p.nome, cliente: p.cliente ?? null, pastas: Object.fromEntries(maquinas.filter((m) => p.pastas[m]).map((m) => [m, p.pastas[m]])) }))
     .filter((p) => Object.keys(p.pastas).length)
     .sort((a, b) => a.nome.localeCompare(b.nome));
 }
@@ -212,7 +213,7 @@ export function paginaDaDemanda({ demanda, projeto, estado, sessoesDoMotor, liga
   return {
     demanda: {
       id: demanda.id, titulo: demanda.titulo, projeto: demanda.projeto, cliente: projeto?.cliente ?? null, criadaEm: demanda.criadaEm,
-      concluidaEm: demanda.concluidaEm ?? null,
+      concluidaEm: demanda.concluidaEm ?? null, spec: demanda.spec ?? null, specUrl: demanda.spec ? enderecoDaSpec(demanda.spec) : null,
     },
     estado,
     sessoes: [

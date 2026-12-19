@@ -4,6 +4,7 @@
 // O estado calculado (spec 3.8) vem do banco e do store, nunca marcado à mão: sobrevive ao painel reiniciar.
 // criarEstadoDe recebe o banco e o status de cada sessão por injeção; não faz I/O próprio.
 import { randomUUID } from 'node:crypto';
+import { specDe } from './mapa.js';
 import { MODOS, daMesa, ehLeitura } from './modos.js';
 
 /** Lista fixa: o motor passa o apelido ao `claude`, que escolhe a versão mais nova de cada um. */
@@ -15,7 +16,7 @@ const texto = (valor) => (typeof valor === 'string' ? valor.trim() : '');
 
 /**
  * Corpo de POST /api/demandas → campos limpos. Lança Error com a mensagem para a pessoa.
- * @param {object} corpo { titulo, pasta, modelo?, pedido, vigiar? }
+ * @param {object} corpo { titulo, pasta, modelo?, pedido, vigiar?, spec? } (spec: a issue `dono/repo#N`, #250)
  * @param {string[]} pastas pastas de projeto conhecidas (só nelas o painel abre sessão)
  */
 export function pedidoDeDemanda(corpo, pastas) {
@@ -30,7 +31,7 @@ export function pedidoDeDemanda(corpo, pastas) {
   if (!MODELOS.includes(modelo)) throw new Error('o modelo deve ser opus, sonnet ou haiku');
   const modo = corpo.modo ?? 'livre';
   if (typeof modo !== 'string' || !Object.hasOwn(MODOS, modo) || daMesa(modo)) throw new Error('o modo deve ser livre, investigacao ou analise');
-  return { titulo, pasta: corpo.pasta, modelo, modo, pedido, vigiar: corpo.vigiar === true };
+  return { titulo, pasta: corpo.pasta, modelo, modo, pedido, vigiar: corpo.vigiar === true, spec: specDe(corpo.spec) };
 }
 
 /** Corpo de POST /api/sessions/:id/livre → { pedido, comEntrega }. Lança Error com a mensagem para a pessoa. */
@@ -89,7 +90,7 @@ export function criarEstadoDe({ banco, statusAtual }) {
   };
 }
 
-/** O registro da demanda nova (o modo é da sessão; a demanda só tem título e projeto, o cadastrado, de quem chama). */
-export function novaDemanda({ titulo, pasta, projeto }, { agora = Date.now(), id = randomUUID() } = {}) {
-  return { id, titulo, pasta, projeto, criadaEm: agora };
+/** O registro da demanda nova (o modo é da sessão; a demanda tem título, projeto, o cadastrado, de quem chama, e a Spec). */
+export function novaDemanda({ titulo, pasta, projeto, spec = null }, { agora = Date.now(), id = randomUUID() } = {}) {
+  return { id, titulo, pasta, projeto, criadaEm: agora, spec };
 }

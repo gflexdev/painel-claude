@@ -23,6 +23,13 @@ test('o pedido leva título, primeiro pedido, modelo, modo e a pasta do Mac, sem
   );
 });
 
+test('a Spec da demanda vai no pedido só quando foi escrita', () => {
+  const base = { titulo: 'T', pedido: 'P', pasta: '/dev/loja', modelo: 'opus', modo: 'livre', vigiar: false };
+  assert.equal(pedidoDaNovaDemanda({ ...base, spec: ' gflexdev/painel-claude#223 ' }).spec, 'gflexdev/painel-claude#223');
+  assert.equal('spec' in pedidoDaNovaDemanda({ ...base, spec: '  ' }), false);
+  assert.equal('spec' in pedidoDaNovaDemanda(base), false);
+});
+
 test('onde a principal abre: no Mac do painel, num worktree novo no Livre e no clone nos de leitura', () => {
   assert.deepEqual(partesDeOnde({ mac: 'mac-m4', modo: 'livre' }), [
     { texto: 'A Sessão principal abre no ' }, { texto: 'mac-m4', forte: true },
@@ -56,10 +63,12 @@ test('a rede no cartão e debaixo do Projeto', () => {
   assert.equal(textoDaRede('nao-alcanca', 'oab-vpn'), 'sem oab-vpn agora');
   assert.equal(textoDaRede('nao-testada', 'oab-vpn'), 'oab-vpn não testada');
   assert.equal(textoDaRede(null, 'internet'), null);
-  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'oab-vpn', padrao: 'oabrj' }), [
-    { texto: 'Rede do projeto: ' }, { texto: 'oab-vpn', forte: true }, { texto: ' (padrão "oabrj")' },
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'oab-vpn', cliente: 'OAB-RJ' }), [
+    { texto: 'Rede do projeto: ' }, { texto: 'oab-vpn', forte: true }, { texto: ', da Ficha do cliente OAB-RJ' },
   ]);
-  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'internet', padrao: null }), [{ texto: 'Rede do projeto: ' }, { texto: 'internet', forte: true }]);
+  assert.deepEqual(partesDaRedeDoProjeto({ rede: 'internet', cliente: null }), [
+    { texto: 'Rede do projeto: ' }, { texto: 'internet', forte: true }, { texto: ', porque o projeto não tem Cliente' },
+  ]);
 });
 
 test('a linha da Carga no cartão: a ocupação, ou o motivo em alerta quando o filtro é o limite ou a Carga', () => {

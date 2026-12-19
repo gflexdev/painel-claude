@@ -14,24 +14,39 @@ export const BLOCOS_DO_CLIENTE = Object.freeze([
   { chave: 'regras', titulo: 'Regras do cliente' },
 ]);
 
+/**
+ * As opções do campo Rede do Bloco Rede e acesso (#235): as redes dos Ajustes e internet. A gravada que saiu dos
+ * Ajustes continua, marcada, para o campo não mentir (o painel ainda a usa, sem teste).
+ * @param {string[]} redes as dos Ajustes
+ * @param {string | null} atual a do rascunho; null é internet
+ */
+export function opcoesDaRede(redes, atual) {
+  const marcada = atual ?? 'internet';
+  const fora = atual && !redes.includes(atual) ? [atual] : [];
+  return [...redes, ...fora, 'internet'].map((valor) => ({
+    valor, texto: fora.includes(valor) ? `${valor} (fora dos Ajustes)` : valor, marcada: valor === marcada,
+  }));
+}
+
 /** 3000 → "3.000". */
 export const milhar = (n) => n.toLocaleString('pt-BR');
 
-/** O texto que o Bloco põe na sessão: o texto, o título do Bloco a mais e os nomes do catálogo `db`. */
-export function caracteresDoBloco({ texto = '', titulo = '', bancos = [] }, fixo) {
-  return texto.length + (fixo ? 0 : titulo.length) + bancos.reduce((soma, nome) => soma + nome.length, 0);
+/** O texto que o Bloco põe na sessão: o texto, o título do Bloco a mais, os nomes do catálogo `db` e a rede. */
+export function caracteresDoBloco({ texto = '', titulo = '', bancos = [], rede = null }, fixo) {
+  return texto.length + (fixo ? 0 : titulo.length) + bancos.reduce((soma, nome) => soma + nome.length, 0) + (rede?.length ?? 0);
 }
 
-/** 'nada' (pensado, não se aplica), 'escrito' ou 'vazio' (ainda não pensado). */
-export function estadoDoBloco({ nada = false, texto = '', bancos = [] }) {
+/** 'nada' (pensado, não se aplica), 'escrito' ou 'vazio' (ainda não pensado). Internet não é escolha: é a falta dela. */
+export function estadoDoBloco({ nada = false, texto = '', bancos = [], rede = null }) {
   if (nada) return 'nada';
-  return texto || bancos.length ? 'escrito' : 'vazio';
+  return texto || bancos.length || rede ? 'escrito' : 'vazio';
 }
 
 /**
  * Os Blocos gravados → a Ficha que a página mostra: os fixos na ordem (o que falta, vazio), depois os a mais, cada um
  * com o estado e os caracteres, e o total.
- * @param {{ chave: string, titulo?: string, texto?: string, nada?: boolean, bancos?: string[] }[]} gravados
+ * @param {{ chave: string, titulo?: string, texto?: string, nada?: boolean, bancos?: string[], rede?: string }[]} gravados
+ *   a rede do Bloco Rede e acesso vem null quando é internet
  * @param {{ chave: string, titulo: string }[]} fixos
  */
 export function fichaParaVer(gravados, fixos) {
@@ -39,6 +54,7 @@ export function fichaParaVer(gravados, fixos) {
   const bloco = (gravado, fixo, titulo) => {
     const completo = { texto: '', nada: false, ...gravado, titulo };
     if (completo.chave === 'bancos' || gravado.bancos) completo.bancos = gravado.bancos ?? [];
+    if (completo.chave === 'rede') completo.rede = gravado.rede ?? null;
     return { ...completo, fixo, estado: estadoDoBloco(completo), caracteres: caracteresDoBloco(completo, fixo) };
   };
   const blocos = [
@@ -59,8 +75,8 @@ export function rotuloDoTeto(caracteres, teto = TETO_DA_FICHA) {
 }
 
 /** Os caracteres de um rascunho aberto, contados como o servidor contará ("nada específico" não guarda texto). */
-function caracteresDoRascunho({ texto = '', titulo = '', bancos = [], nada = false }, fixo) {
-  return nada ? 0 : caracteresDoBloco({ texto: texto.trim(), titulo: titulo.trim(), bancos }, fixo);
+function caracteresDoRascunho({ texto = '', titulo = '', bancos = [], rede = null, nada = false }, fixo) {
+  return nada ? 0 : caracteresDoBloco({ texto: texto.trim(), titulo: titulo.trim(), bancos, rede }, fixo);
 }
 
 /** O que o rascunho muda no total: entra no lugar do que o Bloco tem gravado. */

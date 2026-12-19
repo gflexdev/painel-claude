@@ -2,7 +2,9 @@
 // As funções puras da Ficha do cliente na tela (#234): o teto, a conta do Bloco aberto e o resumo do grupo na lista.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BLOCOS_DO_CLIENTE, contaDoBlocoAberto, fichaParaVer, resumoDaFichaNoGrupo, rotuloDoTeto, tetoComRascunhos } from '../public/blocos.js';
+import {
+  BLOCOS_DO_CLIENTE, contaDoBlocoAberto, fichaParaVer, opcoesDaRede, resumoDaFichaNoGrupo, rotuloDoTeto, tetoComRascunhos,
+} from '../public/blocos.js';
 
 const ficha = fichaParaVer([
   { chave: 'quem-e', texto: 'q'.repeat(1940), nada: false },
@@ -43,4 +45,19 @@ test('resumoDaFichaNoGrupo: quantos dos cinco Blocos fixos foram pensados, ou "F
   assert.equal(resumoDaFichaNoGrupo(0), 'Ficha ainda vazia');
   assert.equal(resumoDaFichaNoGrupo(2), 'Ficha com 2 de 5 Blocos');
   assert.equal(resumoDaFichaNoGrupo(5), 'Ficha com 5 de 5 Blocos');
+});
+
+test('Bloco Rede e acesso: as redes dos Ajustes e internet; a gravada que saiu dos Ajustes continua na lista', () => {
+  assert.deepEqual(opcoesDaRede(['oab-vpn', 'onebeat-vpn'], 'oab-vpn'), [
+    { valor: 'oab-vpn', texto: 'oab-vpn', marcada: true },
+    { valor: 'onebeat-vpn', texto: 'onebeat-vpn', marcada: false },
+    { valor: 'internet', texto: 'internet', marcada: false },
+  ]);
+  assert.deepEqual(opcoesDaRede([], null), [{ valor: 'internet', texto: 'internet', marcada: true }]);
+  assert.deepEqual(opcoesDaRede(['oab-vpn'], 'vpn-velha').map((o) => [o.texto, o.marcada]), [
+    ['oab-vpn', false], ['vpn-velha (fora dos Ajustes)', true], ['internet', false],
+  ]);
+  const comRede = fichaParaVer([{ chave: 'rede', texto: '', nada: false, rede: 'oab-vpn' }], BLOCOS_DO_CLIENTE);
+  assert.deepEqual([comRede.blocos[2].estado, comRede.caracteres], ['escrito', 7]);
+  assert.equal(contaDoBlocoAberto(comRede, 'rede', { texto: 'VPN', rede: 'onebeat-vpn' }).texto, 'Este Bloco: 14 caracteres · cabem mais 2.986 na Ficha');
 });

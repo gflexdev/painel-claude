@@ -44,6 +44,7 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
   const modos = $('launch-modos');
   const modelos = $('launch-modelos');
   const prompt = $('launch-prompt');
+  const spec = $('launch-spec');
   const watch = $('launch-watch');
   const submit = $('launch-submit');
   const feedback = $('launch-feedback');
@@ -238,6 +239,7 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
   const limpar = () => {
     titulo.value = '';
     prompt.value = '';
+    spec.value = '';
   };
 
   form.addEventListener('submit', async (event) => {
@@ -255,6 +257,7 @@ export function createLauncher({ api, onOpened = () => {}, features = () => ({})
         modo,
         pai: parent?.id ?? null,
         vigiar: watch.checked,
+        spec: spec.value,
       }));
       limpar();
       feedback.textContent = '';
