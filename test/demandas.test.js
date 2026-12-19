@@ -102,3 +102,38 @@ test('estadoDe: a sessão do motor com pedido aberto vem como esperando (o statu
   banco.concluirDemanda('d1', 9);
   assert.deepEqual(estadoDe('d1'), { estado: 'concluida' });
 });
+
+// #240: a sessão de leitura acabou o turno sem uma entrega nova depois do último pedido. O último turno começou em
+// fim - duracaoMs (o pedido que o abriu); a entrega nova é a de criadaEm desde esse começo.
+const turno = (extra = {}) => ({ fim: 100, duracaoMs: 40, modo: 'analise', ...extra });
+
+test('terminou sem entrega: a Análise que acabou o turno sem entregar, com o caminho até a sessão', () => {
+  assert.deepEqual(estado({ sessoes: [viva({ ultimoTurno: turno() })] }), { estado: 'sem-entrega', sessaoId: 's1' });
+  assert.deepEqual(estado({ sessoes: [viva({ ultimoTurno: turno({ modo: 'investigacao' }) })] }), { estado: 'sem-entrega', sessaoId: 's1' });
+  // A entrega de um pedido anterior (respondida) não salva o turno novo.
+  assert.deepEqual(estado({ sessoes: [viva({ ultimoTurno: turno() })], entregas: [{ criadaEm: 50, respondidaEm: 55 }] }), { estado: 'sem-entrega', sessaoId: 's1' });
+});
+
+test('terminou sem entrega some com a entrega do turno, com o pedido novo, no Livre e sem turno', () => {
+  assert.deepEqual(estado({ sessoes: [viva({ ultimoTurno: turno() })], entregas: [{ criadaEm: 60, respondidaEm: 70 }] }), { estado: 'entregue' });
+  assert.deepEqual(estado({ sessoes: [viva({ ultimoTurno: turno() })], entregas: [{ criadaEm: 60, respondidaEm: null }] }), { estado: 'sua-vez' });
+  assert.deepEqual(estado({ sessoes: [viva({ status: 'working', ultimoTurno: turno() })] }), { estado: 'em-andamento', modo: 'investigacao' });
+  assert.deepEqual(estado({ sessoes: [viva({ modo: 'livre', ultimoTurno: turno({ modo: 'livre' }) })] }), { estado: 'parada' });
+  assert.deepEqual(estado({ sessoes: [viva({ ultimoTurno: null })] }), { estado: 'parada' });
+  assert.deepEqual(estado({ sessoes: [viva({ encerradaEm: 200, ultimoTurno: turno() })] }), { estado: 'parada' });
+});
+
+test('estadoDe: o último turno vem do banco; a Análise que acabou sem entregar fica sem entrega até a entrega chegar', () => {
+  const banco = createBanco({ arquivo: ':memory:' });
+  banco.criarDemanda({ id: 'd1', titulo: 'Ficha', pasta: '/u/dev/loja', projeto: 'loja', criadaEm: 1 });
+  banco.criarSessao({ id: 'a1', demandaId: 'd1', modo: 'analise', maquina: 'mac', modelo: 'opus', cwd: '/u/dev/loja', abertaEm: 2 });
+  const estadoDe = criarEstadoDe({ banco, statusAtual: () => 'idle' });
+  assert.deepEqual(estadoDe('d1'), { estado: 'parada' }, 'sem turno ainda');
+  const gasto = { custo: 0.1, entrada: 10, cacheLido: 0, cacheGravado: 0, saida: 5, porModelo: {} };
+  banco.gravarTurno({ sessaoId: 'a1', fim: 100, duracaoMs: 40, resultado: 'success', modo: 'analise', retrato: gasto });
+  assert.deepEqual(estadoDe('d1'), { estado: 'sem-entrega', sessaoId: 'a1' });
+  banco.gravarEntrega({ demandaId: 'd1', sessaoId: 'a1', modo: 'analise', tipo: 'plano', texto: 'o plano', criadaEm: 110 });
+  assert.deepEqual(estadoDe('d1'), { estado: 'sua-vez' });
+  banco.responderEntrega('d1', 120);
+  assert.deepEqual(estadoDe('d1'), { estado: 'entregue' });
+});

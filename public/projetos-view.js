@@ -8,7 +8,7 @@ import { el } from './format.js';
 import { rotaDaAcao } from './mesa.js';
 import { rotaDaDemanda } from './modos.js';
 import {
-  avisoDaGaveta, avisoDosRegistros, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, linhaCurtaDoProjeto,
+  avisoDaGaveta, avisoDosRegistros, chipDoEstado, chipsDaSessao, clienteDaGaveta, contaDoProjeto, detalheDoEstado, linhaCurtaDoProjeto,
   linhaDaAcao, linhasDoDevflow, metaDaDemanda, metaDaSessao, nomeDoGrupo, projetoDaGaveta, quandoFoi, resumoDaGaveta, resumoDaLista, resumoDasSessoes,
   resumoDasAcoes, rotaDoProjeto, subtituloDoGrupo,
 } from './projetos.js';
@@ -373,6 +373,8 @@ export function createProjetosView({ raiz, api, features, agora, aoNova, aoLigar
     meta.append(chip(chipDoEstado(d.estado, d.entregaNova)), metaDaDemanda(d, agora()));
     texto.append(meta);
     item.append(texto);
+    const detalhe = detalheDoEstado(d.estado);
+    if (detalhe) item.append(link('Ver no Detalhe', 'projeto-botao', detalhe));
     if (pode()) item.append(botao('Concluir', 'verde', (e) => agir(e.currentTarget, rotaDaDemanda(d.id, 'concluir'))));
     return item;
   }

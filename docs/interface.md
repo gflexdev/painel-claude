@@ -47,6 +47,11 @@ de escrever o valor no componente. Cor nova que também vai para o JS entra no t
   fora também é neutro, com a borda tracejada, no Andamento e na Ficha. O selo sempre
   traz o texto (o Efeito esperado ou o estado), nunca só a cor. A pílula ⚠ N do topo da Mesa usa o erro e não tem o
   halo do coral: a Divergência pede atenção, mas não é "espera você".
+- O estado **Terminou sem entrega** da Demanda (#240: a sessão de leitura acabou o turno sem entregar) usa a cor do
+  terminou no chip da página do Projeto e na pílula do Detalhe, com o texto inteiro: a sessão terminou, e o texto diz
+  o que faltou. Não é "espera você" (sem o coral nem o destaque do item). Na página do Projeto ele vem logo depois da
+  sua vez, e o item ganha **Ver no Detalhe**, que abre a sessão que terminou. Sem quadro no canvas: usa as peças da
+  página do Projeto (chip, botão do item).
 - A Sincronia da Raia (o selo na coluna do nome e a nota do cartão no celular, Web-Mesa-Acoes e Cel-Mesa-Acoes) é a
   outra exceção: "sincronizando…" usa o terminou (como o selo vigiado), "desatualizada · motivo" o rodando-claro, com a
   borda âmbar no cartão do celular, e "sincronizado há X" fica neutro. O texto diz o estado; a cor só o reforça.

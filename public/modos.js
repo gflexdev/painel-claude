@@ -36,7 +36,8 @@ export const rotaDaDemanda = (id, acao) => `/api/demandas/${encodeURIComponent(i
 export const outroModo = (modo) => ({ investigacao: 'analise', analise: 'investigacao' })[modo] ?? null;
 
 const PALAVRA_DO_ESTADO = Object.freeze({
-  'sua-vez': 'Sua vez', 'em-andamento': 'Em andamento', entregue: 'Entregue', concluida: 'Concluída', parada: 'Parada',
+  'sua-vez': 'Sua vez', 'em-andamento': 'Em andamento', 'sem-entrega': 'Terminou sem entrega', entregue: 'Entregue', concluida: 'Concluída',
+  parada: 'Parada',
 });
 
 /** A pílula do estado da demanda: "Sua vez · entrega nova" quando a vez é pela entrega sem resposta. */

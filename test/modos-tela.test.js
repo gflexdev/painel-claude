@@ -32,6 +32,7 @@ test('pílulas: o modo (só leitura no largo) e o estado da demanda', () => {
   assert.equal(pilulaDoEstado({ estado: 'em-andamento', modo: 'analise' }, null), 'Em andamento · Análise');
   assert.equal(pilulaDoEstado({ estado: 'concluida' }, ENTREGA), 'Concluída');
   assert.equal(pilulaDoEstado(null, null), '');
+  assert.equal(pilulaDoEstado({ estado: 'sem-entrega', sessaoId: 's1' }, null), 'Terminou sem entrega');
 });
 
 test('bloco Modo e bloco Demanda', () => {
