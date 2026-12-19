@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cartão de Máquina da filha: estados</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+.arc{position:absolute;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.ceu{font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F)}
+.vidro{border-radius:28px;background:linear-gradient(170deg,rgba(233,230,255,.1),rgba(233,230,255,.03));border:1px solid rgba(233,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.janela{border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.96),rgba(16,19,43,.98));border:1px solid rgba(233,230,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.55)}
+.bt{min-height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none;box-sizing:border-box}
+.bt:hover{background:rgba(233,230,255,.14);color:#F4F2FF}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent}
+.bt.g{min-height:48px;padding:0 20px;border-radius:14px;font-size:15px}
+.bt.toque{min-height:44px}
+.ico{width:36px;height:36px;border-radius:12px;border:1px solid rgba(233,230,255,.14);background:rgba(233,230,255,.04);color:#C8C6E4;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;padding:0}
+.bt:focus-visible,.ico:focus-visible,.mq:focus-within,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.rot{margin:0;font-size:12px;font-weight:600;letter-spacing:.02em;color:#9798BA}
+.secao{margin:0;font-size:14px;font-weight:600;color:#C8C6E4}
+.bloco{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)}
+.tracejado{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;border:1px dashed rgba(233,230,255,.28)}
+.aceso{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:22px;background:linear-gradient(160deg,rgba(255,107,122,.18),rgba(255,107,122,.04));border:1px solid rgba(255,107,122,.55)}
+.nota{font-size:12px;line-height:1.45;color:#9C9BBC}
+.texto{font-size:14px;line-height:1.45;color:#C8C6E4}
+.forte{color:#F4F2FF;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace;font-weight:400;font-size:12px;color:#B9B7D6;overflow-wrap:anywhere}
+.corta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pilula{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.campo{display:grid;gap:8px;min-width:0;font-size:14px;color:#C8C6E4}
+.inp{width:100%;min-height:46px;box-sizing:border-box;padding:11px 12px;border:1px solid rgba(233,230,255,.16);border-radius:14px;background:rgba(8,9,23,.5);color:#EDEBFA;font:400 16px/1.45 'Instrument Sans',sans-serif}
+.mqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0;padding:0;border:0;min-width:0}
+.mq{position:relative;display:flex;flex-direction:column;gap:6px;min-height:96px;box-sizing:border-box;padding:12px 14px;border:1px solid rgba(233,230,255,.2);border-radius:18px;background:rgba(8,9,23,.35);color:#C8C6E4;cursor:pointer;min-width:0}
+.mq input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.mq.marcada{border:2px solid #F0844C;background:rgba(240,132,76,.12);color:#F4F2FF}
+.mq.filtrada{border-style:dashed;background:transparent}
+.mq.marcada.filtrada{border-color:#E9A0FF;background:rgba(224,112,255,.08)}
+.mq-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mq-nome{font-size:15px;font-weight:600;color:#F4F2FF}
+.selo{padding:3px 8px;border-radius:999px;background:#F0844C;color:#14132B;font-size:11px;font-weight:700;white-space:nowrap}
+.mq-linha{font-size:13px;line-height:1.4;color:#C8C6E4}
+.mq-linha.alerta{color:#E9A0FF}
+.mq-rede{display:flex;align-items:center;gap:6px;font-size:12px;color:#B9B7D6}
+.ponto{flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#7FE0B5}
+.ponto.nao{background:transparent;border:1.5px solid #E9A0FF}
+.dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13px}
+.dl dt{color:#9C9BBC}.dl dd{margin:0;color:#EDEBFA;min-width:0}
+.ticket{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 10px;padding:9px 10px;border-radius:12px;align-items:start}
+.ticket .ic{grid-row:span 2;margin-top:2px;color:#9C9BBC}
+.ticket .tt{font-size:13px;color:#F4F2FF;line-height:1.35}
+.ticket .num{font-family:'JetBrains Mono',monospace;font-size:12px;color:#B9B7D6;margin-right:6px}
+.ticket .sub{font-size:12px;line-height:1.4;color:#9C9BBC;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.ticket.feito .tt{color:#B9B7D6}
+.ticket.livre{background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.12)}
+.sessao{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);align-items:center;gap:14px;padding:12px 14px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.08)}
+.sessao:hover{background:rgba(233,230,255,.08)}
+.sessao.espera{background:rgba(255,107,122,.08);border-color:rgba(255,107,122,.4)}
+.cab{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);gap:14px;padding:0 15px;font-size:12px;font-weight:600;color:#9798BA}
+.fone{position:relative;flex:none;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;border-radius:34px;border:1px solid rgba(233,230,255,.14);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.rotfone{font-size:13px;font-weight:600;color:#B9B7D6}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="ceu" style="width:100%;min-height:2200px;box-sizing:border-box;padding:40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,600px),1fr));gap:48px 40px;align-items:start"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="cbDust" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx=".6" cy=".7" r=".42" fill="#ffffff" opacity=".9"></circle><circle cx="1.7" cy="1.6" r=".28" fill="#ffffff" opacity=".6"></circle></pattern></defs></svg>
+<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:640px;min-width:0"><span class="rotfone">1. Proposto pela principal (abrir_filha): na página da Demanda e no fim da conversa do Detalhe dela</span><section class="aceso halo" aria-labelledby="ct-c1" style="">
+<div style="display:flex;flex-direction:column;gap:2px">
+<span style="font-size:13px;font-weight:600;color:#FF8A96">A principal quer abrir uma filha, esperando há 2 min</span>
+<h2 id="ct-c1" style="margin:0;font-size:18px;font-weight:600;line-height:1.35;color:#F4F2FF">Sonda: o SDK por ssh liga só os plugins do Perfil?</h2>
+</div>
+<p class="texto" style="margin:0;color:#E4E2F8">Sondar se o SDK, abrindo o claude por ssh, liga só os plugins do Perfil do painel, sem ler a configuração da Máquina. Só ler e relatar o caminho.</p>
+<div style="display:flex;flex-direction:column;gap:4px"><span class="rot">Por quê</span><p class="texto" style="margin:0">Limpar o contexto: a sonda é curta e não precisa desta conversa. E roda melhor fora do mac-m4, numa Máquina com a configuração pesada.</p></div>
+<dl class="dl"><dt>Repositório</dt><dd class="mono" style="font-size:13px">gflexdev/painel-claude</dd><dt>Modo</dt><dd>Investigação, só lê no clone</dd></dl>
+<fieldset class="mqs" style=""><legend class="rot" style="padding:0;margin-bottom:8px">Onde abre a filha</legend><label class="mq marcada"><input type="radio" name="c1" value="vps-dev" checked><span class="mq-topo"><span class="mq-nome">vps-dev</span><span class="selo">sugerida</span></span><span class="mq-linha">Ocupação: 1 de 4 sessões</span><span class="mq-linha">Carga normal</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq"><input type="radio" name="c1" value="mac-m4"><span class="mq-topo"><span class="mq-nome">mac-m4</span></span><span class="mq-linha">Ocupação: 2 de 4 sessões</span><span class="mq-linha">Não sugerida: mais ocupada</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq filtrada"><input type="radio" name="c1" value="macbook"><span class="mq-topo"><span class="mq-nome">macbook</span></span><span class="mq-linha alerta">Sem leitura há 6 min</span><span class="mq-linha">Pode estar dormindo</span><span class="mq-rede"><span class="ponto nao" aria-hidden="true"></span>rede não conferida</span></label></fieldset>
+
+<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end"><button type="button" class="bt leve g" style="">Recusar…</button><button type="button" class="bt cheio g" style="">Abrir na vps-dev</button></div>
+</section></div>
+<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:640px;min-width:0"><span class="rotfone">2. Máquina não sugerida marcada: o botão diz “mesmo assim” e o porquê aparece</span><section class="aceso halo" aria-labelledby="ct-c2" style="">
+<div style="display:flex;flex-direction:column;gap:2px">
+<span style="font-size:13px;font-weight:600;color:#FF8A96">A principal quer abrir uma filha, esperando há 2 min</span>
+<h2 id="ct-c2" style="margin:0;font-size:18px;font-weight:600;line-height:1.35;color:#F4F2FF">Sonda: o SDK por ssh liga só os plugins do Perfil?</h2>
+</div>
+<p class="texto" style="margin:0;color:#E4E2F8">Sondar se o SDK, abrindo o claude por ssh, liga só os plugins do Perfil do painel, sem ler a configuração da Máquina. Só ler e relatar o caminho.</p>
+<div style="display:flex;flex-direction:column;gap:4px"><span class="rot">Por quê</span><p class="texto" style="margin:0">Limpar o contexto: a sonda é curta e não precisa desta conversa. E roda melhor fora do mac-m4, numa Máquina com a configuração pesada.</p></div>
+<dl class="dl"><dt>Repositório</dt><dd class="mono" style="font-size:13px">gflexdev/painel-claude</dd><dt>Modo</dt><dd>Investigação, só lê no clone</dd></dl>
+<fieldset class="mqs" style=""><legend class="rot" style="padding:0;margin-bottom:8px">Onde abre a filha</legend><label class="mq"><input type="radio" name="c2" value="vps-dev"><span class="mq-topo"><span class="mq-nome">vps-dev</span><span class="selo">sugerida</span></span><span class="mq-linha">Ocupação: 1 de 4 sessões</span><span class="mq-linha">Carga normal</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq"><input type="radio" name="c2" value="mac-m4"><span class="mq-topo"><span class="mq-nome">mac-m4</span></span><span class="mq-linha">Ocupação: 2 de 4 sessões</span><span class="mq-linha">Não sugerida: mais ocupada</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq marcada filtrada"><input type="radio" name="c2" value="macbook" checked><span class="mq-topo"><span class="mq-nome">macbook</span></span><span class="mq-linha alerta">Sem leitura há 6 min</span><span class="mq-linha">Pode estar dormindo</span><span class="mq-rede"><span class="ponto nao" aria-hidden="true"></span>rede não conferida</span></label></fieldset>
+<p role="status" style="margin:0;padding:12px 14px;border-radius:14px;border:1px solid rgba(224,112,255,.45);background:rgba(224,112,255,.1);font-size:13px;line-height:1.45;color:#F4F2FF">A macbook está sem leitura há 6 min e pode estar dormindo: a filha talvez não abra. A sugerida é a vps-dev, com menos sessões.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end"><button type="button" class="bt leve g" style="">Recusar…</button><button type="button" class="bt cheio g" style="">Abrir na macbook mesmo assim</button></div>
+</section></div>
+<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:640px;min-width:0"><span class="rotfone">3. Pedido por você: o botão Abrir sessão filha da página da Demanda</span><section role="dialog" aria-labelledby="df-c3" class="janela" style="width:100%;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;gap:18px">
+<header style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><h2 id="df-c3" style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:22px;line-height:1.3;color:#F4F2FF">Abrir sessão filha</h2><p style="margin:0;font-size:14px;line-height:1.45;color:#B9B7D6">A filha é da principal desta Demanda e relata a ela quando acaba o turno.</p></div><button type="button" class="ico" aria-label="Fechar" style="width:40px;height:40px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></header>
+
+<label class="campo">Pedido<textarea class="inp" rows="3" style="resize:none"></textarea></label>
+<div class="campo"><span>Repositório</span><div class="inp" style="display:flex;align-items:center;justify-content:space-between"><span class="mono" style="font-size:14px;color:#EDEBFA">gflexdev/painel-claude</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div><span style="font-size:12px;color:#B9B7D6">Os repositórios da Pasta do projeto.</span></div>
+<div class="campo"><span>Modo</span><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="bt cheio" aria-pressed="true" style="border-radius:999px">Livre</button><button type="button" class="bt" aria-pressed="false" style="border-radius:999px">Investigação</button><button type="button" class="bt" aria-pressed="false" style="border-radius:999px">Análise</button></div></div>
+<fieldset class="mqs" style=""><legend class="rot" style="padding:0;margin-bottom:8px">Onde abre a filha</legend><label class="mq marcada"><input type="radio" name="c3" value="vps-dev" checked><span class="mq-topo"><span class="mq-nome">vps-dev</span><span class="selo">sugerida</span></span><span class="mq-linha">Ocupação: 1 de 4 sessões</span><span class="mq-linha">Carga normal</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq"><input type="radio" name="c3" value="mac-m4"><span class="mq-topo"><span class="mq-nome">mac-m4</span></span><span class="mq-linha">Ocupação: 2 de 4 sessões</span><span class="mq-linha">Não sugerida: mais ocupada</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq filtrada"><input type="radio" name="c3" value="macbook"><span class="mq-topo"><span class="mq-nome">macbook</span></span><span class="mq-linha alerta">Sem leitura há 6 min</span><span class="mq-linha">Pode estar dormindo</span><span class="mq-rede"><span class="ponto nao" aria-hidden="true"></span>rede não conferida</span></label></fieldset>
+<div style="display:flex;gap:10px"><button type="button" class="bt leve g" style="flex:1">Cancelar</button><button type="submit" class="bt cheio g" style="flex:2">Abrir na vps-dev</button></div>
+</section></div>
+<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:640px;min-width:0"><span class="rotfone">4. De um Ticket livre do Mapa: o título é “#N · título” e o pedido leva o link da issue</span><section role="dialog" aria-labelledby="df-c4" class="janela" style="width:100%;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;gap:18px">
+<header style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><h2 id="df-c4" style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:22px;line-height:1.3;color:#F4F2FF">#241 · Worktree próprio, com push a cada turno</h2><p style="margin:0;font-size:14px;line-height:1.45;color:#B9B7D6">Filha de Ticket: assume a issue e a fecha pelo PR.</p></div><button type="button" class="ico" aria-label="Fechar" style="width:40px;height:40px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></header>
+<a href="#" style="display:inline-flex;align-items:center;gap:6px;font-size:13px">gflexdev/painel-claude#241<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+<label class="campo">Pedido<textarea class="inp" rows="3" style="resize:none">Implemente a issue gflexdev/painel-claude#241 e feche-a pelo PR.</textarea></label>
+<div class="campo"><span>Repositório</span><div class="inp" style="display:flex;align-items:center;justify-content:space-between"><span class="mono" style="font-size:14px;color:#EDEBFA">gflexdev/painel-claude</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div><span style="font-size:12px;color:#B9B7D6">Os repositórios da Pasta do projeto.</span></div>
+<div class="campo"><span>Modo</span><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="bt cheio" aria-pressed="true" style="border-radius:999px">Livre</button><button type="button" class="bt" aria-pressed="false" style="border-radius:999px">Investigação</button><button type="button" class="bt" aria-pressed="false" style="border-radius:999px">Análise</button></div></div>
+<fieldset class="mqs" style=""><legend class="rot" style="padding:0;margin-bottom:8px">Onde abre a filha</legend><label class="mq marcada"><input type="radio" name="c4" value="vps-dev" checked><span class="mq-topo"><span class="mq-nome">vps-dev</span><span class="selo">sugerida</span></span><span class="mq-linha">Ocupação: 1 de 4 sessões</span><span class="mq-linha">Carga normal</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq"><input type="radio" name="c4" value="mac-m4"><span class="mq-topo"><span class="mq-nome">mac-m4</span></span><span class="mq-linha">Ocupação: 2 de 4 sessões</span><span class="mq-linha">Não sugerida: mais ocupada</span><span class="mq-rede"><span class="ponto" aria-hidden="true"></span>alcança a rede: internet</span></label><label class="mq filtrada"><input type="radio" name="c4" value="macbook"><span class="mq-topo"><span class="mq-nome">macbook</span></span><span class="mq-linha alerta">Sem leitura há 6 min</span><span class="mq-linha">Pode estar dormindo</span><span class="mq-rede"><span class="ponto nao" aria-hidden="true"></span>rede não conferida</span></label></fieldset>
+<div style="display:flex;gap:10px"><button type="button" class="bt leve g" style="flex:1">Cancelar</button><button type="submit" class="bt cheio g" style="flex:2">Abrir na vps-dev</button></div>
+</section></div>
+<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:640px;min-width:0"><span class="rotfone">5. Recusar…: o motivo vai para a principal</span><section class="aceso" aria-labelledby="rc-0" style="">
+<span style="font-size:13px;font-weight:600;color:#FF8A96">A principal quer abrir uma filha, esperando há 2 min</span>
+<h2 id="rc-0" style="margin:0;font-size:18px;font-weight:600;color:#F4F2FF">Recusar a filha?</h2>
+<label class="campo">Por que recusa? A principal recebe o motivo e segue sem a filha.<textarea class="inp" rows="3" style="resize:none">Faz a sonda aí mesmo: é curta e o mac-m4 também tem o claude.</textarea></label>
+<div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="bt leve g">Manter o cartão</button><button type="button" class="bt cheio g">Recusar a filha</button></div>
+</section></div>
+<div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:640px;min-width:0"><span class="rotfone">6. Depois da escolha, na conversa da principal (e o “Espera você” com uma pergunta de filha)</span><div style="display:flex;flex-direction:column;gap:10px"><p class="claude" style="margin:0;padding:12px 16px;border-radius:18px 18px 18px 6px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1);font-size:15px;line-height:1.5;color:#E4E2F8">Antes de mexer no Perfil, quero saber se o SDK por ssh respeita a lista de plugins. Proponho uma filha para a sonda.</p><a href="#" style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.1);text-decoration:none;color:#C8C6E4;font-size:14px"><span aria-hidden="true" style="position:relative;flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="arc spin" style="inset:-3px;background:conic-gradient(#FFC24D 0 30%, rgba(255,255,255,.08) 30% 100%)"></span><svg viewBox="-1 -1 24 18" width="11" height="8" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px #FFC24D) drop-shadow(0 0 5px #FFC24D)"><path fill="#FFC24D" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span><span style="flex:1;min-width:0">Filha aberta na <b style="color:#F4F2FF">vps-dev</b> por você: <span style="color:#F4F2FF">Sonda: o SDK por ssh liga só os plugins do Perfil?</span></span><span aria-hidden="true">›</span></a><div style="display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:14px;border:1px dashed rgba(233,230,255,.22);font-size:14px;color:#C8C6E4"><span aria-hidden="true" style="flex:none">↩</span><span>Recusada por você: “Faz a sonda aí mesmo: é curta e o mac-m4 também tem o claude.”</span></div></div><span class="rotfone" style="margin-top:14px">“Espera você” com a pergunta de uma filha: leva ao Detalhe dela</span><a href="#" class="aceso" style="flex-direction:row;align-items:center;gap:12px;padding:12px 14px;text-decoration:none;color:inherit"><span aria-hidden="true" style="position:relative;flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.2),rgba(255,255,255,.04) 62%)"><span class="arc halo" style="inset:-3px;background:#FF6B7A"></span><svg viewBox="-1 -1 24 18" width="13" height="10" aria-hidden="true" style="overflow:visible;filter:drop-shadow(0 0 2px #FF6B7A) drop-shadow(0 0 5px #FF6B7A)"><path fill="#FF6B7A" fill-opacity=".5" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path><path fill="url(#cbDust)" fill-rule="evenodd" d="M3 2h16v9H3zM0 5h3v3H0zM19 5h3v3h-3zM4 11h2v4H4zM7 11h2v4H7zM13 11h2v4h-2zM16 11h2v4h-2zM6 4h2v2H6zM14 4h2v2h-2z"></path></svg></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;font-weight:600;color:#FF8A96">#237 · Regras do painel, na macbook, pergunta</span><span style="font-size:14px;color:#F4F2FF">As Regras entram antes ou depois do CLAUDE.md do repositório?</span></span><span class="bt" style="flex:none">Responder</span></a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2200}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

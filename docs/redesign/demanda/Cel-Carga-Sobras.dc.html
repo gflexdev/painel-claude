@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Celular, Carga com as Sobras</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080917}
+a{color:#9FC2FF}a:hover{color:#CFE0FF}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(255,107,122,.6)}100%{box-shadow:0 0 0 14px rgba(255,107,122,0)}}
+.arc{position:absolute;border-radius:50%;-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2.5px))}
+.spin{animation:spin 2.4s linear infinite}
+.halo{animation:halo 1.6s ease-out infinite}
+.ceu{font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA;background:radial-gradient(55% 45% at 85% 0%,#232866 0%,transparent 60%),linear-gradient(180deg,#10132B,#0B0D1F)}
+.vidro{border-radius:28px;background:linear-gradient(170deg,rgba(233,230,255,.1),rgba(233,230,255,.03));border:1px solid rgba(233,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.janela{border-radius:28px;background:linear-gradient(170deg,rgba(40,44,96,.96),rgba(16,19,43,.98));border:1px solid rgba(233,230,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.55)}
+.bt{min-height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(233,230,255,.18);background:rgba(233,230,255,.08);color:#EDEBFA;font:600 13px 'Instrument Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none;box-sizing:border-box}
+.bt:hover{background:rgba(233,230,255,.14);color:#F4F2FF}
+.bt.cheio{background:#EDEBFA;color:#14132B;border-color:#EDEBFA}
+.bt.leve{background:transparent}
+.bt.g{min-height:48px;padding:0 20px;border-radius:14px;font-size:15px}
+.bt.toque{min-height:44px}
+.ico{width:36px;height:36px;border-radius:12px;border:1px solid rgba(233,230,255,.14);background:rgba(233,230,255,.04);color:#C8C6E4;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;padding:0}
+.bt:focus-visible,.ico:focus-visible,.mq:focus-within,summary:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #9FC2FF;outline-offset:2px}
+.rot{margin:0;font-size:12px;font-weight:600;letter-spacing:.02em;color:#9798BA}
+.secao{margin:0;font-size:14px;font-weight:600;color:#C8C6E4}
+.bloco{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)}
+.tracejado{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:20px;border:1px dashed rgba(233,230,255,.28)}
+.aceso{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:22px;background:linear-gradient(160deg,rgba(255,107,122,.18),rgba(255,107,122,.04));border:1px solid rgba(255,107,122,.55)}
+.nota{font-size:12px;line-height:1.45;color:#9C9BBC}
+.texto{font-size:14px;line-height:1.45;color:#C8C6E4}
+.forte{color:#F4F2FF;font-weight:600}
+.mono{font-family:'JetBrains Mono',monospace;font-weight:400;font-size:12px;color:#B9B7D6;overflow-wrap:anywhere}
+.corta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pilula{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.campo{display:grid;gap:8px;min-width:0;font-size:14px;color:#C8C6E4}
+.inp{width:100%;min-height:46px;box-sizing:border-box;padding:11px 12px;border:1px solid rgba(233,230,255,.16);border-radius:14px;background:rgba(8,9,23,.5);color:#EDEBFA;font:400 16px/1.45 'Instrument Sans',sans-serif}
+.mqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0;padding:0;border:0;min-width:0}
+.mq{position:relative;display:flex;flex-direction:column;gap:6px;min-height:96px;box-sizing:border-box;padding:12px 14px;border:1px solid rgba(233,230,255,.2);border-radius:18px;background:rgba(8,9,23,.35);color:#C8C6E4;cursor:pointer;min-width:0}
+.mq input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.mq.marcada{border:2px solid #F0844C;background:rgba(240,132,76,.12);color:#F4F2FF}
+.mq.filtrada{border-style:dashed;background:transparent}
+.mq.marcada.filtrada{border-color:#E9A0FF;background:rgba(224,112,255,.08)}
+.mq-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mq-nome{font-size:15px;font-weight:600;color:#F4F2FF}
+.selo{padding:3px 8px;border-radius:999px;background:#F0844C;color:#14132B;font-size:11px;font-weight:700;white-space:nowrap}
+.mq-linha{font-size:13px;line-height:1.4;color:#C8C6E4}
+.mq-linha.alerta{color:#E9A0FF}
+.mq-rede{display:flex;align-items:center;gap:6px;font-size:12px;color:#B9B7D6}
+.ponto{flex:none;width:7px;height:7px;border-radius:50%;box-sizing:border-box;background:#7FE0B5}
+.ponto.nao{background:transparent;border:1.5px solid #E9A0FF}
+.dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13px}
+.dl dt{color:#9C9BBC}.dl dd{margin:0;color:#EDEBFA;min-width:0}
+.ticket{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 10px;padding:9px 10px;border-radius:12px;align-items:start}
+.ticket .ic{grid-row:span 2;margin-top:2px;color:#9C9BBC}
+.ticket .tt{font-size:13px;color:#F4F2FF;line-height:1.35}
+.ticket .num{font-family:'JetBrains Mono',monospace;font-size:12px;color:#B9B7D6;margin-right:6px}
+.ticket .sub{font-size:12px;line-height:1.4;color:#9C9BBC;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.ticket.feito .tt{color:#B9B7D6}
+.ticket.livre{background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.12)}
+.sessao{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);align-items:center;gap:14px;padding:12px 14px;border-radius:16px;text-decoration:none;color:inherit;background:rgba(233,230,255,.04);border:1px solid rgba(233,230,255,.08)}
+.sessao:hover{background:rgba(233,230,255,.08)}
+.sessao.espera{background:rgba(255,107,122,.08);border-color:rgba(255,107,122,.4)}
+.cab{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr);gap:14px;padding:0 15px;font-size:12px;font-weight:600;color:#9798BA}
+.fone{position:relative;flex:none;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;border-radius:34px;border:1px solid rgba(233,230,255,.14);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.rotfone{font-size:13px;font-weight:600;color:#B9B7D6}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width:400px;box-sizing:border-box;padding:24px 40px;background:#080917;font-family:'Instrument Sans',system-ui,sans-serif;color:#EDEBFA"><div style="display:flex;flex-direction:column;gap:10px"><span class="rotfone">320 px, a folha da Carga com a macbook aberta</span><div class="fone ceu" style="width:320px;min-height:750px"><div style="display:flex;flex-direction:column;gap:14px;padding:16px 14px 24px">
+<div style="display:flex;align-items:center;gap:10px"><h1 style="margin:0;font-family:'Unbounded',sans-serif;font-weight:500;font-size:18px;color:#F4F2FF;flex:1">Carga das Máquinas</h1><span style="font-size:13px;color:#9C9BBC">há 4 s</span></div>
+<article style="display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:22px;background:rgba(233,230,255,.04);border:1px dashed rgba(156,159,191,.45)">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px">
+<span aria-hidden="true" style="width:14px;height:14px;border-radius:50%;border:3px dashed #9C9FBF;box-sizing:border-box"></span>
+<h2 style="margin:0;font-size:18px;font-weight:600;color:#F4F2FF">macbook</h2>
+<span style="font-size:13px;color:#9C9BBC">macOS 26, a Máquina remota</span>
+<span class="pilula" style="margin-left:auto;background:rgba(156,159,191,.16);color:#C8C6E4">Sem leitura há 2 h</span>
+</div>
+<p style="margin:0;padding:12px 14px;border-radius:14px;background:rgba(8,9,23,.42);border:1px dashed rgba(156,159,191,.35);font-size:13px;line-height:1.45;color:#C8C6E4">Processador, memória e disco sem leitura: o painel não alcança a macbook por ssh desde as 14:10.</p>
+<section class="tracejado" aria-labelledby="sc-1" style="padding:14px"><h3 id="sc-1" class="secao">Sobras de Demandas, 1</h3><ul style="list-style:none;margin:0;padding:0"><li style="display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid rgba(233,230,255,.08)"><a href="#" style="font-size:14px;font-weight:600;color:#F4F2FF;text-decoration:none">Pix no checkout ›</a><span class="mono">~/.painel/worktrees/pix-no-checkout-webhook</span><span style="font-size:13px;color:#EDEBFA">Limpeza pendente desde a conclusão, há 2 h</span><span class="nota">Limpa na primeira leitura boa da macbook.</span></li></ul></section>
+<p class="nota" style="margin:0">A macbook pode estar dormindo. Quando ela voltar, o painel lê a Carga e refaz a limpeza pendente.</p>
+</article>
+<a href="#" style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;text-decoration:none;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)"><span style="flex:none;width:14px;height:14px;border-radius:50%;box-sizing:border-box;border:3px solid #5BD6A0"></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><strong style="font-size:15px;color:#F4F2FF">mac-m4</strong><span style="font-size:13px;color:#B9B7D6">Normal: proc. 0,6×, disco 212 GB, 1 Sobra</span></span><span aria-hidden="true" style="color:#9C9BBC">›</span></a><a href="#" style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;text-decoration:none;background:rgba(233,230,255,.05);border:1px solid rgba(233,230,255,.1)"><span style="flex:none;width:14px;height:14px;border-radius:50%;box-sizing:border-box;border:3px solid #FFC24D"></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><strong style="font-size:15px;color:#F4F2FF">vps-dev</strong><span style="font-size:13px;color:#B9B7D6">Alta: memória</span></span><span aria-hidden="true" style="color:#9C9BBC">›</span></a>
+</div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":400,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
