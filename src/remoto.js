@@ -33,11 +33,14 @@ export const PATH_DO_MAC = 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/
  */
 export const LOG_JOB_DA_MAQUINA = `for V in ${VARIAVEIS_DO_LOG_JOB.join(' ')}; do X=$(jq -r --arg v "$V" '.env[$v] // empty' "$HOME/.claude/settings.json" 2>/dev/null) && [ -n "$X" ] && export "$V=$X"; done; `;
 
+/** Um script para uma Máquina Linux: pelo /bin/sh também, porque o shell de login dela pode ser o zsh (o da vps-dev). */
+export const noSh = (script) => `/bin/sh -c ${aspas(script)}`;
+
 /**
  * Um script da Carga, da Mesa ou do cadastro para um Mac remoto: pelo /bin/sh, como no Mac do painel (o zsh de login
  * de lá leria diferente um glob sem resultado ou um `$(…)` sem aspas), com o PATH acima.
  */
-export const noShDoMac = (script) => `/bin/sh -c ${aspas(`${PATH_DO_MAC}\n${script}`)}`;
+export const noShDoMac = (script) => noSh(`${PATH_DO_MAC}\n${script}`);
 
 /**
  * O comando que o ssh roda na VPS. A pasta é a absoluta vista lá; os args são os do SDK (o `command`, o claude do

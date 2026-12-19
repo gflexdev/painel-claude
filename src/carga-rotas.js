@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { encerrarGrupo, scriptDaLimpeza, scriptDoReinicio } from './carga-acoes.js';
 import { MAC_PS, parseProcesses, scriptPath } from './carga-ler.js';
 import { readBody, sendJson } from './http.js';
-import { noShDoMac } from './remoto.js';
+import { noSh, noShDoMac } from './remoto.js';
 import { dormiu } from './sono.js';
 
 const MAX_BODY = 4 * 1024;
@@ -32,7 +32,7 @@ function socketDir(wanted) {
 
 /**
  * Roda um script fixo: no Mac por /bin/sh, numa Máquina remota pelo ssh com uma conexão que fica aberta (ControlMaster);
- * num Mac remoto, pelo /bin/sh de lá (src/remoto.js, noShDoMac).
+ * numa remota, pelo /bin/sh de lá (src/remoto.js, noSh e noShDoMac): o shell de login pode ser o zsh.
  * Endereço, usuário e chave vêm do ~/.ssh/config; ClearAllForwardings evita brigar com os túneis do alias.
  */
 export function createRunner({ controlDir: wanted, agora = Date.now }) {
@@ -71,7 +71,7 @@ export function createRunner({ controlDir: wanted, agora = Date.now }) {
       '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ClearAllForwardings=yes',
       '-o', 'ControlMaster=auto', '-o', `ControlPath=${join(controlDir, '%C')}`, '-o', 'ControlPersist=120',
       '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2',
-      '--', maquina.ssh, maquina.tipo === 'mac-remoto' ? noShDoMac(script) : script,
+      '--', maquina.ssh, maquina.tipo === 'mac-remoto' ? noShDoMac(script) : noSh(script),
     ], timeout, input);
   };
 }
